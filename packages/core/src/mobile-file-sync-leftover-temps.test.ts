@@ -118,7 +118,11 @@ const openSafFolder = (): Folder => {
                 return { uri: add(name, bytes), name };
             },
         } as unknown as MobileFileSyncFullHost['saf'] },
-        put: (name, bytes) => { add(name, bytes); },
+        put: (name, bytes) => {
+            const existing = [...documents.values()].find((document) => document.name === name);
+            if (existing) existing.bytes = bytes;
+            else add(name, bytes);
+        },
         get: (name) => [...documents.values()].find((document) => document.name === name)?.bytes,
         names: () => [...documents.values()].map((document) => document.name).sort(),
         refuseCreate: (name) => { refused.add(name); },
@@ -189,11 +193,13 @@ const sealWith = async (passphrase: string, text: string, saltByte = 7): Promise
 const materialOf = (passphrase: string, saltByte = 7) =>
     deriveSyncKeyMaterial(passphrase, new Uint8Array(16).fill(saltByte), CHEAP_KDF);
 
-const openWith = async (passphrase: string, bytes: Uint8Array | undefined): Promise<string> => {
+const openWith = async (passphrase: string, folder: Folder, name: string): Promise<string> => {
+    const bytes = folder.get(name);
     const inspected = inspectSyncArtifact(bytes!);
     if (inspected.kind !== 'encrypted') throw new Error('Expected an encrypted file');
     const material = await deriveSyncKeyMaterial(passphrase, inspected.salt, inspected.params);
-    return decode(await decryptSyncArtifact(bytes!, material.key, defaultSyncCryptoPrimitives, { kind: 'document' }));
+    return decode(await decryptSyncArtifact(bytes!, material.key, defaultSyncCryptoPrimitives,
+        name === 'data.json.enc' ? { kind: 'document' } : { kind: 'recovery', artifactName: name }));
 };
 
 const openDevice = (folder: Folder, initial: { key?: Uint8Array; state?: SyncEncryptionLocalState } = {}) => {
@@ -295,8 +301,8 @@ describe.each([['Android folder access', openSafFolder], ['a plain path', openPa
 
             expect(folder.names()).toEqual(['data.json.enc', SEALED_STALE, SEALED_LEGACY_STALE].sort());
             expectNothingReadable(folder);
-            expect(await openWith(PASSPHRASE, folder.get(SEALED_STALE))).toBe(LEFTOVER_TEXT);
-            expect(await openWith(PASSPHRASE, folder.get(SEALED_LEGACY_STALE))).toBe(LEFTOVER_TEXT);
+            expect(await openWith(PASSPHRASE, folder, SEALED_STALE)).toBe(LEFTOVER_TEXT);
+            expect(await openWith(PASSPHRASE, folder, SEALED_LEGACY_STALE)).toBe(LEFTOVER_TEXT);
             expect(device.state()?.state).toBe('enabled');
             expect(device.leftoverLines()).toEqual([
                 { releaseCheck: 'v1.4.1/mobile-seals-leftover-temp', operation: 'enable', sealed: 2, failed: 0 },
@@ -317,7 +323,7 @@ describe.each([['Android folder access', openSafFolder], ['a plain path', openPa
             expect(folder.get(SEALED_STALE)).toEqual(foreign);
             expect(decode(folder.get('data.json.enc.tmp.stale-2'))).toBe('cut off');
             expect(folder.names()).toEqual(['data.json.enc', SEALED_STALE, `${SEALED_STALE}-2`, 'data.json.enc.tmp.stale-2'].sort());
-            expect(await openWith(PASSPHRASE, folder.get(`${SEALED_STALE}-2`))).toBe(LEFTOVER_TEXT);
+            expect(await openWith(PASSPHRASE, folder, `${SEALED_STALE}-2`)).toBe(LEFTOVER_TEXT);
         });
 
         describe.each(DAMAGED_FILES)('with %s at the encrypted name', (_kind, damagedFile) => {
@@ -330,8 +336,8 @@ describe.each([['Android folder access', openSafFolder], ['a plain path', openPa
                 const expectSealedBesideDamagedFile = async (passphrase: string) => {
                     expect(folder.names()).toEqual(['data.json.enc', SEALED_STALE, `${SEALED_STALE}-2`].sort());
                     expect(folder.get(SEALED_STALE)).toEqual(damaged);
-                    expect(await openWith(passphrase, folder.get(`${SEALED_STALE}-2`))).toBe(LEFTOVER_TEXT);
-                    expect(await openWith(passphrase, folder.get('data.json.enc'))).toBe(DOCUMENT_TEXT);
+                    expect(await openWith(passphrase, folder, `${SEALED_STALE}-2`)).toBe(LEFTOVER_TEXT);
+                    expect(await openWith(passphrase, folder, 'data.json.enc')).toBe(DOCUMENT_TEXT);
                 };
                 return { folder, expectSealedBesideDamagedFile };
             };
@@ -384,7 +390,7 @@ describe.each([['Android folder access', openSafFolder], ['a plain path', openPa
 
             expect(device.state()?.state).toBe('enabled');
             expect(folder.get(SEALED_STALE)).toEqual(cutOff);
-            expect(await openWith(PASSPHRASE, folder.get(`${SEALED_STALE}-2`))).toBe(LEFTOVER_TEXT);
+            expect(await openWith(PASSPHRASE, folder, `${SEALED_STALE}-2`)).toBe(LEFTOVER_TEXT);
             expectNothingReadable(folder);
         });
 
@@ -402,7 +408,7 @@ describe.each([['Android folder access', openSafFolder], ['a plain path', openPa
 
             expect(device.state()?.state).toBe('enabled');
             expect(device.state()?.incompleteTransition).toBeUndefined();
-            expect(await openWith(OTHER_PASSPHRASE, folder.get('data.json.enc'))).toBe(DOCUMENT_TEXT);
+            expect(await openWith(OTHER_PASSPHRASE, folder, 'data.json.enc')).toBe(DOCUMENT_TEXT);
             expect(decode(folder.get(STALE))).toBe(LEFTOVER_TEXT);
             expect(device.leftoverLines()).toEqual([
                 { releaseCheck: 'v1.4.1/mobile-seals-leftover-temp', operation: 'change-passphrase', sealed: 0, failed: 1 },
@@ -433,7 +439,7 @@ describe.each([['Android folder access', openSafFolder], ['a plain path', openPa
                 const device = openDevice(folder, joining);
                 expect(await device.join()).toBe('ok');
                 expect(folder.names()).toEqual(['data.json.enc', SEALED_MOVED_ASIDE].sort());
-                expect(await openWith(PASSPHRASE, folder.get(SEALED_MOVED_ASIDE))).toBe(LEFTOVER_TEXT);
+                expect(await openWith(PASSPHRASE, folder, SEALED_MOVED_ASIDE)).toBe(LEFTOVER_TEXT);
                 expect(device.leftoverLines()).toMatchObject([{ operation: 'join', sealed: 1, failed: 0 }]);
             });
 
@@ -442,7 +448,7 @@ describe.each([['Android folder access', openSafFolder], ['a plain path', openPa
                 const device = openDevice(folder, await enabled());
                 await device.changePassphrase();
                 expect(folder.names()).toEqual(['data.json.enc', SEALED_MOVED_ASIDE].sort());
-                expect(await openWith(OTHER_PASSPHRASE, folder.get(SEALED_MOVED_ASIDE))).toBe(LEFTOVER_TEXT);
+                expect(await openWith(OTHER_PASSPHRASE, folder, SEALED_MOVED_ASIDE)).toBe(LEFTOVER_TEXT);
                 await device.disable();
                 expect(decode(folder.get('data.json.tmp.stale-my0y1qgd-2-n45vopgq'))).toBe(LEFTOVER_TEXT);
             });
@@ -478,7 +484,7 @@ describe.each([['Android folder access', openSafFolder], ['a plain path', openPa
                 const device = openDevice(folder, await enabled());
                 await device.changePassphrase();
                 expect(device.state()?.incompleteTransition).toBeUndefined();
-                expect(await openWith(OTHER_PASSPHRASE, folder.get('data.json.enc'))).toBe(DOCUMENT_TEXT);
+                expect(await openWith(OTHER_PASSPHRASE, folder, 'data.json.enc')).toBe(DOCUMENT_TEXT);
                 expectNothingReadable(folder);
                 for (const line of device.leftoverLines()) expect(line).toMatchObject({ failed: 0 });
             });
@@ -487,11 +493,23 @@ describe.each([['Android folder access', openSafFolder], ['a plain path', openPa
         it('finishes an interrupted run that had written the encrypted copy but not removed the readable one', async () => {
             const folder = openFolder();
             folder.put('data.json.enc', await sealWith(PASSPHRASE, DOCUMENT_TEXT));
-            folder.put(SEALED_STALE, await sealWith(PASSPHRASE, LEFTOVER_TEXT));
+            const sealedByEarlierVersion = await sealWith(PASSPHRASE, LEFTOVER_TEXT);
+            folder.put(SEALED_STALE, sealedByEarlierVersion);
             folder.put(STALE, encode(LEFTOVER_TEXT));
             await openDevice(folder).enable();
             expect(folder.names()).toEqual(['data.json.enc', SEALED_STALE].sort());
-            expect(await openWith(PASSPHRASE, folder.get(SEALED_STALE))).toBe(LEFTOVER_TEXT);
+            expect(folder.get(SEALED_STALE)).toEqual(sealedByEarlierVersion);
+        });
+
+        it('changes the passphrase of one that an earlier version sealed', async () => {
+            const folder = openFolder();
+            folder.put('data.json.enc', await sealWith(PASSPHRASE, DOCUMENT_TEXT));
+            folder.put(SEALED_STALE, await sealWith(PASSPHRASE, LEFTOVER_TEXT));
+            const device = openDevice(folder, { key: (await materialOf(PASSPHRASE)).key, state: { state: 'enabled' } });
+
+            await device.changePassphrase();
+
+            expect(await openWith(OTHER_PASSPHRASE, folder, SEALED_STALE)).toBe(LEFTOVER_TEXT);
         });
 
         it('changes the passphrase of a sealed one, encrypts a readable one, and keeps one it cannot open', async () => {
@@ -509,7 +527,7 @@ describe.each([['Android folder access', openSafFolder], ['a plain path', openPa
             expect(folder.names()).toEqual(['data.json.enc', SEALED_STALE, 'data.json.enc.tmp.stale-3', 'data.json.enc.tmp.stale-4'].sort());
             expectNothingReadable(folder);
             for (const name of [SEALED_STALE, 'data.json.enc.tmp.stale-4']) {
-                expect(await openWith(OTHER_PASSPHRASE, folder.get(name))).toBe(LEFTOVER_TEXT);
+                expect(await openWith(OTHER_PASSPHRASE, folder, name)).toBe(LEFTOVER_TEXT);
             }
             expect(folder.get('data.json.enc.tmp.stale-3')).toEqual(foreign);
         });
@@ -539,7 +557,7 @@ describe.each([['Android folder access', openSafFolder], ['a plain path', openPa
             expect(await device.join()).toBe('ok');
 
             expect(folder.names()).toEqual(['data.json.enc', SEALED_STALE].sort());
-            expect(await openWith(PASSPHRASE, folder.get(SEALED_STALE))).toBe(LEFTOVER_TEXT);
+            expect(await openWith(PASSPHRASE, folder, SEALED_STALE)).toBe(LEFTOVER_TEXT);
             expect(device.leftoverLines()).toEqual([
                 { releaseCheck: 'v1.4.1/mobile-seals-leftover-temp', operation: 'join', sealed: 1, failed: 0 },
             ]);
@@ -570,7 +588,7 @@ describe.each([['Android folder access', openSafFolder], ['a plain path', openPa
             expect((await device.upgrade()).outcome).toBe('already-upgraded');
 
             expect(folder.names()).toEqual(['data.json.enc', SEALED_STALE].sort());
-            expect(await openWith(PASSPHRASE, folder.get(SEALED_STALE))).toBe(LEFTOVER_TEXT);
+            expect(await openWith(PASSPHRASE, folder, SEALED_STALE)).toBe(LEFTOVER_TEXT);
         });
 
         it('refuses to turn encryption on, and changes nothing, when a leftover cannot be read', async () => {
@@ -620,8 +638,34 @@ describe.each([['Android folder access', openSafFolder], ['a plain path', openPa
             expect(await service.provideSyncEncryptionPassphrase(PASSPHRASE)).toBe('ok');
 
             expect(folder.names()).toEqual(['data.json.enc', SEALED_STALE].sort());
-            expect(await openWith(PASSPHRASE, folder.get(SEALED_STALE))).toBe(LEFTOVER_TEXT);
+            expect(await openWith(PASSPHRASE, folder, SEALED_STALE)).toBe(LEFTOVER_TEXT);
         });
+
+        it.each(['joins', 'changes the passphrase', 'upgrades', 'turns encryption on again'] as const)(
+            'never accepts a sealed leftover as the library, after a device %s', async (step) => {
+                const folder = openFolder();
+                const material = await materialOf(PASSPHRASE);
+                folder.put('data.json.enc', await sealWith(PASSPHRASE, DOCUMENT_TEXT));
+                folder.put(STALE, encode(JSON.stringify({ ...data, settings: { weekStart: 'monday' } })));
+                const device = openDevice(folder, step === 'joins' ? { state: { state: 'remote-encrypted-no-key' } }
+                    : step === 'turns encryption on again' ? {} : { key: material.key, state: { state: 'enabled' } });
+                if (step === 'joins') await openService(folder).provideSyncEncryptionPassphrase(PASSPHRASE);
+                if (step === 'changes the passphrase') await device.changePassphrase();
+                if (step === 'upgrades') await device.upgrade();
+                if (step === 'turns encryption on again') await device.enable();
+                const library = folder.get('data.json.enc')!;
+                const header = inspectSyncArtifact(library);
+                if (header.kind !== 'encrypted') throw new Error('Expected an encrypted library');
+                const current = await deriveSyncKeyMaterial(step === 'changes the passphrase' ? OTHER_PASSPHRASE : PASSPHRASE, header.salt, header.params);
+                const read = () => openDevice(folder, { state: { state: 'enabled' } }).fileSync
+                    .readSyncFileVersioned(folder.syncFileUri, { material: current });
+                expect((await read()).data.settings.weekStart).toBeUndefined();
+
+                folder.put('data.json.enc', folder.get(SEALED_STALE)!);
+
+                await expect(read()).rejects.toThrow();
+            },
+        );
 
         it('upgrades through the encryption service with the leftover encrypted', async () => {
             const folder = openFolder();
@@ -631,8 +675,8 @@ describe.each([['Android folder access', openSafFolder], ['a plain path', openPa
             await openService(folder).upgradeSyncEncryption(PASSPHRASE);
 
             expect(folder.names()).toEqual(['data.json.enc', SEALED_STALE].sort());
-            expect(await openWith(PASSPHRASE, folder.get('data.json.enc'))).toBe(DOCUMENT_TEXT);
-            expect(await openWith(PASSPHRASE, folder.get(SEALED_STALE))).toBe(LEFTOVER_TEXT);
+            expect(await openWith(PASSPHRASE, folder, 'data.json.enc')).toBe(DOCUMENT_TEXT);
+            expect(await openWith(PASSPHRASE, folder, SEALED_STALE)).toBe(LEFTOVER_TEXT);
         });
 
         it.each([

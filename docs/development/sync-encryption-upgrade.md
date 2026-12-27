@@ -6,7 +6,9 @@ The v1.3.9 upgrade changes the authenticated container version to 2. The `MWENC1
 | --- | --- |
 | `document` | `data.json`, including its backup and recovery generations |
 | `attachment` | Canonical relative `attachments/...` cloud key |
-| `recovery` | Stable original relative artifact name for retained transition generations, opaque keyed archive identifier, or `legacy-inventory` for the recovery inventory |
+| `recovery` | Stable original relative artifact name for retained transition generations, the final name of an encrypted leftover temp file (`data.json.enc.tmp.stale-...`), opaque keyed archive identifier, or `legacy-inventory` for the recovery inventory |
+
+Version 1.4.1 encrypted leftover temp files with the `document` identity. Recovery, a passphrase change and turning encryption off still open such a file under its leftover name. The reader of `data.json.enc` accepts only the `document` identity, and no released reader of `data.json.enc` accepts a leftover that has the `recovery` identity. Version 1.4.1 on a phone keeps a leftover with the `recovery` identity unchanged, and its encryption changes still finish.
 
 Normal readers reject version 1 and reject plaintext attachments while encryption is enabled. The explicit upgrade is the only legacy-decryption path. It uses a durable canonical local library, reads and validates `data.json.enc` before listing or downloading remote attachments, compares the remote document against that library without adopting remote data, and verifies referenced attachment bytes against trusted local hashes. A plaintext attachment can be upgraded only after that hash check. Missing, unreadable, fallback or mismatched sources stop the operation.
 

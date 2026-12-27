@@ -195,7 +195,7 @@ export type SyncEncryptionRemoteEntry = {
     encryptedName?: string;
 };
 
-const entryContext = (entry: SyncEncryptionRemoteEntry): SyncArtifactContext => entry.kind === 'document'
+const entryContext = (entry: SyncEncryptionRemoteEntry): SyncArtifactContext => entry.kind === 'document' && !entry.leftover
     ? { kind: 'document' } : entry.name.startsWith('attachments/') && !entry.originalName
         ? { kind: 'attachment', cloudKey: entry.name }
         : { kind: 'recovery', artifactName: entry.originalName ?? entry.name };
@@ -663,12 +663,12 @@ const contradictsDocumentName = (entry: SyncEncryptionRemoteEntry, bytes: Uint8A
 const freeLeftoverName = async (
     snapshot: Map<string, SyncEncryptionRemoteRead>,
     preferredName: string,
-    holdsSameContent: (bytes: Uint8Array) => Promise<boolean> | boolean,
+    holdsSameContent: (bytes: Uint8Array, name: string) => Promise<boolean> | boolean,
 ): Promise<string> => {
     for (let copy = 1; ; copy += 1) {
         const name = copy === 1 ? preferredName : `${preferredName}-${copy}`;
         const { bytes } = snapshotRemoteRead(snapshot, name);
-        if (!bytes || await holdsSameContent(bytes)) return name;
+        if (!bytes || await holdsSameContent(bytes, name)) return name;
     }
 };
 
@@ -691,18 +691,23 @@ const sealLeftoverDocument = async (
     const source = snapshotRemoteRead(snapshot, entry.name);
     const sourceVersion = requireExistingRemoteVersion(entry.name, source);
     const plain = source.bytes!;
-    const holdsSameContent = async (bytes: Uint8Array): Promise<boolean> =>
-        inspectSyncArtifact(bytes).kind === 'encrypted'
-        && await triesDecryptEntry(bytes, material.key, prims, entry)
-        && bytesEqual(await decryptSyncArtifact(bytes, material.key, prims, entryContext(entry)), plain);
+    const holdsSameContent = async (bytes: Uint8Array, name: string): Promise<boolean> => {
+        const sealedEntry = { ...entry, name };
+        return inspectSyncArtifact(bytes).kind === 'encrypted'
+            && await triesDecryptEntry(bytes, material.key, prims, sealedEntry)
+            && bytesEqual(await decryptEntryOrThrow(bytes, material.key, prims, sealedEntry), plain);
+    };
     const sealedName = await freeLeftoverName(snapshot, entry.encryptedName ?? syncEncryptedArtifactName(entry.name), holdsSameContent);
     if (!snapshotRemoteRead(snapshot, sealedName).bytes) {
-        const sealed = await encryptSyncArtifact(plain, material, prims, entryContext(entry));
+        const sealed = await encryptSyncArtifact(plain, material, prims, entryContext({ ...entry, name: sealedName }));
         snapshot.set(sealedName, await writeVerifiedRemoteBytes(remote, sealedName, sealed, null, async (written) => {
-            if (!(await holdsSameContent(written))) {
+            if (!(await holdsSameContent(written, sealedName))) {
                 throw new SyncEncryptionRemoteConflictError(`${sealedName} changed while a leftover file was encrypted`);
             }
         }));
+        logInfo('Sync encryption tied a leftover copy to its own name', {
+            scope: 'sync-encryption', category: 'sync', force: true, context: { releaseCheck: 'v1.4.2/leftover-copy-identity' },
+        });
     }
     await remote.remove(entry.name, sourceVersion);
     snapshot.set(entry.name, { bytes: null, version: null });

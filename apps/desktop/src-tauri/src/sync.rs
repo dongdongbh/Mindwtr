@@ -8320,7 +8320,8 @@ mod tests {
             );
             if name.starts_with("data.json.enc.tmp.stale-") {
                 kept.push(
-                    decrypt_sync_document(&bytes, &material.key).expect("kept temp decrypts"),
+                    decrypt_artifact_at_path(dir.path(), &bytes, &material.key, &path)
+                        .expect("kept temp decrypts"),
                 );
             }
         }
@@ -8373,10 +8374,11 @@ mod tests {
 
     fn assert_leftover_sealed_with(sync_dir: &Path, key: &[u8; KEY_LEN]) {
         assert!(!sync_dir.join("data.json.tmp.stale-1700000000000").exists());
-        let sealed = fs::read(sync_dir.join("data.json.enc.tmp.stale-1700000000000"))
-            .expect("sealed leftover");
+        let sealed_path = sync_dir.join("data.json.enc.tmp.stale-1700000000000");
+        let sealed = fs::read(&sealed_path).expect("sealed leftover");
         assert_eq!(
-            decrypt_sync_document(&sealed, key).expect("sealed leftover decrypts"),
+            decrypt_artifact_at_path(sync_dir, &sealed, key, &sealed_path)
+                .expect("sealed leftover decrypts"),
             READABLE_LEFTOVER
         );
         let library = fs::read(sync_dir.join("data.json.enc")).expect("library");
@@ -8393,6 +8395,41 @@ mod tests {
         assert_eq!(join_encrypted_folder(dir.path(), "first pass"), "ok");
 
         assert_leftover_sealed_with(dir.path(), &material.key);
+    }
+
+    #[test]
+    fn a_sealed_leftover_is_never_accepted_as_the_library() {
+        for step in ["enable", "join", "change-passphrase"] {
+            let (dir, material) = encrypted_folder_with_readable_leftover();
+            let material = match step {
+                "enable" => {
+                    enable_sync_encryption_in_dir(dir.path(), "first pass").expect("enable again")
+                }
+                "join" => {
+                    assert_eq!(join_encrypted_folder(dir.path(), "first pass"), "ok");
+                    material
+                }
+                _ => {
+                    change_sync_encryption_passphrase_in_dir(dir.path(), &material.key, "next pass")
+                        .expect("change passphrase")
+                }
+            };
+            let read = || {
+                read_sync_file_versioned_from_dir_with(
+                    dir.path(),
+                    SyncFileCrypto::Enabled(&material),
+                )
+            };
+            assert_eq!(read().expect("library").data["tasks"][0]["id"], "current");
+
+            fs::rename(
+                dir.path().join("data.json.enc.tmp.stale-1700000000000"),
+                dir.path().join("data.json.enc"),
+            )
+            .expect("replace the library");
+
+            assert!(read().is_err(), "{step}: a leftover opened as the library");
+        }
     }
 
     #[test]
@@ -8448,6 +8485,52 @@ mod tests {
     }
 
     #[test]
+    fn a_copy_that_an_earlier_version_sealed_ends_an_interrupted_run() {
+        let (dir, material) = encrypted_folder_with_readable_leftover();
+        let sealed_path = dir.path().join("data.json.enc.tmp.stale-1700000000000");
+        let earlier = encrypt_sync_document(READABLE_LEFTOVER, &material).expect("earlier copy");
+        fs::write(&sealed_path, &earlier).expect("earlier copy");
+
+        assert_eq!(join_encrypted_folder(dir.path(), "first pass"), "ok");
+
+        assert!(!dir
+            .path()
+            .join("data.json.tmp.stale-1700000000000")
+            .exists());
+        assert_eq!(fs::read(&sealed_path).expect("kept copy"), earlier);
+    }
+
+    #[test]
+    fn a_sealed_leftover_stays_unchanged_through_later_encryption_changes() {
+        for sealed_by_earlier_version in [true, false] {
+            for step in ["disable", "change-passphrase"] {
+                let (dir, material) = encrypted_folder_with_readable_leftover();
+                let sealed_path = dir.path().join("data.json.enc.tmp.stale-1700000000000");
+                if sealed_by_earlier_version {
+                    let earlier =
+                        encrypt_sync_document(READABLE_LEFTOVER, &material).expect("earlier copy");
+                    fs::write(&sealed_path, earlier).expect("earlier copy");
+                }
+                assert_eq!(join_encrypted_folder(dir.path(), "first pass"), "ok");
+                let sealed = fs::read(&sealed_path).expect("sealed copy");
+
+                if step == "disable" {
+                    disable_sync_encryption_in_dir(dir.path(), &material.key).expect("disable");
+                } else {
+                    change_sync_encryption_passphrase_in_dir(
+                        dir.path(),
+                        &material.key,
+                        "next pass",
+                    )
+                    .expect("change passphrase");
+                }
+
+                assert_eq!(fs::read(&sealed_path).expect("kept copy"), sealed, "{step}");
+            }
+        }
+    }
+
+    #[test]
     fn a_wrong_passphrase_leaves_a_readable_leftover_unchanged() {
         let (dir, _) = encrypted_folder_with_readable_leftover();
 
@@ -8492,13 +8575,13 @@ mod tests {
                 "join" => {
                     assert_eq!(join_encrypted_folder(dir.path(), "first pass"), "ok");
                     assert!(!dir.path().join(moved_aside).exists());
-                    let sealed = fs::read(
-                        dir.path()
-                            .join("data.json.enc.tmp.stale-my0y1qgd-2-n45vopgq"),
-                    )
-                    .expect("sealed copy");
+                    let sealed_path = dir
+                        .path()
+                        .join("data.json.enc.tmp.stale-my0y1qgd-2-n45vopgq");
+                    let sealed = fs::read(&sealed_path).expect("sealed copy");
                     assert_eq!(
-                        decrypt_sync_document(&sealed, &first.key).expect("sealed copy decrypts"),
+                        decrypt_artifact_at_path(dir.path(), &sealed, &first.key, &sealed_path)
+                            .expect("sealed copy decrypts"),
                         READABLE_LEFTOVER
                     );
                 }
@@ -8551,10 +8634,12 @@ mod tests {
             occupied,
             "{kind}: occupied name"
         );
-        let sealed = fs::read(sync_dir.join("data.json.enc.tmp.stale-1700000000000-2"))
-            .unwrap_or_else(|error| panic!("{kind}: second name: {error}"));
+        let sealed_path = sync_dir.join("data.json.enc.tmp.stale-1700000000000-2");
+        let sealed =
+            fs::read(&sealed_path).unwrap_or_else(|error| panic!("{kind}: second name: {error}"));
         assert_eq!(
-            decrypt_sync_document(&sealed, key).expect("sealed leftover decrypts"),
+            decrypt_artifact_at_path(sync_dir, &sealed, key, &sealed_path)
+                .expect("sealed leftover decrypts"),
             READABLE_LEFTOVER,
             "{kind}: sealed leftover"
         );
@@ -8626,7 +8711,10 @@ mod tests {
         assert!(!second_leftover.exists());
         assert_eq!(
             release_check_lines_on_this_thread()[before..],
-            ["Sync encryption sealed leftover temp files in an encrypted folder extra.releaseCheck=v1.4.1/desktop-join-seals-leftover-temp operation=join sealed=1 failed=1".to_string()]
+            [
+                "Sync encryption tied a leftover copy to its own name extra.releaseCheck=v1.4.2/leftover-copy-identity".to_string(),
+                "Sync encryption sealed leftover temp files in an encrypted folder extra.releaseCheck=v1.4.1/desktop-join-seals-leftover-temp operation=join sealed=1 failed=1".to_string(),
+            ]
         );
         change_sync_encryption_passphrase_in_dir(dir.path(), &material.key, "next pass")
             .expect("change passphrase");
@@ -21191,7 +21279,18 @@ struct EnableTransitionPreflight {
     recovered_by_salt: HashMap<[u8; SALT_LEN], SyncKeyMaterial>,
 }
 
+fn open_sealed_copy(
+    sync_dir: &Path,
+    bytes: &[u8],
+    key: &[u8; KEY_LEN],
+    path: &Path,
+) -> Result<Vec<u8>, String> {
+    decrypt_artifact_at_path(sync_dir, bytes, key, path)
+        .or_else(|_| decrypt_sync_document(bytes, key).map_err(terminal_error))
+}
+
 fn seal_plaintext_generation_as(
+    sync_dir: &Path,
     document: &SyncDocumentGeneration,
     target: &Path,
     material: &SyncKeyMaterial,
@@ -21200,18 +21299,15 @@ fn seal_plaintext_generation_as(
     let target_version = if transition_regular_file_exists(target)? {
         let existing = fs::read(target)
             .map_err(|error| format!("Failed to read {}: {error}", target.display()))?;
-        let plain = decrypt_sync_document(&existing, &material.key)
-            .map_err(|error| terminal_error(error))?;
+        let plain = open_sealed_copy(sync_dir, &existing, &material.key, target)?;
         if plain != *bytes {
             return Err(SYNC_FILE_WRITE_CONFLICT.to_string());
         }
         transition_artifact_fingerprint(&existing)
     } else {
-        let sealed =
-            encrypt_sync_document(bytes, material).map_err(|error| terminal_error(error))?;
+        let sealed = encrypt_artifact_at_path(sync_dir, bytes, material, target)?;
         write_and_verify(target, &sealed, None, |written| {
-            let plain = decrypt_sync_document(written, &material.key)
-                .map_err(|error| terminal_error(error))?;
+            let plain = decrypt_artifact_at_path(sync_dir, written, &material.key, target)?;
             if plain == *bytes {
                 Ok(())
             } else {
@@ -21296,7 +21392,13 @@ fn seal_leftover_plaintext_sync_temp(
         &leftover.bytes,
         material,
     )?;
-    seal_plaintext_generation_as(leftover, &target, material)?;
+    let writes_new_copy = !transition_regular_file_exists(&target)?;
+    seal_plaintext_generation_as(sync_dir, leftover, &target, material)?;
+    if writes_new_copy {
+        log::info!(
+            "Sync encryption tied a leftover copy to its own name extra.releaseCheck=v1.4.2/leftover-copy-identity"
+        );
+    }
     Ok(())
 }
 
@@ -21311,7 +21413,9 @@ fn free_leftover_sync_temp_path(
     while transition_regular_file_exists(&target)? {
         let existing = fs::read(&target)
             .map_err(|error| format!("Failed to read {}: {error}", target.display()))?;
-        if decrypt_sync_document(&existing, &material.key).is_ok_and(|opened| opened == plain) {
+        if open_sealed_copy(sync_dir, &existing, &material.key, &target)
+            .is_ok_and(|opened| opened == plain)
+        {
             break;
         }
         copy += 1;
@@ -21554,7 +21658,8 @@ where
                 continue;
             };
             let target = sync_dir.join(encrypted_artifact_name(name));
-            let target_version = seal_plaintext_generation_as(document, &target, &material)?;
+            let target_version =
+                seal_plaintext_generation_as(sync_dir, document, &target, &material)?;
             set_expected_managed_sync_document_generation(
                 &mut generation,
                 &target,

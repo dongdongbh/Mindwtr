@@ -509,6 +509,9 @@ export const createMobileFileSyncRemote = (host: MobileFileSyncHost) => {
 
 
     const LEFTOVER_TEMP_NAME = /^(.+?)(?:\.enc)?\.tmp\.stale-(?!.*\.enc)[^/]+$/;
+    const LEFTOVER_DOCUMENT: Pick<SyncEncryptionRemoteEntry, 'leftover' | 'sealedAsTarget'> = {
+        leftover: true, sealedAsTarget: { kind: 'document' },
+    };
     const isLeftoverTempName = (name: string): boolean => {
         const base = LEFTOVER_TEMP_NAME.exec(name)?.[1];
         return base === SYNC_FILE_NAME || base === LEGACY_SYNC_FILE_NAME;
@@ -804,7 +807,7 @@ export const createMobileFileSyncRemote = (host: MobileFileSyncHost) => {
             }
             return Array.from(names)
                 .sort((left, right) => left.localeCompare(right))
-                .map((name) => ({ name, kind: 'document', ...(isLeftoverTempName(name) ? { leftover: true } : {}) }));
+                .map((name) => ({ name, kind: 'document', ...(isLeftoverTempName(name) ? LEFTOVER_DOCUMENT : {}) }));
         };
 
         const listLeftoverDocuments = async (): Promise<SyncEncryptionRemoteEntry[]> => {
@@ -814,7 +817,7 @@ export const createMobileFileSyncRemote = (host: MobileFileSyncHost) => {
                 .map((name): SyncEncryptionRemoteEntry => ({
                     name,
                     kind: 'document',
-                    leftover: true,
+                    ...LEFTOVER_DOCUMENT,
                     encryptedName: `${SYNC_FILE_NAME}.enc.tmp.stale-${name.slice(MOVED_ASIDE_MARKER.length)}`,
                 }));
             return [...documentEntries().filter((entry) => entry.leftover), ...movedAside];
