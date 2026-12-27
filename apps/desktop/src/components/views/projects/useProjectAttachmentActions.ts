@@ -1,4 +1,4 @@
-import { isUpNoteHref, showExternalLinkFailure } from '../../../lib/external-link';
+import { ExternalLinkRefusedError, getExternalLinkRefusedMessage, isUpNoteHref, showExternalLinkFailure } from '../../../lib/external-link';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { isSandboxMode, updateProjectFromLatest, useTaskStore, type Attachment, type Project } from '@mindwtr/core';
 import { importDroppedFileAttachment, importPickedFileAttachment, pickFolderLinkAttachment } from '../../../lib/attachment-import';
@@ -58,6 +58,10 @@ export function useProjectAttachmentActions({
 
             await openAttachmentTarget(attachment.uri, attachment.id);
         } catch (error) {
+            if (error instanceof ExternalLinkRefusedError) {
+                setAttachmentError(getExternalLinkRefusedMessage(t));
+                return;
+            }
             if (isUpNoteHref(attachment.uri)) {
                 setAttachmentError(showExternalLinkFailure(attachment.uri, t));
                 return;

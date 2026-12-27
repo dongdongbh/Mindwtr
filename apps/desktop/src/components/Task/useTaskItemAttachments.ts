@@ -1,4 +1,4 @@
-import { isUpNoteHref, showExternalLinkFailure } from '../../lib/external-link';
+import { ExternalLinkRefusedError, getExternalLinkRefusedMessage, isUpNoteHref, showExternalLinkFailure } from '../../lib/external-link';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Attachment, areDraftAttachmentsDirty, buildTaskUpdatesFromSpeechResult, enrichAttachmentLinkTitle, findLiveAttachmentResourceReferences, generateUUID, getBareHttpUrl, isAttachmentLocalResourceReferenced, isSandboxMode, normalizeAttachmentCleanupUri, normalizeLinkAttachmentInput, parseAttachmentLinkBatch, planAttachmentDraftSettlement, translateWithFallback, updateTaskFromLatest, useTaskStore, type Task } from '@mindwtr/core';
 import { dataDir } from '@tauri-apps/api/path';
@@ -197,6 +197,10 @@ export function useTaskItemAttachments({ task, t }: UseTaskItemAttachmentsProps)
 
             await openAttachmentTarget(attachment.uri, attachment.id);
         } catch (error) {
+            if (error instanceof ExternalLinkRefusedError) {
+                setAttachmentError(getExternalLinkRefusedMessage(t));
+                return;
+            }
             if (isUpNoteHref(attachment.uri)) {
                 setAttachmentError(showExternalLinkFailure(attachment.uri, t));
                 return;

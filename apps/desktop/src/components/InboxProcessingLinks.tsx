@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link as LinkIcon, Plus } from 'lucide-react';
 import { formatI18nTemplate, getAttachmentDisplayTitle, isSandboxMode, parseAttachmentLinkBatch, type Attachment } from '@mindwtr/core';
+import { ExternalLinkRefusedError, getExternalLinkRefusedMessage } from '../lib/external-link';
 import { openAttachmentTarget } from '../lib/open-attachment-target';
 import { PromptModal } from './PromptModal';
 
@@ -22,8 +23,9 @@ export function InboxProcessingLinks({ t, attachments, onAddLinks }: InboxProces
         }
         try {
             await openAttachmentTarget(attachment.uri, attachment.id);
-        } catch {
-            setOpenError(t('attachments.fileNotSupported'));
+        } catch (error) {
+            setOpenError(error instanceof ExternalLinkRefusedError
+                ? getExternalLinkRefusedMessage(t) : t('attachments.fileNotSupported'));
         }
     };
 

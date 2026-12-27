@@ -2332,13 +2332,13 @@ struct NativeMarkdownImage: View {
 }
 
 enum NativeMarkdownLinkURL {
-    static let appSchemes: Set<String> = ["upnote", "obsidian", "message", "x-devonthink-item"]
+    static let appSchemes: Set<String> = ["upnote", "obsidian", "joplin", "message", "mid", "x-devonthink-item", "ms-windows-store"]
     static let systemSchemes: Set<String> = ["http", "https", "mailto", "tel"]
     static func externalURL(_ href: String) -> URL? {
         guard let url = URL(string: href), let scheme = url.scheme?.lowercased(),
               systemSchemes.union(appSchemes).contains(scheme) else { return nil }
         if appSchemes.contains(scheme) {
-            guard href.lowercased().hasPrefix("\(scheme)://"), url.absoluteString == href else { return nil }
+            guard href.lowercased().hasPrefix(scheme == "mid" ? "mid:" : "\(scheme)://"), url.absoluteString == href else { return nil }
         }
         return url
     }

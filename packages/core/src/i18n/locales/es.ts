@@ -280,6 +280,7 @@ export const esOverrides: Record<string, string> = {
 'markdown.copyLink': "Copiar enlace",
 'markdown.openLinkFailed': "No se pudo abrir este enlace. Comprueba que la aplicación correspondiente esté instalada. Puedes copiar el enlace y abrirlo allí.",
 'markdown.copyLinkFailed': "No se pudo copiar este enlace.",
+'links.refused': "Mindwtr no abrió este enlace porque puede no ser seguro.",
 'nav.main': "Principal",
 'nav.inbox': "Bandeja de entrada",
 'nav.board': "Vista de tablero",

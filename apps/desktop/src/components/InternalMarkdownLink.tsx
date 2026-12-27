@@ -101,11 +101,6 @@ export function useInternalMarkdownLinkContext(): InternalMarkdownLinkContext {
     }), [tasks, projects, restoreTask, restoreProject, setHighlightTask, setProjectView]);
 }
 
-function isSafeExternalHref(href: string): boolean {
-
-    return isSafeMarkdownExternalHref(href) || /^mid:[^\s]+$/i.test(href);
-}
-
 export function InternalMarkdownLink({ href, className, children, linkContext }: InternalMarkdownLinkProps) {
     const { t } = useLanguage();
     const {
@@ -125,7 +120,7 @@ export function InternalMarkdownLink({ href, className, children, linkContext }:
 
     const reference = parseMarkdownReferenceHref(href);
     if (!reference) {
-        if (!isSafeExternalHref(href)) {
+        if (!isSafeMarkdownExternalHref(href)) {
             return <>{children}</>;
         }
 

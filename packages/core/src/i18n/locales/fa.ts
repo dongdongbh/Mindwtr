@@ -283,6 +283,7 @@ export const faOverrides: Record<string, string> = {
         'markdown.copyLink': "کپی پیوند",
         'markdown.openLinkFailed': "این پیوند باز نشد. مطمئن شوید برنامهٔ مربوط به آن نصب است. می‌توانید پیوند را کپی کنید و در آن برنامه باز کنید.",
         'markdown.copyLinkFailed': "این پیوند کپی نشد.",
+        'links.refused': "Mindwtr این پیوند را باز نکرد، چون ممکن است امن نباشد.",
 
         'nav.main': 'اصلی',
         'nav.inbox': 'صندوق ورودی',

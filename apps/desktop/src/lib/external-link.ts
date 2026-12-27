@@ -1,15 +1,43 @@
-import { isSandboxMode, tFallback } from '@mindwtr/core';
+import { classifyExternalLink, externalLinkTypeForLog, isSandboxMode, tFallback } from '@mindwtr/core';
 import { open } from '@tauri-apps/plugin-shell';
 import { logInfo, logWarn } from './app-log';
 import { isTauriRuntime } from './runtime';
 import { useUiStore } from '../store/ui-store';
 
 const canFallBackToBrowser = (href: string): boolean => /^(?:https?|mailto|tel|mid):/i.test(href);
+type LinkSurface = 'markdown' | 'attachment' | 'person';
+
+export class ExternalLinkRefusedError extends Error {
+    constructor() {
+        super('External link refused.');
+        this.name = 'ExternalLinkRefusedError';
+    }
+}
+
+export const getExternalLinkRefusedMessage = (t: (key: string) => string): string => (
+    tFallback(t, 'links.refused', 'Mindwtr did not open this link because it may not be safe.')
+);
+
+export function requireDirectExternalLink(raw: string, surface: LinkSurface): string {
+    const link = classifyExternalLink(raw, 'desktop');
+    if (link.action === 'open') return link.href;
+    void logWarn('External link refused', {
+        scope: 'links', force: true,
+        extra: {
+            releaseCheck: 'v1.4.2/link-refused',
+            linkType: link.action === 'none' ? 'none' : externalLinkTypeForLog(link.type),
+            surface,
+        },
+    });
+    throw new ExternalLinkRefusedError();
+}
+
 export const isUpNoteHref = (href: string): boolean => /^upnote:\/\//i.test(href);
 
 
-export async function openExternalLink(href: string, surface: 'markdown' | 'attachment'): Promise<void> {
+export async function openExternalLink(raw: string, surface: LinkSurface): Promise<void> {
     if (isSandboxMode()) throw new Error('Unavailable in sandbox.');
+    const href = requireDirectExternalLink(raw, surface);
     const upnote = isUpNoteHref(href);
     try {
         if (isTauriRuntime()) {

@@ -124,7 +124,7 @@ const sanitizeLinkHref = (href: string): string | null => {
     }
     try {
         const url = new URL(trimmed);
-        if (isSafeMarkdownExternalHref(trimmed) || ['mid:', 'mindwtr:'].includes(url.protocol)) {
+        if (isSafeMarkdownExternalHref(trimmed) || url.protocol === 'mindwtr:') {
             return trimmed;
         }
     } catch {

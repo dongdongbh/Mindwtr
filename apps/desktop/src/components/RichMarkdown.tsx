@@ -20,7 +20,6 @@ function transformMarkdownUrl(url: string) {
     if (
         isSafeMarkdownExternalHref(url)
         || normalized.startsWith('mindwtr://')
-        || /^mid:[^\s]+$/i.test(url)
         || normalized.startsWith('#')
     ) {
         return url;

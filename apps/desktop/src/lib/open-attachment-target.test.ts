@@ -17,6 +17,7 @@ vi.mock('@tauri-apps/plugin-shell', () => ({
     open: openShellMock,
 }));
 
+import { ExternalLinkRefusedError } from './external-link';
 import { openAttachmentTarget } from './open-attachment-target';
 
 describe('openAttachmentTarget', () => {
@@ -82,6 +83,12 @@ describe('openAttachmentTarget', () => {
         expect(openSpy).not.toHaveBeenCalled();
     });
 
+    it('opens an Obsidian link with a space in the vault name', async () => {
+        (window as any).__TAURI_INTERNALS__ = {};
+        await openAttachmentTarget('obsidian://open?vault=My Vault');
+        expect(openShellMock).toHaveBeenCalledWith('obsidian://open?vault=My%20Vault');
+    });
+
     it('opens web links through the Tauri shell opener', async () => {
         (window as any).__TAURI_INTERNALS__ = {};
 
@@ -136,10 +143,10 @@ describe('openAttachmentTarget', () => {
         expect(openShellMock).not.toHaveBeenCalled();
     });
 
-    it.each(['javascript:document.body.dataset.proof="ran"', 'data:text/html,<p>active</p>', 'blob:https://example.com/active', 'vbscript:active', 'about:blank', 'mindwtr://capture?title=test', 'mindwtr://open?task=', 'mindwtr://open?project=p1'])('rejects active or unsupported attachment scheme %s before any opener', async (uri) => {
+    it.each(['javascript:document.body.dataset.proof="ran"', 'data:text/html,<p>active</p>', 'blob:https://example.com/active', 'vbscript:active', 'about:blank', 'mindwtr://capture?title=test', 'mindwtr://open?task=', 'mindwtr://open?project=p1', 'ms-msdt:/id a', 'search-ms:query=a', 'smb://host/share', 'things:///show?id=1'])('rejects active or unsupported attachment scheme %s before any opener', async (uri) => {
         const openSpy = vi.spyOn(window, 'open');
 
-        await expect(openAttachmentTarget(uri, 'unsafe-link')).rejects.toThrow('Attachment link protocol is not supported.');
+        await expect(openAttachmentTarget(uri, 'unsafe-link')).rejects.toBeInstanceOf(ExternalLinkRefusedError);
 
         expect(openSpy).not.toHaveBeenCalled();
         expect(invokeMock).not.toHaveBeenCalled();

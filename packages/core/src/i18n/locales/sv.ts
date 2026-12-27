@@ -283,6 +283,7 @@ export const svOverrides: Record<string, string> = {
         'markdown.copyLink': "Kopiera länk",
         'markdown.openLinkFailed': "Det gick inte att öppna länken. Kontrollera att appen som hanterar den är installerad. Du kan kopiera länken och öppna den där.",
         'markdown.copyLinkFailed': "Det gick inte att kopiera länken.",
+        'links.refused': "Mindwtr öppnade inte länken eftersom den kanske inte är säker.",
 
         'nav.main': 'Huvud',
         'nav.inbox': 'Inkorg',

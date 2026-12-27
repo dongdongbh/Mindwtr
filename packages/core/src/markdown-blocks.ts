@@ -1,5 +1,5 @@
 import { parseInlineMarkdown, parseMarkdownReferenceHref } from './markdown';
-import { isSafeMarkdownExternalHref } from './markdown-links';
+import { classifyExternalLink } from './external-link-policy';
 import { isImageAttachment } from './task-view-model';
 import type { Attachment, Project, Task } from './types';
 
@@ -184,7 +184,8 @@ export function resolveMarkdownInline(text: string, lookup: MarkdownLinkLookup):
                 ? { type: 'link', text: token.text, target: { kind: 'task', id: reference.id, projectId: task.projectId ?? null } }
                 : { type: 'deletedReference', text: token.text, entityType: 'task' };
         }
-        if (isSafeMarkdownExternalHref(token.href)) return { type: 'link', text: token.text, target: { kind: 'external', href: token.href } };
+        const link = classifyExternalLink(token.href, 'phone');
+        if (link.action === 'open') return { type: 'link', text: token.text, target: { kind: 'external', href: link.href } };
         return { type: 'text', text: token.text };
     });
 }

@@ -2,6 +2,7 @@
 
 
 import { DEFAULT_AREA_COLOR } from './color-constants';
+import { classifyExternalLink } from './external-link-policy';
 import { formatI18nTemplate, tFallback } from './i18n';
 import { formatListItemCount } from './list-count';
 import { buildPersonSearchQuery, getPersonNameKey } from './people';
@@ -49,19 +50,9 @@ export function parseManageOpenSections(raw: string | null | undefined): Record<
     }
 }
 
-const SAFE_PERSON_REFERENCE_PROTOCOLS = new Set(['http:', 'https:', 'mailto:', 'tel:', 'obsidian:']);
-
-
-export const isSafePersonReferenceLink = (value: string | undefined): value is string => {
-    const trimmed = value?.trim();
-    if (!trimmed) return false;
-    try {
-        const url = new URL(trimmed);
-        return SAFE_PERSON_REFERENCE_PROTOCOLS.has(url.protocol);
-    } catch {
-        return false;
-    }
-};
+export const isSafePersonReferenceLink = (value: string | undefined): value is string => (
+    classifyExternalLink(value ?? '', 'phone').action === 'open'
+);
 
 
 export type ManageUntranslatedText = {
@@ -155,6 +146,7 @@ export const sortManagePeople = (people: readonly Person[]): Person[] => [...peo
 export function buildManagePersonRow(person: Person, taskCountByName: ReadonlyMap<string, number>, t: Translate) {
     const taskCount = taskCountByName.get(getPersonNameKey(person.name)) ?? 0;
     const referenceLink = person.referenceLink?.trim();
+    const link = classifyExternalLink(referenceLink ?? '', 'phone');
     const countLabel = formatListItemCount(taskCount, 'task', t);
     return {
         taskCount,
@@ -166,7 +158,7 @@ export function buildManagePersonRow(person: Person, taskCountByName: ReadonlyMa
 
         searchQuery: buildPersonSearchQuery(person.name),
 
-        referenceLink: isSafePersonReferenceLink(referenceLink) ? referenceLink : null,
+        referenceLink: link.action === 'open' ? link.href : null,
     };
 }
 

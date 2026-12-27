@@ -3,11 +3,9 @@ import { isLocalAttachmentPath, resolveAttachmentOpenTarget, toAttachmentBrowser
 import { isTauriRuntime } from './runtime';
 import { invokeNative } from './tauri-invoke';
 import { isSandboxMode, parseEntityOpenUrl } from '@mindwtr/core';
-import { isUpNoteHref, openExternalLink } from './external-link';
+import { isUpNoteHref, openExternalLink, requireDirectExternalLink } from './external-link';
 import { OpenAttachmentTaskEvent } from './navigation-events';
-import { logInfo, logWarn } from './app-log';
-
-const EXTERNAL_ATTACHMENT_LINK = /^(?:(?:https?|upnote|joplin|obsidian|message|x-devonthink-item|ms-windows-store):\/\/|(?:mailto|tel|mid):)\S+$/i;
+import { logInfo } from './app-log';
 
 export async function openAttachmentTarget(uri: string, attachmentId?: string): Promise<void> {
     if (isSandboxMode()) throw new Error('Unavailable in sandbox.');
@@ -18,21 +16,15 @@ export async function openAttachmentTarget(uri: string, attachmentId?: string): 
         window.dispatchEvent(new OpenAttachmentTaskEvent(target.id));
         return;
     }
-    if (!isLocalAttachmentPath(trimmed) && !EXTERNAL_ATTACHMENT_LINK.test(trimmed)) {
-        void logWarn('Attachment link protocol refused', {
-            scope: 'attachment', force: true,
-            extra: { releaseCheck: 'v1.3.9/web-attachment-open-policy', outcome: 'refused-protocol' },
-        });
-        throw new Error('Attachment link protocol is not supported.');
-    }
+    const externalLink = isLocalAttachmentPath(trimmed) ? null : requireDirectExternalLink(trimmed, 'attachment');
     if (isUpNoteHref(uri)) {
         await openExternalLink(uri, 'attachment');
         return;
     }
 
     if (isTauriRuntime()) {
-        if (!isLocalAttachmentPath(trimmed)) {
-            await openShell(trimmed);
+        if (externalLink) {
+            await openShell(externalLink);
             if (/^joplin:\/\//i.test(trimmed)) void logInfo('Joplin link handed to the OS', {
                 scope: 'links', force: true,
                 extra: { },

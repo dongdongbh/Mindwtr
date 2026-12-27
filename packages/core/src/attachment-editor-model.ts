@@ -4,6 +4,7 @@
 import type { Attachment, Project } from './types';
 import type { AttachmentAvailabilityOutcome } from './mobile-attachment-availability';
 import { getAttachmentDisplayTitle, normalizeLinkAttachmentInput, parseAttachmentLinkBatch } from './attachment-link-utils';
+import { classifyExternalLink, externalLinkTypeForLog } from './external-link-policy';
 import { validateAttachmentForUpload } from './attachment-validation';
 import { formatI18nTemplate, tFallback } from './i18n';
 import { isLikelyFilePath } from './mobile-sync-utils';
@@ -11,7 +12,7 @@ import { isImageAttachment } from './task-view-model';
 import { isAttachmentKeptWithoutFile } from './unreachable-attachments';
 import { isNeverUploadedAttachmentRefusedHere } from './attachment-upload-refusal';
 import { taskEditValuesEqual } from './json-value-equality';
-import { logInfo } from './logger';
+import { logInfo, logWarn } from './logger';
 
 type Translate = (key: string) => string;
 
@@ -65,7 +66,6 @@ export type AttachmentOpenPlan =
     | { kind: 'file'; uri: string; mimeType: string | null; viewMimeType: string };
 
 const AUDIO_EXTENSION = /\.(m4a|aac|mp3|wav|caf|ogg|oga|3gp|3gpp)$/i;
-const URL_SCHEME = /^[a-z][a-z0-9+.-]*:\/\//i;
 
 
 const MIME_BY_EXTENSION: Record<string, string> = {
@@ -334,17 +334,29 @@ export const getAttachmentOpenLinkFailedMessage = (t: Translate): string => (
     tFallback(t, 'attachments.openLinkFailed', 'Could not open this link.')
 );
 
+export const getExternalLinkRefusedMessage = (t: Translate): string => (
+    tFallback(t, 'links.refused', 'Mindwtr did not open this link because it may not be safe.')
+);
 
 export function planAttachmentOpen(resolved: Attachment, input: { audio: boolean; t: Translate }): AttachmentOpenPlan {
     if (resolved.kind === 'link') {
-        if (isLikelyFilePath(resolved.uri) && !URL_SCHEME.test(resolved.uri)) {
+        const link = classifyExternalLink(resolved.uri, 'phone');
+        const pointsToFile = link.action === 'none' ? isLikelyFilePath(resolved.uri) : link.type === 'file';
+        if (pointsToFile) {
             return {
                 kind: 'alert',
                 message: formatI18nTemplate(tFallback(input.t, 'attachments.linkedFileElsewhere',
                     'This link points to a file on another device: {{path}}. Open it there, or attach the file instead of linking it.'), { path: resolved.uri }),
             };
         }
-        return { kind: 'link', uri: resolved.uri };
+        if (link.action === 'refuse') {
+            logWarn('External link refused', {
+                scope: 'links', force: true,
+                context: { releaseCheck: 'v1.4.2/link-refused', linkType: externalLinkTypeForLog(link.type), surface: 'attachment' },
+            });
+            return { kind: 'alert', message: getExternalLinkRefusedMessage(input.t) };
+        }
+        return { kind: 'link', uri: link.action === 'open' ? link.href : resolved.uri };
     }
     if (input.audio && isAudioAttachment(resolved)) return { kind: 'audio', attachment: resolved };
     if (isImageAttachment(resolved)) return { kind: 'image', attachment: resolved };

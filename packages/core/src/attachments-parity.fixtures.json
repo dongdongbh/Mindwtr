@@ -3406,8 +3406,9 @@
     "action": "open:file-url",
     "events": [
      [
-      "openURL",
-      "file:///home/me/report.pdf"
+      "alert",
+      "Attachments",
+      "This link points to a file on another device: file:///home/me/report.pdf. Open it there, or attach the file instead of linking it."
      ]
     ],
     "attachments": [

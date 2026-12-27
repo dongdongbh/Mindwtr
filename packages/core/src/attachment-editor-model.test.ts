@@ -14,6 +14,7 @@ import {
 import { getAttachmentDownloadIdentity, hasAttachmentDownloadIdentity } from './mobile-attachment-availability';
 import { rememberUnreachableAttachments } from './unreachable-attachments';
 import { clearAttachmentUploadGiveUps, recordNeverUploadedAttachmentRefusal } from './attachment-upload-refusal';
+import { consoleLogger, setLogger } from './logger';
 import type { Attachment } from './types';
 
 const AT = '2026-09-01T00:00:00.000Z';
@@ -299,6 +300,24 @@ describe('attachment editor model', () => {
         expect(planAttachmentOpen(memo, { audio: true, t })).toEqual({ kind: 'audio', attachment: memo });
         expect(planAttachmentOpen(memo, { audio: false, t })).toMatchObject({ kind: 'file', viewMimeType: '*/*' });
         expect(resolveAttachmentViewMimeType('file:///a/x.unknown', ' text/plain ')).toBe('text/plain');
+    });
+
+    it.each(['javascript:alert(1)', 'intent://a#Intent;end', 'content://b/c', 'itms-services://?url=a', 'things://a\u202eb'])('refuses the link %s and logs only its type', (uri) => {
+        const lines: unknown[] = [];
+        setLogger((entry) => { lines.push(entry); });
+        try {
+            expect(planAttachmentOpen({ ...file('l'), kind: 'link', uri }, { audio: true, t })).toEqual({
+                kind: 'alert', message: 'Mindwtr did not open this link because it may not be safe.',
+            });
+            expect(lines).toMatchObject([{ message: 'External link refused', context: { releaseCheck: 'v1.4.2/link-refused', surface: 'attachment' } }]);
+            expect(JSON.stringify(lines)).not.toContain(uri.slice(uri.indexOf(':')));
+        } finally {
+            setLogger(consoleLogger);
+        }
+    });
+
+    it.each(['https://a.example', 'things:///show?id=1', 'ms-word:ofe|u|https://a.example', 'mindwtr://open?task=a'])('still opens the link %s', (uri) => {
+        expect(planAttachmentOpen({ ...file('l'), kind: 'link', uri }, { audio: true, t })).toEqual({ kind: 'link', uri });
     });
 
     it('offers no Download for a row kept without its file, as React Native and desktop show "Missing file"', () => {

@@ -1,0 +1,688 @@
+[
+ {
+  "link": "https://example.com/a?b=c",
+  "desktop": "open",
+  "phone": "open"
+ },
+ {
+  "link": "HTTP://example.com",
+  "desktop": "open",
+  "phone": "open"
+ },
+ {
+  "link": "mailto:person@example.com",
+  "desktop": "open",
+  "phone": "open"
+ },
+ {
+  "link": "tel:+1234",
+  "desktop": "open",
+  "phone": "open"
+ },
+ {
+  "link": "mid:abc@mail.example",
+  "desktop": "open",
+  "phone": "open"
+ },
+ {
+  "link": "obsidian://open?vault=My%20Vault",
+  "desktop": "open",
+  "phone": "open"
+ },
+ {
+  "link": "OBSIDIAN://open?vault=a",
+  "desktop": "open",
+  "phone": "open"
+ },
+ {
+  "link": "upnote://x-callback-url/openNote?noteId=Note%2FCase%2520",
+  "desktop": "open",
+  "phone": "open"
+ },
+ {
+  "link": "joplin://x-callback-url/openNote?id=a",
+  "desktop": "open",
+  "phone": "open"
+ },
+ {
+  "link": "message://%3Cid@mail.example%3E",
+  "desktop": "open",
+  "phone": "open"
+ },
+ {
+  "link": "x-devonthink-item://7AECE09A",
+  "desktop": "open",
+  "phone": "open"
+ },
+ {
+  "link": "ms-windows-store://pdp/?productid=a",
+  "desktop": "open",
+  "phone": "open"
+ },
+ {
+  "link": "https://example.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "desktop": "open",
+  "phone": "open"
+ },
+ {
+  "link": "https://example.com/\u202egnp.exe",
+  "desktop": "open",
+  "phone": "open"
+ },
+ {
+  "link": "things:///show?id=1",
+  "desktop": "ask",
+  "phone": "ask",
+  "href": "things:///show?id=1"
+ },
+ {
+  "link": "zotero://select/items/1",
+  "desktop": "ask",
+  "phone": "ask",
+  "href": "zotero://select/items/1"
+ },
+ {
+  "link": "shortcuts://run-shortcut?name=a",
+  "desktop": "ask",
+  "phone": "ask",
+  "href": "shortcuts://run-shortcut?name=a"
+ },
+ {
+  "link": "onenote:https://example.com/a",
+  "desktop": "ask",
+  "phone": "ask",
+  "href": "onenote:https://example.com/a"
+ },
+ {
+  "link": "msteams:/l/chat/0",
+  "desktop": "ask",
+  "phone": "ask",
+  "href": "msteams:/l/chat/0"
+ },
+ {
+  "link": "spotify:track:1",
+  "desktop": "ask",
+  "phone": "ask",
+  "href": "spotify:track:1"
+ },
+ {
+  "link": "vscode://file/a",
+  "desktop": "ask",
+  "phone": "ask",
+  "href": "vscode://file/a"
+ },
+ {
+  "link": "market://details?id=a",
+  "desktop": "ask",
+  "phone": "ask",
+  "href": "market://details?id=a"
+ },
+ {
+  "link": "sms:12345",
+  "desktop": "ask",
+  "phone": "ask",
+  "href": "sms:12345"
+ },
+ {
+  "link": "obsidian:open",
+  "desktop": "ask",
+  "phone": "ask",
+  "href": "obsidian:open"
+ },
+ {
+  "link": "http:example.com",
+  "desktop": "ask",
+  "phone": "ask",
+  "href": "http:example.com"
+ },
+ {
+  "link": "THINGS:///show",
+  "desktop": "ask",
+  "phone": "ask",
+  "href": "THINGS:///show"
+ },
+ {
+  "link": "x-things:a",
+  "desktop": "ask",
+  "phone": "ask",
+  "href": "x-things:a"
+ },
+ {
+  "link": "web+notes:a",
+  "desktop": "ask",
+  "phone": "ask",
+  "href": "web+notes:a"
+ },
+ {
+  "link": "obsidian://open?vault=My Vault",
+  "desktop": "open",
+  "phone": "open",
+  "href": "obsidian://open?vault=My%20Vault"
+ },
+ {
+  "link": "upnote://a?b=\"c\" --d",
+  "desktop": "open",
+  "phone": "open",
+  "href": "upnote://a?b=%22c%22%20--d"
+ },
+ {
+  "link": "  https://example.com  ",
+  "desktop": "open",
+  "phone": "open",
+  "href": "https://example.com"
+ },
+ {
+  "link": "bear://x/open?title=My Note",
+  "desktop": "ask",
+  "phone": "ask",
+  "href": "bear://x/open?title=My%20Note"
+ },
+ {
+  "link": "bear://x/open?title=\"a\" --b",
+  "desktop": "ask",
+  "phone": "ask",
+  "href": "bear://x/open?title=%22a%22%20--b"
+ },
+ {
+  "link": "bear://x/open?title=a\\\"b",
+  "desktop": "ask",
+  "phone": "ask",
+  "href": "bear://x/open?title=a%5C%22b"
+ },
+ {
+  "link": "bear://p\u0430ypal.example/\u00fc",
+  "desktop": "ask",
+  "phone": "ask",
+  "href": "bear://p%D0%B0ypal.example/%C3%BC"
+ },
+ {
+  "link": "bear://a/\u4e2d",
+  "desktop": "ask",
+  "phone": "ask",
+  "href": "bear://a/%E4%B8%AD"
+ },
+ {
+  "link": "bear://a/%s%n%x",
+  "desktop": "ask",
+  "phone": "ask",
+  "href": "bear://a/%s%n%x"
+ },
+ {
+  "link": "bear://a/<b>&amp;</b>",
+  "desktop": "ask",
+  "phone": "ask",
+  "href": "bear://a/%3Cb%3E&amp;%3C/b%3E"
+ },
+ {
+  "link": "  things:///show  ",
+  "desktop": "ask",
+  "phone": "ask",
+  "href": "things:///show"
+ },
+ {
+  "link": "things://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "desktop": "ask",
+  "phone": "ask",
+  "href": "things://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+ },
+ {
+  "link": "things://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "desktop": "refuse",
+  "phone": "refuse"
+ },
+ {
+  "link": "things://\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc",
+  "desktop": "refuse",
+  "phone": "refuse"
+ },
+ {
+  "link": "things://a\nb",
+  "desktop": "refuse",
+  "phone": "refuse"
+ },
+ {
+  "link": "things://a\r\nb",
+  "desktop": "refuse",
+  "phone": "refuse"
+ },
+ {
+  "link": "things://a\tb",
+  "desktop": "refuse",
+  "phone": "refuse"
+ },
+ {
+  "link": "things://a\u0000b",
+  "desktop": "refuse",
+  "phone": "refuse"
+ },
+ {
+  "link": "things://a\u202eb",
+  "desktop": "refuse",
+  "phone": "refuse"
+ },
+ {
+  "link": "things://a\u200bb",
+  "desktop": "refuse",
+  "phone": "refuse"
+ },
+ {
+  "link": "things://a\u2066b",
+  "desktop": "refuse",
+  "phone": "refuse"
+ },
+ {
+  "link": "things://a\u2028b",
+  "desktop": "refuse",
+  "phone": "refuse"
+ },
+ {
+  "link": "things://a\ufeffb",
+  "desktop": "refuse",
+  "phone": "refuse"
+ },
+ {
+  "link": "things://a\u00adb",
+  "desktop": "refuse",
+  "phone": "refuse"
+ },
+ {
+  "link": "javascript:a",
+  "desktop": "refuse",
+  "phone": "refuse"
+ },
+ {
+  "link": "vbscript:a",
+  "desktop": "refuse",
+  "phone": "refuse"
+ },
+ {
+  "link": "jscript:a",
+  "desktop": "refuse",
+  "phone": "refuse"
+ },
+ {
+  "link": "data:a",
+  "desktop": "refuse",
+  "phone": "refuse"
+ },
+ {
+  "link": "blob:a",
+  "desktop": "refuse",
+  "phone": "refuse"
+ },
+ {
+  "link": "filesystem:a",
+  "desktop": "refuse",
+  "phone": "refuse"
+ },
+ {
+  "link": "about:a",
+  "desktop": "refuse",
+  "phone": "refuse"
+ },
+ {
+  "link": "view-source:a",
+  "desktop": "refuse",
+  "phone": "refuse"
+ },
+ {
+  "link": "jar:a",
+  "desktop": "refuse",
+  "phone": "refuse"
+ },
+ {
+  "link": "file:a",
+  "desktop": "refuse",
+  "phone": "refuse"
+ },
+ {
+  "link": "content:a",
+  "desktop": "refuse",
+  "phone": "refuse"
+ },
+ {
+  "link": "intent:a",
+  "desktop": "refuse",
+  "phone": "refuse"
+ },
+ {
+  "link": "android-app:a",
+  "desktop": "refuse",
+  "phone": "refuse"
+ },
+ {
+  "link": "android.resource:a",
+  "desktop": "refuse",
+  "phone": "refuse"
+ },
+ {
+  "link": "package:a",
+  "desktop": "refuse",
+  "phone": "refuse"
+ },
+ {
+  "link": "prefs:a",
+  "desktop": "refuse",
+  "phone": "refuse"
+ },
+ {
+  "link": "app-prefs:a",
+  "desktop": "refuse",
+  "phone": "refuse"
+ },
+ {
+  "link": "x-apple.systempreferences:a",
+  "desktop": "refuse",
+  "phone": "refuse"
+ },
+ {
+  "link": "itms-services:a",
+  "desktop": "refuse",
+  "phone": "refuse"
+ },
+ {
+  "link": "JavaScript:alert(1)",
+  "desktop": "refuse",
+  "phone": "refuse"
+ },
+ {
+  "link": "data:text/html,<p>a</p>",
+  "desktop": "refuse",
+  "phone": "refuse"
+ },
+ {
+  "link": "file:///etc/passwd",
+  "desktop": "refuse",
+  "phone": "refuse"
+ },
+ {
+  "link": "intent://a#Intent;scheme=b;end",
+  "desktop": "refuse",
+  "phone": "refuse"
+ },
+ {
+  "link": "itms-services://?action=download-manifest&url=a",
+  "desktop": "refuse",
+  "phone": "refuse"
+ },
+ {
+  "link": "search:a",
+  "desktop": "refuse",
+  "phone": "ask"
+ },
+ {
+  "link": "search-ms:a",
+  "desktop": "refuse",
+  "phone": "ask"
+ },
+ {
+  "link": "shell:a",
+  "desktop": "refuse",
+  "phone": "ask"
+ },
+ {
+  "link": "ldap:a",
+  "desktop": "refuse",
+  "phone": "ask"
+ },
+ {
+  "link": "ldaps:a",
+  "desktop": "refuse",
+  "phone": "ask"
+ },
+ {
+  "link": "microsoft-edge:a",
+  "desktop": "refuse",
+  "phone": "ask"
+ },
+ {
+  "link": "windowsdefender:a",
+  "desktop": "refuse",
+  "phone": "ask"
+ },
+ {
+  "link": "hcp:a",
+  "desktop": "refuse",
+  "phone": "ask"
+ },
+ {
+  "link": "its:a",
+  "desktop": "refuse",
+  "phone": "ask"
+ },
+ {
+  "link": "mk:a",
+  "desktop": "refuse",
+  "phone": "ask"
+ },
+ {
+  "link": "res:a",
+  "desktop": "refuse",
+  "phone": "ask"
+ },
+ {
+  "link": "help:a",
+  "desktop": "refuse",
+  "phone": "ask"
+ },
+ {
+  "link": "smb:a",
+  "desktop": "refuse",
+  "phone": "ask"
+ },
+ {
+  "link": "cifs:a",
+  "desktop": "refuse",
+  "phone": "ask"
+ },
+ {
+  "link": "afp:a",
+  "desktop": "refuse",
+  "phone": "ask"
+ },
+ {
+  "link": "nfs:a",
+  "desktop": "refuse",
+  "phone": "ask"
+ },
+ {
+  "link": "dav:a",
+  "desktop": "refuse",
+  "phone": "ask"
+ },
+ {
+  "link": "davs:a",
+  "desktop": "refuse",
+  "phone": "ask"
+ },
+ {
+  "link": "webdav:a",
+  "desktop": "refuse",
+  "phone": "ask"
+ },
+ {
+  "link": "webdavs:a",
+  "desktop": "refuse",
+  "phone": "ask"
+ },
+ {
+  "link": "sftp:a",
+  "desktop": "refuse",
+  "phone": "ask"
+ },
+ {
+  "link": "ssh:a",
+  "desktop": "refuse",
+  "phone": "ask"
+ },
+ {
+  "link": "telnet:a",
+  "desktop": "refuse",
+  "phone": "ask"
+ },
+ {
+  "link": "rlogin:a",
+  "desktop": "refuse",
+  "phone": "ask"
+ },
+ {
+  "link": "tn3270:a",
+  "desktop": "refuse",
+  "phone": "ask"
+ },
+ {
+  "link": "x-man-page:a",
+  "desktop": "refuse",
+  "phone": "ask"
+ },
+ {
+  "link": "applescript:a",
+  "desktop": "refuse",
+  "phone": "ask"
+ },
+ {
+  "link": "apt:a",
+  "desktop": "refuse",
+  "phone": "ask"
+ },
+ {
+  "link": "snap:a",
+  "desktop": "refuse",
+  "phone": "ask"
+ },
+ {
+  "link": "appstream:a",
+  "desktop": "refuse",
+  "phone": "ask"
+ },
+ {
+  "link": "jnlp:a",
+  "desktop": "refuse",
+  "phone": "ask"
+ },
+ {
+  "link": "jnlps:a",
+  "desktop": "refuse",
+  "phone": "ask"
+ },
+ {
+  "link": "ms-msdt:a",
+  "desktop": "refuse",
+  "phone": "ask"
+ },
+ {
+  "link": "ms-settings:a",
+  "desktop": "refuse",
+  "phone": "ask"
+ },
+ {
+  "link": "ms-word:a",
+  "desktop": "refuse",
+  "phone": "ask"
+ },
+ {
+  "link": "ms-appinstaller:a",
+  "desktop": "refuse",
+  "phone": "ask"
+ },
+ {
+  "link": "ms-new-tool:a",
+  "desktop": "refuse",
+  "phone": "ask"
+ },
+ {
+  "link": "MS-MSDT:/id a",
+  "desktop": "refuse",
+  "phone": "ask"
+ },
+ {
+  "link": "ms-windows-store:open",
+  "desktop": "refuse",
+  "phone": "ask"
+ },
+ {
+  "link": "mindwtr://open?task=a",
+  "desktop": "own",
+  "phone": "own"
+ },
+ {
+  "link": "mindwtr://capture?title=a",
+  "desktop": "own",
+  "phone": "own"
+ },
+ {
+  "link": "mindwtr-native-dev://open?task=a",
+  "desktop": "own",
+  "phone": "own"
+ },
+ {
+  "link": "MINDWTR://open?project=a",
+  "desktop": "own",
+  "phone": "own"
+ },
+ {
+  "link": "",
+  "desktop": "none",
+  "phone": "none"
+ },
+ {
+  "link": "note",
+  "desktop": "none",
+  "phone": "none"
+ },
+ {
+  "link": "/tmp/a",
+  "desktop": "none",
+  "phone": "none"
+ },
+ {
+  "link": "C:\\a.txt",
+  "desktop": "none",
+  "phone": "none"
+ },
+ {
+  "link": "c:/a.txt",
+  "desktop": "none",
+  "phone": "none"
+ },
+ {
+  "link": "\\\\host\\share",
+  "desktop": "none",
+  "phone": "none"
+ },
+ {
+  "link": "www.example.com",
+  "desktop": "none",
+  "phone": "none"
+ },
+ {
+  "link": "localhost:3000",
+  "desktop": "none",
+  "phone": "none"
+ },
+ {
+  "link": "example.com:8080/a",
+  "desktop": "none",
+  "phone": "none"
+ },
+ {
+  "link": "1password:a",
+  "desktop": "none",
+  "phone": "none"
+ },
+ {
+  "link": ":a",
+  "desktop": "none",
+  "phone": "none"
+ },
+ {
+  "link": "\u200ejavascript:a",
+  "desktop": "none",
+  "phone": "none"
+ },
+ {
+  "link": "th\u0456ngs://a",
+  "desktop": "none",
+  "phone": "none"
+ }
+]

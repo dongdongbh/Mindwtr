@@ -374,6 +374,7 @@ export const zhHant: Record<string, string> = {
         'markdown.copyLink': "複製連結",
         'markdown.openLinkFailed': "無法開啟此連結。請確認已安裝對應的應用程式。你可以複製連結並在該應用程式中開啟。",
         'markdown.copyLinkFailed': "無法複製此連結。",
+        'links.refused': "此連結可能不安全，Mindwtr 沒有開啟它。",
         'nav.main': '主頁',
         'nav.inbox': '收集箱',
         'nav.board': '看板',

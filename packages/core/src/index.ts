@@ -241,6 +241,7 @@ export * from './sqlite-copy-repair';
 export * from './saved-filter-labels';
 export * from './hierarchy-utils';
 export * from './markdown';
+export * from './external-link-policy';
 export * from './markdown-links';
 export * from './markdown-blocks';
 export * from './html-paste';

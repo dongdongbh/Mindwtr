@@ -312,6 +312,7 @@ export const ukOverrides: Record<string, string> = {
     'markdown.copyLink': "Копіювати посилання",
     'markdown.openLinkFailed': "Не вдалося відкрити посилання. Переконайтеся, що відповідний застосунок установлено. Можна скопіювати посилання й відкрити його там.",
     'markdown.copyLinkFailed': "Не вдалося скопіювати посилання.",
+    'links.refused': "Mindwtr не відкрив це посилання, бо воно може бути небезпечним.",
     "nav.main": "Головна",
     "nav.inbox": "Вхідні",
     "nav.board": "Вид дошки",

@@ -256,6 +256,7 @@ export const frOverrides: Record<string, string> = {
         'markdown.copyLink': "Copier le lien",
         'markdown.openLinkFailed': "Impossible d’ouvrir ce lien. Vérifiez que l’application correspondante est installée. Vous pouvez copier le lien et l’y ouvrir.",
         'markdown.copyLinkFailed': "Impossible de copier ce lien.",
+        'links.refused': "Mindwtr n’a pas ouvert ce lien, car il n’est peut-être pas sûr.",
 
 
         'nav.main': 'Principal',

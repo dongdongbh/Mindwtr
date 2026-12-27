@@ -374,6 +374,7 @@ export const zhHans: Record<string, string> = {
         'markdown.copyLink': "复制链接",
         'markdown.openLinkFailed': "无法打开此链接。请确认已安装对应的应用。你可以复制链接并在该应用中打开。",
         'markdown.copyLinkFailed': "无法复制此链接。",
+        'links.refused': "此链接可能不安全，Mindwtr 没有打开它。",
         'nav.main': '主页',
         'nav.inbox': '收集箱',
         'nav.board': '看板',

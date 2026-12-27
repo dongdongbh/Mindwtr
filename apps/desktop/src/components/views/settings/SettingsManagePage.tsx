@@ -9,10 +9,10 @@ import { DEFAULT_AREA_COLOR, formatI18nTemplate, getPersonNameKey, getPersonTask
 } from '@mindwtr/core';
 import { AreaColorPicker } from '../projects/AreaColorPicker';
 import { sortAreasByColor, sortAreasByName } from '../projects/projects-utils';
+import { openExternalLink, showExternalLinkFailure } from '../../../lib/external-link';
 import { reportError } from '../../../lib/report-error';
 import { dispatchNavigateEvent, personViewId } from '../../../lib/navigation-events';
 import { isImeComposing } from '../../../lib/ime';
-import { isTauriRuntime } from '../../../lib/runtime';
 import type { ConfirmationRequestOptions } from '../../../hooks/useConfirmDialog';
 
 type Labels = {
@@ -353,20 +353,7 @@ function PersonRow({
     const openReferenceLink = async () => {
         const referenceLink = person.referenceLink?.trim();
         if (!isSafePersonReferenceLink(referenceLink)) return;
-        let openError: unknown = null;
-        if (isTauriRuntime()) {
-            try {
-                const { open } = await import('@tauri-apps/plugin-shell');
-                await open(referenceLink);
-                return;
-            } catch (error) {
-                openError = error;
-            }
-        }
-        const opened = window.open(referenceLink, '_blank', 'noopener,noreferrer');
-        if (!opened) {
-            reportError('Failed to open person reference link', openError ?? new Error('Popup blocked'));
-        }
+        await openExternalLink(referenceLink, 'person').catch(() => showExternalLinkFailure(referenceLink, translate));
     };
     const canOpenReferenceLink = isSafePersonReferenceLink(person.referenceLink);
 

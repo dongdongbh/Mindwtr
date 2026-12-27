@@ -248,6 +248,7 @@ const labels = {
         'markdown.copyLink': "Copy link",
         'markdown.openLinkFailed': "Could not open this link. Make sure the app that handles it is installed. You can copy the link and open it there.",
         'markdown.copyLinkFailed': "Could not copy this link.",
+        'links.refused': "Mindwtr did not open this link because it may not be safe.",
 
 
         'nav.main': 'Main',
