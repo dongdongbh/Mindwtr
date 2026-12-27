@@ -293,6 +293,7 @@ export interface Task {
 }
 
 export interface SavedSearch {
+    taskOrder?: string[];
     id: string;
     name: string;
     query: string;

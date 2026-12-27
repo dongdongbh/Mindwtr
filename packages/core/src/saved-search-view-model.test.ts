@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import {
+    applySavedSearchOrder,
     getSavedSearchGlobalSortLabel,
     getSavedSearchOwnSortBy,
     resolveSavedSearchSortBy,
@@ -18,6 +19,14 @@ describe('saved search sort (#1453)', () => {
     afterEach(async () => {
         await flushPendingSave();
         resetForTests();
+    });
+
+    it('appends new matches, skips absent items and keeps filters independent', () => {
+        const matches = [task('c', 'New'), task('a', 'Milk'), task('b', 'Bread')];
+        const ids = (order: string[]) => applySavedSearchOrder(matches, order).map(row => row.id);
+        expect(ids(['b', 'finished', 'a'])).toEqual(['b', 'a', 'c']);
+        expect(ids(['a', 'b'])).toEqual(['a', 'b', 'c']);
+        expect(matches.map(row => row.id)).toEqual(['c', 'a', 'b']);
     });
 
     const settings = { taskSortBy: 'due' } as AppSettings;

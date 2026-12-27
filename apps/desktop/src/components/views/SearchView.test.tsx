@@ -53,6 +53,20 @@ describe('SearchView', () => {
         });
     });
 
+    it('remembers manual order without changing the underlying task order', async () => {
+        const view = renderSearchView();
+        fireEvent.click(view.getByRole('button', { name: 'Save as manual order' }));
+        const initial = useTaskStore.getState().settings.savedSearches![0].taskOrder!;
+        fireEvent.click((await view.findAllByRole('button', { name: /^Move down Launch/ }))[0]);
+        await waitFor(() => expect(useTaskStore.getState().settings.savedSearches![0].taskOrder).toEqual([...initial].reverse()));
+        expect(useTaskStore.getState().tasks.map(task => task.id)).toEqual(['task-1', 'task-2', 'task-3']);
+        view.unmount();
+        const reopened = renderSearchView();
+        expect(reopened.getAllByRole('button', { name: /^Move up Launch/ })[0]).toBeDisabled();
+        fireEvent.click(reopened.getByRole('button', { name: 'Reset manual order' }));
+        await waitFor(() => expect(useTaskStore.getState().settings.savedSearches![0].taskOrder).toBeUndefined());
+    });
+
     it('keeps its own sort on the saved search and can go back to the global sort (#1453)', async () => {
         const before = useTaskStore.getState().settings;
         const view = renderSearchView();

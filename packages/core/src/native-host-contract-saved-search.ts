@@ -100,6 +100,7 @@ export function createSavedSearchMethods(deps: SavedSearchDeps) {
             const areas = sortAreasForDisplay(state.areas);
             const tasks = selectSavedSearchTasks({
                 query: savedSearch?.query || '',
+                taskOrder: savedSearch?.taskOrder,
                 tasks: state.tasks,
                 projects: state.projects,
                 areaFilter: resolveAreaFilterSelection(state.settings.filters, areas),

@@ -2186,6 +2186,7 @@ const labels = {
 
 
         'sort.label': 'Sort',
+        'search.resetOrder': 'Reset manual order',
         'sort.default': 'Default',
         'sort.due': 'Due date',
         'sort.start': 'Start date',

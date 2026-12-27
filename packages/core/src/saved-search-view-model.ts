@@ -64,8 +64,8 @@ export function getSavedSearchGlobalSortLabel(settings: AppSettings | undefined,
 export async function setSavedSearchSortById(id: string, sort: TaskSortBy | null): Promise<boolean> {
     const { settings, updateSettings } = useTaskStore.getState();
     const target = findSavedSearch(settings.savedSearches, id);
-    if (!target || (target.sort ?? null) === sort) return false;
-    const { sort: _previous, ...rest } = target;
+    if (!target || (!target.taskOrder && (target.sort ?? null) === sort)) return false;
+    const { taskOrder: _order, sort: _previous, ...rest } = target;
     const next: SavedSearch = sort === null ? rest : { ...rest, sort };
 
     await updateSettings({ savedSearches: settings.savedSearches!.map((search) => (search === target ? next : search)) });
@@ -73,7 +73,28 @@ export async function setSavedSearchSortById(id: string, sort: TaskSortBy | null
 }
 
 
+export function applySavedSearchOrder(tasks: Task[], order?: string[]): Task[] {
+    if (!Array.isArray(order)) return tasks;
+    const rank = new Map(order.map((id, index) => [id, index]));
+    return [...tasks].sort((a, b) => (rank.get(a.id) ?? order.length) - (rank.get(b.id) ?? order.length));
+}
+
+export async function saveSearchOrder(id: string, visible: string[]): Promise<void> {
+    const { settings, updateSettings } = useTaskStore.getState();
+    const searches = settings.savedSearches;
+    if (!searches) return;
+    await updateSettings({ savedSearches: searches.map(search => {
+        if (search.id !== id) return search;
+        const ids = new Set(visible);
+        const pending = [...visible].reverse();
+        const previous = Array.isArray(search.taskOrder) ? [...new Set(search.taskOrder)] : [];
+        const order = previous.map(key => ids.has(key) ? pending.pop()! : key);
+        return { ...search, taskOrder: [...order, ...pending.reverse()] };
+    }) });
+}
+
 export function selectSavedSearchTasks(input: {
+    taskOrder?: string[];
     query: string;
     tasks: Task[];
     projects: Project[];
@@ -83,12 +104,12 @@ export function selectSavedSearchTasks(input: {
 }): Task[] {
     if (!input.query) return [];
     const projectMap = new Map(input.projects.map((project) => [project.id, project]));
-    return sortTasksBy(
+    return applySavedSearchOrder(sortTasksBy(
         filterTasksBySearch(input.tasks, input.projects, input.query).filter((task) => (
             taskMatchesAreaFilterSelection(task, input.areaFilter, projectMap, input.areaById)
         )),
         input.sortBy,
-    );
+    ), input.taskOrder);
 }
 
 export function buildSavedSearchScreenText(input: {

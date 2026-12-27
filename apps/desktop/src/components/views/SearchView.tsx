@@ -2,6 +2,8 @@ import { useMemo, useCallback, useEffect, useState, useRef } from 'react';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { ErrorBoundary } from '../ErrorBoundary';
 import {
+    applySavedSearchOrder,
+    saveSearchOrder,
     collectBulkTaskTokens,
     filterTasksBySearch,
     getSavedSearchGlobalSortLabel,
@@ -16,7 +18,7 @@ import {
 } from '@mindwtr/core';
 import type { BulkOrganizeTaskUpdateInput } from '@mindwtr/core';
 import { useLanguage } from '../../contexts/language-context';
-import { Trash2 } from 'lucide-react';
+import { ArrowUp, ArrowDown, Trash2 } from 'lucide-react';
 import { usePerformanceMonitor } from '../../hooks/usePerformanceMonitor';
 import { checkBudget } from '../../config/performanceBudgets';
 import { ListBulkActions } from './list/ListBulkActions';
@@ -95,13 +97,13 @@ const energyInUse = useTaskStore((state) => hasTaskEnergyLevel(state.tasks));
 
     const filteredTasks = useMemo(() => {
         if (!query) return [];
-        return sortTasksBy(
+        return applySavedSearchOrder(sortTasksBy(
             filterTasksBySearch(tasks, projects, query).filter((task) =>
                 taskMatchesAreaFilterSelection(task, resolvedAreaFilter, projectMapById, areaById)
             ),
             sortBy
-        );
-    }, [tasks, projects, query, sortBy, resolvedAreaFilter, projectMapById, areaById]);
+        ), savedSearch?.taskOrder);
+    }, [savedSearch?.taskOrder, tasks, projects, query, sortBy, resolvedAreaFilter, projectMapById, areaById]);
     const recentlyCompleted = useRecentlyCompletedRows(
         JSON.stringify([savedSearchId, query, sortBy, resolvedAreaFilter]),
         filteredTasks,
@@ -148,6 +150,36 @@ const energyInUse = useTaskStore((state) => hasTaskEnergyLevel(state.tasks));
     });
 
     const [selectedTaskIndex, setSelectedTaskIndex] = useState(0);
+    const renderTask = (task: (typeof listedTasks)[number], index: number) => {
+        const row = (
+            <StoreTaskItem
+                key={task.id}
+                taskId={task.id}
+                selectionMode={selectionMode}
+                isMultiSelected={multiSelectedIds.has(task.id)}
+                onToggleSelectId={toggleMultiSelect}
+                recentlyCompletedFrom={recentlyCompletedById.get(task.id)}
+            />
+        );
+        if (!savedSearch?.taskOrder || selectionMode || recentlyCompletedById.size) return row;
+        const move = (step: number) => {
+            const ids = [...filteredTaskIds];
+            [ids[index], ids[index + step]] = [ids[index + step], ids[index]];
+            void saveSearchOrder(savedSearchId, ids);
+        };
+        return (
+            <div key={task.id} className="flex items-center gap-2">
+                <div className="flex flex-col">
+                    <button disabled={!index} aria-label={t('projects.moveUp') + ' ' + task.title}
+                        className="p-1 disabled:opacity-30" onClick={() => move(-1)}><ArrowUp size={16} /></button>
+                    <button disabled={index === filteredTaskIds.length - 1} aria-label={t('projects.moveDown') + ' ' + task.title}
+                        className="p-1 disabled:opacity-30" onClick={() => move(1)}><ArrowDown size={16} /></button>
+                </div>
+                <div className="min-w-0 flex-1">{row}</div>
+            </div>
+        );
+    };
+
     useTaskListScope({
         getTasks: () => listedTasks,
         getSelectedIds: () => multiSelectedIds,
@@ -238,8 +270,15 @@ const energyInUse = useTaskStore((state) => hasTaskEnergyLevel(state.tasks));
                     )}
                 </div>
                 {savedSearch && (
-                    <div className="flex items-center gap-2">
-                        <SortBySelect
+                    <div className="flex flex-wrap items-center gap-2">
+                        <button className="rounded-lg border px-2 py-1 text-sm"
+                            aria-pressed={!!savedSearch.taskOrder}
+                            onClick={() => savedSearch.taskOrder
+                                ? void setSavedSearchSortById(savedSearchId, ownSortBy)
+                                : void saveSearchOrder(savedSearchId, filteredTaskIds)}>
+                            {savedSearch.taskOrder ? tFallback(t, 'search.resetOrder', 'Reset manual order') : t('projects.saveSortAsManual')}
+                        </button>
+                        {!savedSearch.taskOrder && <SortBySelect
                             value={sortBy}
                             onChange={(next) => { void setSavedSearchSortById(savedSearchId, next); }}
                             inheritOption={{
@@ -249,7 +288,7 @@ const energyInUse = useTaskStore((state) => hasTaskEnergyLevel(state.tasks));
                             }}
                             className="w-[220px]"
                             t={t}
-                        />
+                        />}
                         <button
                             data-task-selection-toggle
                             onClick={toggleSelectionMode}
@@ -338,29 +377,14 @@ const energyInUse = useTaskStore((state) => hasTaskEnergyLevel(state.tasks));
                                     }}
                                 >
                                     <div className="pb-3">
-                                        <StoreTaskItem
-                                            taskId={task.id}
-                                            selectionMode={selectionMode}
-                                            isMultiSelected={multiSelectedIds.has(task.id)}
-                                            onToggleSelectId={toggleMultiSelect}
-                                            recentlyCompletedFrom={recentlyCompletedById.get(task.id)}
-                                        />
+                                        {renderTask(task, virtualRow.index)}
                                     </div>
                                 </div>
                             );
                         })}
                     </div>
                 ) : (
-                    listedTasks.map(task => (
-                        <StoreTaskItem
-                            key={task.id}
-                            taskId={task.id}
-                            selectionMode={selectionMode}
-                            isMultiSelected={multiSelectedIds.has(task.id)}
-                            onToggleSelectId={toggleMultiSelect}
-                            recentlyCompletedFrom={recentlyCompletedById.get(task.id)}
-                        />
-                    ))
+                    listedTasks.map(renderTask)
                 )}
                 </div>
             </div>
