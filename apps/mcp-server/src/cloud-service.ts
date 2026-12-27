@@ -7,7 +7,7 @@ import {
   type AppData,
 } from '@mindwtr/core';
 
-import { NotFoundError, ValidationError } from './errors.js';
+import { MindwtrToolError, NotFoundError, ValidationError } from './errors.js';
 import { filterUndefined } from './filter-undefined.js';
 import type {
   AddAreaInput,
@@ -39,6 +39,7 @@ import type {
   UpdateTaskInput,
 } from './queries.js';
 import { applyLinkAttachmentsWithResult, buildLinkAttachments } from './link-attachments.js';
+import { TASK_KEY_REUSED_MESSAGE, TASK_VERSION_CONFLICT_MESSAGE, taskIdempotencyKeySchema, taskVersionSchema, type VersionedTask } from './task-write-guards.js';
 import {
   evaluateMcpTaskListQuery,
   normalizeMcpAddTaskInput,
@@ -73,6 +74,24 @@ type SoftDeleted = { deletedAt?: string | null };
 
 const CLOUD_ATTACHMENT_PATCH_ATTEMPTS = 3;
 const CLOUD_ENTITY_ETAG_REQUIRED_ERROR = 'Attachment link updates require Mindwtr Cloud 1.2.8 or newer; this server did not return a strong entity ETag.';
+
+const CLOUD_TOO_OLD_ERROR = 'This Mindwtr Cloud server is too old for idempotencyKey and expectedVersion. Nothing was changed. Update the server to 1.4.3 or newer.';
+
+type CloudTaskAnswer = { task: AppData['tasks'][number]; version?: unknown };
+
+const checkIdempotencyKey = (value: string): string => {
+  if (!taskIdempotencyKeySchema.safeParse(value).success) {
+    throw new ValidationError('idempotencyKey must be 1 to 128 visible ASCII characters without spaces.');
+  }
+  return value;
+};
+
+const checkExpectedVersion = (value: string): string => {
+  if (!taskVersionSchema.safeParse(value).success) {
+    throw new ValidationError('expectedVersion must be the version from a task read.');
+  }
+  return value;
+};
 
 const isLive = <T extends SoftDeleted>(item: T): boolean => !item.deletedAt;
 
@@ -168,6 +187,56 @@ export const createCloudService = (options: CloudServiceOptions): MindwtrService
     } catch (error) {
       throw mapCloudError(error);
     }
+  };
+
+  const readTaskWithVersion = async (id: string): Promise<VersionedTask | null> => {
+    try {
+      const answer = await cloudGetJson<CloudTaskAnswer>(`${apiBase}/tasks/${encodeURIComponent(id)}`, requestOptions);
+      if (!answer?.task) return null;
+      const version = taskVersionSchema.safeParse(answer.version);
+      return version.success ? { ...mapTask(answer.task), version: version.data } : mapTask(answer.task);
+    } catch (error) {
+      if (error instanceof CloudHttpError && error.status === 400) return null;
+      throw error;
+    }
+  };
+
+  const writeGuardedTask = async (
+    method: 'POST' | 'PATCH',
+    path: string,
+    body: unknown,
+    headers: Record<string, string>,
+  ): Promise<VersionedTask> => {
+    let answer: CloudTaskAnswer | null;
+    try {
+      answer = await cloudRequestJson<CloudTaskAnswer>(method, `${apiBase}/guarded${path}`, body, { ...requestOptions, headers });
+    } catch (error) {
+      const status = error instanceof CloudHttpError ? error.status : undefined;
+      if (status === 404) throw new ValidationError(CLOUD_TOO_OLD_ERROR);
+      if (status === 412) throw new MindwtrToolError(TASK_VERSION_CONFLICT_MESSAGE, 'task_version_conflict');
+      if (status === 409 && method === 'POST') throw new MindwtrToolError(TASK_KEY_REUSED_MESSAGE, 'idempotency_conflict');
+      throw mapCloudError(error);
+    }
+    const version = taskVersionSchema.safeParse(answer?.version);
+    if (!answer?.task || !version.success) {
+      throw new Error('Mindwtr Cloud returned an invalid response. The write outcome is unknown; read the task before retrying.');
+    }
+    return { ...mapTask(answer.task), version: version.data };
+  };
+
+  const editGuardedTask = (id: string, expectedVersion: string, patch: Record<string, unknown>): Promise<VersionedTask> => (
+    writeGuardedTask('PATCH', `/tasks/${encodeURIComponent(id)}`, patch, { 'If-Match': `"mindwtr-entity-${expectedVersion}"` })
+  );
+
+  const replaceLinksInExpectedVersion = async (
+    id: string,
+    expectedVersion: string,
+    links: Exclude<UpdateTaskInput['attachments'], undefined>,
+  ): Promise<Task['attachments']> => {
+    const current = await readTaskWithVersion(id);
+    if (current && current.version === undefined) throw new ValidationError(CLOUD_TOO_OLD_ERROR);
+    if (current?.version !== expectedVersion) throw new MindwtrToolError(TASK_VERSION_CONFLICT_MESSAGE, 'task_version_conflict');
+    return applyLinkAttachmentsWithResult(current.attachments, links).attachments;
   };
 
   const readEntityForConditionalPatch = async <T>(
@@ -310,7 +379,9 @@ export const createCloudService = (options: CloudServiceOptions): MindwtrService
         .sort((left, right) => left.name.toLowerCase().localeCompare(right.name.toLowerCase()) || right.updatedAt.localeCompare(left.updatedAt))
         .map(mapPerson);
     },
-    getTask: findTask,
+    getTask: async (input) => (
+      (input.includeDeleted ? null : await readTaskWithVersion(input.id)) ?? await findTask(input)
+    ),
     getReviewSnapshot: async () => {
       const data = await readData();
       return {
@@ -323,15 +394,27 @@ export const createCloudService = (options: CloudServiceOptions): MindwtrService
     getProject: findProject,
     getSection: findSection,
     getPerson: findPerson,
-    addTask: async (input: AddTaskInput) => {
+    addTask: async (input: AddTaskInput & { idempotencyKey?: string }) => {
+      const idempotencyKey = input.idempotencyKey === undefined ? undefined : checkIdempotencyKey(input.idempotencyKey);
       const normalized = normalizeMcpAddTaskInput(input, { attachmentsMode: 'build' });
       const body = normalized.quickAdd ? { input: normalized.quickAdd, props: normalized.props } : { title: normalized.title, props: normalized.props };
-      const result = await request<{ task: AppData['tasks'][number] }>('POST', '/tasks', body);
+      const task = idempotencyKey === undefined
+        ? mapTask((await request<CloudTaskAnswer>('POST', '/tasks', body)).task)
+        : await writeGuardedTask('POST', '/tasks', body, { 'Idempotency-Key': idempotencyKey });
       logViewSectionWrite(options.logInfo, 'task', 'create', input.viewSectionIds);
-      return mapTask(result.task);
+      return task;
     },
-    updateTask: async (input: UpdateTaskInput) => {
+    updateTask: async (input: UpdateTaskInput & { expectedVersion?: string }) => {
       const patch = normalizeMcpUpdateTaskPatch(input, { nullMode: 'preserve-null' });
+      if (input.expectedVersion !== undefined) {
+        const expectedVersion = checkExpectedVersion(input.expectedVersion);
+        if (input.attachments !== undefined) {
+          patch.attachments = await replaceLinksInExpectedVersion(input.id, expectedVersion, input.attachments);
+        }
+        const task = await editGuardedTask(input.id, expectedVersion, patch);
+        logViewSectionWrite(options.logInfo, 'task', 'update', input.viewSectionIds);
+        return task;
+      }
       if (input.attachments !== undefined) {
         const task = await conditionalAttachmentPatch<AppData['tasks'][number]>(
           `/tasks/${encodeURIComponent(input.id)}`,
@@ -348,7 +431,9 @@ export const createCloudService = (options: CloudServiceOptions): MindwtrService
       return mapTask(result.task);
     },
     completeTask: async (id: string, controls?: { expectedVersion?: string }) => {
-      if (controls?.expectedVersion !== undefined) throw new ValidationError('Conditional completion requires the desktop Local API backend.');
+      if (controls?.expectedVersion !== undefined) {
+        return editGuardedTask(id, checkExpectedVersion(controls.expectedVersion), { status: 'done' });
+      }
       const result = await request<{ task: AppData['tasks'][number] }>('POST', `/tasks/${encodeURIComponent(id)}/complete`);
       return mapTask(result.task);
     },

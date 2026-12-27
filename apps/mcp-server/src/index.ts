@@ -17,7 +17,8 @@ import * as z from 'zod';
 
 import { listViewSectionsSchema, viewSectionIdsSchema } from './view-sections.js';
 import { createCloudService } from './cloud-service.js';
-import { createLocalApiService, localApiIdempotencyKeySchema, localApiTaskVersionSchema, validateLocalApiUrl, type LocalApiTask } from './local-api-service.js';
+import { createLocalApiService, validateLocalApiUrl } from './local-api-service.js';
+import { taskIdempotencyKeySchema, taskVersionSchema, type VersionedTask } from './task-write-guards.js';
 import { getMindwtrToolErrorCode, ReadOnlyError, ValidationError } from './errors.js';
 import { parseArgs, parseBooleanFlag, readStringFlag, type FlagEnv, type FlagMap, type FlagValue } from './flags.js';
 import {
@@ -510,6 +511,9 @@ const INBOX_ADD_TASK_FIELDS = {
   startReminderLeadMinutes: true,
 } as const;
 
+const IDEMPOTENCY_KEY_HELP = 'Set idempotencyKey to repeat the same creation safely: the same key with the same input makes only one task. Use a new key for each new task. Agents that share one account must not share keys.';
+const EXPECTED_VERSION_HELP = 'Set expectedVersion to the version from mindwtr_get_task to save only when the task has not changed since that read. A change in a field that you do not see also counts.';
+
 const inboxAddTaskSchema = addTaskSchema
   .pick(INBOX_ADD_TASK_FIELDS as { [Field in keyof typeof addTaskSchema.shape]?: true })
   .extend({ title: z.string().trim().min(1).max(MAX_TASK_TITLE_LENGTH).describe('Task title') });
@@ -711,9 +715,10 @@ export const registerMindwtrTools = (
   server: McpServer,
   service: MindwtrService,
   readonly: boolean,
-  options: { readonlyMessage?: string; localApi?: boolean; inboxOnly?: boolean; logToolCall?: ToolCallLogger } = {},
+  options: { readonlyMessage?: string; localApi?: boolean; cloud?: boolean; inboxOnly?: boolean; logToolCall?: ToolCallLogger } = {},
 ) => {
   const withMcpErrorHandling = createToolErrorHandling(options.logToolCall);
+  const guardsTaskWrites = options.localApi || options.cloud;
   const editToolServer = options.inboxOnly ? undefined : server;
   const supports = (tool: BackendOptionalTool): boolean => !service.unsupportedTools?.has(tool);
   const withReadonlyMcpErrorHandling = <TInput>(
@@ -723,8 +728,8 @@ export const registerMindwtrTools = (
     if (readonly) throw new ReadOnlyError(options.readonlyMessage);
     return await handler(input);
   });
-  const taskResponse = (task: LocalApiTask): McpToolResponse => {
-    if (!options.localApi || task.version === undefined) return createMcpTextResponse({ task });
+  const taskResponse = (task: VersionedTask): McpToolResponse => {
+    if (!guardsTaskWrites || task.version === undefined) return createMcpTextResponse({ task });
     const { version, ...value } = task;
     return createMcpTextResponse({ task: value, version });
   };
@@ -741,7 +746,7 @@ export const registerMindwtrTools = (
         ...input,
       });
       if (options.localApi) {
-        const localTasks: LocalApiTask[] = tasks;
+        const localTasks: VersionedTask[] = tasks;
         const versions = Object.fromEntries(localTasks.flatMap((task) => task.version === undefined ? [] : [[task.id, task.version]]));
         return createMcpTextResponse({ tasks: localTasks.map(({ version: _version, ...task }) => task), ...(Object.keys(versions).length > 0 ? { versions } : {}) });
       }
@@ -860,11 +865,13 @@ export const registerMindwtrTools = (
     {
       annotations: { title: 'Add Task', ...createHints },
       description: options.inboxOnly
-        ? 'Add a task to the Inbox. This server only captures: it cannot set a status, file the task into a project, section or area, or change existing items.'
-        : options.localApi ? 'Add a task through the desktop Local API. Provide a title and explicit fields; quickAdd is unavailable. Set idempotencyKey to retry the same creation safely with identical input.' : 'Add a task to the configured Mindwtr backend.',
+        ? `Add a task to the Inbox. This server only captures: it cannot set a status, file the task into a project, section or area, or change existing items.${guardsTaskWrites ? ` ${IDEMPOTENCY_KEY_HELP}` : ''}`
+        : options.localApi ? `Add a task through the desktop Local API. Provide a title and explicit fields; quickAdd is unavailable. ${IDEMPOTENCY_KEY_HELP}`
+          : options.cloud ? `Add a task to the self-hosted Mindwtr Cloud account. ${IDEMPOTENCY_KEY_HELP}` : 'Add a task to the configured Mindwtr backend.',
       inputSchema: options.inboxOnly
-        ? (options.localApi ? inboxAddTaskSchema.extend({ idempotencyKey: localApiIdempotencyKeySchema.optional() }) : inboxAddTaskSchema).strict()
-        : options.localApi ? addTaskSchema.omit({ quickAdd: true }).extend({ title: z.string().trim().min(1).max(MAX_TASK_TITLE_LENGTH), idempotencyKey: localApiIdempotencyKeySchema.optional() }).strict() : addTaskSchema.strict(),
+        ? (guardsTaskWrites ? inboxAddTaskSchema.extend({ idempotencyKey: taskIdempotencyKeySchema.optional() }) : inboxAddTaskSchema).strict()
+        : options.localApi ? addTaskSchema.omit({ quickAdd: true }).extend({ title: z.string().trim().min(1).max(MAX_TASK_TITLE_LENGTH), idempotencyKey: taskIdempotencyKeySchema.optional() }).strict()
+          : options.cloud ? addTaskSchema.extend({ idempotencyKey: taskIdempotencyKeySchema.optional() }).strict() : addTaskSchema.strict(),
     },
     withReadonlyMcpErrorHandling('mindwtr_add_task', async (input) => {
       const normalizedInput = normalizeAddTaskInput(options.inboxOnly ? toInboxAddTaskInput(input) : input);
@@ -881,8 +888,10 @@ export const registerMindwtrTools = (
     'mindwtr_update_task',
     {
       annotations: { title: 'Update Task', ...overwriteOrDeleteHints },
-      description: options.localApi ? 'Update a task through the desktop Local API. Set expectedVersion from get_task to reject stale edits. Attachment replacement is unavailable; use the complete tool for completion. Unsupported lifecycle changes are rejected.' : 'Update a task in the configured Mindwtr backend.',
-      inputSchema: options.localApi ? updateTaskSchema.omit({ attachments: true }).extend({ expectedVersion: localApiTaskVersionSchema.optional() }).strict() : updateTaskSchema.strict(),
+      description: options.localApi ? `Update a task through the desktop Local API. ${EXPECTED_VERSION_HELP} Attachment replacement is unavailable; use the complete tool for completion. Unsupported lifecycle changes are rejected.`
+        : options.cloud ? `Update a task in the self-hosted Mindwtr Cloud account. ${EXPECTED_VERSION_HELP}` : 'Update a task in the configured Mindwtr backend.',
+      inputSchema: options.localApi ? updateTaskSchema.omit({ attachments: true }).extend({ expectedVersion: taskVersionSchema.optional() }).strict()
+        : options.cloud ? updateTaskSchema.extend({ expectedVersion: taskVersionSchema.optional() }).strict() : updateTaskSchema.strict(),
     },
     withReadonlyMcpErrorHandling('mindwtr_update_task', async (input) => {
 
@@ -897,11 +906,12 @@ export const registerMindwtrTools = (
     'mindwtr_complete_task',
     {
       annotations: { title: 'Complete Task', ...idempotentWriteHints },
-      description: options.localApi ? 'Mark a task done through the desktop Local API. Set expectedVersion from a task read to reject concurrent edits.' : 'Mark a task as done in the configured Mindwtr backend.',
-      inputSchema: options.localApi ? completeTaskSchema.extend({ expectedVersion: localApiTaskVersionSchema.optional() }).strict() : completeTaskSchema.strict(),
+      description: options.localApi ? `Mark a task done through the desktop Local API. ${EXPECTED_VERSION_HELP}`
+        : options.cloud ? `Mark a task done in the self-hosted Mindwtr Cloud account. ${EXPECTED_VERSION_HELP}` : 'Mark a task as done in the configured Mindwtr backend.',
+      inputSchema: guardsTaskWrites ? completeTaskSchema.extend({ expectedVersion: taskVersionSchema.optional() }).strict() : completeTaskSchema.strict(),
     },
     withReadonlyMcpErrorHandling('mindwtr_complete_task', async (input) => {
-      const expectedVersion = options.localApi && 'expectedVersion' in input ? localApiTaskVersionSchema.optional().parse(input.expectedVersion) : undefined;
+      const expectedVersion = guardsTaskWrites && 'expectedVersion' in input ? taskVersionSchema.optional().parse(input.expectedVersion) : undefined;
       const task = await service.completeTask(input.id, expectedVersion === undefined ? undefined : { expectedVersion });
       return taskResponse(task);
     }),
@@ -911,7 +921,7 @@ export const registerMindwtrTools = (
     editToolServer?.registerTool('mindwtr_reopen_task', {
       annotations: { title: 'Reopen Task', ...idempotentWriteHints },
       description: 'Reopen an ordinary done or archived task through the desktop Local API. Recurring history requires the app. Set expectedVersion to reject concurrent edits.',
-      inputSchema: z.object({ id: z.string().min(1), status: z.enum(['inbox', 'next', 'waiting', 'someday']).optional(), expectedVersion: localApiTaskVersionSchema.optional() }).strict(),
+      inputSchema: z.object({ id: z.string().min(1), status: z.enum(['inbox', 'next', 'waiting', 'someday']).optional(), expectedVersion: taskVersionSchema.optional() }).strict(),
     }, withReadonlyMcpErrorHandling('mindwtr_reopen_task', async (input) => {
       if (!service.reopenTask) throw new ValidationError('This backend does not support reopening tasks.');
       return taskResponse(await service.reopenTask(input));
@@ -1170,6 +1180,7 @@ export const createMindwtrMcpServer = (service: MindwtrService, config: ServerCo
 
   registerMindwtrTools(server, service, config.readonly, {
     localApi: config.backend === 'api',
+    cloud: config.backend === 'cloud',
     inboxOnly: config.inboxOnly,
     ...(debug ? { logToolCall } : {}),
     readonlyMessage: config.backend === 'cloud'

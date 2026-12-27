@@ -20,6 +20,7 @@ import {
   sortMcpAreas,
 } from './task-domain.js';
 import { buildTaskCreateFieldsShape, buildTaskUpdateFieldsShape } from './task-field-schemas.js';
+import { TASK_KEY_REUSED_MESSAGE, TASK_VERSION_CONFLICT_MESSAGE, taskIdempotencyKeySchema, taskVersionSchema, type VersionedTask } from './task-write-guards.js';
 
 import { logViewSectionWrite } from './view-sections.js';
 
@@ -31,16 +32,13 @@ export type LocalApiServiceOptions = {
   logInfo?: (message: string, context?: Record<string, unknown>) => void;
 };
 
-export const localApiIdempotencyKeySchema = z.string().regex(/^[\x21-\x7e]{1,128}$/);
-export const localApiTaskVersionSchema = z.string().regex(/^sha256-[0-9a-f]{64}$/);
-export type LocalApiTask = Task & { version?: string };
 type LocalApiService = Omit<MindwtrService, 'getTask' | 'addTask' | 'updateTask' | 'listTasks' | 'completeTask' | 'reopenTask'> & {
-  listTasks: (input: ListTasksInput) => Promise<LocalApiTask[]>;
-  getTask: (input: GetTaskInput) => Promise<LocalApiTask>;
-  addTask: (input: AddTaskInput & { idempotencyKey?: string }) => Promise<LocalApiTask>;
-  updateTask: (input: UpdateTaskInput & { expectedVersion?: string }) => Promise<LocalApiTask>;
-  completeTask: (id: string, controls?: { expectedVersion?: string }) => Promise<LocalApiTask>;
-  reopenTask: (input: Parameters<NonNullable<MindwtrService['reopenTask']>>[0]) => Promise<LocalApiTask>;
+  listTasks: (input: ListTasksInput) => Promise<VersionedTask[]>;
+  getTask: (input: GetTaskInput) => Promise<VersionedTask>;
+  addTask: (input: AddTaskInput & { idempotencyKey?: string }) => Promise<VersionedTask>;
+  updateTask: (input: UpdateTaskInput & { expectedVersion?: string }) => Promise<VersionedTask>;
+  completeTask: (id: string, controls?: { expectedVersion?: string }) => Promise<VersionedTask>;
+  reopenTask: (input: Parameters<NonNullable<MindwtrService['reopenTask']>>[0]) => Promise<VersionedTask>;
 };
 
 export const LOCAL_API_UNSUPPORTED_PROJECT_FIELDS = [
@@ -103,12 +101,12 @@ const createTaskSchema = z.object({
   ...createTaskShape,
   title: titleSchema,
   attachments: linkAttachmentsCreateSchema.optional(),
-  idempotencyKey: localApiIdempotencyKeySchema.optional(),
+  idempotencyKey: taskIdempotencyKeySchema.optional(),
 }).strict();
 const patchTaskSchema = z.object({
   ...patchTaskShape,
   id: z.string().min(1),
-  expectedVersion: localApiTaskVersionSchema.optional(),
+  expectedVersion: taskVersionSchema.optional(),
 }).strict();
 const projectFieldsShape = {
   colorOverride: z.string().regex(/^#[0-9a-f]{6}$/i).nullable().optional(),
@@ -243,13 +241,13 @@ export const createLocalApiService = (options: LocalApiServiceOptions): LocalApi
       if (response.status >= 300 && response.status < 400) throw new LocalApiRequestError('Desktop Local API redirects are unsupported.', 'validation_error');
       if (response.status === 401 || response.status === 403) throw new LocalApiRequestError('Desktop Local API token is invalid or expired. Check the token in desktop settings.', 'validation_error');
       if (response.status === 404) throw new LocalApiRequestError('Desktop Local API entity or endpoint not found.', 'not_found');
-      if (response.status === 412) throw new LocalApiRequestError('The task changed. Read it again and review your update before retrying.', 'task_version_conflict');
+      if (response.status === 412) throw new LocalApiRequestError(TASK_VERSION_CONFLICT_MESSAGE, 'task_version_conflict');
       if (!response.ok) {
 
         if (response.status === 409) {
           let code: unknown;
           try { code = asRecord(await Promise.race([response.json(), timeout]))?.code; } catch {                              }
-          if (code === 'idempotency_conflict') throw new LocalApiRequestError('This idempotency key was already used with different task input. Reuse the original input or start a new operation.', code);
+          if (code === 'idempotency_conflict') throw new LocalApiRequestError(TASK_KEY_REUSED_MESSAGE, code);
           if (code === 'idempotency_capacity') throw new LocalApiRequestError('Desktop Local API cannot retain another idempotent create receipt yet. Retry later with the same key and input.', code);
           if (code === 'recurrence_requires_app') throw new LocalApiRequestError('This recurring task requires the desktop app for this operation.', 'validation_error');
           throw new LocalApiRequestError('Desktop Local API rejected a lifecycle conflict. Check the task or project in the app.', 'validation_error');
@@ -293,7 +291,7 @@ export const createLocalApiService = (options: LocalApiServiceOptions): LocalApi
         if (reliability.requireVersion || result.etag !== null) return malformedResponse();
         return value;
       }
-      const version = localApiTaskVersionSchema.parse(result.body.version);
+      const version = taskVersionSchema.parse(result.body.version);
       if (result.etag !== `"${version}"`) return malformedResponse();
       return { ...value, version };
     } catch {
@@ -308,7 +306,7 @@ export const createLocalApiService = (options: LocalApiServiceOptions): LocalApi
     return result[key].map((value) => {
       const entity = validateEntity<T>(value, kind);
       if (!versions) return entity;
-      const version = localApiTaskVersionSchema.safeParse(Object.hasOwn(versions, entity.id) ? versions[entity.id] : undefined);
+      const version = taskVersionSchema.safeParse(Object.hasOwn(versions, entity.id) ? versions[entity.id] : undefined);
       if (!version.success) return malformedResponse();
       return { ...entity, version: version.data };
     });
@@ -358,7 +356,7 @@ export const createLocalApiService = (options: LocalApiServiceOptions): LocalApi
         entities<Section>('/sections', 'sections', 'section'),
       ]);
       return {
-        tasks: tasks.map(({ version: _version, ...task }: LocalApiTask) => task),
+        tasks: tasks.map(({ version: _version, ...task }: VersionedTask) => task),
         projects: projects.filter((project) => !project.deletedAt).map(normalizeMcpProjectRow),
         sections: sections.filter((section) => !section.deletedAt),
         settings: null,
@@ -367,7 +365,7 @@ export const createLocalApiService = (options: LocalApiServiceOptions): LocalApi
     listAreas: async () => sortMcpAreas(await entities<Area>('/areas', 'areas', 'area')),
     getTask: async (input) => {
       parseInput(getEntitySchema, input, 'task');
-      const task = await entity<LocalApiTask>('GET', entityPath('tasks', input.id), 'task', undefined, input.id);
+      const task = await entity<VersionedTask>('GET', entityPath('tasks', input.id), 'task', undefined, input.id);
       if (!input.includeDeleted && task.deletedAt) throw new NotFoundError('Task not found.');
       return task;
     },
@@ -384,7 +382,7 @@ export const createLocalApiService = (options: LocalApiServiceOptions): LocalApi
       const normalized = normalizeMcpAddTaskInput(parsed as AddTaskInput, {
         attachmentsMode: idempotencyKey === undefined ? 'build' : 'inputs',
       });
-      const task = await entity<LocalApiTask>('POST', idempotencyKey === undefined ? '/tasks' : '/v1/tasks', 'task', { title: normalized.title, props: normalized.props }, undefined,
+      const task = await entity<VersionedTask>('POST', idempotencyKey === undefined ? '/tasks' : '/v1/tasks', 'task', { title: normalized.title, props: normalized.props }, undefined,
         idempotencyKey === undefined ? {} : { headers: { 'Idempotency-Key': idempotencyKey }, requireVersion: true });
       logViewSectionWrite(options.logInfo, 'task', 'create', input.viewSectionIds);
       return task;
@@ -395,20 +393,20 @@ export const createLocalApiService = (options: LocalApiServiceOptions): LocalApi
       const expectedVersion = parsed.expectedVersion;
       const path = entityPath('tasks', input.id);
       const patch = normalizeMcpUpdateTaskPatch(parsed as UpdateTaskInput, { nullMode: 'preserve-null' });
-      const task = await entity<LocalApiTask>('PATCH', expectedVersion === undefined ? path : `/v1${path}`, 'task', patch, input.id,
+      const task = await entity<VersionedTask>('PATCH', expectedVersion === undefined ? path : `/v1${path}`, 'task', patch, input.id,
         expectedVersion === undefined ? {} : { headers: { 'If-Match': `"${expectedVersion}"` }, requireVersion: true });
       logViewSectionWrite(options.logInfo, 'task', 'update', input.viewSectionIds);
       return task;
     },
     completeTask: async (id, controls = {}) => {
-      const { expectedVersion } = parseInput(z.object({ expectedVersion: localApiTaskVersionSchema.optional() }).strict(), controls, 'task completion');
+      const { expectedVersion } = parseInput(z.object({ expectedVersion: taskVersionSchema.optional() }).strict(), controls, 'task completion');
       const path = `${entityPath('tasks', id)}/complete`;
-      return entity<LocalApiTask>('POST', expectedVersion === undefined ? path : `/v2${path}`, 'task', undefined, id,
+      return entity<VersionedTask>('POST', expectedVersion === undefined ? path : `/v2${path}`, 'task', undefined, id,
         expectedVersion === undefined ? {} : { headers: { 'If-Match': `"${expectedVersion}"` }, requireVersion: true });
     },
     reopenTask: async (input) => {
-      const parsed = parseInput(z.object({ id: z.string().min(1), status: z.enum(['inbox', 'next', 'waiting', 'someday']).optional(), expectedVersion: localApiTaskVersionSchema.optional() }).strict(), input, 'task reopen');
-      return entity<LocalApiTask>('POST', `${entityPath('tasks', parsed.id)}/reopen`, 'task', { status: parsed.status ?? 'next' }, parsed.id,
+      const parsed = parseInput(z.object({ id: z.string().min(1), status: z.enum(['inbox', 'next', 'waiting', 'someday']).optional(), expectedVersion: taskVersionSchema.optional() }).strict(), input, 'task reopen');
+      return entity<VersionedTask>('POST', `${entityPath('tasks', parsed.id)}/reopen`, 'task', { status: parsed.status ?? 'next' }, parsed.id,
         { requireVersion: true, ...(parsed.expectedVersion === undefined ? {} : { headers: { 'If-Match': `"${parsed.expectedVersion}"` } }) });
     },
     restoreTask: async (id) => entity<Task>('POST', `${entityPath('tasks', id)}/restore`, 'task', undefined, id),

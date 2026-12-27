@@ -13,6 +13,7 @@ import type { MindwtrService } from './service.js';
 
 type RegisteredTool = {
   name: string;
+  description: string;
   inputSchema: ZodTypeAny;
   annotations?: ToolAnnotations;
 
@@ -31,6 +32,7 @@ const createMockServer = () => {
       const inputSchema = meta?.inputSchema as ZodTypeAny;
       tools.set(name, {
         name,
+        description: String(meta?.description ?? ''),
         inputSchema,
         annotations: meta?.annotations,
         handler: async (input: any) => handler(inputSchema.parse(input ?? {})),
@@ -389,6 +391,55 @@ describe('mcp server index', () => {
     expect(otherComplete.safeParse({ id: 't1', expectedVersion: version }).success).toBe(false);
     expect(otherAdd.safeParse({ title: 'Capture' }).success).toBe(true);
     expect(otherUpdate.safeParse({ id: 't1', title: 'Changed' }).success).toBe(true);
+  });
+
+  test('Cloud mode offers the key and the version, explains them, and returns the version beside the task', async () => {
+    const { server, tools } = createMockServer();
+    const version = `sha256-${'a'.repeat(64)}`;
+    const received: unknown[] = [];
+    const answer = { ...mockTask(), version };
+    const service = {
+      ...createMockService(),
+      getTask: async () => answer,
+      addTask: async (input: unknown) => { received.push(input); return answer; },
+      updateTask: async (input: unknown) => { received.push(input); return answer; },
+      completeTask: async (id: string, controls?: { expectedVersion?: string }) => { received.push({ id, ...controls }); return answer; },
+    };
+    registerMindwtrTools(server, service, false, { cloud: true });
+    const call = async (name: string, input: Record<string, unknown>) => {
+      const tool = tools.get(name)!;
+      expect(tool.inputSchema.safeParse(input).success).toBe(true);
+      return JSON.parse((await tool.handler(input)).content[0].text);
+    };
+    const expected = { task: mockTask(), version };
+    expect(await call('mindwtr_get_task', { id: 't1' })).toEqual(expected);
+    expect(await call('mindwtr_add_task', { title: 'Capture', idempotencyKey: 'capture' })).toEqual(expected);
+    expect(await call('mindwtr_add_task', { quickAdd: 'Capture @home', idempotencyKey: 'quick' })).toEqual(expected);
+    expect(await call('mindwtr_update_task', { id: 't1', attachments: [], expectedVersion: version })).toEqual(expected);
+    expect(await call('mindwtr_complete_task', { id: 't1', expectedVersion: version })).toEqual(expected);
+    expect(received).toMatchObject([
+      { title: 'Capture', idempotencyKey: 'capture' },
+      { quickAdd: 'Capture @home', idempotencyKey: 'quick' },
+      { id: 't1', attachments: [], expectedVersion: version },
+      { id: 't1', expectedVersion: version },
+    ]);
+    expect(tools.has('mindwtr_reopen_task')).toBe(false);
+    expect(tools.get('mindwtr_add_task')!.inputSchema.safeParse({ title: 'Capture', idempotencyKey: '' }).success).toBe(false);
+  });
+
+  test('every tool that takes a key or a version says how to use it', () => {
+    for (const options of [{ cloud: true }, { localApi: true }, { cloud: true, inboxOnly: true }, { localApi: true, inboxOnly: true }]) {
+      const { server, tools } = createMockServer();
+      registerMindwtrTools(server, createMockService(), false, options);
+      const add = tools.get('mindwtr_add_task')!;
+      expect(add.inputSchema.safeParse({ title: 'Capture', idempotencyKey: 'capture' }).success).toBe(true);
+      expect(add.description).toContain('Use a new key for each new task.');
+      expect(add.description).toContain('Agents that share one account must not share keys.');
+      if (options.inboxOnly) continue;
+      for (const name of ['mindwtr_update_task', 'mindwtr_complete_task']) {
+        expect(tools.get(name)!.description).toContain('A change in a field that you do not see also counts.');
+      }
+    }
   });
 
   test('registers all mindwtr tools', () => {

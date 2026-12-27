@@ -465,7 +465,7 @@ export const createService = (
       return updated;
     },
     completeTask: async (id, controls) => {
-      if (controls?.expectedVersion !== undefined) throw new ValidationError('Conditional completion requires the desktop Local API backend.');
+      if (controls?.expectedVersion !== undefined) throw new ValidationError('Conditional completion requires the desktop Local API or Mindwtr Cloud.');
       return runCoreWriteWithRetries(resolveOptions, deps, (core) => core.completeTask(id));
     },
     deleteTask: async (id) => runCoreWriteWithRetries(resolveOptions, deps, (core) => core.deleteTask(id)),

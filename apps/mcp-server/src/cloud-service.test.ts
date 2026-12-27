@@ -4,16 +4,137 @@ import type { AddressInfo } from 'node:net';
 import type { AppData } from '@mindwtr/core';
 
 import { createCloudService } from './cloud-service.js';
+import type { AddTaskInput, UpdateTaskInput } from './queries.js';
 
 const iso = '2026-01-01T00:00:00.000Z';
 
-test('conditional completion is refused before contacting the Cloud backend', async () => {
-  let requests = 0;
-  const service = createCloudService({ url: 'https://mindwtr.example.com', token: 'fixture-token',
-    fetcher: async () => { requests++; throw new Error('Unexpected request'); },
+const version = `sha256-${'a'.repeat(64)}`;
+const newerVersion = `sha256-${'b'.repeat(64)}`;
+const guardedTask = { id: 'task-1', title: 'Guarded', status: 'inbox', tags: [], contexts: [], createdAt: iso, updatedAt: iso, rev: 1, revBy: 'cloud' };
+
+type RecordedCall = { method: string; path: string; headers: Headers; body: Record<string, unknown> | undefined };
+const guardedFixture = (reply: (call: RecordedCall) => { status?: number; body: unknown }) => {
+  const calls: RecordedCall[] = [];
+  const service = createCloudService({
+    url: 'https://mindwtr.example.com',
+    token: 'fixture-token',
+    fetcher: async (input, init) => {
+      const call: RecordedCall = {
+        method: init?.method ?? 'GET',
+        path: new URL(String(input)).pathname,
+        headers: new Headers(init?.headers),
+        body: typeof init?.body === 'string' ? JSON.parse(init.body) : undefined,
+      };
+      calls.push(call);
+      const { status = 200, body } = reply(call);
+      return new Response(JSON.stringify(body), { status });
+    },
   });
-  await expect(service.completeTask('task', { expectedVersion: `sha256-${'a'.repeat(64)}` })).rejects.toThrow('requires the desktop Local API backend');
-  expect(requests).toBe(0);
+  return { service, calls, paths: () => calls.map((call) => `${call.method} ${call.path}`) };
+};
+
+describe('Cloud writes that are safe to repeat', () => {
+  test('sends the key and the version to the guarded addresses and returns the new version', async () => {
+    const { service, calls, paths } = guardedFixture(() => ({ body: { task: guardedTask, version } }));
+    const versioned = { ...guardedTask, version };
+    expect(await service.getTask({ id: 'task-1' })).toEqual(versioned);
+    expect(await service.addTask({ title: 'Guarded', idempotencyKey: 'request-1' } as AddTaskInput)).toEqual(versioned);
+    expect(await service.updateTask({ id: 'task-1', title: 'New', expectedVersion: version } as UpdateTaskInput)).toEqual(versioned);
+    expect(await service.completeTask('task-1', { expectedVersion: version })).toEqual(versioned);
+
+    expect(paths()).toEqual([
+      'GET /v1/tasks/task-1', 'POST /v1/guarded/tasks', 'PATCH /v1/guarded/tasks/task-1', 'PATCH /v1/guarded/tasks/task-1',
+    ]);
+    expect(calls[1].headers.get('Idempotency-Key')).toBe('request-1');
+    expect(calls[1].body).toEqual({ title: 'Guarded', props: {} });
+    expect(calls[2].headers.get('If-Match')).toBe(`"mindwtr-entity-${version}"`);
+    expect(calls[2].body).toEqual({ title: 'New' });
+    expect(calls[3].headers.get('If-Match')).toBe(`"mindwtr-entity-${version}"`);
+    expect(calls[3].body).toEqual({ status: 'done' });
+  });
+
+  test('sends an attachment change once, and only for the version that was read', async () => {
+    const link = { id: 'link', kind: 'link', title: 'Page', uri: 'https://example.com', createdAt: iso, updatedAt: iso };
+    const current = guardedFixture(() => ({ body: { task: { ...guardedTask, attachments: [link] }, version } }));
+    await current.service.updateTask({ id: 'task-1', attachments: [{ uri: 'https://example.org' }], expectedVersion: version } as UpdateTaskInput);
+    expect(current.paths()).toEqual(['GET /v1/tasks/task-1', 'PATCH /v1/guarded/tasks/task-1']);
+    expect(current.calls[1].headers.get('If-Match')).toBe(`"mindwtr-entity-${version}"`);
+
+    const changed = guardedFixture(() => ({ body: { task: guardedTask, version: newerVersion } }));
+    await expect(changed.service.updateTask({ id: 'task-1', attachments: [], expectedVersion: version } as UpdateTaskInput))
+      .rejects.toMatchObject({ code: 'task_version_conflict' });
+    expect(changed.paths()).toEqual(['GET /v1/tasks/task-1']);
+  });
+
+  test('reports a conflict once and does not repeat the write', async () => {
+    const answers = [
+      [412, 'task_version_conflict', 'The task changed. Read it again and review your update before retrying.'],
+      [409, 'idempotency_conflict', 'This idempotency key was already used with different task input. Reuse the original input or start a new operation.'],
+    ] as const;
+    for (const [status, code, message] of answers) {
+      const { service, calls } = guardedFixture(() => ({ status, body: { error: 'server text' } }));
+      const write = status === 412
+        ? service.updateTask({ id: 'task-1', title: 'New', expectedVersion: version } as UpdateTaskInput)
+        : service.addTask({ title: 'Guarded', idempotencyKey: 'request-1' } as AddTaskInput);
+      await expect(write).rejects.toMatchObject({ code, message });
+      expect(calls).toHaveLength(1);
+    }
+    const focusLimit = guardedFixture(() => ({ status: 409, body: { error: 'Focus limit reached' } }));
+    await expect(focusLimit.service.updateTask({ id: 'task-1', isFocusedToday: true, expectedVersion: version } as UpdateTaskInput))
+      .rejects.toMatchObject({ code: 'validation_error', message: 'Focus limit reached' });
+  });
+
+  test('says that an old server is too old and never writes without the protection', async () => {
+    const { service, paths } = guardedFixture(({ path }) => (
+      path.startsWith('/v1/guarded/') ? { status: 404, body: { error: 'Not found' } } : { body: { task: guardedTask } }
+    ));
+    expect(await service.getTask({ id: 'task-1' })).toEqual(guardedTask as never);
+    const writes = [
+      () => service.addTask({ title: 'Guarded', idempotencyKey: 'request-1' } as AddTaskInput),
+      () => service.updateTask({ id: 'task-1', title: 'New', expectedVersion: version } as UpdateTaskInput),
+      () => service.completeTask('task-1', { expectedVersion: version }),
+    ];
+    for (const write of writes) {
+      await expect(write()).rejects.toMatchObject({
+        code: 'validation_error',
+        message: 'This Mindwtr Cloud server is too old for idempotencyKey and expectedVersion. Nothing was changed. Update the server to 1.4.3 or newer.',
+      });
+    }
+    await expect(service.updateTask({ id: 'task-1', attachments: [], expectedVersion: version } as UpdateTaskInput)).rejects.toMatchObject({ code: 'validation_error' });
+    expect(paths().filter((path) => !path.startsWith('GET ') && !path.includes('/v1/guarded/'))).toEqual([]);
+  });
+
+  test('refuses an unsuitable key or version before it contacts the server and never repeats the value', async () => {
+    const { service, calls } = guardedFixture(() => ({ body: {} }));
+    for (const idempotencyKey of ['', 'x'.repeat(129), 'secret words', '\t', '\u00e9']) {
+      await expect(service.addTask({ title: 'Guarded', idempotencyKey } as AddTaskInput)).rejects.toMatchObject({
+        code: 'validation_error', message: 'idempotencyKey must be 1 to 128 visible ASCII characters without spaces.',
+      });
+    }
+    for (const expectedVersion of ['', '1', '*', `"${version}"`]) {
+      const refusal = { code: 'validation_error', message: 'expectedVersion must be the version from a task read.' };
+      await expect(service.updateTask({ id: 'task-1', title: 'New', expectedVersion } as UpdateTaskInput)).rejects.toMatchObject(refusal);
+      await expect(service.completeTask('task-1', { expectedVersion })).rejects.toMatchObject(refusal);
+    }
+    expect(calls).toHaveLength(0);
+  });
+
+  test('says that the outcome is unknown when a guarded answer has no version', async () => {
+    const { service } = guardedFixture(() => ({ body: { task: guardedTask } }));
+    await expect(service.addTask({ title: 'Guarded', idempotencyKey: 'request-1' } as AddTaskInput)).rejects.toThrow('outcome is unknown');
+    await expect(service.completeTask('task-1', { expectedVersion: version })).rejects.toThrow('outcome is unknown');
+  });
+
+  test('reads a task that the single-task address refuses from the library', async () => {
+    const { service, paths } = guardedFixture(({ path }) => (
+      path === '/v1/data'
+        ? { body: { tasks: [{ ...guardedTask, id: 'old id' }], projects: [], sections: [], areas: [], settings: {} } }
+        : { status: 400, body: { error: 'Invalid task id' } }
+    ));
+    expect((await service.getTask({ id: 'old id' })).title).toBe('Guarded');
+    await expect(service.getTask({ id: 'missing' })).rejects.toMatchObject({ code: 'not_found', message: 'Task not found: missing' });
+    expect(paths()).toEqual(['GET /v1/tasks/old%20id', 'GET /v1/data', 'GET /v1/tasks/missing', 'GET /v1/data']);
+  });
 });
 
 test('a redirected Cloud read is refused before the other address is contacted', async () => {

@@ -134,7 +134,7 @@ describe('inbox write scope tool advertisement', () => {
         const { tools } = await client.listTools();
         const addTask = tools.find((tool) => tool.name === 'mindwtr_add_task');
         const fields = Object.keys((addTask?.inputSchema as { properties?: Record<string, unknown> }).properties ?? {}).sort();
-        const expected = config.backend === 'api' ? [...INBOX_ADD_FIELDS, 'idempotencyKey'].sort() : INBOX_ADD_FIELDS;
+        const expected = config.backend === 'local' ? INBOX_ADD_FIELDS : [...INBOX_ADD_FIELDS, 'idempotencyKey'].sort();
         expect(fields).toEqual(expected);
         expect(tools.map((tool) => tool.name).filter((name) => OUT_OF_SCOPE_WRITE_TOOLS.includes(name))).toEqual([]);
       } finally {

@@ -100,7 +100,7 @@ The npm package is read-only by default. Add `--write` (or set `MINDWTR_MCP_WRIT
 Use `--write=inbox` (or `MINDWTR_MCP_WRITE=inbox`) when an assistant should only capture tasks for you to process later. In this scope:
 
 - The server lists the read tools and `mindwtr_add_task` only. Every other write tool is not listed, and a call to it is refused.
-- `mindwtr_add_task` takes a `title` and these fields: `dueDate`, `startTime`, `reviewAt`, `recurrence`, `contexts`, `tags`, `description`, `priority`, `energyLevel`, `assignedTo`, `timeEstimate`, `attachments`, `taskMode`, `relativeStartOffset`, `checklist`, `textDirection`, `location`, and the reminder fields. In Local API mode it also takes `idempotencyKey`.
+- `mindwtr_add_task` takes a `title` and these fields: `dueDate`, `startTime`, `reviewAt`, `recurrence`, `contexts`, `tags`, `description`, `priority`, `energyLevel`, `assignedTo`, `timeEstimate`, `attachments`, `taskMode`, `relativeStartOffset`, `checklist`, `textDirection`, `location`, and the reminder fields. In Local API and Cloud mode it also takes `idempotencyKey`.
 - A call that passes `status`, `projectId`, `sectionId`, `areaId`, `viewSectionIds`, `cancelledAt`, `isFocusedToday` or `quickAdd` is rejected, and nothing is written. Quick-add text is refused because it can create a project or set a status.
 - The task is always created with status `inbox`.
 
@@ -173,7 +173,7 @@ Desktop 1.3.8 adds optional protection for task creation and edits in Local API 
 
 The next desktop release also returns a sibling `versions` map from `mindwtr_list_tasks`, keyed by task ID, so conditional edits do not need a separate read for every listed task. `mindwtr_complete_task` accepts optional `expectedVersion` in Local API mode and uses a protected `/v2` endpoint; a stale completion makes no changes or recurring successor. The built-in desktop MCP server supports the same condition on `mindwtr_archive_task`. Task objects remain unchanged in list responses.
 
-Both arguments are optional. Without them, writes keep their existing behavior. Protected requests use versioned desktop endpoints and fail on older desktop versions without falling back to an unprotected write. Older desktop reads can omit `version`. These arguments are unavailable in Cloud and direct SQLite mode; unsupported task input fields are rejected. Attachment replacement and lifecycle restrictions below still apply.
+Both arguments are optional. Without them, writes keep their existing behavior. Protected requests use versioned desktop endpoints and fail on older desktop versions without falling back to an unprotected write. Older desktop reads can omit `version`. [Cloud mode](#repeat-and-edit-tasks-safely-in-cloud-mode) has the same arguments. Direct SQLite mode does not; unsupported task input fields are rejected. Attachment replacement and lifecycle restrictions below still apply.
 
 | MCP capability | Desktop Local API support |
 | --- | --- |
@@ -213,7 +213,14 @@ MINDWTR_MCP_CLOUD_TOKEN="$MINDWTR_TOKEN" \
 npx -y mindwtr-mcp
 ```
 
-Cloud mode uses the self-hosted Cloud API. Reads come from the current `/v1/data` snapshot; with `--write`, task/project/section/area writes go through the Cloud server's per-resource REST endpoints (`POST /v1/tasks`, `PATCH /v1/tasks/:id`, and so on), so they get the same validation and revision stamping as any other client. Without `--write`, write tools return `read_only`. Person edits and restoring deleted tasks are not available in Cloud mode yet.
+Cloud mode uses the self-hosted Cloud API. `mindwtr_get_task` reads one task; other reads come from the current `/v1/data` snapshot. With `--write`, task/project/section/area writes go through the Cloud server's per-resource REST endpoints (`POST /v1/tasks`, `PATCH /v1/tasks/:id`, and so on), so they get the same validation and revision stamping as any other client. Without `--write`, write tools return `read_only`. Person edits and restoring deleted tasks are not available in Cloud mode yet.
+
+#### Repeat and edit tasks safely in Cloud mode
+
+These two optional arguments need Mindwtr Cloud 1.4.3 or newer. An older server refuses them with a clear message and changes nothing. The helper never repeats such a write without the protection. Without the arguments, writes work as before.
+
+- `mindwtr_add_task` accepts `idempotencyKey`, 1–128 visible ASCII characters without spaces. When an answer is lost, send the same input with the same key again: the server returns the task it already made and does not make a second one. You get the task as it is now, also when it was edited or deleted in the meantime. Different input with the same key returns `idempotency_conflict`. Use a new key for each new task. A key belongs to the account, so two agents that share one account must not share keys. The server keeps no list of keys and does not log them. A key works as long as its task exists, and for at least 90 days after the task was deleted.
+- `mindwtr_get_task`, a task creation with a key, and a task edit with a version return `{ "task": { ... }, "version": "sha256-..." }`. Pass the version unchanged as `expectedVersion` to `mindwtr_update_task` or `mindwtr_complete_task`. If a device or another agent changed the task after your read, the write returns `task_version_conflict` and changes nothing. A change in a field that you do not see also counts. Read the task again and review the changes before you retry. Task lists carry no versions in Cloud mode.
 
 This does not make Mindwtr Cloud itself a hosted MCP server. It is still the same stdio helper, backed by a Cloud URL that you operate.
 
@@ -570,7 +577,7 @@ Any MCP-compatible client can work as long as it can launch a **stdio** server w
   - `cancelledAt` is an ISO timestamp with timezone. Setting it closes the task as cancelled (`archived`) without counting it as completed or generating its next recurrence. Moving it to an active status or completing it clears cancellation. Update every syncing client before using cancellation; older writers can discard the marker.
   - `waitingSince` is read-only. Mindwtr sets it to the current time when a task's status becomes `waiting`. Moving the task to another active status removes it. A completed or cancelled task keeps it, so reopening the task to `waiting` continues the same wait. Tasks read back from these tools include it.
 - `mindwtr_complete_task` **(requires `--write`)**
-  - Input: `{ id }`
+  - Input: `{ id, expectedVersion? }` (`expectedVersion`: Local API and Cloud mode)
 - `mindwtr_reopen_task` **(requires `--write`, Local API and built-in desktop MCP)**
   - Input: `{ id, status?, expectedVersion? }` (`status`: `inbox`, `next`, `waiting`, or `someday`; defaults to `next`)
 - `mindwtr_delete_task` **(requires `--write`)**
