@@ -1597,12 +1597,20 @@ export function createProjectedRecurringTask(
     };
 }
 
+function isUndatedAfterCompletionTask(task: Task): boolean {
+    return getRecurrenceStrategy(task.recurrence) === 'fluid'
+        && !task.startTime && !task.dueDate && !task.reviewAt
+        && !task.deletedAt && isTaskActionable(task) && !isProjectedRecurringTask(task);
+}
+
 export function getProjectedRecurringTaskCalendarDate(
     task: Task,
     projectedAtIso: string = new Date().toISOString()
 ): string | undefined {
-    const projectedTask = createProjectedRecurringTask(task, projectedAtIso);
-    return projectedTask ? getTaskCalendarOccurrenceDate(projectedTask) : undefined;
+    const nextTask = isUndatedAfterCompletionTask(task)
+        ? createNextRecurringTask(task, projectedAtIso, task.status)
+        : createProjectedRecurringTask(task, projectedAtIso);
+    return nextTask ? getTaskCalendarOccurrenceDate(nextTask) : undefined;
 }
 
 
@@ -1619,7 +1627,7 @@ export function getRecurringTaskPreviewDate(
 ): string | undefined {
     const previewSource: Task = task.showFutureRecurrence ? task : { ...task, showFutureRecurrence: true };
     const current = createCurrentRecurringCalendarTask(previewSource, projectedAtIso);
-    if (current?.startTime) return current.startTime;
+    if (current?.startTime && !isUndatedAfterCompletionTask(task)) return current.startTime;
     return getProjectedRecurringTaskCalendarDate(previewSource, projectedAtIso);
 }
 

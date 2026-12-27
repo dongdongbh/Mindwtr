@@ -3044,6 +3044,27 @@ describe('createNextRecurringTask late completion coherence', () => {
 });
 
 describe('getRecurringTaskPreviewDate', () => {
+    it.each([
+        { rule: 'daily', rrule: 'FREQ=DAILY;INTERVAL=60' },
+        { rule: 'daily', rrule: 'FREQ=DAILY' },
+        { rule: 'weekly', rrule: 'FREQ=WEEKLY;INTERVAL=2;BYDAY=SU' },
+        { rule: 'monthly', rrule: 'FREQ=MONTHLY;BYDAY=1TH' },
+        { rule: 'monthly', rrule: 'FREQ=MONTHLY;BYMONTHDAY=9' },
+        { rule: 'yearly', rrule: 'FREQ=YEARLY' },
+    ] as const)('shows the date that completing an undated after-completion task today creates: $rrule', ({ rule, rrule }) => {
+        const now = '2026-12-27T15:34:00.000Z';
+        const task: Task = {
+            id: 'undated', title: 'Change the filter', status: 'next', tags: [], contexts: [],
+            recurrence: { rule, strategy: 'fluid', rrule }, createdAt: now, updatedAt: now,
+        };
+        const created = createNextRecurringTask(task, now, 'next');
+        expect(created?.startTime).toBeTruthy();
+        expect(getRecurringTaskPreviewDate(task, now)).toBe(created?.startTime);
+        expect(getProjectedRecurringTaskCalendarDate({ ...task, showFutureRecurrence: true }, now)).toBe(created?.startTime);
+        expect(getRecurringTaskPreviewDate({ ...task, status: 'done' }, now)).toBeUndefined();
+        expect(getRecurringTaskPreviewDate({ ...task, deletedAt: now }, now)).toBeUndefined();
+    });
+
     const nowIso = '2026-07-03T12:00:00.000Z';
     const base: Task = {
         id: 'preview-1',
