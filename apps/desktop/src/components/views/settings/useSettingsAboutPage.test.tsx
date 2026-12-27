@@ -38,9 +38,11 @@ vi.mock('@tauri-apps/api/core', () => ({
     invoke: vi.fn(async () => null),
 }));
 
+const logErrorMock = vi.hoisted(() => vi.fn(async () => null));
 vi.mock('../../../lib/app-log', async (importOriginal) => ({
     ...(await importOriginal<typeof import('../../../lib/app-log')>()),
     getLogPath: vi.fn(async () => ''),
+    logError: logErrorMock,
 }));
 
 const reportErrorMock = vi.hoisted(() => vi.fn());
@@ -106,6 +108,24 @@ describe('useSettingsAboutPage background update check', () => {
         render(<Harness />);
         await new Promise((resolve) => setTimeout(resolve, 50));
         expect(updateServiceMock.checkForUpdates).toHaveBeenCalledTimes(1);
+    });
+
+    it('only logs a failed background check, but reports a failed check from the button and shows it on the page', async () => {
+        const offline = new TypeError('Load failed');
+        runtimeMock.getInstallSourceOrFallback.mockResolvedValue('winget');
+        updateServiceMock.checkForUpdates.mockRejectedValue(offline);
+
+        let result!: AboutPageResult;
+        render(<CaptureHarness onResult={(value) => { result = value; }} />);
+        await waitFor(() => expect(logErrorMock).toHaveBeenCalledWith(offline, {
+            scope: 'updates', step: 'Background update check failed',
+        }));
+        expect(reportErrorMock).not.toHaveBeenCalled();
+        expect(result.aboutPageProps.updateError).toBeNull();
+
+        await act(async () => { await result.aboutPageProps.onCheckUpdates(); });
+        expect(reportErrorMock).toHaveBeenCalledExactlyOnceWith('Update check failed', offline, { userMessage: undefined });
+        expect(result.aboutPageProps.updateError).toContain('Load failed');
     });
 
     it('reports the localized copy, not the error message, when the check is rate-limited', async () => {

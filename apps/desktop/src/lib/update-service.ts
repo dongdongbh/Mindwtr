@@ -1,8 +1,7 @@
 
 
 
-import { logInfo } from "./app-log";
-import { reportError } from "./report-error";
+import { logError, logInfo } from "./app-log";
 import { isFlatpakRuntime, isTauriRuntime } from "./runtime";
 import { invokeNative } from "./tauri-invoke";
 
@@ -199,6 +198,10 @@ type FetchLike = (
   init?: RequestInit,
 ) => Promise<Response>;
 
+const logUpdateFailure = (step: string, error: unknown): void => {
+  void logError(error, { scope: "updates", step });
+};
+
 let cachedTauriFetch: FetchLike | null | undefined;
 
 const loadTauriFetch = async (): Promise<FetchLike | null> => {
@@ -219,10 +222,7 @@ const loadTauriFetch = async (): Promise<FetchLike | null> => {
       typeof mod.fetch === "function" ? (mod.fetch as FetchLike) : null;
   } catch (error) {
 
-    reportError("Failed to load native HTTP client for update checks", error, {
-      category: "network",
-      toast: false,
-    });
+    logUpdateFailure("Failed to load native HTTP client for update checks", error);
     cachedTauriFetch = null;
   }
   return cachedTauriFetch;
@@ -707,9 +707,7 @@ export async function checkForUpdates(
         if (outcome.kind === "full") githubRelease = outcome.release;
         else githubDegraded = outcome;
       } catch (error) {
-        reportError("Failed to fetch GitHub release notes for Microsoft Store update", error, {
-          toast: false,
-        });
+        logUpdateFailure("Failed to fetch GitHub release notes for Microsoft Store update", error);
       }
       const githubLatestVersion = githubRelease
         ? normalizeComparableVersion(githubRelease.tag_name)
@@ -748,7 +746,7 @@ export async function checkForUpdates(
       try {
         sourceResult = await fetchSourceVersion(installSource);
       } catch (error) {
-        reportError(`Failed to check ${installSource} for updates`, error);
+        logUpdateFailure(`Failed to check ${installSource} for updates`, error);
       }
     }
 
@@ -760,7 +758,7 @@ export async function checkForUpdates(
       if (!sourceResult) {
         throw error;
       }
-      reportError("Failed to check GitHub fallback for updates", error);
+      logUpdateFailure("Failed to check GitHub fallback for updates", error);
     }
 
     if (!sourceResult && !githubRelease && !githubDegraded) {
@@ -822,7 +820,7 @@ export async function checkForUpdates(
   } catch (error) {
 
 
-    reportError("Failed to check for updates", error);
+    logUpdateFailure("Failed to check for updates", error);
     throw error;
   }
 }

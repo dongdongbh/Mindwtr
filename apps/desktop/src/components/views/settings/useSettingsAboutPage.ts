@@ -33,7 +33,7 @@ import { isAutoUpdateCheckAllowed } from '../../../lib/desktop-update-targets';
 import { reportError } from '../../../lib/report-error';
 import { resolveDesktopAnalyticsVersion } from '../../../lib/analytics-heartbeat';
 import { version as pkgVersion } from '../../../../package.json';
-import { getLogPath } from '../../../lib/app-log';
+import { getLogPath, logError } from '../../../lib/app-log';
 import { measureSettingsOpenStep } from '../../../lib/settings-open-diagnostics';
 import type { SettingsLabels } from './labels';
 import type { SettingsAboutPageProps } from './SettingsAboutPage';
@@ -223,7 +223,7 @@ export function useSettingsAboutPage({
                     persistUpdateBadge(false);
                 }
             } catch (error) {
-                reportError('Background update check failed', error);
+                void logError(error, { scope: 'updates', step: 'Background update check failed' });
             }
         })();
         return () => {

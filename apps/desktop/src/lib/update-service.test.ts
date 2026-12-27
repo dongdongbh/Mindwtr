@@ -10,6 +10,14 @@ import {
   UpdateRateLimitedError,
 } from "./update-service";
 import tauriConfig from "../../src-tauri/tauri.conf.json";
+import { useTaskStore } from "@mindwtr/core";
+import { useUiStore } from "../store/ui-store";
+
+const logError = vi.hoisted(() => vi.fn(async () => null));
+vi.mock("./app-log", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./app-log")>()),
+  logError,
+}));
 
 const jsonResponse = (body: unknown, status = 200): Response =>
   new Response(JSON.stringify(body), {
@@ -30,6 +38,74 @@ const atomResponse = (tags: string[], status = 200): Response =>
 
 const originalFetch = globalThis.fetch;
 const originalUserAgent = navigator.userAgent;
+
+describe("update-service failures", () => {
+  const answerOnly = (reachable: (url: string) => Response | null) => {
+    globalThis.fetch = vi.fn(async (input: RequestInfo | URL) => {
+      const response = reachable(String(input));
+      if (!response) throw new TypeError("Load failed");
+      return response;
+    }) as unknown as typeof fetch;
+  };
+  const expectOnlyLogged = (steps: string[]) => {
+    expect(useTaskStore.getState().error).toBeNull();
+    expect(useUiStore.getState().toasts).toEqual([]);
+    expect(logError.mock.calls).toEqual(
+      steps.map((step) => [expect.any(TypeError), { scope: "updates", step }]),
+    );
+  };
+
+  beforeEach(() => {
+    logError.mockClear();
+    useTaskStore.setState({ error: null });
+    useUiStore.setState({ toasts: [] });
+  });
+  afterEach(() => {
+    globalThis.fetch = originalFetch;
+  });
+
+  it("only logs a check without internet and leaves the failure to its caller", async () => {
+    answerOnly(() => null);
+    await expect(
+      checkForUpdates("1.0.0", { installSource: "direct" }),
+    ).rejects.toThrow("Load failed");
+    expectOnlyLogged(["Failed to check for updates"]);
+  });
+
+  it("answers from GitHub and only logs when the package source fails", async () => {
+    answerOnly((url) =>
+      url.includes("api.github.com")
+        ? jsonResponse({ tag_name: "v1.2.0", html_url: "https://github.com/x", assets: [] })
+        : null,
+    );
+    const result = await checkForUpdates("1.0.0", { installSource: "aur-bin" });
+    expect(result).toMatchObject({ hasUpdate: true, latestVersion: "1.2.0" });
+    expectOnlyLogged(["Failed to check aur-bin for updates"]);
+  });
+
+  it("answers from the package source and only logs when GitHub fails", async () => {
+    answerOnly((url) =>
+      url.includes("aur.archlinux.org")
+        ? jsonResponse({ results: [{ Version: "1.2.0-1" }] })
+        : null,
+    );
+    const result = await checkForUpdates("1.0.0", { installSource: "aur-bin" });
+    expect(result).toMatchObject({ hasUpdate: true, latestVersion: "1.2.0", source: "aur" });
+    expectOnlyLogged(["Failed to check GitHub fallback for updates"]);
+  });
+
+  it("answers from the Microsoft Store and only logs when the release notes fail", async () => {
+    answerOnly(() => null);
+    const result = await checkForUpdates("1.0.0", {
+      installSource: "microsoft-store",
+      microsoftStoreUpdateProvider: async () => ({ hasUpdate: true, latestVersion: "1.2.0" }),
+    });
+    expect(result).toMatchObject({ hasUpdate: true, latestVersion: "1.2.0" });
+    expectOnlyLogged([
+      "Failed to fetch GitHub release notes for Microsoft Store update",
+    ]);
+  });
+});
 
 describe("update-service channel selection", () => {
   afterEach(() => {
