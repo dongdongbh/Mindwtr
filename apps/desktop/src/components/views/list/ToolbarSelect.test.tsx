@@ -53,6 +53,12 @@ describe('ToolbarSelect presentations', () => {
         expect(screen.getByRole('option', { name: selectedLabel })).toHaveAttribute('aria-selected', 'true');
     });
 
+    it.each([true, false])('keeps text selections out of the trigger when compact is %s, because WebKitGTK crashes on them (#1721)', (compact) => {
+        render(<ToolbarSelect compact={compact} label="Сортувати" value="a" options={OPTIONS} onChange={vi.fn()} />);
+
+        expect(screen.getByRole('combobox', { name: 'Сортувати' })).toHaveClass('select-none');
+    });
+
     it('preserves the labelled default presentation', () => {
         renderSelect();
 
