@@ -10,6 +10,7 @@ const QUESTION_TEXTS: &str =
     include_str!("../../../../packages/core/src/external-link-question-texts.json");
 const QUESTION_SWITCH: &str = include_str!("../../src/lib/link-question-switch.json");
 const QUESTION_CLOSE_TIME: Duration = Duration::from_secs(2);
+const QUESTION_CLOSE_INTERVAL: Duration = Duration::from_millis(100);
 const AWAY_CHECK_INTERVAL: Duration = Duration::from_millis(100);
 const ALWAYS_OPEN_FILE_NAME: &str = "always-open-link-types.json";
 const MAX_ASKED_LINK_LENGTH: usize = 2048;
@@ -565,6 +566,25 @@ async fn wait_for_question_end(
     }
 }
 
+async fn close_until_gone(
+    answered: impl std::future::Future<Output = LinkAnswer>,
+    close: impl Fn(),
+) {
+    let keep_closing = async {
+        loop {
+            close();
+            tokio::time::sleep(QUESTION_CLOSE_INTERVAL).await;
+        }
+    };
+    let gone = async {
+        tokio::select! {
+            _ = answered => {}
+            () = keep_closing => {}
+        }
+    };
+    let _ = tokio::time::timeout(QUESTION_CLOSE_TIME, gone).await;
+}
+
 async fn ask_unless_locked(
     app: &tauri::AppHandle,
     window: &tauri::WebviewWindow,
@@ -586,8 +606,7 @@ async fn ask_unless_locked(
         crate::app_lock::lock_when_away(app);
     }
     if !matches!(end, QuestionEnd::Answered(_)) {
-        close_question(window);
-        let _ = tokio::time::timeout(QUESTION_CLOSE_TIME, answered).await;
+        close_until_gone(answered, || close_question(window)).await;
     }
     answer_that_counts(&end, crate::app_lock::is_locked())
 }
@@ -830,6 +849,28 @@ mod tests {
             wait_for_question_end(pending(), must_close, pending()).await,
             QuestionEnd::MustClose
         );
+    }
+
+    #[tokio::test]
+    async fn closes_a_question_whose_window_comes_after_the_lock() {
+        let window_is_there = AtomicBool::new(false);
+        let closed = tokio::sync::Notify::new();
+        let question = async {
+            tokio::time::sleep(Duration::from_millis(250)).await;
+            window_is_there.store(true, Ordering::SeqCst);
+            closed.notified().await;
+            LinkAnswer::Cancel
+        };
+        let started = tokio::time::Instant::now();
+        close_until_gone(question, || {
+            if window_is_there.load(Ordering::SeqCst) {
+                closed.notify_one();
+            }
+        })
+        .await;
+        assert!(started.elapsed() < QUESTION_CLOSE_TIME);
+        close_until_gone(std::future::pending(), || {}).await;
+        assert!(started.elapsed() >= QUESTION_CLOSE_TIME);
     }
 
     #[test]

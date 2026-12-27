@@ -40,6 +40,10 @@ static NSScrollView *mindwtr_link_area(NSString *link) {
 void mindwtr_macos_ask_link(void *ns_window, const char *title, const char *link, const char *cancel,
                             const char *open, const char *always, MindwtrLinkAnswer answered, void *context) {
     NSWindow *window = (__bridge NSWindow *)ns_window;
+    if (window.attachedSheet) {
+        answered(context, 0);
+        return;
+    }
     NSAlert *alert = [[NSAlert alloc] init];
     alert.messageText = @(title);
     alert.accessoryView = mindwtr_link_area(@(link));
