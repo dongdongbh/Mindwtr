@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { LanguageProvider } from '../../../contexts/language-context';
@@ -16,7 +16,7 @@ vi.mock('@mindwtr/core', async (importOriginal) => ({
 
 import { SettingsDataFolderSection } from './SettingsDataFolderSection';
 
-const standard: DataFolderInfo = { folder: '/home/a/mindwtr/data', size: 1_200_000, isMoved: false, copies: [] };
+const standard: DataFolderInfo = { folder: '/home/a/mindwtr/data', isMoved: false, copies: [] };
 const oldCopy = {
     folder: '/home/a/mindwtr/data.before-move-1', size: 1_200_000, isThere: true, canDelete: true, mayDiffer: false,
 };
@@ -64,14 +64,29 @@ describe('SettingsDataFolderSection', () => {
     ])('explains why a %s app has no move button', async (offer, text) => {
         await openSection(standard, offer);
         expect(screen.getByText(text)).toBeTruthy();
-        expect(screen.queryByRole('button', { name: 'Change folder…' })).toBeNull();
+        expect(screen.queryByRole('button', { name: 'Move…' })).toBeNull();
+    });
+
+    it('shows only the folder, one button and the help line, and keeps the rest one level deeper', async () => {
+        await openSection(standard);
+        expect(screen.getByText(/older version of Mindwtr/)).toBeTruthy();
+        expect(document.querySelector('details')).toBeNull();
+        cleanup();
+        answers = {};
+        await openSection({ ...standard, isMoved: true, copies: [oldCopy] });
+        const more = document.querySelector('details')!;
+        expect(more.open).toBe(false);
+        expect(within(more).getByText('More options')).toBeTruthy();
+        expect(within(more).getByText('Old copy')).toBeTruthy();
+        const outside = screen.getAllByRole('button', { hidden: true }).filter((button) => !more.contains(button));
+        expect(outside.map((button) => button.textContent)).toEqual([expect.stringMatching(/^Data folder/), 'Move…']);
     });
 
     it('asks before the move, saves first, and then sends the folder and the look', async () => {
         open.mockResolvedValue('/disk');
         await openSection(standard);
         expect(screen.queryByRole('button', { name: /standard folder/ })).toBeNull();
-        fireEvent.click(screen.getByRole('button', { name: 'Change folder…' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Move…' }));
         const dialog = await screen.findByRole('dialog');
         for (const text of ['/disk/Mindwtr', 'Size: 1 MB. Free space there: 9 GB.', 'backup program', 'Sync does not change']) {
             expect(dialog.textContent).toContain(text);
@@ -81,7 +96,7 @@ describe('SettingsDataFolderSection', () => {
         answers.data_folder_move = new Promise(() => undefined);
         fireEvent.click(within(dialog).getByRole('button', { name: 'Move and restart' }));
         await waitFor(() => expect(calls('data_folder_move')).toHaveLength(1));
-        expect(screen.getByRole('button', { name: 'Change folder…' })).toHaveProperty('disabled', true);
+        expect(screen.getByRole('button', { name: 'Move…' })).toHaveProperty('disabled', true);
         expect(calls('data_folder_move')[0]).toEqual({
             chosen: '/disk',
             look: { language: 'en', theme: 'system', textSize: 'default' },
@@ -93,10 +108,10 @@ describe('SettingsDataFolderSection', () => {
         open.mockResolvedValue('/disk');
         flush.mockRejectedValue(new Error('disk full'));
         await openSection(standard);
-        fireEvent.click(screen.getByRole('button', { name: 'Change folder…' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Move…' }));
         fireEvent.click(await screen.findByRole('button', { name: 'Cancel' }));
         await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-        fireEvent.click(screen.getByRole('button', { name: 'Change folder…' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Move…' }));
         fireEvent.click(await screen.findByRole('button', { name: 'Move and restart' }));
         expect((await screen.findByRole('alert')).textContent).toContain('the folder was not moved');
         expect(calls('data_folder_move')).toHaveLength(0);
@@ -107,7 +122,7 @@ describe('SettingsDataFolderSection', () => {
         const stop = registerTaskEditExitRequest(askEditor);
         open.mockResolvedValue('/disk');
         await openSection(standard);
-        fireEvent.click(screen.getByRole('button', { name: 'Change folder…' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Move…' }));
         fireEvent.click(await screen.findByRole('button', { name: 'Move and restart' }));
         await waitFor(() => expect(askEditor).toHaveBeenCalledTimes(1));
         expect(calls('data_folder_move')).toHaveLength(0);
@@ -118,11 +133,11 @@ describe('SettingsDataFolderSection', () => {
         open.mockResolvedValue('/disk');
         answers = { data_folder_preview: { reason: 'alreadyHasLibrary', detail: null } };
         await openSection(standard);
-        fireEvent.click(screen.getByRole('button', { name: 'Change folder…' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Move…' }));
         expect((await screen.findByRole('alert')).textContent).toContain('already holds a Mindwtr library');
         expect(screen.queryByRole('dialog')).toBeNull();
         answers.data_folder_preview = { ...preview, isPrivate: false };
-        fireEvent.click(screen.getByRole('button', { name: 'Change folder…' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Move…' }));
         expect((await screen.findByRole('dialog')).textContent).toContain('Other accounts');
         expect(screen.queryByRole('alert')).toBeNull();
     });

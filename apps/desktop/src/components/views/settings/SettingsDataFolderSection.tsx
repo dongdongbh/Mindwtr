@@ -155,68 +155,67 @@ export function SettingsDataFolderSection() {
                 onToggle={toggle}
             >
                 <div className="space-y-4 p-4" aria-busy={isBusy}>
-                    {info && (
-                        <div className="space-y-1">
-                            <FolderPath folder={info.folder} />
-                            {info.size !== null && (
-                                <p className="text-xs text-muted-foreground">{formatSize(info.size, language)}</p>
-                            )}
-                        </div>
-                    )}
+                    {info && <FolderPath folder={info.folder} />}
                     {offer !== 'move' && (
                         <p className="text-xs text-muted-foreground">
                             {t(offer === 'portable' ? 'dataFolder.portable' : 'dataFolder.fixed')}
                         </p>
                     )}
-                    {offer === 'move' && info && (
-                        <div className="flex flex-wrap gap-2">
+                    {offer === 'move' && (
+                        <div className="space-y-2">
                             <Button variant="secondary" disabled={isBusy} onClick={() => void changeFolder()}>
                                 {t('dataFolder.change')}
                             </Button>
+                            <p className="text-xs text-muted-foreground">{t('dataFolder.moveHelp')}</p>
+                        </div>
+                    )}
+                    {problem && <p role="alert" className="text-xs text-destructive">{problem}</p>}
+                    {offer === 'move' && info && (info.isMoved || info.copies.length > 0) && (
+                        <details className="space-y-3">
+                            <summary className="w-fit cursor-pointer text-sm font-medium">{t('taskEdit.moreOptions')}</summary>
                             {info.isMoved && (
                                 <Button variant="secondary" disabled={isBusy} onClick={() => void moveBack()}>
                                     {t('dataFolder.moveBack')}
                                 </Button>
                             )}
-                        </div>
-                    )}
-                    {problem && <p role="alert" className="text-xs text-destructive">{problem}</p>}
-                    {info && info.copies.length > 0 && (
-                        <ul className="divide-y divide-border rounded-lg border border-border">
-                            {info.copies.map((copy) => {
-                                const note = describeCopy(copy);
-                                const title = t(copy.mayDiffer ? 'dataFolder.keptCopy' : 'dataFolder.oldCopy');
-                                return (
-                                    <li key={copy.folder} className="flex items-start justify-between gap-3 p-3">
-                                        <div className="min-w-0 space-y-1">
-                                            <p className="text-sm font-medium">
-                                                {title}
-                                                {copy.size !== null && (
-                                                    <span className="font-normal text-muted-foreground"> · {formatSize(copy.size, language)}</span>
+                            {info.copies.length > 0 && (
+                                <ul className="divide-y divide-border rounded-lg border border-border">
+                                    {info.copies.map((copy) => {
+                                        const note = describeCopy(copy);
+                                        const title = t(copy.mayDiffer ? 'dataFolder.keptCopy' : 'dataFolder.oldCopy');
+                                        return (
+                                            <li key={copy.folder} className="flex items-start justify-between gap-3 p-3">
+                                                <div className="min-w-0 space-y-1">
+                                                    <p className="text-sm font-medium">
+                                                        {title}
+                                                        {copy.size !== null && (
+                                                            <span className="font-normal text-muted-foreground"> · {formatSize(copy.size, language)}</span>
+                                                        )}
+                                                    </p>
+                                                    <FolderPath folder={copy.folder} />
+                                                    {note && <p className="text-xs text-muted-foreground">{note}</p>}
+                                                </div>
+                                                {copy.canDelete && (
+                                                    <Button
+                                                        variant="secondary"
+                                                        disabled={isBusy}
+                                                        aria-label={`${t('common.delete')}: ${title}`}
+                                                        onClick={() => void run(() => askToDelete(copy))}
+                                                    >
+                                                        {t('common.delete')}
+                                                    </Button>
                                                 )}
-                                            </p>
-                                            <FolderPath folder={copy.folder} />
-                                            {note && <p className="text-xs text-muted-foreground">{note}</p>}
-                                        </div>
-                                        {copy.canDelete && (
-                                            <Button
-                                                variant="secondary"
-                                                disabled={isBusy}
-                                                aria-label={`${t('common.delete')}: ${title}`}
-                                                onClick={() => void run(() => askToDelete(copy))}
-                                            >
-                                                {t('common.delete')}
-                                            </Button>
-                                        )}
-                                        {!copy.isThere && (
-                                            <Button variant="secondary" disabled={isBusy} onClick={() => void run(() => askToForget(copy))}>
-                                                {t('dataFolder.removeFromList')}
-                                            </Button>
-                                        )}
-                                    </li>
-                                );
-                            })}
-                        </ul>
+                                                {!copy.isThere && (
+                                                    <Button variant="secondary" disabled={isBusy} onClick={() => void run(() => askToForget(copy))}>
+                                                        {t('dataFolder.removeFromList')}
+                                                    </Button>
+                                                )}
+                                            </li>
+                                        );
+                                    })}
+                                </ul>
+                            )}
+                        </details>
                     )}
                 </div>
             </SettingsDisclosureCard>

@@ -34,17 +34,15 @@ fn settings_show_the_folder_in_use_and_every_copy_with_its_size() {
     let copy = &info.copies[0];
     assert!(copy.can_delete && copy.is_there && !copy.may_differ);
     let old = lab.state().old_copies[0].folder.clone();
-    for (shown, real) in [(copy.size, &old), (info.size, &lab.places.standard)] {
-        let files = exact_contents(real);
-        let expected: u64 = files
-            .keys()
-            .map(|name| fs::metadata(real.join(name)).unwrap())
-            .filter(|metadata| metadata.is_file())
-            .map(|metadata| metadata.len())
-            .sum();
-        assert!(files.contains_key(Path::new(DB_FILE_NAME)));
-        assert!(shown.unwrap() >= expected);
-    }
+    let files = exact_contents(&old);
+    let expected: u64 = files
+        .keys()
+        .map(|name| fs::metadata(old.join(name)).unwrap())
+        .filter(|metadata| metadata.is_file())
+        .map(|metadata| metadata.len())
+        .sum();
+    assert!(files.contains_key(Path::new(DB_FILE_NAME)));
+    assert!(copy.size.unwrap() >= expected);
 }
 
 #[test]

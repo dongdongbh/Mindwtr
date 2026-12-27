@@ -15,7 +15,6 @@ pub(crate) struct CopyInfo {
 #[serde(rename_all = "camelCase")]
 pub(crate) struct FolderInfo {
     pub(crate) folder: PathBuf,
-    pub(crate) size: Option<u64>,
     pub(crate) is_moved: bool,
     pub(crate) copies: Vec<CopyInfo>,
 }
@@ -75,7 +74,6 @@ impl Places {
             describe(folder, may_go, true)
         });
         Ok(FolderInfo {
-            size: folder_size(&folder).ok(),
             is_moved: state.current.is_some(),
             copies: old.chain(kept).collect(),
             folder,

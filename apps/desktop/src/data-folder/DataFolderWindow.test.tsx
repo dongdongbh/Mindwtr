@@ -156,6 +156,15 @@ describe('DataFolderWindow', () => {
         expect(names()).toEqual(buttons);
     });
 
+    it('says which folder to move when no library can be chosen', () => {
+        const other = { ...library, folder: '/standard' };
+        show({ state: 'twoLibraries', standard: other, movedPath: PATH, moved: library }, { sync: 'icloud', canChangeLibrary: false });
+        expect(page.getByRole('heading').textContent).toBe('Mindwtr found two libraries');
+        page.getByText(/Move the second folder to another place\. Then try again\./);
+        expect(page.getAllByRole('listitem').filter((item) => item.querySelector('[dir=ltr]')).map((item) => item.querySelector('[dir=ltr]')!.textContent)).toEqual([PATH, '/standard']);
+        expect(page.queryByText(/The other one is kept|changed the same task/)).toBeNull();
+    });
+
     it('moves the focus and describes the page when the state changes', () => {
         const { rerender } = show({ state: 'folderMissing', path: PATH });
         rerender(element(toScreen({ state: 'finishOnly', path: PATH })));

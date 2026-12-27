@@ -285,11 +285,11 @@ export function DataFolderWindow({
                 );
                 return {
                     id: screen.state,
-                    title: t('dataFolder.twoTitle'),
+                    title: t(screen.canChangeLibrary ? 'dataFolder.twoTitle' : 'dataFolder.twoBlockedTitle'),
                     body: (
                         <>
-                            <p>{t('dataFolder.twoText')}</p>
-                            {screen.sync !== 'off' && <p>{t('dataFolder.twoSync')}</p>}
+                            <p>{t(screen.canChangeLibrary ? 'dataFolder.twoText' : 'dataFolder.twoBlockedText')}</p>
+                            {screen.canChangeLibrary && screen.sync !== 'off' && <p>{t('dataFolder.twoSync')}</p>}
                             <ul className="divide-y divide-border border-y border-border">
                                 {entry(screen.movedPath, screen.moved, 'useMovedLibrary')}
                                 {entry(screen.standard.folder, screen.standard, 'useStandardLibrary')}

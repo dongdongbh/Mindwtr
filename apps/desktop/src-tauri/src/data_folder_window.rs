@@ -255,8 +255,15 @@ fn is_store_install() -> bool {
     crate::install::is_windows_store_install()
 }
 
+const SHOWN_ON_WINDOWS: bool = cfg!(debug_assertions);
+const SHOWN_ON_MACOS: bool = cfg!(debug_assertions);
+
 fn is_shown_on_this_system() -> bool {
-    cfg!(target_os = "linux") || cfg!(debug_assertions)
+    match std::env::consts::OS {
+        "windows" => SHOWN_ON_WINDOWS,
+        "macos" => SHOWN_ON_MACOS,
+        _ => true,
+    }
 }
 
 fn offer(is_shown: bool, is_portable: bool, is_store: bool) -> Option<Offer> {

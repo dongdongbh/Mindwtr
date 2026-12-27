@@ -17,7 +17,6 @@ export type DataFolderCopy = {
 
 export type DataFolderInfo = {
     folder: string;
-    size: number | null;
     isMoved: boolean;
     copies: DataFolderCopy[];
 };

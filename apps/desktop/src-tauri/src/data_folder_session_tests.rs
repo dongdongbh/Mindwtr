@@ -449,3 +449,34 @@ fn another_folder_at_the_same_path_is_not_the_returned_one() {
         assert!(lab.state().left_folder.is_some(), "{lost}");
     }
 }
+
+#[test]
+fn with_icloud_moving_the_folder_at_the_standard_place_ends_the_two_library_question() {
+    let two_libraries = || {
+        let (lab, folder) = moved_lab();
+        remove_folder_link(&lab.places.standard).unwrap();
+        make_database(&lab.places.standard.join(DB_FILE_NAME), 3);
+        let session = Session::new(lab.places.clone(), lab.rules(), SyncKind::Icloud);
+        assert!(matches!(
+            session.next(),
+            Next::Show(View::TwoLibraries { .. })
+        ));
+        (lab, folder, session)
+    };
+    let (lab, folder, session) = two_libraries();
+    fs::rename(&lab.places.standard, lab.root.join("elsewhere")).unwrap();
+    assert_eq!(choose(&session, Choice::LookAgain), Ok(Next::Open));
+    assert!(same_folder(&lab.places.standard, &folder));
+
+    let (lab, folder, session) = two_libraries();
+    let elsewhere = lab.root.join("elsewhere");
+    fs::rename(&folder, &elsewhere).unwrap();
+    assert!(matches!(
+        choose(&session, Choice::LookAgain),
+        Ok(Next::Show(View::FolderMissing { .. }))
+    ));
+    assert_eq!(
+        choose(&session, Choice::UseFolder { path: elsewhere }),
+        Err(MoveError::AnotherLibraryInPlace)
+    );
+}
