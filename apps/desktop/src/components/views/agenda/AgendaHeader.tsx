@@ -1,5 +1,5 @@
 import { CheckSquare, ChevronsDown, ChevronsUp, Filter, List } from 'lucide-react';
-import { DEFAULT_FOCUS_SORT_BY, FOCUS_SORT_OPTIONS, tFallback, type SortField } from '@mindwtr/core';
+import { DEFAULT_FOCUS_SORT_BY, FOCUS_SORT_OPTIONS, tFallback, withManualSortOption, type SortField } from '@mindwtr/core';
 
 import { ToolbarButton } from '../list/list-toolbar';
 import { ViewControls } from '../list/ViewControls';
@@ -15,6 +15,7 @@ type AgendaHeaderProps = {
     nextGroupBy: AgendaGroupBy;
     focusSortBy: SortField;
     energyInUse: boolean;
+    hasSavedFilter?: boolean;
     canToggleOtherSections: boolean;
     collapseOtherSections: boolean;
     onChangeGroupBy: (value: AgendaGroupBy) => void;
@@ -37,6 +38,7 @@ export function AgendaHeader({
     nextGroupBy,
     focusSortBy,
     energyInUse,
+    hasSavedFilter = false,
     canToggleOtherSections,
     collapseOtherSections,
     onChangeGroupBy,
@@ -103,7 +105,7 @@ export function AgendaHeader({
                     <ViewControls
                         sortBy={focusSortBy}
                         defaultSortBy={DEFAULT_FOCUS_SORT_BY}
-                        sortByOptions={FOCUS_SORT_OPTIONS.filter((option) => option !== 'energy' || energyInUse)}
+                        sortByOptions={withManualSortOption(FOCUS_SORT_OPTIONS.filter((option) => option !== 'energy' || energyInUse), hasSavedFilter)}
                         onChangeSortBy={onChangeSortBy}
                         groupBy={nextGroupBy}
                         defaultGroupBy="none"

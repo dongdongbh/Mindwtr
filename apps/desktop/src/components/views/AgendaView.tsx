@@ -7,7 +7,6 @@ import {
     DragOverlay,
     KeyboardSensor,
     PointerSensor,
-    closestCenter,
     pointerWithin,
     useDroppable,
     useSensor,
@@ -15,10 +14,10 @@ import {
     type DragEndEvent,
     type DragStartEvent,
 } from '@dnd-kit/core';
-import { SortableContext, arrayMove, sortableKeyboardCoordinates, verticalListSortingStrategy } from '@dnd-kit/sortable';
+import { sortableKeyboardCoordinates } from '@dnd-kit/sortable';
 import { ErrorBoundary } from '../ErrorBoundary';
 import { shallow, useTaskStore, TaskPriority, TimeEstimateFilterValue, TIME_ESTIMATE_FILTER_OPTIONS, buildFocusPools, compareProjectsByOrder, planFocusFilterCriterionRemoval, formatFocusTaskLimitText,
-    getFocusHiddenByAreaLabel, logInfo, getFocusStarBlockedText, formatTimeEstimateFilterLabel, generateUUID, getUsedTaskTokens, deriveFocusTaskLists, mergeFocusMatrixLists, buildFocusMatrixGroups, FOCUS_MATRIX_QUADRANTS, FOCUS_MATRIX_PRIORITY_BY_QUADRANT, getFocusMatrixQuadrant, type FocusMatrixQuadrant, getProjectDeadlineBoostLabel, getTaskMetadataFilterVisibility, isTaskFutureFocusCandidate, markSavedFilterDeleted, planFocusFilterMove, normalizeFocusTaskLimit, collectBulkTaskTokens, resolveFeatureFlags, resolveTaskPerspectiveForFeatures, safeFormatDate, safeParseDate, selectFocusSavedFilters, isDueForReview, normalizeFocusSortBy, shouldShowTaskForStart, splitTodayTasksByStartTime, holdsOverdueOrDueTodayWork, translateWithFallback, tFallback, updateSettingsFromLatest } from '@mindwtr/core';
+    getFocusHiddenByAreaLabel, logInfo, getFocusStarBlockedText, formatTimeEstimateFilterLabel, generateUUID, getUsedTaskTokens, deriveFocusTaskLists, mergeFocusMatrixLists, buildFocusMatrixGroups, FOCUS_MATRIX_QUADRANTS, FOCUS_MATRIX_PRIORITY_BY_QUADRANT, getFocusMatrixQuadrant, type FocusMatrixQuadrant, getProjectDeadlineBoostLabel, getTaskMetadataFilterVisibility, isTaskFutureFocusCandidate, markSavedFilterDeleted, planFocusFilterMove, normalizeFocusTaskLimit, collectBulkTaskTokens, resolveFeatureFlags, resolveTaskPerspectiveForFeatures, resolveTaskSortByForFeatures, safeFormatDate, safeParseDate, selectFocusSavedFilters, isDueForReview, normalizeFocusSortBy, shouldShowTaskForStart, splitTodayTasksByStartTime, holdsOverdueOrDueTodayWork, translateWithFallback, tFallback, updateSettingsFromLatest } from '@mindwtr/core';
 import { DEFAULT_FOCUS_SORT_BY, getFocusUpcomingSectionTitle } from '@mindwtr/core';
 import type { BulkOrganizeTaskUpdateInput, FocusFilterMoveDirection, MultiValueFilterMatchMode, RangeSelectionOptions, SavedFilter, SortField, Task, TaskEnergyLevel, TaskStatus } from '@mindwtr/core';
 import { useTaskFilterSelections } from '@mindwtr/core/task-filter-selections';
@@ -38,7 +37,10 @@ import { PomodoroPanel } from './PomodoroPanel';
 import { AgendaFiltersPanel, type AgendaActiveFilterChip, type AgendaProjectFilterOption } from './agenda/AgendaFiltersPanel';
 import { AgendaHeader } from './agenda/AgendaHeader';
 import { AgendaCollapsibleSection, AgendaProjectSection } from './agenda/AgendaSections';
-import { SortableStoreTaskRow } from './list/SortableStoreTaskRow';
+import { DRAG_HANDLE_SPACER, SortableStoreTaskRow } from './list/SortableStoreTaskRow';
+import { TaskReorderArea } from './list/TaskReorderArea';
+import { useSavedFilterTaskOrder } from './list/useSavedFilterTaskOrder';
+import { keepRowMounted } from './list/virtual-list';
 import { StoreTaskItem, type StoreTaskItemProps } from './list/StoreTaskItem';
 import { TaskGroupShowsContext } from '../Task/task-group-shows-context';
 import { DraggableStoreTaskRow } from './list/DraggableStoreTaskRow';
@@ -317,7 +319,12 @@ function MatrixQuadrantDropZone({ quadrant, className, children }: { quadrant: F
     );
 }
 
-function AgendaTaskRow({ dragAriaLabel, ...props }: StoreTaskItemProps & { dragAriaLabel?: string }) {
+function AgendaTaskRow({ dragAriaLabel, reorderAriaLabel, ...props }: StoreTaskItemProps & { dragAriaLabel?: string; reorderAriaLabel?: string }) {
+    if (reorderAriaLabel) {
+        return props.recentlyCompletedFrom
+            ? <StoreTaskItem dragHandle={DRAG_HANDLE_SPACER} {...props} />
+            : <SortableStoreTaskRow dragAriaLabel={reorderAriaLabel} {...props} />;
+    }
     return dragAriaLabel ? <DraggableStoreTaskRow dragAriaLabel={dragAriaLabel} {...props} /> : <StoreTaskItem {...props} />;
 }
 
@@ -333,9 +340,11 @@ function AgendaTaskList({
     onToggleSelect,
     recentlyCompleted,
     dragAriaLabel,
+    onReorder,
 }: {
     tasks: Task[];
     dragAriaLabel?: string;
+    onReorder?: (orderedIds: string[]) => void;
     recentlyCompleted: ReadonlyMap<string, Task>;
     buildFocusToggle: (task: Task) => {
         isFocused: boolean;
@@ -355,6 +364,16 @@ function AgendaTaskList({
 }) {
     const [containerElement, setContainerElement] = useState<HTMLDivElement | null>(null);
     const [scrollMargin, setScrollMargin] = useState(0);
+    const { t } = useLanguage();
+    const [draggedTaskId, setDraggedTaskId] = useState<string | null>(null);
+    const draggedIndex = draggedTaskId === null ? -1 : tasks.findIndex((task) => task.id === draggedTaskId);
+    const reorderGroups = useMemo(() => [{ tasks: tasks.filter((task) => !recentlyCompleted.has(task.id)) }], [recentlyCompleted, tasks]);
+    const reorderAriaLabel = onReorder && !selectionMode ? translateWithFallback(t, 'projects.reorderTasks', 'Order') : undefined;
+    const withReorder = (list: ReactNode) => (onReorder && !selectionMode ? (
+        <TaskReorderArea groups={reorderGroups} onReorder={onReorder} onDraggedRowChange={setDraggedTaskId} dropInsideGroupOnly>
+            {list}
+        </TaskReorderArea>
+    ) : list);
 
     const scrollElement = getAgendaScrollElement(containerElement);
     const shouldVirtualize = Boolean(scrollElement) && !highlightTaskId && tasks.length > AGENDA_VIRTUALIZATION_THRESHOLD;
@@ -365,6 +384,7 @@ function AgendaTaskList({
         overscan: 4,
         scrollMargin,
         getItemKey: (index) => tasks[index]?.id ?? index,
+        rangeExtractor: draggedIndex < 0 ? undefined : keepRowMounted(draggedIndex),
     });
 
     const updateScrollMargin = useCallback(() => {
@@ -392,12 +412,13 @@ function AgendaTaskList({
     }, [containerElement, scrollElement, updateScrollMargin]);
 
     if (!shouldVirtualize) {
-        return (
+        return withReorder(
             <div className="divide-y divide-border/30">
                 {tasks.map((task) => (
                     <div key={task.id} data-focus-row={task.isFocusedToday || undefined} className="rounded-lg">
                         <AgendaTaskRow
                             dragAriaLabel={selectionMode ? undefined : dragAriaLabel}
+                            reorderAriaLabel={reorderAriaLabel}
                             taskId={task.id}
                             selectionMode={selectionMode}
                             isMultiSelected={multiSelectedIds.has(task.id)}
@@ -413,12 +434,12 @@ function AgendaTaskList({
                         />
                     </div>
                 ))}
-            </div>
+            </div>,
         );
     }
 
     const virtualRows = rowVirtualizer.getVirtualItems();
-    return (
+    return withReorder(
         <div
             ref={setContainerElement}
             className="relative"
@@ -445,6 +466,7 @@ function AgendaTaskList({
                     >
                         <AgendaTaskRow
                             dragAriaLabel={selectionMode ? undefined : dragAriaLabel}
+                            reorderAriaLabel={reorderAriaLabel}
                             taskId={task.id}
                             selectionMode={selectionMode}
                             isMultiSelected={multiSelectedIds.has(task.id)}
@@ -461,7 +483,7 @@ function AgendaTaskList({
                     </div>
                 );
             })}
-        </div>
+        </div>,
     );
 }
 
@@ -631,13 +653,15 @@ export function AgendaView() {
     } = filterSelections;
 
 
+    const { taskOrder, turnOn: turnOnTaskOrder, turnOff: turnOffTaskOrder, saveDrop: saveTaskOrderDrop, planMove: planTaskOrderMove } = useSavedFilterTaskOrder(activeSavedFilterId);
+    const ownSortBy = resolveTaskSortByForFeatures(activeSavedFilter?.sortBy ?? focusSortBy, settings, metadataFilterVisibility.energyLevel);
     const {
         effectiveSortBy: effectiveFocusSortBy,
         effectiveGroupBy: effectiveNextGroupBy,
         isDefaultPerspective: isDefaultFocusPerspective,
         canSavePerspective: canSaveFocusPerspective,
     } = resolveTaskPerspectiveForFeatures({
-        sortBy: activeSavedFilter?.sortBy ?? focusSortBy,
+        sortBy: taskOrder ? 'manual' : ownSortBy,
         groupBy: normalizeAgendaGroupBy(activeSavedFilter?.groupBy ?? focusGroupBy),
         settings,
         hasActiveFilters: hasTaskFilters,
@@ -831,11 +855,6 @@ export function AgendaView() {
     const updateTagMatchMode = useCallback((mode: MultiValueFilterMatchMode) => {
         setMatchMode('tag', mode);
     }, [setMatchMode]);
-    const updateFocusSortBy = useCallback((value: SortField) => {
-        unbindSavedFilter();
-        void updateSettingsFromLatest((latest) => ({ gtd: { ...latest.gtd, focusSortBy: value } }))
-            .catch((error) => reportError('Failed to save Focus sort', error));
-    }, [unbindSavedFilter]);
     const updateFocusGroupBy = useCallback((value: AgendaGroupBy) => {
         unbindSavedFilter();
         void updateSettingsFromLatest((latest) => ({ gtd: { ...latest.gtd, focusGroupBy: value } }))
@@ -903,10 +922,11 @@ export function AgendaView() {
             sortBy: effectiveFocusSortBy,
             prioritiesEnabled,
             sortOrder: activeSavedFilter?.sortOrder,
+            taskOrder: taskOrder ?? undefined,
             focusIncludeStartDates: settings?.gtd?.focusIncludeStartDates,
         });
         return matrixMode
-            ? mergeFocusMatrixLists(lists, { projects, sortBy: effectiveFocusSortBy, prioritiesEnabled, sortOrder: activeSavedFilter?.sortOrder })
+            ? mergeFocusMatrixLists(lists, { projects, sortBy: effectiveFocusSortBy, prioritiesEnabled, sortOrder: activeSavedFilter?.sortOrder, taskOrder: taskOrder ?? undefined })
             : lists;
     }, [
         activeSavedFilter?.sortOrder,
@@ -918,6 +938,7 @@ export function AgendaView() {
         projects,
         projectSections,
         settings?.gtd?.focusIncludeStartDates,
+        taskOrder,
     ]);
     const recentlyCompletedScope = useMemo(() => JSON.stringify([
         effectiveFilterCriteria,
@@ -970,6 +991,34 @@ export function AgendaView() {
     const orderedTodayTasks = useMemo(() => (
         [...todayTaskGroups.ready, ...todayTaskGroups.laterToday]
     ), [todayTaskGroups]);
+    const getTaskOrderLists = (groups: readonly TaskGroup[]): Task[][] => {
+        const nextActionLists = effectiveNextGroupBy === 'none' ? [sections.nextActions] : groups.map((group) => group.tasks);
+        return [
+            focusedTasks,
+            todayTaskGroups.ready,
+            todayTaskGroups.laterToday,
+            ...(matrixMode ? [...nextActionLists, sections.reviewDue] : [sections.reviewDue, ...nextActionLists]),
+        ].map((tasks) => tasks.filter((task) => !recentlyCompletedById.has(task.id)));
+    };
+    const taskOrderLists = getTaskOrderLists(nextActionGroups);
+    const saveTaskOrder = (orderedIds: string[]) => saveTaskOrderDrop(taskOrderLists, orderedIds);
+    const reorderSection = taskOrder ? saveTaskOrder : undefined;
+    const updateFocusSortBy = async (value: SortField) => {
+        if (value === 'manual') {
+            turnOnTaskOrder(taskOrderLists);
+            return;
+        }
+        try {
+            if (taskOrder) {
+                await turnOffTaskOrder();
+                if (value === ownSortBy) return;
+            }
+            unbindSavedFilter();
+            await updateSettingsFromLatest((latest) => ({ gtd: { ...latest.gtd, focusSortBy: value } }));
+        } catch (error) {
+            reportError('Failed to save Focus sort', error);
+        }
+    };
     const setCollapsedGroups = useCallback<SetFocusCollapsedGroups>((updater) => {
         setPersistedViewState((current) => ({
             ...current,
@@ -1147,6 +1196,10 @@ export function AgendaView() {
         t,
         getRecentlyCompletedFrom: (taskId) => recentlyCompletedById.get(taskId),
         moveTasks: (taskIds, direction) => {
+            if (taskOrder) {
+                const openGroups = nextActionGroups.filter((group) => !collapsedNextActionGroupIds.has(group.id));
+                return planTaskOrderMove(taskOrderLists, getTaskOrderLists(openGroups), taskIds, direction);
+            }
             const focusIds = liveSections.focusedTasks.map((task) => task.id);
             if (!focusDragEnabled || !taskIds.every((id) => focusIds.includes(id))) return 'sorted';
             const plan = planKeyboardMove([focusIds], taskIds, direction);
@@ -1270,22 +1323,6 @@ export function AgendaView() {
         useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
         useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
     );
-    const [activeFocusDragId, setActiveFocusDragId] = useState<string | null>(null);
-    const handleFocusDragStart = useCallback((event: DragStartEvent) => {
-        setActiveFocusDragId(String(event.active.id));
-    }, []);
-    const handleFocusDragCancel = useCallback(() => setActiveFocusDragId(null), []);
-    const handleFocusDragEnd = useCallback((event: DragEndEvent) => {
-        setActiveFocusDragId(null);
-        const { active, over } = event;
-        if (!over || active.id === over.id) return;
-        const ids = liveSections.focusedTasks.map((task) => task.id);
-        const oldIndex = ids.indexOf(String(active.id));
-        const newIndex = ids.indexOf(String(over.id));
-        if (oldIndex === -1 || newIndex === -1 || oldIndex === newIndex) return;
-
-        void Promise.resolve(reorderFocusedTasks(arrayMove(ids, oldIndex, newIndex))).catch(() => undefined);
-    }, [liveSections.focusedTasks, reorderFocusedTasks]);
     const focusDragAriaLabel = resolveText('projects.reorderTasks', 'Order');
     const matrixDragAriaLabel = resolveText('focus.matrix.dragHandle', 'Move to another quadrant');
     const [activeMatrixDragId, setActiveMatrixDragId] = useState<string | null>(null);
@@ -1303,54 +1340,40 @@ export function AgendaView() {
         });
     }, [focusIncludeStartDates, showToast, t, tasksById, updateTask]);
     const activeMatrixDragTask = activeMatrixDragId ? tasksById.get(activeMatrixDragId) ?? null : null;
-    const activeFocusDragTask = activeFocusDragId
-        ? focusedTasks.find((task) => task.id === activeFocusDragId) ?? null
-        : null;
-
-    const focusListBody = focusDragEnabled && !selectionMode ? (
-        <DndContext
-            sensors={focusDndSensors}
-            collisionDetection={closestCenter}
-            onDragStart={handleFocusDragStart}
-            onDragCancel={handleFocusDragCancel}
-            onDragEnd={handleFocusDragEnd}
+    const focusReorderGroups = [{ tasks: liveSections.focusedTasks }];
+    const focusListBody = (focusDragEnabled || taskOrder) && !selectionMode ? (
+        <TaskReorderArea
+            groups={focusReorderGroups}
+            dropInsideGroupOnly={Boolean(taskOrder)}
+            onReorder={taskOrder ? saveTaskOrder : (orderedIds) => { void Promise.resolve(reorderFocusedTasks(orderedIds)).catch(() => undefined); }}
         >
-            <SortableContext items={liveSections.focusedTasks.map((task) => task.id)} strategy={verticalListSortingStrategy}>
-                <div className="divide-y divide-border/30">
-                    {focusedTasks.map(task => (recentlyCompletedById.has(task.id) ? (
-                        <StoreTaskItem
-                            key={task.id}
-                            taskId={task.id}
-                            buildFocusToggle={buildFocusToggle}
-                            showProjectBadgeInActions={false}
-                            relativeScheduleDates
-                            compactMetaEnabled={showListDetails}
-                            recentlyCompletedFrom={recentlyCompletedById.get(task.id)}
-                            dragHandle={<span aria-hidden="true" className="block h-6 w-6" />}
-                        />
-                    ) : (
-                        <SortableStoreTaskRow
-                            key={task.id}
-                            taskId={task.id}
-                            dragAriaLabel={focusDragAriaLabel}
-                            onToggleSelectId={toggleMultiSelect}
-                            buildFocusToggle={buildFocusToggle}
-                            showProjectBadgeInActions={false}
-                            relativeScheduleDates
-                            compactMetaEnabled={showListDetails}
-                            enableDoubleClickEdit
-                        />
-                    )))}
-                </div>
-            </SortableContext>
-            <DragOverlay dropAnimation={null}>
-                {activeFocusDragTask ? (
-                    <div className="pointer-events-none max-w-[280px] truncate rounded-lg border border-border bg-card px-3 py-2 text-sm shadow-lg">
-                        {activeFocusDragTask.title}
-                    </div>
-                ) : null}
-            </DragOverlay>
-        </DndContext>
+            <div className="divide-y divide-border/30">
+                {focusedTasks.map(task => (recentlyCompletedById.has(task.id) ? (
+                    <StoreTaskItem
+                        key={task.id}
+                        taskId={task.id}
+                        buildFocusToggle={buildFocusToggle}
+                        showProjectBadgeInActions={false}
+                        relativeScheduleDates
+                        compactMetaEnabled={showListDetails}
+                        recentlyCompletedFrom={recentlyCompletedById.get(task.id)}
+                        dragHandle={DRAG_HANDLE_SPACER}
+                    />
+                ) : (
+                    <SortableStoreTaskRow
+                        key={task.id}
+                        taskId={task.id}
+                        dragAriaLabel={focusDragAriaLabel}
+                        onToggleSelectId={toggleMultiSelect}
+                        buildFocusToggle={buildFocusToggle}
+                        showProjectBadgeInActions={false}
+                        relativeScheduleDates
+                        compactMetaEnabled={showListDetails}
+                        enableDoubleClickEdit
+                    />
+                )))}
+            </div>
+        </TaskReorderArea>
     ) : (
         <div className="divide-y divide-border/30">
             {focusedTasks.map(task => (
@@ -1399,6 +1422,7 @@ export function AgendaView() {
                                 getProjectDeadlineLabel={getProjectDeadlineLabel}
                                 getAppearsAtLabel={quadrant ? getScheduleAppearsAtLabel : undefined}
                                 dragAriaLabel={quadrant ? matrixDragAriaLabel : undefined}
+                                onReorder={quadrant ? undefined : reorderSection}
                                 showListDetails={showListDetails}
                                 highlightTaskId={highlightTaskId}
                                 selectionMode={selectionMode}
@@ -1432,6 +1456,7 @@ export function AgendaView() {
                     <AgendaTaskList
                         recentlyCompleted={recentlyCompletedById}
                         tasks={sections.nextActions}
+                        onReorder={reorderSection}
                         buildFocusToggle={buildFocusToggle}
                         getProjectDeadlineLabel={getProjectDeadlineLabel}
                         showListDetails={showListDetails}
@@ -1546,10 +1571,11 @@ export function AgendaView() {
                 nextGroupBy={effectiveNextGroupBy}
                 focusSortBy={effectiveFocusSortBy}
                 energyInUse={metadataFilterVisibility.energyLevel}
+                hasSavedFilter={Boolean(activeSavedFilter)}
                 canToggleOtherSections={canToggleOtherSections}
                 collapseOtherSections={collapseOtherSections}
                 onChangeGroupBy={updateFocusGroupBy}
-                onChangeSortBy={updateFocusSortBy}
+                onChangeSortBy={(value) => { void updateFocusSortBy(value); }}
                 onClearFilters={clearAllFilters}
                 onToggleFilters={() => setFiltersOpen((prev) => !prev)}
                 onToggleDetails={handleToggleDetails}
@@ -1724,6 +1750,7 @@ export function AgendaView() {
                             <AgendaTaskList
                                 recentlyCompleted={recentlyCompletedById}
                                 tasks={todayTaskGroups.ready}
+                                onReorder={reorderSection}
                                 buildFocusToggle={buildFocusToggle}
                                 getAppearsAtLabel={getScheduleAppearsAtLabel}
                                 showListDetails={showListDetails}
@@ -1741,6 +1768,7 @@ export function AgendaView() {
                                 <AgendaTaskList
                                     recentlyCompleted={recentlyCompletedById}
                                     tasks={todayTaskGroups.laterToday}
+                                    onReorder={reorderSection}
                                     buildFocusToggle={buildFocusToggle}
                                     getAppearsAtLabel={getScheduleAppearsAtLabel}
                                     showListDetails={showListDetails}
@@ -1769,6 +1797,7 @@ export function AgendaView() {
                         <AgendaTaskList
                             recentlyCompleted={recentlyCompletedById}
                             tasks={sections.reviewDue}
+                            onReorder={reorderSection}
                             buildFocusToggle={buildFocusToggle}
                             showListDetails={showListDetails}
                             highlightTaskId={highlightTaskId}

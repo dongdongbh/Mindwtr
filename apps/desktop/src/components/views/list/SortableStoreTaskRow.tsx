@@ -3,13 +3,15 @@ import { CSS } from '@dnd-kit/utilities';
 import { GripVertical } from 'lucide-react';
 import { StoreTaskItem, type StoreTaskItemProps } from './StoreTaskItem';
 
+export const DRAG_HANDLE_SPACER = <span aria-hidden="true" className="block h-6 w-6" />;
 
 export function SortableStoreTaskRow({
     dragAriaLabel,
+    rowId,
     ...storeTaskItemProps
-}: StoreTaskItemProps & { dragAriaLabel: string }) {
+}: StoreTaskItemProps & { dragAriaLabel: string; rowId?: string }) {
     const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({
-        id: storeTaskItemProps.taskId,
+        id: rowId ?? storeTaskItemProps.taskId,
     });
     const style = {
         transform: CSS.Transform.toString(transform),

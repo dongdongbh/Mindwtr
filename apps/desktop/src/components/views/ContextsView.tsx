@@ -20,6 +20,11 @@ import {
     taskMatchesContextOrTagSelection,
     shallow,
     sortTasksBy,
+    sortTasksBySavedFilterOrder,
+    TASK_LIST_SORT_OPTIONS,
+    withManualSortOption,
+    translateWithFallback,
+    type TaskSortBy,
     TaskStatus,
     getContextsAddTokenOptions,
     buildContextsTokenIndex,
@@ -60,8 +65,12 @@ import {
     LIST_VIRTUAL_HEADER_ESTIMATE,
     LIST_VIRTUAL_OVERSCAN_ROWS,
     LIST_VIRTUAL_ROW_ESTIMATE,
+    keepRowMounted,
 } from './list/virtual-list';
 import { StoreTaskItem } from './list/StoreTaskItem';
+import { DRAG_HANDLE_SPACER, SortableStoreTaskRow } from './list/SortableStoreTaskRow';
+import { TaskReorderArea, getReorderRowId } from './list/TaskReorderArea';
+import { useSavedFilterTaskOrder } from './list/useSavedFilterTaskOrder';
 import { useRecentlyCompletedRows } from './list/useRecentlyCompletedRows';
 import { useTaskListScope } from './list/task-list-scope';
 import { FocusModeFilterChip, ViewChrome } from './list/ViewChrome';
@@ -84,6 +93,7 @@ import { useUiStore } from '../../store/ui-store';
 import { formatListItemCount, hasTaskEnergyLevel, resolveNonDoneTaskSortBy } from '@mindwtr/core';
 import { CALENDAR_TASK_DRAG_MIME, getCalendarTaskDragTaskId } from '../../lib/calendar-task-drag';
 import { showUndoToast } from '../../lib/undo-registry';
+import { reportError } from '../../lib/report-error';
 
 type BulkTokenPickerState = {
     field: 'tags' | 'contexts';
@@ -168,7 +178,7 @@ export function ContextsView({ onSelectionChange }: { onSelectionChange?: (selec
     const statusFilters = persistedViewState.statusFilters;
     const selectedStatusSet = useMemo(() => new Set(statusFilters), [statusFilters]);
     const energyInUse = useTaskStore((state) => hasTaskEnergyLevel(state.tasks));
-    const sortBy = resolveNonDoneTaskSortBy(settings?.taskSortBy, settings, energyInUse);
+    const sharedSortBy = resolveNonDoneTaskSortBy(settings?.taskSortBy, settings, energyInUse);
     const [searchQuery, setSearchQuery] = useState('');
     const [bulkTokenPicker, setBulkTokenPicker] = useState<BulkTokenPickerState>(null);
     const [bulkOrganizeOpen, setBulkOrganizeOpen] = useState(false);
@@ -243,6 +253,8 @@ export function ContextsView({ onSelectionChange }: { onSelectionChange?: (selec
     const filterSelections = useTaskFilterSelections({ view: 'list', t, visibility: filterVisibility,
         savedFilters: savedContextFilters, rawSavedFilters: settings?.savedFilters,
         getProjectLabel: (id) => id === SAVED_FILTER_NO_PROJECT_ID ? t('taskEdit.noProjectOption') : projectMap.get(id)?.title });
+    const { taskOrder, turnOn: turnOnTaskOrder, turnOff: turnOffTaskOrder, saveDrop: saveTaskOrderDrop, planMove: planTaskOrderMove } = useSavedFilterTaskOrder(filterSelections.activeSavedFilterId);
+    const sortBy: TaskSortBy | 'manual' = taskOrder ? 'manual' : sharedSortBy;
     const projectFilterOptions = useMemo(() => getFocusProjectFilterOptions(activeTasks, projects, t), [activeTasks, projects, t]);
     const contextCriteria = useMemo(() => ({ ...filterSelections.criteria,
         statuses: statusFilters.length ? statusFilters : undefined }), [filterSelections.criteria, statusFilters]);
@@ -264,7 +276,7 @@ export function ContextsView({ onSelectionChange }: { onSelectionChange?: (selec
         if (!canSaveContextFilter || !saveCriteria || !name.trim()) return;
         const stamp = new Date().toISOString();
         const filter: SavedFilter = { id: generateUUID(), name: name.trim(), view: 'contexts', criteria: saveCriteria,
-            ...(sortBy !== 'default' ? { sortBy } : {}), createdAt: stamp, updatedAt: stamp };
+            ...(sharedSortBy !== 'default' ? { sortBy: sharedSortBy } : {}), createdAt: stamp, updatedAt: stamp };
         void updateSettingsFromLatest((latest) => ({ savedFilters: [...(latest.savedFilters ?? []), filter] })).then(() => {
             applyContextSavedFilter(filter); setSaveFilterOpen(false);
         }).catch(() => undefined);
@@ -311,7 +323,10 @@ export function ContextsView({ onSelectionChange }: { onSelectionChange?: (selec
         ? contextFilteredTasks.filter((task) => task.title.toLowerCase().includes(normalizedSearchQuery))
         : contextFilteredTasks
     ), [contextFilteredTasks, normalizedSearchQuery]);
-    const sortedTasks = useMemo(() => sortTasksBy(filteredTasks, sortBy), [filteredTasks, sortBy]);
+    const sortedTasks = useMemo(() => (taskOrder
+        ? sortTasksBySavedFilterOrder(filteredTasks, taskOrder)
+        : sortTasksBy(filteredTasks, sharedSortBy)
+    ), [filteredTasks, sharedSortBy, taskOrder]);
     const groupBy = persistedViewState.groupBy;
     const setGroupBy = useCallback((value: ContextsViewGroupBy) => {
         setPersistedViewState((current) => ({
@@ -348,6 +363,26 @@ export function ContextsView({ onSelectionChange }: { onSelectionChange?: (selec
         collapsedGroups,
         setCollapsedGroups,
     });
+    const reorderGroups = useMemo(() => (groupBy === 'none' ? [{ id: undefined, tasks: listedTasks }] : groupedTasks)
+        .map(({ id, tasks }) => ({ id, tasks: tasks.filter((task) => !recentlyCompletedById.has(task.id)) })),
+    [groupBy, groupedTasks, listedTasks, recentlyCompletedById]);
+    const taskOrderLists = reorderGroups.map((group) => group.tasks);
+    const [draggedRowId, setDraggedRowId] = useState<string | null>(null);
+    const changeSortBy = async (value: TaskSortBy | 'manual') => {
+        if (value === 'manual') {
+            turnOnTaskOrder(taskOrderLists);
+            return;
+        }
+        try {
+            if (taskOrder) {
+                await turnOffTaskOrder();
+                if (value === sharedSortBy) return;
+            }
+            await updateSettings({ taskSortBy: value });
+        } catch (error) {
+            reportError('Failed to save the sort', error);
+        }
+    };
     const filteredTaskIds = useMemo(
         () => visibleTasks.filter((task) => !recentlyCompletedById.has(task.id)).map((task) => task.id),
         [recentlyCompletedById, visibleTasks],
@@ -386,7 +421,11 @@ export function ContextsView({ onSelectionChange }: { onSelectionChange?: (selec
 
     const virtualRowCount = groupedVirtualRows?.length ?? listedTasks.length;
     const shouldVirtualize = virtualRowCount > LIST_VIRTUALIZATION_THRESHOLD;
+    const draggedRowIndex = draggedRowId === null ? -1 : groupedVirtualRows
+        ? groupedVirtualRows.findIndex((row) => row.kind === 'task' && getReorderRowId(row.task.id, row.group.id) === draggedRowId)
+        : listedTasks.findIndex((task) => task.id === draggedRowId);
     const rowVirtualizer = useVirtualizer({
+        rangeExtractor: draggedRowIndex < 0 ? undefined : keepRowMounted(draggedRowIndex),
         count: shouldVirtualize ? virtualRowCount : 0,
         getScrollElement: () => listScrollRef.current,
         estimateSize: (index) => (
@@ -422,6 +461,12 @@ export function ContextsView({ onSelectionChange }: { onSelectionChange?: (selec
         toggleSelect: (task) => toggleMultiSelect(task.id),
         setSelectedIds: replaceSelection,
         getRecentlyCompletedFrom: (taskId) => recentlyCompletedById.get(taskId),
+        moveTasks: (taskIds, direction) => planTaskOrderMove(
+            taskOrderLists,
+            reorderGroups.filter(({ id }) => id === undefined || !collapsedGroupIds.has(id)).map((group) => group.tasks),
+            taskIds,
+            direction,
+        ),
         foldGroup: foldGroupOfTask,
         foldAllGroups,
     });
@@ -434,18 +479,43 @@ export function ContextsView({ onSelectionChange }: { onSelectionChange?: (selec
         [selectedIdsArray, tasksById]
     );
 
-    const renderContextTask = useCallback((task: Task) => (
-        <StoreTaskItem
-            key={task.id}
-            taskId={task.id}
-            selectionMode={selectionMode}
-            isMultiSelected={multiSelectedIds.has(task.id)}
-            onToggleSelectId={toggleMultiSelect}
-            showProjectBadgeInActions={false}
-            compactMetaEnabled={showListDetails}
-            recentlyCompletedFrom={recentlyCompletedById.get(task.id)}
+    const canReorderTasks = taskOrder !== null && !selectionMode;
+    const reorderLabel = translateWithFallback(t, 'projects.reorderTasks', 'Order');
+    const renderContextTask = useCallback((task: Task, group?: TaskGroup) => {
+        const recentlyCompletedFrom = recentlyCompletedById.get(task.id);
+        const rowProps = {
+            taskId: task.id,
+            selectionMode,
+            isMultiSelected: multiSelectedIds.has(task.id),
+            onToggleSelectId: toggleMultiSelect,
+            showProjectBadgeInActions: false,
+            compactMetaEnabled: showListDetails,
+            recentlyCompletedFrom,
+        };
+        return canReorderTasks && !recentlyCompletedFrom ? (
+            <SortableStoreTaskRow
+                key={task.id}
+                {...rowProps}
+                rowId={getReorderRowId(task.id, group?.id)}
+                dragAriaLabel={reorderLabel}
+            />
+        ) : (
+            <StoreTaskItem key={task.id} {...rowProps} dragHandle={canReorderTasks ? DRAG_HANDLE_SPACER : undefined} />
+        );
+    }, [canReorderTasks, multiSelectedIds, recentlyCompletedById, reorderLabel, selectionMode, showListDetails, toggleMultiSelect]);
+
+    const taskList = (
+        <GroupedTaskList
+            groups={groupedTasks}
+            tasks={listedTasks}
+            virtualRows={groupedVirtualRows}
+            virtualizer={shouldVirtualize ? rowVirtualizer : null}
+            collapsedGroupIds={collapsedGroupIds}
+            onToggleGroup={toggleGroup}
+            getSectionDomId={getSectionDomId}
+            renderTask={renderContextTask}
         />
-    ), [multiSelectedIds, recentlyCompletedById, selectionMode, showListDetails, toggleMultiSelect]);
+    );
 
     const handleToggleDetails = useCallback(() => {
         if (showListDetails) {
@@ -879,7 +949,8 @@ export function ContextsView({ onSelectionChange }: { onSelectionChange?: (selec
                                         <ViewControls
                                             sortBy={sortBy}
                                             defaultSortBy="default"
-                                            onChangeSortBy={(value) => updateSettings({ taskSortBy: value })}
+                                            sortByOptions={withManualSortOption(TASK_LIST_SORT_OPTIONS, Boolean(filterSelections.activeSavedFilter))}
+                                            onChangeSortBy={(value) => { void changeSortBy(value); }}
                                             groupBy={groupBy}
                                             defaultGroupBy={DEFAULT_CONTEXTS_VIEW_STATE.groupBy}
                                             groupByOptions={CONTEXTS_AXES}
@@ -1019,16 +1090,16 @@ export function ContextsView({ onSelectionChange }: { onSelectionChange?: (selec
                         >
                             <div data-list-end className={LIST_END_GAP}>
                             {listedTasks.length > 0 ? (
-                                <GroupedTaskList
-                                    groups={groupedTasks}
-                                    tasks={listedTasks}
-                                    virtualRows={groupedVirtualRows}
-                                    virtualizer={shouldVirtualize ? rowVirtualizer : null}
-                                    collapsedGroupIds={collapsedGroupIds}
-                                    onToggleGroup={toggleGroup}
-                                    getSectionDomId={getSectionDomId}
-                                    renderTask={renderContextTask}
-                                />
+                                canReorderTasks ? (
+                                    <TaskReorderArea
+                                        groups={reorderGroups}
+                                        dropInsideGroupOnly
+                                        onDraggedRowChange={setDraggedRowId}
+                                        onReorder={(orderedIds) => saveTaskOrderDrop(taskOrderLists, orderedIds)}
+                                    >
+                                        {taskList}
+                                    </TaskReorderArea>
+                                ) : taskList
                             ) : (
                                 <div className="px-1 py-8 text-left text-sm text-muted-foreground">
                                     {normalizedSearchQuery ? t('filters.noMatch') : t('contexts.noTasks')}

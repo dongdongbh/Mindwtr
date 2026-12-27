@@ -1,18 +1,6 @@
 import { useCallback, useId, useMemo, useState, type ReactNode } from 'react';
 import { Search } from 'lucide-react';
 import {
-    DndContext,
-    KeyboardSensor,
-    PointerSensor,
-    closestCenter,
-    useSensor,
-    useSensors,
-    type Announcements,
-    type DragEndEvent,
-    type UniqueIdentifier,
-} from '@dnd-kit/core';
-import { SortableContext, arrayMove, sortableKeyboardCoordinates, verticalListSortingStrategy } from '@dnd-kit/sortable';
-import {
     buildPersonSearchQuery,
     formatI18nTemplate,
     getPersonAgenda,
@@ -32,13 +20,12 @@ import {
     rememberPersonAgendaOrder,
     sanitizePersonAgendaOrders,
 } from '../../lib/person-agenda-order';
-import { SortableStoreTaskRow } from './list/SortableStoreTaskRow';
+import { DRAG_HANDLE_SPACER, SortableStoreTaskRow } from './list/SortableStoreTaskRow';
+import { TaskReorderArea } from './list/TaskReorderArea';
 import { StoreTaskItem } from './list/StoreTaskItem';
 import { useTaskListScope } from './list/task-list-scope';
 import { LIST_END_GAP } from './list/list-toolbar';
 import { cn } from '../../lib/utils';
-
-const HANDLE_SPACER = <span aria-hidden="true" className="block h-6 w-6" />;
 
 type PersonSectionProps = {
     heading: string;
@@ -80,7 +67,7 @@ function PersonRows({ tasks, firstIndex, selectedIndex, onSelectIndex, alignWith
             index={firstIndex + offset}
             onSelectIndex={onSelectIndex}
             enableDoubleClickEdit
-            dragHandle={alignWithHandles ? HANDLE_SPACER : undefined}
+            dragHandle={alignWithHandles ? DRAG_HANDLE_SPACER : undefined}
         />
     ));
 }
@@ -89,61 +76,30 @@ function SortablePersonRows({ tasks, firstIndex, selectedIndex, onSelectIndex, o
     onReorder: (orderIds: string[]) => void;
 }) {
     const { t } = useLanguage();
-    const sensors = useSensors(
-        useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
-        useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
-    );
-    const ids = tasks.map((task) => task.id);
     const reorderLabel = tFallback(t, 'timeline.reorderTask', 'Reorder task');
-    const describe = (activeId: UniqueIdentifier, atId: UniqueIdentifier) => formatI18nTemplate(
-        tFallback(t, 'focus.reorderPosition', '{{title}}. Position {{position}} of {{count}}'),
-        {
-            title: tasks.find((task) => task.id === activeId)?.title ?? '',
-            position: ids.indexOf(String(atId)) + 1,
-            count: tasks.length,
-        },
-    );
-    const announcements: Announcements = {
-        onDragStart: ({ active }) => describe(active.id, active.id),
-        onDragOver: ({ active, over }) => (over ? describe(active.id, over.id) : undefined),
-        onDragEnd: ({ active, over }) => (over ? describe(active.id, over.id) : undefined),
-        onDragCancel: ({ active }) => `${tFallback(t, 'common.cancel', 'Cancel')}. ${describe(active.id, active.id)}`,
-    };
-    const handleDragEnd = ({ active, over }: DragEndEvent) => {
-        if (!over || active.id === over.id) return;
-        const from = ids.indexOf(String(active.id));
-        const to = ids.indexOf(String(over.id));
-        if (from === -1 || to === -1) return;
-        onReorder(arrayMove(ids, from, to));
-        onSelectIndex(firstIndex + to);
-    };
+    const groups = useMemo(() => [{ tasks }], [tasks]);
 
     return (
-        <DndContext
-            sensors={sensors}
-            collisionDetection={closestCenter}
-            accessibility={{
-                screenReaderInstructions: {
-                    draggable: tFallback(t, 'timeline.reorderInstructions', 'Press Space to pick up a row, Up or Down to move within its group, Space to drop, or Escape to cancel.'),
-                },
-                announcements,
+        <TaskReorderArea
+            groups={groups}
+            showDragCard={false}
+            onReorder={(orderIds, movedId) => {
+                onReorder(orderIds);
+                onSelectIndex(firstIndex + orderIds.indexOf(movedId));
             }}
-            onDragEnd={handleDragEnd}
         >
-            <SortableContext items={ids} strategy={verticalListSortingStrategy}>
-                {tasks.map((task, offset) => (
-                    <SortableStoreTaskRow
-                        key={task.id}
-                        taskId={task.id}
-                        dragAriaLabel={`${reorderLabel}: ${task.title}`}
-                        isSelected={firstIndex + offset === selectedIndex}
-                        index={firstIndex + offset}
-                        onSelectIndex={onSelectIndex}
-                        enableDoubleClickEdit
-                    />
-                ))}
-            </SortableContext>
-        </DndContext>
+            {tasks.map((task, offset) => (
+                <SortableStoreTaskRow
+                    key={task.id}
+                    taskId={task.id}
+                    dragAriaLabel={`${reorderLabel}: ${task.title}`}
+                    isSelected={firstIndex + offset === selectedIndex}
+                    index={firstIndex + offset}
+                    onSelectIndex={onSelectIndex}
+                    enableDoubleClickEdit
+                />
+            ))}
+        </TaskReorderArea>
     );
 }
 
