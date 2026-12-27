@@ -26,6 +26,7 @@ import {
     isSyncEncryptionReconciliationRequiredError,
     reaffirmRemoteEncryptionNoKey,
     runChangeSyncEncryptionPassphraseOverRemote,
+    holdsSyncEncryptionKey,
     runDisableSyncEncryptionLocalOnly,
     runDisableSyncEncryptionOverRemote,
     runAbandonSyncEncryptionTransition,
@@ -506,7 +507,7 @@ export const createSyncEncryptionService = <Lease>(deps: SyncEncryptionServiceDe
         const snapshot = new Map<string, SyncEncryptionRemoteRead>();
         for (const entry of documentEntries) snapshot.set(entry.name, await read(entry.name));
         const listedAttachmentKeys = await listAttachmentKeys();
-        const key = (await state.getSyncEncryptionMaterial())?.key ?? null;
+        const key = holdsSyncEncryptionKey(state.syncEncryptionLocalState.read()) ? await state.syncEncryptionKeyCache.getKey() : null;
         const referencedAttachmentKeys = new Set<string>();
         for (const name of [`${SYNC_FILE_NAME}.enc`, SYNC_FILE_NAME, `${SYNC_FILE_NAME}.enc.bak`, BACKUP_FILE_NAME]) {
             const data = await decodeInventoryDocument(snapshot.get(name)?.bytes ?? null, key, recoveryPassphrase);

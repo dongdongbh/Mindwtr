@@ -1712,7 +1712,7 @@ export const createMobileSyncService = <Lease>(host: MobileSyncServiceHost<Lease
 
 
             const localState = await host.encryption.loadSyncEncryptionLocalState().catch(() => null);
-            this.encryptionStateAtSetup = localState?.state ?? 'off';
+            this.encryptionStateAtSetup = localState?.holdsKey ? 'enabled' : localState?.state ?? 'off';
 
 
             const logState = (decision: SyncEncryptionStateDecision, hasMaterial: boolean | null) => {

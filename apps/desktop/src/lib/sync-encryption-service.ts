@@ -11,7 +11,7 @@ import {
     defaultSyncCryptoPrimitives,
     encryptSyncArtifact,
     inspectSyncArtifact,
-    SYNC_ENCRYPTION_KEYED_STATES,
+    holdsSyncEncryptionKey,
     SyncCryptoUnsupportedError,
     SyncEncryptionRemotePlaintextError,
     SyncEncryptionTerminalError,
@@ -62,10 +62,12 @@ const OFF_STATUS: SyncEncryptionStatus = { state: 'off' };
 
 type NativeKdfParams = { mKib: number; t: number; p: number };
 type NativeKeyMaterial = { key: string; salt: string; kdfParams: NativeKdfParams };
+type NativeStoredKey = Pick<NativeKeyMaterial, 'key'> & Partial<NativeKeyMaterial>;
 type NativeStatus = {
     state: SyncEncryptionStatus['state'];
     kdfParams?: NativeKdfParams;
     hasKey: boolean;
+    holdsKey?: boolean;
     incompleteTransition?: SyncEncryptionTransitionKind;
     confirmedFormatVersion?: number;
 
@@ -131,7 +133,7 @@ const toMaterial = (payload: NativeKeyMaterial): SyncKeyMaterial => ({
 });
 
 
-let materialCache: { material: SyncKeyMaterial | null; enabledButLocked: boolean } | null = null;
+let materialCache: { material: SyncKeyMaterial | null; key: Uint8Array | null; enabledButLocked: boolean } | null = null;
 
 export const clearSyncEncryptionMaterialCache = (): void => {
     materialCache = null;
@@ -141,12 +143,12 @@ export const clearSyncEncryptionMaterialCache = (): void => {
 export async function getSyncEncryptionMaterial(): Promise<SyncKeyMaterial | null> {
     if (materialCache) return materialCache.material;
     const [payload, status] = await Promise.all([
-        invokeNativeOr<NativeKeyMaterial | null>(null, 'get_sync_encryption_key_material'),
+        invokeNativeOr<NativeStoredKey | null>(null, 'get_sync_encryption_key_material'),
         invokeNativeOr<NativeStatus | null>(null, 'get_sync_encryption_status'),
     ]);
-    const material = payload ? toMaterial(payload) : null;
-    const keyed = Boolean(status && SYNC_ENCRYPTION_KEYED_STATES.includes(status.state));
-    materialCache = { material, enabledButLocked: keyed && !material };
+    const { key, salt, kdfParams } = payload ?? {};
+    const material = key && salt && kdfParams ? toMaterial({ key, salt, kdfParams }) : null;
+    materialCache = { material, key: key ? base64ToBytes(key) : null, enabledButLocked: holdsSyncEncryptionKey(status) && !material };
     return material;
 }
 
@@ -154,6 +156,16 @@ export async function getSyncEncryptionMaterial(): Promise<SyncKeyMaterial | nul
 export async function isSyncEncryptionEnabledButLocked(): Promise<boolean> {
     await getSyncEncryptionMaterial();
     return materialCache?.enabledButLocked ?? false;
+}
+
+export async function requireSyncEncryptionMaterialIfKeyed(): Promise<SyncKeyMaterial | null> {
+    const material = await getSyncEncryptionMaterial();
+    if (!material && await isSyncEncryptionEnabledButLocked()) {
+        throw new SyncEncryptionTerminalError(
+            new SyncCryptoUnsupportedError('sync encryption is enabled but no key is available on this device'),
+        );
+    }
+    return material;
 }
 
 export async function getSyncEncryptionStatus(): Promise<SyncEncryptionStatus> {
@@ -164,6 +176,7 @@ export async function getSyncEncryptionStatus(): Promise<SyncEncryptionStatus> {
         kdfParams: status.kdfParams,
         incompleteTransition: status.incompleteTransition,
         ...(status.confirmedFormatVersion ? { confirmedFormatVersion: status.confirmedFormatVersion } : {}),
+        ...(status.holdsKey ? { holdsKey: true } : {}),
     };
 }
 
@@ -204,6 +217,13 @@ export async function markRemoteSyncEncryptionPlaintext(locationScope?: string |
         locationScope: locationScope ?? null,
     });
     clearSyncEncryptionMaterialCache();
+}
+
+
+export async function assertPlainSyncDocumentAllowed(locationScope?: string | null): Promise<void> {
+    if ((await getSyncEncryptionStatus()).state !== 'remote-encrypted-no-key') return;
+    await markRemoteSyncEncryptionPlaintext(locationScope);
+    if ((await getSyncEncryptionStatus()).state === 'remote-plaintext') throw new SyncEncryptionRemotePlaintextError();
 }
 
 
@@ -250,6 +270,11 @@ const restoreNativeTransitionSnapshot = async (
         });
         if (previousState?.state === 'remote-plaintext') {
             await invokeNative('mark_sync_encryption_remote_plaintext');
+        } else if (previousState?.holdsKey && attemptedState.discoveredSalt && attemptedState.discoveredParams) {
+            await invokeNative('mark_sync_encryption_remote_discovered', {
+                salt: attemptedState.discoveredSalt,
+                kdfParams: attemptedState.discoveredParams,
+            });
         }
     } else {
         await invokeNative('clear_sync_encryption_key_material');
@@ -281,7 +306,7 @@ const createDesktopSyncEncryptionState = (): SyncEncryptionServiceStatePort => {
         async getKey() {
             const material = await getSyncEncryptionMaterial();
             if (persistedMaterial === undefined) persistedMaterial = material;
-            return material?.key ?? null;
+            return materialCache?.key ?? null;
         },
         async setKey(key) {
             pendingKey = key;
@@ -305,6 +330,8 @@ const createDesktopSyncEncryptionState = (): SyncEncryptionServiceStatePort => {
                         });
                     } else if (!next || next.state === 'off') {
                         await invokeNative('clear_sync_encryption_key_material');
+                    } else if (next.state === 'remote-plaintext') {
+                        await invokeNative('mark_sync_encryption_remote_plaintext', { locationScope: null });
                     } else if (key && next.discoveredSalt && next.discoveredParams) {
                         await persistNativeEnabledMaterial(key, next);
                     }
@@ -386,6 +413,7 @@ const statusToLocalState = (status: SyncEncryptionStatus): SyncEncryptionLocalSt
             discoveredParams: status.kdfParams,
             incompleteTransition: status.incompleteTransition,
             ...(status.confirmedFormatVersion ? { confirmedFormatVersion: status.confirmedFormatVersion } : {}),
+            ...(status.holdsKey ? { holdsKey: true } : {}),
         };
 
 

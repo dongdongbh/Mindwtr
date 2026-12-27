@@ -197,6 +197,15 @@ pub(crate) struct SyncEncryptionLocalState {
     pub incomplete_transition: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub confirmed_format_version: Option<u8>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub holds_key: bool,
+}
+
+impl SyncEncryptionLocalState {
+    fn is_keyed(&self) -> bool {
+        state_holds_key(&self.state)
+            || (self.state == STATE_REMOTE_ENCRYPTED_NO_KEY && self.holds_key)
+    }
 }
 
 pub(crate) const STATE_OFF: &str = "off";
@@ -517,29 +526,42 @@ pub(crate) fn resolve_key_material(
     let Some(state) = read_local_state(app)? else {
         return Ok(None);
     };
-    if !state_holds_key(&state.state) {
-        return Ok(None);
+    Ok(key_material_from_state(&state, || {
+        keyring_key_available(app)
+    }))
+}
+
+fn cached_key_from_state(
+    state: &SyncEncryptionLocalState,
+    read_keyring_key: impl FnOnce() -> Option<String>,
+) -> Option<[u8; KEY_LEN]> {
+    if state.state == STATE_OFF {
+        return None;
     }
-    let Some(salt_bytes) = state.salt.as_deref().and_then(hex_to_bytes) else {
-        return Ok(None);
-    };
-    let Ok(salt) = <[u8; SALT_LEN]>::try_from(salt_bytes.as_slice()) else {
-        return Ok(None);
-    };
-    let Some(params) = state.kdf_params.map(SyncCryptoKdfParams::from) else {
-        return Ok(None);
-    };
-    let Some(encoded) = keyring_key_available(app).or_else(|| state.fallback_key.clone()) else {
-        return Ok(None);
-    };
-    let Some(key) = decode_key(&encoded) else {
-        return Ok(None);
-    };
-    Ok(Some(SyncKeyMaterial { key, salt, params }))
+    decode_key(&read_keyring_key().or_else(|| state.fallback_key.clone())?)
+}
+
+pub(crate) fn resolve_cached_key(app: &tauri::AppHandle) -> Result<Option<[u8; KEY_LEN]>, String> {
+    Ok(read_local_state(app)?
+        .and_then(|state| cached_key_from_state(&state, || keyring_key_available(app))))
+}
+
+pub(crate) fn key_material_from_state(
+    state: &SyncEncryptionLocalState,
+    read_keyring_key: impl FnOnce() -> Option<String>,
+) -> Option<SyncKeyMaterial> {
+    if !state.is_keyed() {
+        return None;
+    }
+    let salt_bytes = state.salt.as_deref().and_then(hex_to_bytes)?;
+    let salt = <[u8; SALT_LEN]>::try_from(salt_bytes.as_slice()).ok()?;
+    let params = state.kdf_params.map(SyncCryptoKdfParams::from)?;
+    let key = cached_key_from_state(state, read_keyring_key)?;
+    Some(SyncKeyMaterial { key, salt, params })
 }
 
 pub(crate) fn is_encryption_enabled(app: &tauri::AppHandle) -> Result<bool, String> {
-    Ok(read_local_state(app)?.is_some_and(|state| state_holds_key(&state.state)))
+    Ok(read_local_state(app)?.is_some_and(|state| state.is_keyed()))
 }
 
 pub(crate) fn persist_enabled_material(
@@ -559,6 +581,7 @@ pub(crate) fn persist_enabled_material(
             fallback_key,
             incomplete_transition: None,
             confirmed_format_version,
+            holds_key: false,
         }),
     )
 }
@@ -650,25 +673,45 @@ pub(crate) fn mark_remote_encrypted_no_key(
     params: SyncCryptoKdfParams,
     scope: Option<&str>,
 ) -> Result<(), String> {
-    if let Some(current) = read_local_state(app)? {
-        if state_holds_key(&current.state)
-            && current.salt.as_deref() == Some(bytes_to_hex(salt).as_str())
-        {
-            return Ok(());
-        }
+    match remote_encrypted_state(read_local_state(app)?, salt, params, scope) {
+        Some(next) => write_local_state(app, Some(&next)),
+        None => Ok(()),
     }
-    write_local_state(
-        app,
-        Some(&SyncEncryptionLocalState {
-            state: STATE_REMOTE_ENCRYPTED_NO_KEY.to_string(),
-            salt: Some(bytes_to_hex(salt)),
+}
+
+pub(crate) fn remote_encrypted_state(
+    current: Option<SyncEncryptionLocalState>,
+    salt: &[u8],
+    params: SyncCryptoKdfParams,
+    scope: Option<&str>,
+) -> Option<SyncEncryptionLocalState> {
+    let held = current.filter(SyncEncryptionLocalState::is_keyed);
+    let salt = bytes_to_hex(salt);
+    if held
+        .as_ref()
+        .is_some_and(|held| held.salt.as_deref() == Some(salt.as_str()))
+    {
+        return None;
+    }
+    let locked = SyncEncryptionLocalState {
+        state: STATE_REMOTE_ENCRYPTED_NO_KEY.to_string(),
+        discovered_scope: scope.map(str::to_string),
+        ..SyncEncryptionLocalState::default()
+    };
+    Some(match held {
+        Some(held) => SyncEncryptionLocalState {
+            salt: held.salt,
+            kdf_params: held.kdf_params,
+            fallback_key: held.fallback_key,
+            holds_key: true,
+            ..locked
+        },
+        None => SyncEncryptionLocalState {
+            salt: Some(salt),
             kdf_params: Some(params.into()),
-            discovered_scope: scope.map(str::to_string),
-            fallback_key: None,
-            incomplete_transition: None,
-            confirmed_format_version: None,
-        }),
-    )
+            ..locked
+        },
+    })
 }
 
 pub(crate) fn mark_remote_plaintext(
@@ -678,17 +721,40 @@ pub(crate) fn mark_remote_plaintext(
     let Some(current) = read_local_state(app)? else {
         return Ok(());
     };
-    if current.state != STATE_ENABLED {
-        return Ok(());
+    let was_locked = current.state == STATE_REMOTE_ENCRYPTED_NO_KEY;
+    let stored = || keyring_key_available(app).is_some();
+    if let Some(next) = remote_plaintext_state(current, scope, stored) {
+        write_local_state(app, Some(&next))?;
+        if was_locked {
+            log_encryption_kept();
+        }
     }
-    write_local_state(
-        app,
-        Some(&SyncEncryptionLocalState {
-            state: STATE_REMOTE_PLAINTEXT.to_string(),
-            discovered_scope: scope.map(str::to_string).or(current.discovered_scope.clone()),
-            ..current
-        }),
-    )
+    Ok(())
+}
+
+pub(crate) fn remote_plaintext_state(
+    mut current: SyncEncryptionLocalState,
+    scope: Option<&str>,
+    key_is_stored: impl FnOnce() -> bool,
+) -> Option<SyncEncryptionLocalState> {
+    if current.state == STATE_REMOTE_PLAINTEXT {
+        return None;
+    }
+    if !current.is_keyed() {
+        if current.state != STATE_REMOTE_ENCRYPTED_NO_KEY || !key_is_stored() {
+            return None;
+        }
+        current.salt = None;
+        current.kdf_params = None;
+    }
+    Some(SyncEncryptionLocalState {
+        state: STATE_REMOTE_PLAINTEXT.to_string(),
+        discovered_scope: scope
+            .map(str::to_string)
+            .or(current.discovered_scope.clone()),
+        holds_key: false,
+        ..current
+    })
 }
 
 #[allow(dead_code)]
@@ -710,6 +776,24 @@ pub(crate) fn sync_encryption_state_blocked(
     }
 }
 
+fn log_encryption_kept() {
+    log::info!("Encrypted library is missing; this device keeps its encryption until the user chooses extra.releaseCheck=v1.4.2/missing-library-keeps-encryption");
+}
+
+pub(crate) fn locked_device_must_choose(
+    app: &tauri::AppHandle,
+    scope: Option<&str>,
+) -> Result<bool, String> {
+    let is_in = |expected: &str| {
+        read_local_state(app).map(|state| state.is_some_and(|state| state.state == expected))
+    };
+    if !is_in(STATE_REMOTE_ENCRYPTED_NO_KEY)? {
+        return Ok(false);
+    }
+    mark_remote_plaintext(app, scope)?;
+    is_in(STATE_REMOTE_PLAINTEXT)
+}
+
 pub(crate) fn clear_stale_remote_encrypted_no_key(app: &tauri::AppHandle) -> Result<bool, String> {
     let Some(current) = read_local_state(app)? else {
         return Ok(false);
@@ -717,7 +801,13 @@ pub(crate) fn clear_stale_remote_encrypted_no_key(app: &tauri::AppHandle) -> Res
     if current.state != STATE_REMOTE_ENCRYPTED_NO_KEY || current.incomplete_transition.is_some() {
         return Ok(false);
     }
-    clear_encryption_state(app)?;
+    match remote_plaintext_state(current, None, || keyring_key_available(app).is_some()) {
+        Some(next) => {
+            write_local_state(app, Some(&next))?;
+            log_encryption_kept();
+        }
+        None => clear_encryption_state(app)?,
+    }
     Ok(true)
 }
 
@@ -758,6 +848,8 @@ pub(crate) struct SyncEncryptionStatus {
     pub kdf_params: Option<KdfParamsPayload>,
 
     pub has_key: bool,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub holds_key: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub incomplete_transition: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -774,16 +866,18 @@ pub(crate) struct SyncEncryptionStatus {
 #[serde(rename_all = "camelCase")]
 pub(crate) struct SyncEncryptionKeyMaterialPayload {
     pub key: String,
-    pub salt: String,
-    pub kdf_params: KdfParamsPayload,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub salt: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub kdf_params: Option<KdfParamsPayload>,
 }
 
 impl From<&SyncKeyMaterial> for SyncEncryptionKeyMaterialPayload {
     fn from(material: &SyncKeyMaterial) -> Self {
         Self {
             key: BASE64_STANDARD.encode(material.key),
-            salt: bytes_to_hex(&material.salt),
-            kdf_params: material.params.into(),
+            salt: Some(bytes_to_hex(&material.salt)),
+            kdf_params: Some(material.params.into()),
         }
     }
 }
@@ -809,13 +903,14 @@ pub(crate) fn get_sync_encryption_status(
             state: STATE_OFF.to_string(),
             kdf_params: None,
             has_key: false,
+            holds_key: false,
             incomplete_transition: None,
             confirmed_format_version: None,
             salt_prefix: None,
             discovered_scope_label: None,
         });
     };
-    let has_key = state_holds_key(&state.state)
+    let has_key = state.is_keyed()
         && keyring_key_available(&app)
             .or_else(|| state.fallback_key.clone())
             .and_then(|encoded| decode_key(&encoded))
@@ -836,6 +931,7 @@ fn sync_encryption_status_payload(
         state: state.state,
         kdf_params: state.kdf_params,
         has_key,
+        holds_key: state.holds_key,
         incomplete_transition: state.incomplete_transition,
         confirmed_format_version: state.confirmed_format_version.filter(|_| has_key),
     }
@@ -845,7 +941,16 @@ fn sync_encryption_status_payload(
 pub(crate) fn get_sync_encryption_key_material(
     app: tauri::AppHandle,
 ) -> Result<Option<SyncEncryptionKeyMaterialPayload>, String> {
-    Ok(resolve_key_material(&app)?.as_ref().map(SyncEncryptionKeyMaterialPayload::from))
+    if let Some(material) = resolve_key_material(&app)? {
+        return Ok(Some(SyncEncryptionKeyMaterialPayload::from(&material)));
+    }
+    Ok(
+        resolve_cached_key(&app)?.map(|key| SyncEncryptionKeyMaterialPayload {
+            key: BASE64_STANDARD.encode(key),
+            salt: None,
+            kdf_params: None,
+        }),
+    )
 }
 
 #[tauri::command(async)]
@@ -920,7 +1025,7 @@ fn restore_verified_remote_encryption(
     params: KdfParamsPayload,
     scope: &str,
 ) -> bool {
-    if current.state != STATE_REMOTE_PLAINTEXT
+    if (current.state != STATE_REMOTE_PLAINTEXT && !current.holds_key)
         || current.incomplete_transition.is_some()
         || scope.is_empty()
         || current.discovered_scope.as_deref() != Some(scope)
@@ -930,6 +1035,7 @@ fn restore_verified_remote_encryption(
         return false;
     }
     current.state = STATE_ENABLED.to_string();
+    current.holds_key = false;
     true
 }
 
@@ -977,6 +1083,102 @@ mod tests {
         assert!(restore_verified_remote_encryption(&mut state, "0102", params, "webdav-scope"));
         assert_eq!(state, SyncEncryptionLocalState { state: STATE_ENABLED.to_string(), ..stale });
         assert!(!restore_verified_remote_encryption(&mut state, "0102", params, "webdav-scope"));
+    }
+
+    #[test]
+    fn a_device_that_encrypts_keeps_its_key_material_through_a_replaced_library() {
+        let own = SyncEncryptionLocalState {
+            state: STATE_ENABLED.to_string(),
+            salt: Some("07".repeat(SALT_LEN)),
+            kdf_params: Some(SYNC_CRYPTO_DEFAULT_KDF_PARAMS.into()),
+            fallback_key: Some(BASE64_STANDARD.encode([1; KEY_LEN])),
+            ..SyncEncryptionLocalState::default()
+        };
+        let replaced = |current| {
+            remote_encrypted_state(
+                current,
+                &[9; SALT_LEN],
+                SYNC_CRYPTO_DEFAULT_KDF_PARAMS,
+                Some("scope"),
+            )
+        };
+        let locked = replaced(Some(own.clone())).expect("locked");
+        assert_eq!(
+            locked,
+            SyncEncryptionLocalState {
+                state: STATE_REMOTE_ENCRYPTED_NO_KEY.to_string(),
+                discovered_scope: Some("scope".to_string()),
+                holds_key: true,
+                ..own.clone()
+            }
+        );
+        assert_eq!(replaced(Some(locked.clone())), Some(locked.clone()));
+        let reloaded: SyncEncryptionLocalState =
+            serde_json::from_str(&serde_json::to_string(&locked).expect("encode")).expect("decode");
+        assert_eq!(reloaded, locked);
+        let material = key_material_from_state(&locked, || None).expect("held key");
+        assert_eq!((material.key, material.salt), ([1; KEY_LEN], [7; SALT_LEN]));
+
+        let choice = remote_plaintext_state(locked.clone(), None, || false).expect("choice");
+        assert_eq!(
+            choice,
+            SyncEncryptionLocalState {
+                state: STATE_REMOTE_PLAINTEXT.to_string(),
+                discovered_scope: Some("scope".to_string()),
+                ..own.clone()
+            }
+        );
+        let mut verified = locked;
+        assert!(restore_verified_remote_encryption(
+            &mut verified,
+            &"07".repeat(SALT_LEN),
+            SYNC_CRYPTO_DEFAULT_KDF_PARAMS.into(),
+            "scope",
+        ));
+        assert_eq!(
+            verified,
+            SyncEncryptionLocalState {
+                discovered_scope: Some("scope".to_string()),
+                ..own
+            }
+        );
+    }
+
+    #[test]
+    fn a_device_without_a_key_keeps_only_the_discovered_library() {
+        let locked =
+            remote_encrypted_state(None, &[9; SALT_LEN], SYNC_CRYPTO_DEFAULT_KDF_PARAMS, None)
+                .expect("locked");
+        assert_eq!(locked.salt, Some("09".repeat(SALT_LEN)));
+        assert!(!locked.holds_key);
+        assert!(
+            key_material_from_state(&locked, || Some(BASE64_STANDARD.encode([1; KEY_LEN])))
+                .is_none()
+        );
+        assert!(remote_plaintext_state(locked, None, || false).is_none());
+    }
+
+    #[test]
+    fn a_device_that_an_earlier_version_locked_asks_for_a_choice_while_its_key_is_stored() {
+        let locked =
+            remote_encrypted_state(None, &[9; SALT_LEN], SYNC_CRYPTO_DEFAULT_KDF_PARAMS, None)
+                .expect("locked");
+
+        let stored = || Some(BASE64_STANDARD.encode([1; KEY_LEN]));
+        assert!(key_material_from_state(&locked, stored).is_none());
+        assert_eq!(cached_key_from_state(&locked, stored), Some([1; KEY_LEN]));
+        let choice = remote_plaintext_state(locked, Some("scope"), || true).expect("choice");
+
+        assert_eq!(
+            choice,
+            SyncEncryptionLocalState {
+                state: STATE_REMOTE_PLAINTEXT.to_string(),
+                discovered_scope: Some("scope".to_string()),
+                ..SyncEncryptionLocalState::default()
+            }
+        );
+        assert!(key_material_from_state(&choice, stored).is_none());
+        assert_eq!(cached_key_from_state(&choice, stored), Some([1; KEY_LEN]));
     }
 
     const ARTIFACT_NAMES_JSON: &str =
@@ -1065,6 +1267,7 @@ mod tests {
             fallback_key: None,
             incomplete_transition: None,
             confirmed_format_version: None,
+            holds_key: false,
         };
         let here = r#"["file","/sync"]"#;
         let elsewhere = r#"["cloud","dropbox"]"#;
@@ -1099,6 +1302,7 @@ mod tests {
             fallback_key: None,
             incomplete_transition: None,
             confirmed_format_version: Some(2),
+            holds_key: false,
         };
         write_state_file(&path, Some(&state)).expect("write state");
         assert_eq!(read_state_file(&path).expect("read state"), Some(state));
@@ -1330,7 +1534,11 @@ mod tests {
             params: SYNC_CRYPTO_DEFAULT_KDF_PARAMS,
         };
         let payload = SyncEncryptionKeyMaterialPayload::from(&material);
-        let parsed = parse_key_material_payload(&payload.key, &payload.salt, payload.kdf_params)
+        let parsed = parse_key_material_payload(
+            &payload.key,
+            &payload.salt.expect("salt"),
+            payload.kdf_params.expect("parameters"),
+        )
             .expect("parse payload");
         assert_eq!(parsed.key, material.key);
         assert_eq!(parsed.salt, material.salt);
@@ -1481,6 +1689,7 @@ mod tests {
                 fallback_key: None,
                 incomplete_transition: None,
                 confirmed_format_version: None,
+                holds_key: false,
             }),
         )
         .unwrap();
@@ -1509,6 +1718,7 @@ mod tests {
                 fallback_key: None,
                 incomplete_transition: None,
                 confirmed_format_version: None,
+                holds_key: false,
             },
             false,
         );
@@ -1530,6 +1740,7 @@ mod tests {
             fallback_key: None,
             incomplete_transition: None,
             confirmed_format_version,
+            holds_key: false,
         };
         let confirmed =
             serde_json::to_string(&sync_encryption_status_payload(enabled(Some(2)), true)).unwrap();

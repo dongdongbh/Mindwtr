@@ -52,17 +52,17 @@ use crate::sync_crypto::{
 use crate::sync_encryption::{
     begin_sync_encryption_transition, bytes_to_hex, clear_encryption_state_with_fence,
     clear_stale_remote_encrypted_no_key, encrypted_artifact_name, hex_to_bytes,
-    is_encryption_enabled, is_terminal_error, mark_remote_encrypted_no_key, mark_remote_plaintext,
-    persist_enabled_material_with_fence, plaintext_artifact_name, read_local_state,
-    resolve_key_material, sync_encryption_artifact_label, sync_encryption_backend_label,
-    sync_encryption_diagnostic, sync_encryption_kdf_label, sync_encryption_salt_prefix,
-    sync_encryption_salt_prefix_bytes, sync_encryption_scope_label, terminal_error,
-    SyncEncryptionLocalState, STATE_OFF, SYNC_ENCRYPTION_LOG_ABSENT,
-    SYNC_ENCRYPTION_LOG_EVENT_ERROR, SYNC_ENCRYPTION_LOG_EVENT_REMOTE_READ,
-    SYNC_ENCRYPTION_LOG_EVENT_STATE, SYNC_ENCRYPTION_LOG_EVENT_TRANSITION,
-    SYNC_ENCRYPTION_REMOTE_ENCRYPTED, SYNC_ENCRYPTION_REMOTE_PLAINTEXT,
-    SYNC_ENCRYPTION_STATE_UNAVAILABLE, SYNC_ENCRYPTION_TERMINAL, TRANSITION_CHANGE_PASSPHRASE,
-    TRANSITION_DISABLE, TRANSITION_ENABLE,
+    is_encryption_enabled, is_terminal_error, locked_device_must_choose,
+    mark_remote_encrypted_no_key, mark_remote_plaintext, persist_enabled_material_with_fence,
+    plaintext_artifact_name, read_local_state, resolve_cached_key, resolve_key_material,
+    sync_encryption_artifact_label, sync_encryption_backend_label, sync_encryption_diagnostic,
+    sync_encryption_kdf_label, sync_encryption_salt_prefix, sync_encryption_salt_prefix_bytes,
+    sync_encryption_scope_label, terminal_error, SyncEncryptionLocalState, STATE_OFF,
+    SYNC_ENCRYPTION_LOG_ABSENT, SYNC_ENCRYPTION_LOG_EVENT_ERROR,
+    SYNC_ENCRYPTION_LOG_EVENT_REMOTE_READ, SYNC_ENCRYPTION_LOG_EVENT_STATE,
+    SYNC_ENCRYPTION_LOG_EVENT_TRANSITION, SYNC_ENCRYPTION_REMOTE_ENCRYPTED,
+    SYNC_ENCRYPTION_REMOTE_PLAINTEXT, SYNC_ENCRYPTION_STATE_UNAVAILABLE, SYNC_ENCRYPTION_TERMINAL,
+    TRANSITION_CHANGE_PASSPHRASE, TRANSITION_DISABLE, TRANSITION_ENABLE,
 };
 #[cfg(target_os = "macos")]
 use crate::{
@@ -3567,7 +3567,7 @@ pub(crate) async fn webdav_put_json(
     expected_etag: Option<String>,
     allow_legacy_plaintext: Option<bool>,
 ) -> Result<RemoteJsonWriteResult, String> {
-    let material = resolve_sync_encryption_material(&app)?;
+    let material = resolve_sync_encryption_material_for_write(&app, None)?;
     tauri::async_runtime::spawn_blocking(move || {
         webdav_put_json_blocking(
             &app,
@@ -3779,6 +3779,11 @@ pub(crate) async fn cloud_put_json(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::sync_encryption::{
+        key_material_from_state, remote_encrypted_state, STATE_ENABLED,
+        STATE_REMOTE_ENCRYPTED_NO_KEY,
+    };
+    use base64::engine::general_purpose::STANDARD as BASE64_STANDARD;
     use std::cell::Cell;
 
     #[test]
@@ -8388,6 +8393,58 @@ mod tests {
         assert_eq!(join_encrypted_folder(dir.path(), "first pass"), "ok");
 
         assert_leftover_sealed_with(dir.path(), &material.key);
+    }
+
+    #[test]
+    fn a_folder_without_a_library_can_be_encrypted_or_turned_off() {
+        let emptied = tempfile::tempdir().expect("temp dir");
+        let material = enable_sync_encryption_in_dir(emptied.path(), "next pass").expect("encrypt");
+        disable_sync_encryption_in_dir(emptied.path(), &material.key).expect("turn off");
+        assert!(!emptied.path().join("data.json.enc").exists());
+    }
+
+    #[test]
+    fn a_device_that_encrypts_writes_no_readable_library_after_a_replaced_one_disappears() {
+        let dir = tempfile::tempdir().expect("temp dir");
+        let own =
+            derive_sync_key_material("own pass", [7; SALT_LEN], SYNC_CRYPTO_DEFAULT_KDF_PARAMS)
+                .expect("own key");
+        let library = dir.path().join("data.json.enc");
+        fs::write(&library, cheap_encrypted_artifact("another pass")).expect("replaced library");
+        let discovery =
+            read_sync_file_versioned_from_dir_with(dir.path(), SyncFileCrypto::Enabled(&own))
+                .expect_err("another salt");
+        let (salt, params) = parse_encrypted_discovery(&discovery).expect("discovery");
+        let locked = remote_encrypted_state(
+            Some(SyncEncryptionLocalState {
+                state: STATE_ENABLED.to_string(),
+                salt: Some("07".repeat(SALT_LEN)),
+                kdf_params: Some(own.params.into()),
+                ..SyncEncryptionLocalState::default()
+            }),
+            &salt,
+            params,
+            Some("folder"),
+        )
+        .expect("locked state");
+        assert_eq!(locked.state, STATE_REMOTE_ENCRYPTED_NO_KEY);
+
+        fs::remove_file(&library).expect("library disappears");
+        let held = key_material_from_state(&locked, || Some(BASE64_STANDARD.encode(own.key)));
+        write_sync_file_to_dir_with(
+            dir.path(),
+            serde_json::json!({"tasks": [{"id": "made-up"}]}),
+            None,
+            held.as_ref()
+                .map_or(SyncFileCrypto::Off, SyncFileCrypto::Enabled),
+        )
+        .expect("sync now");
+
+        assert!(!dir.path().join(DATA_FILE_NAME).exists());
+        let read =
+            read_sync_file_versioned_from_dir_with(dir.path(), SyncFileCrypto::Enabled(&own))
+                .expect("own library");
+        assert_eq!(read.data["tasks"][0]["id"], "made-up");
     }
 
     #[test]
@@ -18800,6 +18857,19 @@ fn resolve_sync_encryption_material(
     Ok(resolved)
 }
 
+fn resolve_sync_encryption_material_for_write(
+    app: &tauri::AppHandle,
+    path_override: Option<&str>,
+) -> Result<Option<SyncKeyMaterial>, String> {
+    let material = resolve_sync_encryption_material(app)?;
+    if material.is_none()
+        && locked_device_must_choose(app, sync_location_scope(app, path_override).as_deref())?
+    {
+        return Err(SYNC_ENCRYPTION_REMOTE_PLAINTEXT.to_string());
+    }
+    Ok(material)
+}
+
 fn log_sync_encryption_state(app: &tauri::AppHandle, has_material: bool, decision: &str) {
     let state = read_local_state(app).ok().flatten();
     let active_scope = sync_location_scope(app, None);
@@ -19457,13 +19527,14 @@ pub(crate) fn write_sync_file(
     expected_fingerprint: Option<String>,
     lease_token: Option<String>,
 ) -> Result<bool, String> {
+    let path_scope = path.clone();
     let sync_dir = match path {
         Some(path) => resolve_sync_dir_granting_scope(&app, path)?,
         None => {
             configured_sync_dir(&app)?.ok_or_else(|| "Sync path is not configured".to_string())?
         }
     };
-    let material = resolve_sync_encryption_material(&app)?;
+    let material = resolve_sync_encryption_material_for_write(&app, path_scope.as_deref())?;
     if let Some(token) = lease_token {
         let normalized_sync_dir = normalize_lease_sync_dir(&sync_dir);
         return with_file_sync_lease(&lease_state, &token, window.label(), |lease| {
@@ -21848,8 +21919,7 @@ fn require_file_backend_dir(
 }
 
 fn cached_key_or_err(app: &tauri::AppHandle) -> Result<[u8; KEY_LEN], String> {
-    resolve_key_material(app)?
-        .map(|material| material.key)
+    resolve_cached_key(app)?
         .ok_or_else(|| terminal_error("sync encryption is not unlocked on this device"))
 }
 

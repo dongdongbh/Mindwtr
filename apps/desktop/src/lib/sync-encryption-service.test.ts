@@ -22,6 +22,7 @@ type NativeState = {
     key?: string;
     incompleteTransition?: 'enable' | 'disable' | 'change-passphrase';
     confirmedFormatVersion?: number;
+    holdsKey?: boolean;
 };
 
 const native = vi.hoisted(() => ({
@@ -56,15 +57,16 @@ vi.mock('./tauri-invoke', () => {
                     ? { state: 'off', hasKey: false, incompleteTransition: native.state.incompleteTransition }
                     : {
                         state: native.state.state, kdfParams: native.state.kdfParams, hasKey: Boolean(native.state.key), incompleteTransition: native.state.incompleteTransition,
+                        ...(native.state.holdsKey ? { holdsKey: true } : {}),
                         ...(native.state.confirmedFormatVersion && native.state.key ? { confirmedFormatVersion: native.state.confirmedFormatVersion } : {}),
                     };
             case 'get_sync_encryption_key_material':
 
                 return native.state.state !== 'off'
-                    && native.state.state !== 'remote-encrypted-no-key'
+                    && (native.state.state !== 'remote-encrypted-no-key' || native.state.holdsKey)
                     && native.state.key
                     ? { key: native.state.key, salt: native.state.salt, kdfParams: native.state.kdfParams }
-                    : null;
+                    : native.state.state !== 'off' && native.state.key ? { key: native.state.key } : null;
             case 'set_sync_encryption_key_material':
                 if (native.failSetAfterKeyWriteOnce) {
                     native.failSetAfterKeyWriteOnce = false;
@@ -91,12 +93,18 @@ vi.mock('./tauri-invoke', () => {
                 };
                 return null;
             case 'mark_sync_encryption_remote_plaintext':
-                if (native.state.state === 'enabled') {
-                    native.state = { ...native.state, state: 'remote-plaintext' };
+                if (native.state.state === 'enabled' || native.state.holdsKey) {
+                    native.state = { ...native.state, state: 'remote-plaintext', holdsKey: undefined };
+                } else if (native.state.state === 'remote-encrypted-no-key' && native.state.key) {
+                    native.state = { state: 'remote-plaintext', key: native.state.key };
                 }
                 return null;
             case 'mark_sync_encryption_remote_discovered':
-                if (native.state.state !== 'enabled') {
+                if (native.state.state === 'enabled' || native.state.state === 'remote-plaintext' || native.state.holdsKey) {
+                    if (native.state.salt !== args?.salt) {
+                        native.state = { ...native.state, state: 'remote-encrypted-no-key', holdsKey: true };
+                    }
+                } else {
                     native.state = {
                         state: 'remote-encrypted-no-key',
                         salt: args?.salt as string,
@@ -137,6 +145,7 @@ const {
     getSyncEncryptionStatus,
     getSyncEncryptionMaterial,
     logSyncEncryptionEvent,
+    markRemoteSyncEncryptionDiscovered,
     markRemoteSyncEncryptionPlaintext,
     openAttachmentBytes,
     sealAttachmentBytes,
@@ -551,11 +560,52 @@ describe('Dropbox sync encryption transitions', () => {
         await expect(getSyncEncryptionMaterial()).resolves.toBeNull();
     });
 
-    it('rolls back provisioned local material when the provider fence is lost before finalization', async () => {
+    it('asks a device that an earlier version locked for a choice, and turns encryption off when the user chooses it', async () => {
+        const store = seedRemote();
+        const service = dropboxService(createDropboxFetch(store));
+        await service.enableSyncEncryption('correct horse battery');
+        const sealedAttachment = store.files.get('attachments/a1.png');
+        native.state = { state: 'remote-encrypted-no-key', key: native.state.key, salt: '09'.repeat(16), kdfParams: { mKib: 8, t: 1, p: 1 } };
+        clearSyncEncryptionMaterialCache();
+        store.files.delete('data.json.enc');
+
+        expect(await service.provideSyncEncryptionPassphrase('any passphrase')).toBe('no-encrypted-remote');
+        expect(native.state.state).toBe('remote-plaintext');
+        expect(await getSyncEncryptionMaterial()).toBeNull();
+        expect(isEncrypted(sealedAttachment)).toBe(true);
+
+        await service.disableSyncEncryption();
+
+        expect(native.state.state).toBe('off');
+        expect(store.files.get('attachments/a1.png')).toEqual(new Uint8Array([1, 2, 3, 4, 5]));
+    });
+
+    it.each(['this version', 'an earlier version'])('lets the user encrypt or turn off after a lock by %s, while the library is still missing', async (lockedBy) => {
+        for (const choice of ['encrypt', 'turn off']) {
+            native.state = { state: 'off' };
+            clearSyncEncryptionMaterialCache();
+            const store = createBlobStore({ 'data.json': jsonBytes({ tasks: [], projects: [] }) });
+            const service = dropboxService(createDropboxFetch(store));
+            await service.enableSyncEncryption('correct horse battery');
+            await markRemoteSyncEncryptionDiscovered({ salt: new Uint8Array(16).fill(9), params: { mKib: 8, t: 1, p: 1 } });
+            if (lockedBy === 'an earlier version') native.state = { state: 'remote-encrypted-no-key', key: native.state.key, salt: '09'.repeat(16) };
+            clearSyncEncryptionMaterialCache();
+            store.files.delete('data.json.enc');
+            expect(await service.provideSyncEncryptionPassphrase('any passphrase')).toBe('no-encrypted-remote');
+
+            if (choice === 'encrypt') await service.enableSyncEncryption('next passphrase');
+            else await service.disableSyncEncryption();
+
+            expect(native.state.state).toBe(choice === 'encrypt' ? 'enabled' : 'off');
+        }
+    });
+
+    it.each([false, true])('rolls back provisioned local material when the provider fence is lost before finalization (another key held: %s)', async (holdsKey) => {
         const store = seedRemote();
         const transport = createDropboxFetch(store);
         await dropboxService(transport).enableSyncEncryption('correct horse battery');
-        native.state = { ...native.state, state: 'remote-encrypted-no-key', key: undefined, confirmedFormatVersion: undefined };
+        native.state = { ...native.state, state: 'remote-encrypted-no-key', confirmedFormatVersion: undefined,
+            ...(holdsKey ? { holdsKey, salt: '05'.repeat(16) } : { key: undefined }) };
         const previousState = structuredClone(native.state);
         clearSyncEncryptionMaterialCache();
 
@@ -571,7 +621,24 @@ describe('Dropbox sync encryption transitions', () => {
             .rejects.toBeInstanceOf(SyncRemoteMutationFenceLostError);
 
         expect(native.state).toEqual(previousState);
-        await expect(getSyncEncryptionMaterial()).resolves.toBeNull();
+        expect(await getSyncEncryptionMaterial() !== null).toBe(holdsKey);
+    });
+
+    it('keeps the key and asks for a choice when a replaced encrypted library is gone', async () => {
+        const store = seedRemote();
+        const fetcher = createDropboxFetch(store);
+        const service = dropboxService(fetcher);
+        await service.enableSyncEncryption('correct horse battery');
+        const { key, salt } = native.state;
+        await markRemoteSyncEncryptionDiscovered({ salt: new Uint8Array(16).fill(9), params: { mKib: 8, t: 1, p: 1 } });
+        expect(native.state).toMatchObject({ state: 'remote-encrypted-no-key', holdsKey: true, key, salt });
+        expect(await getSyncEncryptionMaterial()).not.toBeNull();
+        store.files.delete('data.json.enc');
+
+        expect(await service.provideSyncEncryptionPassphrase('any passphrase')).toBe('no-encrypted-remote');
+
+        expect(native.state).toMatchObject({ state: 'remote-plaintext', key, salt });
+        expect(await getSyncEncryptionStatus()).toMatchObject({ state: 'remote-plaintext' });
     });
 
     it('disable restores readable plaintext and clears the key', async () => {

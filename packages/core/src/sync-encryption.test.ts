@@ -1234,8 +1234,23 @@ describe('remote-encrypted-no-key discovery and passphrase provisioning', () => 
         const localState = createFakeLocalState();
         localState.write({ state: 'enabled', discoveredSalt: '01'.repeat(16), discoveredParams: SYNC_CRYPTO_DEFAULT_KDF_PARAMS });
         markRemoteEncryptionDiscovered(localState, { salt: new Uint8Array(16).fill(2), params: SYNC_CRYPTO_DEFAULT_KDF_PARAMS });
-        expect(localState.value?.state).toBe('remote-encrypted-no-key');
-        expect(localState.value?.discoveredSalt).toBe('02'.repeat(16));
+        expect(localState.value).toEqual({
+            state: 'remote-encrypted-no-key', holdsKey: true,
+            discoveredSalt: '01'.repeat(16), discoveredParams: SYNC_CRYPTO_DEFAULT_KDF_PARAMS,
+        });
+    });
+
+    it('goes back to enabled when a locked device reads its own encrypted library again', async () => {
+        const material = await deriveSyncKeyMaterial('pw', new Uint8Array(16).fill(1), FAST_KDF);
+        const localState = createFakeLocalState();
+        const enabled = { state: 'enabled' as const, discoveredSalt: '01'.repeat(16), discoveredParams: FAST_KDF };
+        localState.write(enabled);
+        markRemoteEncryptionDiscovered(localState, { salt: new Uint8Array(16).fill(2), params: FAST_KDF }, 'folder');
+
+        expect(await restoreVerifiedRemoteEncryption(localState, material, 'elsewhere')).toBe(false);
+        expect(await restoreVerifiedRemoteEncryption(localState, material, 'folder')).toBe(true);
+
+        expect(localState.value).toEqual({ ...enabled, discoveredScope: 'folder' });
     });
 
     it('detectForeignSaltArtifact flags only a valid container under another salt', async () => {

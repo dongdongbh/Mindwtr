@@ -190,7 +190,7 @@ export function useSyncEncryptionSettings(
 
             if (outcome === 'no-encrypted-remote') {
                 accepted = true;
-                setWarning('no-encrypted-remote');
+                if ((await readState()) === 'off') setWarning('no-encrypted-remote');
             } else if (!accepted) {
                 setError('wrong-passphrase');
             }

@@ -482,7 +482,7 @@ describe('File Sync encryption — no-key discovery (decisions #2 and #5)', () =
     await seedEncrypted(appData('secret'));
     await expect(readSyncFile(SYNC_URI)).rejects.toBeInstanceOf(SyncEncryptionNoKeyError);
     expect(syncEncryptionLocalState.read()?.state).toBe('remote-encrypted-no-key');
-    expect(syncEncryptionLocalState.read()?.discoveredSalt).toBe('07'.repeat(16));
+    expect(syncEncryptionLocalState.read()).toMatchObject({ holdsKey: true, discoveredSalt: '00'.repeat(16) });
   });
 
   it('a keyed read of a foreign-salt folder downgrades to no-key instead of a dead-end auth failure', async () => {
@@ -495,7 +495,7 @@ describe('File Sync encryption — no-key discovery (decisions #2 and #5)', () =
     syncEncryptionLocalState.write({ state: 'enabled', discoveredSalt: '09'.repeat(16), discoveredParams: FAST_PARAMS });
     await expect(readSyncFile(SYNC_URI, { material: foreign })).rejects.toBeInstanceOf(SyncEncryptionNoKeyError);
     expect(syncEncryptionLocalState.read()?.state).toBe('remote-encrypted-no-key');
-    expect(syncEncryptionLocalState.read()?.discoveredSalt).toBe('07'.repeat(16));
+    expect(syncEncryptionLocalState.read()).toMatchObject({ holdsKey: true, discoveredSalt: '09'.repeat(16) });
   });
 
   it('does not probe for .enc when the plaintext read succeeds', async () => {

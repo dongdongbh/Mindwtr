@@ -1,4 +1,5 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { DOMParser } from '@xmldom/xmldom';
 
 import { createMobileSyncService, type MobileSyncServiceHost } from './mobile-sync-service';
 import { createMobileSyncTriggers, syncResultCycleStartChangeAt } from './mobile-sync-triggers';
@@ -9,7 +10,8 @@ import { SyncRemoteMutationFenceBusyError } from './sync-remote-fence';
 import { SyncRemoteWriteConflict } from './sync-run-ports';
 import { performSyncCycle } from './sync';
 import { createSyncEncryptionStateStore, readSyncLocationScope } from './sync-encryption-local-state';
-import { defaultSyncCryptoPrimitives, encryptSyncArtifact } from './sync-crypto';
+import { defaultSyncCryptoPrimitives, deriveSyncKeyMaterial, encryptSyncArtifact } from './sync-crypto';
+import { assertSyncAttachmentEncryptionPosture } from './sync-encryption';
 import { createSyncEncryptionService } from './sync-encryption-service';
 import { createWebdavCapabilityProofStore } from './webdav-capability-proof';
 import { SYNC_BACKEND_KEY, SYNC_ENCRYPTION_KEY_KEY, SYNC_ENCRYPTION_STATE_KEY, WEBDAV_PASSWORD_KEY, WEBDAV_URL_KEY, WEBDAV_USERNAME_KEY, CLOUD_PROVIDER_KEY, CLOUD_URL_KEY, CLOUD_TOKEN_KEY } from './sync-storage-keys';
@@ -178,7 +180,7 @@ const createFakeHost = (options: FakeOptions = {}) => {
       createDropboxSyncRemoteMutationFencePort: vi.fn(() => ({}) as never),
     },
   };
-  return { host, values, logs, syncErrors, store, remote, fenceOwners, saved, encryption };
+  return { host, values, secrets, logs, syncErrors, store, remote, fenceOwners, saved, encryption };
 };
 
 const WEBDAV_VALUES = {
@@ -1752,5 +1754,258 @@ describe('caller-owned sync follow-up', () => {
     } finally {
       service.__mobileSyncTestUtils.reset(); vi.useRealTimers();
     }
+  });
+});
+
+describe('a device that encrypts keeps its choice when the encrypted library at the location is replaced or missing', () => {
+  const DOCUMENT_URL = 'https://dav.example.com/Mindwtr/data.json';
+  const PASSPHRASE = 'made-up passphrase';
+  const OTHER_PASSPHRASE = 'another made-up passphrase';
+  const FAST_KDF = { mKib: 8, t: 1, p: 1 };
+  const TASK_TITLE = 'made-up private title';
+  const at = '2026-09-01T00:00:00.000Z';
+  const library = (title: string): AppData => ({ ...emptyData(), tasks: [{ id: title, title, status: 'inbox', tags: [], contexts: [], createdAt: at, updatedAt: at }] } as AppData);
+
+  const createWebdavServer = () => {
+    const files = new Map<string, { bytes: Uint8Array; etag: string }>();
+    const uploads: { name: string; text: string }[] = [];
+    let generation = 0;
+    const put = (name: string, bytes: Uint8Array) => { files.set(name, { bytes, etag: `"${++generation}"` }); };
+    const fetcher = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      const name = String(input).slice(DOCUMENT_URL.lastIndexOf('/') + 1);
+      const method = init?.method ?? 'GET';
+      const headers = new Headers(init?.headers);
+      const file = files.get(name);
+      const date = { date: new Date().toUTCString() };
+      if (method === 'MKCOL') return new Response(null, { status: 201, headers: date });
+      if (method === 'PROPFIND') return new Response('<multistatus xmlns="DAV:"><response><href>/Mindwtr/attachments/</href><propstat><prop><resourcetype><collection/></resourcetype></prop><status>HTTP/1.1 200 OK</status></propstat></response></multistatus>', { status: 207, headers: date });
+      if (method === 'PUT') {
+        if (headers.get('if-none-match') === '*' ? file : headers.has('if-match') && headers.get('if-match') !== file?.etag) {
+          return new Response(null, { status: 412, headers: date });
+        }
+        const bytes = new Uint8Array(await new Response(init!.body).arrayBuffer());
+        uploads.push({ name, text: new TextDecoder().decode(bytes) });
+        put(name, bytes);
+        return new Response(null, { status: file ? 204 : 201, headers: { ...date, etag: files.get(name)!.etag } });
+      }
+      if (!file) return new Response(null, { status: 404, headers: date });
+      if (method === 'DELETE') {
+        if (headers.has('if-match') && headers.get('if-match') !== file.etag) return new Response(null, { status: 412, headers: date });
+        files.delete(name);
+        return new Response(null, { status: 204, headers: date });
+      }
+      if (headers.get('if-none-match') === file.etag) return new Response(null, { status: 304, headers: { ...date, etag: file.etag } });
+      return new Response(method === 'HEAD' ? null : file.bytes.slice(), { status: 200, headers: { ...date, etag: file.etag } });
+    }) as typeof fetch;
+    return {
+      fetcher, put, files,
+      remove: (name: string) => { files.delete(name); },
+      readableUploads: () => uploads.filter(({ text }) => text.includes(TASK_TITLE)).map(({ name }) => name),
+    };
+  };
+
+  const sealedBy = async (passphrase: string, saltByte: number, data: AppData) => encryptSyncArtifact(
+    new TextEncoder().encode(JSON.stringify(data)),
+    await deriveSyncKeyMaterial(passphrase, new Uint8Array(16).fill(saltByte), FAST_KDF),
+    defaultSyncCryptoPrimitives, { kind: 'document' },
+  );
+
+  beforeEach(() => { vi.stubGlobal('fetch', async () => { throw new Error('no network in tests'); }); });
+  afterEach(() => { vi.unstubAllGlobals(); });
+
+  type Stored = { values: Map<string, string>; secrets: Map<string, string> };
+
+  const openDevice = async (server: ReturnType<typeof createWebdavServer>, stored?: Stored) => {
+    const fake = createFakeHost({
+      values: stored ? Object.fromEntries(stored.values) : WEBDAV_VALUES,
+      secrets: stored ? Object.fromEntries(stored.secrets) : { [WEBDAV_PASSWORD_KEY]: 'made-up' },
+    });
+    let local = library(TASK_TITLE);
+    const readActiveScope = () => readSyncLocationScope(fake.host.storage);
+    const state = createSyncEncryptionStateStore({
+      storage: fake.host.storage,
+      secureConfig: {
+        getSecureConfigValue: fake.host.getSecureConfigValue,
+        setSecureConfigValue: async (key, value) => { fake.secrets.set(key, value); },
+        deleteSecureConfigValue: async (key) => { fake.secrets.delete(key); },
+      },
+      readActiveScope,
+      log: { info: () => undefined, warn: () => undefined },
+    });
+    const { useTaskStore, flushPendingSave, getInMemoryAppDataSnapshot, isSandboxMode, isWorkspaceTransitionActive } = fake.host.core!;
+    fake.host.core = { useTaskStore, flushPendingSave, isSandboxMode, isWorkspaceTransitionActive,
+      getInMemoryAppDataSnapshot: getInMemoryAppDataSnapshot && (() => structuredClone(local)) };
+    fake.host.localData.getData = async () => structuredClone(local);
+    fake.host.localData.saveData = async (data) => { local = structuredClone(data); };
+    fake.host.crypto = defaultSyncCryptoPrimitives;
+    fake.host.encryption = state;
+    fake.host.fetch = server.fetcher;
+    const sync = createMobileSyncService(fake.host);
+    const encryption = createSyncEncryptionService({
+      storage: fake.host.storage, state, crypto: defaultSyncCryptoPrimitives, fetch: server.fetcher,
+      parseWebdavXml: (source) => ({ document: new DOMParser().parseFromString(source, 'application/xml') as unknown as Document, errors: [] }),
+      loadWebDavConfig: async () => ({ url: DOCUMENT_URL, username: 'alex', password: 'made-up' }),
+      webDavRequestOptions: () => ({ fetcher: server.fetcher }),
+      getDropboxClientId: async () => '',
+      runDropboxAuthorized: (_clientId, operation) => operation('unused'),
+    });
+    const syncNow = async () => {
+      const result = await sync.performMobileSync(undefined, { manual: true });
+      sync.__mobileSyncTestUtils.clearFollowUpForTests();
+      return result;
+    };
+    const encryptedAttachmentsOnly = async () => {
+      const material = await state.getSyncEncryptionMaterial().catch(() => null);
+      try {
+        assertSyncAttachmentEncryptionPosture(await state.getSyncEncryptionStatus(), material);
+      } catch {
+        return true;
+      }
+      return material !== null;
+    };
+    return { syncNow, encryption, encryptedAttachmentsOnly, values: fake.values, secrets: fake.secrets, status: () => state.getSyncEncryptionStatus(), titles: () => local.tasks.map(({ title }) => title).sort() };
+  };
+
+  const openEncryptingDevice = async () => {
+    const server = createWebdavServer();
+    server.put('data.json.enc', await sealedBy(PASSPHRASE, 7, library('already synced')));
+    const device = await openDevice(server);
+    expect(await device.encryption.provideSyncEncryptionPassphrase(PASSPHRASE)).toBe('ok');
+    const first = await device.syncNow();
+    expect(first, String(first.error)).toMatchObject({ success: true });
+    expect(device.titles()).toEqual(['already synced', TASK_TITLE]);
+    return { server, device };
+  };
+
+  const lockByReplacedLibrary = async () => {
+    const opened = await openEncryptingDevice();
+    opened.server.put('data.json.enc', await sealedBy(OTHER_PASSPHRASE, 9, library('from the other device')));
+    expect(await opened.device.syncNow()).toMatchObject({ success: false });
+    expect(await opened.device.status()).toMatchObject({ state: 'remote-encrypted-no-key' });
+    return opened;
+  };
+
+  const lockAsEarlierVersionDid = ({ values }: Stored) => {
+    const { holdsKey: _holdsKey, ...stored } = JSON.parse(values.get(SYNC_ENCRYPTION_STATE_KEY)!);
+    values.set(SYNC_ENCRYPTION_STATE_KEY, JSON.stringify({ ...stored, discoveredSalt: '09'.repeat(16) }));
+  };
+
+  const LOCKS = ['this version', 'an earlier version'] as const;
+
+  const openWithoutLibrary = async (lockedBy: typeof LOCKS[number]) => {
+    const { server, device: first } = await lockByReplacedLibrary();
+    if (lockedBy === 'an earlier version') lockAsEarlierVersionDid(first);
+    const device = await openDevice(server, first);
+    server.remove('data.json.enc');
+    expect(await device.encryption.provideSyncEncryptionPassphrase('any passphrase')).toBe('no-encrypted-remote');
+    return { server, device };
+  };
+
+  it.each(['the same app run', 'a restarted app', 'a device locked by an earlier version'] as const)(
+    'never uploads readable data after an unlock that finds no encrypted library, in %s', async (run) => {
+      const { server, device: first } = await lockByReplacedLibrary();
+      if (run === 'a device locked by an earlier version') lockAsEarlierVersionDid(first);
+      const device = run === 'the same app run' ? first : await openDevice(server, first);
+      server.remove('data.json.enc');
+
+      expect(await device.encryption.provideSyncEncryptionPassphrase('any passphrase')).toBe('no-encrypted-remote');
+      expect(await device.status()).toMatchObject({ state: 'remote-plaintext' });
+      const waiting = await device.syncNow();
+
+      expect(String(waiting.error)).toContain('Choose an option in the Encryption card');
+      expect(server.readableUploads()).toEqual([]);
+      expect(await device.encryptedAttachmentsOnly()).toBe(true);
+    },
+  );
+
+  it.each(LOCKS)('lets the user encrypt the emptied location again, after a lock by %s', async (lockedBy) => {
+    const { server, device } = await openWithoutLibrary(lockedBy);
+
+    await device.encryption.enableSyncEncryption('new passphrase');
+    const result = await device.syncNow();
+
+    expect(result, String(result.error)).toMatchObject({ success: true });
+    expect(server.readableUploads()).toEqual([]);
+    expect([...server.files.keys()]).toContain('data.json.enc');
+  });
+
+  it.each(LOCKS)('syncs readable data after the user turns encryption off here, after a lock by %s', async (lockedBy) => {
+    const { server, device } = await openWithoutLibrary(lockedBy);
+
+    await device.encryption.disableSyncEncryption();
+    const result = await device.syncNow();
+
+    expect(result, String(result.error)).toMatchObject({ success: true });
+    expect(server.readableUploads()).toEqual(['data.json']);
+  });
+
+  it('continues after another device changed the passphrase', async () => {
+    const { server, device } = await lockByReplacedLibrary();
+
+    expect(await device.encryption.provideSyncEncryptionPassphrase(PASSPHRASE)).toBe('wrong-passphrase');
+    expect(await device.encryption.provideSyncEncryptionPassphrase(OTHER_PASSPHRASE)).toBe('ok');
+    const result = await device.syncNow();
+
+    expect(result, String(result.error)).toMatchObject({ success: true });
+    expect(device.titles()).toEqual(['already synced', 'from the other device', TASK_TITLE]);
+    expect(server.readableUploads()).toEqual([]);
+  });
+
+  it('asks when another device turned encryption off, also when this device was locked before', async () => {
+    for (const { server, device } of [await openEncryptingDevice(), await lockByReplacedLibrary()]) {
+      server.remove('data.json.enc');
+      server.put('data.json', new TextEncoder().encode(JSON.stringify(library('now readable'))));
+      if ((await device.status()).state !== 'enabled') await device.encryption.provideSyncEncryptionPassphrase('any passphrase');
+
+      expect(await device.syncNow()).toMatchObject({ success: false });
+
+      expect(await device.status()).toMatchObject({ state: 'remote-plaintext' });
+      expect(server.readableUploads()).toEqual([]);
+    }
+  });
+
+  it('keeps encrypting at another location while the first one is locked', async () => {
+    const { server, device } = await lockByReplacedLibrary();
+    server.files.clear();
+    device.values.set(WEBDAV_USERNAME_KEY, 'someone');
+    const moved = await openDevice(server, device);
+
+    const result = await moved.syncNow();
+
+    expect(result, String(result.error)).toMatchObject({ success: true });
+    expect(server.readableUploads()).toEqual([]);
+    expect([...server.files.keys()]).toContain('data.json.enc');
+  });
+
+  it('uploads nothing readable at another location after a lock by an earlier version, until the user turns encryption off', async () => {
+    const { server, device } = await lockByReplacedLibrary();
+    lockAsEarlierVersionDid(device);
+    server.files.clear();
+    device.values.set(WEBDAV_USERNAME_KEY, 'someone');
+    const moved = await openDevice(server, device);
+
+    expect(await moved.syncNow()).toMatchObject({ success: false });
+    expect(server.readableUploads()).toEqual([]);
+
+    await moved.encryption.disableSyncEncryption();
+    const result = await moved.syncNow();
+    expect(result, String(result.error)).toMatchObject({ success: true });
+    expect(server.readableUploads()).toEqual(['data.json']);
+  });
+
+  it('unlocks an emptied location for a device that never had a passphrase', async () => {
+    const server = createWebdavServer();
+    server.put('data.json.enc', await sealedBy(OTHER_PASSPHRASE, 9, library('other')));
+    const device = await openDevice(server);
+    expect(await device.syncNow()).toMatchObject({ success: false });
+    expect(await device.status()).toMatchObject({ state: 'remote-encrypted-no-key' });
+
+    server.remove('data.json.enc');
+    expect(await device.encryption.provideSyncEncryptionPassphrase('any passphrase')).toBe('no-encrypted-remote');
+    const result = await device.syncNow();
+
+    expect(await device.status()).toMatchObject({ state: 'off' });
+    expect(result, String(result.error)).toMatchObject({ success: true });
+    expect(server.readableUploads()).toEqual(['data.json']);
   });
 });

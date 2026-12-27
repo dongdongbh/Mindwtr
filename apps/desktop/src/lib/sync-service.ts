@@ -158,6 +158,8 @@ import {
     createDesktopSyncEncryptionService,
     desktopSyncCryptoPrimitives,
     getSyncEncryptionMaterial,
+    assertPlainSyncDocumentAllowed,
+    requireSyncEncryptionMaterialIfKeyed,
     getSyncEncryptionPosture,
     getSyncEncryptionStatus as readSyncEncryptionStatus,
     isSyncEncryptionFailure,
@@ -2678,7 +2680,7 @@ export class SyncService {
 
 
         const encryptionMaterial = context.backend === 'webdav'
-            ? await getSyncEncryptionMaterial()
+            ? await requireSyncEncryptionMaterialIfKeyed()
             : null;
         const encryptionPosture: SyncEncryptionPosture = {
             material: encryptionMaterial,
@@ -2792,6 +2794,7 @@ export class SyncService {
                 ctx.syncUrl = normalizedUrl;
                 const password = await resolveWebdavPassword(config);
                 const fetcher = await createFetchWithAbortForContext(context);
+                if (!encryptionMaterial) await assertPlainSyncDocumentAllowed(desktopSyncLocationScope(context));
                 await assertRemoteMutationFenceHeld?.(SYNC_REMOTE_MUTATION_REQUEST_HORIZON_MS);
                 return webdavPutSyncDocument(normalizedUrl, sanitized, {
                     allowInsecureHttp: config.allowInsecureHttp,
@@ -2823,6 +2826,7 @@ export class SyncService {
                 if (encryptionMaterial) {
                     throw new SyncEncryptionRemoteVersionUnavailableError('Encrypted WebDAV sync document');
                 }
+                await assertPlainSyncDocumentAllowed(desktopSyncLocationScope(context));
                 const fetcher = await createFetchWithAbortForContext(context);
                 return webdavPutSyncDocument(normalizeWebdavUrl(config.url), sanitized, {
                     allowInsecureHttp: config.allowInsecureHttp,
@@ -2933,7 +2937,8 @@ export class SyncService {
             dropboxDownload: (token) => SyncService.downloadDropboxWithFallback(context, token),
             dropboxUpload: async (token, sanitized, expectedRev, assertRemoteMutationFenceHeld) => {
                 const fetcher = await createFetchWithAbortForContext(context);
-                const material = (await getSyncEncryptionMaterial()) ?? undefined;
+                const material = (await requireSyncEncryptionMaterialIfKeyed()) ?? undefined;
+                if (!material) await assertPlainSyncDocumentAllowed(desktopSyncLocationScope(context));
                 return SyncService.runDropboxTransientRetry(
                     async () => {
                         await assertRemoteMutationFenceHeld?.(SYNC_REMOTE_MUTATION_REQUEST_HORIZON_MS);
@@ -2946,7 +2951,7 @@ export class SyncService {
             },
             dropboxMetadata: async (token) => {
                 const fetcher = await createFetchWithAbortForContext(context);
-                const material = (await getSyncEncryptionMaterial()) ?? undefined;
+                const material = (await requireSyncEncryptionMaterialIfKeyed()) ?? undefined;
                 return SyncService.runDropboxTransientRetry(
                     () => getDropboxAppDataMetadata(
                         token,
@@ -2996,7 +3001,7 @@ export class SyncService {
         const browserFetcher = createAbortableFetch(fetch, { baseSignal: context.requestAbortController.signal });
 
 
-        const material = (await getSyncEncryptionMaterial()) ?? undefined;
+        const material = (await requireSyncEncryptionMaterialIfKeyed()) ?? undefined;
         const crypto = { material, cryptoPrims: desktopSyncCryptoPrimitives };
 
 

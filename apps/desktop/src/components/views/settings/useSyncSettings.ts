@@ -1257,7 +1257,6 @@ export const useSyncSettings = ({
                     }
                     return result;
                 };
-                const encryptionStateBeforeProbe = (await SyncService.getSyncEncryptionStatus().catch(() => null))?.state;
                 let probeResult = await runActivationProbeWithRetries();
                 const missingAttachments = probeResult.success ? undefined : probeResult.activationMissingAttachments;
                 if (missingAttachments?.length) {
@@ -1360,7 +1359,6 @@ export const useSyncSettings = ({
                 }
                 if (
                     !probeResult.success
-                    && (encryptionStateBeforeProbe === 'enabled' || encryptionStateBeforeProbe === 'remote-plaintext')
                     && classifySyncEncryptionFailure(probeResult.error) === 'remote-plaintext'
                     && (await SyncService.getSyncEncryptionStatus()).state === 'remote-plaintext'
                 ) {

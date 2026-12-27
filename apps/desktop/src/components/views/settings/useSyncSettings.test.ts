@@ -1398,14 +1398,17 @@ describe('useSyncSettings cloud token validation', () => {
         expect(SyncService.performSync).toHaveBeenCalledTimes(1);
     });
 
-    it('saves a plaintext location found while this device encrypts and points to the encryption choice', async () => {
+    it.each([
+        { state: 'enabled' as const },
+        { state: 'remote-encrypted-no-key' as const },
+    ])('saves a plaintext location found while this device encrypts and points to the encryption choice ($state)', async (before) => {
         vi.mocked(SyncService.performSync).mockResolvedValueOnce({
             success: false,
             error: 'the Dropbox remote is no longer encrypted',
         });
-        vi.spyOn(SyncService, 'getSyncEncryptionStatus').mockImplementation(async () => ({
-            state: vi.mocked(SyncService.performSync).mock.calls.length > 0 ? 'remote-plaintext' : 'enabled',
-        }));
+        vi.spyOn(SyncService, 'getSyncEncryptionStatus').mockImplementation(async () => (
+            vi.mocked(SyncService.performSync).mock.calls.length > 0 ? { state: 'remote-plaintext' } : before
+        ));
         const showToast = vi.fn();
         useUiStore.setState({ showToast } as never);
         const { result } = setup();

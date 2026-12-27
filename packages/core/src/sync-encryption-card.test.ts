@@ -8,7 +8,7 @@ import { SyncRemoteMutationFenceUnavailableError } from './sync-remote-fence';
 
 function setup(overrides: Partial<SyncEncryptionCardHost> = {}) {
     const calls: unknown[][] = [];
-    let state: 'off' | 'enabled' | 'remote-encrypted-no-key' = 'off';
+    let state: 'off' | 'enabled' | 'remote-encrypted-no-key' | 'remote-plaintext' = 'off';
     let incomplete: SyncEncryptionTransitionKind | undefined;
     let partly = false;
     let found: 'plaintext' | 'encrypted' | 'mixed' = 'mixed';
@@ -192,6 +192,18 @@ describe('sync encryption card', () => {
         await failing.card.refresh().done;
         expect(failing.card.getState()).toMatchObject({ state: null, stateUnavailable: true });
     });
+
+    it.each([['off', 'no-encrypted-remote'], ['remote-plaintext', null]] as const)(
+        'says that encryption is off after an unlock without an encrypted library only when it is (%s)', async (after, warning) => {
+            const { card, setState } = setup({ provide: async () => { setState(after); return 'no-encrypted-remote'; } });
+            setState('remote-encrypted-no-key');
+            await card.refresh().done;
+            card.openFlow('unlock');
+            card.setField('current', 'any');
+            await card.submitUnlock();
+            expect(card.getState()).toMatchObject({ flow: 'none', error: null, state: after, warning });
+        },
+    );
 
     it('clearPassphrases preserves an inline failure and flow while blanking sensitive fields', async () => {
         const { card, setState } = setup();

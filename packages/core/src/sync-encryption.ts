@@ -33,6 +33,9 @@ export type SyncEncryptionTransitionKind = 'enable' | 'disable' | 'change-passph
 
 export const SYNC_ENCRYPTION_KEYED_STATES: readonly SyncEncryptionState[] = ['enabled', 'remote-plaintext'];
 
+export const holdsSyncEncryptionKey = (state: Pick<SyncEncryptionLocalState, 'state' | 'holdsKey'> | null | undefined): boolean =>
+    !!state && (SYNC_ENCRYPTION_KEYED_STATES.includes(state.state) || state.holdsKey === true);
+
 export type SyncEncryptionStatus = {
     state: SyncEncryptionState;
     kdfParams?: SyncCryptoKdfParams;
@@ -41,6 +44,7 @@ export type SyncEncryptionStatus = {
 
     partlyEncrypted?: boolean;
     confirmedFormatVersion?: number;
+    holdsKey?: boolean;
 };
 
 
@@ -56,6 +60,7 @@ export type SyncEncryptionLocalState = {
 
     partlyEncryptedScope?: string;
     confirmedFormatVersion?: number;
+    holdsKey?: boolean;
 };
 
 
@@ -599,12 +604,13 @@ export function markRemoteEncryptionDiscovered(
     scope?: string | null,
 ): void {
     const current = localState.read();
-    if (current && SYNC_ENCRYPTION_KEYED_STATES.includes(current.state)
-        && current.discoveredSalt === bytesToHex(discovered.salt)) return;
+    const holdsKey = holdsSyncEncryptionKey(current);
+    if (holdsKey && current?.discoveredSalt === bytesToHex(discovered.salt)) return;
     localState.write({
         state: 'remote-encrypted-no-key',
-        discoveredSalt: bytesToHex(discovered.salt),
-        discoveredParams: discovered.params,
+        ...(holdsKey
+            ? { holdsKey, discoveredSalt: current?.discoveredSalt, discoveredParams: current?.discoveredParams }
+            : { discoveredSalt: bytesToHex(discovered.salt), discoveredParams: discovered.params }),
         ...(scope ? { discoveredScope: scope } : {}),
     });
 }
@@ -615,10 +621,11 @@ export function markRemotePlaintextDiscovered(
     scope?: string | null,
 ): void {
     const current = localState.read();
-    if (!current || (current.state !== 'enabled' && current.state !== 'remote-plaintext')) return;
+    if (!current || !holdsSyncEncryptionKey(current)) return;
     if (current.state === 'remote-plaintext' && (!scope || current.discoveredScope === scope)) return;
     localState.write({
         ...current,
+        holdsKey: undefined,
         state: 'remote-plaintext',
         ...(scope ? { discoveredScope: scope } : {}),
     });
@@ -631,13 +638,13 @@ export async function restoreVerifiedRemoteEncryption(
     scope: string | null | undefined,
 ): Promise<boolean> {
     const current = localState.read();
-    if (!current || current.state !== 'remote-plaintext' || current.incompleteTransition
+    if (!current || (current.state !== 'remote-plaintext' && !current.holdsKey) || current.incompleteTransition
         || !scope || current.discoveredScope !== scope
         || current.discoveredSalt !== bytesToHex(material.salt)
         || current.discoveredParams?.mKib !== material.params.mKib
         || current.discoveredParams?.t !== material.params.t
         || current.discoveredParams?.p !== material.params.p) return false;
-    await localState.write({ ...current, state: 'enabled' });
+    await localState.write({ ...current, state: 'enabled', holdsKey: undefined });
     return true;
 }
 
@@ -1768,6 +1775,24 @@ export async function runUpgradeSyncEncryptionOverRemote(
     };
 }
 
+async function releaseMissingRemoteEncryptionLock(
+    current: SyncEncryptionLocalState,
+    keyCache: SyncEncryptionKeyCachePort,
+    localState: SyncEncryptionLocalStatePort,
+): Promise<void> {
+    if (current.holdsKey) {
+        await localState.write({ ...current, state: 'remote-plaintext', holdsKey: undefined });
+    } else if (await keyCache.getKey()) {
+        await localState.write({ state: 'remote-plaintext', discoveredScope: current.discoveredScope });
+    } else {
+        await runDisableSyncEncryptionLocalOnly(keyCache, localState);
+        return;
+    }
+    logInfo('Encrypted library is missing; this device keeps its encryption until the user chooses', {
+        scope: 'sync', force: true, context: { releaseCheck: 'v1.4.2/missing-library-keeps-encryption' },
+    });
+}
+
 export async function runProvideSyncEncryptionPassphraseOverRemote(
     passphrase: string,
     baseDocumentPlainName: string,
@@ -1782,8 +1807,9 @@ export async function runProvideSyncEncryptionPassphraseOverRemote(
         const captured = await remote.read(encName);
         const bytes = captured.bytes;
         if (!bytes) {
-            if (localState.read()?.state === 'remote-encrypted-no-key') {
-                await runDisableSyncEncryptionLocalOnly(keyCache, localState);
+            const current = localState.read();
+            if (current?.state === 'remote-encrypted-no-key') {
+                await releaseMissingRemoteEncryptionLock(current, keyCache, localState);
                 return 'no-encrypted-remote';
             }
             throw new Error(`sync encryption: no encrypted remote artifact found at ${encName}`);

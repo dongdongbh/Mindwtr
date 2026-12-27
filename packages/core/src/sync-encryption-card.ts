@@ -440,6 +440,10 @@ export function createSyncEncryptionCard(host: SyncEncryptionCardHost) {
             }
         }
         const nextState = await readState();
+        if (cleanupDeferred === 'no-encrypted-remote' && nextState.state !== 'off') {
+            cleanupDeferred = null;
+            set({ warning: null });
+        }
         set({ state: nextState.state, stateUnavailable: nextState.unavailable, incompleteTransition: nextState.incomplete, incompleteTransitionKind: nextState.incompleteKind, partlyEncrypted: nextState.partly, confirmedFormatVersion: nextState.confirmedFormatVersion, busy: false });
         if (accepted) {
             closeFlow();

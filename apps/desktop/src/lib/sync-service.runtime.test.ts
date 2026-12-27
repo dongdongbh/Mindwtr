@@ -3,7 +3,8 @@ import {
     clearAttachmentPresenceStamp,
     markAttachmentPresenceReconciled,
 } from './attachment-presence-scope';
-import { computeStableValueFingerprint, computeSyncPayloadFingerprint, consoleLogger, getInMemoryAppDataSnapshot, performSyncCycle, setLogger, useTaskStore, type AppData, type Attachment, type LogPayload } from '@mindwtr/core';
+import { computeStableValueFingerprint, computeSyncPayloadFingerprint, consoleLogger, deriveSyncKeyMaterial, encryptSyncArtifact, getInMemoryAppDataSnapshot, performSyncCycle, setLogger, useTaskStore, type AppData, type Attachment, type LogPayload } from '@mindwtr/core';
+import { clearSyncEncryptionMaterialCache } from './sync-encryption-service';
 import { setNativeInvokeTransport } from './tauri-invoke';
 import { rememberWebdavCapabilityProof } from './webdav-capability-proof';
 
@@ -3214,6 +3215,106 @@ describe('desktop sync-service runtime', () => {
             performSync.mockClear().mockResolvedValue({ success: true, skipped: 'requeued' });
             await expect(SyncService.cleanupAttachmentsNow()).rejects.toThrow('Attachment cleanup sync failed');
             expect(performSync).toHaveBeenCalledTimes(3);
+        });
+    });
+
+    describe('a device that encrypts, at a Dropbox folder whose encrypted library was replaced', () => {
+        const PARAMS = { mKib: 8, t: 1, p: 1 };
+        const TITLE = 'made-up private title';
+        const OWN_SALT = '07'.repeat(16);
+
+        const openDevice = async (keyIsAvailable = true) => {
+            const { SyncService, __syncServiceTestUtils } = await syncServiceModulePromise;
+            const own = await deriveSyncKeyMaterial('made-up passphrase', new Uint8Array(16).fill(7), PARAMS);
+            const other = await deriveSyncKeyMaterial('another passphrase', new Uint8Array(16).fill(9), PARAMS);
+            const files = new Map<string, Uint8Array>();
+            const uploads: { path: string; text: string }[] = [];
+            const native = { state: 'enabled', holdsKey: undefined as boolean | undefined, keyIsStored: true };
+            clearSyncEncryptionMaterialCache();
+            const holdsKey = () => native.state !== 'remote-encrypted-no-key' || native.holdsKey === true;
+            setNativeInvokeTransport(async <T,>(command: string): Promise<T> => {
+                if (command === 'get_sync_encryption_status') {
+                    return { ...native, kdfParams: PARAMS, hasKey: holdsKey() && keyIsAvailable } as T;
+                }
+                if (command === 'get_sync_encryption_key_material') {
+                    return (holdsKey() && keyIsAvailable
+                        ? { key: btoa(String.fromCharCode(...own.key)), salt: OWN_SALT, kdfParams: PARAMS } : null) as T;
+                }
+                if (command === 'mark_sync_encryption_remote_discovered') Object.assign(native, { state: 'remote-encrypted-no-key', holdsKey: true });
+                if (command === 'mark_sync_encryption_remote_plaintext' && native.keyIsStored) Object.assign(native, { state: 'remote-plaintext', holdsKey: undefined });
+                return null as T;
+            });
+            vi.stubGlobal('__TAURI_INTERNALS__', {});
+            let local = { ...structuredClone(localData), tasks: [{ ...localData.tasks[0], title: TITLE, attachments: undefined }] } as AppData;
+            storeStateRef.current = { ...storeStateRef.current, _allTasks: structuredClone(local.tasks) };
+            invokeMock.mockImplementation(async (command: string, args?: Record<string, unknown>) => {
+                if (command === 'get_sync_backend') return 'cloud';
+                if (command === 'get_sync_cloud_provider') return 'dropbox';
+                if (command === 'get_dropbox_access_token') return 'dropbox-token';
+                if (command === 'create_data_snapshot') return undefined;
+                if (command === 'get_data') return structuredClone(local);
+                if (command === 'save_data') { local = structuredClone(args!.data as AppData); return undefined; }
+                throw new Error(`Unexpected command: ${command}`);
+            });
+            vi.spyOn(SyncService, 'getDropboxAppKey').mockResolvedValue('dropbox-app-key');
+            const notFound = () => new Response('{"error_summary":"path/not_found/","error":{".tag":"path","path":{".tag":"not_found"}}}', { status: 409 });
+            const server = withRemoteMutationFence(async (input, init) => {
+                const url = String(input);
+                const arg = new Headers(init?.headers).get('Dropbox-API-Arg');
+                const { path } = JSON.parse(arg ?? String(init?.body)) as { path: string };
+                if (url.endsWith('/upload')) {
+                    const bytes = new Uint8Array(await new Response(init!.body).arrayBuffer());
+                    uploads.push({ path, text: new TextDecoder().decode(bytes) });
+                    files.set(path, bytes);
+                    return new Response('{"rev":"next"}', { status: 200 });
+                }
+                const file = files.get(path);
+                if (!file) return notFound();
+                if (url.endsWith('/get_metadata')) return new Response('{".tag":"file","rev":"current"}');
+                return new Response(file.slice(), { headers: { 'dropbox-api-result': '{"rev":"current"}' } });
+            });
+            __syncServiceTestUtils.setDependenciesForTests({ performSyncCycle, getTauriFetch: async () => server as unknown as typeof fetch });
+            const seal = (material: typeof own) => encryptSyncArtifact(
+                new TextEncoder().encode(JSON.stringify({ ...local, tasks: [] })), material, undefined, { kind: 'document' });
+            return { SyncService, files, uploads, native, sealedByOther: () => seal(other) };
+        };
+
+        afterEach(() => {
+            setNativeInvokeTransport(null);
+            vi.unstubAllGlobals();
+            vi.restoreAllMocks();
+        });
+
+        it('uploads only encrypted data when Sync now runs after the replaced library is gone', async () => {
+            const { SyncService, files, uploads, native, sealedByOther } = await openDevice();
+            files.set('/data.json.enc', await sealedByOther());
+            expect(await SyncService.performSync({ manual: true })).toMatchObject({ success: false });
+            expect(native.state).toBe('remote-encrypted-no-key');
+
+            files.clear();
+            await SyncService.performSync({ manual: true });
+
+            expect(uploads.filter(({ text }) => text.includes(TITLE))).toEqual([]);
+            expect(uploads.map(({ path }) => path)).toEqual(['/data.json.enc']);
+        });
+
+        it.each([true, false])('after an earlier version locked it, Sync now asks for a choice only when its key is still stored (%s)', async (keyIsStored) => {
+            const { SyncService, uploads, native } = await openDevice();
+            Object.assign(native, { state: 'remote-encrypted-no-key', keyIsStored });
+
+            const result = await SyncService.performSync({ manual: true });
+
+            expect(uploads.map(({ path }) => path)).toEqual(keyIsStored ? [] : ['/data.json']);
+            expect(result.success).toBe(!keyIsStored);
+            expect(native.state).toBe(keyIsStored ? 'remote-plaintext' : 'remote-encrypted-no-key');
+        });
+
+        it('uploads nothing while its key store does not answer', async () => {
+            const { SyncService, uploads } = await openDevice(false);
+
+            expect(await SyncService.performSync({ manual: true })).toMatchObject({ success: false });
+
+            expect(uploads).toEqual([]);
         });
     });
 });

@@ -2,8 +2,8 @@
 
 
 import {
-    SYNC_ENCRYPTION_KEYED_STATES,
     buildSyncLocationScope,
+    holdsSyncEncryptionKey,
     isSyncEncryptionStateBlocked,
     type SyncEncryptionKeyCachePort,
     type SyncEncryptionLocalState,
@@ -123,6 +123,7 @@ const parseLocalState = (raw: string | null): SyncEncryptionLocalState | null =>
             incompleteTransition,
             ...(typeof parsed.partlyEncryptedScope === 'string' ? { partlyEncryptedScope: parsed.partlyEncryptedScope } : {}),
             ...(Number.isInteger(parsed.confirmedFormatVersion) ? { confirmedFormatVersion: parsed.confirmedFormatVersion } : {}),
+            ...(parsed.state === 'remote-encrypted-no-key' && parsed.holdsKey === true ? { holdsKey: true } : {}),
         };
     } catch (error) {
         if (error instanceof SyncEncryptionStateUnavailableError) throw error;
@@ -223,10 +224,16 @@ export const createSyncEncryptionStateStore = ({
     let cachedLocalState: SyncEncryptionLocalState | null = null;
     let hydrated = false;
 
+    const keepHeldKeyOfEarlierLock = async (state: SyncEncryptionLocalState | null): Promise<SyncEncryptionLocalState | null> => {
+        if (state?.state !== 'remote-encrypted-no-key' || state.holdsKey || !await syncEncryptionKeyCache.getKey()) return state;
+        const { discoveredSalt: _otherSalt, discoveredParams: _otherParams, ...lock } = state;
+        return { ...lock, holdsKey: true };
+    };
+
     const loadSyncEncryptionLocalState = async (): Promise<SyncEncryptionLocalState | null> => {
         if (hydrated) return cachedLocalState;
         try {
-            cachedLocalState = parseLocalState(await storage.getItem(SYNC_ENCRYPTION_STATE_KEY));
+            cachedLocalState = await keepHeldKeyOfEarlierLock(parseLocalState(await storage.getItem(SYNC_ENCRYPTION_STATE_KEY)));
         } catch (error) {
             void log.warn('Failed to read sync encryption state; stopping sync', {
                 scope: 'sync',
@@ -378,7 +385,7 @@ export const createSyncEncryptionStateStore = ({
         const state = await loadSyncEncryptionLocalState();
 
 
-        if (!state || !SYNC_ENCRYPTION_KEYED_STATES.includes(state.state)) return null;
+        if (!state || !holdsSyncEncryptionKey(state)) return null;
         if (!state.discoveredSalt || !state.discoveredParams) throw new SyncEncryptionKeyMissingError();
         const key = await syncEncryptionKeyCache.getKey();
         if (!key) throw new SyncEncryptionKeyMissingError();
@@ -453,10 +460,10 @@ export const createSyncEncryptionStateStore = ({
                     ...(partly ? { partlyEncrypted: true } : {}),
                 };
             }
-            const plaintextElsewhere = state.state === 'remote-plaintext' && !!state.discoveredScope
+            const pausedElsewhere = (state.state === 'remote-plaintext' || !!state.holdsKey) && !!state.discoveredScope
                 && await readActiveScope().then((active) => active !== null && active !== SYNC_OFF_SCOPE && active !== state.discoveredScope, () => false);
             return {
-                state: plaintextElsewhere ? 'enabled' : state.state,
+                state: pausedElsewhere ? 'enabled' : state.state,
                 kdfParams: state.discoveredParams,
                 incompleteTransition: state.incompleteTransition,
                 ...(state.confirmedFormatVersion && await syncEncryptionKeyCache.getKey().then(Boolean, () => false)
@@ -486,7 +493,7 @@ export const createSyncEncryptionStateStore = ({
                 }
                 return !hasCompletedCycleAgainstLocation;
             }
-            if (SYNC_ENCRYPTION_KEYED_STATES.includes(localState.state)) return false;
+            if (holdsSyncEncryptionKey(localState)) return false;
 
 
             return localState.discoveredScope !== activeScope;
