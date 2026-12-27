@@ -31,6 +31,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import org.json.JSONObject
 import java.io.IOException
+import java.util.Date
 import java.util.UUID
 import java.util.concurrent.Executors
 
@@ -388,7 +389,8 @@ class QuickCaptureActivity : AppCompatActivity() {
     contextsButton.isEnabled = input.isEnabled
     destinationButton.isEnabled = input.isEnabled
     val catalog = audioSession.destinationCatalog
-    val destination = audioSession.resolveDestination()
+    val lines = QuickCaptureLines.split(snapshot.title).takeIf { it.size > 1 && snapshot.state == QuickCaptureAudioSession.State.IDLE }
+    val destination = if (lines == null) audioSession.resolveDestination() else audioSession.resolveDestination("")
     val destinationLabels = catalog?.labels
     val destinationName = destination?.projectToCreate ?: when (destination?.destination?.kind) {
       "none" -> destinationLabels?.none ?: "None"
@@ -396,11 +398,13 @@ class QuickCaptureActivity : AppCompatActivity() {
       "project" -> catalog?.projects?.firstOrNull { it.id == destination.destination.id }?.title
       else -> null
     }
-    val needsSelection = audioSession.selectedDestination == null && QuickCaptureDestination.requiresExplicitDestination(snapshot.title)
+    val needsSelection = audioSession.selectedDestination == null &&
+      (lines ?: listOf(snapshot.title)).any(QuickCaptureDestination::requiresExplicitDestination)
     destinationButton.text = if (needsSelection) destinationLabels?.needsSelection ?: "Choose a destination to save."
       else "${destinationLabels?.destination ?: "Destination"}: ${destinationName ?: destinationLabels?.unavailable ?: "Unavailable"}"
     destinationButton.visibility = if (capturePayload.appLocked) View.GONE else View.VISIBLE
-    save.isEnabled = save.isEnabled && (destination != null || capturePayload.appLocked)
+    val destinationsKnown = lines?.all { audioSession.resolveDestination(it) != null } ?: (destination != null)
+    save.isEnabled = save.isEnabled && (destinationsKnown || capturePayload.appLocked)
     save.alpha = if (save.isEnabled) 1f else 0.5f
     if (!input.isEnabled && contextPanel.visibility == View.VISIBLE) contextPanel.visibility = View.GONE
     val captureStatus = audioSession.captureStatus ?: audioSession.defaultStatus
@@ -586,19 +590,51 @@ class QuickCaptureActivity : AppCompatActivity() {
       else -> return
     }
     val title = input.text?.toString().orEmpty()
-    val destination = audioSession.resolveDestination(title)
-    if (destination == null && !capturePayload.appLocked) return
-    val written = try {
-      PendingCaptureWriter.write(filesDir, title, note = description.text?.toString().orEmpty(),
-        defaultStatus = audioSession.defaultStatus, status = audioSession.captureStatus, destination = destination)
-    } catch (error: IOException) {
-      Log.w(TAG, "quick capture write failed: ${error.message}")
-      Toast.makeText(this, error.message ?: "Could not save", Toast.LENGTH_SHORT).show()
-      return
-    }
-    if (written == null) {
-      input.requestFocus()
-      return
+    val lines = QuickCaptureLines.split(title)
+    if (lines.size > 1) askAboutLines(title, lines) else saveTasks(listOf(title))
+  }
+
+  private fun askAboutLines(text: String, lines: List<String>) {
+    AlertDialog.Builder(this)
+      .setTitle(labels.linesTitle.replace("{{count}}", lines.size.toString()))
+      .setMessage(QuickCaptureLines.preview(lines, labels.linesMore))
+      .setPositiveButton(labels.linesCreate) { _, _ -> saveTasks(lines) }
+      .setNeutralButton(labels.linesOneTask) { _, _ -> saveAsOneTask(text) }
+      .setNegativeButton(labels.cancel, null)
+      .show()
+  }
+
+  private fun saveAsOneTask(text: String) {
+    val task = QuickCaptureLines.asOneTask(text, description.text?.toString().orEmpty())
+    input.setText(task.title)
+    input.setSelection(task.title.length)
+    description.setText(task.note)
+    saveTasks(listOf(task.title))
+  }
+
+  private fun saveTasks(titles: List<String>) {
+    if (audioSession.snapshot.state != QuickCaptureAudioSession.State.IDLE) return
+    val destinations = titles.map(audioSession::resolveDestination)
+    if (destinations.any { it == null } && !capturePayload.appLocked) return
+    val note = description.text?.toString().orEmpty()
+    val now = System.currentTimeMillis()
+    titles.forEachIndexed { index, title ->
+      val written = try {
+        PendingCaptureWriter.write(filesDir, title, now = Date(now + index), note = note,
+          defaultStatus = audioSession.defaultStatus, status = audioSession.captureStatus, destination = destinations[index])
+      } catch (error: IOException) {
+        Log.w(TAG, "quick capture write failed: ${error.message}")
+        Toast.makeText(this, error.message ?: "Could not save", Toast.LENGTH_SHORT).show()
+        if (index > 0) {
+          input.setText(titles.drop(index).joinToString("\n"))
+          CaptureSyncHeadlessService.start(this)
+        }
+        return
+      }
+      if (written == null) {
+        input.requestFocus()
+        return
+      }
     }
     audioSession.completeTextCapture()
     Log.i(TAG, "Text capture destination queued releaseCheck=v1.3.9/android-capture-destination")

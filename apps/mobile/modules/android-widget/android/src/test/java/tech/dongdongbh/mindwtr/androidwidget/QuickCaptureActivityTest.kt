@@ -8,6 +8,7 @@ import android.os.Bundle
 import android.widget.Button
 import android.widget.EditText
 import android.widget.ScrollView
+import androidx.appcompat.app.AlertDialog
 import androidx.test.core.app.ApplicationProvider
 import java.io.File
 import org.json.JSONObject
@@ -21,6 +22,7 @@ import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowDialog
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
@@ -137,6 +139,102 @@ class QuickCaptureActivityTest {
     val json = JSONObject(queue.listFiles { file -> file.extension == "json" }!!.single().readText())
     assertEquals("Title only", json.getString("title"))
     assertFalse(json.has("note"))
+    host.pause().stop().destroy()
+  }
+
+  private fun queued() = queue.listFiles { file -> file.extension == "json" }.orEmpty()
+    .map { JSONObject(it.readText()) }.sortedBy { it.getString("createdAt") }
+
+  private fun question() = ShadowDialog.getLatestDialog() as AlertDialog
+
+  private fun saveLines(activity: QuickCaptureActivity, text: String, note: String = "") {
+    activity.findViewById<EditText>(R.id.mindwtr_quick_capture_input).setText(text)
+    activity.findViewById<EditText>(R.id.mindwtr_quick_capture_description).setText(note)
+    activity.findViewById<Button>(R.id.mindwtr_quick_capture_save).performClick()
+  }
+
+  @Test
+  fun severalLinesAskFirstAndCancelKeepsTheText() {
+    val host = controller().setup()
+    val activity = host.get()
+    saveLines(activity, "Buy milk\nCall Alex\n  \t")
+
+    assertTrue(question().isShowing)
+    assertEquals("Create 2 tasks?", question().findViewById<android.widget.TextView>(androidx.appcompat.R.id.alertTitle)!!.text.toString())
+    assertTrue(queued().isEmpty())
+    question().getButton(AlertDialog.BUTTON_NEGATIVE).performClick()
+    org.robolectric.shadows.ShadowLooper.idleMainLooper()
+    assertFalse(activity.isFinishing)
+    assertEquals("Buy milk\nCall Alex\n  \t", activity.findViewById<EditText>(R.id.mindwtr_quick_capture_input).text.toString())
+    assertTrue(queued().isEmpty())
+    host.pause().stop().destroy()
+  }
+
+  @Test
+  fun createTasksSavesOneTaskForEachLineInOrderWithItsOwnDestination() {
+    val host = controller().setup()
+    val activity = host.get()
+    saveLines(activity, "Buy milk !Personal\r\nCall Alex +New plan\nWrite report", "Same note")
+    question().getButton(AlertDialog.BUTTON_POSITIVE).performClick()
+    org.robolectric.shadows.ShadowLooper.idleMainLooper()
+
+    val saved = queued()
+    assertEquals(listOf("Buy milk !Personal", "Call Alex +New plan", "Write report"), saved.map { it.getString("title") })
+    assertEquals(listOf("Same note", "Same note", "Same note"), saved.map { it.getString("note") })
+    assertEquals(listOf("area", "none", "none"), saved.map { it.getJSONObject("destination").getString("kind") })
+    assertEquals("New plan", saved[1].getJSONObject("projectToCreate").getString("title"))
+    assertFalse(saved[2].has("projectToCreate"))
+    assertTrue(activity.isFinishing)
+    host.pause().stop().destroy()
+  }
+
+  @Test
+  fun createAsOneTaskKeepsTheFirstLineAsTitleAndTheRestAsDescription() {
+    val host = controller().setup()
+    val activity = host.get()
+    saveLines(activity, "Plan trip\nBook hotel\n  Pack bags\nBuy tickets", "Typed note")
+    question().getButton(AlertDialog.BUTTON_NEUTRAL).performClick()
+    org.robolectric.shadows.ShadowLooper.idleMainLooper()
+
+    val json = queued().single()
+    assertEquals("Plan trip", json.getString("title"))
+    assertEquals("Typed note\nBook hotel\n  Pack bags\nBuy tickets", json.getString("note"))
+    assertTrue(activity.isFinishing)
+    host.pause().stop().destroy()
+  }
+
+  @Test
+  fun aTaskThatNeedsADestinationStaysOpenAsOneTask() {
+    val host = controller().setup()
+    val activity = host.get()
+    saveLines(activity, "Call Alex\n+Trip\n@home\n/note: first\nsecond")
+    question().getButton(AlertDialog.BUTTON_NEUTRAL).performClick()
+    org.robolectric.shadows.ShadowLooper.idleMainLooper()
+
+    assertTrue(queued().isEmpty())
+    assertFalse(activity.isFinishing)
+    assertEquals("Call Alex +Trip @home", activity.findViewById<EditText>(R.id.mindwtr_quick_capture_input).text.toString())
+    assertEquals("first\nsecond", activity.findViewById<EditText>(R.id.mindwtr_quick_capture_description).text.toString())
+    assertFalse(activity.findViewById<Button>(R.id.mindwtr_quick_capture_save).isEnabled)
+    host.pause().stop().destroy()
+  }
+
+  @Test
+  fun aFailedSaveOfSeveralLinesKeepsTheTextAndOneBlockOfTextNeverAsks() {
+    val host = controller().setup()
+    val activity = host.get()
+    queue.deleteRecursively()
+    queue.writeText("Block queue directory creation")
+    saveLines(activity, "Buy milk\nCall Alex")
+    question().getButton(AlertDialog.BUTTON_POSITIVE).performClick()
+    org.robolectric.shadows.ShadowLooper.idleMainLooper()
+    assertFalse(activity.isFinishing)
+    assertEquals("Buy milk\nCall Alex", activity.findViewById<EditText>(R.id.mindwtr_quick_capture_input).text.toString())
+    assertTrue(queue.delete())
+
+    saveLines(activity, "First part\n\nSecond part")
+    assertEquals(1, queued().size)
+    assertTrue(activity.isFinishing)
     host.pause().stop().destroy()
   }
 }

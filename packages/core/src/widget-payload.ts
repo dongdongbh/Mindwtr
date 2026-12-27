@@ -205,6 +205,10 @@ export interface AndroidQuickCaptureLabels {
     statusLabel: string;
     statusLabels: Record<'inbox' | 'next' | 'waiting' | 'someday', string>;
     queued: string;
+    linesTitle: string;
+    linesMore: string;
+    linesCreate: string;
+    linesOneTask: string;
     audioEnabled: boolean;
     audioRecord: string;
     audioStop: string;
@@ -283,6 +287,10 @@ export function buildAndroidQuickCaptureLabels(language: Language, audioEnabled 
         statusLabel: t('taskEdit.statusLabel'),
         statusLabels: { inbox: t('nav.inbox'), next: t('nav.next'), waiting: t('nav.waiting'), someday: t('nav.someday') },
         queued: t('quickAdd.textQueued'),
+        linesTitle: t('quickAdd.bulkConfirmTitle'),
+        linesMore: t('quickAdd.bulkMoreLines'),
+        linesCreate: t('quickAdd.bulkConfirmCreate'),
+        linesOneTask: t('quickAdd.bulkConfirmOneTask'),
         save: resolveI18nText(t, 'common.save', { fallback: 'Save' }),
         cancel: resolveI18nText(t, 'common.cancel', { fallback: 'Cancel' }),
         added: resolveI18nText(t, 'obsidian.bringIntoMindwtrSuccess', { fallback: 'Task added to Mindwtr.' }),

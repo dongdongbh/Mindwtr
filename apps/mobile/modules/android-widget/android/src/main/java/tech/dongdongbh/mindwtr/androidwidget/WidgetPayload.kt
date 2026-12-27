@@ -165,6 +165,10 @@ data class WidgetPayload(
     val statusLabel: String = "Status",
     val statusLabels: Map<String, String> = mapOf("inbox" to "Inbox", "next" to "Next Actions", "waiting" to "Waiting For", "someday" to "Someday/Maybe"),
     val queued: String = "Saved. Your task will be added when Mindwtr opens.",
+    val linesTitle: String = "Create {{count}} tasks?",
+    val linesMore: String = "+{{count}} more",
+    val linesCreate: String = "Create tasks",
+    val linesOneTask: String = "Create as one task",
   )
 
 
@@ -548,6 +552,10 @@ data class WidgetPayload(
           labels?.optJSONObject("statusLabels").stringOr(status, fallback)
         },
         queued = labels.stringOr("queued", defaults.quickCapture.queued),
+        linesTitle = labels.stringOr("linesTitle", defaults.quickCapture.linesTitle),
+        linesMore = labels.stringOr("linesMore", defaults.quickCapture.linesMore),
+        linesCreate = labels.stringOr("linesCreate", defaults.quickCapture.linesCreate),
+        linesOneTask = labels.stringOr("linesOneTask", defaults.quickCapture.linesOneTask),
         descriptionPlaceholder = labels.stringOr("descriptionPlaceholder", defaults.quickCapture.descriptionPlaceholder),
         save = labels.stringOr("save", defaults.quickCapture.save),
         cancel = labels.stringOr("cancel", defaults.quickCapture.cancel),

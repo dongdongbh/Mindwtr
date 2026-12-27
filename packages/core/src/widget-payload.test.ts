@@ -18,6 +18,8 @@ describe('Android quick capture destinations', () => {
         expect(labels.statusLabels).toEqual({ inbox: 'Eingang', next: 'Nächste Aktionen', waiting: 'Warten auf', someday: 'Irgendwann/Vielleicht' });
         expect(labels.statusLabel).toBe('Status');
         expect(labels.placeholder).not.toContain('Eingang');
+        expect(labels).toMatchObject({ linesTitle: '{{count}} Aufgaben erstellen?', linesMore: '+{{count}} weitere' });
+        expect(buildAndroidQuickCaptureLabels('en')).toMatchObject({ linesCreate: 'Create tasks', linesOneTask: 'Create as one task' });
         expect(buildAndroidQuickCaptureLabels('en').queued).toContain('will be added');
     });
 });
