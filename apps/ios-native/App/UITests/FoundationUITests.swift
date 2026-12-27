@@ -3247,6 +3247,7 @@ final class FoundationUITests: XCTestCase {
             for id in ["project-attachment-add-file", "project-attachment-add-link", "project-attachment-remove-" + archived] {
                 let button = app.buttons[id]
                 XCTAssertTrue(button.exists); XCTAssertFalse(button.isEnabled)
+                waitForFrameToSettle(button)
                 XCTAssertGreaterThanOrEqual(button.frame.height + 0.000001, 44)
             }
         }
