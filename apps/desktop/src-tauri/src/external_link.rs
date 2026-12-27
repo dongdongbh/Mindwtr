@@ -9,6 +9,8 @@ const ALWAYS_OPEN_FILE_NAME: &str = "always-open-link-types.json";
 const MAX_ASKED_LINK_LENGTH: usize = 2048;
 const MAX_ASKED_LINK_TYPE_LENGTH: usize = 40;
 const LINK_LINE_LENGTH: usize = 72;
+#[cfg(target_os = "linux")]
+const LINK_AREA_MAX_HEIGHT: i32 = 300;
 
 const KNOWN_LINK_STARTS: [&str; 11] = [
     "http://",
@@ -307,11 +309,28 @@ async fn ask(window: &tauri::WebviewWindow, texts: QuestionTexts, href: String) 
             gtk::ButtonsType::None,
             &texts.title,
         );
-        dialog.set_secondary_text(Some(&link_in_lines(&href)));
-        dialog.add_button(&texts.cancel, gtk::ResponseType::Cancel);
+        let link = gtk::Label::new(Some(&link_in_lines(&href)));
+        let fixed_width = gtk::pango::AttrList::new();
+        fixed_width.insert(gtk::pango::AttrString::new_family("Monospace"));
+        link.set_attributes(Some(&fixed_width));
+        let link_area = gtk::ScrolledWindow::new(gtk::Adjustment::NONE, gtk::Adjustment::NONE);
+        link_area.set_policy(gtk::PolicyType::Automatic, gtk::PolicyType::Automatic);
+        link_area.set_overlay_scrolling(false);
+        link_area.set_propagate_natural_width(true);
+        link_area.set_propagate_natural_height(true);
+        link_area.set_max_content_height(LINK_AREA_MAX_HEIGHT);
+        link_area.add(&link);
+        link_area.show_all();
+        let Ok(message_area) = dialog.message_area().downcast::<gtk::Box>() else {
+            unsafe { dialog.destroy() };
+            return;
+        };
+        message_area.pack_start(&link_area, true, true, 0);
+        let cancel = dialog.add_button(&texts.cancel, gtk::ResponseType::Cancel);
         dialog.add_button(&texts.always, gtk::ResponseType::Yes);
         dialog.add_button(&texts.open, gtk::ResponseType::Accept);
         dialog.set_default_response(gtk::ResponseType::Cancel);
+        cancel.grab_focus();
         let sender = std::cell::Cell::new(Some(sender));
         dialog.connect_response(move |dialog, response| {
             unsafe { dialog.destroy() };
