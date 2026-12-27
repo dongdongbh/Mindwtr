@@ -48,7 +48,7 @@ const hasUndoneFootprint = (state: { _allProjects: Project[]; _allSections: Sect
     if (!source || !section || source.deletedAt || source.purgedAt || !section.deletedAt
         || source.rev !== nextRevision(command.source.after.rev)
         || section.rev !== nextRevision(command.section.rev)
-        || source.updatedAt !== changeTimeAfter(section.deletedAt, command.source.after)
+        || ![section.deletedAt, changeTimeAfter(section.deletedAt, command.source.after)].includes(source.updatedAt)
         || source.revBy !== section.revBy
         || state._allTasks.some((task) => task.sectionId === command.sectionId))
         return false;
