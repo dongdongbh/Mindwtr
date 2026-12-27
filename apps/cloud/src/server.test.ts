@@ -3795,6 +3795,23 @@ describe('cloud server api', () => {
         expect((await fetch(entityUrl, { headers: authHeaders })).status).toBe(200);
     });
 
+    test('a task made through the API stays the same when a device syncs another task', async () => {
+        const jsonHeaders = { ...authHeaders, 'content-type': 'application/json' };
+        const created = await fetch(`${baseUrl}/v1/tasks`, {
+            method: 'POST',
+            headers: jsonHeaders,
+            body: JSON.stringify({ title: 'Made by an API client' }),
+        });
+        const task = (await created.json()).task as Task;
+        const library = await (await fetch(`${baseUrl}/v1/data`, { headers: authHeaders })).json() as AppData;
+        library.tasks.push(makeTestTask({ id: crypto.randomUUID(), title: 'Made on a device' }));
+        const synced = await fetch(`${baseUrl}/v1/data`, { method: 'PUT', headers: jsonHeaders, body: JSON.stringify(library) });
+        expect(synced.status).toBe(200);
+
+        const afterSync = await fetch(`${baseUrl}/v1/tasks/${task.id}`, { headers: authHeaders });
+        expect((await afterSync.json()).task).toEqual(task);
+    });
+
     test('accepts a project PATCH with the current individual-entity ETag', async () => {
         const createResponse = await fetch(`${baseUrl}/v1/projects`, {
             method: 'POST',

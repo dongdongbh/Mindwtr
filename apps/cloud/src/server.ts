@@ -757,6 +757,8 @@ const ENTITY_ROUTES: Array<EntityRouteDefinition<any>> = [
             const task: Task = normalizeTaskLifecycleFields({
                 id: generateUUID(),
                 title,
+                isFocusedToday: false,
+                pushCount: 0,
                 ...restProps,
                 reminderPolicy,
                 suppressMindwtrReminders: suppressLegacyTaskReminders({ reminderPolicy }, data.settings),
