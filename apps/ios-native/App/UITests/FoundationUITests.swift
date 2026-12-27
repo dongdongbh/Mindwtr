@@ -5378,8 +5378,40 @@ final class FoundationUITests: XCTestCase {
         boardTap(app, "saved-search-sort-global"); boardEnabled(app.buttons["saved-search-sort"])
         boardTap(app, "saved-search-sort"); XCTAssertTrue(app.buttons["saved-search-sort-global"].isSelected)
         boardTap(app, "saved-search-write-cancel")
+        boardTap(app, "saved-search-sort")
+        XCTAssertTrue(app.buttons["saved-search-write-cancel"].isHittable)
+        boardTap(app, "saved-search-write-cancel")
         boardTap(app, "saved-search-delete"); boardTap(app, "saved-search-write-confirm")
         app.terminate()
+    }
+
+    func testSavedSearchGroupsByDueDateNormal() {
+        let app = uiApp()
+        let day = DateFormatter(); day.locale = Locale(identifier: "en_US_POSIX"); day.dateFormat = "yyyy-MM-dd"
+        let today = day.string(from: Date()), tomorrow = day.string(from: Calendar.current.date(byAdding: .day, value: 1, to: Date())!)
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seedDocument(
+            tasks: [seedTask("group-loose", "Sort the garage", status: "next"),
+                    seedTask("group-tomorrow", "Pay the rent", status: "next", ["dueDate": tomorrow]),
+                    seedTask("group-today", "Call the bank", status: "next", ["dueDate": today])],
+            settings: ["savedSearches": [["id": "group-search", "name": "Next steps", "query": "status:next"]]]))]
+        app.launch(); defer { app.terminate() }
+        boardEnabled(app.buttons["tab-menu"], timeout: 30)
+        boardTap(app, "tab-menu"); boardTap(app, "menu-group-search")
+        XCTAssertTrue(app.buttons["task-title-group-today"].waitForExistence(timeout: 15))
+        let heading = { (id: String) in app.descendants(matching: .any)["saved-search-group-dueDate:" + id] }
+        XCTAssertFalse(heading("today").exists)
+        boardTap(app, "saved-search-sort"); savedSearchDialogTap(app, "saved-search-group-by-dueDate")
+        XCTAssertTrue(heading("today").waitForExistence(timeout: 15))
+        let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = "Saved search grouped by due date"; shot.lifetime = .keepAlways; add(shot)
+        let order = [heading("today"), app.buttons["task-title-group-today"], heading("tomorrow"), app.buttons["task-title-group-tomorrow"],
+                     heading("none"), app.buttons["task-title-group-loose"]].map(\.frame.minY)
+        XCTAssertEqual(order, order.sorted())
+        app.terminate(); app.launch(); boardEnabled(app.buttons["tab-menu"], timeout: 30)
+        boardTap(app, "tab-menu"); boardTap(app, "menu-group-search")
+        XCTAssertTrue(heading("tomorrow").waitForExistence(timeout: 15))
+        boardTap(app, "saved-search-sort"); savedSearchDialogTap(app, "saved-search-group-by-none")
+        XCTAssertTrue(heading("tomorrow").waitForNonExistence(timeout: 15))
+        XCTAssertTrue(app.buttons["task-title-group-today"].exists)
     }
 
     func testSavedSearchWriteNormal() { savedSearchWriteFlow() }

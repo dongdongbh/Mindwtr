@@ -1346,7 +1346,7 @@ final class NativeBoardMoveTests: XCTestCase {
         let groupMessage = "Native iOS Inbox grouping applied"
         var groupContexts: [[String: Any]] = []
         for operation in ["group", "fold"] {
-            for axis in ["none", "context", "area", "project", "tag"] {
+            for axis in ["none", "dueDate", "context", "area", "project", "tag"] {
                 let context: [String: Any] = ["releaseCheck": "v1.3.5/ios-inbox-group",
                     "operation": operation, "axis": axis, "collapsedCount": operation == "fold" ? 200 : 0]
                 _ = try await core.call("logLine", argumentsJSON: json([groupMessage, json(context)]))

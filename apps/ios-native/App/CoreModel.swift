@@ -34527,7 +34527,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
 
 
     private func validReferenceGroup(_ value: String) -> Bool {
-        ["none", "context", "area", "project", "tag"].contains(value)
+        ["none", "dueDate", "context", "area", "project", "tag"].contains(value)
     }
 
     private func referenceFoldMap(_ value: Any?, preserveEmpty: Bool) -> [String: [String]] {
@@ -34901,6 +34901,15 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         await confirmSavedSearchWrite()
     }
 
+    func chooseSavedSearchGroup(_ choice: CoreObject) async {
+        guard savedSearchWriteCanConfirm, savedSearchWriteOperation.text("type") == "sort",
+              savedSearchID == savedSearchWriteOperation.text("id"), selectedSurface == .savedSearch,
+              !appLock.concealed, let owner = savedSearchSortHost, host === owner,
+              let offered = savedSearchWriteOptions.objects("groupChoices").first(where: { $0.text("value") == choice.text("value") }) else { return }
+        savedSearchWriteOperation = ["type": "group", "id": savedSearchID, "groupBy": offered.text("value")]
+        await confirmSavedSearchWrite()
+    }
+
     func openSavedSearchDelete() async {
         guard savedSearchActionsEnabled, !savedSearch.object("delete").isEmpty else { return }
         savedSearchWriteOperation = ["type": "delete", "id": savedSearchID]
@@ -34926,6 +34935,9 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         savedSearchWriteError = nil
         defer { finishOperation() }
         do {
+            if savedSearchWriteOperation.text("type") == "group" {
+                savedSearchWriteOperation = ["type": "sort", "id": savedSearchWriteOperation.text("id"), "sort": NSNull()]
+            }
             if savedSearchWriteOperation.text("type") == "sort" {
                 let id = savedSearchWriteOperation.text("id")
                 guard let owner = host, selectedSurface == .savedSearch, savedSearchID == id, !appLock.concealed else { return }
@@ -34933,7 +34945,12 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 guard host === owner, selectedSurface == .savedSearch, savedSearchID == id,
                       savedSearchWriteOperation.text("type") == "sort", !appLock.concealed else { return }
                 let choices = options.objects("choices")
-                guard Set(options.keys) == Set(["id", "expected", "choices"]), options.text("id") == id,
+                let groups = options.objects("groupChoices")
+                guard Set(options.keys) == Set(["id", "expected", "choices", "groupTitle", "groupChoices"]), options.text("id") == id,
+                      !options.text("groupTitle").isEmpty, (1...10).contains(groups.count),
+                      groups.filter({ $0.flag("selected") }).count == 1,
+                      groups.allSatisfy({ Set($0.keys) == Set(["value", "label", "selected"])
+                        && !$0.text("value").isEmpty && !$0.text("label").isEmpty && $0["selected"] is Bool }),
                       !options.text("expected").isEmpty, (1...10).contains(choices.count),
                       choices.filter({ $0.flag("selected") }).count == 1,
                       choices.allSatisfy({ Set($0.keys) == Set(["value", "label", "selected"])
@@ -34981,7 +34998,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
               !result.text("id").isEmpty else { throw CocoaError(.coderReadCorrupt) }
         let operation = input.object("operation")
         let saving = operation.text("type") == "save"
-        let sorting = operation.text("type") == "sort"
+        let sorting = ["sort", "group"].contains(operation.text("type"))
         if !saving || !result.flag("existing") {
             let expected = saving ? input.text("requestId") : operation.text("id")
             guard result.text("id").utf8.elementsEqual(expected.utf8) else { throw CocoaError(.coderReadCorrupt) }
@@ -35107,9 +35124,13 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                     }
                     rows += page.objects("rows")
                 }
-                guard Set(rows.map { $0.text("id") }).count == rows.count,
-                      rows.allSatisfy({ !$0.text("id").isEmpty }) else { throw CocoaError(.coderReadCorrupt) }
                 next["rows"] = rows
+                let groups = next.objects("groups")
+                let entries = SavedSearchEntry.list(rows: rows, groups: groups)
+                guard groups.isEmpty || groups.reduce(0, { $0 + $1.number("count") }) == next.number("total"),
+                      Set(entries.map(\.id)).count == entries.count,
+                      entries.filter({ !$0.isHeading }).count == rows.count,
+                      rows.allSatisfy({ !$0.text("id").isEmpty }) else { throw CocoaError(.coderReadCorrupt) }
                 savedSearch = next
                 savedSearchCurrent = true
                 return

@@ -1,6 +1,7 @@
 
 
 
+import type { DateFormatter } from './date';
 import { hasTaskEnergyLevel } from './task-metadata-filter-visibility';
 import { selectProcessInboxQueue } from './process-inbox-model';
 import { resolveAreaFilterSelection } from './area-filter';
@@ -48,6 +49,7 @@ export type InboxViewDeps = {
 
     revision: (now: Date) => string;
     t: () => (key: string) => string;
+    formatDate: () => DateFormatter;
 
     rows: (tasks: readonly Task[], now: Date, groupShows?: readonly (TaskGroupShows | undefined)[]) => NativeTaskRow[];
 };
@@ -175,7 +177,7 @@ export function createInboxViewMethods(deps: InboxViewDeps) {
         const model = buildStatusListModel({
             kind: 'inbox', tasks, projects: state.projects, areas: state.areas, settings: state.settings, energyInUse: hasTaskEnergyLevel(state.tasks),
             groupBy: params.groupBy, criteria: resolved.criteria, searchQuery: resolved.searchQuery,
-            collapsedGroupIds: new Set(params.collapsedGroupIds), t, now,
+            collapsedGroupIds: new Set(params.collapsedGroupIds), t, now, formatDate: deps.formatDate(),
         });
         const summary = buildStatusListFilterSummary({
             kind: 'inbox', chips: resolved.chips, activeCount: resolved.activeCount, hasActive: resolved.hasActive,

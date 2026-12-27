@@ -1861,6 +1861,7 @@ export function createNativeHostContract(options: {
     const inboxViewMethods = createInboxViewMethods({
         readiness,
         t: () => translate,
+        formatDate: () => createDateFormatter(dateFormatting()),
         revision: (now) => `${revision()}:${displayRevision(now)}`,
 
         rows: (tasks, now, groupShows) => {
@@ -2132,9 +2133,10 @@ export function createNativeHostContract(options: {
             save,
             t: () => translate,
             revision: (now) => `${revision()}:${displayRevision(now)}`,
-            rows: (tasks, now) => {
+            formatDate: () => createDateFormatter(dateFormatting()),
+            rows: (tasks, now, groupShows) => {
                 const titles = new Map(useTaskStore.getState().projects.map((project) => [project.id, project.title]));
-                return tasks.map((task) => toNativeTaskRow(task, titles, rowMeta(task, now)));
+                return tasks.map((task, index) => toNativeTaskRow(task, titles, rowMeta(task, now, { groupShows: groupShows?.[index] })));
             },
         }),
 

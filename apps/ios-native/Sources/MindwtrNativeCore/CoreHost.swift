@@ -20942,6 +20942,11 @@ private final class Engine: @unchecked Sendable {
                     ["default", "due", "start", "review", "priority", "energy", "timeEstimate", "title", "created", "created-desc"].contains($0)
                 } == true)
         }
+        if operation["type"] as? String == "group" {
+            return Set(operation.keys) == Set(["type", "id", "groupBy"])
+                && (operation["id"] as? String).map({ !$0.isEmpty && $0.utf16.count <= 200 }) == true
+                && ["none", "dueDate", "context", "area", "project", "tag"].contains(operation["groupBy"] as? String ?? "")
+        }
         return operation["type"] as? String == "delete" && Set(operation.keys) == Set(["type", "id"])
             && (operation["id"] as? String).map({ !$0.isEmpty && $0.utf16.count <= 200 }) == true
     }
@@ -20952,7 +20957,7 @@ private final class Engine: @unchecked Sendable {
               Self.isBoolean(result["existing"]), Self.isBoolean(result["changed"]),
               let existing = result["existing"] as? Bool, let changed = result["changed"] as? Bool,
               let operation = request["operation"] as? [String: Any] else { throw HostFailure("Malformed saved search result") }
-        if operation["type"] as? String == "sort" {
+        if ["sort", "group"].contains(operation["type"] as? String ?? "") {
             guard existing, id.utf8.elementsEqual((operation["id"] as? String ?? "").utf8) else {
                 throw HostFailure("Malformed saved search sort result")
             }
@@ -22548,7 +22553,7 @@ private final class Engine: @unchecked Sendable {
               ["next", "waiting", "someday", "done", "reference"].contains(request["status"] as? String ?? ""),
               let params = request["params"] as? [String: Any],
               Set(params.keys).isSubset(of: ["groupBy", "collapsedGroupIds", "filters"]),
-              params["groupBy"] == nil || (params["groupBy"] as? String).map({ ["none", "context", "area", "project", "tag"].contains($0) }) == true,
+              params["groupBy"] == nil || (params["groupBy"] as? String).map({ ["none", "dueDate", "context", "area", "project", "tag"].contains($0) }) == true,
               params["collapsedGroupIds"] == nil || params["collapsedGroupIds"] is [String],
               params["filters"] == nil || params["filters"] is [String: Any],
               let ids = request["taskIds"] as? [String], !ids.isEmpty, ids.count <= 10_000,
@@ -27439,7 +27444,7 @@ private final class Engine: @unchecked Sendable {
             valid = Set(context.keys) == Set(["releaseCheck", "operation", "axis", "collapsedCount"])
                 && context["releaseCheck"] as? String == "v1.3.5/ios-inbox-group"
                 && ["group", "fold"].contains(context["operation"] as? String ?? "")
-                && ["none", "context", "area", "project", "tag"].contains(context["axis"] as? String ?? "")
+                && ["none", "dueDate", "context", "area", "project", "tag"].contains(context["axis"] as? String ?? "")
                 && Self.isInteger(context["collapsedCount"])
                 && (context["collapsedCount"] as? NSNumber).map { (0.0...200.0).contains($0.doubleValue) } == true
         case "Native iOS calendar event dialog dismissed":

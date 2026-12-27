@@ -123,6 +123,7 @@ RN's App Intents and Siri code lives in `apps/mobile`; this client compiles only
 
 - Reach: Inbox, Someday/Maybe, Reference, History (Done and Archived) or Focus › Group › Project, Area, Context or Tags.
 - Code: `packages/core/src/task-row-meta.ts`, `packages/core/src/task-group-sections.ts`, `packages/core/src/native-host-contract.ts`, `packages/core/src/native-host-contract-menu-views.ts`, `packages/core/src/native-host-contract-inbox-view.ts`, `apps/ios-native/App/InboxScreen.swift`
+- Due date (#1621): Inbox and Reference also have Group › Due date, with the same day headings as saved searches. Core gives a dated row a `validUntil` at midnight, so the headings change with the day while the list is open.
 - Checks: `apps/ios-native/Tests/MindwtrNativeCoreTests/CoreHostTests.swift` (testGroupedRowsDropOnlyTheChipTheirGroupShowsAndUngroupedRowsKeepEveryChip), `packages/core/src/native-host-contract-grouped-row-chips.test.ts`
 - Notes: Core leaves out the row part that repeats the group heading: the project under its project (a task in a section keeps a section-only part in the same style), the area under its area, and only that group's context or tag, so the next context or tag moves up and its +N count drops by one (#1703). Rows in "No …" groups and ungrouped lists keep every part. The row shape is unchanged; the app draws whatever parts core sends.
 
@@ -259,9 +260,10 @@ RN's App Intents and Siri code lives in `apps/mobile`; this client compiles only
 ## Search and saved searches
 
 - Reach: Search icon in the screen header. Save the query as a named search. Menu › Saved Searches opens one.
-- Selectors: `search-input`, `search-clear`, `search-close`, `search-filters-open`, `search-save-open`, `saved-search-query`, `saved-search-delete`, `saved-search-write-name`, `saved-search-write-confirm`
+- Selectors: `search-input`, `search-clear`, `search-close`, `search-filters-open`, `search-save-open`, `saved-search-query`, `saved-search-sort`, `saved-search-group-by-` (+ choice), `saved-search-group-` (+ group id), `saved-search-delete`, `saved-search-write-name`, `saved-search-write-confirm`
 - Code: `apps/ios-native/App/SearchScreen.swift`, `apps/ios-native/App/SavedSearchScreen.swift`
-- Checks: `apps/ios-native/App/UITests/FoundationUITests.swift` (testSearchHeader…, testSavedSearch…)
+- Checks: `apps/ios-native/App/UITests/FoundationUITests.swift` (testSearchHeader…, testSavedSearch…), `apps/ios-native/Tests/MindwtrNativeCoreTests/CoreHostTests.swift` (testSavedSearchGroupPersistsAcrossHostRestartAndNoGroupingRemovesIt), `packages/core/src/native-host-contract-saved-search.test.ts`
+- Grouping (#1621): Sort · Group opens one sheet with the sort and the grouping of this saved search: No grouping, Due date, Context, Area, Project, Tags. Due date shows Overdue, Today, Tomorrow, one heading for each later day, and No due date last. A task with two contexts or tags stands in both groups. The headings do not fold.
 - Notes: Saving an exact query that already has a saved search opens that search and does not rename it.
 
 ## Projects

@@ -6,7 +6,7 @@ import { tFallback } from './i18n';
 import { filterTasksBySearch } from './search';
 import { useTaskStore } from './store';
 import { getTaskSortByLabel, resolveNonDoneTaskSortBy, TASK_LIST_SORT_OPTIONS } from './task-list-sort-options';
-import type { TaskGroupBy } from './task-group-sections';
+import { getTaskGroupByLabel, type TaskGroupBy } from './task-group-sections';
 import { resolveTaskSortByForFeatures, sortTasksBy } from './task-utils';
 import type { AppSettings, Area, Project, SavedSearch, Task, TaskSortBy } from './types';
 
@@ -69,18 +69,27 @@ export function getSavedSearchGroupBy(savedSearch: SavedSearch | undefined): Sav
     return SAVED_SEARCH_GROUP_OPTIONS.find((option) => option === savedSearch?.groupBy) ?? 'none';
 }
 
+export function getSavedSearchGroupChoices(savedSearch: SavedSearch | undefined, t: Translate): { value: SavedSearchGroupBy; label: string; selected: boolean }[] {
+    const own = getSavedSearchGroupBy(savedSearch);
+    return SAVED_SEARCH_GROUP_OPTIONS.map((value) => ({ value, label: getTaskGroupByLabel(value, t), selected: value === own }));
+}
+
 export const setSavedSearchSortById = (id: string, sort: TaskSortBy | null): Promise<boolean> =>
     setSavedSearchChoiceById(id, 'sort', sort);
 
 export const setSavedSearchGroupById = (id: string, groupBy: SavedSearchGroupBy): Promise<boolean> =>
     setSavedSearchChoiceById(id, 'groupBy', groupBy === 'none' ? null : groupBy);
 
+export function withSavedSearchChoice(target: SavedSearch, field: 'sort' | 'groupBy', value: string | null): SavedSearch {
+    const { [field]: _previous, ...rest } = target;
+    return value === null ? rest : { ...rest, [field]: value };
+}
+
 async function setSavedSearchChoiceById(id: string, field: 'sort' | 'groupBy', value: string | null): Promise<boolean> {
     const { settings, updateSettings } = useTaskStore.getState();
     const target = findSavedSearch(settings.savedSearches, id);
     if (!target || (target[field] ?? null) === value) return false;
-    const { [field]: _previous, ...rest } = target;
-    const next: SavedSearch = value === null ? rest : { ...rest, [field]: value };
+    const next = withSavedSearchChoice(target, field, value);
 
     await updateSettings({ savedSearches: settings.savedSearches!.map((search) => (search === target ? next : search)) });
     return true;

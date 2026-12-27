@@ -272,6 +272,44 @@ describe('saved search screen: core and the native host contract', () => {
         expect(value(host.getSavedSearchView({ id: 'ss-gone' })).sort).toBeNull();
     });
 
+    it('groups the saved search by its own choice, with a heading count for each group (#1621)', async () => {
+        freezeClock();
+        const { host } = await open();
+        const view = () => value(host.getSavedSearchView({ id: 'ss-errands' }));
+        const flat = view();
+        expect(flat.groups).toBeNull();
+        expect(flat.group!.title).toBe('Group');
+        expect(flat.group!.options.map(({ label, selected, edit }) => [label, selected, edit.groupBy])).toEqual([
+            ['No grouping', true, 'none'], ['Due date', false, 'dueDate'], ['Context', false, 'context'], ['Area', false, 'area'],
+            ['Project', false, 'project'], ['Tags', false, 'tag'],
+        ]);
+
+        const once = requestId();
+        expect(value(await host.setSavedSearchGroup({ requestId: once, id: 'ss-errands', groupBy: 'dueDate' }))).toEqual({ changed: true });
+        expect(value(await host.setSavedSearchGroup({ requestId: once, id: 'ss-errands', groupBy: 'dueDate' }))).toEqual({ changed: true });
+        const dated = view();
+        expect(dated.group!.options.filter(({ selected }) => selected).map(({ edit }) => edit.groupBy)).toEqual(['dueDate']);
+        expect(dated.rows.map(({ id }) => id).sort()).toEqual(flat.rows.map(({ id }) => id).sort());
+        expect(dated.groups!.reduce((sum, { count }) => sum + count, 0)).toBe(dated.total);
+        expect(dated.groups!.every(({ id, title }) => id.startsWith('dueDate:') && title.length > 0)).toBe(true);
+
+        expect(value(await host.setSavedSearchGroup({ requestId: requestId(), id: 'ss-errands', groupBy: 'context' }))).toEqual({ changed: true });
+        const byContext = view();
+        expect(byContext.total).toBe(byContext.groups!.reduce((sum, { count }) => sum + count, 0));
+        expect(byContext.groups!.some(({ id }) => id === 'context:@errand')).toBe(true);
+        const paged = Array.from({ length: byContext.total }, (_, offset) => value(host.getSavedSearchView({
+            id: 'ss-errands', offset, limit: 1, revision: byContext.revision })).rows[0].id);
+        expect(paged).toEqual(byContext.rows.map(({ id }) => id));
+
+        expect(value(await host.setSavedSearchGroup({ requestId: requestId(), id: 'ss-errands', groupBy: 'none' }))).toEqual({ changed: true });
+        expect(view()).toMatchObject({ groups: null, total: flat.total });
+        expect(value(await host.setSavedSearchGroup({ requestId: requestId(), id: 'ss-gone', groupBy: 'dueDate' }))).toEqual({ changed: false });
+        for (const groupBy of ['completedDate', null, undefined]) {
+            expect(await host.setSavedSearchGroup({ requestId: requestId(), id: 'ss-errands', groupBy } as never)).toMatchObject({ ok: false, error: { code: 'INVALID_INPUT' } });
+        }
+        expect(value(host.getSavedSearchView({ id: 'ss-gone' })).group).toBeNull();
+    });
+
     it('applies the saved search sort before paging without changing the iOS read shape', async () => {
         freezeClock();
         const tasks = Array.from({ length: 105 }, (_, index) => ({
@@ -282,7 +320,7 @@ describe('saved search screen: core and the native host contract', () => {
             savedSearches: [{ id: 'sort-search', name: 'Sorted', query: '@errand', sort: 'title' as const }] };
         const host = await openScreenHost({ data: { tasks, projects: [], areas: [], settings }, record: RECORD, log: [] });
         const first = value(host.getSavedSearchView({ id: 'sort-search', limit: 100 }));
-        expect(Object.keys(first).sort()).toEqual(['delete', 'empty', 'found', 'id', 'query', 'revision', 'rows', 'sort', 'title', 'total', 'version']);
+        expect(Object.keys(first).sort()).toEqual(['delete', 'empty', 'found', 'group', 'groups', 'id', 'query', 'revision', 'rows', 'sort', 'title', 'total', 'version']);
         const second = value(host.getSavedSearchView({ id: 'sort-search', offset: 100, limit: 100, revision: first.revision }));
         expect([...first.rows, ...second.rows].map(row => row.id)).toEqual(tasks.map(task => task.id).reverse());
         expect(useTaskStore.getState().settings.taskSortBy).toBe('created');

@@ -5,6 +5,33 @@ private struct SavedSearchTaskRow: Identifiable {
     var id: Data { Data(row.text("id").utf8) }
 }
 
+struct SavedSearchEntry: Identifiable {
+    struct ID: Hashable {
+        let group: Data
+        let row: Data
+    }
+
+    let id: ID
+    let content: CoreObject
+    let isHeading: Bool
+
+    static func list(rows: [CoreObject], groups: [CoreObject]) -> [SavedSearchEntry] {
+        guard !groups.isEmpty else { return rows.map { task($0, group: Data()) } }
+        var offset = 0
+        return groups.flatMap { group -> [SavedSearchEntry] in
+            let shown = rows.dropFirst(offset).prefix(max(0, group.number("count")))
+            offset += shown.count
+            guard !shown.isEmpty else { return [] }
+            let key = Data(group.text("id").utf8)
+            return [SavedSearchEntry(id: ID(group: key, row: Data()), content: group, isHeading: true)] + shown.map { task($0, group: key) }
+        }
+    }
+
+    private static func task(_ row: CoreObject, group: Data) -> SavedSearchEntry {
+        SavedSearchEntry(id: ID(group: group, row: Data(row.text("id").utf8)), content: row, isHeading: false)
+    }
+}
+
 struct SavedSearchScreen: View {
     let model: CoreModel
     let palette: AppPalette
@@ -17,7 +44,7 @@ struct SavedSearchScreen: View {
             Spacer()
             if model.savedSearch.flag("found") {
                 Button { Task { await model.openSavedSearchSort() } } label: {
-                    Label(model.label("sort.label"), systemImage: "arrow.up.arrow.down")
+                    Label(model.label("sort.label") + " · " + model.label("list.groupBy"), systemImage: "arrow.up.arrow.down")
                         .rnFont(14, .semibold).frame(minHeight: 44)
                 }
                 .buttonStyle(.plain).foregroundStyle(palette.text)
@@ -54,12 +81,15 @@ struct SavedSearchScreen: View {
                     }
 
                     let rows = model.savedSearch.objects("rows")
-                    ForEach(rows.map(SavedSearchTaskRow.init)) { entry in
-                        let row = entry.row
-                        TaskCard(row: row, model: model, palette: palette,
-                                 onProject: { project in Task { await model.openProject(project) } },
-                                 onToken: { model.focusSavedSearchToken($0) })
-                            .disabled(!model.savedSearchCurrent || !model.savedSearchActionsEnabled)
+                    ForEach(SavedSearchEntry.list(rows: rows, groups: model.savedSearch.objects("groups"))) { entry in
+                        if entry.isHeading {
+                            groupHeading(entry.content)
+                        } else {
+                            TaskCard(row: entry.content, model: model, palette: palette,
+                                     onProject: { project in Task { await model.openProject(project) } },
+                                     onToken: { model.focusSavedSearchToken($0) })
+                                .disabled(!model.savedSearchCurrent || !model.savedSearchActionsEnabled)
+                        }
                     }
                     if rows.count < model.savedSearch.number("total") {
                         Button { Task { await model.loadMoreSavedSearch() } } label: {
@@ -109,6 +139,17 @@ struct SavedSearchScreen: View {
                 await model.refresh()
             }
         }
+    }
+
+    private func groupHeading(_ group: CoreObject) -> some View {
+        HStack(spacing: 6) {
+            Text(group.text("title")).rnFont(13, .bold).foregroundStyle(group.flag("muted") ? palette.secondary : palette.text)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            Text(String(group.number("count"))).rnFont(12, .semibold).foregroundStyle(palette.secondary)
+        }
+        .frame(minHeight: 44).padding(.top, 4)
+        .accessibilityElement(children: .combine).accessibilityAddTraits(.isHeader)
+        .accessibilityIdentifier("saved-search-group-" + group.text("id"))
     }
 
     @ViewBuilder private func emptyActions(_ actions: CoreObject) -> some View {
@@ -196,7 +237,7 @@ struct SavedSearchWriteDialog: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     private var labels: CoreObject { model.savedSearchWriteDialog }
     private var saving: Bool { model.savedSearchWriteOperation.text("type") == "save" }
-    private var sorting: Bool { model.savedSearchWriteOperation.text("type") == "sort" }
+    private var sorting: Bool { ["sort", "group"].contains(model.savedSearchWriteOperation.text("type")) }
 
     var body: some View {
         GeometryReader { geometry in
@@ -204,9 +245,12 @@ struct SavedSearchWriteDialog: View {
                 Button { close() } label: { Color.black.opacity(0.4).contentShape(Rectangle()) }
                     .buttonStyle(.plain).ignoresSafeArea().disabled(model.busy || model.retryNeeded)
                     .accessibilityLabel(labels.text("cancelLabel")).accessibilityIdentifier("saved-search-write-dialog-dismiss")
-                ViewThatFits(in: .vertical) {
-                    content.fixedSize(horizontal: false, vertical: true)
-                    ScrollView { content }.scrollDismissesKeyboard(.interactively)
+                VStack(spacing: 0) {
+                    ViewThatFits(in: .vertical) {
+                        content.fixedSize(horizontal: false, vertical: true)
+                        ScrollView { content }.scrollDismissesKeyboard(.interactively)
+                    }
+                    if sorting { actionRow.padding(.horizontal, 20).padding(.vertical, 8) }
                 }
                 .frame(maxWidth: 440, maxHeight: geometry.size.height - 24)
                 .fixedSize(horizontal: false, vertical: true)
@@ -238,20 +282,12 @@ struct SavedSearchWriteDialog: View {
                 .disabled(model.busy || model.retryNeeded)
                 .accessibilityLabel(labels.text("placeholder")).accessibilityIdentifier("saved-search-write-name")
         } else if sorting {
-            let choices = model.savedSearchWriteOptions.objects("choices")
-            ForEach(choices.indices, id: \.self) { index in
-                let choice = choices[index]
-                PickerRowButton { Task { await model.chooseSavedSearchSort(choice) } } label: {
-                    HStack {
-                        Text(choice.text("label")).rnFont(15, .semibold)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                        if choice.flag("selected") { Image(systemName: "checkmark").foregroundStyle(palette.tint) }
-                    }
-                    .padding(.horizontal, 8).frame(minHeight: 44).contentShape(Rectangle())
-                }
-                .disabled(!model.savedSearchWriteCanConfirm)
-                .accessibilityAddTraits(choice.flag("selected") ? .isSelected : [])
-                .accessibilityIdentifier("saved-search-sort-" + (choice["value"] is NSNull ? "global" : choice.text("value")))
+            choiceRows(model.savedSearchWriteOptions.objects("choices"), prefix: "saved-search-sort-") { await model.chooseSavedSearchSort($0) }
+            let groupChoices = model.savedSearchWriteOptions.objects("groupChoices")
+            if !groupChoices.isEmpty {
+                Text(model.savedSearchWriteOptions.text("groupTitle")).rnFont(18, .semibold).foregroundStyle(palette.text)
+                    .fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader)
+                choiceRows(groupChoices, prefix: "saved-search-group-by-") { await model.chooseSavedSearchGroup($0) }
             }
             if model.busy { ProgressView().frame(maxWidth: .infinity) }
         } else {
@@ -267,9 +303,34 @@ struct SavedSearchWriteDialog: View {
             .buttonStyle(.plain).foregroundStyle(palette.tint).disabled(model.busy)
             .accessibilityIdentifier("saved-search-write-retry")
         }
+        if !sorting { actionRow }
+    }.padding(20)
+    }
+
+    @ViewBuilder private var actionRow: some View {
         if dynamicTypeSize.isAccessibilitySize { VStack(spacing: 8) { actions } }
         else { HStack(spacing: 12) { Spacer(); actions } }
-    }.padding(20)
+    }
+
+    private func choiceRows(_ choices: [CoreObject], prefix: String, choose: @escaping (CoreObject) async -> Void) -> some View {
+        VStack(spacing: 0) {
+            ForEach(choices.indices, id: \.self) { index in
+                if choices.indices.contains(index) {
+                    let choice = choices[index]
+                    PickerRowButton { Task { await choose(choice) } } label: {
+                        HStack {
+                            Text(choice.text("label")).rnFont(15, .semibold)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                            if choice.flag("selected") { Image(systemName: "checkmark").foregroundStyle(palette.tint) }
+                        }
+                        .padding(.horizontal, 8).frame(minHeight: 44).contentShape(Rectangle())
+                    }
+                    .disabled(!model.savedSearchWriteCanConfirm)
+                    .accessibilityAddTraits(choice.flag("selected") ? .isSelected : [])
+                    .accessibilityIdentifier(prefix + (choice["value"] is NSNull ? "global" : choice.text("value")))
+                }
+            }
+        }
     }
 
     @ViewBuilder private var actions: some View {

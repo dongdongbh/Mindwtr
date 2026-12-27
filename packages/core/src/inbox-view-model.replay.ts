@@ -210,7 +210,7 @@ export async function replayInboxScenario(options: {
                 showTagMatchMode: view.filters.showTagMatchMode,
             },
             sort: view.toolbar.sort.options.map((option) => [option.value, option.label, option.selected]),
-            group: view.toolbar.group.options.map((option) => [option.label, option.selected]),
+            group: view.toolbar.group.options.filter((option) => option.value !== 'dueDate').map((option) => [option.label, option.selected]),
         };
     };
     const coreModels = () => {
@@ -281,7 +281,7 @@ export async function replayInboxScenario(options: {
                 showTagMatchMode: resolved.showTagMatchMode,
             },
             sort: model.sortOptions.map((option) => [option.value, option.label, option.selected]),
-            group: model.groupOptions.map((option) => [option.label, option.selected]),
+            group: model.groupOptions.filter((option) => option.value !== 'dueDate').map((option) => [option.label, option.selected]),
         };
     };
 

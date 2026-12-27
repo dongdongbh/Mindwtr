@@ -158,16 +158,17 @@ const HOUR_MS = 60 * 60 * 1000;
 const DAY_MS = 24 * HOUR_MS;
 
 
-export function getTaskRowMetaValidUntil(task: Task, now: Date, features: Pick<TaskRowFeatures, 'taskAge'>, options: Pick<TaskRowMetaInput, 'relativeScheduleDates'> = {}): number | null {
+export function getTaskRowMetaValidUntil(task: Task, now: Date, features: Pick<TaskRowFeatures, 'taskAge'>, options: Pick<TaskRowMetaInput, 'relativeScheduleDates' | 'groupShows'> = {}): number | null {
     const nowMs = now.getTime();
-    if (!Number.isFinite(nowMs) || task.status === 'reference') return null;
+    if (!Number.isFinite(nowMs)) return null;
     let next = Infinity;
     const consider = (at: number) => { if (at > nowMs && at < next) next = at; };
-    if (options.relativeScheduleDates && (safeParseDate(task.startTime) || safeParseDueDate(task.dueDate))) {
-        const midnight = new Date(now);
-        midnight.setHours(24, 0, 0, 0);
-        consider(midnight.getTime());
-    }
+    const midnight = new Date(now);
+    midnight.setHours(24, 0, 0, 0);
+    const standsUnderDayHeading = options.groupShows?.kind === 'dueDate' && Boolean(safeParseDueDate(task.dueDate));
+    if (standsUnderDayHeading) consider(midnight.getTime());
+    if (task.status === 'reference') return standsUnderDayHeading ? next : null;
+    if (options.relativeScheduleDates && (safeParseDate(task.startTime) || safeParseDueDate(task.dueDate))) consider(midnight.getTime());
     const due = isTaskActionable(task) ? safeParseDueDate(task.dueDate)?.getTime() : undefined;
 
     if (due !== undefined) for (const before of [72 * HOUR_MS, 0]) consider(due - before + 1);

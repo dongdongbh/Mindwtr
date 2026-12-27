@@ -25891,7 +25891,7 @@ final class CoreHostTests: XCTestCase {
         try writeCalendarPreferenceSettings(settings)
         let core = host(); _ = try await core.start()
         let options = try object(await core.call("savedSearchSortOptions", argumentsJSON: json([json(["id": "sort-search"])])))
-        XCTAssertEqual(Set(options.keys), Set(["id", "expected", "choices"]))
+        XCTAssertEqual(Set(options.keys), Set(["id", "expected", "choices", "groupTitle", "groupChoices"]))
         let request: [String: Any] = ["requestId": UUID().uuidString.lowercased(),
             "operation": ["type": "sort", "id": "sort-search", "sort": "title"], "name": NSNull(),
             "expected": try XCTUnwrap(options["expected"])]
@@ -25904,6 +25904,45 @@ final class CoreHostTests: XCTestCase {
         let choices = try XCTUnwrap(again["choices"] as? [[String: Any]])
         XCTAssertEqual(choices.first(where: { $0["selected"] as? Bool == true })?["value"] as? String, "title")
         let clear = try await savedSearchWriteRequest(reopened, operation: ["type": "sort", "id": "sort-search", "sort": NSNull()])
+        _ = try await reopened.call("savedSearchWrite", argumentsJSON: json([json(clear)]))
+        var final = try calendarPreferenceSettings(); final.removeValue(forKey: "savedSearchesUpdatedAt")
+        XCTAssertEqual(try json(final), try json(settings))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: journal.path))
+        await reopened.close()
+    }
+
+    func testSavedSearchGroupPersistsAcrossHostRestartAndNoGroupingRemovesIt() async throws {
+        try await seedCalendarPreferenceTask()
+        var settings = try calendarPreferenceSettings()
+        settings["savedSearches"] = [["id": "group-search", "name": "Grouped", "query": "preference"],
+                                     ["id": "sibling", "name": "Other", "query": "other", "groupBy": "project"]]
+        try writeCalendarPreferenceSettings(settings)
+        let core = host(); _ = try await core.start()
+        func view(_ active: CoreHost) async throws -> [String: Any] {
+            try object(await active.call("menuRead", argumentsJSON: json(["savedSearch", json(["id": "group-search"])])))
+        }
+        let flat = try await view(core)
+        XCTAssertTrue(flat["groups"] is NSNull)
+        XCTAssertEqual(flat["total"] as? Int, 1)
+        let request = try await savedSearchWriteRequest(core, operation: ["type": "group", "id": "group-search", "groupBy": "dueDate"])
+        let result = try object(await core.call("savedSearchWrite", argumentsJSON: json([json(request)])))
+        XCTAssertEqual(result["existing"] as? Bool, true)
+        XCTAssertEqual(result["changed"] as? Bool, true)
+        await core.close()
+        let reopened = host(); _ = try await reopened.start()
+        let options = try object(await reopened.call("savedSearchSortOptions", argumentsJSON: json([json(["id": "group-search"])])))
+        let choices = try XCTUnwrap(options["groupChoices"] as? [[String: Any]])
+        XCTAssertEqual(choices.compactMap { $0["value"] as? String }, ["none", "dueDate", "context", "area", "project", "tag"])
+        XCTAssertEqual(choices.first(where: { $0["selected"] as? Bool == true })?["value"] as? String, "dueDate")
+        let grouped = try await view(reopened)
+        let groups = try XCTUnwrap(grouped["groups"] as? [[String: Any]])
+        XCTAssertEqual(groups.count, 1)
+        XCTAssertEqual(groups.first?["count"] as? Int, 1)
+        XCTAssertTrue((groups.first?["id"] as? String)?.hasPrefix("dueDate:") == true)
+        await expectFailure("INVALID_INPUT") {
+            _ = try await self.savedSearchWriteRequest(reopened, operation: ["type": "group", "id": "group-search", "groupBy": "completedDate"])
+        }
+        let clear = try await savedSearchWriteRequest(reopened, operation: ["type": "group", "id": "group-search", "groupBy": "none"])
         _ = try await reopened.call("savedSearchWrite", argumentsJSON: json([json(clear)]))
         var final = try calendarPreferenceSettings(); final.removeValue(forKey: "savedSearchesUpdatedAt")
         XCTAssertEqual(try json(final), try json(settings))

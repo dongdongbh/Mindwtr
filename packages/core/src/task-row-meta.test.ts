@@ -320,6 +320,18 @@ describe('buildTaskRowMeta', () => {
         expect(taskGroupShows('project', null)).toBeUndefined();
     });
 
+    it('reads a dated row again at midnight while it stands under a day heading', () => {
+        const now = new Date(2026, 6, 15, 10, 0);
+        const midnight = new Date(2026, 6, 16).getTime();
+        const features = { taskAge: false };
+        const until = (dueDate: string | undefined, status: Task['status'], groupBy: string) => getTaskRowMetaValidUntil(
+            task({ dueDate, status }), now, features, { groupShows: taskGroupShows(groupBy, `${groupBy}:x`) });
+        expect(until('2026-07-16', 'next', 'dueDate')).toBe(midnight);
+        expect(until('2026-07-16', 'reference', 'dueDate')).toBe(midnight);
+        expect(until(undefined, 'next', 'dueDate')).toBeNull();
+        expect(until('2026-07-16', 'next', 'project')).not.toBe(midnight);
+    });
+
     it('flags the status control hidden while the editor layout hides Status, as React Native and desktop rows do (#1405)', () => {
         const hidden = resolveTaskRowFeatures({ gtd: { taskEditor: { hidden: ['status'] } } });
         expect(hidden.status).toBe(false);

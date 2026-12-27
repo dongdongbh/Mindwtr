@@ -108,7 +108,8 @@ export type PreparedFocusSavedFilter = {
 };
 
 export type SavedSearchWriteOperation = { type: 'save'; query: string } | { type: 'delete'; id: string }
-    | { type: 'sort'; id: string; sort: import('./types').TaskSortBy | null };
+    | { type: 'sort'; id: string; sort: import('./types').TaskSortBy | null }
+    | { type: 'group'; id: string; groupBy: import('./saved-search-view-model').SavedSearchGroupBy };
 export type SavedSearchWriteRequest = { requestId: string; operation: SavedSearchWriteOperation;
     name: string | null; expected: string };
 export type SavedSearchWriteResult = { id: string; existing: boolean; changed: boolean };

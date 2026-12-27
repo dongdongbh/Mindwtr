@@ -2,6 +2,7 @@
 
 
 import { resolveAreaFilterSelection } from './area-filter';
+import type { DateFormatter } from './date';
 import {
     NATIVE_HOST_CONTRACT_VERSION,
     NATIVE_HOST_MAX_WINDOW,
@@ -17,13 +18,20 @@ import {
     deleteSavedSearchById,
     findSavedSearch,
     getSavedSearchGlobalSortLabel,
+    getSavedSearchGroupBy,
+    getSavedSearchGroupChoices,
     getSavedSearchOwnSortBy,
     resolveSavedSearchSortBy,
+    SAVED_SEARCH_GROUP_OPTIONS,
     selectSavedSearchTasks,
+    setSavedSearchGroupById,
     setSavedSearchSortById,
+    type SavedSearchGroupBy,
     type SavedSearchScreenText,
 } from './saved-search-view-model';
 import { useTaskStore } from './store';
+import { tFallback } from './i18n';
+import { buildTaskGroupSections, taskGroupShows, type TaskGroupShows } from './task-group-sections';
 import { hasTaskEnergyLevel } from './task-metadata-filter-visibility';
 import { getTaskSortByLabel, getVisibleTaskSortOptions, TASK_LIST_SORT_OPTIONS } from './task-list-sort-options';
 import type { Task, TaskSortBy } from './types';
@@ -47,8 +55,14 @@ export type NativeSavedSearchView = {
         options: { label: string; selected: boolean; edit: { sortBy: TaskSortBy | null } }[];
     } | null;
 
+    group: {
+        title: string;
+        options: { label: string; selected: boolean; edit: { groupBy: SavedSearchGroupBy } }[];
+    } | null;
+
     total: number;
     rows: NativeTaskRow[];
+    groups: { id: string; title: string; count: number; muted: boolean }[] | null;
 
     empty: SavedSearchScreenText['empty'] | null;
 };
@@ -60,7 +74,8 @@ type SavedSearchDeps = {
 
     revision: (now: Date) => string;
 
-    rows: (tasks: readonly Task[], now: Date) => NativeTaskRow[];
+    rows: (tasks: readonly Task[], now: Date, groupShows?: readonly (TaskGroupShows | undefined)[]) => NativeTaskRow[];
+    formatDate: () => DateFormatter;
 };
 
 export function createSavedSearchMethods(deps: SavedSearchDeps) {
@@ -107,6 +122,13 @@ export function createSavedSearchMethods(deps: SavedSearchDeps) {
                 sortBy: resolveSavedSearchSortBy(savedSearch, state.settings),
             });
             const t = deps.t();
+            const groupBy = getSavedSearchGroupBy(savedSearch);
+            const grouped = buildTaskGroupSections({
+                groupBy, tasks, areas, projectById: new Map(state.projects.map((project) => [project.id, project])), t, now, formatDate: deps.formatDate(),
+            });
+            const shown: { task: Task; groupId?: string }[] = groupBy === 'none' ? tasks.map((task) => ({ task }))
+                : grouped.flatMap((item) => (item.type === 'task' ? [item] : []));
+            const shownPage = page(shown, window);
             const text = buildSavedSearchScreenText({ savedSearch, savedSearches, t });
             const ownSortBy = getSavedSearchOwnSortBy(savedSearch, state.settings);
             return {
@@ -132,8 +154,14 @@ export function createSavedSearchMethods(deps: SavedSearchDeps) {
                             })),
                         ],
                     } : null,
-                    total: tasks.length,
-                    rows: deps.rows(page(tasks, window), now),
+                    group: savedSearch ? {
+                        title: tFallback(t, 'list.groupBy', 'Group'),
+                        options: getSavedSearchGroupChoices(savedSearch, t).map(({ value: choice, label, selected }) => ({ label, selected, edit: { groupBy: choice } })),
+                    } : null,
+                    total: shown.length,
+                    rows: deps.rows(shownPage.map(({ task }) => task), now, shownPage.map(({ groupId }) => taskGroupShows(groupBy, groupId))),
+                    groups: groupBy === 'none' ? null : grouped.flatMap((item) => (item.type === 'section'
+                        ? [{ id: item.id, title: item.title, count: item.count, muted: item.muted === true }] : [])),
                     empty: tasks.length === 0 ? text.empty : null,
                 },
             };
@@ -169,6 +197,23 @@ export function createSavedSearchMethods(deps: SavedSearchDeps) {
             return receipts.run<{ changed: boolean }>(input.requestId, JSON.stringify(['setSavedSearchSort', id, sortBy]), async () => {
                 const set = { changed: false };
                 const written = await runStoreWrite(async () => { set.changed = await setSavedSearchSortById(id, sortBy); });
+                if (!set.changed) return written.ok ? { ok: true, value: { changed: false } } : written;
+                return settleWrite(written, { changed: true });
+            });
+        },
+
+
+        async setSavedSearchGroup(input: { requestId: string; id: string; groupBy: SavedSearchGroupBy }): Promise<NativeHostResult<{ changed: boolean }>> {
+            const ready = deps.readiness();
+            if (!ready.ok) return ready;
+            if (!isObjectRecord(input) || !isText(input.id, 200) || !input.id
+                || !SAVED_SEARCH_GROUP_OPTIONS.includes(input.groupBy as SavedSearchGroupBy)) {
+                return fail('INVALID_INPUT', 'A request UUID, a saved search ID and a saved search group are required');
+            }
+            const { id, groupBy } = input;
+            return receipts.run<{ changed: boolean }>(input.requestId, JSON.stringify(['setSavedSearchGroup', id, groupBy]), async () => {
+                const set = { changed: false };
+                const written = await runStoreWrite(async () => { set.changed = await setSavedSearchGroupById(id, groupBy); });
                 if (!set.changed) return written.ok ? { ok: true, value: { changed: false } } : written;
                 return settleWrite(written, { changed: true });
             });

@@ -178,8 +178,8 @@ describe('native host contract: the Inbox view', () => {
             searchQuery: '', t, now: new Date(fixture.now) });
     };
 
-    it.each(['none', 'context', 'area', 'project', 'tag'] as const)(
-        'pages complete RN %s groups, including repeated tasks with distinct group identities', async (groupBy) => {
+    it.each(['none', 'dueDate', 'context', 'area', 'project', 'tag'] as const)(
+        'pages complete %s groups, including repeated tasks with distinct group identities', async (groupBy) => {
             freezeClock();
             const saveData = vi.fn().mockResolvedValue(undefined), writes: unknown[] = [];
             const host = await openScreenHost({ data: groupedInboxData(), record: { updateSettings: 1 }, log: writes, saveData });
@@ -195,7 +195,7 @@ describe('native host contract: the Inbox view', () => {
             expect(first.total).toBe(rn.items.length);
             expect(items.map(groupItem)).toEqual(rn.items.map(groupItem));
             expect(first.toolbar.group.options.map(({ value: axis, edit, selected }) => ({ axis, edit, selected })))
-                .toEqual(['none', 'context', 'area', 'project', 'tag'].map((axis) => ({ axis, edit: { groupBy: axis }, selected: axis === groupBy })));
+                .toEqual(['none', 'dueDate', 'context', 'area', 'project', 'tag'].map((axis) => ({ axis, edit: { groupBy: axis }, selected: axis === groupBy })));
             const identities = items.map((item) => item.type === 'section' ? 'section:' + item.id : item.groupId + ':' + item.row.id);
             expect(new Set(identities).size).toBe(items.length);
             if (groupBy === 'none') expect(items.every((item) => item.type === 'task' && item.groupId === null)).toBe(true);

@@ -8,9 +8,9 @@ import type { Area, Project, Task } from './types';
 
 export type TaskGroupBy = 'none' | 'context' | 'area' | 'project' | 'tag' | 'completedDate' | 'dueDate';
 
-export type TaskGroupShows = { kind: 'project' | 'area' | 'context' | 'tag'; value: string };
+export type TaskGroupShows = { kind: 'project' | 'area' | 'context' | 'tag' | 'dueDate'; value: string };
 
-const SHOWN_GROUP_KINDS: readonly string[] = ['project', 'area', 'context', 'tag'];
+const SHOWN_GROUP_KINDS: readonly string[] = ['project', 'area', 'context', 'tag', 'dueDate'];
 
 export function taskGroupShows(groupBy: string, groupId: string | null | undefined): TaskGroupShows | undefined {
   if (!groupId || !SHOWN_GROUP_KINDS.includes(groupBy)) return undefined;

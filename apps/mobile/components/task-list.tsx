@@ -862,7 +862,7 @@ function TaskListComponent({
 
   const groupByOptions: readonly TaskListGroupBy[] = statusFilter === 'done'
     ? DONE_LIST_GROUP_OPTIONS
-    : TASK_LIST_GROUP_OPTIONS;
+    : TASK_LIST_GROUP_OPTIONS.filter((option) => option !== 'dueDate');
   const getGroupByLabel = useCallback((groupBy: TaskListGroupBy) => getTaskGroupByLabel(groupBy, t), [t]);
   const groupByLabel = getGroupByLabel(activeGroupBy);
   const groupLabel = tFallback(t, 'list.groupBy', 'Group');

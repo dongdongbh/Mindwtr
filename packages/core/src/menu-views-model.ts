@@ -453,7 +453,7 @@ export function buildSomedayViewModel(input: {
 
 
 export type StatusListKind = 'inbox' | 'reference' | 'done';
-export const TASK_LIST_GROUP_OPTIONS = ['none', 'context', 'area', 'project', 'tag'] as const satisfies readonly TaskGroupBy[];
+export const TASK_LIST_GROUP_OPTIONS = ['none', 'dueDate', 'context', 'area', 'project', 'tag'] as const satisfies readonly TaskGroupBy[];
 
 export const DONE_LIST_GROUP_OPTIONS = ['none', 'completedDate', 'context', 'area', 'project', 'tag'] as const satisfies readonly TaskGroupBy[];
 export const REFERENCE_LIST_DEFAULT_GROUP_BY: TaskGroupBy = 'area';

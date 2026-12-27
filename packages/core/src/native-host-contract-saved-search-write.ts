@@ -2,10 +2,12 @@ import { logInfo } from './logger';
 import { resolveSavedSearch } from './global-search-model';
 import type { NativeHostResult } from './native-host-contract';
 import { detach, exact, iso, record } from './native-host-contract-project-shared';
-import { findSavedSearch, getSavedSearchGlobalSortLabel, getSavedSearchOwnSortBy, removeSavedSearch } from './saved-search-view-model';
+import { findSavedSearch, getSavedSearchGlobalSortLabel, getSavedSearchGroupChoices, getSavedSearchOwnSortBy, removeSavedSearch,
+    SAVED_SEARCH_GROUP_OPTIONS, withSavedSearchChoice, type SavedSearchGroupBy } from './saved-search-view-model';
 import { hasTaskEnergyLevel } from './task-metadata-filter-visibility';
 import { getTaskSortByLabel, getVisibleTaskSortOptions, TASK_LIST_SORT_OPTIONS } from './task-list-sort-options';
 import { useTaskStore } from './store';
+import { tFallback } from './i18n';
 import { focusSavedFilterToken, savedSearchWriteScope, timestampAtLeastAfter } from './store-settings';
 import type { PreparedSavedSearchWrite, SavedSearchWriteOperation, SavedSearchWriteRequest,
     SavedSearchWriteResult, SavedSearchWriteScope } from './store-types';
@@ -37,6 +39,10 @@ const readOperation = (value: unknown): SavedSearchWriteOperation | null => {
         && typeof value.id === 'string' && !!value.id && value.id.length <= 200
         && (value.sort === null || TASK_LIST_SORT_OPTIONS.includes(value.sort as TaskSortBy)))
         return { type: 'sort', id: value.id, sort: value.sort as TaskSortBy | null };
+    if (value.type === 'group' && exact(value, ['type', 'id', 'groupBy'])
+        && typeof value.id === 'string' && !!value.id && value.id.length <= 200
+        && SAVED_SEARCH_GROUP_OPTIONS.includes(value.groupBy as SavedSearchGroupBy))
+        return { type: 'group', id: value.id, groupBy: value.groupBy as SavedSearchGroupBy };
     return null;
 };
 
@@ -91,14 +97,16 @@ const plan = (request: SavedSearchWriteRequest, before: SavedSearchWriteScope, p
         result = { id: resolved.search.id, existing: resolved.existing, changed: !resolved.existing };
         if (resolved.existing) return { kind: 'noop', result };
         afterSearches = [...searches, resolved.search];
-    } else if (request.operation.type === 'sort') {
-        const { id, sort } = request.operation;
+    } else if (request.operation.type === 'sort' || request.operation.type === 'group') {
+        const { operation } = request;
+        const { id } = operation;
+        const field = operation.type === 'sort' ? 'sort' : 'groupBy';
+        const choice = operation.type === 'sort' ? operation.sort : operation.groupBy === 'none' ? null : operation.groupBy;
         const target = findSavedSearch(searches, id);
         if (!target) return null;
-        result = { id, existing: true, changed: (target.sort ?? null) !== sort };
+        result = { id, existing: true, changed: (target[field] ?? null) !== choice };
         if (!result.changed) return { kind: 'noop', result };
-        const { sort: _previous, ...rest } = target;
-        const next = sort === null ? rest : { ...rest, sort };
+        const next = withSavedSearchChoice(target, field, choice);
         afterSearches = searches.map((search) => search === target ? next : search);
     } else {
         const id = request.operation.id;
@@ -141,7 +149,8 @@ export function createSavedSearchWriteMethods(deps: {
 }) {
     return {
         getSavedSearchSortOptions(input: { id: string }): NativeHostResult<{ id: string; expected: string;
-            choices: { value: TaskSortBy | null; label: string; selected: boolean }[] }> {
+            choices: { value: TaskSortBy | null; label: string; selected: boolean }[];
+            groupTitle: string; groupChoices: { value: SavedSearchGroupBy; label: string; selected: boolean }[] }> {
             const ready = deps.readiness();
             if (!ready.ok) return ready;
             if (!record(input) || !exact(input, ['id']) || typeof input.id !== 'string' || !input.id || input.id.length > 200)
@@ -158,7 +167,7 @@ export function createSavedSearchWriteMethods(deps: {
                 { value: null, label: getSavedSearchGlobalSortLabel(settings, t), selected: own === null },
                 ...getVisibleTaskSortOptions(TASK_LIST_SORT_OPTIONS, settings, energyInUse)
                     .map((value) => ({ value, label: getTaskSortByLabel(value, t), selected: value === own })),
-            ] } };
+            ], groupTitle: tFallback(t, 'list.groupBy', 'Group'), groupChoices: getSavedSearchGroupChoices(target, t) } };
         },
 
         getSavedSearchWriteOptions(input: { operation: SavedSearchWriteOperation }): NativeHostResult<{ expected: string }> {

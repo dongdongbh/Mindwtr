@@ -80,6 +80,35 @@ describe('prepared saved-search writes', () => {
         expect(host.disk().settings.savedSearches).toEqual([row, sibling]);
     });
 
+    it('groups only the selected search, replays, and removes the field for No grouping (#1621)', async () => {
+        const sibling = { id: 'sibling', name: 'Other', query: '#work', groupBy: 'project' };
+        const host = harness({ savedSearches: [{ ...row, sort: 'title' }, sibling] });
+        let view = await host.open();
+        const choices = () => {
+            const options = view.methods.getSavedSearchSortOptions({ id: row.id });
+            if (!options.ok) throw new Error(options.error.code);
+            return options.value.groupChoices;
+        };
+        expect(choices().map(({ value }) => value)).toEqual(['none', 'dueDate', 'context', 'area', 'project', 'tag']);
+        expect(choices().filter(({ selected }) => selected).map(({ value }) => value)).toEqual(['none']);
+        const request = view.request({ type: 'group', id: row.id, groupBy: 'dueDate' });
+        const prepared = view.prepared(request);
+        expect(await view.methods.commitPreparedSavedSearchWrite({ request, prepared })).toEqual({ ok: true,
+            value: { id: row.id, existing: true, changed: true } });
+        expect(host.disk().settings.savedSearches).toEqual([{ ...row, sort: 'title', groupBy: 'dueDate' }, sibling]);
+        const writes = host.saves();
+        view = await host.open();
+        expect(await view.methods.commitPreparedSavedSearchWrite({ request, prepared })).toEqual({ ok: true, value: prepared.result });
+        expect(host.saves()).toBe(writes);
+        expect(choices().filter(({ selected }) => selected).map(({ value }) => value)).toEqual(['dueDate']);
+        expect(view.prepare(view.request({ type: 'group', id: row.id, groupBy: 'dueDate' }, null, otherUUID))).toMatchObject({ kind: 'noop' });
+        const clear = view.request({ type: 'group', id: row.id, groupBy: 'none' }, null, otherUUID);
+        expect(await view.methods.commitPreparedSavedSearchWrite({ request: clear, prepared: view.prepared(clear) })).toMatchObject({ ok: true });
+        expect(host.disk().settings.savedSearches).toEqual([{ ...row, sort: 'title' }, sibling]);
+        expect(view.methods.getSavedSearchWriteOptions({ operation: { type: 'group', id: row.id, groupBy: 'completedDate' } as never }))
+            .toMatchObject({ ok: false, error: { code: 'INVALID_INPUT' } });
+    });
+
     it('refuses stale sort collections, missing searches and unavailable choices', async () => {
         const host = harness({ savedSearches: [row], features: { priorities: false } });
         const view = await host.open();
