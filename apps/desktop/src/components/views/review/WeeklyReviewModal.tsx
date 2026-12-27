@@ -46,6 +46,7 @@ import { MindSweepLauncher } from '../../MindSweepModal';
 import { PromptModal } from '../../PromptModal';
 import { InboxProcessor } from '../InboxProcessor';
 import { DeferredProjectRow } from '../list/DeferredProjectRow';
+import { ReviewProjectMenu } from './ReviewProjectMenu';
 import { cn } from '../../../lib/utils';
 import { isImeComposing } from '../../../lib/ime';
 import { useLanguage } from '../../../contexts/language-context';
@@ -132,10 +133,13 @@ export function WeeklyReviewGuideModal({ onClose }: WeeklyReviewGuideModalProps)
     const [weekRecapPage, setWeekRecapPage] = useState(0);
     const [shareCardOpen, setShareCardOpen] = useState(false);
     const [projectTaskPrompt, setProjectTaskPrompt] = useState<{ projectId: string; projectTitle: string } | null>(null);
+    const [projectRenamePrompt, setProjectRenamePrompt] = useState<{ projectId: string; title: string; error?: string } | null>(null);
+    const [projectMenuFocus, setProjectMenuFocus] = useState<{ projectId: string | undefined } | null>(null);
     const [completingProjectId, setCompletingProjectId] = useState<string | null>(null);
     const [expandedStaleProjectId, setExpandedStaleProjectId] = useState<string | null>(null);
     const [keepProjectsStep, setKeepProjectsStep] = useState(false);
     const completingProjectRef = useRef(false);
+    const renamingProjectRef = useRef(false);
     const { requestConfirmation, confirmModal } = useConfirmDialog();
     const { tasks, projects, sections, areas, settings, addProject, updateProject, updateTask, deleteTask, batchUpdateTasks } = useTaskStore(
         (state) => ({
@@ -197,8 +201,49 @@ export function WeeklyReviewGuideModal({ onClose }: WeeklyReviewGuideModalProps)
             setCompletingProjectId(null);
         }
     };
+    const editProject = async (projectId: string, updates: Partial<Pick<Project, 'title' | 'status' | 'areaId'>>): Promise<'saved' | 'gone' | 'failed'> => {
+        const project = useTaskStore.getState()._allProjects.find((item) => item.id === projectId);
+        if (!project || project.deletedAt || project.status === 'archived') return 'gone';
+        setKeepProjectsStep(true);
+        try {
+            const result = await updateProject(projectId, updates);
+            if (result && !result.success) throw new Error(result.error || 'Failed to edit project');
+            return 'saved';
+        } catch (error) {
+            reportError('Failed to edit project during weekly review', error, { userMessage: t('persistence.failureMessage') });
+            return 'failed';
+        }
+    };
+    const moveProjectToSomeday = async (projectId: string) => {
+        const rowIds = projectEntries.map((entry) => entry.project.id);
+        const row = rowIds.indexOf(projectId);
+        const outcome = await editProject(projectId, { status: 'someday' });
+        setProjectMenuFocus({ projectId: outcome === 'failed' ? projectId : rowIds[row + 1] ?? rowIds[row - 1] });
+    };
+    const changeProjectArea = async (projectId: string, areaId: string | undefined) => {
+        await editProject(projectId, { areaId });
+        setProjectMenuFocus({ projectId });
+    };
+    const renameProject = async (value: string) => {
+        if (!projectRenamePrompt || renamingProjectRef.current) return;
+        const { projectId } = projectRenamePrompt;
+        const title = value.trim();
+        renamingProjectRef.current = true;
+        const outcome = title === projectRenamePrompt.title ? 'saved' : await editProject(projectId, { title });
+        renamingProjectRef.current = false;
+        if (outcome === 'saved') {
+            setProjectRenamePrompt(null);
+            setProjectMenuFocus({ projectId });
+            return;
+        }
+        setProjectRenamePrompt((prompt) => prompt && {
+            ...prompt,
+            error: t(outcome === 'gone' ? 'projects.convertBlocked.missing-source' : 'persistence.failureMessage'),
+        });
+    };
     const setEditingTaskId = useUiStore((state) => state.setEditingTaskId);
     const areaById = useMemo(() => new Map(areas.map((area) => [area.id, area])), [areas]);
+    const sortedAreas = useMemo(() => [...areas].sort((a, b) => a.order - b.order), [areas]);
     const projectMap = useMemo(() => new Map(projects.map((project) => [project.id, project])), [projects]);
     const activeTasks = useMemo(
         () => tasks.filter((task) => !task.deletedAt && task.status !== 'reference' && isTaskInActiveProject(task, projectMap)),
@@ -348,6 +393,17 @@ export function WeeklyReviewGuideModal({ onClose }: WeeklyReviewGuideModalProps)
         }
     }, [currentStep, displayedStep, setCurrentStep]);
     const stepScrollRef = useRef<HTMLDivElement>(null);
+    const nextStepButtonRef = useRef<HTMLButtonElement>(null);
+    useEffect(() => {
+        if (!projectMenuFocus) return;
+        const rowMenus = Array.from(stepScrollRef.current?.querySelectorAll<HTMLElement>('[data-review-project-menu]') ?? []);
+        const target = rowMenus.find((menu) => menu.dataset.reviewProjectMenu === projectMenuFocus.projectId) ?? nextStepButtonRef.current;
+        const focused = document.activeElement;
+        if (target && (!focused || focused === document.body || focused === target)) {
+            target.focus();
+            target.scrollIntoView?.({ block: 'nearest' });
+        }
+    }, [projectMenuFocus]);
 
     useLayoutEffect(() => {
         if (stepScrollRef.current) stepScrollRef.current.scrollTop = 0;
@@ -1173,6 +1229,13 @@ export function WeeklyReviewGuideModal({ onClose }: WeeklyReviewGuideModalProps)
                                                                     ? getProjectCalendarReferenceSummary(project.calendarReference, t)
                                                                     : t('review.needsAction')}
                                                 </div>
+                                                <ReviewProjectMenu
+                                                    project={project}
+                                                    areas={sortedAreas}
+                                                    onRename={() => setProjectRenamePrompt({ projectId: project.id, title: project.title })}
+                                                    onMoveToSomeday={() => void moveProjectToSomeday(project.id)}
+                                                    onAreaChange={(areaId) => void changeProjectArea(project.id, areaId)}
+                                                />
                                             </div>
                                         </div>
                                         <div className="space-y-2 pl-5">
@@ -1412,6 +1475,7 @@ export function WeeklyReviewGuideModal({ onClose }: WeeklyReviewGuideModalProps)
                             <ChevronLeft className="w-3.5 h-3.5" /> {t('review.back')}
                         </button>
                         <button
+                            ref={nextStepButtonRef}
                             onClick={nextStep}
                             className="flex items-center gap-2 bg-primary text-primary-foreground px-5 py-2 rounded-lg text-sm font-semibold hover:bg-primary/90 transition-colors"
                         >
@@ -1432,6 +1496,19 @@ export function WeeklyReviewGuideModal({ onClose }: WeeklyReviewGuideModalProps)
                 onSecondary={saveAndEditProjectTask}
                 onCancel={() => setProjectTaskPrompt(null)}
                 onConfirm={confirmProjectTaskPrompt}
+            />
+            <PromptModal
+                isOpen={Boolean(projectRenamePrompt)}
+                title={t('common.rename')}
+                defaultValue={projectRenamePrompt?.title}
+                errorMessage={projectRenamePrompt?.error}
+                confirmLabel={t('common.save')}
+                cancelLabel={t('common.cancel')}
+                onCancel={() => {
+                    setProjectRenamePrompt(null);
+                    setProjectMenuFocus(projectRenamePrompt);
+                }}
+                onConfirm={(value) => void renameProject(value)}
             />
         </Dialog>
         {confirmModal}
