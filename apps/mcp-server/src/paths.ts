@@ -1,11 +1,13 @@
 import { existsSync, readFileSync } from 'fs';
 import { homedir } from 'os';
-import { basename, dirname, join, resolve } from 'path';
+import { basename, dirname, join, resolve, sep } from 'path';
 
 const APP_ID = 'tech.dongdongbh.mindwtr';
 const APP_DIR = 'mindwtr';
 const DB_FILE_NAME = 'mindwtr.db';
 const DATA_FILE_NAME = 'data.json';
+const DATA_FOLDER_RECORD_FILE_NAME = 'data-folder.json';
+const DATA_FOLDER_MARKER_FILE_NAME = 'mindwtr-data-folder.json';
 const WORKSPACE_REGISTRY_FILE_NAME = 'workspaces.toml';
 const WORKSPACE_ID_PATTERN = /^[0-9a-f]{16}$/;
 
@@ -45,13 +47,6 @@ function getDataHome(): string {
   if (platform === 'win32') return getWindowsAppDataHome();
   if (platform === 'darwin') return getMacAppSupportHome();
   return getLinuxDataHome();
-}
-
-function firstExisting(paths: string[]): string | null {
-  for (const candidate of paths) {
-    if (existsSync(candidate)) return candidate;
-  }
-  return null;
 }
 
 
@@ -104,17 +99,64 @@ export function getDesktopProfileDirs(): string[] {
   return dedupe(dirs);
 }
 
-function workspaceRegistryDirFor(dataDir: string): string | null {
+function appConfigDirFor(dataDir: string): string | null {
   if (basename(dataDir) === 'data') return join(dirname(dataDir), 'config');
   if (process.platform !== 'linux') return null;
   const flatpakHome = join(getHomeDir(), '.var', 'app', APP_ID);
   const snapHome = join(getHomeDir(), 'snap', 'mindwtr', 'current');
-  const registryDirs = new Map([
+  const configDirs = new Map([
     [join(getLinuxDataHome(), APP_DIR), join(getLinuxConfigHome(), APP_DIR)],
     [join(flatpakHome, 'data', APP_DIR), join(flatpakHome, 'config', APP_DIR)],
     [join(snapHome, '.local', 'share', APP_DIR), join(snapHome, '.config', APP_DIR)],
   ]);
-  return registryDirs.get(dataDir) ?? null;
+  return configDirs.get(dataDir) ?? null;
+}
+
+type DataFolderRecord = {
+  current?: { id?: string } | null;
+  pending?: { phase?: string } | null;
+};
+
+function readJson<T>(path: string): T | null {
+  try {
+    return JSON.parse(readFileSync(path, 'utf8')) as T | null;
+  } catch {
+    return null;
+  }
+}
+
+function isDataFolderReady(dataDir: string): boolean {
+  const configDir = appConfigDirFor(dataDir);
+  const recordPath = configDir && join(configDir, DATA_FOLDER_RECORD_FILE_NAME);
+  if (!recordPath || !existsSync(recordPath)) return true;
+  const record = readJson<DataFolderRecord>(recordPath);
+  if (!record || record.pending?.phase === 'switching') return false;
+  if (!record.current) return true;
+  const marker = readJson<{ id?: string }>(join(dataDir, DATA_FOLDER_MARKER_FILE_NAME));
+  return marker?.id === record.current.id && existsSync(join(dataDir, DB_FILE_NAME));
+}
+
+function requireDataFolder(dataDir: string): void {
+  if (isDataFolderReady(dataDir)) return;
+  throw new Error(
+    'The Mindwtr data folder is not available. ' +
+    'Connect the drive that holds it, or open the Mindwtr app and answer its question. Then try again.'
+  );
+}
+
+export function requireDataFolderOf(path: string): void {
+  getDesktopProfileDirs()
+    .filter((dir) => path.startsWith(`${dir}${sep}`))
+    .forEach(requireDataFolder);
+}
+
+export function findDesktopFile(fileName: string): string | null {
+  for (const dir of getDesktopProfileDirs()) {
+    requireDataFolder(dir);
+    const path = join(dir, fileName);
+    if (existsSync(path)) return path;
+  }
+  return null;
 }
 
 function readActiveWorkspaceId(registryDir: string): string | null {
@@ -133,7 +175,7 @@ function readActiveWorkspaceId(registryDir: string): string | null {
 
 function activeWorkspaceDbPath(defaultDbPath: string): string | null {
   const dataDir = dirname(defaultDbPath);
-  const registryDir = workspaceRegistryDirFor(dataDir);
+  const registryDir = appConfigDirFor(dataDir);
   const workspaceId = registryDir ? readActiveWorkspaceId(registryDir) : null;
   if (!workspaceId) return null;
   const workspaceDbPath = join(dataDir, 'workspaces', workspaceId, DB_FILE_NAME);
@@ -154,18 +196,16 @@ export function resolveMindwtrDataJsonPath(overridePath?: string): string {
   if (explicitDbPath) {
     return join(dirname(explicitDbPath), DATA_FILE_NAME);
   }
-  const candidates = dedupe([
-    ...getDesktopProfileDirs().map((dir) => join(dir, DATA_FILE_NAME)),
-  ]);
-
-  return firstExisting(candidates) || candidates[0];
+  return findDesktopFile(DATA_FILE_NAME) ?? join(getDesktopProfileDirs()[0], DATA_FILE_NAME);
 }
 
 export function resolveMindwtrDbPath(overridePath?: string): string {
   const explicitDbPath = getExplicitDbPath(overridePath);
-  if (explicitDbPath) return explicitDbPath;
-  const candidates = getDesktopProfileDirs().map((dir) => join(dir, DB_FILE_NAME));
-  const defaultDbPath = firstExisting(candidates);
-  if (!defaultDbPath) return candidates[0];
+  if (explicitDbPath) {
+    requireDataFolderOf(explicitDbPath);
+    return explicitDbPath;
+  }
+  const defaultDbPath = findDesktopFile(DB_FILE_NAME);
+  if (!defaultDbPath) return join(getDesktopProfileDirs()[0], DB_FILE_NAME);
   return activeWorkspaceDbPath(defaultDbPath) ?? defaultDbPath;
 }

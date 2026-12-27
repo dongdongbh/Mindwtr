@@ -2,20 +2,13 @@ import { existsSync } from 'fs';
 import { basename, dirname, join, resolve } from 'path';
 
 
-import { getDesktopProfileDirs } from '../apps/mcp-server/src/paths';
+import { findDesktopFile, getDesktopProfileDirs, requireDataFolderOf } from '../apps/mcp-server/src/paths';
 
 const DATA_FILE_NAME = 'data.json';
 const DB_FILE_NAME = 'mindwtr.db';
 
-function firstExisting(paths: string[]): string | null {
-    for (const path of paths) {
-        if (existsSync(path)) return path;
-    }
-    return null;
-}
-
-
 function withSiblingLayoutFallback(path: string): string {
+    requireDataFolderOf(path);
     if (existsSync(path)) return path;
     const dir = dirname(path);
     const file = basename(path);
@@ -30,8 +23,7 @@ export function resolveMindwtrDataPath(overridePath?: string): string {
     const explicit = overridePath || process.env.MINDWTR_DATA;
     if (explicit) return withSiblingLayoutFallback(resolve(explicit));
 
-    const candidates = getDesktopProfileDirs().map((root) => join(root, DATA_FILE_NAME));
-    return firstExisting(candidates) || candidates[0];
+    return findDesktopFile(DATA_FILE_NAME) ?? join(getDesktopProfileDirs()[0], DATA_FILE_NAME);
 }
 
 export function resolveMindwtrDbPath(overridePath?: string, dataPath?: string): string {
@@ -39,8 +31,7 @@ export function resolveMindwtrDbPath(overridePath?: string, dataPath?: string): 
     if (explicit) return withSiblingLayoutFallback(resolve(explicit));
     if (dataPath) return join(dirname(resolve(dataPath)), DB_FILE_NAME);
 
-    const candidates = getDesktopProfileDirs().map((root) => join(root, DB_FILE_NAME));
-    return firstExisting(candidates) || candidates[0];
+    return findDesktopFile(DB_FILE_NAME) ?? join(getDesktopProfileDirs()[0], DB_FILE_NAME);
 }
 
 export function resolveMindwtrStoragePaths(options?: { dataPath?: string; dbPath?: string }) {

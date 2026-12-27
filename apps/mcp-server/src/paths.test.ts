@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from 'bun:test';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'fs';
+import { existsSync, mkdirSync, mkdtempSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
 
@@ -32,8 +32,54 @@ afterEach(() => {
   }
 });
 
+const makeMovedLibrary = () => {
+  const root = mkdtempSync(join(tmpdir(), 'mindwtr-moved-'));
+  tempDirs.push(root);
+  const standard = join(root, 'data', 'mindwtr');
+  const chosen = join(root, 'disk');
+  const record = join(root, 'config', 'mindwtr', 'data-folder.json');
+  const otherLibrary = join(root, '.var', 'app', 'tech.dongdongbh.mindwtr', 'data', 'mindwtr', 'mindwtr.db');
+  for (const dir of [join(standard, '..'), chosen, join(record, '..'), join(otherLibrary, '..')]) mkdirSync(dir, { recursive: true });
+  const id = 'a'.repeat(16);
+  writeFileSync(join(chosen, 'mindwtr.db'), '');
+  writeFileSync(join(chosen, 'mindwtr-data-folder.json'), JSON.stringify({ id, role: 'library' }));
+  writeFileSync(record, JSON.stringify({ current: { id, folder: chosen } }));
+  writeFileSync(otherLibrary, '');
+  symlinkSync(chosen, standard);
+  process.env.HOME = root;
+  process.env.XDG_DATA_HOME = join(root, 'data');
+  process.env.XDG_CONFIG_HOME = join(root, 'config');
+  for (const name of ['MINDWTR_DB_PATH', 'MINDWTR_DB']) delete process.env[name];
+  return { standard, chosen, record, otherLibrary };
+};
+
 describe('mcp default database discovery', () => {
   if (process.platform !== 'linux') return;
+
+  test('refuses while the chosen data folder is missing, wrong, or being moved, and never takes another library', () => {
+    const { standard, chosen, record, otherLibrary } = makeMovedLibrary();
+    expect(resolveMindwtrDbPath()).toBe(join(standard, 'mindwtr.db'));
+
+    renameSync(chosen, `${chosen}-away`);
+    expect(() => resolveMindwtrDbPath()).toThrow('data folder');
+    expect(() => resolveMindwtrDbPath(join(standard, 'mindwtr.db'))).toThrow('data folder');
+    expect(existsSync(chosen)).toBe(false);
+
+    mkdirSync(chosen);
+    writeFileSync(join(chosen, 'mindwtr.db'), '');
+    expect(() => resolveMindwtrDbPath()).toThrow('data folder');
+    rmSync(chosen, { recursive: true });
+    renameSync(`${chosen}-away`, chosen);
+    expect(resolveMindwtrDbPath()).toBe(join(standard, 'mindwtr.db'));
+
+    writeFileSync(record, JSON.stringify({ current: null, pending: { id: 'b'.repeat(16), target: chosen, phase: 'switching' } }));
+    expect(() => resolveMindwtrDbPath()).toThrow('data folder');
+    writeFileSync(record, 'broken');
+    expect(() => resolveMindwtrDbPath()).toThrow('data folder');
+    rmSync(record);
+    rmSync(standard);
+    expect(resolveMindwtrDbPath()).toBe(otherLibrary);
+  });
 
   test('prefers the data/ subfolder on Windows over a flat root an older version left behind', () => {
     const appData = mkdtempSync(join(tmpdir(), 'mindwtr-mcp-layout-'));
