@@ -65,6 +65,20 @@ final class NativeShortcutsSnapshotTests: XCTestCase {
         XCTAssertNotNil(file.read())
     }
 
+    func testWithdrawStillDeletesTheTaskListWhenTheLockMarkerCannotBeWritten() throws {
+        try file.publish(snapshotJSON())
+        let refuseNewFiles = Process()
+        refuseNewFiles.executableURL = URL(fileURLWithPath: "/bin/chmod")
+        refuseNewFiles.arguments = ["+a", "everyone deny add_file,add_subdirectory", file.url.deletingLastPathComponent().path]
+        try refuseNewFiles.run()
+        refuseNewFiles.waitUntilExit()
+        XCTAssertEqual(refuseNewFiles.terminationStatus, 0)
+        XCTAssertThrowsError(try file.withdrawForAppLock())
+        XCTAssertFalse(file.withdrawnForAppLock)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: file.url.path))
+        XCTAssertNil(file.read())
+    }
+
     func testPublishAfterAppLockClearsTheLockMarker() throws {
         try file.withdrawForAppLock()
         XCTAssertTrue(file.withdrawnForAppLock)

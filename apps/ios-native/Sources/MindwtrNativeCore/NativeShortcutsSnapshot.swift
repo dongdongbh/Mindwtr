@@ -110,12 +110,15 @@ public struct NativeShortcutsSnapshotFile: Sendable {
     public var withdrawnForAppLock: Bool { FileManager.default.fileExists(atPath: appLockMarkerURL.path) }
 
     public func withdrawForAppLock() throws {
-        if !withdrawnForAppLock {
-            try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-            try Data().write(to: appLockMarkerURL, options: [.atomic])
-        }
-        guard FileManager.default.fileExists(atPath: url.path) else { return }
-        try FileManager.default.removeItem(at: url)
+        let marked = Result { try markAppLock() }
+        if FileManager.default.fileExists(atPath: url.path) { try FileManager.default.removeItem(at: url) }
+        try marked.get()
+    }
+
+    private func markAppLock() throws {
+        guard !withdrawnForAppLock else { return }
+        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data().write(to: appLockMarkerURL, options: [.atomic])
     }
 
     public func clearAppLock() throws {
