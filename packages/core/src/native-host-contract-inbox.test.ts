@@ -573,7 +573,7 @@ describe('native host contract: Process Inbox', () => {
         expect(recorder.log).toEqual([]);
     });
 
-    it('falls back from an implicit deleted Area without changing direct assignment', async () => {
+    it('falls back from a deleted Area to no Area and to projects of all Areas', async () => {
         freezeClock();
         const { host } = await openHost(scenario('guided next action'));
         await useTaskStore.getState().updateTask('inbox-a', { areaId: 'a-work' });
@@ -582,8 +582,10 @@ describe('native host contract: Process Inbox', () => {
         const view = current.value.view;
         expect(view.draft.projectBrowseScope).toBeUndefined();
         useTaskStore.setState({ areas: useTaskStore.getState().areas.filter((area) => area.id !== 'a-work') });
-        expect(host.getInboxProcessingStep({ sessionId: view.sessionId, taskId: view.taskId, step: view.step }))
-            .toMatchObject({ ok: true, value: { draft: { areaId: 'a-work', projectBrowseScope: { kind: 'all' } } } });
+        const next = host.getInboxProcessingStep({ sessionId: view.sessionId, taskId: view.taskId, step: view.step });
+        if (!next.ok) throw new Error(next.error.message);
+        expect(next.value.draft.areaId).toBeNull();
+        expect(next.value.draft.projectBrowseScope ?? { kind: 'all' }).toEqual({ kind: 'all' });
     });
 
     it('preserves a browse scope and editable draft after an action failure', async () => {

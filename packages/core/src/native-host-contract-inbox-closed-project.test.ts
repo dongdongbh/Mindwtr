@@ -179,6 +179,68 @@ describe.each([['direct', false], ['prepared', true]] as const)('Process Inbox w
         expect(flow.view.project).not.toHaveProperty('unavailable');
     });
 
+    it.each(['next', 'someday'])('files %s without an area that was deleted, and keeps the other choices', async (choice) => {
+        const flow = new Flow('quick', prepared);
+        flow.step({ edit: { type: 'set', field: 'title', value: 'Typed title' } });
+        flow.step({ edit: { type: 'toggleContext', value: '@home' } });
+        flow.step({ edit: { type: 'setArea', value: 'ar1' } });
+        await flow.choose(choice);
+        expect(await useTaskStore.getState().deleteArea('ar1')).toMatchObject({ success: true });
+        expect((await flow.choose('fileIt')).notice).toBeNull();
+
+        expect(savedTask()).toMatchObject({ status: choice, title: 'Typed title', contexts: ['@home'] });
+        expect(savedTask().areaId).toBeUndefined();
+    });
+
+    it('shows No area when the area was deleted', async () => {
+        const flow = new Flow('quick', prepared);
+        flow.step({ edit: { type: 'setArea', value: 'ar1' } });
+        await flow.choose('next');
+        await useTaskStore.getState().deleteArea('ar1');
+        flow.step({});
+
+        expect(flow.view.draft.areaId).toBeNull();
+        expect(flow.view.project!.areas.filter((area) => area.selected)).toMatchObject([{ edit: { type: 'setArea', value: null } }]);
+        expect(flow.view.project).not.toHaveProperty('unavailable');
+    });
+
+    it('files into the chosen project when the area of that project was deleted', async () => {
+        await useTaskStore.getState().updateProject('p1', { areaId: 'ar1' });
+        const flow = chosen();
+        await flow.choose('next');
+        await useTaskStore.getState().deleteArea('ar1');
+        expect((await flow.choose('fileIt')).notice).toBeNull();
+
+        expect(savedTask()).toMatchObject({ status: 'next', projectId: 'p1', sectionId: 's1' });
+    });
+
+    it('keeps an area that is still there', async () => {
+        const flow = new Flow('quick', prepared);
+        flow.step({ edit: { type: 'setArea', value: 'ar1' } });
+        await flow.choose('next');
+        await useTaskStore.getState().deleteArea('ar2');
+        flow.step({});
+        expect(flow.view.draft.areaId).toBe('ar1');
+
+        await flow.choose('fileIt');
+        expect(savedTask()).toMatchObject({ status: 'next', areaId: 'ar1' });
+    });
+
+    it('creates a project without an area that was deleted', async () => {
+        const flow = new Flow('quick', prepared);
+        flow.step({ edit: { type: 'setArea', value: 'ar1' } });
+        await flow.choose('project');
+        flow.step({ edit: { type: 'set', field: 'title', value: 'New project' } });
+        flow.step({ edit: { type: 'set', field: 'nextAction', value: 'First action' } });
+        await useTaskStore.getState().deleteArea('ar1');
+        await flow.choose('createProject');
+
+        const created = useTaskStore.getState().projects.find((project) => project.title === 'New project');
+        expect(created).toBeDefined();
+        expect(created!.areaId).toBeUndefined();
+        expect(savedTask()).toMatchObject({ title: 'First action', projectId: created!.id });
+    });
+
     it('files into another project at the first tap', async () => {
         const flow = chosen();
         await flow.choose('next');

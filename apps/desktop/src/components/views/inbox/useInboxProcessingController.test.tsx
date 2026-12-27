@@ -682,7 +682,7 @@ describe('useInboxProcessingController draft writes', () => {
     });
 
     it('drops a project that lives outside a newly picked area, and keeps one inside it', async () => {
-        const { result } = renderController();
+        const { result } = renderController([{ id: 'area-1', name: 'Work', color: '#000', order: 0, createdAt: '', updatedAt: '' }]);
         await openFirstTask(result);
 
         act(() => {
@@ -1354,6 +1354,36 @@ describe('useInboxProcessingController when the chosen project closes', () => {
         act(() => result.current.wizardProps.setField('projectId', 'p-home'));
 
         expect(result.current.wizardProps.projectUnavailable).toBeNull();
+    });
+
+    it('files without an area that was deleted', async () => {
+        const area: Area = { id: 'a-home', name: 'Home', color: '#000', order: 0, createdAt: at, updatedAt: at };
+        useTaskStore.setState({ areas: [area], _allAreas: [area] });
+        const { result, updateTask } = await open();
+        act(() => result.current.wizardProps.setField('projectId', ''));
+        act(() => result.current.wizardProps.setField('areaId', 'a-home'));
+        expect(result.current.wizardProps.draft.areaId).toBe('a-home');
+        act(() => useTaskStore.setState({ areas: [], _allAreas: [{ ...area, deletedAt: at }] }));
+
+        expect(result.current.wizardProps.draft).toMatchObject({ title: 'Typed title', areaId: '' });
+        await act(async () => { await result.current.wizardProps.handleConfirmReference(); });
+        expect(updateTask.mock.calls[0][1]).toMatchObject({ title: 'Typed title', status: 'reference' });
+        expect(updateTask.mock.calls[0][1].areaId).toBeUndefined();
+        expect(messages()).toEqual([]);
+        useTaskStore.setState({ areas: [], _allAreas: [] });
+    });
+
+    it('keeps the project when only the chosen area was deleted', async () => {
+        const area: Area = { id: 'a-home', name: 'Home', color: '#000', order: 0, createdAt: at, updatedAt: at };
+        useTaskStore.setState({ areas: [area], _allAreas: [area] });
+        const { result } = await open();
+        act(() => result.current.wizardProps.setField('areaId', 'a-home'));
+        act(() => result.current.wizardProps.setField('projectId', 'p-home'));
+        expect(result.current.wizardProps.draft).toMatchObject({ areaId: 'a-home', projectId: 'p-home' });
+        act(() => useTaskStore.setState({ areas: [], _allAreas: [{ ...area, deletedAt: at }] }));
+
+        expect(result.current.wizardProps.draft).toMatchObject({ areaId: '', projectId: 'p-home' });
+        useTaskStore.setState({ areas: [], _allAreas: [] });
     });
 
     it('files into the project without a section that was deleted', async () => {

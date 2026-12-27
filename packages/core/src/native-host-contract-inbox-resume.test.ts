@@ -376,17 +376,19 @@ describe('Process Inbox files values that belong together as one value', () => {
         expect(saved()).toMatchObject({ status: 'someday', viewSectionIds: { someday: 'two', next: 'other' } });
     });
 
-    it('a destination that is gone is refused for good, so the item can be changed and filed', async () => {
+    it('a refusal by the store is final, so the item can be changed and filed', async () => {
+        const { updateTask } = useTaskStore.getState();
         const flow = new Flow('quick');
-        flow.step({ edit: { type: 'setArea', value: 'ar1' } });
         flow.step({ edit: { type: 'set', field: 'title', value: 'Typed title' } });
-        await useTaskStore.getState().deleteArea('ar1');
         await flow.choose('next');
         const file = () => host.commitInboxProcessingStep({ sessionId: flow.view.sessionId, taskId: flow.view.taskId, step: flow.view.step,
             decision: { choice: 'fileIt' }, requestId: generateUUID() });
 
-        expect(await file()).toMatchObject({ ok: false, error: { code: 'INVALID_INPUT', message: 'Area not found' } });
-        flow.step({ edit: { type: 'setArea', value: null } });
+        useTaskStore.setState({ updateTask: async () => ({ success: false, error: 'Refused by the store' }) });
+        const refused = await file();
+        useTaskStore.setState({ updateTask });
+        expect(refused).toMatchObject({ ok: false, error: { code: 'INVALID_INPUT', message: 'Refused by the store' } });
+        flow.step({});
         expect(flow.view.draft.title).toBe('Typed title');
         expect(await file()).toMatchObject({ ok: true });
         expect(saved()).toMatchObject({ title: 'Typed title', status: 'next' });

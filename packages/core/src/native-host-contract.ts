@@ -4026,8 +4026,9 @@ function createInboxProcessingMethods(deps: InboxProcessingDeps) {
     };
 
     const dropClosedDestination = (entry: InboxProcessingEntry, task: Task) => {
-        const { _allProjects, sections } = useTaskStore.getState();
-        const { projectId, sectionId } = entry.draft;
+        const { _allProjects, sections, _allAreas } = useTaskStore.getState();
+        const { projectId, sectionId, areaId } = entry.draft;
+        if (areaId && !_allAreas.some((area) => area.id === areaId && !area.deletedAt)) entry.draft = { ...entry.draft, areaId: null };
         if (!canProcessInboxFileIntoProject(projectId, task, _allProjects)) {
             entry.draft = { ...entry.draft, projectId: null, sectionId: null };
             entry.projectUnavailable = 'untold';

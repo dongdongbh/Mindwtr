@@ -412,6 +412,12 @@ export function useInboxProcessingController({
     useEffect(() => {
         if (processingTask && !isProcessInboxSectionOpen(draft.sectionId, draft.projectId, sections)) setField('sectionId', '');
     }, [draft.projectId, draft.sectionId, processingTask, sections, setField]);
+    const storedAreas = useTaskStore((state) => state._allAreas);
+    useEffect(() => {
+        if (!processingTask || !draft.areaId) return;
+        const area = [...storedAreas, ...areas].find((candidate) => candidate.id === draft.areaId);
+        if (!area || area.deletedAt) setField('areaId', '');
+    }, [areas, draft.areaId, processingTask, setField, storedAreas]);
     const setChosenField = useCallback<TaskDraftSetter>((field, value) => {
         if (field === 'projectId') setProjectUnavailable('none');
         setField(field, value);
