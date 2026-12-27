@@ -244,6 +244,19 @@ async function bootstrap() {
         );
     }
 
+    if (!sandboxMode && !isQuickAddWindow && isTauriRuntime()) {
+        void invokeNative('remember_data_folder_look', {
+            look: {
+                language: getCurrentUiLanguage(),
+                theme: initialTheme ?? 'system',
+                textSize: coerceDesktopTextSize(localStorage.getItem(TEXT_SIZE_STORAGE_KEY)),
+            },
+        }).catch((error) => logWarn('Data folder window look was not saved', {
+            scope: 'app',
+            extra: { error: error instanceof Error ? error.message : String(error) },
+        }));
+    }
+
     if (!sandboxMode && isDiagnosticsEnabled()) setupGlobalErrorLogging();
     if (workspaceStorageScopeFailed) {
 

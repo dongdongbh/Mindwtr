@@ -43,10 +43,9 @@ mod audio;
 mod attachment_installer;
 mod autostart;
 mod config;
-#[allow(dead_code)]
 mod data_folder;
-#[allow(dead_code)]
 mod data_folder_target;
+mod data_folder_window;
 mod email_capture;
 mod external_link;
 mod file_sync_attachment_publication;
@@ -1854,6 +1853,10 @@ pub(crate) fn install_renderer_recovery(window: &tauri::WebviewWindow) {
 #[cfg(target_os = "windows")]
 pub(crate) fn install_renderer_recovery(_window: &tauri::WebviewWindow) {}
 
+pub(crate) fn app_context() -> tauri::Context {
+    tauri::generate_context!()
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     if windows_widget::launch_requests_widgets_board_provider(env::args()) {
@@ -1870,6 +1873,9 @@ pub fn run() {
     let linux_webkit_decision = configure_linux_webkit_renderer(disable_hardware_acceleration);
 
     let launch_args = env::args().collect::<Vec<_>>();
+    if data_folder_window::run_if_needed(launch_requests_startup(launch_args.iter())) {
+        return;
+    }
     let initial_launch_requests_widget_quick_add =
         launch_requests_widget_quick_add(launch_args.iter());
     let initial_launch_requests_quick_add =
@@ -2136,6 +2142,7 @@ pub fn run() {
             });
             #[cfg(target_os = "macos")]
             let _ = RENDERER_RECOVERY_APP.set(app.handle().clone());
+            data_folder_window::after_start(app.handle());
             ensure_data_file(&app.handle()).ok();
 
 
@@ -2662,9 +2669,11 @@ pub fn run() {
             workspaces::update_workspace,
             workspaces::delete_workspace,
             workspaces::switch_workspace,
+            data_folder_window::data_folder_library_change,
+            data_folder_window::remember_data_folder_look,
             quit_app
         ])
-        .build(tauri::generate_context!())
+        .build(app_context())
         .expect("error while running tauri application")
         .run(|app, event| {
             #[cfg(target_os = "macos")]

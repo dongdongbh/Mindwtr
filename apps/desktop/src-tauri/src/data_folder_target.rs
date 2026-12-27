@@ -54,6 +54,21 @@ pub(crate) enum Refusal {
     DatabaseDoesNotWork,
 }
 
+impl Refusal {
+    pub(crate) fn reason(&self) -> &'static str {
+        match self {
+            Self::NotAFolder => "notAFolder",
+            Self::NotEmpty | Self::AlreadyHasLibrary => "notEmpty",
+            Self::OwnFolder => "ownFolder",
+            Self::SyncFolder | Self::CloudFolder(_) | Self::NetworkDrive => "syncedOrNetwork",
+            Self::NotWritable => "notWritable",
+            Self::UnsupportedName => "unsupportedName",
+            Self::NotEnoughSpace => "notEnoughSpace",
+            Self::DatabaseDoesNotWork => "databaseDoesNotWork",
+        }
+    }
+}
+
 #[derive(Clone, Debug, Default)]
 pub(crate) struct TargetRules {
     pub(crate) own_folders: Vec<PathBuf>,
@@ -221,7 +236,7 @@ fn is_cloud_name(name: &str) -> bool {
         name.strip_prefix(known).is_some_and(|rest| {
             rest.chars()
                 .next()
-                .is_none_or(|next| matches!(next, ' ' | '-' | '(' | '_'))
+                .map_or(true, |next| matches!(next, ' ' | '-' | '(' | '_'))
         })
     })
 }
@@ -412,7 +427,10 @@ fn is_on_network(folder: &Path) -> bool {
     use windows_sys::Win32::Storage::FileSystem::GetDriveTypeW;
     use windows_sys::Win32::System::WindowsProgramming::DRIVE_REMOTE;
 
-    volume_root(folder).is_none_or(|root| unsafe { GetDriveTypeW(root.as_ptr()) } == DRIVE_REMOTE)
+    volume_root(folder).map_or(
+        true,
+        |root| unsafe { GetDriveTypeW(root.as_ptr()) } == DRIVE_REMOTE,
+    )
 }
 
 #[cfg(windows)]

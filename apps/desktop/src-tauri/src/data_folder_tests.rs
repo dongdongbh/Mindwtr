@@ -26,7 +26,7 @@ const ALL_STEPS: [Step; 11] = [
 ];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Journey {
+pub(super) enum Journey {
     ToFolder,
     ToSecondFolder,
     BackToStandard,
@@ -47,19 +47,19 @@ impl Journey {
     }
 }
 
-struct Lab {
+pub(super) struct Lab {
     _temp: Option<tempfile::TempDir>,
-    root: PathBuf,
-    places: Places,
+    pub(super) root: PathBuf,
+    pub(super) places: Places,
 }
 
-type Contents = BTreeMap<PathBuf, String>;
+pub(super) type Contents = BTreeMap<PathBuf, String>;
 
 fn ignore_events(_: Event) -> Result<(), MoveError> {
     Ok(())
 }
 
-fn stop_at(wanted: Step) -> impl FnMut(Event) -> Result<(), MoveError> {
+pub(super) fn stop_at(wanted: Step) -> impl FnMut(Event) -> Result<(), MoveError> {
     move |event| {
         if event == Event::Reached(wanted) {
             Err(MoveError::Io("stopped".into()))
@@ -69,7 +69,7 @@ fn stop_at(wanted: Step) -> impl FnMut(Event) -> Result<(), MoveError> {
     }
 }
 
-fn make_database(path: &Path, tasks: usize) {
+pub(super) fn make_database(path: &Path, tasks: usize) {
     fs::create_dir_all(path.parent().unwrap()).unwrap();
     let connection = Connection::open(path).unwrap();
     connection
@@ -78,14 +78,18 @@ fn make_database(path: &Path, tasks: usize) {
     connection
         .execute_batch(
             "PRAGMA journal_mode = WAL;
-             CREATE TABLE tasks(id TEXT PRIMARY KEY, title TEXT, amount REAL, picture BLOB, note TEXT);
+             CREATE TABLE tasks(
+                 id TEXT PRIMARY KEY, title TEXT, amount REAL, picture BLOB, note TEXT,
+                 updatedAt TEXT, deletedAt TEXT, purgedAt TEXT
+             );
+             CREATE TABLE projects(id TEXT PRIMARY KEY, updatedAt TEXT, deletedAt TEXT, purgedAt TEXT);
              CREATE VIRTUAL TABLE tasks_fts USING fts5(id, title);",
         )
         .unwrap();
     for number in 0..tasks {
         connection
             .execute(
-                "INSERT INTO tasks VALUES (?1, ?2, ?3, ?4, NULL)",
+                "INSERT INTO tasks(id, title, amount, picture, updatedAt) VALUES (?1, ?2, ?3, ?4, '2026-12-01T08:00:00.000Z')",
                 rusqlite::params![
                     format!("task-{number}"),
                     format!("Title {number} \u{4efb}\u{52a1}"),
@@ -100,7 +104,7 @@ fn make_database(path: &Path, tasks: usize) {
         .unwrap();
 }
 
-fn write(path: &Path, content: &[u8]) {
+pub(super) fn write(path: &Path, content: &[u8]) {
     fs::create_dir_all(path.parent().unwrap()).unwrap();
     fs::write(path, content).unwrap();
 }
@@ -155,7 +159,7 @@ impl Lab {
         }
     }
 
-    fn new() -> Self {
+    pub(super) fn new() -> Self {
         let temp = tempfile::tempdir().unwrap();
         let root = dunce::canonicalize(temp.path()).unwrap();
         let mut lab = Self::at(&root);
@@ -169,26 +173,26 @@ impl Lab {
         lab
     }
 
-    fn drive(&self, name: &str) -> PathBuf {
+    pub(super) fn drive(&self, name: &str) -> PathBuf {
         self.root.join("drives").join(name)
     }
 
-    fn rules(&self) -> TargetRules {
+    pub(super) fn rules(&self) -> TargetRules {
         TargetRules {
             own_folders: vec![self.places.standard.clone(), self.places.config_dir.clone()],
             ..TargetRules::default()
         }
     }
 
-    fn request(&self, chosen: Option<&Path>) -> PathBuf {
+    pub(super) fn request(&self, chosen: Option<&Path>) -> PathBuf {
         self.places.request_move(chosen, &self.rules()).unwrap()
     }
 
-    fn run(&self) -> Result<(), MoveError> {
+    pub(super) fn run(&self) -> Result<(), MoveError> {
         self.places.run_move(&self.rules(), &mut ignore_events)
     }
 
-    fn prepare(&self, journey: Journey) {
+    pub(super) fn prepare(&self, journey: Journey) {
         if journey != Journey::ToFolder {
             self.request(Some(&self.drive("one")));
             self.run().unwrap();
@@ -200,15 +204,15 @@ impl Lab {
         };
     }
 
-    fn state(&self) -> DataFolderState {
+    pub(super) fn state(&self) -> DataFolderState {
         self.places.read_state().unwrap()
     }
 
-    fn library(&self) -> PathBuf {
+    pub(super) fn library(&self) -> PathBuf {
         self.places.library_folder(&self.state())
     }
 
-    fn leftovers(&self) -> Vec<PathBuf> {
+    pub(super) fn leftovers(&self) -> Vec<PathBuf> {
         let mut found = Vec::new();
         for folder in [
             self.root.join("profile"),
@@ -279,7 +283,7 @@ fn exact_contents(folder: &Path) -> Contents {
     found
 }
 
-fn library_contents(folder: &Path) -> Contents {
+pub(super) fn library_contents(folder: &Path) -> Contents {
     let mut found: Contents = exact_contents(folder)
         .into_iter()
         .filter(|(name, _)| !is_database_file(name) && name != Path::new(MARKER_FILE_NAME))
@@ -396,12 +400,13 @@ fn crash_child() {
 fn event_name(event: Event) -> String {
     match event {
         Event::Reached(step) => format!("{step:?}"),
+        Event::Checking => "Checking".into(),
         Event::Bytes { done, total } if done * 2 > total => "HalfCopied".into(),
         Event::Bytes { .. } => "Copying".into(),
     }
 }
 
-fn crash_at(lab: &Lab, step: &str, unlock: bool) {
+pub(super) fn crash_at(lab: &Lab, step: &str, unlock: bool) {
     let output = Command::new(std::env::current_exe().unwrap())
         .args([
             &format!(
@@ -439,7 +444,8 @@ fn complete_libraries(lab: &Lab, before: &Contents) -> usize {
 }
 
 fn crash_points(journey: Journey) -> Vec<String> {
-    ["Copying".to_string(), "HalfCopied".to_string()]
+    ["Copying", "HalfCopied", "Checking"]
+        .map(String::from)
         .into_iter()
         .chain(journey.steps().map(|step| format!("{step:?}")))
         .collect()
@@ -589,7 +595,7 @@ const STEPS_AFTER_THE_OLD_FOLDER_MOVED: [Step; 4] = [
 ];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Meddling {
+pub(super) enum Meddling {
     Deleted,
     RenamedBack,
     ReplacedByEmptyFolder,
@@ -612,7 +618,7 @@ fn meddle(lab: &Lab, meddling: Meddling) {
     }
 }
 
-fn count_tasks(folder: &Path, filter: &str) -> i64 {
+pub(super) fn count_tasks(folder: &Path, filter: &str) -> i64 {
     Connection::open_with_flags(folder.join(DB_FILE_NAME), OpenFlags::SQLITE_OPEN_READ_WRITE)
         .and_then(|connection| {
             connection.query_row(
@@ -624,7 +630,7 @@ fn count_tasks(folder: &Path, filter: &str) -> i64 {
         .unwrap_or(0)
 }
 
-fn real_folders(lab: &Lab) -> Vec<PathBuf> {
+pub(super) fn real_folders(lab: &Lab) -> Vec<PathBuf> {
     [
         lab.root.join("profile"),
         lab.drive("one"),
@@ -1413,4 +1419,184 @@ fn only_the_owner_can_read_the_new_folder() {
     lab.run().unwrap();
     let mode = fs::metadata(lab.library()).unwrap().permissions().mode();
     assert_eq!(mode & 0o777, 0o700);
+}
+
+pub(super) fn moved_lab() -> (Lab, PathBuf) {
+    let lab = Lab::new();
+    lab.prepare(Journey::ToFolder);
+    lab.run().unwrap();
+    let folder = lab.library();
+    (lab, folder)
+}
+
+#[test]
+fn a_library_is_described_by_its_live_tasks_and_newest_change() {
+    let lab = Lab::new();
+    let connection = Connection::open(lab.places.standard.join(DB_FILE_NAME)).unwrap();
+    connection
+        .execute_batch(
+            "INSERT INTO projects(id, updatedAt) VALUES ('p1', '2026-12-20T08:00:00.000Z');
+             UPDATE tasks SET deletedAt = '2026-12-05T08:00:00.000Z' WHERE id = 'task-1';
+             UPDATE tasks SET purgedAt = '2026-12-05T08:00:00.000Z' WHERE id = 'task-2';",
+        )
+        .unwrap();
+    drop(connection);
+    let summary = describe_library(&lab.places.standard).unwrap();
+    assert_eq!((summary.tasks, summary.projects), (45, 1));
+    assert_eq!(
+        summary.last_change.as_deref(),
+        Some("2026-12-20T08:00:00.000Z")
+    );
+    assert!(!summary.is_empty);
+}
+
+#[test]
+fn a_library_with_only_deleted_tasks_is_not_called_empty() {
+    let lab = Lab::new();
+    let folder = lab.drive("two").join("other");
+    make_database(&folder.join(DB_FILE_NAME), 0);
+    assert!(describe_library(&folder).unwrap().is_empty);
+    Connection::open(folder.join(DB_FILE_NAME))
+        .unwrap()
+        .execute("INSERT INTO tasks(id, purgedAt) VALUES ('gone', 'x')", [])
+        .unwrap();
+    let summary = describe_library(&folder).unwrap();
+    assert_eq!(summary.tasks, 0);
+    assert!(!summary.is_empty);
+}
+
+#[test]
+fn the_choice_after_a_crash_offers_only_what_can_work() {
+    for step in [
+        "Copying",
+        "SwitchRecorded",
+        "SourceSetAside",
+        "LibraryPlaced",
+    ] {
+        let lab = Lab::new();
+        lab.prepare(Journey::ToFolder);
+        crash_at(&lab, step, cfg!(windows));
+        assert_eq!(
+            lab.places.choice_after_crash().unwrap(),
+            ChoiceAfterCrash::FinishOrGoBack,
+            "{step}"
+        );
+    }
+    for step in ["SourceSetAside", "LibraryPlaced"] {
+        let lab = Lab::new();
+        lab.prepare(Journey::ToFolder);
+        crash_at(&lab, step, cfg!(windows));
+        meddle(&lab, Meddling::Deleted);
+        assert_eq!(
+            lab.places.choice_after_crash().unwrap(),
+            ChoiceAfterCrash::FinishOnly,
+            "{step}"
+        );
+        fs::rename(lab.drive("one"), lab.root.join("unplugged")).unwrap();
+        assert_eq!(
+            lab.places.choice_after_crash().unwrap(),
+            ChoiceAfterCrash::ConnectDrive,
+            "{step}"
+        );
+    }
+}
+
+#[test]
+fn a_busy_old_copy_after_a_crash_asks_to_close_the_other_program() {
+    let lab = Lab::new();
+    lab.prepare(Journey::ToFolder);
+    crash_at(&lab, "SourceSetAside", cfg!(windows));
+    let (plan, _) = lab.places.plan(&lab.state()).unwrap();
+    let writer = Connection::open(plan.aside().join(DB_FILE_NAME)).unwrap();
+    writer
+        .execute_batch("PRAGMA locking_mode = EXCLUSIVE; BEGIN EXCLUSIVE;")
+        .unwrap();
+    assert_eq!(
+        lab.places.choice_after_crash().unwrap(),
+        ChoiceAfterCrash::CloseOtherProgram
+    );
+}
+
+#[test]
+fn a_folder_with_the_same_id_is_found_again_under_a_new_path() {
+    for choose_parent in [false, true] {
+        let (lab, folder) = moved_lab();
+        let before = library_contents(&folder);
+        fs::rename(lab.drive("one"), lab.root.join("drives").join("new-letter")).unwrap();
+        let found = lab.drive("new-letter").join("Mindwtr");
+        let chosen = if choose_parent {
+            lab.drive("new-letter")
+        } else {
+            found.clone()
+        };
+        lab.places.use_found_folder(&chosen).unwrap();
+        assert_eq!(lab.places.check_at_startup(), StartupCheck::Ready);
+        assert_eq!(lab.library(), found);
+        assert_eq!(library_contents(&lab.places.standard), before);
+        assert_eq!(lab.leftovers(), Vec::<PathBuf>::new());
+    }
+}
+
+#[test]
+fn a_folder_with_another_id_or_a_damaged_library_is_not_accepted() {
+    let (lab, folder) = moved_lab();
+    let state = lab.state();
+    let other = lab.drive("two").join("Mindwtr");
+    make_library(&other);
+    let refused = Err(MoveError::NotTheMissingFolder);
+    assert_eq!(lab.places.use_found_folder(&other), refused);
+    write_marker(&other, "fedcba9876543210", MarkerRole::Library).unwrap();
+    assert_eq!(lab.places.use_found_folder(&other), refused);
+    write_marker(
+        &other,
+        &state.current.as_ref().unwrap().id,
+        MarkerRole::OldCopy,
+    )
+    .unwrap();
+    assert_eq!(lab.places.use_found_folder(&other), refused);
+    write_marker(
+        &other,
+        &state.current.as_ref().unwrap().id,
+        MarkerRole::Library,
+    )
+    .unwrap();
+    for suffix in DATABASE_COMPANION_SUFFIXES {
+        let _ = fs::remove_file(other.join(format!("{DB_FILE_NAME}{suffix}")));
+    }
+    fs::write(other.join(DB_FILE_NAME), b"broken").unwrap();
+    assert_eq!(
+        lab.places.use_found_folder(&other),
+        Err(MoveError::SourceDamaged)
+    );
+    assert_eq!(lab.state(), state);
+    assert_eq!(lab.places.check_at_startup(), StartupCheck::Ready);
+    assert_eq!(lab.library(), folder);
+}
+
+#[test]
+fn a_real_library_at_the_standard_path_is_never_replaced_by_a_found_folder() {
+    let (lab, folder) = moved_lab();
+    remove_folder_link(&lab.places.standard).unwrap();
+    make_library(&lab.places.standard);
+    let before = exact_contents(&lab.places.standard);
+    assert_eq!(
+        lab.places.use_found_folder(&folder),
+        Err(MoveError::AnotherLibraryInPlace)
+    );
+    assert_eq!(exact_contents(&lab.places.standard), before);
+}
+
+#[test]
+fn cancel_works_while_the_copy_is_checked() {
+    let lab = Lab::new();
+    lab.prepare(Journey::ToFolder);
+    let before = exact_contents(&lab.places.standard);
+    let result = lab.places.run_move(&lab.rules(), &mut |event| match event {
+        Event::Checking => Err(MoveError::Cancelled),
+        _ => Ok(()),
+    });
+    assert_eq!(result, Err(MoveError::Cancelled));
+    assert_eq!(exact_contents(&lab.places.standard), before);
+    assert_eq!(lab.places.check_at_startup(), StartupCheck::Ready);
+    assert_eq!(lab.leftovers(), Vec::<PathBuf>::new());
 }

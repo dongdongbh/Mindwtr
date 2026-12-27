@@ -114,6 +114,7 @@ const RECORD_TYPES = {
 const CLOUDKIT_CHANGE_TOKEN_KEY = '@mindwtr_cloudkit_change_token';
 const CLOUDKIT_SEEDED_KEY = '@mindwtr_cloudkit_seeded';
 const CLOUDKIT_ZONE_CREATED_KEY = '@mindwtr_cloudkit_zone_created';
+const HANDLED_LIBRARY_CHANGE_KEY = '@mindwtr_cloudkit_handled_library_change';
 const CLOUDKIT_TOKEN_RESET_KEY = '@mindwtr_cloudkit_token_reset_v1';
 
 
@@ -155,10 +156,24 @@ const recreateDeletedZone = async (): Promise<void> => {
     await createZone();
 };
 
+const forgetReadPositionAfterLibraryChange = async (): Promise<void> => {
+    const change = await invokeNative<string | null>('data_folder_library_change');
+    if (!change || change === localStorage.getItem(HANDLED_LIBRARY_CHANGE_KEY)) return;
+    await cloudKitLibrarySizeStore.forgetReadPosition();
+    localStorage.setItem(HANDLED_LIBRARY_CHANGE_KEY, change);
+    void logInfo('CloudKit reads every record because another library was opened', {
+        scope: 'cloudkit',
+        force: true,
+        extra: { releaseCheck: 'v1.4.3/cloudkit-library-change-reads-all', outcome: 'position-forgotten' },
+    });
+};
+
 export const ensureCloudKitReady = async (): Promise<void> => {
     if (!isCloudKitAvailable()) {
         throw new Error('CloudKit is not available on this platform');
     }
+
+    await forgetReadPositionAfterLibraryChange();
 
     if (!localStorage.getItem(CLOUDKIT_ZONE_CREATED_KEY)) {
         await createZone();

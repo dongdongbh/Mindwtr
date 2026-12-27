@@ -48,6 +48,18 @@ pub(crate) fn workspace_dir(device_dir: &Path, workspace: Option<&str>) -> PathB
     }
 }
 
+pub(crate) fn all_config_dirs(device_config_dir: &Path) -> Vec<PathBuf> {
+    let custom = read_registry(device_config_dir)
+        .unwrap_or_default()
+        .workspaces
+        .into_iter()
+        .filter(|entry| is_workspace_id(&entry.id))
+        .map(|entry| workspace_dir(device_config_dir, Some(&entry.id)));
+    std::iter::once(device_config_dir.to_path_buf())
+        .chain(custom)
+        .collect()
+}
+
 pub(crate) fn device_dir_of_workspace_dir(config_dir: &Path) -> Option<PathBuf> {
     let id = config_dir.file_name()?.to_str()?;
     let parent = config_dir.parent()?;
@@ -479,6 +491,12 @@ pub(crate) fn switch_workspace(app: tauri::AppHandle, id: String) -> Result<(), 
 }
 
 static RELAUNCH: AtomicBool = AtomicBool::new(false);
+static KEEP_ARGUMENTS: AtomicBool = AtomicBool::new(false);
+
+pub(crate) fn relaunch_with_same_arguments() {
+    KEEP_ARGUMENTS.store(true, Ordering::SeqCst);
+    RELAUNCH.store(true, Ordering::SeqCst);
+}
 
 const RENDERER_ENV_NAMES: [&str; 3] = [
     "WEBKIT_DISABLE_DMABUF_RENDERER",
@@ -501,7 +519,9 @@ pub(crate) fn relaunch_if_switching(app: &tauri::AppHandle) {
         return;
     }
     let mut env = app.env();
-    env.args_os.truncate(1);
+    if !KEEP_ARGUMENTS.load(Ordering::SeqCst) {
+        env.args_os.truncate(1);
+    }
     for (name, value) in LAUNCH_ENV.get().into_iter().flatten() {
         match value {
             Some(value) => std::env::set_var(name, value),

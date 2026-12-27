@@ -47,6 +47,10 @@ export default defineConfig({
   build: {
     target: ['chrome107', 'safari15'],
     rollupOptions: {
+      input: {
+        main: path.resolve(__dirname, 'index.html'),
+        'data-folder': path.resolve(__dirname, 'data-folder.html'),
+      },
       output: {
         manualChunks(id) {
           if (id.includes('node_modules')) {

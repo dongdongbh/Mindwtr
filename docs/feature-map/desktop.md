@@ -14,6 +14,13 @@ Source: `apps/desktop/src` (Tauri + React). Labels come from `packages/core/src/
 - **Stable attributes:** desktop has few `data-testid` values. Specs also use `[data-sidebar-item][data-view="<id>"]`, `[data-task-id="<id>"]`, `[data-project-navigation-item][data-project-id="<id>"]`, `[data-settings-key="<key>"]`, `[data-main-content]`, and `[data-sandbox-banner]`.
 - **Keybinding style:** the default style is Vim. Settings › Advanced › Keyboard and window switches it to Standard or Emacs.
 
+## Data folder start window
+
+- Reach: Opens by itself instead of the app, before anything reads the database, when a move of the data folder is requested or was interrupted, when the chosen data folder, its database or its drive is missing, when another library stands in its place, or when a folder comes back after a start without it. A normal start never shows it. After the answer the app starts again with the same arguments.
+- Code: `apps/desktop/src-tauri/src/data_folder.rs` (move and record), `apps/desktop/src-tauri/src/data_folder_start.rs` (start without the folder, repairs), `apps/desktop/src-tauri/src/data_folder_session.rs` (which question to show), `apps/desktop/src-tauri/src/data_folder_window.rs` (window and commands), `apps/desktop/src-tauri/src/data_folder_target.rs` (allowed places), `apps/desktop/data-folder.html`, `apps/desktop/src/data-folder/DataFolderWindow.tsx`, `apps/desktop/src/data-folder/StartWindow.tsx`
+- Checks: `apps/desktop/src/data-folder/DataFolderWindow.test.tsx`, `apps/desktop/src/data-folder/StartWindow.test.tsx`, `apps/desktop/src-tauri/src/data_folder_tests.rs`, `apps/desktop/src-tauri/src/data_folder_start_tests.rs`, `apps/desktop/src-tauri/src/data_folder_session_tests.rs`
+- Notes: The record is `data-folder.json` in the config folder; the folder in use holds `mindwtr-data-folder.json`. The standard data path becomes a folder link to the chosen folder (a junction on Windows). A window for a missing drive waits 60 seconds after a login start and looks for the folder every 2 seconds. With iCloud sync the window offers no other library. Every change of the library has an id (`data_folder_library_change`), and the next iCloud sync of each workspace then reads all records once (`ensureCloudKitReady` in `apps/desktop/src/lib/cloudkit-sync.ts`). Log: `Data folder start finished` (`v1.4.3/data-folder-move`). (#1617)
+
 ## Sidebar navigation
 
 - In the active desktop window, `Alt+Left` and `Alt+Right` revisit destinations, including the selected project. Mouse Back and Forward use the same history.

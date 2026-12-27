@@ -393,6 +393,31 @@ describe("desktop CloudKit transport", () => {
     expect(localStorage.getItem(CHANGE_TOKEN_KEY)).toBe("token-after-reread");
   });
 
+  it("reads every record again once after another library was opened", async () => {
+    const readTokens = async (change: string | null) => {
+      invoke.mockImplementation(async (command: string, args?: Record<string, unknown>) => {
+        if (command === "data_folder_library_change") return change;
+        if (command === "cloudkit_fetch_all_records") return fullFetchRecords[String(args?.recordType)] ?? [];
+        if (command === "cloudkit_fetch_changes") return emptyChanges("token-next");
+        return undefined;
+      });
+      invoke.mockClear();
+      await ensureCloudKitReady();
+      const remote = await readRemoteCloudKit();
+      commitCloudKitChangeToken();
+      return remote?.tasks.map((task) => task.id) ?? null;
+    };
+    await readTokens(null);
+
+    expect(await readTokens(null)).toBeNull();
+    expect(await readTokens("change-1")).toEqual(["task-1"]);
+    expect(await readTokens("change-1")).toBeNull();
+    expect(logInfo.mock.calls.filter(([, payload]) => (
+      payload?.extra?.releaseCheck === "v1.4.3/cloudkit-library-change-reads-all"
+    ))).toHaveLength(1);
+    expect(await readTokens("change-2")).toEqual(["task-1"]);
+  });
+
   it("reads every record once after the upgrade even when the saved token is already past them", async () => {
     localStorage.removeItem(TOKEN_RESET_KEY);
     localStorage.setItem(CHANGE_TOKEN_KEY, "token-past-missed-records");
@@ -557,6 +582,7 @@ describe("desktop CloudKit transport", () => {
           zoneGone = false;
           return null;
         }
+        if (command === "data_folder_library_change") return null;
         if (command === "cloudkit_ensure_subscription" || command === "cloudkit_register_for_notifications") return null;
         if (command === "cloudkit_fetch_all_records" && zoneGone) throw new Error("CloudKit error: Zone does not exist");
         if (command === "cloudkit_fetch_all_records") return remoteRows[String(args?.recordType)] ?? [];
@@ -597,7 +623,7 @@ describe("desktop CloudKit transport", () => {
       }));
     const writeCommands = () => invoke.mock.calls
       .map(([command]) => command as string)
-      .filter((command) => command !== "cloudkit_fetch_changes" && command !== "cloudkit_fetch_all_records");
+      .filter((command) => !["cloudkit_fetch_changes", "cloudkit_fetch_all_records", "data_folder_library_change"].includes(command));
     const changedRowsLines = () => logInfo.mock.calls
       .filter(([, payload]) => payload?.extra?.releaseCheck === "v1.4.0/cloudkit-changed-rows-write")
       .map(([, payload]) => payload.extra);

@@ -13,8 +13,17 @@ use rusqlite::{Connection, OpenFlags};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
-use crate::data_folder_target::{check_destination, check_placement, Refusal, TargetRules};
+use crate::data_folder_target::{
+    check_destination, check_placement, Refusal, TargetRules, LIBRARY_FOLDER_NAME,
+};
 use crate::DB_FILE_NAME;
+
+#[path = "data_folder_session.rs"]
+mod session;
+#[path = "data_folder_start.rs"]
+mod start;
+pub(crate) use session::{lock_session, Choice, Next, Problem, Screen, Session, SyncKind, View};
+pub(crate) use start::Look;
 
 pub(crate) const STATE_FILE_NAME: &str = "data-folder.json";
 pub(crate) const MARKER_FILE_NAME: &str = "mindwtr-data-folder.json";
@@ -63,6 +72,11 @@ pub(crate) struct DataFolderState {
     pending: Option<PendingMove>,
     old_copies: Vec<OldCopy>,
     kept_copies: Vec<PathBuf>,
+    left_folder: Option<FolderRecord>,
+    placement: Option<start::Placement>,
+    library_change: Option<String>,
+    look: Option<Look>,
+    report: Option<String>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -93,6 +107,8 @@ pub(crate) enum MoveError {
     NoCompleteLibrary,
     NewFolderInUse,
     OldCopyNotConnected,
+    NotTheMissingFolder,
+    AnotherLibraryInPlace,
     Refused(Refusal),
     Io(String),
 }
@@ -133,11 +149,20 @@ pub(crate) enum Step {
     StandardPathCleared,
     LibraryPlaced,
     OldCopyMarked,
+    PlacementRecorded,
+    StandardSetAside,
+}
+
+impl Step {
+    fn is_after_check(self) -> bool {
+        !matches!(self, Self::Locked | Self::CopyStarted | Self::FilesCopied)
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Event {
     Reached(Step),
+    Checking,
     Bytes { done: u64, total: u64 },
 }
 
@@ -148,11 +173,31 @@ pub(crate) enum StartupCheck {
     Ready,
     MoveRequested,
     MoveInterrupted,
+    PlacementInterrupted,
     FolderMissing(PathBuf),
     WrongFolder(PathBuf),
     LibraryMissing(PathBuf),
     LinkReplaced(PathBuf),
+    LeftFolderBack(FolderRecord),
     StateUnreadable,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum ChoiceAfterCrash {
+    FinishOrGoBack,
+    FinishOnly,
+    CloseOtherProgram,
+    ConnectDrive,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct LibrarySummary {
+    pub(crate) folder: PathBuf,
+    pub(crate) tasks: i64,
+    pub(crate) projects: i64,
+    pub(crate) last_change: Option<String>,
+    pub(crate) is_empty: bool,
 }
 
 #[derive(Clone, Debug)]
@@ -356,6 +401,22 @@ impl Places {
         let Ok(state) = self.read_state() else {
             return StartupCheck::StateUnreadable;
         };
+        match self.check_folder_in_use(&state) {
+            StartupCheck::Ready => state
+                .left_folder
+                .filter(|left| {
+                    has_marker(&left.folder, &left.id, MarkerRole::Library)
+                        && has_library(&left.folder)
+                })
+                .map_or(StartupCheck::Ready, StartupCheck::LeftFolderBack),
+            other => other,
+        }
+    }
+
+    fn check_folder_in_use(&self, state: &DataFolderState) -> StartupCheck {
+        if state.placement.is_some() {
+            return StartupCheck::PlacementInterrupted;
+        }
         if let Some(pending) = &state.pending {
             return match pending.phase {
                 Phase::Requested => StartupCheck::MoveRequested,
@@ -390,7 +451,7 @@ impl Places {
         rules: &TargetRules,
     ) -> Result<PathBuf, MoveError> {
         let mut state = self.read_state()?;
-        if state.pending.is_some() {
+        if state.pending.is_some() || state.placement.is_some() {
             return Err(MoveError::AlreadyPending);
         }
         self.check_source(&state)?;
@@ -503,6 +564,15 @@ impl Places {
         }
     }
 
+    pub(crate) fn request_again(&self, before: &DataFolderState) -> Result<(), MoveError> {
+        let mut state = self.read_state()?;
+        if state.pending.is_none() {
+            state.pending = before.pending.clone();
+            self.write_state(&state)?;
+        }
+        Ok(())
+    }
+
     pub(crate) fn cancel_move(&self) -> Result<(), MoveError> {
         let mut state = self.read_state()?;
         let (plan, phase) = self.plan(&state)?;
@@ -511,6 +581,92 @@ impl Places {
         } else {
             self.forget_copy(&mut state, &plan)
         }
+    }
+
+    pub(crate) fn choice_after_crash(&self) -> Result<ChoiceAfterCrash, MoveError> {
+        let (plan, phase) = self.plan(&self.read_state()?)?;
+        match self.original(&plan) {
+            Ok(Some(_)) => return Ok(ChoiceAfterCrash::FinishOrGoBack),
+            Err(MoveError::InUse) => return Ok(ChoiceAfterCrash::CloseOtherProgram),
+            Ok(None) => {}
+            Err(error) => return Err(error),
+        }
+        let copy = if self.is_placed(&plan) {
+            self.standard.clone()
+        } else {
+            plan.staged()
+        };
+        if phase != Phase::Switching || !has_marker(&copy, &plan.id, MarkerRole::Library) {
+            return Ok(ChoiceAfterCrash::ConnectDrive);
+        }
+        match check_library(&copy) {
+            Ok(()) => Ok(ChoiceAfterCrash::FinishOnly),
+            Err(MoveError::InUse) => Ok(ChoiceAfterCrash::CloseOtherProgram),
+            Err(error) => Err(error),
+        }
+    }
+
+    pub(crate) fn use_found_folder(&self, chosen: &Path) -> Result<PathBuf, MoveError> {
+        let record = self.read_state();
+        let is_readable = record.is_ok();
+        let mut state = record.unwrap_or_default();
+        if state.placement.is_some() {
+            return Err(MoveError::AlreadyPending);
+        }
+        let mut wanted: Vec<String> = state.current.iter().map(|now| now.id.clone()).collect();
+        let mut left: Vec<PathBuf> = Vec::new();
+        if state.pending.is_some() {
+            let (plan, _) = self.plan(&state)?;
+            if self.original(&plan)?.is_some() {
+                return Err(MoveError::AlreadyPending);
+            }
+            wanted.push(plan.id.clone());
+            left.extend([plan.aside(), plan.partial(), plan.source, plan.destination]);
+        }
+        let (id, found) = [chosen.to_path_buf(), chosen.join(LIBRARY_FOLDER_NAME)]
+            .into_iter()
+            .find_map(|folder| {
+                let marker = read_marker(&folder)?;
+                let is_wanted = !is_readable || wanted.contains(&marker.id);
+                (marker.role == MarkerRole::Library && is_id(&marker.id) && is_wanted)
+                    .then_some((marker.id, folder))
+            })
+            .ok_or(MoveError::NotTheMissingFolder)?;
+        let found = dunce::canonicalize(found)?;
+        check_library(&found)?;
+        if is_real_dir(&self.standard) && has_library(&self.standard) {
+            return Err(MoveError::AnotherLibraryInPlace);
+        }
+        if !is_readable {
+            self.keep_unreadable_state()?;
+        }
+        for folder in left {
+            if folder != self.standard && folder != found && !state.kept_copies.contains(&folder) {
+                state.kept_copies.push(folder);
+            }
+        }
+        state.pending = None;
+        state.current = Some(FolderRecord {
+            id: id.clone(),
+            folder: found.clone(),
+        });
+        self.write_state(&state)?;
+        self.link_standard_to(&found, &id)?;
+        Ok(found)
+    }
+
+    fn link_standard_to(&self, folder: &Path, id: &str) -> Result<(), MoveError> {
+        if is_link(&self.standard) && same_folder(&self.standard, folder) {
+            return Ok(());
+        }
+        let staging = self.link_staging(id);
+        if is_link(&staging) {
+            remove_folder_link(&staging)?;
+        }
+        create_folder_link(folder, &staging)?;
+        self.clear_standard_path(id)?;
+        rename_folder(&staging, &self.standard)?;
+        Ok(())
     }
 
     fn record_phase(&self, state: &mut DataFolderState, phase: Phase) -> Result<(), MoveError> {
@@ -620,7 +776,9 @@ impl Places {
         }
         observe(Event::Reached(Step::FilesCopied))?;
 
-        check_copy(&plan.source, &partial, &entries, &locks)?;
+        check_copy_with(&plan.source, &partial, &entries, &locks, &mut || {
+            observe(Event::Checking)
+        })?;
         write_marker(&partial, &plan.id, MarkerRole::Library)?;
         sync_tree_dirs(&partial, &entries);
         observe(Event::Reached(Step::CopyChecked))?;
@@ -1035,6 +1193,39 @@ fn check_library(folder: &Path) -> Result<(), MoveError> {
     Ok(())
 }
 
+pub(crate) fn describe_library(folder: &Path) -> Result<LibrarySummary, MoveError> {
+    check_library(folder)?;
+    let mut summary = LibrarySummary {
+        folder: folder.to_path_buf(),
+        tasks: 0,
+        projects: 0,
+        last_change: None,
+        is_empty: true,
+    };
+    for relative in database_paths(folder)? {
+        let connection = open_database(&folder.join(relative))?;
+        for (table, live) in [
+            ("tasks", &mut summary.tasks),
+            ("projects", &mut summary.projects),
+        ] {
+            let (rows, live_rows, last_change): (i64, i64, Option<String>) = connection.query_row(
+                &format!(
+                    "SELECT count(*),
+                            count(CASE WHEN deletedAt IS NULL AND purgedAt IS NULL THEN 1 END),
+                            max(updatedAt)
+                     FROM {table}"
+                ),
+                [],
+                |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+            )?;
+            *live += live_rows;
+            summary.is_empty &= rows == 0;
+            summary.last_change = summary.last_change.max(last_change);
+        }
+    }
+    Ok(summary)
+}
+
 fn lock_databases(root: &Path) -> Result<Vec<LockedDatabase>, MoveError> {
     database_paths(root)?
         .into_iter()
@@ -1262,6 +1453,16 @@ fn check_copy(
     entries: &[TreeEntry],
     databases: &[LockedDatabase],
 ) -> Result<(), MoveError> {
+    check_copy_with(source, copy, entries, databases, &mut || Ok(()))
+}
+
+fn check_copy_with(
+    source: &Path,
+    copy: &Path,
+    entries: &[TreeEntry],
+    databases: &[LockedDatabase],
+    before_each: &mut dyn FnMut() -> Result<(), MoveError>,
+) -> Result<(), MoveError> {
     let described = |list: &[TreeEntry]| -> BTreeSet<(PathBuf, bool, u64)> {
         list.iter()
             .map(|entry| (entry.relative.clone(), entry.is_dir, entry.length))
@@ -1277,11 +1478,13 @@ fn check_copy(
         return Err(MoveError::CopyDiffers);
     }
     for entry in entries.iter().filter(|entry| !entry.is_dir) {
+        before_each()?;
         if hash_file(&source.join(&entry.relative))? != hash_file(&copy.join(&entry.relative))? {
             return Err(MoveError::CopyDiffers);
         }
     }
     for database in databases {
+        before_each()?;
         check_database_copy(database, &copy.join(&database.relative))?;
     }
     if scan_tree(source)? != entries {

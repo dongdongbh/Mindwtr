@@ -175,6 +175,14 @@ fn classify(root: &Path) -> Classification {
     }
 }
 
+fn data_folder_was_moved(root: &Path) -> bool {
+    crate::data_folder::is_link(&root.join(DATA_DIR_NAME))
+        || root
+            .join(CONFIG_DIR_NAME)
+            .join(crate::data_folder::STATE_FILE_NAME)
+            .exists()
+}
+
 pub(crate) fn sync_dir(path: &Path) {
     #[cfg(unix)]
     if let Ok(handle) = File::open(path) {
@@ -296,7 +304,7 @@ pub(crate) fn migrate_standard_layout(root: &Path) -> LayoutMigration {
         return LayoutMigration::failed("root");
     }
 
-    if classify(root) == Classification::Settled {
+    if data_folder_was_moved(root) || classify(root) == Classification::Settled {
         return LayoutMigration::settled(LayoutOutcome::Already, 0, 0);
     }
 
@@ -1013,5 +1021,47 @@ mod tests {
         assert!(already.subfolders);
         assert!(root.join("notes-from-the-user.txt").is_file());
         assert!(!root.join(LOCK_FILE_NAME).exists(), "no lock was taken");
+    }
+
+    #[test]
+    fn a_moved_data_folder_never_falls_back_to_the_profile_root() {
+        for old_library_in_root in [false, true] {
+            for with_record in [false, true] {
+                let temp = tempfile::tempdir().expect("temp dir");
+                let root = temp.path().join("mindwtr");
+                fs::create_dir_all(root.join(CONFIG_DIR_NAME)).expect("config dir");
+                crate::data_folder::create_folder_link(
+                    &temp.path().join("missing-drive"),
+                    &root.join(DATA_DIR_NAME),
+                )
+                .expect("link");
+                if with_record {
+                    write(&root.join("config").join("data-folder.json"), "{}");
+                }
+                if old_library_in_root {
+                    write(&root.join(DB_FILE_NAME), "old");
+                }
+                let migration = migrate_standard_layout(&root);
+                assert!(
+                    migration.subfolders,
+                    "old library {old_library_in_root}, record {with_record}"
+                );
+                assert_eq!(migration.moved, 0);
+                assert_eq!(root.join(DB_FILE_NAME).exists(), old_library_in_root);
+                assert!(!root.join(JOURNAL_FILE_NAME).exists());
+            }
+        }
+    }
+
+    #[test]
+    fn a_record_of_a_moved_folder_keeps_the_layout_when_the_link_is_gone() {
+        let temp = tempfile::tempdir().expect("temp dir");
+        let root = temp.path().join("mindwtr");
+        write(&root.join("config").join("data-folder.json"), "{}");
+        write(&root.join(DB_FILE_NAME), "old");
+        let migration = migrate_standard_layout(&root);
+        assert!(migration.subfolders);
+        assert!(root.join(DB_FILE_NAME).exists());
+        assert!(!root.join(DATA_DIR_NAME).exists());
     }
 }

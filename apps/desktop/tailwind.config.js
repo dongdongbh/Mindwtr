@@ -3,6 +3,7 @@ export default {
     darkMode: 'class',
     content: [
         "./index.html",
+        "./data-folder.html",
         "./src/**/*.{js,ts,jsx,tsx}",
     ],
     theme: {
