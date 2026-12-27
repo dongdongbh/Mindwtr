@@ -1,0 +1,104 @@
+{
+  "cases": [
+    {
+      "name": "a repeated create returns the same task",
+      "steps": [
+        { "op": "create", "key": "request-1", "input": { "title": "Call the bank", "props": { "description": "About the card" } }, "as": "first", "answer": "saved", "tasks": 1 },
+        { "op": "create", "key": "request-1", "input": { "props": { "description": "About the card" }, "title": "Call the bank" }, "answer": "saved", "sameTaskAs": "first", "sameVersionAs": "first", "tasks": 1 },
+        { "op": "create", "key": "request-2", "input": { "title": "Call the bank", "props": { "description": "About the card" } }, "answer": "saved", "otherTaskThan": "first", "tasks": 2 }
+      ]
+    },
+    {
+      "name": "a key used with other input is refused",
+      "steps": [
+        { "op": "create", "key": "request-1", "input": { "title": "First", "props": {} }, "as": "first", "answer": "saved", "tasks": 1 },
+        { "op": "create", "key": "request-1", "input": { "title": "Second", "props": {} }, "answer": "idempotency_conflict", "tasks": 1, "stored": { "task": "first", "fields": { "title": "First", "rev": 1 } } }
+      ]
+    },
+    {
+      "name": "a repeated create after a device edited the task makes no second task",
+      "steps": [
+        { "op": "create", "key": "request-1", "input": { "title": "Draft", "props": {} }, "as": "first", "answer": "saved", "tasks": 1 },
+        { "op": "deviceEdit", "on": "first", "patch": { "title": "Edited on the phone" } },
+        { "op": "create", "key": "request-1", "input": { "title": "Draft", "props": {} }, "answer": "saved", "sameTaskAs": "first", "tasks": 1, "stored": { "task": "first", "fields": { "title": "Edited on the phone", "rev": 2 } } }
+      ]
+    },
+    {
+      "name": "a repeated create after a device deleted the task does not bring it back",
+      "steps": [
+        { "op": "create", "key": "request-1", "input": { "title": "Draft", "props": {} }, "as": "first", "answer": "saved", "tasks": 1 },
+        { "op": "deviceDelete", "on": "first" },
+        { "op": "create", "key": "request-1", "input": { "title": "Draft", "props": {} }, "answer": "saved", "sameTaskAs": "first", "tasks": 1, "stored": { "task": "first", "deleted": true, "fields": { "rev": 2 } } }
+      ]
+    },
+    {
+      "name": "an edit is saved for the version that was read, and only once",
+      "steps": [
+        { "op": "create", "key": "request-1", "input": { "title": "Draft", "props": {} }, "as": "first", "answer": "saved" },
+        { "op": "edit", "on": "first", "patch": { "description": "From the agent" }, "as": "edited", "answer": "saved", "sameTaskAs": "first", "otherVersionThan": "first" },
+        { "op": "edit", "on": "first", "patch": { "description": "Sent again with the old version" }, "answer": "task_version_conflict", "stored": { "task": "first", "fields": { "description": "From the agent", "rev": 2 } } },
+        { "op": "edit", "on": "edited", "patch": { "description": "Second edit" }, "answer": "saved", "stored": { "task": "first", "fields": { "description": "Second edit", "rev": 3 } } }
+      ]
+    },
+    {
+      "name": "an edit that changes nothing keeps the version",
+      "steps": [
+        { "op": "create", "key": "request-1", "input": { "title": "Draft", "props": {} }, "as": "first", "answer": "saved" },
+        { "op": "edit", "on": "first", "patch": { "title": "Draft" }, "answer": "saved", "sameVersionAs": "first", "stored": { "task": "first", "fields": { "rev": 1 } } }
+      ]
+    },
+    {
+      "name": "a device edit after the read is kept",
+      "steps": [
+        { "op": "create", "key": "request-1", "input": { "title": "Draft", "props": {} }, "as": "first", "answer": "saved" },
+        { "op": "deviceEdit", "on": "first", "patch": { "title": "Edited on the phone" } },
+        { "op": "edit", "on": "first", "patch": { "title": "From the agent" }, "answer": "task_version_conflict", "stored": { "task": "first", "fields": { "title": "Edited on the phone", "rev": 2 } } },
+        { "op": "complete", "on": "first", "answer": "task_version_conflict", "stored": { "task": "first", "fields": { "status": "inbox", "rev": 2 } } }
+      ]
+    },
+    {
+      "name": "a device change in a field that the agent does not see is a conflict",
+      "steps": [
+        { "op": "create", "key": "request-1", "input": { "title": "Draft", "props": {} }, "as": "first", "answer": "saved" },
+        { "op": "deviceEdit", "on": "first", "patch": { "boardOrder": 4 } },
+        { "op": "edit", "on": "first", "patch": { "title": "From the agent" }, "answer": "task_version_conflict", "stored": { "task": "first", "fields": { "title": "Draft", "boardOrder": 4 } } }
+      ]
+    },
+    {
+      "name": "a value that a device changed and changed back is a conflict",
+      "steps": [
+        { "op": "create", "key": "request-1", "input": { "title": "Draft", "props": {} }, "as": "first", "answer": "saved" },
+        { "op": "deviceEdit", "on": "first", "patch": { "priority": "high" } },
+        { "op": "deviceEdit", "on": "first", "patch": { "priority": null } },
+        { "op": "edit", "on": "first", "patch": { "title": "From the agent" }, "answer": "task_version_conflict", "stored": { "task": "first", "fields": { "title": "Draft", "rev": 3 } } }
+      ]
+    },
+    {
+      "name": "a deleted task cannot be edited or completed",
+      "steps": [
+        { "op": "create", "key": "request-1", "input": { "title": "Draft", "props": {} }, "as": "first", "answer": "saved" },
+        { "op": "deviceDelete", "on": "first" },
+        { "op": "edit", "on": "first", "patch": { "title": "From the agent" }, "answer": "task_version_conflict", "stored": { "task": "first", "deleted": true, "fields": { "title": "Draft", "rev": 2 } } },
+        { "op": "complete", "on": "first", "answer": "task_version_conflict", "stored": { "task": "first", "deleted": true, "fields": { "status": "inbox", "rev": 2 } } }
+      ]
+    },
+    {
+      "name": "a refused completion of a repeating task makes no next task",
+      "steps": [
+        { "op": "create", "key": "request-1", "input": { "title": "Water the plants", "props": { "status": "next", "dueDate": "2027-01-05", "recurrence": { "rule": "daily", "strategy": "strict" } } }, "as": "first", "answer": "saved", "tasks": 1 },
+        { "op": "edit", "on": "first", "patch": { "description": "Also the balcony" }, "as": "edited", "answer": "saved" },
+        { "op": "complete", "on": "first", "answer": "task_version_conflict", "tasks": 1, "stored": { "task": "first", "fields": { "status": "next" } } },
+        { "op": "complete", "on": "edited", "answer": "saved", "sameTaskAs": "first", "tasks": 2, "stored": { "task": "first", "fields": { "status": "done" } } },
+        { "op": "complete", "on": "edited", "answer": "task_version_conflict", "tasks": 2 }
+      ]
+    },
+    {
+      "name": "a task that never existed answers like a changed task",
+      "steps": [
+        { "op": "create", "key": "request-1", "input": { "title": "Draft", "props": {} }, "as": "first", "answer": "saved" },
+        { "op": "edit", "on": "first", "id": "00000000-0000-4000-8000-000000000001", "patch": { "title": "From the agent" }, "answer": "task_version_conflict", "tasks": 1 },
+        { "op": "complete", "on": "first", "id": "00000000-0000-4000-8000-000000000001", "answer": "task_version_conflict", "tasks": 1 }
+      ]
+    }
+  ]
+}
