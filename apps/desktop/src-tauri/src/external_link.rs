@@ -451,6 +451,18 @@ fn no_app_opens(_link_type: &str) -> bool {
     false
 }
 
+#[cfg(target_os = "macos")]
+async fn hand_over(href: String) -> bool {
+    tauri::async_runtime::spawn_blocking(move || open::that(href).is_ok())
+        .await
+        .unwrap_or(false)
+}
+
+#[cfg(not(target_os = "macos"))]
+async fn hand_over(href: String) -> bool {
+    open::that_detached(href).is_ok()
+}
+
 #[tauri::command]
 pub(crate) async fn open_external_link_after_question(
     app: tauri::AppHandle,
@@ -480,7 +492,7 @@ pub(crate) async fn open_external_link_after_question(
         }
         outcome = "opened";
     }
-    if no_app_opens(&link_type) || open::that_detached(&href).is_err() {
+    if no_app_opens(&link_type) || !hand_over(href).await {
         return Err("failed".to_string());
     }
     Ok(outcome)
