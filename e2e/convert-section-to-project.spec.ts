@@ -40,11 +40,13 @@ test('converts a section into a project in the same area and supports Undo (#128
     await page.getByRole('button', { name: 'Undo', exact: true }).click();
     await expect(workspace.getByText('Kitchen', { exact: true })).toBeVisible();
     await expect(workspace.getByText('Measure walls', { exact: true })).toBeVisible();
+    await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('mindwtr-data')!).sections.find((section: { id: string }) => section.id === 's-conv').deletedAt)).toBeFalsy();
 
     await page.getByRole('button', { name: /More options: Kitchen/i }).click();
     await page.getByRole('menuitem', { name: /Convert to project/i }).click();
     await expect(workspace.getByText('Kitchen', { exact: true })).toBeHidden();
 
+    await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('mindwtr-data')!).sections.find((section: { id: string }) => section.id === 's-conv').deletedAt)).toBeTruthy();
     await page.reload();
     const persisted = await page.evaluate(() => JSON.parse(localStorage.getItem('mindwtr-data')!));
     const live = persisted.projects.filter((p: { title: string; deletedAt?: string }) => p.title === 'Kitchen' && !p.deletedAt);

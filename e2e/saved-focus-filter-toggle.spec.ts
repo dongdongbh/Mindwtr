@@ -92,6 +92,7 @@ test('saved Focus filters reorder left and right through the chip menu and persi
     await page.getByRole('menuitem', { name: 'Move left' }).click();
     await expect.poll(chipNames).toEqual(['All', 'Phone', 'Home', 'Desk']);
 
+    await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('mindwtr-data')!).settings.savedFilters.map((filter: { name: string }) => filter.name))).toEqual(['Phone', 'Home', 'Desk']);
     await page.reload();
     await expect.poll(chipNames).toEqual(['All', 'Phone', 'Home', 'Desk']);
 });

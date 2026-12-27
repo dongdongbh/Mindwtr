@@ -68,14 +68,12 @@ test('clarifies an inbox capture into a project next action', async ({ page }) =
     await expect(page.locator('[data-task-id]', { hasText: TASK_TITLE })).toHaveCount(0);
     await expect(page.getByRole('button', { name: /Process Inbox/ })).toHaveCount(0);
 
-    await page.goto('/?view=next');
-    await expect(page.locator('[data-task-id]', { hasText: TASK_TITLE })).toBeVisible();
-
-
-    const clarified = await page.evaluate((title: string) => {
+    await expect.poll(() => page.evaluate((title: string) => {
         const raw = window.localStorage.getItem('mindwtr-data');
         const tasks = raw ? (JSON.parse(raw).tasks as Array<Record<string, string>>) : [];
         return tasks.find((task) => task.title === title) ?? null;
-    }, TASK_TITLE);
-    expect(clarified).toMatchObject({ status: 'next', projectId: 'project-kitchen' });
+    }, TASK_TITLE)).toMatchObject({ status: 'next', projectId: 'project-kitchen' });
+
+    await page.goto('/?view=next');
+    await expect(page.locator('[data-task-id]', { hasText: TASK_TITLE })).toBeVisible();
 });

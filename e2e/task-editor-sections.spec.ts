@@ -157,6 +157,7 @@ for (const presentation of ['inline', 'modal']) {
         await prompt.getByRole('textbox').fill('mindwtr://open?task=target%20%2F%3F');
         await prompt.getByRole('button', { name: 'Save', exact: true }).click();
         await editor.getByRole('button', { name: 'Save', exact: true }).click();
+        await expect.poll(() => page.evaluate(() => localStorage.getItem('mindwtr-data'))).toContain('mindwtr://open?task=target%20%2F%3F');
         await page.reload();
         await source.dblclick();
         await editor.getByTitle('mindwtr://open?task=target%20%2F%3F', { exact: true }).click();

@@ -32,6 +32,7 @@ test('hides done checklist items on an expanded row and keeps the choice after a
     await expect(row.getByRole('button', { name: 'Show done (2)' })).toBeFocused();
     await expect(row.getByRole('button', { name: 'Charger', exact: true })).toHaveAttribute('aria-pressed', 'false');
 
+    await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('mindwtr-data')!).tasks[0].checklist.map((item: { isCompleted: boolean }) => item.isCompleted))).toEqual([true, false, true]);
     await page.reload();
     const reloadedRow = page.locator('[data-task-id="t-pack"]').first();
     const toggle = reloadedRow.getByRole('button', { name: /Toggle task details: Pack for the trip/ });

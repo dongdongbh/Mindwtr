@@ -54,6 +54,7 @@ test('moves an existing section with notes and tasks to another project and supp
     await undoBtn.click();
     await expect(workspace.getByText('Phase 2', { exact: true })).toBeVisible();
     await expect(workspace.getByText('First step', { exact: true })).toBeVisible();
+    await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('mindwtr-data')!).sections.find((section: { id: string }) => section.id === 's-move').projectId)).toBe('p-src');
 
     await page.getByRole('button', { name: /More options: Phase 2/i }).click();
     await page.getByRole('menuitem', { name: /Move to project/i }).click();
@@ -61,6 +62,7 @@ test('moves an existing section with notes and tasks to another project and supp
     await page.getByRole('dialog').getByRole('button', { name: /Move to project/i }).click();
     await expect(workspace.getByText('Phase 2', { exact: true })).toBeHidden();
 
+    await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('mindwtr-data')!).sections.find((section: { id: string }) => section.id === 's-move').projectId)).toBe('p-dst');
     await page.reload();
     await page.locator('[data-project-navigation-item][data-project-id="p-dst"]').click();
     await expect(page.getByText('Existing Section')).toBeVisible();
