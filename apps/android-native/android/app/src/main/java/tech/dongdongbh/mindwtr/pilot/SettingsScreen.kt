@@ -853,6 +853,11 @@ private fun ManagePeople(model: InboxViewModel, page: SettingsPage) = with(model
             Text(row.getString("countLabel"), style = rnText(13, 400), color = c.secondaryText, modifier = Modifier
                 .clearAndSetSemantics { contentDescription = count; role = Role.Button; onClick { model.openSearch(); model.editSearch(row.getString("searchQuery")); true } }
                 .clickable { model.openSearch(); model.editSearch(row.getString("searchQuery")) }.padding(8.dp))
+            row.optJSONObject("askReferenceLink")?.let { link ->
+                RowButton(SettingsIonicons.OpenOutline, text.getString("openReference"), c.secondaryText, true) {
+                    askExternalLink(context, link) { outcome -> model.anyTime({ it.logLinkQuestion(outcome, "person") }, {}) }
+                }
+            }
             row.menuText("referenceLink")?.let { link ->
                 RowButton(SettingsIonicons.OpenOutline, text.getString("openReference"), c.secondaryText, true) {
                     runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, link.toUri())) }

@@ -234,7 +234,16 @@ describe('actual native note app handoff diagnostics', () => {
             ? ['outcome', 'releaseCheck', 'scheme', 'surface'] : ['outcome', 'scheme', 'surface']);
         expect(f.requests).toEqual([]); expect(f.writes).toEqual([]);
     });
+    it.each([['opened', 'markdown'], ['opened-always', 'attachment'], ['cancelled', 'person'], ['failed', 'markdown']])('records the answer %s from %s without the link type', async (outcome, surface) => {
+        const f = fixture(); await f.boot();
+        expect(await f.poll(f.state.MindwtrHost.logLinkHandoff(outcome, surface, 'other'))).toEqual({ ok: true, value: {} });
+        const lines = f.text().trim().split('\n').filter(Boolean).map((line) => JSON.parse(line));
+        const answer = lines.find((line) => line.scope === 'links');
+        expect(answer).toMatchObject({ level: 'info', message: 'Link to another app answered' });
+        expect(answer.context).toEqual({ releaseCheck: 'v1.4.2/link-question', outcome, surface });
+    });
     it.each([
+        ['unknown', 'markdown', 'other'], ['opened', 'unknown', 'other'],
         ['opened', 'markdown', 'custom'], ['opened', 'markdown', 'constructor'], ['opened', 'markdown', 'obsidian://open?private=note'],
         ['opened', 'markdown', null], ['opened', 'unknown', 'obsidian'], ['unknown', 'markdown', 'obsidian'],
     ])('ignores invalid bounded handoff fields %#', async (...args) => {

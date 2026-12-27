@@ -2,6 +2,8 @@ import { classifyExternalLink, externalLinkTypeForLog, isSandboxMode, tFallback 
 import { open } from '@tauri-apps/plugin-shell';
 import { logInfo, logWarn } from './app-log';
 import { isTauriRuntime } from './runtime';
+import { invokeNative } from './tauri-invoke';
+import { getCurrentUiLanguage } from '../contexts/language-context';
 import { useUiStore } from '../store/ui-store';
 
 const canFallBackToBrowser = (href: string): boolean => /^(?:https?|mailto|tel|mid):/i.test(href);
@@ -18,9 +20,13 @@ export const getExternalLinkRefusedMessage = (t: (key: string) => string): strin
     tFallback(t, 'links.refused', 'Mindwtr did not open this link because it may not be safe.')
 );
 
-export function requireDirectExternalLink(raw: string, surface: LinkSurface): string {
+export const isExternalLinkOffered = (raw: string): boolean => (
+    ['open', 'ask'].includes(classifyExternalLink(raw, 'desktop').action)
+);
+
+export function requireAllowedExternalLink(raw: string, surface: LinkSurface): { href: string; asksFirst: boolean } {
     const link = classifyExternalLink(raw, 'desktop');
-    if (link.action === 'open') return link.href;
+    if (link.action === 'open' || link.action === 'ask') return { href: link.href, asksFirst: link.action === 'ask' };
     void logWarn('External link refused', {
         scope: 'links', force: true,
         extra: {
@@ -32,12 +38,29 @@ export function requireDirectExternalLink(raw: string, surface: LinkSurface): st
     throw new ExternalLinkRefusedError();
 }
 
+export async function openAskedLink(href: string, surface: LinkSurface): Promise<void> {
+    if (!isTauriRuntime()) {
+        window.open(href, '_blank', 'noopener,noreferrer');
+        return;
+    }
+    let outcome = 'failed';
+    try {
+        outcome = await invokeNative<string>('open_external_link_after_question', { link: href, language: getCurrentUiLanguage() });
+    } finally {
+        void logInfo('Link to another app answered', {
+            scope: 'links', force: true,
+            extra: { releaseCheck: 'v1.4.2/link-question', outcome, surface },
+        });
+    }
+}
+
 export const isUpNoteHref = (href: string): boolean => /^upnote:\/\//i.test(href);
 
 
 export async function openExternalLink(raw: string, surface: LinkSurface): Promise<void> {
     if (isSandboxMode()) throw new Error('Unavailable in sandbox.');
-    const href = requireDirectExternalLink(raw, surface);
+    const { href, asksFirst } = requireAllowedExternalLink(raw, surface);
+    if (asksFirst) return openAskedLink(href, surface);
     const upnote = isUpNoteHref(href);
     try {
         if (isTauriRuntime()) {

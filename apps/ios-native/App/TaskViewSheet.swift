@@ -2351,7 +2351,12 @@ enum NativeMarkdownLinkURL {
 private struct NativeExternalLinkDiagnostic: EnvironmentKey { static let defaultValue: ((String, String, String) async -> Void)? = nil }
 private struct NativeExternalLinkLabels: EnvironmentKey { static let defaultValue: CoreObject = [:] }
 private struct NativeExternalLinkAdmission: EnvironmentKey { static let defaultValue: () -> Bool = { true } }
+private struct NativeExternalLinkQuestion: EnvironmentKey { static let defaultValue: ((String, String) -> Void)? = nil }
 extension EnvironmentValues {
+    var nativeExternalLinkQuestion: ((String, String) -> Void)? {
+        get { self[NativeExternalLinkQuestion.self] }
+        set { self[NativeExternalLinkQuestion.self] = newValue }
+    }
     var nativeExternalLinkAdmission: () -> Bool {
         get { self[NativeExternalLinkAdmission.self] }
         set { self[NativeExternalLinkAdmission.self] = newValue }
@@ -2377,11 +2382,16 @@ enum NativeNoteAppLink {
               let scheme = url.scheme?.lowercased(), NativeMarkdownLinkURL.appSchemes.contains(scheme) else {
             await completion(false); return
         }
-        let opened = await withCheckedContinuation { continuation in
-            UIApplication.shared.open(url, options: [:]) { continuation.resume(returning: $0) }
-        }
+        let opened = await handOver(url)
         NSLog("Native iOS note app handoff scope=links outcome=%@ surface=%@ scheme=%@", opened ? "opened" : "failed", surface, scheme)
         await completion(opened)
+    }
+    static func handOver(_ url: URL) async -> Bool {
+        inFlight += 1
+        defer { inFlight -= 1 }
+        return await withCheckedContinuation { continuation in
+            UIApplication.shared.open(url, options: [:]) { continuation.resume(returning: $0) }
+        }
     }
     static func showFailure(_ original: String, labels: CoreObject, admission: () -> Bool) {
         guard admission() else { return }
@@ -2390,11 +2400,38 @@ enum NativeNoteAppLink {
             UIPasteboard.general.string = original
         })
         alert.addAction(UIAlertAction(title: labels.text("common.cancel"), style: .cancel))
+        present(alert)
+    }
+    static func present(_ alert: UIAlertController) {
         let window = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
             .filter { $0.activationState == .foregroundActive }.flatMap(\.windows).first { $0.isKeyWindow }
         var presenter = window?.rootViewController
         while let presented = presenter?.presentedViewController { presenter = presented }
         presenter?.present(alert, animated: true)
+    }
+}
+
+@MainActor
+enum NativeLinkQuestion {
+    enum Answer { case open, always, cancel }
+    private static weak var shown: UIAlertController?
+
+    static func ask(_ href: String, type: String, labels: CoreObject, answered: @escaping (Answer) -> Void) {
+        guard shown == nil else { return }
+        let alert = UIAlertController(title: labels.text("links.askTitle"), message: href, preferredStyle: .alert)
+        alert.addAction(UIAlertAction(title: labels.text("common.open"), style: .default) { _ in answered(.open) })
+        alert.addAction(UIAlertAction(title: labels.text("links.alwaysOpen").replacingOccurrences(of: "{{type}}", with: type),
+                                      style: .default) { _ in answered(.always) })
+        let cancel = UIAlertAction(title: labels.text("common.cancel"), style: .cancel) { _ in answered(.cancel) }
+        alert.addAction(cancel)
+        alert.preferredAction = cancel
+        shown = alert
+        NativeNoteAppLink.present(alert)
+    }
+
+    static func close() {
+        shown?.dismiss(animated: false)
+        shown = nil
     }
 }
 
@@ -2408,12 +2445,13 @@ struct NativeMarkdownInline: View {
     @Environment(\.nativeExternalLinkLabels) private var linkLabels
     @Environment(\.nativeExternalLinkDiagnostic) private var linkDiagnostic
     @Environment(\.nativeExternalLinkAdmission) private var linkAdmission
+    @Environment(\.nativeExternalLinkQuestion) private var linkQuestion
     @Environment(\.openURL) private var outerOpenURL
 
     private enum LinkRoute { case handled, discarded, system }
 
     var body: some View {
-        Text(Self.attributedText(runs, labels: labels, palette: palette, referenceLinks: onReference != nil)).rnFont(size, weight).textSelection(.enabled)
+        Text(Self.attributedText(runs, labels: labels, palette: palette, referenceLinks: onReference != nil, askLinks: linkQuestion != nil)).rnFont(size, weight).textSelection(.enabled)
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
             .environment(\.openURL, OpenURLAction { url in
@@ -2424,7 +2462,7 @@ struct NativeMarkdownInline: View {
                 }
             })
             .accessibilityActions {
-                ForEach(Self.linkIndices(runs, referenceLinks: onReference != nil), id: \.self) { index in
+                ForEach(Self.linkIndices(runs, referenceLinks: onReference != nil, askLinks: linkQuestion != nil), id: \.self) { index in
                     Button(runs[index].text("text")) { activateLink(index) }
                 }
             }
@@ -2432,12 +2470,16 @@ struct NativeMarkdownInline: View {
 
     private func activateLink(_ index: Int) {
         guard runs.indices.contains(index),
-              let url = Self.linkURL(runs[index], index: index, referenceLinks: onReference != nil) else { return }
+              let url = Self.linkURL(runs[index], index: index, referenceLinks: onReference != nil, askLinks: linkQuestion != nil) else { return }
         if route(url) == .system { outerOpenURL(url) }
     }
 
     private func route(_ url: URL) -> LinkRoute {
         guard linkAdmission() else { return .discarded }
+        if let asked = Self.askedTarget(url, runs: runs) {
+            linkQuestion?(asked.text("href"), asked.text("linkType"))
+            return .handled
+        }
         if let onReference, url.scheme == "mindwtr-native-row", url.host == "reference",
            let index = Int(url.lastPathComponent),
            url.absoluteString == "mindwtr-native-row://reference/\(index)",
@@ -2459,18 +2501,27 @@ struct NativeMarkdownInline: View {
         return NativeMarkdownLinkURL.systemSchemes.contains(url.scheme?.lowercased() ?? "") ? .system : .discarded
     }
 
-    static func linkURL(_ run: CoreObject, index: Int, referenceLinks: Bool) -> URL? {
+    static func askedTarget(_ url: URL, runs: [CoreObject]) -> CoreObject? {
+        guard url.scheme == "mindwtr-native-row", url.host == "ask", let index = Int(url.lastPathComponent),
+              url.absoluteString == "mindwtr-native-row://ask/\(index)", runs.indices.contains(index),
+              runs[index].text("type") == "link", runs[index].object("target").text("kind") == "askExternal" else { return nil }
+        return runs[index].object("target")
+    }
+
+    static func linkURL(_ run: CoreObject, index: Int, referenceLinks: Bool, askLinks: Bool) -> URL? {
         guard run.text("type") == "link" else { return nil }
         if let external = externalURL(run) { return external }
-        guard referenceLinks, ["task", "project"].contains(run.object("target").text("kind")) else { return nil }
+        let kind = run.object("target").text("kind")
+        if askLinks, kind == "askExternal" { return URL(string: "mindwtr-native-row://ask/\(index)") }
+        guard referenceLinks, ["task", "project"].contains(kind) else { return nil }
         return URL(string: "mindwtr-native-row://reference/\(index)")
     }
 
-    static func linkIndices(_ runs: [CoreObject], referenceLinks: Bool) -> [Int] {
-        runs.indices.filter { linkURL(runs[$0], index: $0, referenceLinks: referenceLinks) != nil }
+    static func linkIndices(_ runs: [CoreObject], referenceLinks: Bool, askLinks: Bool) -> [Int] {
+        runs.indices.filter { linkURL(runs[$0], index: $0, referenceLinks: referenceLinks, askLinks: askLinks) != nil }
     }
 
-    static func attributedText(_ runs: [CoreObject], labels: CoreObject, palette: AppPalette, referenceLinks: Bool = false) -> AttributedString {
+    static func attributedText(_ runs: [CoreObject], labels: CoreObject, palette: AppPalette, referenceLinks: Bool = false, askLinks: Bool = false) -> AttributedString {
         var result = AttributedString()
         for (index, run) in runs.enumerated() {
             var text = AttributedString(run.text("text"))
@@ -2480,9 +2531,7 @@ struct NativeMarkdownInline: View {
             case "strike": text.swiftUI.strikethroughStyle = Text.LineStyle(pattern: .solid)
             case "code": text.swiftUI.font = .system(.footnote, design: .monospaced)
             case "link":
-                let reference = referenceLinks && ["task", "project"].contains(run.object("target").text("kind"))
-                    ? URL(string: "mindwtr-native-row://reference/\(index)") : nil
-                if let url = externalURL(run) ?? reference {
+                if let url = linkURL(run, index: index, referenceLinks: referenceLinks, askLinks: askLinks) {
                     text.link = url
                     text.swiftUI.foregroundColor = palette.tint
                     text.swiftUI.underlineStyle = Text.LineStyle(pattern: .solid)

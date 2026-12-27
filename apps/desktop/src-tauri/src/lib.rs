@@ -44,6 +44,7 @@ mod attachment_installer;
 mod autostart;
 mod config;
 mod email_capture;
+mod external_link;
 mod gmail_capture;
 mod file_sync_attachment_publication;
 mod install;
@@ -2446,6 +2447,7 @@ pub fn run() {
         .manage(ObsidianWatcherState::default())
         .invoke_handler(tauri::generate_handler![
             notify_ui_ready,
+            crate::external_link::open_external_link_after_question,
             set_window_decorations,
             list_system_fonts,
             check_microsoft_store_update,

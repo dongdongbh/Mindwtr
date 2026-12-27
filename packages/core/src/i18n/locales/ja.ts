@@ -279,6 +279,8 @@ export const jaOverrides: Record<string, string> = {
         'markdown.openLinkFailed': "このリンクを開けませんでした。対応するアプリがインストールされているか確認してください。リンクをコピーして、そのアプリで開くこともできます。",
         'markdown.copyLinkFailed': "このリンクをコピーできませんでした。",
         'links.refused': "安全でない可能性があるため、Mindwtr はこのリンクを開きませんでした。",
+        'links.askTitle': "このリンクを別のアプリで開きますか？",
+        'links.alwaysOpen': "「{{type}}」のリンクを常に開く",
 
 
         'nav.main': 'メイン',

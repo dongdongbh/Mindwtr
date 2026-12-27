@@ -4393,6 +4393,12 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     private var devicePreferencePrefix = ""
     private var taskMoreFieldsPreference: String { devicePreferencePrefix + "mindwtr:view:taskMoreFields:v1" }
     private var checklistHideDonePreference: String { devicePreferencePrefix + NativeChecklistHideDone.preferenceKey }
+    private var trustedLinkTypesPreference: String { devicePreferencePrefix + "mindwtr:links:alwaysOpen:v1" }
+    private(set) var trustedLinkTypes: Set<String> = []
+    private func keepTrustedLinkTypes(_ types: Set<String>) {
+        trustedLinkTypes = types
+        preferenceDefaults.set(types.sorted(), forKey: trustedLinkTypesPreference)
+    }
     private(set) var checklistHideDone = false
     func toggleChecklistHideDone() {
         checklistHideDone.toggle()
@@ -5359,6 +5365,34 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     func recordNoteAppHandoff(_ outcome: String, surface: String, scheme: String = "upnote") async {
         guard workspaceAdmissionsOpen, NativeMarkdownLinkURL.appSchemes.contains(scheme) else { return }
         _ = await refusalLogged("logLinkHandoff", { try await query("logLinkHandoff", [outcome, surface, scheme]) })
+    }
+    func askExternalLink(_ href: String, type: String, surface: String) {
+        guard workspaceAdmissionsOpen else { return }
+        if trustedLinkTypes.contains(type) {
+            Task { await openAskedLink(href, type: type, surface: surface, success: "opened-always") }
+            return
+        }
+        NativeLinkQuestion.ask(href, type: type, labels: strings) { [weak self] answer in
+            guard let self, self.workspaceAdmissionsOpen else { return }
+            if answer == .always { self.keepTrustedLinkTypes(self.trustedLinkTypes.union([type])) }
+            Task {
+                if answer == .cancel { await self.recordLinkQuestion("cancelled", surface: surface) }
+                else { await self.openAskedLink(href, type: type, surface: surface, success: "opened") }
+            }
+        }
+    }
+
+    private func openAskedLink(_ href: String, type: String, surface: String, success: String) async {
+        guard workspaceAdmissionsOpen else { return }
+        var opened = false
+        if let url = URL(string: href), url.scheme?.lowercased() == type { opened = await NativeNoteAppLink.handOver(url) }
+        await recordLinkQuestion(opened ? success : "failed", surface: surface)
+        if !opened { NativeNoteAppLink.showFailure(href, labels: strings, admission: { self.workspaceAdmissionsOpen }) }
+    }
+
+    private func recordLinkQuestion(_ outcome: String, surface: String) async {
+        guard workspaceAdmissionsOpen else { return }
+        _ = await refusalLogged("logLinkHandoff", { try await query("logLinkHandoff", [outcome, surface, "other"]) })
     }
     private let taskRecoveryScheduleFields = ["startTime", "dueDate", "relativeStartOffset", "reviewAt"]
     private let taskRecoveryAssociationFields = ["projectId", "areaId", "sectionId"]
@@ -7066,6 +7100,11 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 taskAttachmentOpenError = message
                 return
             }
+            if plan.text("kind") == "askLink", let uri = plan["uri"] as? String, let linkType = plan["linkType"] as? String {
+                guard current() else { return }
+                askExternalLink(uri, type: linkType, surface: "attachment")
+                return
+            }
             guard plan.text("kind") == "link", let uri = plan["uri"] as? String,
                   let failedMessage = plan["failedMessage"] as? String else { throw CocoaError(.coderReadCorrupt) }
             if uri.lowercased().hasPrefix("upnote://") {
@@ -8625,6 +8664,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         }
         pomodoroCollapsed = (preferenceDefaults.object(forKey: pomodoroCollapsePreference) as? Bool) ?? initialPomodoroCollapsed
         checklistHideDone = preferenceDefaults.bool(forKey: checklistHideDonePreference)
+        trustedLinkTypes = Set(preferenceDefaults.stringArray(forKey: trustedLinkTypesPreference) ?? [])
         focusShowDetails = (preferenceDefaults.object(forKey: focusShowDetailsPreference) as? Bool)
             ?? initialFocusShowDetails
         var expanded = initialFocusExpandedSections
@@ -19649,8 +19689,13 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
 
     func openManagedPersonReference(index: Int) async {
-        guard manageInventoryActionsEnabled, let rows = managedInventoryRows["people"], rows.indices.contains(index),
-              let link = rows[index]["referenceLink"] as? String, !link.isEmpty else { return }
+        guard manageInventoryActionsEnabled, let rows = managedInventoryRows["people"], rows.indices.contains(index) else { return }
+        let asked = rows[index].object("askReferenceLink")
+        if !asked.isEmpty {
+            askExternalLink(asked.text("href"), type: asked.text("linkType"), surface: "person")
+            return
+        }
+        guard let link = rows[index]["referenceLink"] as? String, !link.isEmpty else { return }
         let failure = manageSettings.object("people").object("text").text("openReferenceFailed")
         guard let url = URL(string: link) else { managePersonReferenceError = failure; return }
         busy = true
@@ -40395,6 +40440,11 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             let plan = result.object("open")
             if plan.text("kind") == "alert", let message = plan["message"] as? String {
                 projectAttachmentOpenError = message
+                return
+            }
+            if plan.text("kind") == "askLink", let uri = plan["uri"] as? String, let linkType = plan["linkType"] as? String {
+                guard current() else { return }
+                askExternalLink(uri, type: linkType, surface: "attachment")
                 return
             }
             guard plan.text("kind") == "link", let uri = plan["uri"] as? String,

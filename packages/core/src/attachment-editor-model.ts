@@ -59,6 +59,8 @@ export type AttachmentOpenPlan =
 
     | { kind: 'link'; uri: string }
 
+    | { kind: 'askLink'; uri: string; linkType: string }
+
     | { kind: 'audio'; attachment: Attachment }
 
     | { kind: 'image'; attachment: Attachment }
@@ -356,6 +358,7 @@ export function planAttachmentOpen(resolved: Attachment, input: { audio: boolean
             });
             return { kind: 'alert', message: getExternalLinkRefusedMessage(input.t) };
         }
+        if (link.action === 'ask') return { kind: 'askLink', uri: link.href, linkType: link.type };
         return { kind: 'link', uri: link.action === 'open' ? link.href : resolved.uri };
     }
     if (input.audio && isAudioAttachment(resolved)) return { kind: 'audio', attachment: resolved };

@@ -3135,7 +3135,7 @@ struct TaskCard: View {
                 titleContent
                 if showDetails && !meta.text("descriptionPreview").isEmpty {
                     Text(NativeMarkdownInline.attributedText(meta.object("description").objects("inline"),
-                         labels: meta.object("description").object("labels"), palette: palette, referenceLinks: true)).rnFont(14)
+                         labels: meta.object("description").object("labels"), palette: palette, referenceLinks: true, askLinks: true)).rnFont(14)
                         .foregroundStyle(palette.secondary).lineLimit(row.text("status") == "reference" ? 3 : 1)
                         .accessibilityIdentifier("task-description-" + row.text("id"))
                         .onTapGesture { openTask() }
@@ -3665,6 +3665,10 @@ struct TaskCard: View {
 
     private func openDescriptionURL(_ url: URL) -> OpenURLAction.Result {
         guard model.workspaceAdmissionsOpen else { return .discarded }
+        if let asked = NativeMarkdownInline.askedTarget(url, runs: meta.object("description").objects("inline")) {
+            model.askExternalLink(asked.text("href"), type: asked.text("linkType"), surface: "markdown")
+            return .handled
+        }
         if url.scheme == "mindwtr-native-row", url.host == "reference",
            let index = Int(url.lastPathComponent),
            url.absoluteString == "mindwtr-native-row://reference/\(index)" {

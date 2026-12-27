@@ -13,9 +13,13 @@ describe('Markdown external links', () => {
     it.each(['https://example.com', 'HTTP://example.com', 'mailto:person@example.com', 'tel:+1234', upnote, obsidian, appleMail, devonthink, joplin, 'mid:123', 'ms-windows-store://pdp/?productid=a'])('permits %s', (href) => {
         expect(isSafeMarkdownExternalHref(href)).toBe(true);
     });
-    it.each(['javascript:alert(1)', 'data:text/html,hello', 'file:///tmp/a', 'obsidian:open', 'custom://open', '#local', 'mindwtr://task/a', 'upnote:open', 'message:open', 'x-devonthink-item:open', 'x-devonthink:open'])('rejects %s', (href) => {
+    it.each(['javascript:alert(1)', 'data:text/html,hello', 'file:///tmp/a', '#local', 'mindwtr://task/a'])('rejects %s', (href) => {
         expect(isSafeMarkdownExternalHref(href)).toBe(false);
         expect(resolveMarkdownInline(`[Label](${href})`, lookup).every((node) => node.type !== 'link')).toBe(true);
+    });
+    it.each(['obsidian:open', 'custom://open', 'upnote:open', 'message:open', 'x-devonthink-item:open', 'x-devonthink:open'])('asks before %s', (href) => {
+        expect(isSafeMarkdownExternalHref(href)).toBe(false);
+        expect(resolveMarkdownInline(`[Label](${href})`, lookup)).toMatchObject([{ target: { kind: 'askExternal', href } }]);
     });
     it('does not trim or otherwise normalize targets in the external predicate', () => {
         expect(isSafeMarkdownExternalHref(' https://example.com')).toBe(false);

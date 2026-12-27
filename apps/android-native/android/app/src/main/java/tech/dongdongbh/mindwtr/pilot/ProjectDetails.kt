@@ -1477,6 +1477,7 @@ private fun ProjectNotes(model: InboxViewModel, projectId: String, archived: Boo
     val link = { target: JSONObject ->
         when (target.getString("kind")) {
             "external" -> openExternalLink(context, target.getString("href")) { outcome -> model.anyTime({ it.logLinkHandoff(outcome, "markdown") }, {}) }
+            "askExternal" -> askExternalLink(context, target) { outcome -> model.anyTime({ it.logLinkQuestion(outcome, "markdown") }, {}) }
             "task" -> model.openEditor(target.getString("id"), "view")
             "project" -> model.openProject(target.getString("id"))
             else -> Unit

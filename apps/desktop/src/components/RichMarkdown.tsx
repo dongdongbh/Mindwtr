@@ -1,7 +1,7 @@
 import { Component, type ReactNode } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
-import { isSafeMarkdownExternalHref, normalizeMarkdownInternalLinks, tFallback, type Attachment } from '@mindwtr/core';
+import { normalizeMarkdownInternalLinks, tFallback, type Attachment } from '@mindwtr/core';
 import { AttachmentImage } from './Task/AttachmentImage';
 import { isImageAttachment } from './Task/task-item-attachment-utils';
 import { isLocalAttachmentPath, resolveAttachmentOpenTarget } from '../lib/attachment-paths';
@@ -9,6 +9,7 @@ import { Copy } from 'lucide-react';
 
 import { useLanguage } from '../contexts/language-context';
 import { cn } from '../lib/utils';
+import { isExternalLinkOffered } from '../lib/external-link';
 import { InternalMarkdownLink, useInternalMarkdownLinkContext } from './InternalMarkdownLink';
 import { MarkdownTable, MarkdownTableCell, MarkdownTableHeaderCell } from './MarkdownTable';
 
@@ -18,7 +19,7 @@ const BLANK_LINE_CLASS = 'mindwtr-markdown-blank-line';
 function transformMarkdownUrl(url: string) {
     const normalized = url.trim().toLowerCase();
     if (
-        isSafeMarkdownExternalHref(url)
+        isExternalLinkOffered(url)
         || normalized.startsWith('mindwtr://')
         || normalized.startsWith('#')
     ) {

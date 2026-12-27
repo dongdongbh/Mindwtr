@@ -3004,7 +3004,7 @@ export function createNativeHostContract(options: {
                     ? input.itemIndex === undefined ? undefined : block.items[input.itemIndex]?.inline
                     : undefined;
             const run = inline?.[input.inlineIndex];
-            if (run?.type !== 'link' || run.target.kind === 'external') {
+            if (run?.type !== 'link' || run.target.kind === 'external' || run.target.kind === 'askExternal') {
                 return fail('INVALID_INPUT', 'Project Notes reference is unavailable');
             }
             return { ok: true, value: { kind: run.target.kind, id: run.target.id } };

@@ -143,13 +143,23 @@ describe('openAttachmentTarget', () => {
         expect(openShellMock).not.toHaveBeenCalled();
     });
 
-    it.each(['javascript:document.body.dataset.proof="ran"', 'data:text/html,<p>active</p>', 'blob:https://example.com/active', 'vbscript:active', 'about:blank', 'mindwtr://capture?title=test', 'mindwtr://open?task=', 'mindwtr://open?project=p1', 'ms-msdt:/id a', 'search-ms:query=a', 'smb://host/share', 'things:///show?id=1'])('rejects active or unsupported attachment scheme %s before any opener', async (uri) => {
+    it.each(['javascript:document.body.dataset.proof="ran"', 'data:text/html,<p>active</p>', 'blob:https://example.com/active', 'vbscript:active', 'about:blank', 'mindwtr://capture?title=test', 'mindwtr://open?task=', 'mindwtr://open?project=p1', 'ms-msdt:/id a', 'search-ms:query=a', 'smb://host/share', 'things:///show?id=\u202e1'])('rejects active or unsupported attachment scheme %s before any opener', async (uri) => {
         const openSpy = vi.spyOn(window, 'open');
 
         await expect(openAttachmentTarget(uri, 'unsafe-link')).rejects.toBeInstanceOf(ExternalLinkRefusedError);
 
         expect(openSpy).not.toHaveBeenCalled();
         expect(invokeMock).not.toHaveBeenCalled();
+        expect(openShellMock).not.toHaveBeenCalled();
+    });
+
+    it('gives an unknown link type to the question of the system window', async () => {
+        (window as any).__TAURI_INTERNALS__ = {};
+        invokeMock.mockResolvedValue('cancelled');
+
+        await openAttachmentTarget('things:///show?id=a b');
+
+        expect(invokeMock).toHaveBeenCalledWith('open_external_link_after_question', { link: 'things:///show?id=a%20b', language: 'en' });
         expect(openShellMock).not.toHaveBeenCalled();
     });
 

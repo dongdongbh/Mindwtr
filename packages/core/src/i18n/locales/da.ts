@@ -282,6 +282,8 @@ export const daOverrides: Record<string, string> = {
     'markdown.openLinkFailed': "Linket kunne ikke åbnes. Sørg for, at appen, der håndterer det, er installeret. Du kan kopiere linket og åbne det der.",
     'markdown.copyLinkFailed': "Linket kunne ikke kopieres.",
     'links.refused': "Mindwtr åbnede ikke linket, fordi det måske ikke er sikkert.",
+    'links.askTitle': "Åbn linket i en anden app?",
+    'links.alwaysOpen': "Åbn altid “{{type}}”-links",
     'nav.main': 'Hoved',
     'nav.inbox': 'Indbakke',
     'nav.board': 'Tavlevisning',

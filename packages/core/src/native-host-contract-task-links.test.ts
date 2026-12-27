@@ -95,7 +95,7 @@ describe('prepared Task URL draft', () => {
         const draft = await add([file, link], 'Private | custom://alice:secret@example.org/path');
         const opened = unwrap(await host.openAttachment({ owner: owner(draft), attachmentId: draft[2].id, urlOnly: true }));
         expect(opened).toEqual({ status: 'available', message: null, update: null,
-            open: { kind: 'link', uri: draft[2].uri, failedMessage: 'Could not open this link.' } });
+            open: { kind: 'askLink', uri: draft[2].uri, linkType: 'custom' } });
         expect(saved().attachments).toEqual([file, link]);
         expect(writes).not.toHaveBeenCalled();
     });

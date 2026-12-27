@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-const mocks = vi.hoisted(() => ({ open: vi.fn(), info: vi.fn(), warn: vi.fn(), sandbox: false }));
+const mocks = vi.hoisted(() => ({ open: vi.fn(), invoke: vi.fn(), info: vi.fn(), warn: vi.fn(), sandbox: false }));
 vi.mock('@tauri-apps/plugin-shell', () => ({ open: mocks.open }));
+vi.mock('./tauri-invoke', () => ({ invokeNative: mocks.invoke }));
 vi.mock('./app-log', () => ({ logInfo: mocks.info, logWarn: mocks.warn }));
 vi.mock('@mindwtr/core', async (importOriginal) => ({
     ...await importOriginal<typeof import('@mindwtr/core')>(),
@@ -57,6 +58,28 @@ describe('external links', () => {
         expect(browser).toHaveBeenCalledWith(href, '_blank', 'noopener,noreferrer');
         expect(mocks.info).not.toHaveBeenCalled();
         expect(mocks.warn).not.toHaveBeenCalled();
+    });
+    it.each(['opened', 'opened-always', 'cancelled', 'busy'])('leaves an unknown link type to the system window and logs only the answer %s', async (outcome) => {
+        mocks.invoke.mockResolvedValue(outcome);
+        await openExternalLink('secretapp://note', 'markdown');
+        expect(mocks.invoke).toHaveBeenCalledWith('open_external_link_after_question', { link: 'secretapp://note', language: 'en' });
+        expect(mocks.open).not.toHaveBeenCalled();
+        expect(mocks.info).toHaveBeenCalledWith('Link to another app answered', {
+            scope: 'links', force: true, extra: { releaseCheck: 'v1.4.2/link-question', outcome, surface: 'markdown' },
+        });
+        expect(JSON.stringify(mocks.info.mock.calls)).not.toContain('secretapp');
+    });
+    it('reports an unknown link type that no app opens', async () => {
+        mocks.invoke.mockRejectedValue(new Error('failed'));
+        await expect(openExternalLink('things:///a', 'person')).rejects.toThrow('failed');
+        expect(mocks.info.mock.calls[0][1].extra.outcome).toBe('failed');
+    });
+    it('leaves the question to the browser in the browser version', async () => {
+        delete (window as any).__TAURI_INTERNALS__;
+        const browser = vi.spyOn(window, 'open').mockReturnValue(null);
+        await openExternalLink('things:///a', 'markdown');
+        expect(browser).toHaveBeenCalledWith('things:///a', '_blank', 'noopener,noreferrer');
+        expect(mocks.invoke).not.toHaveBeenCalled();
     });
     it('shows useful copy failure feedback', async () => {
         Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: vi.fn().mockRejectedValue(new Error('denied')) } });

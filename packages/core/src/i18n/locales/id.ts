@@ -247,6 +247,8 @@ export const idOverrides: Record<string, string> = {
     'markdown.openLinkFailed': "Tidak dapat membuka tautan ini. Pastikan aplikasi yang menanganinya sudah terpasang. Anda dapat menyalin tautan dan membukanya di sana.",
     'markdown.copyLinkFailed': "Tidak dapat menyalin tautan ini.",
     'links.refused': "Mindwtr tidak membuka tautan ini karena mungkin tidak aman.",
+    'links.askTitle': "Buka tautan ini di aplikasi lain?",
+    'links.alwaysOpen': "Selalu buka tautan “{{type}}”",
 
     'nav.main': 'Utama',
     'nav.inbox': 'Kotak Masuk',

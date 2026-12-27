@@ -106,6 +106,7 @@ function renderInline(
       );
     }
     const { target } = node;
+    if (target.kind === 'askExternal') return node.text;
     const onPress = target.kind === 'project'
       ? () => openProjectScreen(target.id)
       : target.kind === 'task'

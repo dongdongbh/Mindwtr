@@ -316,8 +316,11 @@ describe('attachment editor model', () => {
         }
     });
 
-    it.each(['https://a.example', 'things:///show?id=1', 'ms-word:ofe|u|https://a.example', 'mindwtr://open?task=a'])('still opens the link %s', (uri) => {
-        expect(planAttachmentOpen({ ...file('l'), kind: 'link', uri }, { audio: true, t })).toEqual({ kind: 'link', uri });
+    it('opens a web link directly and asks before other apps', () => {
+        const plan = (uri: string) => planAttachmentOpen({ ...file('l'), kind: 'link', uri }, { audio: true, t });
+        expect(plan('https://a.example')).toEqual({ kind: 'link', uri: 'https://a.example' });
+        expect(plan('mindwtr://open?task=a')).toEqual({ kind: 'link', uri: 'mindwtr://open?task=a' });
+        expect(plan('ms-word:ofe|u|https://a.example')).toEqual({ kind: 'askLink', uri: 'ms-word:ofe%7Cu%7Chttps://a.example', linkType: 'ms-word' });
     });
 
     it('offers no Download for a row kept without its file, as React Native and desktop show "Missing file"', () => {

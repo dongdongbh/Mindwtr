@@ -18,6 +18,7 @@ import {
     planAttachmentDraftSettlement,
     planAttachmentLinkBatch,
     planAttachmentLinkEdit,
+    getExternalLinkRefusedMessage,
     planAttachmentOpen,
     resolveAttachmentAvailability,
     softDeleteAttachment,
@@ -580,6 +581,10 @@ export function useTaskEditAttachments({
         const plan = planAttachmentOpen(resolution.attachment, { audio: true, t });
         if (plan.kind === 'alert') {
             Alert.alert(t('attachments.title'), plan.message);
+            return;
+        }
+        if (plan.kind === 'askLink') {
+            Alert.alert(t('attachments.title'), getExternalLinkRefusedMessage(t));
             return;
         }
         if (plan.kind === 'link') {

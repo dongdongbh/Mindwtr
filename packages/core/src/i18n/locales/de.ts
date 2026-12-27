@@ -231,6 +231,8 @@ export const deOverrides: Record<string, string> = {
         'markdown.openLinkFailed': "Dieser Link konnte nicht geöffnet werden. Prüfe, ob die zugehörige App installiert ist. Du kannst den Link kopieren und dort öffnen.",
         'markdown.copyLinkFailed': "Dieser Link konnte nicht kopiert werden.",
         'links.refused': "Mindwtr hat diesen Link nicht geöffnet, weil er unsicher sein könnte.",
+        'links.askTitle': "Diesen Link in einer anderen App öffnen?",
+        'links.alwaysOpen': "Links mit „{{type}}“ immer öffnen",
 
 
         'nav.main': 'Start',

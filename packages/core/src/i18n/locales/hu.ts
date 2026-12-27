@@ -281,6 +281,8 @@ export const huOverrides: Record<string, string> = {
     'markdown.openLinkFailed': "Nem sikerült megnyitni a hivatkozást. Ellenőrizd, hogy a hozzá tartozó alkalmazás telepítve van-e. A hivatkozást kimásolhatod és megnyithatod abban.",
     'markdown.copyLinkFailed': "Nem sikerült másolni a hivatkozást.",
     'links.refused': "A Mindwtr nem nyitotta meg ezt a hivatkozást, mert lehet, hogy nem biztonságos.",
+    'links.askTitle': "Megnyitod ezt a hivatkozást egy másik alkalmazásban?",
+    'links.alwaysOpen': "„{{type}}” hivatkozások megnyitása mindig",
     'nav.main': 'Fő',
     'nav.inbox': 'Beérkezett elemek',
     'nav.board': 'Tábla nézet',

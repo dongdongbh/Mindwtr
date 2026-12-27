@@ -12237,6 +12237,47 @@ final class FoundationUITests: XCTestCase {
         #endif
     }
 
+    func testAnUnknownLinkTypeAsksFirstAndAlwaysCountsForThatTypeOnly() throws {
+        #if !targetEnvironment(simulator)
+        throw XCTSkip("A device can have an app for these links")
+        #else
+        let plan = "mwtestplan:///show?id=1", other = "mwtestother://open"
+        let app = uiApp(), library = seedLibrary(app, seedDocument(tasks: [seedTask("ask-links", "Ask links", status: "next",
+            ["isFocusedToday": true, "description": "[plan](\(plan)) and [other](\(other))\n\n[settings](prefs:root=General)"])]))
+        app.launchArguments = ["--native-ui-test-library", library]
+        app.launch(); boardEnabled(app.buttons["tab-focus"], timeout: 30); boardTap(app, "tab-focus")
+        boardEnabled(app.buttons["task-title-ask-links"]); app.buttons["task-title-ask-links"].tap()
+        boardEnabled(app.buttons["task-view-close"])
+        XCTAssertTrue(app.links["plan"].waitForExistence(timeout: 10))
+        XCTAssertEqual(app.links.allElementsBoundByIndex.map(\.label), ["plan", "other"])
+        let question = app.alerts["Open this link in another app?"], failure = app.alerts.buttons["Copy link"]
+        app.links["plan"].tap()
+        XCTAssertTrue(question.waitForExistence(timeout: 10))
+        XCTAssertTrue(question.staticTexts[plan].exists, "The question shows the whole link")
+        let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = "link-question"; shot.lifetime = .keepAlways; add(shot)
+        question.buttons["Cancel"].tap()
+        XCTAssertTrue(question.waitForNonExistence(timeout: 5))
+        XCTAssertFalse(failure.waitForExistence(timeout: 2), "Cancel opens nothing")
+        app.links["plan"].tap()
+        XCTAssertTrue(question.waitForExistence(timeout: 10))
+        question.buttons["Always open “mwtestplan” links"].tap()
+        XCTAssertTrue(failure.waitForExistence(timeout: 10)); app.alerts.buttons["Cancel"].tap()
+        XCTAssertTrue(app.alerts.firstMatch.waitForNonExistence(timeout: 5))
+        app.links["plan"].tap()
+        XCTAssertTrue(failure.waitForExistence(timeout: 10), "The second time opens without a question")
+        XCTAssertFalse(question.exists)
+        app.alerts.buttons["Cancel"].tap()
+        XCTAssertTrue(app.alerts.firstMatch.waitForNonExistence(timeout: 5))
+        app.links["other"].tap()
+        XCTAssertTrue(question.waitForExistence(timeout: 10), "Another type still asks")
+        question.buttons["Cancel"].tap()
+        let answers = try XCTUnwrap(staleSyncAppLog(library)).filter { $0.contains("Link to another app answered") }
+        XCTAssertGreaterThanOrEqual(answers.count, 3)
+        XCTAssertFalse(answers.contains { $0.contains("mwtest") }, "The log never names the link")
+        app.terminate()
+        #endif
+    }
+
     func testFocusDescriptionReferencesOpenLinkedTargets() {
         let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", seedLibrary(app, linkedPreviewSeed([

@@ -284,6 +284,8 @@ export const svOverrides: Record<string, string> = {
         'markdown.openLinkFailed': "Det gick inte att öppna länken. Kontrollera att appen som hanterar den är installerad. Du kan kopiera länken och öppna den där.",
         'markdown.copyLinkFailed': "Det gick inte att kopiera länken.",
         'links.refused': "Mindwtr öppnade inte länken eftersom den kanske inte är säker.",
+        'links.askTitle': "Öppna länken i en annan app?",
+        'links.alwaysOpen': "Öppna alltid ”{{type}}”-länkar",
 
         'nav.main': 'Huvud',
         'nav.inbox': 'Inkorg',

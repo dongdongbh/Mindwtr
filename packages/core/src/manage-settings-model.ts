@@ -159,6 +159,7 @@ export function buildManagePersonRow(person: Person, taskCountByName: ReadonlyMa
         searchQuery: buildPersonSearchQuery(person.name),
 
         referenceLink: link.action === 'open' ? link.href : null,
+        askReferenceLink: link.action === 'ask' ? { href: link.href, linkType: link.type } : null,
     };
 }
 

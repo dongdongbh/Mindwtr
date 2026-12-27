@@ -7,6 +7,7 @@ export type ExternalLinkDecision =
     | { action: 'none' };
 
 export const MAX_ASKED_LINK_LENGTH = 2048;
+export const MAX_ASKED_LINK_TYPE_LENGTH = 40;
 
 const LINK_TYPE = /^([a-z][a-z0-9+.-]+):/i;
 const OWN_LINK_TYPE = /^mindwtr(?:-(?:native-dev|native-bench|upgradetest))?$/;
@@ -48,7 +49,7 @@ export function classifyExternalLink(raw: string, platform: ExternalLinkPlatform
     if (!type || HOST_WITH_PORT.test(href)) return { action: 'none' };
     if (isSafeMarkdownExternalHref(href)) return { action: 'open', type, href: href.replace(/[ "]/g, encodeURIComponent) };
     if (OWN_LINK_TYPE.test(type)) return { action: 'own', type, href };
-    if (isNeverOpened(type, platform)) return { action: 'refuse', type, href };
+    if (isNeverOpened(type, platform) || type.length > MAX_ASKED_LINK_TYPE_LENGTH) return { action: 'refuse', type, href };
     const shown = encodeForQuestion(href);
     return shown === null ? { action: 'refuse', type, href } : { action: 'ask', type, href: shown };
 }

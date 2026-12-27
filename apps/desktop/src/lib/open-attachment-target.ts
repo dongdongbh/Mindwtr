@@ -3,7 +3,7 @@ import { isLocalAttachmentPath, resolveAttachmentOpenTarget, toAttachmentBrowser
 import { isTauriRuntime } from './runtime';
 import { invokeNative } from './tauri-invoke';
 import { isSandboxMode, parseEntityOpenUrl } from '@mindwtr/core';
-import { isUpNoteHref, openExternalLink, requireDirectExternalLink } from './external-link';
+import { isUpNoteHref, openAskedLink, openExternalLink, requireAllowedExternalLink } from './external-link';
 import { OpenAttachmentTaskEvent } from './navigation-events';
 import { logInfo } from './app-log';
 
@@ -16,7 +16,11 @@ export async function openAttachmentTarget(uri: string, attachmentId?: string): 
         window.dispatchEvent(new OpenAttachmentTaskEvent(target.id));
         return;
     }
-    const externalLink = isLocalAttachmentPath(trimmed) ? null : requireDirectExternalLink(trimmed, 'attachment');
+    const externalLink = isLocalAttachmentPath(trimmed) ? null : requireAllowedExternalLink(trimmed, 'attachment');
+    if (externalLink?.asksFirst) {
+        await openAskedLink(externalLink.href, 'attachment');
+        return;
+    }
     if (isUpNoteHref(uri)) {
         await openExternalLink(uri, 'attachment');
         return;
@@ -24,7 +28,7 @@ export async function openAttachmentTarget(uri: string, attachmentId?: string): 
 
     if (isTauriRuntime()) {
         if (externalLink) {
-            await openShell(externalLink);
+            await openShell(externalLink.href);
             if (/^joplin:\/\//i.test(trimmed)) void logInfo('Joplin link handed to the OS', {
                 scope: 'links', force: true,
                 extra: { },

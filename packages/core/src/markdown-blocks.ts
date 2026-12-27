@@ -132,7 +132,8 @@ export type MarkdownLinkTarget =
     | { kind: 'project'; id: string }
     | { kind: 'task'; id: string; projectId: string | null }
 
-    | { kind: 'external'; href: string };
+    | { kind: 'external'; href: string }
+    | { kind: 'askExternal'; href: string; linkType: string };
 
 export type MarkdownInline =
     | { type: 'text'; text: string }
@@ -186,6 +187,7 @@ export function resolveMarkdownInline(text: string, lookup: MarkdownLinkLookup):
         }
         const link = classifyExternalLink(token.href, 'phone');
         if (link.action === 'open') return { type: 'link', text: token.text, target: { kind: 'external', href: link.href } };
+        if (link.action === 'ask') return { type: 'link', text: token.text, target: { kind: 'askExternal', href: link.href, linkType: link.type } };
         return { type: 'text', text: token.text };
     });
 }

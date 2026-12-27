@@ -3616,7 +3616,7 @@ struct SettingsScreen: View {
                 .accessibilityLabel(row.text("countAccessibilityLabel"))
                 .accessibilityHint(copy.text("countHint"))
                 .accessibilityIdentifier("manage-person-review-\(index)")
-                if let reference = row["referenceLink"] as? String, !reference.isEmpty {
+                if !row.text("referenceLink").isEmpty || !row.object("askReferenceLink").isEmpty {
                     Button { Task { await model.openManagedPersonReference(index: index) } } label: {
                         Image(systemName: "arrow.up.right.square").font(.system(size: 18))
                             .foregroundStyle(palette.secondary).frame(width: 44, height: 44).contentShape(Rectangle())

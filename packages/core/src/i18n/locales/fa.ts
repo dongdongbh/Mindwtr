@@ -284,6 +284,8 @@ export const faOverrides: Record<string, string> = {
         'markdown.openLinkFailed': "این پیوند باز نشد. مطمئن شوید برنامهٔ مربوط به آن نصب است. می‌توانید پیوند را کپی کنید و در آن برنامه باز کنید.",
         'markdown.copyLinkFailed': "این پیوند کپی نشد.",
         'links.refused': "Mindwtr این پیوند را باز نکرد، چون ممکن است امن نباشد.",
+        'links.askTitle': "این پیوند در برنامهٔ دیگری باز شود؟",
+        'links.alwaysOpen': "پیوندهای «{{type}}» همیشه باز شوند",
 
         'nav.main': 'اصلی',
         'nav.inbox': 'صندوق ورودی',

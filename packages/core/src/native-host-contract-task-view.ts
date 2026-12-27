@@ -413,7 +413,7 @@ export function createTaskViewMethods(deps: TaskViewDeps) {
             const inline = checklistIndex === undefined ? descriptionInline
                 : item?.index === checklistIndex ? item.inline : undefined;
             const run = inline?.[input.inlineIndex!];
-            if (run?.type !== 'link' || run.target.kind === 'external') {
+            if (run?.type !== 'link' || run.target.kind === 'external' || run.target.kind === 'askExternal') {
                 return fail('INVALID_INPUT', 'Task View reference is unavailable');
             }
             return { ok: true, value: { kind: run.target.kind, id: run.target.id } };

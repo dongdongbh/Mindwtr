@@ -1173,6 +1173,9 @@ struct MindwtrNativeApp: App {
                 .environment(\.locale, NativeAppLocale.locale(language: model.currentLanguage))
                 .environment(\.nativeExternalLinkLabels, model.strings)
                 .environment(\.nativeExternalLinkAdmission, { model.workspaceAdmissionsOpen })
+                .environment(\.nativeExternalLinkQuestion, { href, type in
+                    model.askExternalLink(href, type: type, surface: "markdown")
+                })
                 .environment(\.openURL, OpenURLAction { _ in
                     model.workspaceAdmissionsOpen ? .systemAction : .discarded
                 })
@@ -1729,6 +1732,7 @@ private struct AppLockRoot: View {
         .onChange(of: lock.concealed) { concealed in
             model.foregroundGateChanged()
             if concealed {
+                NativeLinkQuestion.close()
                 model.retireTrashPresentation()
                 model.retireCaptureEditNavigation()
                 model.suspendEntityLinks()

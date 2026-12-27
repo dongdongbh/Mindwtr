@@ -12,6 +12,7 @@ import {
   logAttachmentWriteSkipped,
   patchAttachment,
   planAttachmentLinkBatch,
+  getExternalLinkRefusedMessage,
   planAttachmentOpen,
   Project,
   resolveAttachmentAvailability,
@@ -147,6 +148,10 @@ export function useProjectAttachments({
     const plan = planAttachmentOpen(resolution.attachment, { audio: false, t });
     if (plan.kind === 'alert') {
       Alert.alert(t('attachments.title'), plan.message);
+      return;
+    }
+    if (plan.kind === 'askLink') {
+      Alert.alert(t('attachments.title'), getExternalLinkRefusedMessage(t));
       return;
     }
     if (plan.kind === 'link') {

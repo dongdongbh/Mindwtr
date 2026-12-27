@@ -748,6 +748,10 @@ class CoreHost(
         runCatching { callAsync("logLinkHandoff", outcome, surface) }
     }
 
+    fun logLinkQuestion(outcome: String, surface: String) {
+        runCatching { callAsync("logLinkHandoff", outcome, surface, "other") }
+    }
+
     fun benchmarkMemoryProbe() {
         val quickjsUsedBytes = onEngine { checkNotNull(context).run { runGC(); memoryUsedSize } }
         Runtime.getRuntime().gc()

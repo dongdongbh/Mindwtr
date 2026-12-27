@@ -789,6 +789,7 @@ fun TaskEditorScreen(model: InboxViewModel, editor: TaskEditor) = with(model) {
         if (target.getString("kind") == "external") {
             openExternalLink(context, target.getString("href")) { outcome -> anyTime({ it.logLinkHandoff(outcome, "markdown") }, {}) }
         }
+        else if (target.getString("kind") == "askExternal") askExternalLink(context, target) { outcome -> anyTime({ it.logLinkQuestion(outcome, "markdown") }, {}) }
         else if (editor.readOnly || (!editor.dirty && !editsPending)) followTaskTarget(target)
         else { linkAfterLeave = target.toString(); confirmLeave = true }
         Unit

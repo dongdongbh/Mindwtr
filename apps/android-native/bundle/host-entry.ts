@@ -7749,6 +7749,12 @@ globalThis.MindwtrHost = {
     logLinkHandoff(outcome: string, surface: string, requestedScheme?: string): string {
         return submit(async () => {
             const scheme = requestedScheme === undefined ? 'upnote' : requestedScheme;
+            if (scheme === 'other' && ['opened', 'opened-always', 'cancelled', 'failed'].includes(outcome)
+                && ['markdown', 'attachment', 'person'].includes(surface)) {
+                logInfo('Link to another app answered', { scope: 'links', force: true,
+                    context: { releaseCheck: 'v1.4.2/link-question', outcome, surface } });
+                return {};
+            }
             if (!['opened', 'failed'].includes(outcome) || !['markdown', 'attachment'].includes(surface)
                 || !Object.hasOwn(LINK_APP_NAMES, scheme)) return {};
             const meta = { scope: 'links', force: true, context: { outcome, surface, scheme,

@@ -2,7 +2,7 @@
 
 
 import type { Project, Task } from './types';
-import { isSafeMarkdownExternalHref } from './markdown-links';
+import { classifyExternalLink } from './external-link-policy';
 
 const CODE_BLOCK_RE = /```[\s\S]*?```/g;
 const INLINE_CODE_RE = /`([^`]+)`/g;
@@ -115,16 +115,14 @@ const RAW_LINK_TRAILING_PUNCTUATION_RE = /[),.;:!?]+$/;
 const sanitizeLinkHref = (href: string): string | null => {
     const trimmed = href.trim();
     if (!trimmed) return null;
-    const lower = trimmed.toLowerCase();
-    if (lower.startsWith('javascript:') || lower.startsWith('data:') || lower.startsWith('vbscript:')) {
-        return null;
-    }
     if (trimmed.startsWith('#')) {
         return trimmed;
     }
+    const { action } = classifyExternalLink(trimmed, 'phone');
+    if (action === 'ask') return trimmed;
     try {
         const url = new URL(trimmed);
-        if (isSafeMarkdownExternalHref(trimmed) || url.protocol === 'mindwtr:') {
+        if (action === 'open' || url.protocol === 'mindwtr:') {
             return trimmed;
         }
     } catch {

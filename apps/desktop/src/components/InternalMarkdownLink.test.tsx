@@ -9,6 +9,11 @@ import { useUiStore } from '../store/ui-store';
 import { createInternalMarkdownLinkContext, InternalMarkdownLink } from './InternalMarkdownLink';
 
 const openShellMock = vi.hoisted(() => vi.fn());
+const invokeMock = vi.hoisted(() => vi.fn());
+vi.mock('../lib/tauri-invoke', async (importOriginal) => ({
+    ...await importOriginal<typeof import('../lib/tauri-invoke')>(),
+    invokeNative: invokeMock,
+}));
 vi.mock('@tauri-apps/plugin-shell', () => ({ open: openShellMock }));
 
 const sandboxState = vi.hoisted(() => ({ enabled: false }));
@@ -69,12 +74,25 @@ describe('InternalMarkdownLink', () => {
         await waitFor(() => expect(copy).toHaveBeenCalledWith(uri));
     });
 
-    it.each(['javascript:alert(1)', 'data:text/html,bad', 'file:///private/doc', 'obsidian:open?file=a', 'custom://open'])('keeps blocked Markdown href %s inert', (href) => {
+    it.each(['javascript:alert(1)', 'data:text/html,bad', 'file:///private/doc', 'ssh://host', 'ms-settings:privacy'])('keeps blocked Markdown href %s inert', (href) => {
         const { queryByRole } = render(
             <LanguageProvider><InternalMarkdownLink href={href} linkContext={currentLinkContext()}>Blocked</InternalMarkdownLink></LanguageProvider>
         );
         expect(queryByRole('link')).toBeNull();
         expect(openShellMock).not.toHaveBeenCalled();
+    });
+
+    it('gives an unknown link type to the system window only on click', async () => {
+        (window as any).__TAURI_INTERNALS__ = {};
+        invokeMock.mockResolvedValue('cancelled');
+        const { getByRole } = render(
+            <LanguageProvider><InternalMarkdownLink href="things:///show?id=1" linkContext={currentLinkContext()}>Plan</InternalMarkdownLink></LanguageProvider>
+        );
+        expect(invokeMock).not.toHaveBeenCalledWith('open_external_link_after_question', expect.anything());
+        fireEvent.click(getByRole('link', { name: 'Plan' }));
+        await waitFor(() => expect(invokeMock).toHaveBeenCalledWith('open_external_link_after_question', { link: 'things:///show?id=1', language: 'en' }));
+        expect(openShellMock).not.toHaveBeenCalled();
+        expect(useUiStore.getState().toasts).toHaveLength(0);
     });
 
     it('keeps UpNote inert in sandbox', () => {

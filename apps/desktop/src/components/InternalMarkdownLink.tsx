@@ -1,9 +1,9 @@
 import React from 'react';
-import { isSandboxMode, isSafeMarkdownExternalHref, parseMarkdownReferenceHref, tFallback, useTaskStore, shallow, type Project, type Task } from '@mindwtr/core';
+import { isSandboxMode, parseMarkdownReferenceHref, tFallback, useTaskStore, shallow, type Project, type Task } from '@mindwtr/core';
 
 import { useLanguage } from '../contexts/language-context';
 import { dispatchNavigateEvent } from '../lib/navigation-events';
-import { openExternalLink, showExternalLinkFailure } from '../lib/external-link';
+import { isExternalLinkOffered, openExternalLink, showExternalLinkFailure } from '../lib/external-link';
 import { cn } from '../lib/utils';
 import { resolveTaskNavigationView } from '../lib/task-navigation';
 import { useUiStore } from '../store/ui-store';
@@ -120,7 +120,7 @@ export function InternalMarkdownLink({ href, className, children, linkContext }:
 
     const reference = parseMarkdownReferenceHref(href);
     if (!reference) {
-        if (!isSafeMarkdownExternalHref(href)) {
+        if (!isExternalLinkOffered(href)) {
             return <>{children}</>;
         }
 

@@ -510,7 +510,8 @@ internal fun attachmentLaunchLog(kind: String, uri: String?, failure: Throwable)
 }
 
 
-fun startAttachmentPlan(context: Context, plan: JSONObject, diagnostic: (String) -> Unit) {
+fun startAttachmentPlan(context: Context, plan: JSONObject, question: (String) -> Unit, diagnostic: (String) -> Unit) {
+    if (plan.getString("kind") == "askLink") return askExternalLink(context, plan.getString("uri"), plan.getString("linkType"), question)
     if (plan.getString("kind") == "link") {
 
         val uri = plan.getString("uri")
@@ -722,7 +723,7 @@ fun ProjectAttachments(model: InboxViewModel, projectId: String) = with(model.at
 @Composable
 fun AttachmentOverlays(model: InboxViewModel) = with(model.attachments) {
     val context = LocalContext.current
-    LaunchedEffect(launch) { launch?.let { plan -> launched(); startAttachmentPlan(context, plan) { outcome -> model.anyTime({ it.logLinkHandoff(outcome, "attachment") }, {}) } } }
+    LaunchedEffect(launch) { launch?.let { plan -> launched(); startAttachmentPlan(context, plan, { outcome -> model.anyTime({ it.logLinkQuestion(outcome, "attachment") }, {}) }) { outcome -> model.anyTime({ it.logLinkHandoff(outcome, "attachment") }, {}) } } }
     alert?.let { message ->
         ThemedAlert(t("attachments.title"), message, onDismiss = ::dismissAlert)
     }

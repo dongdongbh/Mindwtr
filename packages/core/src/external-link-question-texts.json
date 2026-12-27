@@ -1,0 +1,80 @@
+{
+ "en": {
+  "title": "Open this link in another app?",
+  "open": "Open",
+  "always": "Always open “{{type}}” links",
+  "cancel": "Cancel"
+ },
+ "da": {
+  "title": "Åbn linket i en anden app?",
+  "open": "Åbn",
+  "always": "Åbn altid “{{type}}”-links",
+  "cancel": "Annuller"
+ },
+ "de": {
+  "title": "Diesen Link in einer anderen App öffnen?",
+  "open": "Öffnen",
+  "always": "Links mit „{{type}}“ immer öffnen",
+  "cancel": "Abbrechen"
+ },
+ "es": {
+  "title": "¿Abrir este enlace en otra aplicación?",
+  "open": "Abrir",
+  "always": "Abrir siempre los enlaces «{{type}}»",
+  "cancel": "Cancelar"
+ },
+ "fa": {
+  "title": "این پیوند در برنامهٔ دیگری باز شود؟",
+  "open": "باز کردن",
+  "always": "پیوندهای «{{type}}» همیشه باز شوند",
+  "cancel": "لغو"
+ },
+ "fr": {
+  "title": "Ouvrir ce lien dans une autre application ?",
+  "open": "Ouvrir",
+  "always": "Toujours ouvrir les liens « {{type}} »",
+  "cancel": "Annuler"
+ },
+ "hu": {
+  "title": "Megnyitod ezt a hivatkozást egy másik alkalmazásban?",
+  "open": "Megnyitás",
+  "always": "„{{type}}” hivatkozások megnyitása mindig",
+  "cancel": "Mégse"
+ },
+ "id": {
+  "title": "Buka tautan ini di aplikasi lain?",
+  "open": "Buka",
+  "always": "Selalu buka tautan “{{type}}”",
+  "cancel": "Batal"
+ },
+ "ja": {
+  "title": "このリンクを別のアプリで開きますか？",
+  "open": "開く",
+  "always": "「{{type}}」のリンクを常に開く",
+  "cancel": "キャンセル"
+ },
+ "sv": {
+  "title": "Öppna länken i en annan app?",
+  "open": "Öppna",
+  "always": "Öppna alltid ”{{type}}”-länkar",
+  "cancel": "Avbryt"
+ },
+ "uk": {
+  "title": "Відкрити це посилання в іншому застосунку?",
+  "open": "Відкрити",
+  "always": "Завжди відкривати посилання «{{type}}»",
+  "cancel": "Скасувати"
+ },
+ "zh": {
+  "title": "在其他应用中打开此链接？",
+  "open": "打开",
+  "always": "始终打开“{{type}}”链接",
+  "cancel": "取消"
+ },
+ "zh-Hant": {
+  "title": "在其他應用程式中開啟此連結？",
+  "open": "開啟",
+  "always": "一律開啟「{{type}}」連結",
+  "cancel": "取消"
+ }
+}

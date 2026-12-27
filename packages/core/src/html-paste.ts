@@ -1,4 +1,4 @@
-import { isSafeMarkdownExternalHref } from './markdown-links';
+import { classifyExternalLink } from './external-link-policy';
 
 export type HtmlPasteImageSource = 'data' | 'local';
 
@@ -363,9 +363,10 @@ function renderLink(node: HtmlElement, state: RenderState, context: InlineContex
     const label = singleLine(finishInline(renderInlineNodes(node.children, state, { ...context, inLink: true })));
     if (!label) return '';
     const href = (node.attrs.href || '').trim();
-    if (context.inLink || !isSafeMarkdownExternalHref(href)) return label;
+    const link = classifyExternalLink(href, 'phone');
+    if (context.inLink || (link.action !== 'open' && link.action !== 'ask')) return label;
     state.isRich = true;
-    return `[${escapeLabel(label)}](${escapeUrl(href)})`;
+    return `[${escapeLabel(label)}](${escapeUrl(link.href)})`;
 }
 
 function renderInline(node: HtmlNode, state: RenderState, context: InlineContext): string {

@@ -3857,7 +3857,7 @@ assert.match(model, /val sheet = runCatching \{ menu\.readSheet\(runtime\) \}\.g
 
     const followLink = /val follow = \{ target: JSONObject ->([\s\S]*?)\n        Unit\n    \}/.exec(editorUi)?.[1];
     assert(followLink, 'the editor has an explicit link-follow handler');
-    assert.match(followLink, /^\s*if \(target\.getString\("kind"\) == "external"\) \{\s+openExternalLink\(context, target\.getString\("href"\)\) \{ outcome -> anyTime\(\{ it\.logLinkHandoff\(outcome, "markdown"\) \}, \{\}\) \}\s+\}\s+else if \(editor\.readOnly \|\| \(!editor\.dirty && !editsPending\)\) followTaskTarget\(target\)\s+else \{ linkAfterLeave = target\.toString\(\); confirmLeave = true \}\s*$/, 'every external link offers Copy link when nothing opens it (UpNote logged), and internal navigation retains the unsaved-edit guard');
+    assert.match(followLink, /^\s*if \(target\.getString\("kind"\) == "external"\) \{\s+openExternalLink\(context, target\.getString\("href"\)\) \{ outcome -> anyTime\(\{ it\.logLinkHandoff\(outcome, "markdown"\) \}, \{\}\) \}\s+\}\s+else if \(target\.getString\("kind"\) == "askExternal"\) askExternalLink\(context, target\) \{ outcome -> anyTime\(\{ it\.logLinkQuestion\(outcome, "markdown"\) \}, \{\}\) \}\s+else if \(editor\.readOnly \|\| \(!editor\.dirty && !editsPending\)\) followTaskTarget\(target\)\s+else \{ linkAfterLeave = target\.toString\(\); confirmLeave = true \}\s*$/, 'every external link offers Copy link when nothing opens it (UpNote logged), and internal navigation retains the unsaved-edit guard');
     assert.match(taskViewUi, /withLink\(LinkAnnotation\.Clickable\(target\.toString\(\), TextLinkStyles\(SpanStyle\(color = tint, textDecoration = TextDecoration\.Underline\)\)\) \{ follow\(target\) \}\)/);
 
     for (const [name, text] of Object.entries(pass10)) {
@@ -11478,6 +11478,8 @@ console.log('Runner: CoreWork on the one host after the app\'s boot order, the q
         ['TaskEditor.kt', /if \(editorMenu\.layoutHelp\) ThemedAlert\(t\("taskEdit\.editorLayoutHelpLabel"\), t\("taskEdit\.editorLayoutHelpText"\)\) \{ editorMenu\.layoutHelp = false \}/],
         ['UpNoteLink.kt', /ThemedAlert\(t\("common\.error"\), t\("markdown\.openLinkFailed"\), listOf\(\s+AlertButton\(t\("common\.cancel"\), "cancel", close\),\s+AlertButton\(t\("markdown\.copyLink"\), "default"\) \{/],
         ['UpNoteLink.kt', /if \(offer\.copyFailed\) ThemedAlert\(t\("common\.error"\), t\("markdown\.copyLinkFailed"\), onDismiss = close\)/],
+        ['LinkQuestion.kt', /AlertButton\(t\("common\.cancel"\), "cancel", "link-question-cancel"\) \{ answer\(LinkAnswer\.Cancel\) \},\s+\)\) \{ answer\(LinkAnswer\.Cancel\) \}/],
+        ['LinkQuestion.kt', /Intent\(Intent\.ACTION_VIEW, Uri\.parse\(it\)\)\.addCategory\(Intent\.CATEGORY_BROWSABLE\)/],
         ['MainActivity.kt', /FailureBannerHost\(banners, window\)[\s\S]{0,300}?CompositionLocalProvider\(LocalDialogPlace provides [^\n]*\) \{\s+LinkCopyAlert\(\)/],
     ]) assert.match(code(source(file)), pattern, `${file}: RN's themed alert with RN's button order and styles`);
     console.log('The project header and every alert match RN');
