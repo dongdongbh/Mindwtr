@@ -110,6 +110,8 @@ const outside = [
     ['a query that names the attachments folder', `${DOCUMENTS}logs/mindwtr.log`, `${DOCUMENTS}logs/mindwtr.log?/attachments/a.pdf`],
     ['an encoded path out of the attachments folder', `${DOCUMENTS}SQLite/mindwtr.db`, `${MANAGED}..%2FSQLite%2Fmindwtr.db`],
     ['a path without a scheme', `${DOCUMENTS}SQLite/mindwtr.db`, `${DOCUMENTS.slice(7)}SQLite/mindwtr.db`],
+    ['a path that starts with two slashes', `${DOCUMENTS}SQLite/mindwtr.db`, '//host/share/attachments/a.pdf'],
+    ['a file address that starts with two slashes', `${DOCUMENTS}SQLite/mindwtr.db`, 'file:////host/share/attachments/a.pdf'],
     ['another spelling of the scheme', `${DOCUMENTS}logs/mindwtr.log`, `FILE${DOCUMENTS.slice(4)}logs/mindwtr.log`],
 ] as const;
 
@@ -147,6 +149,16 @@ describe('attachment addresses in a backup file that the user picked', () => {
                 await device.load(mode, serializeBackupData(library([task('mine', { attachments: [file(`${MANAGED}att-1.pdf`)] })])));
 
                 expect(await device.attachment()).toMatchObject({ uri: `${MANAGED}att-1.pdf`, localStatus: 'available' });
+                expect(await device.sync()).toEqual([new TextDecoder().decode(OWNED)]);
+            });
+
+        it.each([`${DOCUMENTS}audio-captures/note.m4a`, `${CACHE}audio-captures/note.m4a`])(
+            `${mode}: an old voice note keeps its recording when the library no longer has the task (%s)`, async (uri) => {
+                const device = await openDevice(library());
+                device.memory.put(uri, OWNED);
+                await device.load(mode, serializeBackupData(library([task('mine', { attachments: [file(uri)] })])));
+
+                expect(await device.attachment()).toMatchObject({ uri, localStatus: 'available' });
                 expect(await device.sync()).toEqual([new TextDecoder().decode(OWNED)]);
             });
 

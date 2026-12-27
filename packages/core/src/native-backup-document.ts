@@ -295,7 +295,7 @@ const completeDocument = (value: unknown): value is AppData => record(value)
     && record(value.settings) && validateMergedSyncData(value as unknown as AppData).length === 0;
 
 const WEB_ADDRESS = /^https?:/iu;
-const ATTACHMENTS_FOLDER_ADDRESS = /^(?:file:\/\/)?\/(?:[^?#]*\/)?attachments\/(?!\.{1,2}(?:[?#]|$))(?:[^/\\?#%]|%(?!2[ef]|5c))+(?:[?#].*)?$/iu;
+const OWN_FOLDER_ADDRESS = /^(?:file:\/\/)?\/(?![/\\])(?:[^?#]*\/)?(?:attachments|audio-captures)\/(?!\.{1,2}(?:[?#]|$))(?:[^/\\?#%]|%(?!2[ef]|5c))+(?:[?#].*)?$/iu;
 
 const dropForeignAttachmentAddresses = (picked: AppData, current: AppData): AppData => {
     const currentFiles = new Map<string, Attachment>();
@@ -307,7 +307,7 @@ const dropForeignAttachmentAddresses = (picked: AppData, current: AppData): AppD
         attachments: owner.attachments.map((attachment) => {
             const address = typeof attachment.uri === 'string' ? attachment.uri.trim() : '';
             const currentFile = currentFiles.get(attachment.id);
-            if (attachment.kind !== 'file' || !address || WEB_ADDRESS.test(address) || ATTACHMENTS_FOLDER_ADDRESS.test(address)
+            if (attachment.kind !== 'file' || !address || WEB_ADDRESS.test(address) || OWN_FOLDER_ADDRESS.test(address)
                 || currentFile?.uri === address) return attachment;
             dropped += 1;
             return { ...attachment, uri: currentFile?.uri ?? '', localStatus: currentFile ? currentFile.localStatus : 'missing' as const };
