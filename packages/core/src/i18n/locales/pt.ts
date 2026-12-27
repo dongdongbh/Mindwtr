@@ -1110,7 +1110,7 @@ export const ptOverrides: Record<string, string> = {
         'settings.terms': 'Termos de uso',
         'settings.mobile.appLock': 'Bloqueio do app',
         'settings.mobile.appLockDesc': 'Pede o bloqueio do dispositivo ao abrir ou voltar ao Mindwtr. Não protege o banco de dados neste dispositivo.',
-        'settings.mobile.appLockHidesTasksDesc': 'Pede o bloqueio do dispositivo ao abrir ou voltar ao Mindwtr. Não protege o banco de dados neste dispositivo. Enquanto o bloqueio do app estiver ativado, os widgets e a busca do sistema não mostram tarefas.',
+        'settings.mobile.appLockHidesTasksDesc': 'Pede o bloqueio do dispositivo ao abrir ou voltar ao Mindwtr. Não protege o banco de dados neste dispositivo. Enquanto o bloqueio do app estiver ativado, os widgets e a busca do sistema não mostram tarefas. Os lembretes ainda mostram o título das tarefas.',
         'settings.mobile.appLockRelock': 'Exigir desbloqueio',
         'settings.mobile.appLockRelockImmediately': 'Imediatamente',
         'settings.mobile.appLockRelockAfter1': 'Após 1 minuto',

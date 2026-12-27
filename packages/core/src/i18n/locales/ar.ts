@@ -2602,7 +2602,7 @@ export const arOverrides: Record<string, string> = {
     "settings.terms": "شروط الاستخدام",
     "settings.mobile.appLock": "قفل التطبيق",
     "settings.mobile.appLockDesc": "يطلب قفل جهازك عند فتح Mindwtr أو العودة إليه. لا يحمي قاعدة البيانات على هذا الجهاز.",
-    "settings.mobile.appLockHidesTasksDesc": "يطلب قفل جهازك عند فتح Mindwtr أو العودة إليه. لا يحمي قاعدة البيانات على هذا الجهاز. عندما يكون قفل التطبيق مفعّلًا، لا تعرض الأدوات ولا بحث النظام أي مهام.",
+    "settings.mobile.appLockHidesTasksDesc": "يطلب قفل جهازك عند فتح Mindwtr أو العودة إليه. لا يحمي قاعدة البيانات على هذا الجهاز. عندما يكون قفل التطبيق مفعّلًا، لا تعرض الأدوات ولا بحث النظام أي مهام. تظل التذكيرات تعرض عناوين المهام.",
     "appLock.title": "Mindwtr مقفل",
     "appLock.loadFailed": "تعذّر على Mindwtr تحميل بياناتك. حاول مجددًا.",
     "appLock.description": "استخدم قفل جهازك لفتح Mindwtr. يحمي هذا واجهة التطبيق، لا قاعدة البيانات المخزنة على الجهاز.",

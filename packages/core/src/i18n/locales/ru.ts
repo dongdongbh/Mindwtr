@@ -1061,7 +1061,7 @@ export const ruOverrides: Record<string, string> = {
         'settings.terms': 'Условия использования',
         'settings.mobile.appLock': 'Блокировка приложения',
         'settings.mobile.appLockDesc': 'Требует разблокировку устройства при открытии или возврате в Mindwtr. Не защищает базу данных на этом устройстве.',
-        'settings.mobile.appLockHidesTasksDesc': 'Требует разблокировку устройства при открытии или возврате в Mindwtr. Не защищает базу данных на этом устройстве. Пока блокировка приложения включена, виджеты и системный поиск не показывают задачи.',
+        'settings.mobile.appLockHidesTasksDesc': 'Требует разблокировку устройства при открытии или возврате в Mindwtr. Не защищает базу данных на этом устройстве. Пока блокировка приложения включена, виджеты и системный поиск не показывают задачи. Напоминания по-прежнему показывают названия задач.',
         'settings.mobile.appLockRelock': 'Требовать разблокировку',
         'settings.mobile.appLockRelockImmediately': 'Сразу',
         'settings.mobile.appLockRelockAfter1': 'Через 1 минуту',

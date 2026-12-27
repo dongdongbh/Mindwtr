@@ -1320,7 +1320,7 @@ export const viOverrides: Record<string, string> = {
         'settings.terms': 'Điều khoản sử dụng',
         'settings.mobile.appLock': 'Khóa ứng dụng',
         'settings.mobile.appLockDesc': 'Yêu cầu khóa thiết bị khi bạn mở hoặc quay lại Mindwtr. Tính năng này không bảo vệ cơ sở dữ liệu trên thiết bị này.',
-        'settings.mobile.appLockHidesTasksDesc': 'Yêu cầu khóa thiết bị khi bạn mở hoặc quay lại Mindwtr. Tính năng này không bảo vệ cơ sở dữ liệu trên thiết bị này. Khi khóa ứng dụng đang bật, tiện ích và tìm kiếm hệ thống không hiển thị nhiệm vụ nào.',
+        'settings.mobile.appLockHidesTasksDesc': 'Yêu cầu khóa thiết bị khi bạn mở hoặc quay lại Mindwtr. Tính năng này không bảo vệ cơ sở dữ liệu trên thiết bị này. Khi khóa ứng dụng đang bật, tiện ích và tìm kiếm hệ thống không hiển thị nhiệm vụ nào. Lời nhắc vẫn hiển thị tiêu đề nhiệm vụ.',
         'settings.mobile.appLockRelock': 'Yêu cầu mở khóa',
         'settings.mobile.appLockRelockImmediately': 'Ngay lập tức',
         'settings.mobile.appLockRelockAfter1': 'Sau 1 phút',

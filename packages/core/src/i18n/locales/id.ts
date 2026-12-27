@@ -1536,7 +1536,7 @@ export const idOverrides: Record<string, string> = {
     'settings.terms': 'Ketentuan Penggunaan',
     'settings.mobile.appLock': 'Kunci aplikasi',
     'settings.mobile.appLockDesc': 'Meminta kunci perangkat Anda saat membuka atau kembali ke Mindwtr. Ini tidak melindungi basis data di perangkat ini.',
-    'settings.mobile.appLockHidesTasksDesc': 'Meminta kunci perangkat Anda saat membuka atau kembali ke Mindwtr. Ini tidak melindungi basis data di perangkat ini. Selama kunci aplikasi aktif, widget dan pencarian sistem tidak menampilkan tugas.',
+    'settings.mobile.appLockHidesTasksDesc': 'Meminta kunci perangkat Anda saat membuka atau kembali ke Mindwtr. Ini tidak melindungi basis data di perangkat ini. Selama kunci aplikasi aktif, widget dan pencarian sistem tidak menampilkan tugas. Pengingat tetap menampilkan judul tugas.',
     'settings.mobile.appLockRelock': 'Wajibkan buka kunci',
     'settings.mobile.appLockRelockImmediately': 'Segera',
     'settings.mobile.appLockRelockAfter1': 'Setelah 1 menit',

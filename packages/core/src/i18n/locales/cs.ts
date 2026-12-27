@@ -1283,7 +1283,7 @@ export const csOverrides: Record<string, string> = {
         'settings.terms': 'Podmínky použití',
         'settings.mobile.appLock': 'Zámek aplikace',
         'settings.mobile.appLockDesc': 'Vyžaduje zámek zařízení při otevření Mindwtr nebo návratu do něj. Nechrání databázi na tomto zařízení.',
-        'settings.mobile.appLockHidesTasksDesc': 'Vyžaduje zámek zařízení při otevření Mindwtr nebo návratu do něj. Nechrání databázi na tomto zařízení. Když je zámek aplikace zapnutý, widgety ani systémové vyhledávání nezobrazují žádné úkoly.',
+        'settings.mobile.appLockHidesTasksDesc': 'Vyžaduje zámek zařízení při otevření Mindwtr nebo návratu do něj. Nechrání databázi na tomto zařízení. Když je zámek aplikace zapnutý, widgety ani systémové vyhledávání nezobrazují žádné úkoly. Připomínky dál zobrazují názvy úkolů.',
         'settings.mobile.appLockRelock': 'Vyžadovat odemknutí',
         'settings.mobile.appLockRelockImmediately': 'Okamžitě',
         'settings.mobile.appLockRelockAfter1': 'Po 1 minutě',

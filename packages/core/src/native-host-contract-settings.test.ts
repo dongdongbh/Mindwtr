@@ -690,7 +690,7 @@ describe('native host contract: Settings', () => {
     it('says before App Lock is turned on that widgets and system search will show no tasks', async () => {
         freezeClock();
         await seed({ data: 'none', settings: 'stored' });
-        const effect = 'While App lock is on, widgets and system search show no tasks.';
+        const effect = 'While App lock is on, widgets and system search show no tasks. Reminders still show task titles.';
         const host = await openHost();
         expect(value(host.getGeneralSettings()).privacy.appLock.description).toContain(effect);
         expect(value(await host.getAppLockOptions({})).row.description).toContain(effect);

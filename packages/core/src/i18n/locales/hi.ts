@@ -1069,7 +1069,7 @@ export const hiOverrides: Record<string, string> = {
         'settings.terms': 'उपयोग की शर्तें',
         'settings.mobile.appLock': 'ऐप लॉक',
         'settings.mobile.appLockDesc': 'Mindwtr खोलने या उस पर लौटने पर आपका डिवाइस लॉक मांगता है। यह इस डिवाइस के डेटाबेस की सुरक्षा नहीं करता।',
-        'settings.mobile.appLockHidesTasksDesc': 'Mindwtr खोलने या उस पर लौटने पर आपका डिवाइस लॉक मांगता है। यह इस डिवाइस के डेटाबेस की सुरक्षा नहीं करता। ऐप लॉक चालू रहने पर विजेट और सिस्टम खोज कोई कार्य नहीं दिखाते।',
+        'settings.mobile.appLockHidesTasksDesc': 'Mindwtr खोलने या उस पर लौटने पर आपका डिवाइस लॉक मांगता है। यह इस डिवाइस के डेटाबेस की सुरक्षा नहीं करता। ऐप लॉक चालू रहने पर विजेट और सिस्टम खोज कोई कार्य नहीं दिखाते। रिमाइंडर में कार्य के शीर्षक फिर भी दिखते हैं।',
         'settings.mobile.appLockRelock': 'अनलॉक माँगें',
         'settings.mobile.appLockRelockImmediately': 'तुरंत',
         'settings.mobile.appLockRelockAfter1': '1 मिनट बाद',

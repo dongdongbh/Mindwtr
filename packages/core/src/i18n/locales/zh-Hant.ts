@@ -1518,7 +1518,7 @@ export const zhHant: Record<string, string> = {
         'settings.terms': '使用條款',
         'settings.mobile.appLock': '應用鎖',
         'settings.mobile.appLockDesc': '開啟或返回 Mindwtr 時需驗證裝置鎖。它不會保護此裝置上的資料庫。',
-        'settings.mobile.appLockHidesTasksDesc': '開啟或返回 Mindwtr 時需驗證裝置鎖。它不會保護此裝置上的資料庫。應用鎖開啟時，小工具和系統搜尋不會顯示任何任務。',
+        'settings.mobile.appLockHidesTasksDesc': '開啟或返回 Mindwtr 時需驗證裝置鎖。它不會保護此裝置上的資料庫。應用鎖開啟時，小工具和系統搜尋不會顯示任何任務。提醒仍會顯示任務標題。',
         'settings.mobile.appLockRelock': '需要解鎖',
         'settings.mobile.appLockRelockImmediately': '立即',
         'settings.mobile.appLockRelockAfter1': '1 分鐘後',

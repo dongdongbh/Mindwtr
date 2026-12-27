@@ -1544,7 +1544,7 @@ export const faOverrides: Record<string, string> = {
         'settings.terms': 'شرایط استفاده',
         'settings.mobile.appLock': 'قفل برنامه',
         'settings.mobile.appLockDesc': 'هنگام باز کردن Mindwtr یا بازگشت به آن، قفل دستگاه را می‌خواهد. از پایگاه‌دادهٔ روی این دستگاه محافظت نمی‌کند.',
-        'settings.mobile.appLockHidesTasksDesc': 'هنگام باز کردن Mindwtr یا بازگشت به آن، قفل دستگاه را می‌خواهد. از پایگاه‌دادهٔ روی این دستگاه محافظت نمی‌کند. تا وقتی قفل برنامه روشن است، ابزارک‌ها و جستجوی سیستم هیچ کاری را نشان نمی‌دهند.',
+        'settings.mobile.appLockHidesTasksDesc': 'هنگام باز کردن Mindwtr یا بازگشت به آن، قفل دستگاه را می‌خواهد. از پایگاه‌دادهٔ روی این دستگاه محافظت نمی‌کند. تا وقتی قفل برنامه روشن است، ابزارک‌ها و جستجوی سیستم هیچ کاری را نشان نمی‌دهند. یادآورها همچنان عنوان کارها را نشان می‌دهند.',
         'settings.mobile.appLockRelock': 'درخواست باز کردن قفل',
         'settings.mobile.appLockRelockImmediately': 'بلافاصله',
         'settings.mobile.appLockRelockAfter1': 'پس از ۱ دقیقه',

@@ -1057,7 +1057,7 @@ export const plOverrides: Record<string, string> = {
         'settings.terms': 'Warunki korzystania',
         'settings.mobile.appLock': 'Blokada aplikacji',
         'settings.mobile.appLockDesc': 'Pyta o blokadę urządzenia przy otwieraniu Mindwtr lub powrocie. Nie chroni bazy danych na tym urządzeniu.',
-        'settings.mobile.appLockHidesTasksDesc': 'Pyta o blokadę urządzenia przy otwieraniu Mindwtr lub powrocie. Nie chroni bazy danych na tym urządzeniu. Gdy blokada aplikacji jest włączona, widżety i wyszukiwanie systemowe nie pokazują zadań.',
+        'settings.mobile.appLockHidesTasksDesc': 'Pyta o blokadę urządzenia przy otwieraniu Mindwtr lub powrocie. Nie chroni bazy danych na tym urządzeniu. Gdy blokada aplikacji jest włączona, widżety i wyszukiwanie systemowe nie pokazują zadań. Przypomnienia nadal pokazują tytuły zadań.',
         'settings.mobile.appLockRelock': 'Wymagaj odblokowania',
         'settings.mobile.appLockRelockImmediately': 'Natychmiast',
         'settings.mobile.appLockRelockAfter1': 'Po 1 minucie',

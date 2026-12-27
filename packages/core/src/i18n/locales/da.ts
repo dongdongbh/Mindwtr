@@ -1549,7 +1549,7 @@ export const daOverrides: Record<string, string> = {
     'settings.mobile.appLock': 'App lås',
     'settings.mobile.appLockDesc':
         'Beder om din enhedslås, når du åbner eller vender tilbage til Mindwtr. Den beskytter ikke databasen på denne enhed.',
-    'settings.mobile.appLockHidesTasksDesc': 'Beder om din enhedslås, når du åbner eller vender tilbage til Mindwtr. Den beskytter ikke databasen på denne enhed. Når applåsen er slået til, viser widgets og systemsøgning ingen opgaver.',
+    'settings.mobile.appLockHidesTasksDesc': 'Beder om din enhedslås, når du åbner eller vender tilbage til Mindwtr. Den beskytter ikke databasen på denne enhed. Når applåsen er slået til, viser widgets og systemsøgning ingen opgaver. Påmindelser viser stadig opgavernes titler.',
     'settings.mobile.appLockRelock': 'Kræv oplåsning',
     'settings.mobile.appLockRelockImmediately': 'Med det samme',
     'settings.mobile.appLockRelockAfter1': 'Efter 1 minut',

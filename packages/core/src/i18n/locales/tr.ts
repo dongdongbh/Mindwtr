@@ -1075,7 +1075,7 @@ export const trOverrides: Record<string, string> = {
         'settings.terms': 'Kullanım Koşulları',
         'settings.mobile.appLock': 'Uygulama kilidi',
         'settings.mobile.appLockDesc': 'Mindwtr\'ı açarken veya uygulamaya dönerken cihaz kilidinizi ister. Bu cihazdaki veritabanını korumaz.',
-        'settings.mobile.appLockHidesTasksDesc': 'Mindwtr\'ı açarken veya uygulamaya dönerken cihaz kilidinizi ister. Bu cihazdaki veritabanını korumaz. Uygulama kilidi açıkken widget\'lar ve sistem araması görev göstermez.',
+        'settings.mobile.appLockHidesTasksDesc': 'Mindwtr\'ı açarken veya uygulamaya dönerken cihaz kilidinizi ister. Bu cihazdaki veritabanını korumaz. Uygulama kilidi açıkken widget\'lar ve sistem araması görev göstermez. Hatırlatıcılar görev başlıklarını göstermeye devam eder.',
         'settings.mobile.appLockRelock': 'Kilit açmayı iste',
         'settings.mobile.appLockRelockImmediately': 'Hemen',
         'settings.mobile.appLockRelockAfter1': '1 dakika sonra',

@@ -1529,7 +1529,7 @@ export const ukOverrides: Record<string, string> = {
     "settings.terms": "Умови використання",
     "settings.mobile.appLock": "Блокування програми",
     "settings.mobile.appLockDesc": "Запитує розблокування пристрою під час входу чи повернення в Mindwtr. Не захищає базу даних на цьому пристрої.",
-    "settings.mobile.appLockHidesTasksDesc": "Запитує розблокування пристрою під час входу чи повернення в Mindwtr. Не захищає базу даних на цьому пристрої. Поки блокування програми ввімкнено, віджети й системний пошук не показують завдань.",
+    "settings.mobile.appLockHidesTasksDesc": "Запитує розблокування пристрою під час входу чи повернення в Mindwtr. Не захищає базу даних на цьому пристрої. Поки блокування програми ввімкнено, віджети й системний пошук не показують завдань. Нагадування й далі показують назви завдань.",
     "settings.mobile.appLockRelock": "Вимагати розблокування",
     "settings.mobile.appLockRelockImmediately": "Одразу",
     "settings.mobile.appLockRelockAfter1": "Через 1 хвилину",

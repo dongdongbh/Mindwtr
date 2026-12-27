@@ -1565,7 +1565,7 @@ const labels = {
         'settings.terms': 'Terms of Use',
         'settings.mobile.appLock': 'App lock',
         'settings.mobile.appLockDesc': 'Asks for your device lock when you open or return to Mindwtr. It does not protect the database on this device.',
-        'settings.mobile.appLockHidesTasksDesc': 'Asks for your device lock when you open or return to Mindwtr. It does not protect the database on this device. While App lock is on, widgets and system search show no tasks.',
+        'settings.mobile.appLockHidesTasksDesc': 'Asks for your device lock when you open or return to Mindwtr. It does not protect the database on this device. While App lock is on, widgets and system search show no tasks. Reminders still show task titles.',
         'settings.mobile.appLockRelock': 'Require unlock',
         'settings.mobile.appLockRelockImmediately': 'Immediately',
         'settings.mobile.appLockRelockAfter1': 'After 1 minute',
