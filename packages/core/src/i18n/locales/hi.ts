@@ -2952,6 +2952,8 @@ export const hiOverrides: Record<string, string> = {
     "settings.aiConsentDescription": "Mindwtr आपके कार्य का शीर्षक, नोट्स और तारीखें, अन्य कार्यों और परियोजनाओं के शीर्षक, तारीखें, स्थिति और आईडी, आपके सभी संदर्भों और टैग के नाम, तथा क्षेत्रों के नाम और आईडी {provider} को भेजता है। उस प्रदाता की गोपनीयता नीति लागू होती है। Mindwtr यह डेटा एकत्र नहीं करता। जारी रखें?",
     "settings.syncDescription": "चुनें कि Mindwtr आपका डेटा कैसे सिंक करे। समर्थित बिल्ड में Dropbox एक क्लिक में जुड़ता है; फ़ाइल स्थानीय सिंक फ़ोल्डरों के साथ काम करता है; WebDAV और स्वयं होस्ट किया गया कस्टम स्टोरेज के लिए हैं।",
     "settings.attachmentsCleanupDesc": "इस डिवाइस और आपके सिंक स्टोरेज से अप्रयुक्त अटैचमेंट फ़ाइलें हटाता है।",
+    "settings.attachmentsCleanupDescDevice": "इस डिवाइस से अप्रयुक्त अटैचमेंट फ़ाइलें हटाता है।",
+    "settings.attachmentsCleanupDescFile": "इस डिवाइस से अप्रयुक्त अटैचमेंट फ़ाइलें हटाता है। आपके सिंक फ़ोल्डर की फ़ाइलें बनी रहती हैं, क्योंकि किसी दूसरे डिवाइस को अब भी उनकी ज़रूरत हो सकती है।",
     "settings.calendarSystemTitle": "सिस्टम कैलेंडर",
     "settings.calendarSystemDesc": "Apple Calendar (macOS) या Evolution Data Server (Linux) से इवेंट दिखाता है।",
     "settings.calendarSystemStatus": "सिस्टम कैलेंडर की अनुमति",

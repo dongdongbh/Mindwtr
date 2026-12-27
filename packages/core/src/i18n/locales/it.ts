@@ -2493,6 +2493,8 @@ export const itOverrides: Record<string, string> = {
         "settings.syncDescription": "Scegli come Mindwtr sincronizza i tuoi dati. Dropbox si collega con un clic nelle versioni supportate; File funziona con le cartelle di sincronizzazione locali; WebDAV e Self-hosted coprono archivi personalizzati.",
         'settings.attachmentsCleanup': 'Pulizia allegati',
         'settings.attachmentsCleanupDesc': 'Elimina i file allegati non usati da questo dispositivo e dall’archivio di sincronizzazione.',
+        'settings.attachmentsCleanupDescDevice': 'Elimina i file allegati non usati da questo dispositivo.',
+        'settings.attachmentsCleanupDescFile': 'Elimina i file allegati non usati da questo dispositivo. I file nella cartella di sincronizzazione restano, perché un altro dispositivo potrebbe averne ancora bisogno.',
         'settings.attachmentsCleanupLastRun': 'Ultima pulizia',
         'settings.attachmentsCleanupNever': 'Mai',
         'settings.attachmentsCleanupRun': 'Avvia pulizia',

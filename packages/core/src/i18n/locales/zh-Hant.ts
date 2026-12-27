@@ -2277,6 +2277,8 @@ export const zhHant: Record<string, string> = {
         'settings.syncDescription': '選擇 Mindwtr 的同步方式。支援的版本可一鍵連接 Dropbox；檔案同步適合本機同步資料夾；WebDAV 和自託管適合自訂儲存。',
         'settings.attachmentsCleanup': '附件清理',
         'settings.attachmentsCleanupDesc': '從此裝置與你的同步儲存空間刪除未使用的附件檔案。',
+        'settings.attachmentsCleanupDescDevice': '從此裝置刪除未使用的附件檔案。',
+        'settings.attachmentsCleanupDescFile': '從此裝置刪除未使用的附件檔案。同步資料夾中的檔案會保留，因為其他裝置可能仍需要它們。',
         'settings.attachmentsCleanupLastRun': '最後一次清理',
         'settings.attachmentsCleanupNever': '絕不',
         'settings.attachmentsCleanupRun': '執行清理',

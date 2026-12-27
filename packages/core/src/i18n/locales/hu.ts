@@ -2362,6 +2362,8 @@ export const huOverrides: Record<string, string> = {
     'settings.syncDescription': 'Válassza ki, hogyan szinkronizálja a Mindwtr az adatait. A Dropbox egy kattintással működik a támogatott buildekben; a Fájl helyi szinkronizálási mappákkal működik; a WebDAV és az Önállóan üzemeltetett egyéni tárolást fed le.',
     'settings.attachmentsCleanup': 'Mellékletek tisztítása',
     'settings.attachmentsCleanupDesc': 'Törli a nem használt mellékletfájlokat erről az eszközről és a szinkronizálási tárhelyről.',
+    'settings.attachmentsCleanupDescDevice': 'Törli a nem használt mellékletfájlokat erről az eszközről.',
+    'settings.attachmentsCleanupDescFile': 'Törli a nem használt mellékletfájlokat erről az eszközről. A szinkronizálási mappában lévő fájlok megmaradnak, mert egy másik eszköznek még szüksége lehet rájuk.',
     'settings.attachmentsCleanupLastRun': 'Utolsó tisztítás',
     'settings.attachmentsCleanupNever': 'Soha',
     'settings.attachmentsCleanupRun': 'Tisztítás futtatása',

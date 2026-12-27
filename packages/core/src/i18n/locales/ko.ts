@@ -2123,6 +2123,8 @@ export const koOverrides: Record<string, string> = {
         'settings.syncDescription': 'Mindwtr가 데이터를 동기화하는 방법을 선택하세요. 지원되는 빌드에서 Dropbox는 원클릭으로 작동하며, 파일은 로컬 동기화 폴더와 함께 작동합니다. WebDAV 및 자체 호스팅은 사용자 지정 저장소를 지원합니다.',
         'settings.attachmentsCleanup': '첨부 파일 정리',
         'settings.attachmentsCleanupDesc': '쓰지 않는 첨부 파일을 이 기기와 동기화 저장소에서 삭제합니다.',
+        'settings.attachmentsCleanupDescDevice': '쓰지 않는 첨부 파일을 이 기기에서 삭제합니다.',
+        'settings.attachmentsCleanupDescFile': '쓰지 않는 첨부 파일을 이 기기에서 삭제합니다. 동기화 폴더의 파일은 다른 기기에서 아직 필요할 수 있으므로 그대로 둡니다.',
         'settings.attachmentsCleanupLastRun': '마지막 정리',
         'settings.attachmentsCleanupNever': '없음',
         'settings.attachmentsCleanupRun': '정리 실행',

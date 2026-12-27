@@ -2951,6 +2951,8 @@ export const ruOverrides: Record<string, string> = {
     "settings.aiConsentDescription": "Mindwtr отправляет название, заметки и даты вашей задачи, названия, даты, статус и ID других задач и проектов, названия всех ваших контекстов и тегов, а также названия и ID областей в {provider}. Действует политика конфиденциальности этого провайдера. Mindwtr не собирает эти данные. Продолжить?",
     "settings.syncDescription": "Выберите, как Mindwtr синхронизирует ваши данные. Dropbox подключается одним нажатием в поддерживаемых сборках; «Файл» работает с локальными папками синхронизации; WebDAV и «Самостоятельное размещение» подходят для собственного хранилища.",
     "settings.attachmentsCleanupDesc": "Удаляет неиспользуемые файлы вложений с этого устройства и из хранилища синхронизации.",
+    "settings.attachmentsCleanupDescDevice": "Удаляет неиспользуемые файлы вложений с этого устройства.",
+    "settings.attachmentsCleanupDescFile": "Удаляет неиспользуемые файлы вложений с этого устройства. Файлы в папке синхронизации остаются, потому что они ещё могут понадобиться другому устройству.",
     "settings.calendarSystemTitle": "Системный календарь",
     "settings.calendarSystemDesc": "Показывает события из Apple Calendar (macOS) или Evolution Data Server (Linux).",
     "settings.calendarSystemStatus": "Доступ к системному календарю",

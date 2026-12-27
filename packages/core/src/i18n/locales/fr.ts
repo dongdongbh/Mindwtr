@@ -1980,6 +1980,8 @@ export const frOverrides: Record<string, string> = {
         'settings.syncDescription': 'Choisissez comment Mindwtr synchronise vos données. Dropbox se fait en un clic dans les versions compatibles ; Fichier fonctionne avec des dossiers de synchronisation locaux ; WebDAV et Auto-hébergé couvrent le stockage personnalisé.',
         'settings.attachmentsCleanup': 'Nettoyage des pièces jointes',
         'settings.attachmentsCleanupDesc': 'Supprime les fichiers joints inutilisés de cet appareil et de votre stockage de synchronisation.',
+        'settings.attachmentsCleanupDescDevice': 'Supprime les fichiers joints inutilisés de cet appareil.',
+        'settings.attachmentsCleanupDescFile': 'Supprime les fichiers joints inutilisés de cet appareil. Les fichiers de votre dossier de synchronisation sont conservés, car un autre appareil peut encore en avoir besoin.',
         'settings.attachmentsCleanupLastRun': 'Dernier nettoyage',
         'settings.attachmentsCleanupNever': 'Jamais',
         'settings.attachmentsCleanupRun': 'Exécuter le nettoyage',

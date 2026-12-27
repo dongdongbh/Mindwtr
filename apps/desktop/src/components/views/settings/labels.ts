@@ -471,6 +471,8 @@ export const SETTINGS_LABEL_KEYS = [
     'archiveRetentionNoCandidates',
     'archiveRetentionSection',
     'attachmentsCleanupDesc',
+    'attachmentsCleanupDescDevice',
+    'attachmentsCleanupDescFile',
     'attachmentsCleanupLastRun',
     'attachmentsCleanupNever',
     'attachmentsCleanupPendingDeletes',

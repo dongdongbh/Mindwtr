@@ -1575,6 +1575,8 @@ export const plOverrides: Record<string, string> = {
         'settings.syncDescription': 'Wybierz sposób synchronizacji danych w Mindwtr. Dropbox działa jednym kliknięciem w obsługiwanych wersjach, Plik korzysta z lokalnych folderów synchronizacji, a WebDAV i Self-Hosted obsługują własne magazyny.',
         'settings.attachmentsCleanup': 'Oczyszczanie załączników',
         'settings.attachmentsCleanupDesc': 'Usuwa nieużywane pliki załączników z tego urządzenia i magazynu synchronizacji.',
+        'settings.attachmentsCleanupDescDevice': 'Usuwa nieużywane pliki załączników z tego urządzenia.',
+        'settings.attachmentsCleanupDescFile': 'Usuwa nieużywane pliki załączników z tego urządzenia. Pliki w folderze synchronizacji pozostają, ponieważ inne urządzenie może ich jeszcze potrzebować.',
         'settings.attachmentsCleanupLastRun': 'Ostatnie sprzątanie',
         'settings.attachmentsCleanupNever': 'Nigdy',
         'settings.attachmentsCleanupRun': 'Uruchom czyszczenie',

@@ -2395,6 +2395,8 @@ export const idOverrides: Record<string, string> = {
     'settings.syncDescription': 'Pilih cara Mindwtr menyinkronkan data Anda. Dropbox cukup sekali klik di versi yang didukung; File bekerja dengan folder sinkronisasi lokal; WebDAV dan Host Sendiri mencakup penyimpanan kustom.',
     'settings.attachmentsCleanup': 'Pembersihan lampiran',
     'settings.attachmentsCleanupDesc': 'Menghapus file lampiran yang tidak terpakai dari perangkat ini dan penyimpanan sinkronisasi Anda.',
+    'settings.attachmentsCleanupDescDevice': 'Menghapus file lampiran yang tidak terpakai dari perangkat ini.',
+    'settings.attachmentsCleanupDescFile': 'Menghapus file lampiran yang tidak terpakai dari perangkat ini. File di folder sinkronisasi Anda tetap ada, karena perangkat lain mungkin masih membutuhkannya.',
     'settings.attachmentsCleanupLastRun': 'Pembersihan terakhir',
     'settings.attachmentsCleanupNever': 'Tidak pernah',
     'settings.attachmentsCleanupRun': 'Jalankan pembersihan',

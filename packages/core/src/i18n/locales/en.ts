@@ -2434,6 +2434,8 @@ const labels = {
         'settings.syncDescription': 'Choose how Mindwtr syncs your data. Dropbox is one-click in supported builds; File works with local sync folders; WebDAV and Self-Hosted cover custom storage.',
         'settings.attachmentsCleanup': 'Attachment cleanup',
         'settings.attachmentsCleanupDesc': 'Deletes unused attachment files from this device and your sync storage.',
+        'settings.attachmentsCleanupDescDevice': 'Deletes unused attachment files from this device.',
+        'settings.attachmentsCleanupDescFile': 'Deletes unused attachment files from this device. Files in your sync folder stay there, because another device may still need them.',
         'settings.attachmentsCleanupLastRun': 'Last cleanup',
         'settings.attachmentsCleanupNever': 'Never',
         'settings.attachmentsCleanupRun': 'Run cleanup',

@@ -2944,6 +2944,8 @@ export const arOverrides: Record<string, string> = {
     "settings.aiConsentDescription": "يرسل Mindwtr عنوان مهمتك وملاحظاتها وتواريخها، والعناوين والتواريخ والحالة والمعرّفات الخاصة بمهام أخرى ومشاريع أخرى، وأسماء جميع سياقاتك وعلاماتك، وأسماء المناطق ومعرّفاتها إلى {provider}. تنطبق سياسة خصوصية ذلك المزوّد. لا يجمع Mindwtr هذه البيانات. هل تريد المتابعة؟",
     "settings.syncDescription": "اختر كيف يزامن Mindwtr بياناتك. يعمل Dropbox بنقرة واحدة في الإصدارات المدعومة؛ ويعمل «ملف» مع مجلدات المزامنة المحلية؛ ويغطي WebDAV و«استضافة ذاتية» التخزين المخصص.",
     "settings.attachmentsCleanupDesc": "يحذف ملفات المرفقات غير المستخدمة من هذا الجهاز وتخزين المزامنة.",
+    "settings.attachmentsCleanupDescDevice": "يحذف ملفات المرفقات غير المستخدمة من هذا الجهاز.",
+    "settings.attachmentsCleanupDescFile": "يحذف ملفات المرفقات غير المستخدمة من هذا الجهاز. تبقى الملفات في مجلد المزامنة، لأن جهازًا آخر قد يحتاج إليها.",
     "settings.calendarSystemTitle": "تقويم النظام",
     "settings.calendarSystemDesc": "يعرض الأحداث من Apple Calendar (macOS) أو Evolution Data Server (Linux).",
     "settings.calendarSystemStatus": "الوصول إلى تقويم النظام",

@@ -2404,6 +2404,8 @@ export const faOverrides: Record<string, string> = {
         'settings.syncDescription': 'انتخاب کنید Mindwtr داده شما را چگونه همگام‌سازی کند. Dropbox در نسخه‌های پشتیبانی‌شده تک‌کلیکی است؛ فایل با پوشه‌های همگام‌سازی محلی کار می‌کند؛ WebDAV و میزبانی شخصی فضای ذخیره‌سازی سفارشی را پوشش می‌دهند.',
         'settings.attachmentsCleanup': 'پاک‌سازی پیوست‌ها',
         'settings.attachmentsCleanupDesc': 'فایل‌های پیوست استفاده‌نشده را از این دستگاه و فضای همگام‌سازی حذف می‌کند.',
+        'settings.attachmentsCleanupDescDevice': 'فایل‌های پیوست استفاده‌نشده را از این دستگاه حذف می‌کند.',
+        'settings.attachmentsCleanupDescFile': 'فایل‌های پیوست استفاده‌نشده را از این دستگاه حذف می‌کند. فایل‌های پوشهٔ همگام‌سازی باقی می‌مانند، چون ممکن است دستگاه دیگری هنوز به آن‌ها نیاز داشته باشد.',
         'settings.attachmentsCleanupLastRun': 'آخرین پاک‌سازی',
         'settings.attachmentsCleanupNever': 'هرگز',
         'settings.attachmentsCleanupRun': 'اجرای پاک‌سازی',

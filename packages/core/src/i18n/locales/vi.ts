@@ -2151,6 +2151,8 @@ export const viOverrides: Record<string, string> = {
         'settings.syncDescription': 'Chọn cách Mindwtr đồng bộ dữ liệu của bạn. Dropbox là một cú nhấp trong các bản dựng được hỗ trợ; Tệp hoạt động với các thư mục đồng bộ cục bộ; WebDAV và Tự lưu trữ bao gồm lưu trữ tùy chỉnh.',
         'settings.attachmentsCleanup': 'Dọn dẹp tệp đính kèm',
         'settings.attachmentsCleanupDesc': 'Xóa các tệp đính kèm không dùng khỏi thiết bị này và bộ nhớ đồng bộ của bạn.',
+        'settings.attachmentsCleanupDescDevice': 'Xóa các tệp đính kèm không dùng khỏi thiết bị này.',
+        'settings.attachmentsCleanupDescFile': 'Xóa các tệp đính kèm không dùng khỏi thiết bị này. Các tệp trong thư mục đồng bộ của bạn vẫn được giữ lại, vì thiết bị khác có thể vẫn cần chúng.',
         'settings.attachmentsCleanupLastRun': 'Lần dọn dẹp cuối',
         'settings.attachmentsCleanupNever': 'Chưa bao giờ',
         'settings.attachmentsCleanupRun': 'Chạy dọn dẹp',

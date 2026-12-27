@@ -183,6 +183,8 @@ export type SettingsSyncLabels = {
     recoverySnapshotsConfirmCancel: string;
     attachmentsCleanup: string;
     attachmentsCleanupDesc: string;
+    attachmentsCleanupDescDevice: string;
+    attachmentsCleanupDescFile: string;
     attachmentsCleanupLastRun: string;
     attachmentsCleanupNever: string;
     attachmentsCleanupPendingDeletes: string;

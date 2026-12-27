@@ -2432,6 +2432,8 @@ export const jaOverrides: Record<string, string> = {
         'settings.syncDescription': 'データの同期方法を選びます。対応ビルドなら Dropbox はワンクリックで接続できます。「フォルダ同期」はローカルの同期フォルダを使い、WebDAV とセルフホストは自前のストレージ向けです。',
         'settings.attachmentsCleanup': '添付ファイルの整理',
         'settings.attachmentsCleanupDesc': '未使用の添付ファイルをこの端末と同期先から削除します。',
+        'settings.attachmentsCleanupDescDevice': '未使用の添付ファイルをこの端末から削除します。',
+        'settings.attachmentsCleanupDescFile': '未使用の添付ファイルをこの端末から削除します。同期フォルダー内のファイルは、別の端末がまだ必要とする可能性があるため残ります。',
         'settings.attachmentsCleanupLastRun': '最後に整理した日時',
         'settings.attachmentsCleanupNever': '未実行',
         'settings.attachmentsCleanupRun': '整理を実行',

@@ -1596,6 +1596,8 @@ export const trOverrides: Record<string, string> = {
         'settings.syncDescription': 'Mindwtr\'ın verilerinizi nasıl eşitleyeceğini seçin. Dropbox, desteklenen sürümlerde tek tıklamayla çalışır; Dosya yerel eşitleme klasörlerini kullanır; WebDAV ve Kendi Sunucunuz özel depolamayı kapsar.',
         'settings.attachmentsCleanup': 'Ek temizleme',
         'settings.attachmentsCleanupDesc': 'Kullanılmayan ek dosyalarını bu cihazdan ve eşitleme deponuzdan siler.',
+        'settings.attachmentsCleanupDescDevice': 'Kullanılmayan ek dosyalarını bu cihazdan siler.',
+        'settings.attachmentsCleanupDescFile': 'Kullanılmayan ek dosyalarını bu cihazdan siler. Eşitleme klasörünüzdeki dosyalar kalır, çünkü başka bir cihazın onlara hâlâ ihtiyacı olabilir.',
         'settings.attachmentsCleanupLastRun': 'Son temizlik',
         'settings.attachmentsCleanupNever': 'Asla',
         'settings.attachmentsCleanupRun': 'Temizlemeyi çalıştır',

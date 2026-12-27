@@ -2399,6 +2399,8 @@ export const svOverrides: Record<string, string> = {
         'settings.syncDescription': 'Välj hur Mindwtr synkar din data. Dropbox är ett klick i versioner som stödjer det; Fil fungerar med lokalt synkade mappar; WebDAV och Egen server täcker anpassad lagring.',
         'settings.attachmentsCleanup': 'Städa upp bilagor',
         'settings.attachmentsCleanupDesc': 'Tar bort oanvända bilagefiler från den här enheten och din synklagring.',
+        'settings.attachmentsCleanupDescDevice': 'Tar bort oanvända bilagefiler från den här enheten.',
+        'settings.attachmentsCleanupDescFile': 'Tar bort oanvända bilagefiler från den här enheten. Filerna i din synkmapp blir kvar, eftersom en annan enhet fortfarande kan behöva dem.',
         'settings.attachmentsCleanupLastRun': 'Senaste städning',
         'settings.attachmentsCleanupNever': 'Aldrig',
         'settings.attachmentsCleanupRun': 'Kör städning',

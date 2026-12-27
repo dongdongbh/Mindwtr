@@ -1662,6 +1662,8 @@ export const ptOverrides: Record<string, string> = {
         'settings.syncDescription': 'Configure uma pasta secundária para seus dados (p.ex. Dropbox, Syncthing). Para obter sincronização em vários dispositivos quase em tempo real, WebDAV é a opção mais recomendável em vez da sincronização por pastas.',
         'settings.attachmentsCleanup': 'Limpeza de anexo',
         'settings.attachmentsCleanupDesc': 'Exclui anexos sem uso deste dispositivo e do seu armazenamento de sincronização.',
+        'settings.attachmentsCleanupDescDevice': 'Exclui anexos sem uso deste dispositivo.',
+        'settings.attachmentsCleanupDescFile': 'Exclui anexos sem uso deste dispositivo. Os arquivos na sua pasta de sincronização permanecem, porque outro dispositivo ainda pode precisar deles.',
         'settings.attachmentsCleanupLastRun': 'Última limpeza',
         'settings.attachmentsCleanupNever': 'Nunca',
         'settings.attachmentsCleanupRun': 'Execute a limpeza',

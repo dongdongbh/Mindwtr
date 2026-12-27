@@ -2473,6 +2473,8 @@ export const daOverrides: Record<string, string> = {
     'settings.attachmentsCleanup': 'Oprydning af bilag',
     'settings.attachmentsCleanupDesc':
         'Sletter ubrugte vedhæftede filer fra denne enhed og dit synkroniseringslager.',
+    'settings.attachmentsCleanupDescDevice': 'Sletter ubrugte vedhæftede filer fra denne enhed.',
+    'settings.attachmentsCleanupDescFile': 'Sletter ubrugte vedhæftede filer fra denne enhed. Filerne i din synkroniseringsmappe bliver liggende, fordi en anden enhed stadig kan have brug for dem.',
     'settings.attachmentsCleanupLastRun': 'Sidste oprydning',
     'settings.attachmentsCleanupNever': 'Aldrig',
     'settings.attachmentsCleanupRun': 'Kør oprydning',

@@ -2363,6 +2363,8 @@ export const ukOverrides: Record<string, string> = {
     "settings.syncDescription": "Виберіть, як Mindwtr синхронізує ваші дані. У підтримуваних збірках Dropbox працює одним клацанням миші; Файл працює з локальними папками синхронізації; WebDAV і Self-Hosted охоплюють спеціальне сховище.",
     "settings.attachmentsCleanup": "Очищення вкладень",
     "settings.attachmentsCleanupDesc": "Видаляє невикористані файли вкладень із цього пристрою та сховища синхронізації.",
+    "settings.attachmentsCleanupDescDevice": "Видаляє невикористані файли вкладень із цього пристрою.",
+    "settings.attachmentsCleanupDescFile": "Видаляє невикористані файли вкладень із цього пристрою. Файли в папці синхронізації залишаються, бо вони ще можуть знадобитися іншому пристрою.",
     "settings.attachmentsCleanupLastRun": "Останнє прибирання",
     "settings.attachmentsCleanupNever": "Ніколи",
     "settings.attachmentsCleanupRun": "Запустіть очищення",

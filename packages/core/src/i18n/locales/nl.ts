@@ -692,6 +692,8 @@ export const nlOverrides: Record<string, string> = {
         'settings.syncDescription': 'Kies hoe Mindwtr je gegevens synchroniseert. Dropbox werkt met één klik in ondersteunde versies, Bestand gebruikt lokale synchronisatiemappen, en WebDAV en Zelf gehost dekken eigen opslag.',
         'settings.attachmentsCleanup': 'Opschonen van bijlagen',
         'settings.attachmentsCleanupDesc': 'Verwijdert ongebruikte bijlagebestanden van dit apparaat en je synchronisatieopslag.',
+        'settings.attachmentsCleanupDescDevice': 'Verwijdert ongebruikte bijlagebestanden van dit apparaat.',
+        'settings.attachmentsCleanupDescFile': 'Verwijdert ongebruikte bijlagebestanden van dit apparaat. Bestanden in je synchronisatiemap blijven staan, omdat een ander apparaat ze nog nodig kan hebben.',
         'settings.attachmentsCleanupLastRun': 'Laatste schoonmaakbeurt',
         'settings.attachmentsCleanupNever': 'Nooit',
         'settings.attachmentsCleanupRun': 'Voer het opruimen uit',

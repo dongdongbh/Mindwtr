@@ -1924,6 +1924,8 @@ export const csOverrides: Record<string, string> = {
         'settings.syncDescription': 'Zvolte, jak Mindwtr synchronizuje data. Dropbox je v podporovaných buildech na jedno kliknutí; Soubor funguje s lokálními synchronizovanými složkami; WebDAV a vlastní server pokrývají vlastní úložiště.',
         'settings.attachmentsCleanup': 'Úklid příloh',
         'settings.attachmentsCleanupDesc': 'Smaže nepoužívané soubory příloh z tohoto zařízení a synchronizačního úložiště.',
+        'settings.attachmentsCleanupDescDevice': 'Smaže nepoužívané soubory příloh z tohoto zařízení.',
+        'settings.attachmentsCleanupDescFile': 'Smaže nepoužívané soubory příloh z tohoto zařízení. Soubory ve složce synchronizace zůstanou, protože je může ještě potřebovat jiné zařízení.',
         'settings.attachmentsCleanupLastRun': 'Poslední úklid',
         'settings.attachmentsCleanupNever': 'Nikdy',
         'settings.attachmentsCleanupRun': 'Spustit úklid',

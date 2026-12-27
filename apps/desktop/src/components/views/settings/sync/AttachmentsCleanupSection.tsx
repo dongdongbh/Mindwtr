@@ -1,6 +1,9 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import type { SyncBackend } from '@mindwtr/core';
+
+import { SyncService } from '../../../../lib/sync-service';
 import { SettingRow, SettingsDisclosureCard } from '../SettingRow';
-import type { SettingsDataPageProps } from './types';
+import type { SettingsDataPageProps, SettingsSyncLabels } from './types';
 
 type AttachmentsCleanupSectionProps = Pick<
     SettingsDataPageProps,
@@ -13,6 +16,12 @@ type AttachmentsCleanupSectionProps = Pick<
     | 'isCleaningAttachments'
 >;
 
+const cleanupDescription = (backend: SyncBackend, t: SettingsSyncLabels): string => {
+    if (backend === 'off') return t.attachmentsCleanupDescDevice;
+    if (backend === 'file') return t.attachmentsCleanupDescFile;
+    return t.attachmentsCleanupDesc;
+};
+
 export function AttachmentsCleanupSection({
     attachmentsLastCleanupDisplay,
     isCleaningAttachments,
@@ -23,12 +32,16 @@ export function AttachmentsCleanupSection({
     t,
 }: AttachmentsCleanupSectionProps) {
     const [open, setOpen] = useState(false);
+    const [savedBackend, setSavedBackend] = useState<SyncBackend>('off');
+    useEffect(() => {
+        void SyncService.getSyncBackend().then(setSavedBackend).catch(() => undefined);
+    }, []);
 
     return (
         <SettingsDisclosureCard
             sectionKey="attachmentsCleanup"
             title={t.attachmentsCleanup}
-            description={t.attachmentsCleanupDesc}
+            description={cleanupDescription(savedBackend, t)}
             open={open}
             onToggle={() => setOpen((prev) => !prev)}
         >

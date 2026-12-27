@@ -1667,6 +1667,8 @@ export const deOverrides: Record<string, string> = {
         'settings.syncDescription': 'Richte einen sekundären Ordner ein, mit dem Deine Daten synchronisiert werden sollen (z. B. Dropbox, Syncthing). Für eine nahezu in Echtzeit erfolgende Synchronisierung auf mehreren Geräten wird WebDAV gegenüber Ordnersynchronisierungstools empfohlen.',
         'settings.attachmentsCleanup': 'Bereinigung von Anhängen',
         'settings.attachmentsCleanupDesc': 'Löscht ungenutzte Anhangsdateien von diesem Gerät und deinem Sync-Speicher.',
+        'settings.attachmentsCleanupDescDevice': 'Löscht ungenutzte Anhangsdateien von diesem Gerät.',
+        'settings.attachmentsCleanupDescFile': 'Löscht ungenutzte Anhangsdateien von diesem Gerät. Dateien in deinem Sync-Ordner bleiben erhalten, weil ein anderes Gerät sie noch brauchen könnte.',
         'settings.attachmentsCleanupLastRun': 'Letzte Bereinigung',
         'settings.attachmentsCleanupNever': 'Nie',
         'settings.attachmentsCleanupRun': 'Bereinigung ausführen',
