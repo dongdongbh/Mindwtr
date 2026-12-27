@@ -104,7 +104,6 @@ fn is_same_folder(folder: &Path, own: &Path) -> bool {
 }
 
 fn extension(title: &str) -> Option<String> {
-    let title = title.split(['?', '#']).next()?;
     let (_, extension) = title.rsplit_once('.')?;
     ((1..=8).contains(&extension.len())
         && extension.bytes().all(|byte| byte.is_ascii_alphanumeric()))
@@ -285,6 +284,8 @@ mod tests {
         let folders = folders();
         for (name, extension, mime_type) in [
             ("photo.JPG", ".jpg", Some("image/jpeg")),
+            ("Invoice #123.pdf", ".pdf", Some("application/pdf")),
+            ("Notes.txt#2.pdf", ".pdf", Some("application/pdf")),
             ("notes.md", ".md", Some("text/markdown")),
             ("backup.xyz", ".xyz", None),
             ("tool.exe", ".exe", None),
