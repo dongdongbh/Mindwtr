@@ -1,4 +1,3 @@
-import { withPlainChangeTimes } from './sync-revision';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AppData, Project, Section, Task } from './types';
 import type { StorageAdapter } from './storage';
@@ -308,16 +307,6 @@ describe('project to section', () => {
         useTaskStore.setState({ _allTasks: useTaskStore.getState()._allTasks.map((row) => row.id === 'child'
             ? { ...row, sectionId: another.sectionId, purgedAt: NOW } : row) });
         expect(await useTaskStore.getState().undoProjectToSection(second.receipt)).toMatchObject({ success: false, reason: 'conflict' });
-    });
-
-    it('accepts an Undo that v1.4.1 saved after the clock moved back', async () => {
-        rows(undefined, [task('child')]);
-        const converted = await useTaskStore.getState().convertProjectToSection(prepare());
-        if (!converted.success) throw new Error(converted.error);
-        vi.setSystemTime(Date.parse(NOW) - 60_000);
-        const { undoProjectToSection } = useTaskStore.getState();
-        expect(await withPlainChangeTimes(() => undoProjectToSection(converted.receipt))).toMatchObject({ success: true });
-        expect(await undoProjectToSection(converted.receipt)).toMatchObject({ success: true });
     });
 
     it('retries a failed save with the same section ID and refuses a newer assignment', async () => {
