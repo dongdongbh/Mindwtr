@@ -12,8 +12,6 @@ import type { SqliteClient } from './sqlite-adapter';
 import type { AppData } from './types';
 import * as logger from './logger';
 import savedJournals from './saved-journals-v1.4.0-voice.fixtures.json';
-import { journalHasPlainChangeTimes } from './journal-change-time';
-import { withPlainChangeTimes } from './sync-revision';
 const require = createRequire(import.meta.url);
 type Database = { exec: (sql: string) => void; prepare: (sql: string) => {
     run: (...params: unknown[]) => unknown; all: (...params: unknown[]) => unknown[]; get: (...params: unknown[]) => unknown }; close: () => void };
@@ -100,18 +98,15 @@ describe('a voice save journal that v1.4.0 left on the phone', () => {
             projects: db.prepare('SELECT id, title, status, color, areaId FROM projects ORDER BY rowid').all() });
         command(await env.methods.recoverCapture(envelope(capture)));
         command(await env.methods.commitCapture(envelope(capture)));
-        expect(journalHasPlainChangeTimes([JSON.stringify(envelope(result))])).toBe(true);
-        await withPlainChangeTimes(async () => {
-            command(await env.methods.recoverResult(envelope(result)));
-            expect(env.methods.validateResult(envelope(result))).toMatchObject({ ok: true });
-            command(await env.methods.commitResult(envelope(result)));
-        });
+        command(await env.methods.recoverResult(envelope(result)));
+        expect(env.methods.validateResult(envelope(result))).toMatchObject({ ok: true });
+        command(await env.methods.commitResult(envelope(result)));
         expect(read(env.db)).toEqual(after);
         expect(logs).toHaveBeenCalledWith('Save journal from an older version accepted', expect.objectContaining({
             context: { releaseCheck: 'v1.4.1/ios-save-journal-older-version', outcome: 'accepted' } }));
         close(env.db);
         const reopened = await open(path);
-        expect(command(await withPlainChangeTimes(() => reopened.methods.recoverResult(envelope(result))))).toMatchObject({ kind: 'saved' });
+        expect(command(await reopened.methods.recoverResult(envelope(result)))).toMatchObject({ kind: 'saved' });
         expect(read(reopened.db)).toEqual(after);
     });
 
@@ -129,8 +124,8 @@ describe('a voice save journal that v1.4.0 left on the phone', () => {
         const otherTask = envelope(result), otherProject = envelope(result);
         otherTask.prepared.taskAfter.description = 'Not spoken';
         otherProject.prepared.project = { ...library.projects[0], ...result.project, title: 'Not spoken' };
-        expect(withPlainChangeTimes(() => env.methods.validateResult(otherTask))).toMatchObject({ ok: false });
-        expect(withPlainChangeTimes(() => env.methods.validateResult(otherProject))).toMatchObject({ ok: false });
+        expect(env.methods.validateResult(otherTask)).toMatchObject({ ok: false });
+        expect(env.methods.validateResult(otherProject)).toMatchObject({ ok: false });
     });
 });
 

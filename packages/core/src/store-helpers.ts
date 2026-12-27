@@ -25,7 +25,7 @@ import {
 } from './project-status';
 import { safeParseDate } from './date';
 import { filterNotDeleted } from './sync-helpers';
-import { changeTimeAfter, nextRevision, normalizeRevision } from './sync-revision';
+import { nextRevision, normalizeRevision } from './sync-revision';
 import type { AiSettings, AppData, Area, Attachment, Person, Project, Section, Task, TaskStatus } from './types';
 import { generateUUID as uuidv4 } from './uuid';
 import type { DerivedState, SaveBaseState, TaskStore } from './store-types';
@@ -294,7 +294,7 @@ export function applyTaskUpdates(
     }
 
     return {
-        updatedTask: normalizeTaskLifecycleFields({ ...oldTask, ...finalUpdates, updatedAt: changeTimeAfter(now, oldTask) }),
+        updatedTask: normalizeTaskLifecycleFields({ ...oldTask, ...finalUpdates, updatedAt: now }),
         nextRecurringTask,
     };
 }
@@ -605,8 +605,8 @@ export const completeTaskForProjectArchive = (task: Task, archivedAt: string, de
     statusBeforeProjectArchive: task.status,
     completedAtBeforeProjectArchive: task.completedAt,
     isFocusedTodayBeforeProjectArchive: task.isFocusedToday,
-    projectArchivedAt: changeTimeAfter(archivedAt, task),
-    updatedAt: changeTimeAfter(archivedAt, task),
+    projectArchivedAt: archivedAt,
+    updatedAt: archivedAt,
     rev: nextRevision(task.rev),
     revBy: deviceId,
 });
@@ -628,23 +628,18 @@ export const cancelTaskForProjectArchive = (
     statusBeforeProjectArchive: task.status,
     completedAtBeforeProjectArchive: task.completedAt,
     isFocusedTodayBeforeProjectArchive: task.isFocusedToday,
-    projectArchivedAt: changeTimeAfter(operationAt, task),
-    updatedAt: changeTimeAfter(operationAt, task),
+    projectArchivedAt: operationAt,
+    updatedAt: operationAt,
     rev: nextRevision(task.rev),
     revBy: deviceId,
 });
-
-export const wasCompletedWithProjectArchive = (task: Task): boolean => (
-    task.completedAt === task.projectArchivedAt
-    || (task.completedAt !== undefined && task.completedAt === task.archivedAt)
-);
 
 export const restoreTaskFromProjectArchive = (task: Task, restoredAt: string, deviceId?: string): Task => {
     const previousStatus = task.statusBeforeProjectArchive;
     const archivedAt = task.projectArchivedAt;
     const wasCompletedByProject = task.status === 'done'
         && task.cancelledAt === undefined
-        && wasCompletedWithProjectArchive(task);
+        && task.completedAt === archivedAt;
     const wasCancelledByProject = task.status === 'archived'
         && normalizeCancellationTimestamp(task.cancelledAt) !== undefined
         && task.completedAt === undefined;
@@ -671,7 +666,7 @@ export const restoreTaskFromProjectArchive = (task: Task, restoredAt: string, de
         completedAtBeforeProjectArchive: undefined,
         isFocusedTodayBeforeProjectArchive: undefined,
         projectArchivedAt: undefined,
-        updatedAt: changeTimeAfter(restoredAt, task),
+        updatedAt: restoredAt,
         rev: nextRevision(task.rev),
         revBy: deviceId,
     };
@@ -724,7 +719,7 @@ const retireTaskProjectArchiveMetadata = (
         completedAtBeforeProjectArchive: undefined,
         isFocusedTodayBeforeProjectArchive: undefined,
         projectArchivedAt: undefined,
-        updatedAt: changeTimeAfter(retiredAt, task),
+        updatedAt: retiredAt,
         rev: nextRevision(task.rev),
         revBy: deviceId,
     };
@@ -741,18 +736,15 @@ export const clearDeletedTaskProjectArchiveMetadata = (task: Task): Task => {
     };
 };
 
-export const archiveSectionForProjectArchive = (section: Section, archivedAt: string, deviceId?: string): Section => {
-    const changeTime = changeTimeAfter(archivedAt, section);
-    return {
-        ...section,
-        deletedAt: changeTime,
-        deletedAtBeforeProjectArchive: section.deletedAt,
-        projectArchivedAt: changeTime,
-        updatedAt: changeTime,
-        rev: nextRevision(section.rev),
-        revBy: deviceId,
-    };
-};
+export const archiveSectionForProjectArchive = (section: Section, archivedAt: string, deviceId?: string): Section => ({
+    ...section,
+    deletedAt: archivedAt,
+    deletedAtBeforeProjectArchive: section.deletedAt,
+    projectArchivedAt: archivedAt,
+    updatedAt: archivedAt,
+    rev: nextRevision(section.rev),
+    revBy: deviceId,
+});
 
 
 export const isTaskSectionProjectArchiveReference = (
@@ -791,7 +783,7 @@ export const restoreSectionFromProjectArchive = (section: Section, restoredAt: s
         deletedAt: undefined,
         deletedAtBeforeProjectArchive: undefined,
         projectArchivedAt: undefined,
-        updatedAt: changeTimeAfter(restoredAt, section),
+        updatedAt: restoredAt,
         rev: nextRevision(section.rev),
         revBy: deviceId,
     };
@@ -833,7 +825,7 @@ export const applyTaskProjectReactivationTransition = (
         return normalizeProjectLifecycleFields({
             ...project,
             ...projectUpdates,
-            updatedAt: changeTimeAfter(now, project),
+            updatedAt: now,
             rev: nextRevision(project.rev),
             revBy: deviceId,
         });
@@ -895,7 +887,7 @@ export const applyProjectLifecycleTransition = (
     const repairSectionOnlyOwner = (original: Task, changed: Task): Task => original.projectId
         ? changed
         : changed === original
-            ? { ...changed, projectId: project.id, updatedAt: changeTimeAfter(now, changed), rev: nextRevision(changed.rev), revBy: deviceId }
+            ? { ...changed, projectId: project.id, updatedAt: now, rev: nextRevision(changed.rev), revBy: deviceId }
             : { ...changed, projectId: project.id };
     if (enteredArchive || activatedCancellation) {
         const cancelledAt = normalizedProject.cancelledAt;
@@ -906,13 +898,13 @@ export const applyProjectLifecycleTransition = (
                 changed = isTaskActionable(task)
                     ? cancelTaskForProjectArchive(task, cancelledAt!, deviceId, now)
                     : enteredArchive && !task.archivedAt
-                        ? { ...task, archivedAt: now, updatedAt: changeTimeAfter(now, task), rev: nextRevision(task.rev), revBy: deviceId }
+                        ? { ...task, archivedAt: now, updatedAt: now, rev: nextRevision(task.rev), revBy: deviceId }
                         : task;
             } else {
                 changed = !isTaskFinished(task) && task.status !== 'reference'
                     ? completeTaskForProjectArchive(task, now, deviceId)
                     : enteredArchive && !task.archivedAt
-                        ? { ...task, archivedAt: now, updatedAt: changeTimeAfter(now, task), rev: nextRevision(task.rev), revBy: deviceId }
+                        ? { ...task, archivedAt: now, updatedAt: now, rev: nextRevision(task.rev), revBy: deviceId }
                         : task;
             }
             return repairSectionOnlyOwner(task, changed);
@@ -930,7 +922,7 @@ export const applyProjectLifecycleTransition = (
             const changed = task.projectArchivedAt
                 ? restoreTaskFromProjectArchive(task, now, deviceId)
                 : task.status !== 'archived' && task.archivedAt
-                    ? { ...task, archivedAt: undefined, updatedAt: changeTimeAfter(now, task), rev: nextRevision(task.rev), revBy: deviceId }
+                    ? { ...task, archivedAt: undefined, updatedAt: now, rev: nextRevision(task.rev), revBy: deviceId }
                     : task;
             return repairSectionOnlyOwner(task, changed);
         });

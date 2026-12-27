@@ -20,7 +20,6 @@ import type { PreparedPersonDelete, PreparedTaskEditResult } from '../store-type
 import { generateUUID as uuidv4 } from '../uuid';
 import type { PeopleActions, Person, ProjectActionContext } from './shared';
 import { actionFail, actionOk, mutateEntities } from './shared';
-import { changeTimeAfter } from '../sync-revision';
 
 export const resolvePersonAddition = (people: readonly Person[], name: string): Person | null => {
     const key = getPersonNameKey(name);
@@ -42,7 +41,7 @@ export function planPersonAddition(people: readonly Person[], name: string, prop
         note: Object.prototype.hasOwnProperty.call(props ?? {}, 'note') ? normalizePersonNote(props?.note) : before.note,
         referenceLink: Object.prototype.hasOwnProperty.call(props ?? {}, 'referenceLink')
             ? normalizePersonReferenceLink(props?.referenceLink) : before.referenceLink,
-        rev: nextRevision(before.rev), revBy: deviceId, updatedAt: changeTimeAfter(now, before),
+        rev: nextRevision(before.rev), revBy: deviceId, updatedAt: now,
     } : {
         id, ...props, name: normalizedName,
         note: normalizePersonNote(props?.note), referenceLink: normalizePersonReferenceLink(props?.referenceLink),
@@ -72,7 +71,7 @@ export const personDeleteUpdates = (now: string): Pick<Person, 'deletedAt'> => (
 
 export function personDeleteEffect(person: Person, deviceId: string, now: string): PreparedPersonDelete['effect'] {
     return { person: { before: person, after: { ...person, ...personDeleteUpdates(now),
-        updatedAt: changeTimeAfter(now, person), rev: nextRevision(person.rev), revBy: deviceId } } };
+        updatedAt: now, rev: nextRevision(person.rev), revBy: deviceId } } };
 }
 
 export const createPeopleActions = ({

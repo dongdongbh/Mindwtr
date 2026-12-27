@@ -31,7 +31,7 @@ import {
 } from './import-source-reader';
 import { normalizeRecurrenceForLoad, parseRRuleString } from './recurrence';
 import { createProjectOrderReserver, normalizeTagId } from './store-helpers';
-import { changeTimeAfter, nextRevision } from './sync-revision';
+import { nextRevision } from './sync-revision';
 import { buildTaskContainerMovePatch } from './task-container-rules';
 import type { AppData, ChecklistItem, Task, TaskEnergyLevel, TaskPriority, TaskStatus } from './types';
 import { generateDeterministicUUID, generateUUID as uuidv4 } from './uuid';
@@ -1137,7 +1137,7 @@ export const applyMindwtrCsvImport = (
         return {
             ...task,
             ...move.updates,
-            updatedAt: changeTimeAfter(updatedAt, task),
+            updatedAt,
             rev: nextRevision(task.rev),
             revBy: applied.data.settings.deviceId,
         };

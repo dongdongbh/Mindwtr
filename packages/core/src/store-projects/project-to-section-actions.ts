@@ -5,7 +5,6 @@ import { planProjectToSection, sameProjectToSectionValue } from '../project-to-s
 import type { PreparedProjectToSection } from '../project-to-section';
 import type { Project, Section, Task } from '../types';
 import type { ProjectActionContext, ProjectToSectionActions } from './shared';
-import { changeTimeAfter } from '../sync-revision';
 
 const fail = (reason: 'conflict' | 'save-failed' | 'invalid') => ({
     success: false as const, reason,
@@ -48,7 +47,7 @@ const hasUndoneFootprint = (state: { _allProjects: Project[]; _allSections: Sect
     if (!source || !section || source.deletedAt || source.purgedAt || !section.deletedAt
         || source.rev !== nextRevision(command.source.after.rev)
         || section.rev !== nextRevision(command.section.rev)
-        || source.updatedAt !== changeTimeAfter(section.deletedAt, command.source.after)
+        || source.updatedAt !== section.deletedAt
         || source.revBy !== section.revBy
         || state._allTasks.some((task) => task.sectionId === command.sectionId))
         return false;
@@ -145,14 +144,14 @@ export const createProjectToSectionActions = ({ set, get, debouncedSave, flushPe
             const deviceId = state.settings.deviceId;
             if (!deviceId) return state;
             const now = new Date().toISOString();
-            const sourceAfter: Project = { ...source, deletedAt: undefined, updatedAt: changeTimeAfter(now, source),
+            const sourceAfter: Project = { ...source, deletedAt: undefined, updatedAt: now,
                 rev: nextRevision(source.rev), revBy: deviceId };
-            const sectionAfter: Section = { ...section, deletedAt: now, updatedAt: changeTimeAfter(now, section),
+            const sectionAfter: Section = { ...section, deletedAt: now, updatedAt: now,
                 rev: nextRevision(section.rev), revBy: deviceId };
             const beforeById = new Map(receipt.tasks.map(({ before }) => [before.id, before]));
             const tasks = state._allTasks.map((task) => {
                 const before = beforeById.get(task.id);
-                return before ? { ...task, ...taskAssignment(before), updatedAt: changeTimeAfter(now, task),
+                return before ? { ...task, ...taskAssignment(before), updatedAt: now,
                     rev: nextRevision(task.rev), revBy: deviceId } : task;
             });
             const projects = state._allProjects.map((project) => project.id === source.id ? sourceAfter : project);

@@ -18,7 +18,7 @@ use time::OffsetDateTime;
 use unicode_normalization::UnicodeNormalization;
 
 use crate::config::write_config_files;
-use crate::merged_row::{change_time_after, settle_merged_row, text_revision};
+use crate::merged_row::{settle_merged_row, text_revision};
 use crate::stale_task_merge::{
     is_edit_of_an_outdated_row, is_sync_edit_racing_an_outside_edit, merge_outdated_task_edit,
     merge_sync_edit_with_outside_edit, SyncFieldMergeTally,
@@ -2732,11 +2732,10 @@ fn stamp_reference_repair(entity: &mut Value, now: &str, rev_by: &str, tombstone
     let Some(entity) = entity.as_object_mut() else {
         return;
     };
-    let change_time = change_time_after(now, entity);
     if tombstone {
         entity.insert("deletedAt".to_string(), Value::String(now.to_string()));
     }
-    entity.insert("updatedAt".to_string(), Value::String(change_time));
+    entity.insert("updatedAt".to_string(), Value::String(now.to_string()));
     entity.insert("rev".to_string(), Value::Number(next_revision.into()));
     entity.insert("revBy".to_string(), Value::String(rev_by.to_string()));
 }

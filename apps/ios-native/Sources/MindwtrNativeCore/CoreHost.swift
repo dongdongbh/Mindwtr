@@ -19997,7 +19997,7 @@ private final class Engine: @unchecked Sendable {
             guard Set(pair.keys) == Set(["before", "after"]), let before = pair["before"] as? [String: Any],
                   let after = pair["after"] as? [String: Any], let id = before["id"] as? String, idSet.contains(id),
                   after["id"] as? String == id, changed.insert(id).inserted,
-                  Self.isInteger(after["rev"]), after["revBy"] as? String == device, (after["updatedAt"] as? String).map({ $0 >= at }) == true,
+                  Self.isInteger(after["rev"]), after["revBy"] as? String == device, after["updatedAt"] as? String == at,
                   Self.isInteger(after["boardOrder"]) else { throw HostFailure("INVALID_INPUT: Malformed Board order effect") }
         }
         let json = String(decoding: try JSONSerialization.data(withJSONObject: request), as: UTF8.self)

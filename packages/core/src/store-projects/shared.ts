@@ -8,7 +8,6 @@ import {
     persist,
     replaceEntitiesInArray,
 } from '../store-helpers';
-import { changeTimeAfter } from '../sync-revision';
 
 export type ProjectActions = Pick<
     TaskStore,
@@ -225,7 +224,7 @@ export const mutateEntities = async <K extends EntityCollection>(
         const changedEntities = pendingUpdates.map(({ entity, updates }) => ({
             ...entity,
             ...updates,
-            updatedAt: changeTimeAfter(now, entity),
+            updatedAt: now,
             rev: nextRevision(entity.rev),
             revBy: deviceState.deviceId,
         })) as EntityByCollection[K][];

@@ -47,7 +47,6 @@ import { compareTasksByProjectOrder, getProjectFlowMode } from '../task-utils';
 import { buildTaskContainerMovePatch, reserveTaskContainerProjectOrder } from '../task-container-rules';
 import type { PreparedAreaAuthority, SelectedProjectAvailabilityWrite } from '../store-types';
 import { getAttachmentAvailabilityPatch } from '../mobile-attachment-availability';
-import { changeTimeAfter } from '../sync-revision';
 
 const duplicateProjectAttachmentCopy = (attachment: NonNullable<Project['attachments']>[number], now: string,
     id: string, keepFileSource: boolean) => ({
@@ -219,7 +218,7 @@ const selectedProjectAvailabilityPlan = (before: Project, rawBefore: unknown[], 
     if (!Number.isSafeInteger(rev) || rev <= (before.rev ?? 0)) return null;
     const patch = getAttachmentAvailabilityPatch(selected, { ...selected, uri: targetURI, localStatus: 'available' });
     const after: Project = { ...before, attachments: before.attachments!.map((item) => item.id === attachmentId
-        ? { ...item, ...patch } : item), rev, revBy: deviceIdBefore ?? deviceIdToInitialize!, updatedAt: changeTimeAfter(updateAt, before) };
+        ? { ...item, ...patch } : item), rev, revBy: deviceIdBefore ?? deviceIdToInitialize!, updatedAt: updateAt };
     const rawAfter = [...rawBefore];
     for (const field of ['attachments', 'rev', 'revBy', 'updatedAt'] as const)
         rawAfter[PROJECT_SQLITE_COLUMNS.indexOf(field)] = field === 'attachments' ? JSON.stringify(after.attachments) : after[field];
@@ -266,7 +265,7 @@ export const projectWebDavAvailabilityWritePlan = (before: Project, rawBefore: u
 
         delete resolved.cloudKey; delete resolved.fileHash;
         return resolved;
-    }), rev, revBy: deviceIdBefore ?? deviceIdToInitialize!, updatedAt: changeTimeAfter(updateAt, before) };
+    }), rev, revBy: deviceIdBefore ?? deviceIdToInitialize!, updatedAt: updateAt };
     const rawAfter = [...rawBefore];
     for (const field of ['attachments', 'rev', 'revBy', 'updatedAt'] as const)
         rawAfter[PROJECT_SQLITE_COLUMNS.indexOf(field)] = field === 'attachments' ? JSON.stringify(after.attachments) : after[field];
@@ -292,9 +291,9 @@ export const projectRestoreEffect = (scope: PreparedTrashProjectRestore['scope']
         areaTitle: restoredArea
             ? (typeof target.areaTitle === 'string' && target.areaTitle.trim().length > 0
                 ? target.areaTitle : restoredArea.name) : undefined,
-        updatedAt: changeTimeAfter(now, target), rev: nextRevision(target.rev), revBy: deviceId };
+        updatedAt: now, rev: nextRevision(target.rev), revBy: deviceId };
     const sections = scope.sections.filter((row) => row.deletedAt === target.deletedAt).map((before) => ({
-        before, after: { ...before, deletedAt: undefined, updatedAt: changeTimeAfter(now, before),
+        before, after: { ...before, deletedAt: undefined, updatedAt: now,
             rev: nextRevision(before.rev), revBy: deviceId } as Section,
     }));
     const restoredSectionIds = new Set(scope.sections
@@ -303,7 +302,7 @@ export const projectRestoreEffect = (scope: PreparedTrashProjectRestore['scope']
         .map((before) => ({ before, after: { ...before, deletedAt: undefined,
             sectionId: before.sectionId && restoredSectionIds.has(before.sectionId)
                 ? before.sectionId : undefined,
-            updatedAt: changeTimeAfter(now, before), rev: nextRevision(before.rev), revBy: deviceId } as Task }));
+            updatedAt: now, rev: nextRevision(before.rev), revBy: deviceId } as Task }));
     return { project: { before: target, after: restoredProject }, tasks, sections };
 };
 
@@ -312,13 +311,13 @@ export const projectDeleteEffect = (scope: PreparedProjectDelete['scope'], devic
     now: string): PreparedProjectDelete['effect'] => {
     const project = scope.project;
     return {
-        project: { before: project, after: { ...project, deletedAt: now, updatedAt: changeTimeAfter(now, project),
+        project: { before: project, after: { ...project, deletedAt: now, updatedAt: now,
             rev: nextRevision(project.rev), revBy: deviceId } },
         sections: scope.sections.filter((row) => !row.deletedAt).map((before) => ({ before,
-            after: { ...before, deletedAt: now, updatedAt: changeTimeAfter(now, before),
+            after: { ...before, deletedAt: now, updatedAt: now,
                 rev: nextRevision(before.rev), revBy: deviceId } })),
         tasks: scope.tasks.filter((row) => !row.deletedAt).map((before) => ({ before,
-            after: { ...before, projectId: undefined, sectionId: undefined, updatedAt: changeTimeAfter(now, before),
+            after: { ...before, projectId: undefined, sectionId: undefined, updatedAt: now,
                 rev: nextRevision(before.rev), revBy: deviceId } })),
     };
 };
@@ -430,7 +429,7 @@ export const projectFocusEffect = (project: Project, focusedProjectCount: number
     deviceId: string, now: string): PreparedProjectFocus['effect'] | null => {
     const update = projectFocusToggleUpdate(project, focusedProjectCount);
     return update?.isFocused === focused ? { project: { before: project, after: {
-        ...project, ...update, updatedAt: changeTimeAfter(now, project), rev: nextRevision(project.rev), revBy: deviceId,
+        ...project, ...update, updatedAt: now, rev: nextRevision(project.rev), revBy: deviceId,
     } } } : null;
 };
 
@@ -443,7 +442,7 @@ export const projectRenameEffect = (project: Project, title: string, deviceId: s
     const transition = applyProjectLifecycleTransition(project, { title: normalizedTitle }, [], [], now, deviceId);
     return { project: { before: project, after: normalizeProjectLifecycleFields({
         ...project, ...transition.projectUpdates,
-        updatedAt: changeTimeAfter(now, project), rev: nextRevision(project.rev), revBy: deviceId,
+        updatedAt: now, rev: nextRevision(project.rev), revBy: deviceId,
     }) } };
 };
 
@@ -458,7 +457,7 @@ export const projectFlowEffect = (project: Project, action: Extract<ProjectFlowA
     const transition = applyProjectLifecycleTransition(project, patch, [], [], now, deviceId);
     return { project: { before: project, after: normalizeProjectLifecycleFields({
         ...project, ...transition.projectUpdates,
-        updatedAt: changeTimeAfter(now, project), rev: nextRevision(project.rev), revBy: deviceId,
+        updatedAt: now, rev: nextRevision(project.rev), revBy: deviceId,
     }) } };
 };
 
@@ -479,11 +478,11 @@ export const projectFlowModeEffect = (project: Project, sections: readonly Secti
     return {
         project: { before: project, after: normalizeProjectLifecycleFields({
             ...project, ...transition.projectUpdates,
-            updatedAt: changeTimeAfter(now, project), rev: nextRevision(project.rev), revBy: deviceId,
+            updatedAt: now, rev: nextRevision(project.rev), revBy: deviceId,
         }) },
         sections: sections.filter((section) => choiceById.has(section.id)).map((before) => ({
             before, after: { ...before, isSequential: choiceById.get(before.id),
-                updatedAt: changeTimeAfter(now, before), rev: nextRevision(before.rev), revBy: deviceId },
+                updatedAt: now, rev: nextRevision(before.rev), revBy: deviceId },
         })),
     };
 };
@@ -495,7 +494,7 @@ export const projectTaskSortEffect = (project: Project, sortBy: TaskSortBy, devi
     const transition = applyProjectLifecycleTransition(project, { taskSortBy: desired }, [], [], now, deviceId);
     const after = normalizeProjectLifecycleFields({
         ...project, ...transition.projectUpdates,
-        updatedAt: changeTimeAfter(now, project), rev: nextRevision(project.rev), revBy: deviceId,
+        updatedAt: now, rev: nextRevision(project.rev), revBy: deviceId,
     });
     if (!desired) delete after.taskSortBy;
     return { project: { before: project, after } };
@@ -511,7 +510,7 @@ export const projectNotesWriteEffect = (project: Project, text: string, deviceId
     const transition = applyProjectLifecycleTransition(project, { supportNotes: text }, [], [], now, deviceId);
     return { project: { before: project, after: normalizeProjectLifecycleFields({
         ...project, ...transition.projectUpdates,
-        updatedAt: changeTimeAfter(now, project), rev: nextRevision(project.rev), revBy: deviceId,
+        updatedAt: now, rev: nextRevision(project.rev), revBy: deviceId,
     }) } };
 };
 
@@ -523,7 +522,7 @@ export const projectTagsWriteEffect = (project: Project, intent: ProjectTagsInte
     const transition = applyProjectLifecycleTransition(project, { tagIds }, [], [], now, deviceId);
     return { project: { before: project, after: normalizeProjectLifecycleFields({
         ...project, ...transition.projectUpdates,
-        updatedAt: changeTimeAfter(now, project), rev: nextRevision(project.rev), revBy: deviceId,
+        updatedAt: now, rev: nextRevision(project.rev), revBy: deviceId,
     }) } };
 };
 
@@ -544,7 +543,7 @@ export const projectAttachmentWriteEffect = (project: Project, intent: ProjectAt
     const transition = applyProjectLifecycleTransition(project, { attachments }, [], [], now, deviceId);
     return { project: { before: project, after: normalizeProjectLifecycleFields({
         ...project, ...transition.projectUpdates,
-        updatedAt: changeTimeAfter(now, project), rev: nextRevision(project.rev), revBy: deviceId,
+        updatedAt: now, rev: nextRevision(project.rev), revBy: deviceId,
     }) } };
 };
 
@@ -558,7 +557,7 @@ export const projectFileRemoveWriteEffect = (project: Project, intent: ProjectFi
     const transition = applyProjectLifecycleTransition(project, { attachments }, [], [], now, deviceId);
     return { project: { before: project, after: normalizeProjectLifecycleFields({
         ...project, ...transition.projectUpdates,
-        updatedAt: changeTimeAfter(now, project), rev: nextRevision(project.rev), revBy: deviceId,
+        updatedAt: now, rev: nextRevision(project.rev), revBy: deviceId,
     }) } };
 };
 
@@ -571,7 +570,7 @@ export const projectFileAddWriteEffect = (project: Project, attachment: Attachme
     const transition = applyProjectLifecycleTransition(project, { attachments }, [], [], now, deviceId);
     return { project: { before: project, after: normalizeProjectLifecycleFields({
         ...project, ...transition.projectUpdates,
-        updatedAt: changeTimeAfter(now, project), rev: nextRevision(project.rev), revBy: deviceId,
+        updatedAt: now, rev: nextRevision(project.rev), revBy: deviceId,
     }) } };
 };
 
@@ -581,7 +580,7 @@ export const projectStatusEffect = (project: Project, status: 'active' | 'waitin
     const transition = applyProjectLifecycleTransition(project, { status }, [], [], now, deviceId);
     return { project: { before: project, after: normalizeProjectLifecycleFields({
         ...project, ...transition.projectUpdates,
-        updatedAt: changeTimeAfter(now, project), rev: nextRevision(project.rev), revBy: deviceId,
+        updatedAt: now, rev: nextRevision(project.rev), revBy: deviceId,
     }) } };
 };
 
@@ -604,7 +603,7 @@ export const projectLifecycleEffect = (scope: PreparedProjectLifecycle['scope'],
         ...scope.project,
         ...transition.projectUpdates,
         ...(statusChanged && incomingStatus !== 'active' ? { isFocused: false } : {}),
-        updatedAt: changeTimeAfter(now, scope.project),
+        updatedAt: now,
         rev: nextRevision(scope.project.rev),
         revBy: deviceId,
     });
@@ -625,7 +624,7 @@ export const projectLifecycleEffect = (scope: PreparedProjectLifecycle['scope'],
 export const projectCalendarReferenceEffect = (project: Project, value: Project['calendarReference'],
     deviceId: string, now: string): PreparedProjectDate['effect'] => ({
     project: { before: project, after: { ...project, calendarReference: value,
-        updatedAt: changeTimeAfter(now, project), rev: nextRevision(project.rev), revBy: deviceId } },
+        updatedAt: now, rev: nextRevision(project.rev), revBy: deviceId } },
 });
 
 export const projectDateEffect = (project: Project, field: 'startDate' | 'dueDate' | 'reviewAt', value: string | null,
@@ -633,7 +632,7 @@ export const projectDateEffect = (project: Project, field: 'startDate' | 'dueDat
     const transition = applyProjectLifecycleTransition(project, { [field]: value ?? undefined }, [], [], now, deviceId);
     return { project: { before: project, after: normalizeProjectLifecycleFields({
         ...project, ...transition.projectUpdates,
-        updatedAt: changeTimeAfter(now, project), rev: nextRevision(project.rev), revBy: deviceId,
+        updatedAt: now, rev: nextRevision(project.rev), revBy: deviceId,
     }) } };
 };
 
@@ -678,7 +677,7 @@ export const projectAreaEffect = (project: Project, areaId: string | null,
     const transition = applyProjectLifecycleTransition(project, patch, [], [], now, deviceId);
     return { project: { before: project, after: normalizeProjectLifecycleFields({
         ...project, ...transition.projectUpdates,
-        updatedAt: changeTimeAfter(now, project), rev: nextRevision(project.rev), revBy: deviceId,
+        updatedAt: now, rev: nextRevision(project.rev), revBy: deviceId,
     }) } };
 };
 
@@ -794,19 +793,17 @@ const commitProjectAvailabilityWrite = async (input: SelectedProjectAvailability
 
 export const projectPurgeEffect = (project: Project, tasks: readonly Task[], sections: readonly Section[],
     deviceId: string, now: string) => {
-    const purgedSections = sections.filter((row) => row.projectId === project.id);
-    const sectionIds = new Set(purgedSections.map((row) => row.id));
-    const purgedAt = changeTimeAfter(now, project, purgedSections);
+    const sectionIds = new Set(sections.filter((row) => row.projectId === project.id).map((row) => row.id));
     return {
         project: { before: project, after: compactPurgedProjectForLocalStorage({ ...project,
-            deletedAt: project.deletedAt ?? now, purgedAt, updatedAt: purgedAt,
+            deletedAt: project.deletedAt ?? now, purgedAt: now, updatedAt: now,
             rev: nextRevision(project.rev), revBy: deviceId }) },
-        sections: purgedSections.map((before) => ({ before,
-            after: compactPurgedProjectSectionTombstone({ ...before,
-                rev: nextRevision(before.rev), revBy: deviceId }, purgedAt) })),
+        sections: sections.filter((row) => sectionIds.has(row.id)).map((before) => ({ before,
+            after: compactPurgedProjectSectionTombstone({ ...before, deletedAt: now, updatedAt: now,
+                rev: nextRevision(before.rev), revBy: deviceId }, now) })),
         tasks: tasks.filter((row) => !row.deletedAt && (row.projectId === project.id
             || Boolean(row.sectionId && sectionIds.has(row.sectionId)))).map((before) => ({ before,
-            after: { ...before, projectId: undefined, sectionId: undefined, updatedAt: changeTimeAfter(now, before),
+            after: { ...before, projectId: undefined, sectionId: undefined, updatedAt: now,
                 rev: nextRevision(before.rev), revBy: deviceId } })),
     };
 };
@@ -1421,13 +1418,13 @@ export const createProjectCoreActions = ({
             const transition = applyProjectLifecycleTransition(project, plan.project, [], [], now, deviceId);
             const nextProject = normalizeProjectLifecycleFields({
                 ...project, ...transition.projectUpdates,
-                updatedAt: changeTimeAfter(now, project), rev: nextRevision(project.rev), revBy: deviceId,
+                updatedAt: now, rev: nextRevision(project.rev), revBy: deviceId,
             });
             const choiceById = new Map(plan.sections.map((entry) => [entry.id, entry.isSequential]));
             const changedSections = state._allSections
                 .filter((section) => choiceById.has(section.id))
                 .map((section) => ({ ...section, isSequential: choiceById.get(section.id),
-                    updatedAt: changeTimeAfter(now, section), rev: nextRevision(section.rev), revBy: deviceId }));
+                    updatedAt: now, rev: nextRevision(section.rev), revBy: deviceId }));
             sectionDefaults = changedSections.length;
             const newAllProjects = replaceEntitiesInArray(state._allProjects, [nextProject]);
             const newAllSections = changedSections.length > 0
@@ -1682,7 +1679,7 @@ export const createProjectCoreActions = ({
                         ...normalizeProjectLifecycleFields({
                             ...project,
                             ...finalProjectUpdates,
-                            updatedAt: changeTimeAfter(now, project),
+                            updatedAt: now,
                             rev: nextRevision(project.rev),
                             revBy: deviceState.deviceId,
                         }),
@@ -2065,15 +2062,13 @@ export const createProjectCoreActions = ({
                 state._allTasks, state._allProjects, new Set(), selectedIds);
             const settingsChanged = deviceState.updated || nextSettings !== deviceState.settings;
 
-            const purgedAt = changeTimeAfter(now, selectedProjects,
-                state._allSections.filter((section) => sectionIdsForProjects.has(section.id)));
             const newAllProjects = state._allProjects.map((project) =>
                 selectedIds.has(project.id)
                     ? compactPurgedProjectForLocalStorage({
                         ...project,
                         deletedAt: project.deletedAt ?? now,
-                        purgedAt,
-                        updatedAt: purgedAt,
+                        purgedAt: now,
+                        updatedAt: now,
                         rev: nextRevision(project.rev),
                         revBy: deviceState.deviceId,
                     })
@@ -2083,9 +2078,11 @@ export const createProjectCoreActions = ({
                 sectionIdsForProjects.has(section.id)
                     ? compactPurgedProjectSectionTombstone({
                         ...section,
+                        deletedAt: now,
+                        updatedAt: now,
                         rev: nextRevision(section.rev),
                         revBy: deviceState.deviceId,
-                    }, purgedAt)
+                    }, now)
                     : section
             );
             const newAllTasks = state._allTasks.map(task =>
@@ -2095,7 +2092,7 @@ export const createProjectCoreActions = ({
                         ...task,
                         projectId: undefined,
                         sectionId: undefined,
-                        updatedAt: changeTimeAfter(now, task),
+                        updatedAt: now,
                         rev: nextRevision(task.rev),
                         revBy: deviceState.deviceId,
                     }

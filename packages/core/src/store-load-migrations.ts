@@ -16,7 +16,6 @@ import {
     isTaskSectionProjectArchiveReference,
     nextRevision,
     writerIdOf,
-    wasCompletedWithProjectArchive,
 } from './store-helpers';
 import { isProjectCancelled } from './project-status';
 import { normalizeProjectRepeatFields } from './project-sync-schema';
@@ -27,7 +26,6 @@ import { runToEnd, type CooperativePass } from './cooperative';
 import { retainTaxonomyEffects } from './taxonomy-catalog';
 import { getTaskEditorDescriptionPlacementOutcome, migrateTaskEditorDescriptionPlacement, TASK_EDITOR_DEFAULTS_VERSION } from './task-editor-layout';
 import type { AppData, Area, Project, Task, TaskEditorFieldId, TaskEditorSettings } from './types';
-import { changeTimeAfter } from './sync-revision';
 
 
 export const MIGRATION_VERSION = 1;
@@ -279,7 +277,7 @@ const recoverLegacyProjectReferencesMigration: LoadMigration = {
 
             if (task.deletedAt || task.purgedAt || !task.projectId || !archivedProjectIds.has(task.projectId)
                 || task.statusBeforeProjectArchive !== 'reference' || !task.projectArchivedAt
-                || task.cancelledAt || !wasCompletedWithProjectArchive(task)
+                || task.cancelledAt || task.completedAt !== task.projectArchivedAt
                 || (task.status !== 'done' && task.status !== 'archived')
                 || (task.status === 'done' && task.updatedAt !== task.projectArchivedAt)) return task;
             count += 1;
@@ -292,7 +290,7 @@ const recoverLegacyProjectReferencesMigration: LoadMigration = {
                 completedAtBeforeProjectArchive: undefined,
                 isFocusedTodayBeforeProjectArchive: undefined,
                 projectArchivedAt: undefined,
-                updatedAt: changeTimeAfter(ctx.nowIso, task),
+                updatedAt: ctx.nowIso,
                 rev: nextRevision(task.rev),
                 revBy: writerIdOf(data.settings),
             };
@@ -349,7 +347,7 @@ const promoteScheduledTasksMigration: LoadMigration = {
             return {
                 ...task,
                 status: 'next' as const,
-                updatedAt: changeTimeAfter(ctx.nowIso, task),
+                updatedAt: ctx.nowIso,
                 rev: nextRevision(task.rev),
                 revBy: writerIdOf(data.settings),
             };
@@ -381,7 +379,7 @@ const autoArchiveStaleCompletedTasks = (
             archivedAt: context.nowIso,
             completedAt: Number.isFinite(completedAt) ? task.completedAt : task.updatedAt || context.nowIso,
             isFocusedToday: false,
-            updatedAt: changeTimeAfter(context.nowIso, task),
+            updatedAt: context.nowIso,
             rev: nextRevision(task.rev),
             revBy: context.deviceId,
         };
@@ -572,7 +570,7 @@ const dedupeAreasByNameMigration: LoadMigration = {
                 ...project,
                 areaId: remappedAreaId,
                 areaTitle: remappedArea?.name ?? project.areaTitle,
-                updatedAt: changeTimeAfter(ctx.nowIso, project),
+                updatedAt: ctx.nowIso,
                 rev: nextRevision(project.rev),
                 revBy: deviceId,
             };
@@ -583,7 +581,7 @@ const dedupeAreasByNameMigration: LoadMigration = {
             return {
                 ...task,
                 areaId: task.projectId ? undefined : remappedAreaId,
-                updatedAt: changeTimeAfter(ctx.nowIso, task),
+                updatedAt: ctx.nowIso,
                 rev: nextRevision(task.rev),
                 revBy: deviceId,
             };
@@ -670,7 +668,7 @@ const repairDanglingEntityReferencesMigration: LoadMigration = {
                 ...project,
                 areaId: undefined,
                 color: project.colorOverride ?? DEFAULT_PROJECT_COLOR,
-                updatedAt: changeTimeAfter(ctx.nowIso, project),
+                updatedAt: ctx.nowIso,
                 rev: nextRevision(project.rev),
                 revBy: deviceId,
             };
@@ -683,7 +681,7 @@ const repairDanglingEntityReferencesMigration: LoadMigration = {
             return {
                 ...section,
                 deletedAt: ctx.nowIso,
-                updatedAt: changeTimeAfter(ctx.nowIso, section),
+                updatedAt: ctx.nowIso,
                 rev: nextRevision(section.rev),
                 revBy: deviceId,
             };
@@ -721,7 +719,7 @@ const repairDanglingEntityReferencesMigration: LoadMigration = {
             }
             if (!taskChanged) return task;
             changed = true;
-            return { ...nextTask, updatedAt: changeTimeAfter(ctx.nowIso, task), rev: nextRevision(task.rev), revBy: deviceId };
+            return { ...nextTask, updatedAt: ctx.nowIso, rev: nextRevision(task.rev), revBy: deviceId };
         });
         return changed ? { ...data, projects, sections, tasks } : null;
     },

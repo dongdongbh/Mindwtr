@@ -90,7 +90,6 @@ import { buildNewProject, projectAreaOrderMax } from './store-projects/project-a
 import {
     compactPurgedTaskForLocalStorage,
 } from './tombstone-compaction';
-import { changeTimeAfter } from './sync-revision';
 
 const SLOW_TASK_UPDATE_LOG_THRESHOLD_MS = 500;
 
@@ -274,7 +273,7 @@ export const planTaskMutations = <TState,>({
     const updatedTask: Task = {
         ...task,
         ...buildUpdates(task, { now, state }),
-        updatedAt: changeTimeAfter(now, task),
+        updatedAt: now,
         rev: nextRevision(task.rev),
         revBy: deviceId,
     };
@@ -350,7 +349,7 @@ export const focusOrderEffect = (scope: PreparedFocusOrder['scope'], ids: readon
         const before = byId.get(id);
         const target = before && changedFocusOrder(before, targets);
         return before && target !== undefined ? [{ before, after: compactPurgedTaskForLocalStorage({
-            ...before, focusOrder: target, updatedAt: changeTimeAfter(preparedAt, before),
+            ...before, focusOrder: target, updatedAt: preparedAt,
             rev: nextRevision(before.rev), revBy: deviceId,
         }) }] : [];
     }) };
@@ -714,8 +713,6 @@ export const boardMoveScope = (state: TaskStore, task: Task): PreparedBoardMove[
 };
 
 
-export const boardMoveClock = (move: PreparedBoardMove, after: Task): string => move.clock.preparedAt ?? after.updatedAt;
-
 export const boardMoveEffect = (before: Task, status: Task['status'], move: PreparedBoardMove, at: string): Task => {
     if (!['inbox', 'next', 'waiting', 'someday', 'done'].includes(before.status)
         || !['inbox', 'next', 'waiting', 'someday'].includes(status)
@@ -926,7 +923,7 @@ export const planTaskToSection = ({ sourceTask, allTasks, allProjects, allSectio
     const deletedSource: Task = {
         ...sourceTask,
         deletedAt: now,
-        updatedAt: changeTimeAfter(now, sourceTask),
+        updatedAt: now,
         rev: nextRevision(sourceTask.rev),
         revBy: deviceId,
     };
@@ -1027,7 +1024,7 @@ const preparedTaskEditRefusal = (
 
 const preparedTaskEditUpdate = (current: Task, changes: PreparedTaskEdit['changes'], deviceId: string, updatedAt: string): Task => ({
     ...applyPreparedTaskEditChanges({ before: current, changes }),
-    rev: nextRevision(current.rev), revBy: deviceId, updatedAt: changeTimeAfter(updatedAt, current),
+    rev: nextRevision(current.rev), revBy: deviceId, updatedAt,
 });
 
 export function buildDuplicateTask({ sourceTask, asNextAction, copyId, now, deviceId, projectOrder, boardOrder, generateId = uuidv4 }: {
@@ -1469,7 +1466,7 @@ export function createTaskActions({ set, get, getStorage, debouncedSave, flushPe
                 if (!move || deviceIdToInitialize !== null || state.settings.deviceId !== move.deviceIdBefore
                     || !taskEditValuesEqual(boardMoveScope(state, source), move.scope) || !admitMove?.()) return state;
                 try {
-                    if (!matchesSavedJournal(boardMoveEffect(source, after.status, move, boardMoveClock(move, after)), after, matches)) return state;
+                    if (!matchesSavedJournal(boardMoveEffect(source, after.status, move, after.updatedAt), after, matches)) return state;
                 } catch (error) {
                     result = { success: false, reason: 'invalid', error: error instanceof Error ? error.message : 'Board Move scope refused' };
                     return state;

@@ -7,8 +7,6 @@ use crate::storage::{
     SYNC_BACKUP_RESTORE_REV_BY,
 };
 
-const NANOS_PER_MILLISECOND: i128 = 1_000_000;
-
 fn text_field<'a>(row: &'a Value, field: &str) -> Option<&'a str> {
     row.get(field)
         .and_then(Value::as_str)
@@ -82,32 +80,16 @@ fn at_most(time: String, limit: i128) -> String {
     if instant(&time).is_none_or(|instant| instant <= limit) {
         return time;
     }
-    format_instant(limit).unwrap_or(time)
-}
-
-fn format_instant(instant: i128) -> Option<String> {
-    OffsetDateTime::from_unix_timestamp_nanos(instant)
-        .ok()?
-        .format(format_description!(
-            "[year]-[month]-[day]T[hour]:[minute]:[second].[subsecond digits:3]Z"
-        ))
+    OffsetDateTime::from_unix_timestamp_nanos(limit)
         .ok()
-}
-
-pub(crate) fn change_time_after(clock: &str, row: &Map<String, Value>) -> String {
-    let latest_seen = ["updatedAt", "deletedAt", "purgedAt"]
-        .into_iter()
-        .filter_map(|field| row.get(field).and_then(Value::as_str))
-        .filter_map(instant)
-        .max();
-    latest_seen
-        .zip(instant(clock))
-        .filter(|(latest, now)| latest > now)
-        .and_then(|(latest, _)| {
-            let next_millisecond = latest.div_euclid(NANOS_PER_MILLISECOND) + 1;
-            format_instant(next_millisecond * NANOS_PER_MILLISECOND)
+        .and_then(|limit| {
+            limit
+                .format(format_description!(
+                    "[year]-[month]-[day]T[hour]:[minute]:[second].[subsecond digits:3]Z"
+                ))
+                .ok()
         })
-        .unwrap_or_else(|| clock.to_string())
+        .unwrap_or(time)
 }
 
 fn merge_onto_live_row(live: &Value, loser: &Value, clock: MergeClock) -> Value {
@@ -206,41 +188,5 @@ pub(crate) fn settle_merged_row(
         merge_onto_deleted_row(winner, loser, carries_project_archive_marks, clock)
     } else {
         merge_onto_live_row(winner, loser, clock)
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::change_time_after;
-    use serde_json::json;
-
-    fn after(clock: &str, row: serde_json::Value) -> String {
-        change_time_after(clock, row.as_object().unwrap())
-    }
-
-    #[test]
-    fn change_time_is_later_than_every_time_the_row_holds() {
-        let clock = "2026-12-26T12:00:00.123456789Z";
-        let created = "2026-12-01T08:00:00.000Z";
-        let seen = "2026-12-27T12:00:00.000Z";
-        let next = "2026-12-27T12:00:00.001Z";
-        assert_eq!(after(clock, json!({"updatedAt": created})), clock);
-        assert_eq!(after(clock, json!({"updatedAt": seen})), next);
-        assert_eq!(
-            after(clock, json!({"updatedAt": created, "deletedAt": seen})),
-            next
-        );
-        assert_eq!(
-            after(clock, json!({"updatedAt": "2026-12-26T12:00:00.123Z"})),
-            clock
-        );
-        assert_eq!(after(clock, json!({"updatedAt": "not a time"})), clock);
-    }
-
-    #[test]
-    fn change_time_ignores_the_delete_time_of_the_same_change() {
-        let clock = "2026-12-26T12:00:00Z";
-        let row = json!({"updatedAt": "2026-12-01T08:00:00.000Z", "deletedAt": clock});
-        assert_eq!(after(clock, row), clock);
     }
 }

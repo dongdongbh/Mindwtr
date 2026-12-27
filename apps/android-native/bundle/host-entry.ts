@@ -180,9 +180,6 @@ import { createSandboxData } from '../../../packages/core/src/sandbox-data';
 import { waitForSyncDocumentOperationsIdle } from '../../../packages/core/src/data-transfer-transaction';
 import { countTasksForIconBadge } from '../../../packages/core/src/task-icon-badge';
 import { syncPassphraseBytes } from '../../../packages/core/src/sync-crypto';
-import { isSavedJournalMethod, journalHasPlainChangeTimes } from '../../../packages/core/src/journal-change-time';
-import { acceptOlderSavedJournal } from '../../../packages/core/src/saved-journal-match';
-import { withPlainChangeTimes } from '../../../packages/core/src/sync-revision';
 import { createIOSStartupPromptHost, createNativeAbout } from './host-about';
 import { readShareCard } from './host-share-card';
 import { createNativeAppSearch, type AppSearchCall } from './host-app-search';
@@ -625,15 +622,12 @@ let nativePomodoroSettlementPending = false;
 let nativePomodoroCompletionRevision: { taskId: string; beforeRevision: string; afterRevision: string;
     adapter: ReturnType<typeof getStorageAdapter> } | null = null;
 
-let commandHasPlainChangeTimes = false;
-
 const submit = (work: (signal: AbortSignal) => Promise<unknown>): string => {
     const id = nextId++;
     const slot: Pending = { done: false, controller: new AbortController() };
     pending.set(id, slot);
     const tasks = useTaskStore.getState()._allTasks;
-    const run = () => work(slot.controller.signal);
-    void (commandHasPlainChangeTimes ? withPlainChangeTimes(run) : run()).then(async value => {
+    void work(slot.controller.signal).then(async value => {
         if (tasks !== useTaskStore.getState()._allTasks || nativePomodoroSettlementPending) await reconcileNativePomodoroAfterTaskChange();
         return value;
     }).then(
@@ -9790,16 +9784,6 @@ globalThis.MindwtrHost = {
         });
     },
 };
-
-const hostMethods = globalThis.MindwtrHost as Record<string, (...args: unknown[]) => unknown>;
-for (const [method, command] of Object.entries(hostMethods)) {
-    if (!isSavedJournalMethod(method)) continue;
-    hostMethods[method] = (...args) => {
-        commandHasPlainChangeTimes = journalHasPlainChangeTimes(args);
-        if (commandHasPlainChangeTimes) acceptOlderSavedJournal();
-        try { return command.apply(hostMethods, args); } finally { commandHasPlainChangeTimes = false; }
-    };
-}
 
 if (globalThis.__mindwtrIntlCheck === true) {
     try { runIntlCheck(); } catch (error) { native().log(`Native Android intl check failed: ${error instanceof Error ? error.message : String(error)}`); }

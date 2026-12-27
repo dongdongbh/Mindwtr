@@ -4,7 +4,6 @@ import { ensureDeviceId, createProjectOrderReserver, nextRevision } from './stor
 import { compareTasksByProjectOrder } from './task-utils';
 import { projectSectionOrderMax, sameSectionDeleteJson } from './store-projects/section-actions';
 import { buildTaskMovePatch } from './task-container-rules';
-import { changeTimeAfter } from './sync-revision';
 
 type SectionMoveState = Pick<TaskStore, '_allProjects' | '_allSections' | '_allTasks'>;
 type PreparationState = SectionMoveState & Pick<TaskStore, 'settings'>;
@@ -171,7 +170,7 @@ export const planSectionMoveToProject = (
         ...section,
         projectId: destination.id,
         order: nextSectionOrder,
-        updatedAt: changeTimeAfter(preparedAt, section),
+        updatedAt: preparedAt,
         rev: nextRevision(section.rev),
         revBy: deviceId,
     };
@@ -188,7 +187,7 @@ export const planSectionMoveToProject = (
                 ...assignment,
                 order,
                 orderNum: order,
-                updatedAt: changeTimeAfter(preparedAt, before),
+                updatedAt: preparedAt,
                 rev: nextRevision(before.rev),
                 revBy: deviceId,
             },
@@ -199,7 +198,7 @@ export const planSectionMoveToProject = (
         after: {
             ...before,
             sectionId: undefined,
-            updatedAt: changeTimeAfter(preparedAt, before),
+            updatedAt: preparedAt,
             rev: nextRevision(before.rev),
             revBy: deviceId,
         },

@@ -9,7 +9,6 @@ import { logProjectFlowModeSaved, sameProjectSqliteRow } from './project-actions
 import type { PreparedProjectFlowV3, PreparedProjectSectionCreate, PreparedProjectSectionDelete, PreparedProjectSectionRename, PreparedTaskEditResult } from '../store-types';
 import type { ProjectActionContext, Section, SectionActions, Task } from './shared';
 import { actionFail, actionOk, mutateEntities } from './shared';
-import { changeTimeAfter } from '../sync-revision';
 
 export const projectSectionOrderMax = (sections: readonly Section[], projectId: string): number =>
     sections.filter((section) => section.projectId === projectId && !section.deletedAt)
@@ -75,7 +74,7 @@ const sameSectionDeleteTaskSqliteRow = (left: Task, right: Task): boolean => {
 
 export const sectionRenameEffect = (before: Section, title: string, deviceId: string,
     now: string): PreparedProjectSectionRename['effect'] => ({
-    section: { before, after: { ...before, title: title.trim(), updatedAt: changeTimeAfter(now, before),
+    section: { before, after: { ...before, title: title.trim(), updatedAt: now,
         rev: nextRevision(before.rev), revBy: deviceId } },
 });
 
@@ -83,15 +82,15 @@ export const sectionFlowEffect = (before: Section, sequential: boolean, deviceId
     now: string): PreparedProjectFlowV3['effect'] | null => {
     if (!before.title || (before.isSequential === true) === sequential) return null;
     return { section: { before, after: { ...before, isSequential: sequential,
-        updatedAt: changeTimeAfter(now, before), rev: nextRevision(before.rev), revBy: deviceId } } };
+        updatedAt: now, rev: nextRevision(before.rev), revBy: deviceId } } };
 };
 
 export const sectionDeleteEffect = (section: Section, tasks: readonly Task[], deviceId: string,
     now: string): PreparedProjectSectionDelete['effect'] => ({
-    section: { before: section, after: { ...section, deletedAt: now, updatedAt: changeTimeAfter(now, section),
+    section: { before: section, after: { ...section, deletedAt: now, updatedAt: now,
         rev: nextRevision(section.rev), revBy: deviceId } },
     tasks: tasks.map((before) => ({ before, after: { ...before, sectionId: undefined,
-        updatedAt: changeTimeAfter(now, before), rev: nextRevision(before.rev), revBy: deviceId } })),
+        updatedAt: now, rev: nextRevision(before.rev), revBy: deviceId } })),
 });
 
 export const createSectionActions = ({

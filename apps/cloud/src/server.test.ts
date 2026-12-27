@@ -4517,36 +4517,6 @@ describe('cloud server api', () => {
         expect((independentBody.projects as Array<{ id: string }>).map((project) => project.id)).toEqual(['project-1', 'project-2']);
     });
 
-    test('REST changes are later than the last change that a device with a wrong clock made', async () => {
-        const seen = '2999-01-01T00:00:00.000Z';
-        const next = '2999-01-01T00:00:00.001Z';
-        const edited = '00000000-0000-4000-8000-000000000001', deleted = '00000000-0000-4000-8000-000000000002';
-        const row = (id: string) => ({ id, title: id, order: 0, rev: 3, revBy: 'device-a', createdAt: '2026-01-01T00:00:00.000Z', updatedAt: seen });
-        const headers = { ...authHeaders, 'content-type': 'application/json' };
-        const stored = await fetch(`${baseUrl}/v1/data`, { method: 'PUT', headers, body: JSON.stringify({
-            tasks: [{ ...row(edited), status: 'next', tags: [], contexts: [] }, { ...row(deleted), status: 'next', tags: [], contexts: [] }],
-            projects: [{ ...row('project'), status: 'active', color: '#111111', tagIds: [] }],
-            sections: [{ ...row('section'), projectId: 'project' }],
-            areas: [{ ...row('area'), name: 'area', color: '#111111' }], people: [], settings: {},
-        }) });
-        expect(stored.status).toBe(200);
-
-        for (const [path, field, value] of [[`tasks/${edited}`, 'title', 'New'], ['projects/project', 'title', 'New'],
-            ['sections/section', 'title', 'New'], ['areas/area', 'name', 'New']] as const) {
-            const reply = await fetch(`${baseUrl}/v1/${path}`, { method: 'PATCH', headers, body: JSON.stringify({ [field]: value }) });
-            expect(reply.status).toBe(200);
-        }
-        expect((await fetch(`${baseUrl}/v1/tasks/${deleted}`, { method: 'DELETE', headers })).status).toBe(200);
-
-        const data = await (await fetch(`${baseUrl}/v1/data`, { headers })).json();
-        const rows = [...data.tasks, ...data.projects, ...data.sections, ...data.areas] as { id: string; updatedAt: string; deletedAt?: string }[];
-        expect(rows.map(({ id, updatedAt }) => [id, updatedAt])).toEqual(
-            [edited, deleted, 'project', 'section', 'area'].map((id) => [id, next]),
-        );
-        const deletedAt = rows.find(({ id }) => id === deleted)?.deletedAt ?? '';
-        expect(deletedAt > '2026' && deletedAt < seen).toBe(true);
-    });
-
     test('supports REST create and patch for areas, projects, and sections', async () => {
         const areaResponse = await fetch(`${baseUrl}/v1/areas`, {
             method: 'POST',

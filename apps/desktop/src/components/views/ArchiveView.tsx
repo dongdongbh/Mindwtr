@@ -81,7 +81,7 @@ const ArchiveProjectRow = memo(function ArchiveProjectRow({
     const handleOpen = useCallback(() => onOpen(project.id), [onOpen, project.id]);
     const handleRestore = useCallback(() => onRestore(project.id), [onRestore, project.id]);
     const handleDelete = useCallback(() => onDelete(project), [onDelete, project]);
-    const outcomeTimestamp = project.cancelledAt || project.archivedAt || project.updatedAt;
+    const outcomeTimestamp = project.cancelledAt || project.updatedAt;
     const archivedText = `${project.cancelledAt
         ? tFallback(t, 'projects.cancelled', 'Cancelled')
         : tFallback(t, 'list.done', 'Completed')}: ${outcomeTimestamp ? safeFormatDate(outcomeTimestamp, 'Pp', outcomeTimestamp) : 'Unknown'}`;

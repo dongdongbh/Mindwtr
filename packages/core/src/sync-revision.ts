@@ -89,35 +89,3 @@ export const withCarriedRevision = <T extends RevisionStamp>(row: T, other: Revi
     const textRevision = String(textRevisionOf(row)).padStart(16, '0');
     return { ...row, rev: other.rev, revBy: `!${textRevision}:${revisionWriter(row.revBy) ?? ''}` };
 };
-
-type ChangeTimes = { updatedAt?: string | null; deletedAt?: string | null; purgedAt?: string | null };
-type SeenRows = ChangeTimes | null | undefined | ReadonlyArray<ChangeTimes | null | undefined>;
-
-const LATEST_CHANGE_TIME_MS = Date.parse('9999-12-31T23:59:59.999Z');
-
-export const latestChangeTimeOf = (row: ChangeTimes | null | undefined): number => (
-    [row?.updatedAt, row?.deletedAt, row?.purgedAt].reduce((latest, time) => {
-        const parsed = Date.parse(time ?? '');
-        return parsed > latest ? parsed : latest;
-    }, Number.NEGATIVE_INFINITY)
-);
-
-let plainChangeTimeCommands = 0;
-
-export const withPlainChangeTimes = <T>(work: () => T): T => {
-    const finish = () => { plainChangeTimeCommands -= 1; };
-    plainChangeTimeCommands += 1;
-    let result: T;
-    try { result = work(); } catch (error) { finish(); throw error; }
-    if (result instanceof Promise) return result.finally(finish) as T;
-    finish();
-    return result;
-};
-
-export const changeTimeAfter = (clock: string, ...seen: readonly SeenRows[]): string => {
-    if (plainChangeTimeCommands > 0) return clock;
-    const latest = (seen.flat() as ReadonlyArray<ChangeTimes | null | undefined>)
-        .reduce((time, row) => Math.max(time, latestChangeTimeOf(row)), Number.NEGATIVE_INFINITY);
-    if (latest === Number.NEGATIVE_INFINITY || latest <= Date.parse(clock) || latest >= LATEST_CHANGE_TIME_MS) return clock;
-    return new Date(latest + 1).toISOString();
-};

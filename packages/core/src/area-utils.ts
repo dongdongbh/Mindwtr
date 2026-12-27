@@ -1,5 +1,5 @@
 import type { AppSettings, Area, DefaultTaskAreaMode } from './types';
-import { changeTimeAfter, nextRevision } from './sync-revision';
+import { nextRevision } from './sync-revision';
 
 export const normalizeAreaNameKey = (name: unknown): string => (
     typeof name === 'string' ? name.trim().toLowerCase() : ''
@@ -65,7 +65,7 @@ export const dedupeLiveAreasByName = (
         return {
             ...area,
             deletedAt: options.nowIso,
-            updatedAt: changeTimeAfter(options.nowIso, area),
+            updatedAt: options.nowIso,
             rev: nextRevision(area.rev),
             ...(options.revBy ? { revBy: options.revBy } : {}),
         };

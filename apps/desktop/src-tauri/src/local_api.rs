@@ -1,4 +1,3 @@
-use crate::merged_row::change_time_after;
 use crate::storage::{
     ensure_data_file, load_data_snapshot, mutate_project_rows_with_retries,
     mutate_task_rows_with_receipt_retries, mutate_task_rows_with_retries, ProjectMutationReadScope,
@@ -1807,7 +1806,8 @@ fn mutate_task_operation(
             let task = update_task_in_data(data, &id, |task| {
                 let now = now_iso();
                 task.insert("deletedAt".to_string(), Value::String(now.clone()));
-                stamp_entity(task, &now, &device_id);
+                task.insert("updatedAt".to_string(), Value::String(now));
+                bump_task_revision(task, &device_id);
                 Ok(())
             })?;
             Ok((id.clone(), vec![task]))
@@ -2426,8 +2426,7 @@ fn changed_project_rows(before: &Value, after: &Value) -> ProjectMutationRows {
 }
 
 fn stamp_entity(row: &mut Map<String, Value>, at: &str, device_id: &str) {
-    let change_time = change_time_after(at, row);
-    row.insert("updatedAt".into(), Value::String(change_time));
+    row.insert("updatedAt".into(), Value::String(at.into()));
     bump_task_revision(row, device_id);
 }
 
@@ -2840,7 +2839,8 @@ fn patch_area_in_data(
                     project.insert("areaTitle".to_string(), json!(title));
                 }
             }
-            stamp_entity(project, now, &device_id);
+            project.insert("updatedAt".to_string(), json!(now));
+            bump_task_revision(project, &device_id);
             projects.push(Value::Object(project.clone()));
         }
     }
@@ -2852,7 +2852,8 @@ fn patch_area_in_data(
             area.insert(field, value);
         }
     }
-    stamp_entity(&mut area, now, &device_id);
+    area.insert("updatedAt".to_string(), json!(now));
+    bump_task_revision(&mut area, &device_id);
     let area = Value::Object(area);
     for item in ensure_array_mut(data, "areas")? {
         if item.get("id").and_then(Value::as_str) == Some(id) {
@@ -3110,7 +3111,7 @@ fn apply_project_archive_to_task(
     }
     task.insert(
         "projectArchivedAt".to_string(),
-        Value::String(change_time_after(archived_at, task)),
+        Value::String(archived_at.to_string()),
     );
     task.insert(
         "archivedAt".to_string(),
@@ -3133,7 +3134,11 @@ fn apply_project_archive_to_task(
         );
         task.remove("cancelledAt");
     }
-    stamp_entity(task, archived_at, device_id);
+    task.insert(
+        "updatedAt".to_string(),
+        Value::String(archived_at.to_string()),
+    );
+    bump_task_revision(task, device_id);
 }
 
 fn restore_task_from_project_archive(
@@ -3167,13 +3172,7 @@ fn restore_task_from_project_archive(
         .unwrap_or("inbox");
     let completed_by_project = status == "done"
         && !valid_cancellation_timestamp(task.get("cancelledAt"))
-        && task
-            .get("completedAt")
-            .and_then(Value::as_str)
-            .is_some_and(|completed_at| {
-                completed_at == archived_at
-                    || task.get("archivedAt").and_then(Value::as_str) == Some(completed_at)
-            });
+        && task.get("completedAt").and_then(Value::as_str) == Some(archived_at.as_str());
     let cancelled_by_project = status == "archived"
         && valid_cancellation_timestamp(task.get("cancelledAt"))
         && !has_non_empty_string(task, "completedAt");
@@ -3197,7 +3196,11 @@ fn restore_task_from_project_archive(
     task.remove("isFocusedTodayBeforeProjectArchive");
     task.remove("projectArchivedAt");
     task.remove("archivedAt");
-    stamp_entity(task, restored_at, device_id);
+    task.insert(
+        "updatedAt".to_string(),
+        Value::String(restored_at.to_string()),
+    );
+    bump_task_revision(task, device_id);
     true
 }
 
@@ -3268,7 +3271,11 @@ fn apply_project_lifecycle_to_children(
                     );
                 }
                 if needs_archive_stamp || needs_owner_repair {
-                    stamp_entity(task_object, operation_at, device_id);
+                    task_object.insert(
+                        "updatedAt".to_string(),
+                        Value::String(operation_at.to_string()),
+                    );
+                    bump_task_revision(task_object, device_id);
                     changed_tasks.push(Value::Object(task_object.clone()));
                 }
                 continue;
@@ -3286,7 +3293,11 @@ fn apply_project_lifecycle_to_children(
                 && has_non_empty_string(task_object, "archivedAt")
             {
                 task_object.remove("archivedAt");
-                stamp_entity(task_object, operation_at, device_id);
+                task_object.insert(
+                    "updatedAt".to_string(),
+                    Value::String(operation_at.to_string()),
+                );
+                bump_task_revision(task_object, device_id);
                 changed = true;
             }
             if needs_owner_repair {
@@ -3295,7 +3306,11 @@ fn apply_project_lifecycle_to_children(
                     Value::String(project_id.to_string()),
                 );
                 if !changed {
-                    stamp_entity(task_object, operation_at, device_id);
+                    task_object.insert(
+                        "updatedAt".to_string(),
+                        Value::String(operation_at.to_string()),
+                    );
+                    bump_task_revision(task_object, device_id);
                 }
                 changed = true;
             }
@@ -3318,10 +3333,14 @@ fn apply_project_lifecycle_to_children(
                 continue;
             }
             section_object.remove("deletedAtBeforeProjectArchive");
-            stamp_entity(section_object, operation_at, device_id);
-            let change_time = section_object["updatedAt"].clone();
-            section_object.insert("deletedAt".to_string(), change_time.clone());
-            section_object.insert("projectArchivedAt".to_string(), change_time);
+            section_object.insert(
+                "deletedAt".to_string(),
+                Value::String(operation_at.to_string()),
+            );
+            section_object.insert(
+                "projectArchivedAt".to_string(),
+                Value::String(operation_at.to_string()),
+            );
         } else {
             let Some(archived_at) = section_object
                 .get("projectArchivedAt")
@@ -3344,8 +3363,12 @@ fn apply_project_lifecycle_to_children(
             section_object.remove("deletedAt");
             section_object.remove("deletedAtBeforeProjectArchive");
             section_object.remove("projectArchivedAt");
-            stamp_entity(section_object, operation_at, device_id);
         }
+        section_object.insert(
+            "updatedAt".to_string(),
+            Value::String(operation_at.to_string()),
+        );
+        bump_task_revision(section_object, device_id);
         changed_sections.push(Value::Object(section_object.clone()));
     }
     Ok((changed_tasks, changed_sections))
@@ -3477,7 +3500,8 @@ pub(crate) fn patch_project_in_data(
         &device_id,
         cancellation_at.as_deref(),
     )?;
-    stamp_entity(&mut project, &now, &device_id);
+    project.insert("updatedAt".to_string(), Value::String(now));
+    bump_task_revision(&mut project, &device_id);
 
     let projects = ensure_array_mut(data, "projects")?;
     let stored = projects
@@ -3546,7 +3570,8 @@ fn apply_project_delete_or_restore_at(
     } else {
         project.insert("deletedAt".to_string(), json!(now));
     }
-    stamp_entity(&mut project, now, device_id);
+    project.insert("updatedAt".to_string(), json!(now));
+    bump_task_revision(&mut project, device_id);
     let mut changed = ProjectMutationRows::default();
     let mut section_ids = HashSet::new();
     let mut live_section_ids = HashSet::new();
@@ -3568,7 +3593,8 @@ fn apply_project_delete_or_restore_at(
                 } else {
                     object.insert("deletedAt".to_string(), json!(now));
                 }
-                stamp_entity(object, now, device_id);
+                object.insert("updatedAt".to_string(), json!(now));
+                bump_task_revision(object, device_id);
                 changed.sections.push(section.clone());
             }
         }
@@ -3609,7 +3635,8 @@ fn apply_project_delete_or_restore_at(
                 object.remove("projectId");
                 object.remove("sectionId");
             }
-            stamp_entity(object, now, device_id);
+            object.insert("updatedAt".to_string(), json!(now));
+            bump_task_revision(object, device_id);
             changed.tasks.push(task.clone());
         }
     }
@@ -4406,7 +4433,8 @@ fn apply_task_action(
         }
         _ => unreachable!("action already validated above"),
     }
-    stamp_entity(task, now, device_id);
+    task.insert("updatedAt".to_string(), Value::String(now.to_string()));
+    bump_task_revision(task, device_id);
     Ok(recurring_follow_up)
 }
 
@@ -6050,7 +6078,8 @@ fn apply_task_patch_internal(
         task.remove("boardOrder");
     }
     normalize_local_task_lifecycle(task, &now, Some(&previous_status));
-    stamp_entity(task, &now, device_id);
+    task.insert("updatedAt".to_string(), Value::String(now));
+    bump_task_revision(task, device_id);
     Ok(())
 }
 
@@ -14187,108 +14216,5 @@ mod tests {
         assert!(moved.get("sectionId").is_none());
         assert_eq!(moved_out["projects"][0]["status"], "archived");
         assert_eq!(moved_out["sections"][0]["deletedAt"], archived_at);
-    }
-
-    fn library_changed_far_ahead_of_this_clock() -> Value {
-        let seen = "2999-01-01T00:00:00.000Z";
-        let row = |id: &str, fields: Value| {
-            let mut row = json!({
-                "id": id, "title": id, "rev": 3, "revBy": "other-device",
-                "createdAt": "2026-01-01T00:00:00.000Z", "updatedAt": seen
-            });
-            row.as_object_mut()
-                .unwrap()
-                .extend(fields.as_object().unwrap().clone());
-            row
-        };
-        json!({
-            "tasks": [
-                row("task", json!({"status": "next"})),
-                row("child", json!({"status": "next", "projectId": "project", "sectionId": "section"}))
-            ],
-            "projects": [row("project", json!({"status": "active", "color": "#111111", "order": 0}))],
-            "sections": [row("section", json!({"projectId": "project", "order": 0}))],
-            "areas": [{
-                "id": "area", "name": "area", "color": "#111111", "order": 0, "rev": 3,
-                "createdAt": "2026-01-01T00:00:00.000Z", "updatedAt": seen
-            }],
-            "people": [],
-            "settings": {"deviceId": "device-a"}
-        })
-    }
-
-    #[test]
-    fn a_local_api_change_is_later_than_the_last_change_the_row_holds() {
-        let next = "2999-01-01T00:00:00.001Z";
-        let clock = "2026-12-26T12:00:00Z";
-        let mut data = library_changed_far_ahead_of_this_clock();
-        let task = patch_task_in_data(
-            &mut data,
-            "task",
-            json!({"title": "New"}).as_object().unwrap(),
-        )
-        .unwrap();
-        assert_eq!(
-            (&task["updatedAt"], &task["rev"]),
-            (&json!(next), &json!(4))
-        );
-
-        let area = patch_area_in_data(
-            &mut data,
-            "area",
-            json!({"color": "#222222"}).as_object().unwrap(),
-            clock,
-        )
-        .unwrap()
-        .areas;
-        assert_eq!(area[0]["updatedAt"], json!(next));
-
-        let deleted =
-            apply_project_delete_or_restore_at(&mut data, "project", false, clock, "device-a")
-                .unwrap();
-        for row in deleted.projects.iter().chain(&deleted.sections) {
-            assert_eq!(
-                (&row["updatedAt"], &row["deletedAt"]),
-                (&json!(next), &json!(clock))
-            );
-        }
-        let restored =
-            apply_project_delete_or_restore_at(&mut data, "project", true, clock, "device-a")
-                .unwrap();
-        assert_eq!(restored.sections.len(), 1);
-        assert_eq!(
-            restored.projects[0]["updatedAt"],
-            json!("2999-01-01T00:00:00.002Z")
-        );
-    }
-
-    #[test]
-    fn a_reopened_project_restores_children_changed_far_ahead_of_this_clock() {
-        let mut data = library_changed_far_ahead_of_this_clock();
-        let archive = json!({"status": "archived"});
-        let (_, tasks, sections) =
-            patch_project_in_data(&mut data, "project", archive.as_object().unwrap()).unwrap();
-        assert_eq!(tasks[0]["updatedAt"], json!("2999-01-01T00:00:00.001Z"));
-        assert_eq!(tasks[0]["completedAt"], tasks[0]["archivedAt"]);
-        assert!(tasks[0]["completedAt"].as_str().unwrap() < "2999");
-        assert_eq!(sections[0]["deletedAt"], sections[0]["updatedAt"]);
-
-        let reopen = json!({"status": "active"});
-        let (_, tasks, sections) =
-            patch_project_in_data(&mut data, "project", reopen.as_object().unwrap()).unwrap();
-        assert_eq!(tasks[0]["status"], json!("next"));
-        assert!(sections[0].get("deletedAt").is_none());
-    }
-
-    #[test]
-    fn every_local_api_change_takes_its_time_from_stamp_entity() {
-        let source = include_str!("local_api.rs");
-        let product = source.split("mod tests {").next().unwrap();
-        assert_eq!(
-            product.matches("bump_task_revision(").count(),
-            3,
-            "use stamp_entity for a change; bump_task_revision alone is only for a new repeating task"
-        );
-        assert_eq!(product.matches("next_revision(").count(), 2);
     }
 }

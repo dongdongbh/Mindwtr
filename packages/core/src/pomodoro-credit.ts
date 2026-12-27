@@ -7,7 +7,6 @@ import { applySyncedDataToStore } from './sync-client-helpers';
 import { addTimeSpentMinutes } from './time-spent';
 import type { AppData } from './types';
 import { normalizePomodoroCreditId, parsePomodoroCredit, readPomodoroCreditReceipts, POMODORO_CREDIT_RECEIPT_LIMIT, type PomodoroCredit } from './pomodoro-credit-receipts';
-import { changeTimeAfter } from './sync-revision';
 export { readPomodoroCreditReceipts, POMODORO_CREDIT_RECEIPT_LIMIT, type PomodoroCredit } from './pomodoro-credit-receipts';
 
 export type PomodoroCreditOutcome = 'applied' | 'already-applied' | 'missing-task';
@@ -53,7 +52,7 @@ export const applyPomodoroCredit = async (input: PomodoroCredit): Promise<Pomodo
         const device = ensureDeviceId(current.settings);
         const timeSpentMinutes = addTimeSpentMinutes(task.timeSpentMinutes, minutes);
         const changedTask = timeSpentMinutes !== task.timeSpentMinutes;
-        const updated = changedTask ? { ...task, timeSpentMinutes, rev: nextRevision(task.rev), revBy: device.deviceId, updatedAt: changeTimeAfter(new Date().toISOString(), task) } : task;
+        const updated = changedTask ? { ...task, timeSpentMinutes, rev: nextRevision(task.rev), revBy: device.deviceId, updatedAt: new Date().toISOString() } : task;
         return {
             data: { ...current, tasks: current.tasks.map((candidate) => candidate.id === taskId ? updated : candidate),
                 settings: { ...device.settings, pomodoroCredits: { ...receipts, [id]: { taskId, minutes } } } },

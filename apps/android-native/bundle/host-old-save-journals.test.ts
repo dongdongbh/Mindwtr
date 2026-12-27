@@ -79,32 +79,3 @@ describe('the check at iPhone start of a save journal from v1.4.0', () => {
         });
     }
 });
-
-type SavedRow = { id: string; rev: number; updatedAt: string };
-const LATER_THAN_THE_SAVE = '2999-01-01T00:00:00.000Z';
-const savedRowsIn = (value: unknown): SavedRow[] => {
-    if (typeof value !== 'object' || value === null) return [];
-    const row = value as SavedRow;
-    const own = typeof row.id === 'string' && typeof row.rev === 'number' && typeof row.updatedAt === 'string' ? [row] : [];
-    return [...own, ...Object.values(value).flatMap(savedRowsIn)];
-};
-const withRowsChangedOnADeviceWithAWrongClock = <T>(journal: T): { journal: T; changed: number } => {
-    const rows = savedRowsIn(journal);
-    const times = new Set(rows.filter((row) => rows.some((after) => after.id === row.id && after.rev > row.rev
-        && after.updatedAt !== row.updatedAt)).map((row) => row.updatedAt));
-    const text = [...times].reduce((json, time) => json.replaceAll(time, LATER_THAN_THE_SAVE), JSON.stringify(journal));
-    return { journal: JSON.parse(text) as T, changed: times.size };
-};
-
-describe('the check at iPhone start of a save journal that an older version made with the plain clock time', () => {
-    for (const { name, steps } of fixtures.journals) {
-        const { validate, prepared } = steps[steps.length - 1];
-        const { journal, changed } = withRowsChangedOnADeviceWithAWrongClock({ request: prepared.request, prepared });
-        if (changed === 0) continue;
-        it(`accepts it when the row has a later change time: ${name}`, async () => {
-            const reply = await loadBeforeTheDatabaseOpens().call(START_CHECKS[validate], journal);
-            expect(reply.error).toBeUndefined();
-            expect(reply.ok).toBe(true);
-        });
-    }
-});

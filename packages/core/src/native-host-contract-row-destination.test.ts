@@ -6,7 +6,6 @@ import { buildTaskMovePatch, type TaskMoveDestination } from './task-container-r
 import type { NativeRowTaskDestinationEnvelope } from './native-host-contract-task-checklist';
 import type { AppData, Task } from './types';
 import { retainTaxonomyEffects } from './taxonomy-catalog';
-import { withPlainChangeTimes } from './sync-revision';
 
 const NOW = '2026-10-03T13:00:00.000Z';
 const ID = 'reference-destination';
@@ -141,7 +140,7 @@ describe('ordinary row destination selected direct planner', () => {
     it('uses displayed revisions for consecutive same-Project then Area filing after clock rollback',async()=>{
         vi.useFakeTimers({toFake:['Date']});vi.setSystemTime(new Date(NOW));const created='2026-11-02T12:00:00.000Z',sqlite=await openSqliteHost(seed(task({createdAt:created,updatedAt:created,recurrence:undefined})));
         try{const firstView=value(sqlite.host.getTaskView({id:ID})),first={...request({kind:'project',id:'parent'}),taskRevision:firstView.taskRevision};
-            await withPlainChangeTimes(async()=>{const one={request:first,prepared:value(await sqlite.host.prepareRowTaskDestination(first)).prepared};value(await sqlite.host.commitPreparedRowTaskDestination(one));});
+            const one={request:first,prepared:value(await sqlite.host.prepareRowTaskDestination(first)).prepared};value(await sqlite.host.commitPreparedRowTaskDestination(one));
             const next=value(sqlite.host.getTaskView({id:ID})),[saved]=await sqlite.sql<{rev:number;revBy:string;updatedAt:string}>('SELECT rev,revBy,updatedAt FROM tasks WHERE id=?',[ID]);
             expect(saved.updatedAt).toBe(NOW);expect(next.taskRevision).toBe(`${saved.rev}:${saved.revBy}:${created}`);expect(next.taskRevision).not.toBe(`${saved.rev}:${saved.revBy}:${saved.updatedAt}`);
             const ref={id:ID,taskRevision:next.taskRevision};

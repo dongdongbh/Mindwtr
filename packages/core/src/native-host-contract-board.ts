@@ -28,7 +28,7 @@ import {
 import { canCompleteNativeBoardTask } from './native-host-contract-task-checklist';
 import { isFilterDateRange, matchesPickerQuery } from './native-host-contract-menu-views';
 import { createProjectOrderReserver, ensureDeviceId, matchesDuplicateSource, nextRevision, withEarlierDuplicateHistory } from './store-helpers';
-import { boardMoveClock, boardMoveEffect, boardMoveScope, boardReactivationContainerAllowed, samePreparedTask, buildDuplicateTask, sanitizeRestoredTaskContainerReferences, taskEditValuesEqual } from './store-tasks';
+import { boardMoveEffect, boardMoveScope, boardReactivationContainerAllowed, samePreparedTask, buildDuplicateTask, sanitizeRestoredTaskContainerReferences, taskEditValuesEqual } from './store-tasks';
 import { TASK_SYNC_FIELD_SCHEMA } from './task-sync-schema';
 import { boardOrderForDuplicate, projectFocusDateValues } from './task-utils';
 import { validFrozenFocusDate } from './native-host-contract-task-focus';
@@ -58,7 +58,6 @@ import { isNativeJsonWithinBytes } from './native-host-contract-task-view';
 import { logInfo } from './logger';
 import { boardOrderScope, boardOrderWritability, createBoardOrderMethods, isBoardOrderWithinBytes,
     type NativeBoardOrderRequest, type NativePreparedBoardOrder, type NativeBoardOrderActions, type NativeBoardColumnOrder } from './native-host-contract-board-order';
-import { changeTimeAfter } from './sync-revision';
 
 type NativeHostErrorCode = Extract<NativeHostResult<never>, { ok: false }>['error']['code'];
 type Translate = (key: string) => string;
@@ -585,14 +584,12 @@ export function createBoardViewMethods(deps: BoardViewDeps) {
         && Object.keys(input).every((name) => TASK_SYNC_FIELD_SCHEMA.some((field) => field.name === name));
     const moveDates = (before: Task, scope: PreparedBoardMove['scope']): string[] => [...new Set([before, ...scope.focused]
         .flatMap(row => [row.startTime, row.dueDate, row.reviewAt]).filter((value): value is string => typeof value === 'string' && value.length > 0))].sort();
-    const readMove = (value: unknown, before: Task, after: Task): value is PreparedBoardMove => {
+    const readMove = (value: unknown, before: Task, at: string): value is PreparedBoardMove => {
         if (!isObjectRecord(value) || !exactKeys(value, ['deviceIdBefore', 'clock', 'scope'])
             || typeof value.deviceIdBefore !== 'string' || !value.deviceIdBefore.trim() || value.deviceIdBefore.length > 500
-            || !isObjectRecord(value.clock) || !exactKeys(value.clock, ['preparedLocalDay', 'preparedOffsetMinutes', 'boundaryOffsetMinutes', 'futureBoundary', 'dates',
-                ...('preparedAt' in value.clock ? ['preparedAt'] : [])])
+            || !isObjectRecord(value.clock) || !exactKeys(value.clock, ['preparedLocalDay', 'preparedOffsetMinutes', 'boundaryOffsetMinutes', 'futureBoundary', 'dates'])
             || !isObjectRecord(value.scope) || !exactKeys(value.scope, ['projects', 'sections', 'areas', 'focused', 'focusLimit'])) return false;
         const move = value as unknown as PreparedBoardMove; const { clock, scope } = move;
-        const at = boardMoveClock(move, after);
         const collections = [[scope.projects, PROJECT_SYNC_FIELD_SCHEMA], [scope.sections, SECTION_SYNC_FIELD_SCHEMA], [scope.areas, AREA_SYNC_FIELD_SCHEMA]] as const;
         if (collections.some(([rows, schema]) => !Array.isArray(rows) || rows.some((row, index) => !isObjectRecord(row)
             || typeof row.id !== 'string' || !row.id || typeof row.title !== 'string' && typeof row.name !== 'string'
@@ -635,12 +632,12 @@ export function createBoardViewMethods(deps: BoardViewDeps) {
             let result: NativeBoardActionResult;
             if (request.action.type === 'moveCard') {
                 if (deviceIdToInitialize !== null || !validRawTask(before, before.id) || !validRawTask(after, before.id)
-                    || taskRevisionOf(before) !== request.action.taskRevision || !readMove(prepared.move, before, after)
+                    || taskRevisionOf(before) !== request.action.taskRevision || !readMove(prepared.move, before, after.updatedAt)
                     || after.revBy !== prepared.move!.deviceIdBefore) return null;
-                expected = boardMoveEffect(before, request.action.status, prepared.move!, boardMoveClock(prepared.move!, after));
+                expected = boardMoveEffect(before, request.action.status, prepared.move!, after.updatedAt);
                 result = { changed: true, open: null };
             } else if (request.action.type === 'trashTask') {
-                expected = { ...before, deletedAt: after.deletedAt, updatedAt: changeTimeAfter(after.deletedAt!, before), rev: nextRevision(before.rev), revBy: after.revBy };
+                expected = { ...before, deletedAt: after.updatedAt, updatedAt: after.updatedAt, rev: nextRevision(before.rev), revBy: after.revBy };
                 result = { changed: true, open: null };
             } else {
                 if (after.id !== request.requestId || after.id === before.id || after.order !== after.orderNum
@@ -799,7 +796,7 @@ export function createBoardViewMethods(deps: BoardViewDeps) {
             const expected = { ...before, deletedAt: undefined,
                 ...sanitizeRestoredTaskContainerReferences(before, {
                     _allProjects: scope.projects, _allSections: scope.sections, _allAreas: scope.areas,
-                }), updatedAt: changeTimeAfter(after.updatedAt, before), rev: nextRevision(before.rev), revBy: after.revBy };
+                }), updatedAt: after.updatedAt, rev: nextRevision(before.rev), revBy: after.revBy };
             return taskEditValuesEqual(after, expected) ? envelope as NativeTaskDeleteUndoEnvelope : null;
         } catch { return null; }
     };
@@ -845,7 +842,7 @@ export function createBoardViewMethods(deps: BoardViewDeps) {
             const expected = { ...before, deletedAt: undefined,
                 ...sanitizeRestoredTaskContainerReferences(before, {
                     _allProjects: scope.projects, _allSections: scope.sections, _allAreas: scope.areas,
-                }), updatedAt: changeTimeAfter(after.updatedAt, before), rev: nextRevision(before.rev), revBy: after.revBy };
+                }), updatedAt: after.updatedAt, rev: nextRevision(before.rev), revBy: after.revBy };
             return taskEditValuesEqual(after, expected) ? envelope as NativeTrashTaskRestoreEnvelope : null;
         } catch { return null; }
     };
@@ -879,7 +876,6 @@ export function createBoardViewMethods(deps: BoardViewDeps) {
             } };
             try {
                 const after = boardMoveEffect(before, request.action.status, move, at);
-                if (after.updatedAt !== at) move.clock.preparedAt = at;
                 const prepared = readPrepared({ version: 1, request, before, after, deviceIdToInitialize: null,
                     result: { changed: true, open: null }, move });
                 return prepared ? { ok: true, value: { kind: 'prepared', prepared } }
@@ -895,7 +891,7 @@ export function createBoardViewMethods(deps: BoardViewDeps) {
         const device = ensureDeviceId(state.settings);
         const now = new Date().toISOString();
         const after = request.action.type === 'trashTask'
-            ? { ...before, deletedAt: now, updatedAt: changeTimeAfter(now, before), rev: nextRevision(before.rev), revBy: device.deviceId }
+            ? { ...before, deletedAt: now, updatedAt: now, rev: nextRevision(before.rev), revBy: device.deviceId }
             : buildDuplicateTask({ sourceTask: before, copyId: request.requestId, now, deviceId: device.deviceId,
                 projectOrder: before.projectId ? createProjectOrderReserver(state._allTasks)(before.projectId) : undefined,
                 boardOrder: boardOrderForDuplicate(before.boardOrder, state._allTasks.filter((task) => task.status === before.status && !task.deletedAt)) });
@@ -953,10 +949,10 @@ export function createBoardViewMethods(deps: BoardViewDeps) {
             || !taskEditValuesEqual(boardMoveScope(state, source[0]), move.scope))
             return fail('STALE_REVISION', 'Board reactivation source or dependencies changed');
         const action = prepared.request.action as Extract<NativeBoardWriteRequest['action'], { type: 'moveCard' }>;
-        const shown = buildBoard({ ...EMPTY_BOARD_FILTER_STATE, ...action.filters }, new Date(boardMoveClock(move, prepared.after)), state);
+        const shown = buildBoard({ ...EMPTY_BOARD_FILTER_STATE, ...action.filters }, new Date(prepared.after.updatedAt), state);
         if (!shown.columns.some(column => column.tasks.some(row => row.id === source[0].id)))
             return fail('STALE_REVISION', 'Board reactivation source is no longer visible');
-        try { return matchesSavedJournal(boardMoveEffect(source[0], action.status, move, boardMoveClock(move, prepared.after)), prepared.after, samePreparedTask)
+        try { return matchesSavedJournal(boardMoveEffect(source[0], action.status, move, prepared.after.updatedAt), prepared.after, samePreparedTask)
             ? { ok: true, value: null } : fail('STALE_REVISION', 'Board reactivation effect changed'); }
         catch { return fail('STALE_REVISION', 'Board reactivation dependencies refused'); }
     };
@@ -1311,7 +1307,7 @@ export function createBoardViewMethods(deps: BoardViewDeps) {
             const after: Task = { ...before, deletedAt: undefined,
                 ...sanitizeRestoredTaskContainerReferences(before, {
                     _allProjects: scope.projects, _allSections: scope.sections, _allAreas: scope.areas,
-                }), updatedAt: changeTimeAfter(new Date().toISOString(), before), rev: nextRevision(before.rev), revBy: device.deviceId };
+                }), updatedAt: new Date().toISOString(), rev: nextRevision(before.rev), revBy: device.deviceId };
             const prepared = bounded({ version: 1, request, delete: deletion, before, after, scope,
                 deviceIdBefore: state.settings.deviceId ?? null,
                 deviceIdToInitialize: device.updated ? device.deviceId : null, result: { id: before.id } }) as NativePreparedTaskDeleteUndo | null;
@@ -1381,7 +1377,7 @@ export function createBoardViewMethods(deps: BoardViewDeps) {
             const after: Task = { ...before, deletedAt: undefined,
                 ...sanitizeRestoredTaskContainerReferences(before, {
                     _allProjects: scope.projects, _allSections: scope.sections, _allAreas: scope.areas,
-                }), updatedAt: changeTimeAfter(new Date().toISOString(), before), rev: nextRevision(before.rev), revBy: device.deviceId };
+                }), updatedAt: new Date().toISOString(), rev: nextRevision(before.rev), revBy: device.deviceId };
             const prepared = bounded({ version: 1, request, before, after, scope,
                 deviceIdBefore: state.settings.deviceId ?? null,
                 deviceIdToInitialize: device.updated ? device.deviceId : null, result: { id: before.id } }) as NativePreparedTrashTaskRestore | null;

@@ -1,5 +1,5 @@
 import type { Project, Section, Task } from './types';
-import { changeTimeAfter, nextRevision } from './sync-revision';
+import { nextRevision } from './sync-revision';
 import { normalizeCancellationTimestamp } from './task-status';
 
 export const isArchiveRetentionDays = (days: unknown): days is number =>
@@ -121,10 +121,10 @@ export const backfillArchiveClocks = (
     const projectIds = new Set(preview.legacyProjectIds);
     return {
         tasks: taskIds.size ? data.tasks.map((task) => taskIds.has(task.id)
-            ? { ...task, archivedAt: now, updatedAt: changeTimeAfter(now, task), rev: nextRevision(task.rev), revBy: deviceId }
+            ? { ...task, archivedAt: now, updatedAt: now, rev: nextRevision(task.rev), revBy: deviceId }
             : task) : data.tasks,
         projects: projectIds.size ? data.projects.map((project) => projectIds.has(project.id)
-            ? { ...project, archivedAt: now, updatedAt: changeTimeAfter(now, project), rev: nextRevision(project.rev), revBy: deviceId }
+            ? { ...project, archivedAt: now, updatedAt: now, rev: nextRevision(project.rev), revBy: deviceId }
             : project) : data.projects,
     };
 };

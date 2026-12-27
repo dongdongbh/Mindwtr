@@ -7,7 +7,6 @@ import { sectionToSqliteRow } from './section-sync-schema';
 import { TASK_SQLITE_COLUMNS, taskToSqliteRow } from './task-sync-schema';
 import { nextRevision } from './store-helpers';
 import type { Area, Project, Section, Task } from './types';
-import { changeTimeAfter } from './sync-revision';
 
 export type AreaRenameRows = { areas: Area[]; projects: Project[]; tasks: Task[] };
 export type AreaRenameResult = { id: string; areaId: string; name: string };
@@ -36,9 +35,9 @@ export function planAreaRename(rows: AreaRenameRows, areaId: string, updates: Pa
         && area.name?.trim().toLowerCase() === normalized);
 
     if (destination) {
-        const deletedSource: Area = { ...source, deletedAt: now, updatedAt: changeTimeAfter(now, source),
+        const deletedSource: Area = { ...source, deletedAt: now, updatedAt: now,
             rev: nextRevision(source.rev), revBy: deviceId };
-        const survivingArea: Area = { ...destination, ...updates, name, updatedAt: changeTimeAfter(now, destination),
+        const survivingArea: Area = { ...destination, ...updates, name, updatedAt: now,
             rev: nextRevision(destination.rev), revBy: deviceId };
         const repaintColor = Object.prototype.hasOwnProperty.call(updates, 'color');
         const targetColor = survivingArea.color ?? DEFAULT_PROJECT_COLOR;
@@ -59,7 +58,7 @@ export function planAreaRename(rows: AreaRenameRows, areaId: string, updates: Pa
                     ...project,
                     ...(wantsColor ? { color: targetColor } : {}),
                     ...(wantsTitle ? { areaTitle: survivingArea.name } : {}),
-                    updatedAt: changeTimeAfter(now, project),
+                    updatedAt: now,
                     rev: nextRevision(project.rev),
                     revBy: deviceId,
                 };
@@ -68,12 +67,12 @@ export function planAreaRename(rows: AreaRenameRows, areaId: string, updates: Pa
             projectsChanged = true;
             return { ...project, areaId: destination.id, areaTitle: survivingArea.name,
                 color: version === 1 ? survivingArea.color ?? project.color
-                    : project.colorOverride ?? survivingArea.color ?? DEFAULT_PROJECT_COLOR, updatedAt: changeTimeAfter(now, project),
+                    : project.colorOverride ?? survivingArea.color ?? DEFAULT_PROJECT_COLOR, updatedAt: now,
                 rev: nextRevision(project.rev), revBy: deviceId };
         });
         const tasks = rows.tasks.map((task) => {
             if (task.purgedAt || task.areaId !== areaId) return task;
-            return { ...task, areaId: task.projectId ? undefined : destination.id, updatedAt: changeTimeAfter(now, task),
+            return { ...task, areaId: task.projectId ? undefined : destination.id, updatedAt: now,
                 rev: nextRevision(task.rev), revBy: deviceId };
         });
         return {
@@ -99,10 +98,10 @@ export function planAreaRename(rows: AreaRenameRows, areaId: string, updates: Pa
         if (!wantsColor && !wantsTitle) return project;
         projectsChanged = true;
         return { ...project, ...(wantsColor ? { color: nextColor } : {}),
-            ...(wantsTitle ? { areaTitle: name } : {}), updatedAt: changeTimeAfter(now, project),
+            ...(wantsTitle ? { areaTitle: name } : {}), updatedAt: now,
             rev: nextRevision(project.rev), revBy: deviceId };
     });
-    const renamed: Area = { ...source, ...updates, name, order: nextOrder, updatedAt: changeTimeAfter(now, source),
+    const renamed: Area = { ...source, ...updates, name, order: nextOrder, updatedAt: now,
         rev: nextRevision(source.rev), revBy: deviceId };
     return {
         areas: rows.areas.map((area) => area.id === areaId ? renamed : area)
@@ -131,10 +130,10 @@ export function planAreaColorChange(area: Area, projects: Project[], color: stri
         return { ...project,
             ...(wantsColor ? { color: targetColor } : {}),
             ...(wantsTitle ? { areaTitle: title } : {}),
-            updatedAt: changeTimeAfter(now, project), rev: nextRevision(project.rev), revBy: deviceId };
+            updatedAt: now, rev: nextRevision(project.rev), revBy: deviceId };
     });
     return { area: { ...area, color, name: area.name, order: area.order,
-        updatedAt: changeTimeAfter(now, area), rev: nextRevision(area.rev), revBy: deviceId },
+        updatedAt: now, rev: nextRevision(area.rev), revBy: deviceId },
         projects: nextProjects, projectsChanged };
 }
 

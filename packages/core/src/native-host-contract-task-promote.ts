@@ -14,7 +14,6 @@ import { taskRevisionOf } from './native-request-receipts';
 import { checklistProjectBlockReason, prepareChecklistProjectConversion, type ChecklistProjectConversion } from './checklist-project-conversion';
 import { generateUUID } from './uuid';
 import { logInfo } from './logger';
-import { changeTimeAfter } from './sync-revision';
 
 export type NativeTaskPromotionRequest = { requestId: string; taskId: string; taskRevision: string; title: string;
     expandChecklist?: true };
@@ -165,7 +164,7 @@ const readChecklistPrepared = (request: NativeTaskPromotionRequest, raw: Record<
     const ids = tasks.map((task) => record(task) ? task.id : undefined);
     if (source.id !== request.taskId || taskRevisionOf(source) !== request.taskRevision
         || source.deletedAt || source.purgedAt || isProjectedRecurringTaskId(source.id)
-        || retired.id !== source.id || typeof retired.deletedAt !== 'string' || retired.updatedAt !== changeTimeAfter(retired.deletedAt, source)
+        || retired.id !== source.id || typeof retired.deletedAt !== 'string' || retired.deletedAt !== retired.updatedAt
         || project.id !== request.requestId || project.title !== request.title.trim() || project.deletedAt
         || !checklist.length || tasks.length !== checklist.length
         || ids.some((id) => typeof id !== 'string' || !UUID.test(id))

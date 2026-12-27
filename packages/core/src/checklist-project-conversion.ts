@@ -7,7 +7,6 @@ import { taskEditValuesEqual as same } from './json-value-equality';
 import { generateUUID } from './uuid';
 import { logInfo } from './logger';
 import { shouldSendTaskReminders } from './task-reminder-policy';
-import { changeTimeAfter } from './sync-revision';
 
 type State = Pick<TaskStore, '_allTasks' | '_allProjects' | '_allSections' | '_allAreas' | 'settings'>;
 
@@ -114,7 +113,7 @@ export function prepareChecklistProjectConversion(state: State, source: Task, ti
 
         tasks.push(built.task);
     }
-    const retired = { ...source, deletedAt: now, updatedAt: changeTimeAfter(now, source), rev: nextRevision(source.rev), revBy: device.deviceId };
+    const retired = { ...source, deletedAt: now, updatedAt: now, rev: nextRevision(source.rev), revBy: device.deviceId };
     return { success: true, command: JSON.parse(JSON.stringify({ source, retired, project, tasks,
         deviceIdBefore: state.settings.deviceId, deviceId: device.deviceId, ...(options ? { options } : {}) })) };
 }
@@ -128,7 +127,7 @@ type Context = {
 
 const retiredChecklistTask = (task: Task, now: string, deviceId: Task['revBy']): Task => ({
     ...task, projectId: undefined, sectionId: undefined, order: undefined, orderNum: undefined,
-    deletedAt: now, updatedAt: changeTimeAfter(now, task), rev: nextRevision(task.rev), revBy: deviceId,
+    deletedAt: now, updatedAt: now, rev: nextRevision(task.rev), revBy: deviceId,
 });
 
 
@@ -145,8 +144,8 @@ export function createChecklistProjectConversionActions({ set, get, debouncedSav
             && command.tasks.every(task => same(state._allTasks.find(row => row.id === task.id), task));
         const now = project.deletedAt;
         if (!now || source.rev !== nextRevision(command.retired.rev) || project.rev !== nextRevision(command.project.rev)) return false;
-        const restored = { ...command.source, rev: source.rev, revBy: source.revBy, updatedAt: changeTimeAfter(now, command.retired) };
-        const tombstone = <T extends Task | Project>(row: T) => ({ ...row, deletedAt: now, updatedAt: changeTimeAfter(now, row),
+        const restored = { ...command.source, rev: source.rev, revBy: source.revBy, updatedAt: now };
+        const tombstone = <T extends Task | Project>(row: T) => ({ ...row, deletedAt: now, updatedAt: now,
             rev: nextRevision(row.rev), revBy: source.revBy });
         return same(source, restored) && same(project, tombstone(command.project))
             && command.tasks.every(task => same(state._allTasks.find(row => row.id === task.id), retiredChecklistTask(task, now, source.revBy)));
@@ -173,9 +172,9 @@ export function createChecklistProjectConversionActions({ set, get, debouncedSav
             }
             const now = new Date().toISOString();
             const deviceId = state.settings.deviceId ?? command.deviceId;
-            const tombstone = <T extends Task | Project>(row: T): T => ({ ...row, deletedAt: now, updatedAt: changeTimeAfter(now, row),
+            const tombstone = <T extends Task | Project>(row: T): T => ({ ...row, deletedAt: now, updatedAt: now,
                 rev: nextRevision(row.rev), revBy: deviceId });
-            const source = undo ? { ...command.source, updatedAt: changeTimeAfter(now, command.retired), rev: nextRevision(command.retired.rev), revBy: deviceId } : command.retired;
+            const source = undo ? { ...command.source, updatedAt: now, rev: nextRevision(command.retired.rev), revBy: deviceId } : command.retired;
             const generated = new Map(command.tasks.map(task => [task.id, retiredChecklistTask(task, now, deviceId)]));
             const tasks = state._allTasks.map(task => task.id === source.id ? source : undo ? generated.get(task.id) ?? task : task);
             const projects = undo ? state._allProjects.map(project => project.id === command.project.id ? tombstone(project) : project)
