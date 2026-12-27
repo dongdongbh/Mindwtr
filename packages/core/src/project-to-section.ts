@@ -5,6 +5,7 @@ import { compareTasksByProjectOrder, getProjectFlowMode } from './task-utils';
 import { projectSectionOrderMax, buildNewSection, sameSectionDeleteJson } from './store-projects/section-actions';
 import { generateUUID } from './uuid';
 import { buildTaskMovePatch } from './task-container-rules';
+import { changeTimeAfter } from './sync-revision';
 
 type ConversionState = Pick<TaskStore, '_allProjects' | '_allSections' | '_allTasks'>;
 type PreparationState = ConversionState & Pick<TaskStore, 'settings'>;
@@ -178,12 +179,12 @@ export const planProjectToSection = (state: PreparationState, sourceProjectId: s
     const tasks = liveTasks.map((before) => {
         const order = reserveOrder(destination.id);
         return { before, after: { ...before, ...assignment, order, orderNum: order,
-            updatedAt: preparedAt, rev: nextRevision(before.rev), revBy: deviceId } };
+            updatedAt: changeTimeAfter(preparedAt, before), rev: nextRevision(before.rev), revBy: deviceId } };
     });
     const command: PreparedProjectToSection = {
         sourceProjectId: source.id, destinationProjectId: destination.id, sectionId: section.id,
         preview, source: { before: source, after: { ...source, deletedAt: preparedAt,
-            updatedAt: preparedAt, rev: nextRevision(source.rev), revBy: deviceId } },
+            updatedAt: changeTimeAfter(preparedAt, source), rev: nextRevision(source.rev), revBy: deviceId } },
         destination, sourceSections, destinationSections, sourceTasks, destinationTasks,
         section, tasks, deviceIdBefore, deviceIdToInitialize, preparedAt,
     };

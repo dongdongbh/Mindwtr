@@ -81,6 +81,7 @@ export * from './timeline-date-edit';
 export * from './sync-normalization';
 export * from './sync-document';
 export * from './sync-helpers';
+export { changeTimeAfter } from './sync-revision';
 export { toStableSyncJson as toStableJson } from './sync-helpers';
 export * from './sync-log-utils';
 export * from './sync-client-helpers';

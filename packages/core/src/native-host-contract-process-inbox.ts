@@ -35,6 +35,7 @@ import { taskEditValuesEqual } from './json-value-equality';
 import type { PreparedInboxEffect, TaskStore } from './store-types';
 import type { AppData, Area, Project, Section, Task } from './types';
 import { generateUUID } from './uuid';
+import { changeTimeAfter } from './sync-revision';
 
 export type NativeInboxCommitRequest = {
     sessionId: string; taskId: string; step: string; decision: { choice: string }; requestId: string;
@@ -359,7 +360,7 @@ const planWrite = ({ request, witness, parseTitle, nextId, allowMembershipDiscov
         if (!preparedDecision.ok) throw new Error('Invalid Inbox prepared decision');
         const workflow = resolveProcessInboxWorkflowEvent(preparedDecision.event);
         if (workflow.type === 'delete') {
-            const after: Task = { ...source, deletedAt: witness.preparedAt, updatedAt: witness.preparedAt,
+            const after: Task = { ...source, deletedAt: witness.preparedAt, updatedAt: changeTimeAfter(witness.preparedAt, source),
                 rev: nextRevision(source.rev), revBy: witness.deviceIdBefore ?? witness.deviceIdToInitialize! };
             tasks = tasks.map((task) => task.id === source.id ? after : task);
         } else {

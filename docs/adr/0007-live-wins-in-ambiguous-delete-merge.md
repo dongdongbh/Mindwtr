@@ -32,6 +32,12 @@ The rules above stay. When at least one copy has a revision, the merge now also 
 8. A row in Trash keeps the text with the higher text revision. Its `updatedAt` and `deletedAt` are the time of the delete. For a section, the marks of an archived project move with the delete. A purged row keeps no text.
 9. When both copies have a time more than 5 minutes ahead of the merge clock, a live and a deleted copy compare those times as written. In all other cases a far-ahead time counts as now, as before.
 10. A time taken from the losing copy is never later than the merge clock.
+11. Every action that raises a revision takes its `updatedAt` from `changeTimeAfter` (`sync-revision.ts`; `change_time_after` in `merged_row.rs`). This is the clock, or 1 ms after the latest `updatedAt`, `deletedAt` or `purgedAt` of the row when that is later than the clock. So an action is never older than a change that the device has seen, also when a clock is wrong. With correct clocks it changes nothing. A time equal to the clock stays equal, because one save can change a row twice (a new name and a new note), and an unfinished save from 1.4.1 holds the same time for both.
+12. The change time is only for sync. `completedAt`, `cancelledAt`, `archivedAt`, `waitingSince`, `deletedAt`, the next date of a repeating task, reminders and the times of new rows come from the clock. There are two exceptions: the marks of an archived project (`projectArchivedAt`, and `deletedAt` of its sections) and the purge of a project (`purgedAt`) use the change time, because a restore and a cleanup compare them with `updatedAt`.
+13. A repair during a merge keeps the times of the row, because each device computes the same repair from the same copies. When a desktop save repairs a broken project, section or area reference, it takes the change time, like an action of that device.
+14. A phone can hold an unfinished save from 1.4.1 with a plain clock time. `journal-change-time.ts` (and `validatePreparedNativePomodoroTransition` for a focus session) finds it, and the core finishes that save with the plain clock.
+
+`change-time-writers.test.ts` reads the source of core, the Cloud server, the MCP server and the apps. It fails when a write raises a revision without `changeTimeAfter`. A Rust test in `local_api.rs` does the same for the Local API.
 
 The desktop save in Rust (`merged_row.rs`) follows the same rules, and `sync-entity-arbitration-parity.fixtures.json` checks both.
 
@@ -41,5 +47,6 @@ The desktop save in Rust (`merged_row.rs`) follows the same rules, and `sync-ent
 - Near-simultaneous delete/live races are less likely to discard a valid live edit because of clock skew or stale delete propagation.
 - With correct clocks, the order in which copies meet no longer changes the state of a row when the changes are more than 30 seconds apart. It can still change which text wins when three different copies meet.
 - A live copy that 1.4.1 kept on one device by accident moves to Trash after the update, with its text.
+- A wrong clock can still decide between two devices that have not seen each other's change.
 - A purge keeps no text, so an edit within 30 seconds of a purge with a higher revision is lost, as before.
 - Delete/live ambiguity remains a behavioral sync rule: future changes still require explicit ADR and test updates.

@@ -4,6 +4,7 @@ import { taskRevisionOf } from './native-request-receipts';
 import { flushPendingSave, getStorageAdapter, resetForTests, useTaskStore } from './store';
 import { buildSaveSnapshot } from './store-helpers';
 import type { AppData, Project, Task } from './types';
+import { withPlainChangeTimes } from './sync-revision';
 
 
 vi.setConfig({ testTimeout: 30_000 });
@@ -175,7 +176,7 @@ describe('Archive row completion time uses RN completedAt-only update and guarde
             const archivedAt = '2026-09-24T13:00:00.000Z';
             const sqlite = await openSqliteHost(seed(source({ status: 'next', sectionId: undefined, completedAt: undefined }), 7));
             vi.setSystemTime(new Date(archivedAt));
-            expect((await useTaskStore.getState().updateProject('parent', { status: 'archived' })).success).toBe(true);
+            expect((await withPlainChangeTimes(() => useTaskStore.getState().updateProject('parent', { status: 'archived' }))).success).toBe(true);
             await flushPendingSave();
             expect(useTaskStore.getState()._tasksById.get(ID)?.status).toBe('done');
             vi.setSystemTime(new Date(NOW));

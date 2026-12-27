@@ -16,6 +16,7 @@ import type { AppData } from '../types';
 import type { PreparedAreaAuthority, TaskStore, PreparedAreaColor, PreparedAreaCreate, PreparedAreaDelete, PreparedAreaOrder, PreparedTaskEditResult } from '../store-types';
 import type { Area, AreaActions, Project, ProjectActionContext, Section, Task } from './shared';
 import { actionFail, actionOk, mutateEntities } from './shared';
+import { changeTimeAfter } from '../sync-revision';
 
 export type AreaAdditionRows = { areas: Area[]; projects: Project[]; sections: Section[]; tasks: Task[] };
 
@@ -23,14 +24,14 @@ export type AreaAdditionRows = { areas: Area[]; projects: Project[]; sections: S
 export function planAreaDeletion(area: Area, projects: Project[], tasks: Task[], deviceId: string, now: string, version: 1 | 2 = 2):
     { area: Area; projects: Project[]; tasks: Task[] } {
     return {
-        area: { ...area, deletedAt: now, updatedAt: now,
+        area: { ...area, deletedAt: now, updatedAt: changeTimeAfter(now, area),
             rev: nextRevision(area.rev), revBy: deviceId },
         projects: projects.map((project) => project.areaId === area.id && !project.deletedAt
             ? { ...project, areaId: undefined, areaTitle: undefined,
-                ...(version === 2 ? { color: project.colorOverride ?? DEFAULT_PROJECT_COLOR } : {}), updatedAt: now,
+                ...(version === 2 ? { color: project.colorOverride ?? DEFAULT_PROJECT_COLOR } : {}), updatedAt: changeTimeAfter(now, project),
                 rev: nextRevision(project.rev), revBy: deviceId } : project),
         tasks: tasks.map((task) => task.areaId === area.id
-            ? { ...task, areaId: undefined, updatedAt: now,
+            ? { ...task, areaId: undefined, updatedAt: changeTimeAfter(now, task),
                 rev: nextRevision(task.rev), revBy: deviceId } : task),
     };
 }
@@ -70,7 +71,7 @@ export function areaOrderEffect(areas: Area[], orderedIds: string[], deviceId: s
     now: string): PreparedAreaOrder['effect'] {
     const orderById = new Map(orderedIds.map((id, index) => [id, index]));
     return { areas: areas.map((before) => ({ before, after: {
-        ...before, order: orderById.get(before.id) ?? before.order, updatedAt: now,
+        ...before, order: orderById.get(before.id) ?? before.order, updatedAt: changeTimeAfter(now, before),
         rev: nextRevision(before.rev), revBy: deviceId,
     } })) };
 }
@@ -114,19 +115,19 @@ export function planAreaAddition(rows: AreaAdditionRows, name: string, props: Pa
     }
 
     const cascadeDeletedAt = deleted.deletedAt;
-    const restored: Area = { ...deleted, deletedAt: undefined, updatedAt: restoreAt,
+    const restored: Area = { ...deleted, deletedAt: undefined, updatedAt: changeTimeAfter(restoreAt, deleted),
         rev: nextRevision(deleted.rev), revBy: deviceId };
     let areas = rows.areas.map((area) => area.id === deleted.id ? restored : area).sort((a, b) => a.order - b.order);
     let projects = rows.projects.map((project) => project.areaId === deleted.id && project.deletedAt === cascadeDeletedAt
         ? { ...project, deletedAt: undefined,
             areaTitle: typeof project.areaTitle === 'string' && project.areaTitle.trim().length > 0
                 ? project.areaTitle : restored.name,
-            updatedAt: restoreAt, rev: nextRevision(project.rev), revBy: deviceId }
+            updatedAt: changeTimeAfter(restoreAt, project), rev: nextRevision(project.rev), revBy: deviceId }
         : project);
     const restoredProjectIds = new Set(projects.filter((project) => project.areaId === deleted.id && !project.deletedAt)
         .map((project) => project.id));
     const sections = rows.sections.map((section) => restoredProjectIds.has(section.projectId) && section.deletedAt === cascadeDeletedAt
-        ? { ...section, deletedAt: undefined, updatedAt: restoreAt,
+        ? { ...section, deletedAt: undefined, updatedAt: changeTimeAfter(restoreAt, section),
             rev: nextRevision(section.rev), revBy: deviceId }
         : section);
     const restoredSectionIds = new Set(sections.filter((section) => restoredProjectIds.has(section.projectId) && !section.deletedAt)
@@ -136,7 +137,7 @@ export function planAreaAddition(rows: AreaAdditionRows, name: string, props: Pa
         if (!belongs || task.deletedAt !== cascadeDeletedAt) return task;
         return { ...task, deletedAt: undefined, purgedAt: undefined,
             sectionId: task.sectionId && restoredSectionIds.has(task.sectionId) ? task.sectionId : undefined,
-            updatedAt: restoreAt, rev: nextRevision(task.rev), revBy: deviceId };
+            updatedAt: changeTimeAfter(restoreAt, task), rev: nextRevision(task.rev), revBy: deviceId };
     });
 
 
@@ -155,11 +156,11 @@ export function planAreaAddition(rows: AreaAdditionRows, name: string, props: Pa
                 const wantsTitle = project.areaTitle !== title;
                 return wantsColor || wantsTitle ? { ...project,
                     ...(wantsColor ? { color } : {}), ...(wantsTitle ? { areaTitle: title } : {}),
-                    updatedAt: updateAt, rev: nextRevision(project.rev), revBy: deviceId } : project;
+                    updatedAt: changeTimeAfter(updateAt, project), rev: nextRevision(project.rev), revBy: deviceId } : project;
             });
         }
         area = { ...restored, ...updates, name: trimmed, order: nextOrder,
-            updatedAt: updateAt, rev: nextRevision(restored.rev), revBy: deviceId };
+            updatedAt: changeTimeAfter(updateAt, restored), rev: nextRevision(restored.rev), revBy: deviceId };
         areas = areas.map((item) => item.id === deleted.id ? area : item).sort((a, b) => a.order - b.order);
     }
     return { kind: 'restored', area, rows: { areas, projects, sections, tasks } };
@@ -617,7 +618,7 @@ export const createAreaActions = ({
                         ...project,
                         ...(wantsColor ? { color: nextAreaColor } : {}),
                         ...(wantsTitle ? { areaTitle: nextAreaTitle } : {}),
-                        updatedAt: now,
+                        updatedAt: changeTimeAfter(now, project),
                         rev: nextRevision(project.rev),
                         revBy: deviceState.deviceId,
                     };
@@ -630,7 +631,7 @@ export const createAreaActions = ({
                         ...updates,
                         name: nextName,
                         order: nextOrder,
-                        updatedAt: now,
+                        updatedAt: changeTimeAfter(now, a),
                         rev: nextRevision(a.rev),
                         revBy: deviceState.deviceId,
                     })
@@ -806,7 +807,7 @@ export const createAreaActions = ({
                         ? {
                             ...item,
                             deletedAt: undefined,
-                            updatedAt: now,
+                            updatedAt: changeTimeAfter(now, item),
                             rev: nextRevision(item.rev),
                             revBy: deviceState.deviceId,
                         }
@@ -822,7 +823,7 @@ export const createAreaActions = ({
                         areaTitle: typeof project.areaTitle === 'string' && project.areaTitle.trim().length > 0
                             ? project.areaTitle
                             : restoredArea?.name,
-                        updatedAt: now,
+                        updatedAt: changeTimeAfter(now, project),
                         rev: nextRevision(project.rev),
                         revBy: deviceState.deviceId,
                     }
@@ -838,7 +839,7 @@ export const createAreaActions = ({
                     ? {
                         ...section,
                         deletedAt: undefined,
-                        updatedAt: now,
+                        updatedAt: changeTimeAfter(now, section),
                         rev: nextRevision(section.rev),
                         revBy: deviceState.deviceId,
                     }
@@ -859,7 +860,7 @@ export const createAreaActions = ({
                     sectionId: task.sectionId && restoredSectionIds.has(task.sectionId)
                         ? task.sectionId
                         : undefined,
-                    updatedAt: now,
+                    updatedAt: changeTimeAfter(now, task),
                     rev: nextRevision(task.rev),
                     revBy: deviceState.deviceId,
                 };

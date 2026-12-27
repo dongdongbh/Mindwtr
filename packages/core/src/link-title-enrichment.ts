@@ -8,6 +8,7 @@ import { runSyncStoreSave, tryRunIdleStoreSave } from './store-write-gate';
 import { applySyncedDataToStore } from './sync-client-helpers';
 import type { AppData, Attachment, Task } from './types';
 import { fetchWebPageTitle, getWebPageTitleRequestUrl, normalizeWebPageTitle } from './web-page-title';
+import { changeTimeAfter } from './sync-revision';
 
 type AttachmentWitness = Pick<Attachment, 'id' | 'title' | 'uri' | 'updatedAt'>;
 type PageTitleLoader = (url: string) => Promise<string | null>;
@@ -60,7 +61,7 @@ function applyTitle(current: AppData, change: LinkTitleChange, title: string): A
     const patch = linkTitlePatch(task, change, title, updatedAt);
     if (!patch) return current;
     const device = ensureDeviceId(current.settings);
-    const updated = { ...task, ...patch, updatedAt, rev: nextRevision(task.rev), revBy: device.deviceId };
+    const updated = { ...task, ...patch, updatedAt: changeTimeAfter(updatedAt, task), rev: nextRevision(task.rev), revBy: device.deviceId };
     return { ...current, tasks: current.tasks.map((row) => row === task ? updated : row), settings: device.settings };
 }
 

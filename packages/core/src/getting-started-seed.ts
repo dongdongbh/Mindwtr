@@ -11,6 +11,7 @@ import { getSystemDefaultLanguage } from './i18n/i18n-storage';
 import type { Language } from './i18n/i18n-types';
 import type { AppData, Project, Task } from './types';
 import type { StoreActionResult, TaskStore } from './store-types';
+import { changeTimeAfter } from './sync-revision';
 
 type StarterTaskTemplate = {
     key: StarterTaskKey;
@@ -211,7 +212,7 @@ const normalizeExistingStarterTask = (
         order,
         orderNum: order,
         isFocusedToday: nextIsFocusedToday,
-        updatedAt: nowIso,
+        updatedAt: changeTimeAfter(nowIso, task),
         rev: nextRevision(task.rev),
         ...(deviceId ? { revBy: deviceId } : {}),
     };
@@ -332,7 +333,7 @@ export const createSeedGettingStartedAction = (
                 ...existingProject,
                 title: starterTemplateProject.title,
                 supportNotes: starterTemplateProject.supportNotes,
-                updatedAt: nowIso,
+                updatedAt: changeTimeAfter(nowIso, existingProject),
                 rev: nextRevision(existingProject.rev),
                 ...(deviceState.deviceId ? { revBy: deviceState.deviceId } : {}),
             };
@@ -368,7 +369,7 @@ export const createSeedGettingStartedAction = (
                 starterTaskUpdates.set(duplicate.id, {
                     ...duplicate,
                     deletedAt: duplicate.deletedAt ?? nowIso,
-                    updatedAt: nowIso,
+                    updatedAt: changeTimeAfter(nowIso, duplicate),
                     rev: nextRevision(duplicate.rev),
                     ...(deviceState.deviceId ? { revBy: deviceState.deviceId } : {}),
                 });

@@ -22,6 +22,7 @@ import { requestRowId } from './native-request-receipts';
 import { acceptOlderSavedJournal } from './saved-journal-match';
 import { nativeVoiceISO, NATIVE_VOICE_UUID, readNativeVoiceSettingsRequest, nativeVoiceSettingsWitness,
     type NativeVoiceSettingsRequest, type NativeVoiceSettingsWitness } from './native-voice-settings';
+import { changeTimeAfter } from './sync-revision';
 
 export type NativeVoiceCaptureRequest = { version: 1; requestId: string; text: string; options: QuickCaptureOptions;
     recordedAt: string; attachment: Attachment | null; openAfterSave: boolean; applied: NativeCaptureCopilotApplied | null };
@@ -114,7 +115,7 @@ export function planNativeVoiceSpeechResult(request: NativeVoiceResultRequest, i
     if (taskBefore.title !== initial.titleAtSave) delete plan.updates.title;
     if (!Object.keys(plan.updates).length && !spokenProjectTitle) {
         if (!initial.generated || !safeGenerated(request.capture) || !sameTaskSqliteRow(taskBefore, initial.taskAtSave)) return { outcome: 'empty' };
-        return { taskAfter: { ...taskBefore, deletedAt: request.at, updatedAt: request.at, rev: nextRevision(taskBefore.rev),
+        return { taskAfter: { ...taskBefore, deletedAt: request.at, updatedAt: changeTimeAfter(request.at, taskBefore), rev: nextRevision(taskBefore.rev),
             revBy: basis.settings.deviceId }, project: null, outcome: 'discarded' };
     }
     const deviceId = basis.settings.deviceId; if (!deviceId) throw new Error('Voice result needs the saved capture device');

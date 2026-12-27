@@ -7,6 +7,7 @@ import { personDeleteEffect, personPersistedSnapshot, samePersonAdditionRow } fr
 import type { PreparedPersonDelete } from './store-types';
 import { taskEditValuesEqual } from './json-value-equality';
 import type { Person } from './types';
+import { changeTimeAfter } from './sync-revision';
 
 export type NativePersonDeleteRequest = { requestId: string; personId: string; expected: Person };
 export type NativePersonDeleteResult = { personId: string };
@@ -104,7 +105,7 @@ export function createPersonDeleteMethods(deps: {
             const request = readRequest(input);
             if (!request) return fail('INVALID_INPUT', 'A bounded Person delete request is required');
             const current = useTaskStore.getState()._allPeople.find((person) => person.id === request.personId);
-            if (!current || !iso(current.deletedAt) || current.updatedAt !== current.deletedAt || !id(current.revBy)
+            if (!current || !iso(current.deletedAt) || current.updatedAt !== changeTimeAfter(current.deletedAt!, request.expected) || !id(current.revBy)
                 || current.rev !== nextRevision(request.expected.rev))
                 return fail('STALE_REVISION', 'Person deletion outcome changed; refresh before deleting');
             const observed = personDeleteEffect(request.expected, current.revBy, current.deletedAt).person.after;

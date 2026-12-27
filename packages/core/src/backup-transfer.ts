@@ -5,7 +5,7 @@ import { createImportDiagnostics, type ImportDiagnostic } from './import-diagnos
 import { logInfo } from './logger';
 import { keepSavedFilters } from './saved-filters';
 import { isSettingsSyncGroupEnabled } from './settings-options';
-import { nextRevision, normalizeRevision, SYNC_BACKUP_RESTORE_REV_BY } from './sync-revision';
+import { changeTimeAfter, nextRevision, normalizeRevision, SYNC_BACKUP_RESTORE_REV_BY } from './sync-revision';
 import {
     compactPurgedProjectForLocalStorage,
     compactPurgedProjectTombstone,
@@ -275,7 +275,7 @@ const prepareRestoredEntityForSync = <T extends RestorableEntity>(
     return {
         ...item,
         ...retentionTimestamps,
-        updatedAt: restoredAt,
+        updatedAt: changeTimeAfter(restoredAt, item, previous),
         rev: nextRevision(Math.max(
             normalizeRevision(item.rev),
             normalizeRevision(previous?.rev),

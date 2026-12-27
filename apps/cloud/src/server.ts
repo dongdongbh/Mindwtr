@@ -3,6 +3,7 @@ import { createHash } from 'crypto';
 import { existsSync, readFileSync, realpathSync, statSync, type Stats } from 'fs';
 import { basename, join } from 'path';
 import {
+    changeTimeAfter,
     applyCapturedProject,
     applyProjectLifecycleTransition,
     areSameStoredRows,
@@ -604,7 +605,7 @@ const handleEntityRoute = async <T extends CloudEntity>(
             collection[idx] = {
                 ...existing,
                 deletedAt: nowIso,
-                updatedAt: nowIso,
+                updatedAt: changeTimeAfter(nowIso, existing),
                 rev: normalizeRevision(existing.rev) + 1,
                 revBy: CLOUD_API_REV_BY,
             };
@@ -951,7 +952,7 @@ const ENTITY_ROUTES: Array<EntityRouteDefinition<any>> = [
                 ...areaSelection.fields,
                 title: typeof updates.title === 'string' ? updates.title.trim() : existing.title,
                 areaId: areaId !== undefined ? areaId ?? undefined : existing.areaId,
-                updatedAt: nowIso,
+                updatedAt: changeTimeAfter(nowIso, existing),
                 rev: normalizeRevision(existing.rev) + 1,
                 revBy: CLOUD_API_REV_BY,
             };
@@ -1078,7 +1079,7 @@ const ENTITY_ROUTES: Array<EntityRouteDefinition<any>> = [
                 ...updates,
                 projectId,
                 title: typeof updates.title === 'string' ? updates.title.trim() : existing.title,
-                updatedAt: nowIso,
+                updatedAt: changeTimeAfter(nowIso, existing),
                 rev: normalizeRevision(existing.rev) + 1,
                 revBy: CLOUD_API_REV_BY,
             };
@@ -1174,7 +1175,7 @@ const ENTITY_ROUTES: Array<EntityRouteDefinition<any>> = [
                 name: nextName,
                 color: nextColor,
                 icon: nextIcon,
-                updatedAt: nowIso,
+                updatedAt: changeTimeAfter(nowIso, existing),
                 rev: normalizeRevision(existing.rev) + 1,
                 revBy: CLOUD_API_REV_BY,
             };

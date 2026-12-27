@@ -2,6 +2,7 @@ import { nextRevision, normalizeTagId } from './store-helpers';
 import { dedupeTagValuesLastWins, formatTagIdPreservingCase } from './store-projects/shared';
 import type { AppSettings, Project, Task, TaxonomyCatalog } from './types';
 import { normalizeTaxonomyToken, planTaxonomyCatalogChange } from './taxonomy-catalog';
+import { changeTimeAfter } from './sync-revision';
 
 export type TaxonomyKind = 'context' | 'tag';
 export type TaxonomyAction = 'create' | 'rename' | 'delete';
@@ -70,12 +71,12 @@ export function planTaxonomyEffect(kind: TaxonomyKind, action: TaxonomyAction, n
             const field = kind === 'tag' ? 'tags' : 'contexts';
             const values = valuesAfter(before[field] ?? []);
             return values === null ? [] : [{ before, after: { ...before, [field]: values,
-                updatedAt: now, rev: nextRevision(before.rev), revBy: deviceId } }];
+                updatedAt: changeTimeAfter(now, before), rev: nextRevision(before.rev), revBy: deviceId } }];
         }),
         projects: kind === 'tag' ? scope.projects.flatMap((before) => {
             const values = valuesAfter(before.tagIds ?? []);
             return values === null ? [] : [{ before, after: { ...before, tagIds: values,
-                updatedAt: now, rev: nextRevision(before.rev), revBy: deviceId } }];
+                updatedAt: changeTimeAfter(now, before), rev: nextRevision(before.rev), revBy: deviceId } }];
         }) : [],
     };
 }

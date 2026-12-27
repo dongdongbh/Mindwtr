@@ -2,6 +2,7 @@ import { getPersonNameKey, normalizePersonName, normalizePersonNote, normalizePe
 import { planManageEditorSave } from './manage-settings-model';
 import { nextRevision } from './store-helpers';
 import type { Person, Task } from './types';
+import { changeTimeAfter } from './sync-revision';
 
 export type PersonEditRows = { people: Person[]; tasks: Task[] };
 export type PersonEditResult = { id: string; personId: string; name: string };
@@ -35,15 +36,15 @@ export function planPersonRename(rows: PersonEditRows, id: string, name: string,
     const destination = selectPersonRenameDestination(rows.people, id, nextName);
     const people = rows.people.map((row) => {
         if (row.id === id) return { ...row, ...(destination ? { deletedAt: now } : { name: nextName }),
-            updatedAt: now, rev: nextRevision(row.rev), revBy: deviceId };
+            updatedAt: changeTimeAfter(now, row), rev: nextRevision(row.rev), revBy: deviceId };
         if (row.id === destination?.id) return { ...row, note: row.note ?? source.note,
             referenceLink: row.referenceLink ?? source.referenceLink,
-            updatedAt: now, rev: nextRevision(row.rev), revBy: deviceId };
+            updatedAt: changeTimeAfter(now, row), rev: nextRevision(row.rev), revBy: deviceId };
         return row;
     });
     const oldKey = getPersonNameKey(source.name);
     const tasks = updateTasks ? rows.tasks.map((row) => row.deletedAt || getPersonNameKey(row.assignedTo) !== oldKey
-        ? row : { ...row, assignedTo: nextName, updatedAt: now, rev: nextRevision(row.rev), revBy: deviceId }) : rows.tasks;
+        ? row : { ...row, assignedTo: nextName, updatedAt: changeTimeAfter(now, row), rev: nextRevision(row.rev), revBy: deviceId }) : rows.tasks;
     return { people, tasks, changed: true, result: { id, personId: destination?.id ?? id,
         name: destination?.name ?? nextName } };
 }
@@ -69,12 +70,15 @@ export function planPersonEditorSave(rows: PersonEditRows, id: string,
             const updates = planPersonMetadataUpdates(current, write.updates);
             if (!updates) return null;
             people = people.map((row) => row.id === id ? { ...row, ...updates,
-                updatedAt: updateAt, rev: nextRevision(row.rev), revBy: deviceId } : row);
+                updatedAt: changeTimeAfter(updateAt, row), rev: nextRevision(row.rev), revBy: deviceId } : row);
             metadata = true;
         } else if (write.kind === 'renamePerson') {
-            const plan = planPersonRename({ people, tasks }, id, write.name, true, deviceId, renameAt ?? updateAt);
+            const renamedAt = renameAt ?? updateAt;
+            const plan = planPersonRename({ people, tasks }, id, write.name, true, deviceId, renamedAt);
             if (!plan) return null;
-            people = plan.people; tasks = plan.tasks; renamed = plan.changed; result = plan.result;
+            people = plan.people.map((row) => row.id === id && plan.changed
+                ? { ...row, updatedAt: changeTimeAfter(renamedAt, source) } : row);
+            tasks = plan.tasks; renamed = plan.changed; result = plan.result;
         }
     }
     const pairs = <T extends { id: string }>(before: T[], after: T[]) => before.flatMap((row) => {

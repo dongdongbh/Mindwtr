@@ -24,6 +24,7 @@ import { taskRevisionOf } from './native-request-receipts';
 import { getAdvancedReviewDate, isTaskDueForReview } from './review-utils';
 import type { NativeReviewAction } from './native-host-contract-review-views';
 import { getReviewDay, planDailyReviewFollowUp } from './review-views-model';
+import { changeTimeAfter } from './sync-revision';
 
 export type NativeTaskScheduleBase = {
     startTime: string | null;
@@ -374,7 +375,7 @@ const draftSaveEffect = (before: Task, request: NativeTaskDraftSaveRequest,
         else (unstamped as unknown as Record<string, unknown>)[field] = value;
     }
     if (rawTaskEqual(before, unstamped)) return before;
-    return { ...unstamped, updatedAt: preparedAt, rev: nextRevision(before.rev), revBy: deviceId };
+    return { ...unstamped, updatedAt: changeTimeAfter(preparedAt, before), rev: nextRevision(before.rev), revBy: deviceId };
 };
 
 export type NativeTaskDraftSaveDependencies = {
@@ -543,7 +544,7 @@ function createTaskDraftSaveFactory(deps: NativeTaskDraftSaveDependencies, strat
                 || after.orderNum !== scope.nextProjectOrder)
             || after.rev !== nextRevision(before.rev)
             || after.revBy !== (value.deviceIdBefore ?? value.deviceIdToInitialize)
-            || after.updatedAt !== value.preparedAt || before.id !== after.id) return null;
+            || after.updatedAt !== changeTimeAfter(value.preparedAt, before) || before.id !== after.id) return null;
         const changes = buildPreparedTaskEditChanges(before, after);
         if (Object.keys(changes).length === 0 || own(changes, 'deletedAt') || own(changes, 'purgedAt')) return null;
         const prepared = value as unknown as NativePreparedTaskDraftSaveV2;

@@ -151,7 +151,7 @@ export function getArchivedProjectRow(
     notSetLabel: string,
     themePreset?: string | null,
 ): { cancelled: boolean; dateLabel: string; indicatorColor: string | undefined } {
-    const timestamp = project.cancelledAt || project.updatedAt;
+    const timestamp = project.cancelledAt || project.archivedAt || project.updatedAt;
     return {
         cancelled: Boolean(project.cancelledAt),
         dateLabel: timestamp ? formatDate(timestamp, 'Pp', timestamp) : notSetLabel,

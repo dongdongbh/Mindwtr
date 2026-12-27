@@ -53,6 +53,7 @@ import { normalizeTimeSpentMinutes } from './time-spent';
 import { hasTimeComponent } from './date';
 import { normalizeRelativeStartOffset } from './task-relative-start';
 import { withUntrackedTaskWrites } from './task-reopen-snapshots';
+import { changeTimeAfter } from './sync-revision';
 
 const isDeferredDestinationProject = (project: Project) => project.status === 'someday' || project.status === 'waiting';
 
@@ -1043,7 +1044,7 @@ const plan = (kind: 'save' | 'reset', request: NativeChecklistWriteRequest, witn
         }
     } else if (kind === 'reset' && !isSave(request)) {
         const after: Task = { ...source, ...buildResetTaskChecklistUpdates(source),
-            updatedAt: witness.preparedAt, rev: nextRevision(source.rev), revBy: deviceId(witness) };
+            updatedAt: changeTimeAfter(witness.preparedAt, source), rev: nextRevision(source.rev), revBy: deviceId(witness) };
         tasks = lists.tasks.map((task) => task.id === source.id ? after : task);
         projects = lists.projects;
         sections = lists.sections;
@@ -1597,7 +1598,7 @@ const planCompletionUndo = (completion: NativeTaskCompletionEnvelope, witness: W
     const frozen = witness.lists.tasks.find((row) => row.id === child.id);
     if (!frozen || !sameSavedTask(frozen, child) || frozen.deletedAt || frozen.purgedAt)
         throw new Error('Recurring follow-up changed');
-    const tombstone: Task = { ...child, deletedAt: witness.preparedAt, updatedAt: witness.preparedAt,
+    const tombstone: Task = { ...child, deletedAt: witness.preparedAt, updatedAt: changeTimeAfter(witness.preparedAt, child),
         rev: nextRevision(child.rev), revBy: deviceId(witness) };
     return { ...effect, tasks: [...effect.tasks, { before: child, after: tombstone }] };
 };

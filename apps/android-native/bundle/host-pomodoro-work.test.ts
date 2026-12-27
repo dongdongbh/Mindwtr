@@ -43,7 +43,7 @@ const fixture = (timer: NativePomodoroSessionRead = { raw: null, state: null }) 
         },
     };
     const pending = new Map<number, { done: boolean; value?: unknown; error?: string }>();
-    const context = { state, events, pending, nextId: 1, nativePomodoroSettlementPending: false, nativePomodoroCompletionRevision: null,
+    const context = { state, events, pending, nextId: 1, nativePomodoroSettlementPending: false, commandHasPlainChangeTimes: false, nativePomodoroCompletionRevision: null,
         AbortController, TextEncoder, pomodoroWarmAdmission: null,
         Date: class extends Date { constructor() { super(AT + 1_000_000); } static now() { return AT + 1_000_000; } },
         port: undefined as unknown as { prepare: (json: string) => Promise<{ kind: string; planJSON: string }>; submit: (work: () => Promise<unknown>) => string },

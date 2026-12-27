@@ -12,7 +12,8 @@ import {
 import type { TaskStatus } from './types';
 import { TASK_SQLITE_COLUMNS } from './task-sync-schema';
 import { addTimeSpentMinutes, normalizeTimeSpentMinutes, TIME_SPENT_MAX_MINUTES } from './time-spent';
-import { nextRevision } from './sync-revision';
+import { acceptOlderSavedJournal } from './saved-journal-match';
+import { changeTimeAfter, nextRevision, withPlainChangeTimes } from './sync-revision';
 import { taskEditValuesEqual } from './json-value-equality';
 import { settlePomodoroWork } from './pomodoro-work';
 
@@ -291,6 +292,12 @@ const targetOf = (value: unknown, id: string | undefined): NativePomodoroTaskBef
     return { id, row: [...value.row] as (string | number | null)[] };
 };
 const cell = (row: readonly (string | number | null)[], name: string) => row[TASK_SQLITE_COLUMNS.indexOf(name)];
+const textCell = (row: readonly (string | number | null)[], name: string): string | null => {
+    const value = cell(row, name);
+    return typeof value === 'string' ? value : null;
+};
+const changeTimesOf = (row: readonly (string | number | null)[]) => ({
+    updatedAt: textCell(row, 'updatedAt'), deletedAt: textCell(row, 'deletedAt'), purgedAt: textCell(row, 'purgedAt') });
 const legacyOf = (request: NativePomodoroRequest) => request.action === 'adoptLegacy' ? legacySessionOf(request.legacy.sessionRaw) : null;
 const owedIdsOf = (session: (StoredPomodoroSession & { pendingCredits?: (OwedCredit | PendingCredit)[] }) | null): string[] =>
     [...new Set([...(session?.pendingCredits ?? []).map((credit) => credit.taskId),
@@ -537,7 +544,7 @@ function prepareTransition(input: NativePomodoroTransitionInput, legacyAccountin
         if (!identity(input.deviceId, 200)) invalid();
         deviceId = input.deviceId;
         return { timeSpentMinutes: minutesOf.get(before.id)!, rev: nextRevision(cell(before.row, 'rev'), { warn: false }), revBy: deviceId,
-            updatedAt: new Date(request.observedAtMs).toISOString() };
+            updatedAt: changeTimeAfter(new Date(request.observedAtMs).toISOString(), changeTimesOf(before.row)) };
     };
     taskPatch = patchOf(target);
     const owed = owedTargets.map((before) => ({ target: before, taskPatch: patchOf(before) }));
@@ -554,6 +561,17 @@ function prepareTransition(input: NativePomodoroTransitionInput, legacyAccountin
 }
 
 export function validatePreparedNativePomodoroTransition(value: unknown): PreparedNativePomodoroTransition {
+    try {
+        return validateTransitionPlan(value);
+    } catch (error) {
+        try {
+            const plan = withPlainChangeTimes(() => validateTransitionPlan(value));
+            acceptOlderSavedJournal();
+            return plan;
+        } catch { throw error; }
+    }
+}
+function validateTransitionPlan(value: unknown): PreparedNativePomodoroTransition {
     if (!exact(value, ['version', 'request', 'sessionBefore', 'sessionAfter', 'target', 'taskPatch', 'deviceId', 'result'], ['owed'])
         || (Object.prototype.hasOwnProperty.call(value, 'owed') && (!Array.isArray(value.owed)
             || !value.owed.every((entry: unknown) => exact(entry, ['target', 'taskPatch']))))

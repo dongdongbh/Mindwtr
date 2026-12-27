@@ -1,6 +1,6 @@
 import { baseTextCollator } from './task-utils';
 import type { Person, Task } from './types';
-import { nextRevision } from './sync-revision';
+import { changeTimeAfter, nextRevision } from './sync-revision';
 import { generateUUID } from './uuid';
 import { getWaitingSince } from './waiting-since';
 
@@ -126,7 +126,7 @@ export function normalizePeopleForLoad(
                 note: normalizePersonNote(person.note),
                 referenceLink: normalizePersonReferenceLink(person.referenceLink),
                 createdAt,
-                updatedAt: nowIso,
+                updatedAt: changeTimeAfter(nowIso, person),
                 deletedAt: person.deletedAt ?? nowIso,
                 rev: nextRevision(person.rev),
                 ...(deviceId ? { revBy: deviceId } : {}),
@@ -175,7 +175,7 @@ export function normalizePeopleForLoad(
             normalizedPeople.push({
                 ...normalized,
                 deletedAt: nowIso,
-                updatedAt: nowIso,
+                updatedAt: changeTimeAfter(nowIso, normalized),
                 rev: nextRevision(normalized.rev),
                 ...(deviceId ? { revBy: deviceId } : {}),
             });

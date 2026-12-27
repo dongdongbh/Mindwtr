@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { consoleLogger, setLogger } from './logger';
 import { SqliteAdapter } from './sqlite-adapter';
 import { normalizeAppData } from './sync-normalization';
+import { changeTimeAfter } from './sync-revision';
 import { clearIdleSyncCycleSnapshot, runSharedSyncCycle, type SharedSyncCycleContext } from './sync-run';
 import { createMockTask } from './sync-test-utils';
 import type { AppData, Task } from './types';
@@ -42,7 +43,7 @@ const openAdapter = (): SqliteAdapter => {
 
 const changedTask = (before: Task, action: Action, title: string, device: string): Task => {
     const at = new Date(clock).toISOString();
-    const after: Task = { ...before, rev: (before.rev ?? 0) + 1, revBy: device, updatedAt: at };
+    const after: Task = { ...before, rev: (before.rev ?? 0) + 1, revBy: device, updatedAt: changeTimeAfter(at, before) };
     if (action === 'edit') return { ...after, title };
     if (action === 'delete') return { ...after, deletedAt: at };
     if (action === 'purge') return { ...after, deletedAt: before.deletedAt ?? at, purgedAt: at };
@@ -164,6 +165,12 @@ const HISTORIES: ReadonlyArray<readonly [string, readonly Step[]]> = [
         [...FOUR_OFFLINE_EDITS.slice(0, 3), ['10:00', 'A', 'delete'], ...OLD_COPY_ON_C, ['12:00', 'B', 'edit'],
             ['12:01', 'B', 'sync'], ['12:03', 'A', 'sync'], ['12:04', 'A', 'restart'], ['12:10', 'A', 'delete'],
             ['12:11', 'A', 'purge'], ['12:12', 'A', 'sync'], ['12:30', 'C', 'sync']]],
+    ['a device deletes a task that another device edited with a clock half an hour ahead',
+        [['12:30', 'A', 'edit'], ['12:01', 'A', 'sync'], ['12:02', 'B', 'sync'], ['12:03', 'B', 'delete'],
+            ['12:06', 'B', 'sync'], ['12:07', 'A', 'sync']]],
+    ['a device edits a task again that another device edited with a clock half an hour ahead',
+        [['12:30', 'A', 'edit'], ['12:01', 'A', 'sync'], ['12:02', 'B', 'sync'], ['12:03', 'B', 'delete'],
+            ['12:04', 'B', 'restore'], ['12:06', 'B', 'sync'], ['12:07', 'A', 'sync']]],
 ];
 
 const SETTLING_SYNCS: readonly Step[] = [

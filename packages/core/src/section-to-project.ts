@@ -6,6 +6,7 @@ import { sameSectionDeleteJson } from './store-projects/section-actions';
 import { buildNewProject } from './store-projects/project-actions';
 import { buildTaskMovePatch } from './task-container-rules';
 import { generateUUID } from './uuid';
+import { changeTimeAfter } from './sync-revision';
 
 type ConversionState = Pick<TaskStore, '_allProjects' | '_allSections' | '_allTasks' | '_allAreas'>;
 
@@ -125,7 +126,7 @@ export const planSectionToProject = (
                 ...assignment,
                 order,
                 orderNum: order,
-                updatedAt: preparedAt,
+                updatedAt: changeTimeAfter(preparedAt, before),
                 rev: nextRevision(before.rev),
                 revBy: deviceId,
             },
@@ -134,7 +135,7 @@ export const planSectionToProject = (
         .filter((task) => Boolean(task.deletedAt) && !task.purgedAt)
         .map((before) => ({
             before,
-            after: { ...before, sectionId: undefined, updatedAt: preparedAt, rev: nextRevision(before.rev), revBy: deviceId },
+            after: { ...before, sectionId: undefined, updatedAt: changeTimeAfter(preparedAt, before), rev: nextRevision(before.rev), revBy: deviceId },
         }));
     const command: PreparedSectionToProject = {
         sectionId: section.id,
@@ -148,7 +149,7 @@ export const planSectionToProject = (
         project,
         section: {
             before: section,
-            after: { ...section, deletedAt: preparedAt, updatedAt: preparedAt, rev: nextRevision(section.rev), revBy: deviceId },
+            after: { ...section, deletedAt: preparedAt, updatedAt: changeTimeAfter(preparedAt, section), rev: nextRevision(section.rev), revBy: deviceId },
         },
         tasks,
         detachedTasks,

@@ -11,6 +11,7 @@ import { mutateTasks } from '../store-tasks';
 import { logInfo } from '../logger';
 import type { OrderingActions, Project, ProjectActionContext, Section, Task, TaskStatus } from './shared';
 import { mutateEntities } from './shared';
+import { changeTimeAfter } from '../sync-revision';
 
 const ORDER_STEP = 1024;
 
@@ -199,7 +200,7 @@ export const projectSectionOrderEffect = (sections: readonly Section[], orderedI
     deviceId: string, now: string): PreparedProjectSectionOrder['effect'] => {
     const updates = projectSectionOrderUpdates(sections, orderedIds);
     return { sections: sections.filter((row) => updates.has(row.id)).map((before) => ({
-        before, after: { ...before, order: updates.get(before.id)!, updatedAt: now,
+        before, after: { ...before, order: updates.get(before.id)!, updatedAt: changeTimeAfter(now, before),
             rev: nextRevision(before.rev), revBy: deviceId },
     })) };
 };
@@ -223,7 +224,7 @@ export const projectOrderEffect = (areaProjects: readonly Project[], orderedIds:
     deviceId: string, now: string): PreparedProjectOrder['effect'] => {
     const updates = projectOrderUpdates(areaProjects, orderedIds);
     return { projects: areaProjects.filter((row) => updates.has(row.id)).map((before) => ({
-        before, after: { ...before, order: updates.get(before.id)!, updatedAt: now,
+        before, after: { ...before, order: updates.get(before.id)!, updatedAt: changeTimeAfter(now, before),
             rev: nextRevision(before.rev), revBy: deviceId },
     })) };
 };
@@ -274,7 +275,7 @@ export const projectTaskOrderEffect = (scope: PreparedProjectTaskOrder['scope'],
         const after: Task = { ...before,
             ...(before.id === moved.id && sectionChanged ? { sectionId: movedSectionId ?? undefined } : {}),
             ...(order !== undefined ? { order, orderNum: order } : {}),
-            updatedAt: now, rev: nextRevision(before.rev), revBy: deviceId };
+            updatedAt: changeTimeAfter(now, before), rev: nextRevision(before.rev), revBy: deviceId };
         return [{ before, after }];
     }) };
     return { effect, result: { projectId: request.projectId, taskId: request.taskId, sectionId: movedSectionId } };

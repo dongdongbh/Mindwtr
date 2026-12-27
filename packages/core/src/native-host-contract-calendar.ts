@@ -152,6 +152,7 @@ import { isStatusListTaskReadOnly } from './menu-views-model';
 import { themeDescriptor } from './theme-scheme';
 import type { Area, Project, Section, Task } from './types';
 import type { PreparedCalendarCreate } from './store-types';
+import { changeTimeAfter } from './sync-revision';
 
 type NativeHostErrorCode = Extract<NativeHostResult<never>, { ok: false }>['error']['code'];
 type Translate = (key: string) => string;
@@ -1035,7 +1036,7 @@ export const validatePreparedCalendarSchedule = (input: unknown): NativeHostResu
             || !(prepared.deviceIdToInitialize === null || typeof prepared.deviceIdToInitialize === 'string')
             || (prepared.deviceIdBefore === null ? prepared.deviceIdToInitialize !== after.revBy
                 : prepared.deviceIdBefore !== after.revBy || prepared.deviceIdToInitialize !== null)
-            || after.rev !== nextRevision(before.rev) || after.updatedAt !== policy.preparedAt) {
+            || after.rev !== nextRevision(before.rev) || after.updatedAt !== changeTimeAfter(policy.preparedAt, before)) {
             return fail('INVALID_INPUT', 'Malformed prepared Calendar schedule');
         }
         const container = policy.container;
@@ -1113,7 +1114,7 @@ export const validatePreparedCalendarUnschedule = (input: unknown): NativeHostRe
             || !(prepared.deviceIdToInitialize === null || typeof prepared.deviceIdToInitialize === 'string')
             || (prepared.deviceIdBefore === null ? prepared.deviceIdToInitialize !== after.revBy
                 : prepared.deviceIdBefore !== after.revBy || prepared.deviceIdToInitialize !== null)
-            || after.rev !== nextRevision(before.rev) || after.updatedAt !== policy.preparedAt) return malformed();
+            || after.rev !== nextRevision(before.rev) || after.updatedAt !== changeTimeAfter(policy.preparedAt, before)) return malformed();
         const container = policy.container;
         if ((container.project !== null && (!calendarRecord(container.project) || !calendarKeys(container.project, ['id', 'status', 'deletedAt', 'purgedAt']) || container.project.id !== before.projectId))
             || (container.section !== null && (!calendarRecord(container.section) || !calendarKeys(container.section, ['id', 'projectId', 'deletedAt']) || container.section.id !== before.sectionId))

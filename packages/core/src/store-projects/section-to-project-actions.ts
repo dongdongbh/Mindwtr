@@ -9,6 +9,7 @@ import {
 import type { PreparedSectionToProject } from '../section-to-project';
 import type { Project, Section, Task } from '../types';
 import type { ProjectActionContext, SectionToProjectActions } from './shared';
+import { changeTimeAfter } from '../sync-revision';
 
 type Rows = { _allProjects: Project[]; _allSections: Section[]; _allTasks: Task[] };
 
@@ -183,21 +184,21 @@ export const createSectionToProjectActions = ({
                 const deviceId = state.settings.deviceId;
                 if (!deviceId || !canUndo(state, receipt)) return state;
                 const now = new Date().toISOString();
-                const stamp = { updatedAt: now, revBy: deviceId };
+                const stamp = (row: Task | Project | Section) => ({ updatedAt: changeTimeAfter(now, row), revBy: deviceId, rev: nextRevision(row.rev) });
                 const liveBefore = new Map(receipt.tasks.map(({ before }) => [before.id, before]));
                 const detachedBefore = new Map(receipt.detachedTasks.map(({ before }) => [before.id, before]));
                 const tasks = state._allTasks.map((task) => {
                     const live = liveBefore.get(task.id);
-                    if (live) return { ...task, ...taskAssignment(live), ...stamp, rev: nextRevision(task.rev) };
+                    if (live) return { ...task, ...taskAssignment(live), ...stamp(task) };
                     const detached = detachedBefore.get(task.id);
-                    if (detached) return { ...task, sectionId: detached.sectionId, ...stamp, rev: nextRevision(task.rev) };
+                    if (detached) return { ...task, sectionId: detached.sectionId, ...stamp(task) };
                     return task;
                 });
                 const projects = state._allProjects.map((project) => (project.id === receipt.projectId
-                    ? { ...project, deletedAt: now, ...stamp, rev: nextRevision(project.rev) }
+                    ? { ...project, deletedAt: now, ...stamp(project) }
                     : project));
                 const sections = state._allSections.map((row) => (row.id === receipt.sectionId
-                    ? { ...row, deletedAt: undefined, ...stamp, rev: nextRevision(row.rev) }
+                    ? { ...row, deletedAt: undefined, ...stamp(row) }
                     : row));
                 clearDerivedCache();
                 persist(set, debouncedSave, state, { tasks, projects, sections });

@@ -58,6 +58,20 @@ describe('a save journal that v1.4.0 planned with a rule that has changed', () =
         } finally { await sqlite.close(); }
     });
 
+    it('has one time for an Undo that restores the status and the star, as v1.4.1 saved it', async () => {
+        const journal = journals.find(({ name }) => name.startsWith('Undo of a task completed on the Board'))!;
+        const undoneAt = '2026-12-07T09:05:00.000Z';
+        const undo = envelopeOf(journal.steps[1]);
+        const { witness, effect } = undo.prepared as unknown as { witness: { preparedAt: string }; effect: { tasks: { after: { rev: number; updatedAt: string } }[] } };
+        witness.preparedAt = undoneAt;
+        effect.tasks[0].after.updatedAt = undoneAt;
+        expect(effect.tasks[0].after.rev).toBe(4);
+        const sqlite = await openLibrary(journal);
+        try {
+            expect(await call(sqlite, journal.steps[1].validate, undo)).toMatchObject({ ok: true });
+        } finally { await sqlite.close(); }
+    });
+
     it.each(monthJournals)('is still refused when its repeat plan differs in more than the months: $name', async (journal) => {
         const sqlite = await openLibrary(journal);
         try {

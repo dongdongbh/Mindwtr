@@ -5,6 +5,7 @@ import { planSectionMoveToProject, sameSectionMoveToProjectValue } from '../sect
 import type { PreparedSectionMoveToProject } from '../section-move-to-project';
 import type { Project, Section, Task } from '../types';
 import type { ProjectActionContext, SectionMoveActions } from './shared';
+import { changeTimeAfter } from '../sync-revision';
 
 const fail = (reason: 'conflict' | 'save-failed' | 'invalid') => ({
     success: false as const,
@@ -215,7 +216,7 @@ export const createSectionMoveActions = ({
                 ...section,
                 projectId: receipt.sourceProjectId,
                 order: receipt.section.before.order,
-                updatedAt: now,
+                updatedAt: changeTimeAfter(now, section),
                 rev: nextRevision(section.rev),
                 revBy: deviceId,
             };
@@ -227,7 +228,7 @@ export const createSectionMoveActions = ({
                     return {
                         ...task,
                         ...taskAssignment(liveBefore),
-                        updatedAt: now,
+                        updatedAt: changeTimeAfter(now, task),
                         rev: nextRevision(task.rev),
                         revBy: deviceId,
                     };
@@ -237,7 +238,7 @@ export const createSectionMoveActions = ({
                     return {
                         ...task,
                         sectionId: detachedBefore.sectionId,
-                        updatedAt: now,
+                        updatedAt: changeTimeAfter(now, task),
                         rev: nextRevision(task.rev),
                         revBy: deviceId,
                     };

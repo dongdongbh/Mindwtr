@@ -524,7 +524,7 @@ export type PreparedTaxonomy = {
 export type PreparedBoardMove = {
     deviceIdBefore: string;
     clock: { preparedLocalDay: string; preparedOffsetMinutes: number; boundaryOffsetMinutes: number;
-        futureBoundary: string; dates: FocusDateProjection[] };
+        futureBoundary: string; dates: FocusDateProjection[]; preparedAt?: string };
     scope: { projects: Project[]; sections: Section[]; areas: Area[];
         focused: TaskFocusWitnessRow[]; focusLimit: number };
 };
