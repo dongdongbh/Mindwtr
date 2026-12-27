@@ -93,6 +93,7 @@ internal object CoreJob {
                     if (again && !syncAgain()) Outcome.Retry else Outcome.Success
                 }
                 REMINDERS -> {
+                    if (input["mode"] == "rebuild") refreshWidgets()
                     host.reminders(input["mode"] ?: "cycle", input["key"].orEmpty())
                     Outcome.Success
                 }

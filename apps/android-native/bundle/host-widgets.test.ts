@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, setSystemTime } from 'bun:test';
-import { consoleLogger, NO_FOCUS_WIDGET_FILTER, resetForTests, setFocusWidgetFilter, setLogger, useTaskStore, type LogPayload } from '@mindwtr/core';
+import { consoleLogger, flushPendingSave, NO_FOCUS_WIDGET_FILTER, resetForTests, setFocusWidgetFilter, setLogger, setStorageAdapter, useTaskStore, type LogPayload } from '@mindwtr/core';
 import { createWidgetPublisher, type WidgetBridge } from './host-widgets';
 
 
@@ -197,6 +197,30 @@ describe('native Android widget publisher and App Lock', () => {
             palette: JSON.parse(open.calls.published[0]).palette,
         });
         expect(lines.map((line) => line.context?.releaseCheck)).toContain('v1.4.2/android-app-lock-withdraw');
+    });
+
+    it('replaces the tasks that an earlier version left in the widget store at the first publication after the update', async () => {
+        resetForTests();
+        seedPrivateLibrary(false);
+        const earlier = widgetOnPrivateLists();
+        createWidgetPublisher(earlier.value).publish();
+        const { _allTasks: tasks, _allProjects: projects, _allSections: sections, _allAreas: areas, settings } = useTaskStore.getState();
+        let widgetStore = earlier.calls.published[0];
+        expect(widgetStore).toContain('Title private');
+
+        resetForTests();
+        setStorageAdapter({
+            getData: async () => ({ tasks, projects, sections, areas, settings: { ...settings, security: { mobileAppLockEnabled: true } } }),
+            saveData: async () => undefined,
+        });
+        const { value } = widgetOnPrivateLists();
+        value.publish = (payload) => { widgetStore = payload; };
+        const widgets = createWidgetPublisher(value);
+        await useTaskStore.getState().fetchData({ throwOnError: true });
+        expect(widgets.publish()).toBe(true);
+        expect(widgetStore.toLowerCase()).not.toContain('private');
+        expect(JSON.parse(widgetStore)).toMatchObject({ appLocked: true, items: [] });
+        await flushPendingSave();
     });
 
     it('replaces the published tasks right after App Lock is turned on in the open app, and brings them back after it is turned off', async () => {

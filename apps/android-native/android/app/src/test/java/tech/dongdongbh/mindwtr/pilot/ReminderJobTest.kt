@@ -9,13 +9,18 @@ class ReminderJobTest {
     private val events = mutableListOf<String>()
     private var recovered = true
     private var doneFailure: Throwable? = null
+    private var remindersFailure: Throwable? = null
     private val lines = mutableListOf<String>()
 
     private val calls = object : CoreJob.Calls {
         override fun recover(): Boolean { events += "recover"; return recovered }
         override fun drain(): Boolean { events += "drain"; return true }
         override fun contextAutomation(json: String): JSONObject = error("no context job here")
-        override fun reminders(mode: String, key: String): JSONObject { events += "reminders $mode $key".trim(); return JSONObject() }
+        override fun reminders(mode: String, key: String): JSONObject {
+            events += "reminders $mode $key".trim()
+            remindersFailure?.let { throw it }
+            return JSONObject()
+        }
         override fun reminderDone(requestId: String, taskId: String): JSONObject {
             events += "done $requestId $taskId"
             doneFailure?.let { throw it }
@@ -71,7 +76,13 @@ class ReminderJobTest {
 
     @Test fun aRescheduleRunsCoresPlanInItsMode() {
         assertEquals(CoreJob.Outcome.Success, run(CoreJob.REMINDERS, mapOf("mode" to "rebuild")))
-        assertEquals(listOf("boot", "recover", "drain", "reminders rebuild", "widgets"), events)
+        assertEquals(listOf("boot", "recover", "drain", "widgets", "reminders rebuild", "widgets"), events)
+    }
+
+    @Test fun afterAnAppUpdateTheWidgetsAreWrittenAgainEvenIfTheAlarmsCannotBePlanned() {
+        remindersFailure = IllegalStateException("alarm service refused")
+        assertEquals(CoreJob.Outcome.Retry, run(CoreJob.REMINDERS, mapOf("mode" to "rebuild")))
+        assertEquals(listOf("boot", "recover", "drain", "widgets", "reminders rebuild"), events)
     }
 
 
