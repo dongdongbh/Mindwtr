@@ -794,6 +794,53 @@ describe('TaskItemDisplay', () => {
         }
     });
 
+    it('says that the next date of an after-completion repeat counts from today', () => {
+        vi.useFakeTimers();
+        vi.setSystemTime(new Date(2026, 6, 3, 12, 0, 0));
+        try {
+            const { getByText } = render(
+                <LanguageProvider>
+                    <TaskItemDisplay
+                        task={{
+                            ...baseTask,
+                            startTime: '2026-05-25',
+                            recurrence: { rule: 'daily', strategy: 'fluid', rrule: 'FREQ=DAILY;INTERVAL=60' },
+                        }}
+                        language="en"
+                        selectionMode={false}
+                        isViewOpen
+                        actions={{
+                            onToggleView: vi.fn(),
+                            onEdit: vi.fn(),
+                            onDelete: vi.fn(),
+                            onDuplicate: vi.fn(),
+                            onStatusChange: vi.fn(),
+                            openAttachment: vi.fn(),
+                        }}
+                        visibleAttachments={[]}
+                        recurrenceRule="daily"
+                        recurrenceStrategy="fluid"
+                        prioritiesEnabled={false}
+                        timeEstimatesEnabled={false}
+                        isStagnant={false}
+                        showQuickDone={false}
+                        readOnly={false}
+                        t={(key: string) => ({
+                            'recurrence.daily': 'Daily',
+                            'recurrence.afterCompletionShort': 'after completion',
+                            'recurrence.repeatEvery': 'Repeat every',
+                            'recurrence.dayUnit': 'day(s)',
+                        }[key] ?? key)}
+                    />
+                </LanguageProvider>
+            );
+
+            expect(getByText('Daily · after completion · Repeat every 60 day(s) · Next if done today: Sep 1, 2026')).toBeInTheDocument();
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
     it('shows the projected recurrence date in task preview metadata', () => {
 
 

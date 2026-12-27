@@ -823,6 +823,7 @@ export const ukOverrides: Record<string, string> = {
     "recurrence.strategyFluidDesc": "Підлягає після завершення (наприклад, прання)",
     "recurrence.afterCompletion": "Повторіть після завершення",
     "recurrence.afterCompletionShort": "після завершення",
+    'recurrence.nextIfDoneToday': 'Наступна дата, якщо завершити сьогодні',
     "recurrence.showFutureInCalendar": "Показати майбутні події в Календарі",
     "recurrence.showFutureInCalendarHint": "Попередній перегляд лише для планування; наступне завдання все ще створюється, коли це завершено.",
     "recurrence.nextCalendarPreview": "Попередній перегляд наступного календаря",

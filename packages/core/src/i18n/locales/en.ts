@@ -842,6 +842,7 @@ const labels = {
         'recurrence.strategyFluidDesc': 'Due after completion (e.g., laundry)',
         'recurrence.afterCompletion': 'Repeat after completion',
         'recurrence.afterCompletionShort': 'after completion',
+        'recurrence.nextIfDoneToday': 'Next if done today',
         'recurrence.showFutureInCalendar': 'Show future occurrences in Calendar',
         'recurrence.showFutureInCalendarHint': 'Planning-only preview; the next task is still created when this one is completed.',
         'recurrence.nextCalendarPreview': 'Next calendar preview',

@@ -610,6 +610,7 @@ export const ruOverrides: Record<string, string> = {
         'recurrence.strategyFluidDesc': 'Срок отсчитывается от выполнения (например, стирка)',
         'recurrence.afterCompletion': 'Повторить после завершения',
         'recurrence.afterCompletionShort': 'после завершения',
+        'recurrence.nextIfDoneToday': 'Следующая дата, если завершить сегодня',
         'recurrence.showFutureInCalendar': 'Показывать будущие повторения в календаре',
         'recurrence.showFutureInCalendarHint': 'Только предварительный просмотр для планирования; настоящая следующая задача будет создана после завершения текущей.',
         'inbox.title': 'Входящие',

@@ -22,7 +22,7 @@ import {
     type QuickDatePreset,
 } from './date';
 import { tFallback } from './i18n';
-import { buildRRuleString, editRRuleString, getProjectedRecurringTaskCalendarDate, isMonthlyWeekdaySet, MONTHLY_WEEKDAYS, parseRRuleString, RECURRENCE_INTERVAL_MAX, type RRuleEditOverrides } from './recurrence';
+import { buildRRuleString, editRRuleString, formatRecurrencePreview, getProjectedRecurringTaskCalendarDate, isMonthlyWeekdaySet, MONTHLY_WEEKDAYS, parseRRuleString, RECURRENCE_INTERVAL_MAX, type RRuleEditOverrides } from './recurrence';
 import { getLocalizedMonthLabel, getLocalizedWeekdayButtons, getLocalizedWeekdayLabels, RECURRENCE_MONTHS, WEEKDAY_ORDER } from './recurrence-constants';
 import { resolveFeatureFlags } from './resolve-feature-flags';
 import { normalizeDueReminderLeadMinutes, normalizeStartReminderLeadMinutes, resolveTaskReminderDate, REPEAT_REMINDER_INTERVAL_OPTIONS } from './schedule-utils';
@@ -470,7 +470,7 @@ export function getTaskEditorRecurrenceCalendarPreviewHint(input: {
         showFutureRecurrence: true,
     };
     const label = formatDate(getProjectedRecurringTaskCalendarDate(previewTask, nowIso), 'PP');
-    return label ? `${tFallback(t, 'recurrence.nextCalendarPreview', 'Next calendar preview')}: ${label}.` : '';
+    return label ? `${formatRecurrencePreview(draft.recurrenceStrategy, label, t)}.` : '';
 }
 
 export type TaskEditorMonthlyCustom = {

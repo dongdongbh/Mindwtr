@@ -613,6 +613,7 @@ export const plOverrides: Record<string, string> = {
         'recurrence.strategyFluidDesc': 'Termin po ukończeniu (np. pranie)',
         'recurrence.afterCompletion': 'Powtórz po zakończeniu',
         'recurrence.afterCompletionShort': 'po ukończeniu',
+        'recurrence.nextIfDoneToday': 'Następne, jeśli ukończysz dziś',
         'inbox.title': 'Skrzynka odbiorcza',
         'inbox.completedInSession': 'Ukończone w tej sesji',
         'inbox.processButton': 'Przetwarzaj skrzynkę odbiorczą',

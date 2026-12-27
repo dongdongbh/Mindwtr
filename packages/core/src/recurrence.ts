@@ -4,7 +4,7 @@ import { safeFormatDate, safeParseDate } from './date';
 import { generateUUID as uuidv4 } from './uuid';
 import { computeRelativeStartTime } from './task-relative-start';
 import { logInfo } from './logger';
-import { formatI18nTemplate } from './i18n';
+import { formatI18nTemplate, tFallback } from './i18n';
 import { getLocalizedMonthLabel } from './recurrence-constants';
 import { isTaskActionable } from './task-status';
 import { acceptOlderSavedJournal } from './saved-journal-match';
@@ -543,7 +543,7 @@ function getRecurrenceRule(value: Task['recurrence']): RecurrenceRule | null {
     return null;
 }
 
-function getRecurrenceStrategy(value: Task['recurrence']): RecurrenceStrategy {
+export function getRecurrenceStrategy(value: Task['recurrence']): RecurrenceStrategy {
     if (value && typeof value === 'object' && value.strategy === 'fluid') {
         return 'fluid';
     }
@@ -1605,6 +1605,13 @@ export function getProjectedRecurringTaskCalendarDate(
     return projectedTask ? getTaskCalendarOccurrenceDate(projectedTask) : undefined;
 }
 
+
+export function formatRecurrencePreview(strategy: RecurrenceStrategy, date: string, t: (key: string) => string): string {
+    const label = strategy === 'fluid'
+        ? tFallback(t, 'recurrence.nextIfDoneToday', 'Next if done today')
+        : tFallback(t, 'recurrence.nextCalendarPreview', 'Next calendar preview');
+    return `${label}: ${date}`;
+}
 
 export function getRecurringTaskPreviewDate(
     task: Task,

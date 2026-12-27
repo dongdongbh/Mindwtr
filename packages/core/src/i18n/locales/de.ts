@@ -676,6 +676,7 @@ export const deOverrides: Record<string, string> = {
         'recurrence.strategyFluidDesc': 'Fällig nach Abschluss (z. B. Wäsche)',
         'recurrence.afterCompletion': 'Nach Abschluss wiederholen',
         'recurrence.afterCompletionShort': 'Nach Abschluss',
+        'recurrence.nextIfDoneToday': 'Nächster Termin bei Abschluss heute',
         'recurrence.showFutureInCalendar': 'Künftige Wiederholungen im Kalender anzeigen',
         'recurrence.showFutureInCalendarHint': 'Nur Planungsvorschau; die nächste echte Aufgabe wird erst erstellt, wenn diese abgeschlossen wird.',
 

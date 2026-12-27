@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { ChevronDown, Repeat } from 'lucide-react';
 import {
     canLimitRecurrenceMonths,
+    formatRecurrencePreview,
     getLocalizedMonthLabel,
     getTaskDraftRecurrenceMonths,
     parseRRuleString,
@@ -224,7 +225,7 @@ export function RecurrenceField({
                 <p className="pl-6 text-[10px] leading-snug text-muted-foreground">
                     {tFallback(t, 'recurrence.showFutureInCalendarHint', 'Planning-only preview; the next task is still created when this one is completed.')}
                     {projectedRecurrenceDateLabel
-                        ? ` ${tFallback(t, 'recurrence.nextCalendarPreview', 'Next calendar preview')}: ${projectedRecurrenceDateLabel}.`
+                        ? ` ${formatRecurrencePreview(editRecurrenceStrategy, projectedRecurrenceDateLabel, t)}.`
                         : ''}
                 </p>
             )}

@@ -825,6 +825,7 @@ export const daOverrides: Record<string, string> = {
     'recurrence.strategyFluidDesc': 'Forfalder efter færdiggørelse (f.eks. tøjvask)',
     'recurrence.afterCompletion': 'Gentag efter afslutning',
     'recurrence.afterCompletionShort': 'efter afslutning',
+    'recurrence.nextIfDoneToday': 'Næste, hvis den udføres i dag',
     'recurrence.showFutureInCalendar': 'Vis fremtidige begivenheder i Kalender',
     'recurrence.showFutureInCalendarHint':
         'Forhåndsvisning kun til planlægning; den næste opgave er stadig oprettet, når denne er fuldført.',

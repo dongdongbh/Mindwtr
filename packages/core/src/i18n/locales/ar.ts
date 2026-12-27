@@ -629,6 +629,7 @@ export const arOverrides: Record<string, string> = {
         'recurrence.strategyFluidDesc': 'مستحق بعد الانتهاء (على سبيل المثال، الغسيل)',
         'recurrence.afterCompletion': 'كرر بعد الانتهاء',
         'recurrence.afterCompletionShort': 'بعد الانتهاء',
+        'recurrence.nextIfDoneToday': 'التالي إذا أُنجزت اليوم',
         'inbox.title': 'البريد الوارد',
         'inbox.completedInSession': 'المكتملة في هذه الجلسة',
         'inbox.processButton': 'معالجة البريد الوارد',

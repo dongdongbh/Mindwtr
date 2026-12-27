@@ -812,6 +812,7 @@ export const huOverrides: Record<string, string> = {
     'recurrence.strategyFluidDesc': 'Befejezés után esedékes (például: mosás)',
     'recurrence.afterCompletion': 'Ismétlődés befejezés után',
     'recurrence.afterCompletionShort': 'befejezés után',
+    'recurrence.nextIfDoneToday': 'Következő, ha ma elkészül',
     'recurrence.showFutureInCalendar': 'Jövőbeli előfordulások megjelenítése a Naptárban',
     'recurrence.showFutureInCalendarHint': 'Csak tervezési előnézet; a következő feladat továbbra is akkor jön létre, amikor ez befejeződik.',
     'recurrence.nextCalendarPreview': 'Következő naptár-előnézet',

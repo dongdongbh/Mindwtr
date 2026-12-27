@@ -688,6 +688,7 @@ export const frOverrides: Record<string, string> = {
         'recurrence.strategyFluidDesc': 'Exigé après l’achèvement (par exemple, lessive).',
         'recurrence.afterCompletion': 'Répéter une fois terminé',
         'recurrence.afterCompletionShort': 'après l’achèvement',
+        'recurrence.nextIfDoneToday': 'Prochaine si terminée aujourd’hui',
         'recurrence.showFutureInCalendar': 'Voir les occurrences à venir dans le calendrier',
         'recurrence.showFutureInCalendarHint': 'Aperçu seulement dans le planning; la prochaine tâche sera créée après l’achèvement de la tâche actuelle.',
 

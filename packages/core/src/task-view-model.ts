@@ -2,7 +2,7 @@ import { getAttachmentDisplayTitle } from './attachment-link-utils';
 import { isAttachmentKeptWithoutFile } from './unreachable-attachments';
 import { isNeverUploadedAttachmentRefusedHere } from './attachment-upload-refusal';
 import { formatI18nTemplate, tFallback } from './i18n';
-import { formatRecurrenceLabel, getRecurringTaskPreviewDate, isProjectedRecurringTask, isProjectedRecurringTaskId } from './recurrence';
+import { formatRecurrenceLabel, formatRecurrencePreview, getRecurrenceStrategy, getRecurringTaskPreviewDate, isProjectedRecurringTask, isProjectedRecurringTaskId } from './recurrence';
 import { hasTimeComponent } from './date';
 import { isTaskCancelled } from './task-status';
 import { shouldSendTaskReminders } from './task-reminder-policy';
@@ -115,7 +115,7 @@ export function buildTaskViewModel(input: TaskViewModelInput): TaskViewRow[] {
         return date ? input.formatDate(date) : '';
     })();
     const recurrenceValue = recurrenceLabel && previewDate
-        ? `${recurrenceLabel} · ${tFallback(t, 'recurrence.nextCalendarPreview', 'Next calendar preview')}: ${previewDate}`
+        ? `${recurrenceLabel} · ${formatRecurrencePreview(getRecurrenceStrategy(task.recurrence), previewDate, t)}`
         : recurrenceLabel;
 
     if (title) rows.push({ type: 'title', label: t('taskEdit.titleLabel'), value: title });

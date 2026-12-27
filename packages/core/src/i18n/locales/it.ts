@@ -898,6 +898,7 @@ export const itOverrides: Record<string, string> = {
         'recurrence.strategyFluidDesc': 'Scade dopo il completamento (es. bucato)',
         'recurrence.afterCompletion': 'Ripeti dopo il completamento',
         'recurrence.afterCompletionShort': 'dopo il completamento',
+        'recurrence.nextIfDoneToday': 'Prossima se completata oggi',
 
 
         "inbox.title": "Inbox",

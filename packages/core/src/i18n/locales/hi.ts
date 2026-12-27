@@ -617,6 +617,7 @@ export const hiOverrides: Record<string, string> = {
         'recurrence.strategyFluidDesc': 'पूरा होने के बाद देय (जैसे, कपड़े धोना)',
         'recurrence.afterCompletion': 'पूरा होने के बाद दोहराएँ',
         'recurrence.afterCompletionShort': 'पूरा होने के बाद',
+        'recurrence.nextIfDoneToday': 'आज पूरा करने पर अगली तारीख',
         'inbox.title': 'इनबॉक्स',
         'inbox.completedInSession': 'इस सत्र में पूरे हुए',
         'inbox.processButton': 'इनबॉक्स प्रोसेस करें',

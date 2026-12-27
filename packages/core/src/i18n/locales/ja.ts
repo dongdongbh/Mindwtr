@@ -845,6 +845,7 @@ export const jaOverrides: Record<string, string> = {
         'recurrence.strategyFluidDesc': '完了した日を起点に次の期限を決める（例：洗濯）',
         'recurrence.afterCompletion': '完了してから繰り返す',
         'recurrence.afterCompletionShort': '完了起点',
+        'recurrence.nextIfDoneToday': '今日完了した場合の次回',
         'recurrence.showFutureInCalendar': '今後の予定をカレンダーに表示',
         'recurrence.showFutureInCalendarHint': '計画を立てるための予測表示です。実際の次のタスクは、今回のタスクを完了した時点で作成されます。',
         'recurrence.nextCalendarPreview': '次回のカレンダー表示',

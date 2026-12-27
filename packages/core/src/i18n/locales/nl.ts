@@ -1735,6 +1735,7 @@ export const nlOverrides: Record<string, string> = {
     "recurrence.strategyStrictDesc": "Deadline op de geplande datum (bijv. rekeningen)",
     "recurrence.strategyFluidDesc": "Deadline na voltooiing (bijv. de was)",
     "recurrence.afterCompletionShort": "na voltooiing",
+    'recurrence.nextIfDoneToday': 'Volgende bij voltooiing vandaag',
     "recurrence.showFutureInCalendar": "Toekomstige herhalingen tonen in Kalender",
     "recurrence.showFutureInCalendarHint": "Alleen een voorbeeld voor de planning; de volgende taak wordt pas gemaakt wanneer deze is voltooid.",
     "recurrence.nextCalendarPreview": "Volgend voorbeeld in kalender",

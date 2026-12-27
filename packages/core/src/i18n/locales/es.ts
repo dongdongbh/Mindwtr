@@ -804,6 +804,7 @@ export const esOverrides: Record<string, string> = {
 'recurrence.strategyFluidDesc': "Fecha de vencimiento tras finalización (p. ej., hacer la colada)",
 'recurrence.afterCompletion': "Repetir una vez completada",
 'recurrence.afterCompletionShort': "tras completar",
+'recurrence.nextIfDoneToday': 'Próxima si se completa hoy',
 'recurrence.showFutureInCalendar': "Mostrar próximas apariciones en el Calendario",
 'recurrence.showFutureInCalendarHint': "Vista previa solo de planificación; la siguiente tarea se crea igualmente cuando completes esta.",
 'recurrence.nextCalendarPreview': "Próxima vista previa del calendario",
