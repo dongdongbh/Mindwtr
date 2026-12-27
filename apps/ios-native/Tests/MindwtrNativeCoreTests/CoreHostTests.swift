@@ -41230,6 +41230,8 @@ extension CoreHostTests {
             parametersJSON: json([id, "Expired retention candidate", "archived", "[]", "[]", old, old, old, old, 1]))
         _ = try sql.execute("INSERT INTO tasks (id,title,status,tags,contexts,createdAt,updatedAt,rev) VALUES (?,?,?,?,?,?,?,?)",
             parametersJSON: json([legacy, "Legacy retention clock", "archived", "[]", "[]", old, old, 1]))
+        _ = try sql.execute("UPDATE settings SET data=json_patch(data,?) WHERE id=1",
+            parametersJSON: json([json(["migrations": ["archiveRetentionWaitStartedAt": "2026-10-03T12:00:00.000Z"]])]))
         return (id, legacy)
     }
 

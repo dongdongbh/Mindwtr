@@ -247,6 +247,9 @@ final class NativeFileSyncBindingTests: XCTestCase {
         let sql = try SQLiteBridge(url: database)
         _ = try sql.execute("UPDATE tasks SET status='archived',createdAt=?,updatedAt=?,completedAt=?,archivedAt=?,rev=rev+1 WHERE id=?",
             parametersJSON: json([old, old, old, old, archivedID]))
+        let waitStartedAt = ISO8601DateFormatter().string(from: Date().addingTimeInterval(-90_000))
+        _ = try sql.execute("UPDATE settings SET data=json_patch(data,?) WHERE id=1",
+            parametersJSON: json([json(["migrations": ["archiveRetentionWaitStartedAt": waitStartedAt]])]))
         sql.close()
         func archivedRow() throws -> [String: Any] {
             let reader = try SQLiteBridge(url: database); defer { reader.close() }

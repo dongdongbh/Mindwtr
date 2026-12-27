@@ -1,6 +1,6 @@
 import type { AppData } from './types';
 import type { StoreActionResult, TaskStore } from './store-types';
-import { backfillArchiveClocks, getArchiveRetentionPreview, isArchiveRetentionDays } from './archive-retention';
+import { backfillArchiveClocks, getArchiveRetentionPreview, getSteadyClockWait, isArchiveRetentionDays, type SteadyClockWait } from './archive-retention';
 import { ensureDeviceId, getNextDataChangeAt, nextRevision, persist } from './store-helpers';
 import { compactPurgedProjectForLocalStorage, compactPurgedProjectSectionTombstone, compactPurgedTaskForLocalStorage } from './tombstone-compaction';
 import { clearDerivedCache, timestampAtLeastAfter } from './store-settings';
@@ -78,7 +78,8 @@ export const createArchiveRetentionActions = ({ set, debouncedSave, flushPending
 
     runArchiveRetention: async ({ syncConfigured }) => {
         let result: StoreActionResult = { success: true };
-        let skipped: 'off' | 'not-ready' | 'waiting-for-sync' | undefined;
+        let skipped: 'off' | 'not-ready' | 'waiting-for-sync' | 'waiting-for-steady-clock' | undefined;
+        let clockWait: SteadyClockWait | undefined;
         let purged = { tasks: 0, projects: 0, sections: 0 };
         let changed = false;
         let deferred = false;
@@ -106,6 +107,18 @@ export const createArchiveRetentionActions = ({ set, debouncedSave, flushPending
             const sectionIds = new Set(preview.sectionIds);
             if (!taskIds.size && !projectIds.size && !sectionIds.size
                 && !preview.legacyTaskIds.length && !preview.legacyProjectIds.length) return state;
+            clockWait = getSteadyClockWait(state.settings.migrations?.archiveRetentionWaitStartedAt, nowMs);
+            if (clockWait.state !== 'over') {
+                skipped = 'waiting-for-steady-clock';
+                if (clockWait.state === 'running') return state;
+                const settings: AppData['settings'] = {
+                    ...state.settings,
+                    migrations: { ...state.settings.migrations, archiveRetentionWaitStartedAt: now },
+                };
+                changed = true;
+                persist(set, debouncedSave, state, { settings });
+                return { settings };
+            }
             const device = ensureDeviceId(state.settings);
             const backfill = backfillArchiveClocks({ tasks: state._allTasks, projects: state._allProjects }, preview, now, device.deviceId);
             const tasks = backfill.tasks.map((task) => taskIds.has(task.id)
@@ -138,6 +151,15 @@ export const createArchiveRetentionActions = ({ set, debouncedSave, flushPending
         }
         if (!result.success || !changed) return skipped ? { ...result, skipped } : result;
         try { await flushPendingSave(); } catch (error) { return saveFailure(error); }
+        if (clockWait) {
+            logInfo('Archive retention checked that the clock is steady', { scope: 'store', category: 'storage', force: true, context: {
+                releaseCheck: 'v1.4.2/archive-retention-steady-clock',
+                ...(clockWait.state === 'restart'
+                    ? { outcome: 'started', reason: clockWait.reason }
+                    : { outcome: 'over', waitedHours: Math.floor(clockWait.elapsedMs / 3_600_000) }),
+            } });
+        }
+        if (skipped) return { ...result, skipped };
         if (purged.tasks || purged.projects || purged.sections) {
             logInfo('Archive retention cleanup saved', { scope: 'store', category: 'storage', context: {
                 releaseCheck: 'v1.3.4/archive-retention',

@@ -366,6 +366,7 @@ Source: `apps/mobile`. Routes live in `apps/mobile/app` (expo-router). Labels be
 - Code: `apps/mobile/components/settings/sync-settings-sections.tsx`, `apps/mobile/components/settings/use-sync-settings-backup-actions.ts`, `apps/mobile/lib/data-transfer.ts`, `apps/mobile/components/settings/apple-reminders-import-section.tsx`, `apps/mobile/components/settings/archive-retention-section.tsx`
 - Checks: `apps/mobile/components/settings/sync-settings-sections.test.tsx`, `apps/mobile/components/settings/use-sync-settings-backup-actions.test.tsx`, `apps/mobile/components/settings/sync-diagnostics-card.parity.test.tsx`, `apps/mobile/components/settings/apple-reminders-import-section.test.tsx`, `apps/mobile/components/settings/archive-retention-section.test.tsx`
 - Notes: The Data and Sync screens share one component; the `mode` prop picks the sections.
+- Notes: Archive retention removes due items only after the app has seen the clock run normally for 24 hours: the first run that finds a due item stores `migrations.archiveRetentionWaitStartedAt` on this device (never synced, not in backups), and a run 24 hours to 14 days later removes the items. A stored time that is older or lies in the future starts the wait again.
 
 ## Sandbox workspace
 

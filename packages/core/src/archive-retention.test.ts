@@ -8,6 +8,9 @@ import type { AppData, Project, Section, Task } from './types';
 import { mergeAppDataWithStats } from './sync';
 import { repairMergedSyncReferences } from './sync-normalization';
 import { mockAppData } from './sync-test-utils';
+import { getInMemoryAppDataSnapshot } from './sync-client-helpers';
+import { computeSyncPayloadFingerprint, sanitizeAppDataForRemote } from './sync-helpers';
+import { prepareRestoredBackupDataForSync, serializeBackupData } from './backup-transfer';
 import { markArchiveRetentionSyncCompleted } from './store-archive-retention';
 import { withQuickJsArgumentLimit } from './quickjs-test-utils';
 import { getSavedTaxonomyTokens } from './taxonomy-catalog';
@@ -15,6 +18,9 @@ import { getSavedTaxonomyTokens } from './taxonomy-catalog';
 const NOW = '2026-10-01T12:00:00.000Z';
 const OLD = '2026-08-01T12:00:00.000Z';
 const RECENT = '2026-09-30T12:00:00.000Z';
+const HOUR_MS = 60 * 60 * 1000;
+const DAY_MS = 24 * HOUR_MS;
+const SETTLED_WAIT = { archiveRetentionWaitStartedAt: new Date(Date.parse(NOW) - DAY_MS).toISOString() };
 const task = (id: string, fields: Partial<Task> = {}): Task => ({
     id, title: id, status: 'archived', tags: [], contexts: [], createdAt: OLD,
     updatedAt: OLD, archivedAt: OLD, rev: 1, revBy: 'device-a', ...fields,
@@ -29,7 +35,7 @@ const section = (id: string, projectId: string, fields: Partial<Section> = {}): 
 });
 
 const install = (tasks: Task[], projects: Project[] = [], sections: Section[] = [], settings: AppData['settings'] = {
-    deviceId: 'device-a', gtd: { archiveRetentionDays: 30 },
+    deviceId: 'device-a', gtd: { archiveRetentionDays: 30 }, migrations: SETTLED_WAIT,
 }) => {
     useTaskStore.setState({
         tasks, projects, sections, areas: [], people: [], settings,
@@ -213,6 +219,123 @@ describe('Archive retention', () => {
         expect(saved.tasks.find((row) => row.id === 'restored-elsewhere')).toMatchObject({ status: 'next', rev: 4 });
         expect(saved.tasks.find((row) => row.id === 'restored-elsewhere')?.deletedAt).toBeUndefined();
         expect(saved.tasks.find((row) => row.id === 'still-archived')).toMatchObject({ deletedAt: NOW, purgedAt: NOW });
+    });
+
+    describe('waits until the clock has been steady for a day', () => {
+        const unsettled: AppData['settings'] = { deviceId: 'device-a', gtd: { archiveRetentionDays: 30 }, migrations: { version: 1 } };
+        const runAt = async (at: number) => {
+            vi.setSystemTime(at);
+            const result = await useTaskStore.getState().runArchiveRetention({ syncConfigured: false });
+            expect(result.success).toBe(true);
+            return result;
+        };
+        const purgedIds = () => useTaskStore.getState()._allTasks.filter((row) => row.purgedAt).map((row) => row.id);
+        const startedAt = () => useTaskStore.getState().settings.migrations?.archiveRetentionWaitStartedAt;
+        const waitLines = () => logs.filter((entry) => entry.context?.releaseCheck === 'v1.4.2/archive-retention-steady-clock')
+            .map((entry) => entry.context);
+        const start = Date.parse(NOW);
+
+        it('removes nothing when the clock jumps 400 days ahead, and nothing after it is corrected', async () => {
+            install([task('kept', { archivedAt: RECENT, updatedAt: RECENT })], [], [], unsettled);
+            await runAt(start);
+            expect(saveData).not.toHaveBeenCalled();
+            for (const hours of [0, 0.25, 12, 23.9]) {
+                expect(await runAt(start + 400 * DAY_MS + hours * HOUR_MS)).toMatchObject({ skipped: 'waiting-for-steady-clock' });
+            }
+            await runAt(start + HOUR_MS);
+            await runAt(start + 2 * DAY_MS);
+            expect(purgedIds()).toEqual([]);
+        });
+
+        it('removes a due item after 24 hours of normal time, with one save for the wait', async () => {
+            install([task('due')], [], [], unsettled);
+            for (let hours = 0; hours < 24; hours += 0.25) {
+                expect(await runAt(start + hours * HOUR_MS)).toMatchObject({ skipped: 'waiting-for-steady-clock' });
+            }
+            expect(purgedIds()).toEqual([]);
+            expect(saveData).toHaveBeenCalledTimes(1);
+            expect(await runAt(start + DAY_MS)).toMatchObject({ purged: { tasks: 1 } });
+            expect(purgedIds()).toEqual(['due']);
+            expect(waitLines()).toEqual([
+                { releaseCheck: 'v1.4.2/archive-retention-steady-clock', outcome: 'started', reason: 'none' },
+                { releaseCheck: 'v1.4.2/archive-retention-steady-clock', outcome: 'over', waitedHours: 24 },
+            ]);
+        });
+
+        it.each([
+            ['the clock went back', -HOUR_MS, 'clock-back'],
+            ['the app was closed for more than 14 days', 14 * DAY_MS + 1, 'too-old'],
+            ['the clock jumped ahead by a year', 365 * DAY_MS, 'too-old'],
+        ])('starts the wait again when %s', async (_label, stepMs, reason) => {
+            install([task('due')], [], [], unsettled);
+            await runAt(start);
+            expect(await runAt(start + stepMs)).toMatchObject({ skipped: 'waiting-for-steady-clock' });
+            expect(startedAt()).toBe(new Date(start + stepMs).toISOString());
+            expect(waitLines().at(-1)).toMatchObject({ outcome: 'started', reason });
+            expect(await runAt(start + stepMs + DAY_MS - 1)).toMatchObject({ skipped: 'waiting-for-steady-clock' });
+            expect(purgedIds()).toEqual([]);
+            await runAt(start + stepMs + DAY_MS);
+            expect(purgedIds()).toEqual(['due']);
+        });
+
+        it('removes a due item at the second opening when the app is opened every 7 days', async () => {
+            install([task('due')], [], [], unsettled);
+            expect(await runAt(start)).toMatchObject({ skipped: 'waiting-for-steady-clock' });
+            expect(purgedIds()).toEqual([]);
+            expect(await runAt(start + 7 * DAY_MS)).toMatchObject({ purged: { tasks: 1 } });
+            expect(purgedIds()).toEqual(['due']);
+        });
+
+        it('removes nothing when the clock jumps one year ahead after a finished wait', async () => {
+            install([task('due'), task('recent', { archivedAt: RECENT, updatedAt: RECENT })], [], [], unsettled);
+            await runAt(start);
+            await runAt(start + DAY_MS);
+            expect(purgedIds()).toEqual(['due']);
+            expect(await runAt(start + 366 * DAY_MS)).toMatchObject({ skipped: 'waiting-for-steady-clock' });
+            expect(purgedIds()).toEqual(['due']);
+        });
+
+        it('starts the wait again when the stored time cannot be read', async () => {
+            install([task('due')], [], [], { ...unsettled, migrations: { archiveRetentionWaitStartedAt: 'broken' } });
+            expect(await runAt(start)).toMatchObject({ skipped: 'waiting-for-steady-clock' });
+            expect(startedAt()).toBe(NOW);
+        });
+
+        it('gives an old archived item without a date its date only after the wait', async () => {
+            install([task('undated', { archivedAt: undefined })], [], [], unsettled);
+            await runAt(start);
+            expect(useTaskStore.getState()._tasksById.get('undated')?.archivedAt).toBeUndefined();
+            await runAt(start + DAY_MS);
+            expect(useTaskStore.getState()._allTasks[0].archivedAt).toBe(new Date(start + DAY_MS).toISOString());
+        });
+
+        it('writes nothing while nothing is due, however long the app runs', async () => {
+            install([task('recent', { archivedAt: NOW, updatedAt: NOW })], [], [], unsettled);
+            for (let day = 0; day < 20; day += 1) await runAt(start + day * DAY_MS);
+            expect(saveData).not.toHaveBeenCalled();
+        });
+
+        it('keeps the wait on this device: no sync request, no sync payload, no backup, no restore from another device', async () => {
+            install([task('due')], [], [], unsettled);
+            const before = getInMemoryAppDataSnapshot();
+            const changeAt = useTaskStore.getState().lastDataChangeAt;
+            await runAt(start);
+            const after = getInMemoryAppDataSnapshot();
+            const mark = 'archiveRetentionWaitStartedAt';
+            expect((saveData.mock.calls.at(-1)?.[0] as AppData).settings.migrations).toEqual({ version: 1, [mark]: NOW });
+            expect(useTaskStore.getState().lastDataChangeAt).toBe(changeAt);
+            expect(computeSyncPayloadFingerprint(after)).toBe(computeSyncPayloadFingerprint(before));
+            expect(JSON.stringify(sanitizeAppDataForRemote(after))).not.toContain(mark);
+            expect(serializeBackupData(after)).not.toContain(mark);
+
+            const foreign = structuredClone(after);
+            foreign.settings.migrations = { version: 1, [mark]: OLD };
+            expect(prepareRestoredBackupDataForSync(foreign).settings.migrations).toEqual({ version: 1 });
+            expect(prepareRestoredBackupDataForSync(foreign, { previousData: after }).settings.migrations)
+                .toEqual({ version: 1, [mark]: NOW });
+            expect(mergeAppDataWithStats(after, foreign, { nowIso: NOW }).data.settings.migrations?.[mark]).toBe(NOW);
+            expect(mergeAppDataWithStats(before, foreign, { nowIso: NOW }).data.settings.migrations?.[mark]).toBeUndefined();
+        });
     });
 
     it('keeps shared attachment bytes when another task or project survives', async () => {

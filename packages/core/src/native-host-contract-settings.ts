@@ -362,7 +362,7 @@ const readDataEdit = (value: unknown, analyticsAvailable: boolean): DataSettings
 export type NativeArchiveRetentionRun = {
     outcome: 'purged' | 'unchanged' | 'skipped' | 'failed';
     purged: { tasks: number; projects: number; sections: number };
-    skipped: 'editor-open' | 'off' | 'not-ready' | 'waiting-for-sync' | null;
+    skipped: 'editor-open' | 'off' | 'not-ready' | 'waiting-for-sync' | 'waiting-for-steady-clock' | null;
 };
 
 export function createSettingsMethods(deps: SettingsDeps) {

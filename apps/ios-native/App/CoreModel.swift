@@ -13282,7 +13282,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                               guard let n = raw as? NSNumber, CFGetTypeID(n) != CFBooleanGetTypeID() else { return false }
                               return n.doubleValue >= 0 && n.doubleValue == Double(n.intValue)
                           }),
-                          value["skipped"] is NSNull || ["editor-open", "off", "not-ready", "waiting-for-sync"].contains(value.text("skipped"))
+                          value["skipped"] is NSNull || ["editor-open", "off", "not-ready", "waiting-for-sync", "waiting-for-steady-clock"].contains(value.text("skipped"))
                     else { throw CocoaError(.coderReadCorrupt) }
                     guard value.text("outcome") != "failed" else { throw CocoaError(.fileWriteUnknown) }
                     retentionPurged = value.text("outcome") == "purged"

@@ -222,6 +222,8 @@ export const createBackupFileName = (date: Date = new Date()): string => {
     return `${BACKUP_FILE_PREFIX}${timestamp}.json`;
 };
 
+const DEVICE_LOCAL_MIGRATION_KEYS = ['aiProviderSplit', 'aiCompatibleCredentialCopied', 'archiveRetentionWaitStartedAt'] as const;
+
 const compactBackupSettings = (settings: AppData['settings']): AppData['settings'] => {
     if (settings.pomodoroCredits !== undefined) {
         settings = { ...settings };
@@ -230,8 +232,8 @@ const compactBackupSettings = (settings: AppData['settings']): AppData['settings
     if (settings.ai?.provider === 'openai-compatible') {
         settings = { ...settings, ai: { ...settings.ai, provider: toSyncedAIProvider(settings.ai.provider) } };
     }
-    if (settings.migrations && ('aiProviderSplit' in settings.migrations || 'aiCompatibleCredentialCopied' in settings.migrations)) {
-        const { aiProviderSplit: _split, aiCompatibleCredentialCopied: _copied, ...migrations } = settings.migrations;
+    if (settings.migrations && DEVICE_LOCAL_MIGRATION_KEYS.some((name) => name in settings.migrations!)) {
+        const { aiProviderSplit: _split, aiCompatibleCredentialCopied: _copied, archiveRetentionWaitStartedAt: _wait, ...migrations } = settings.migrations;
         settings = { ...settings, migrations };
     }
     const pendingRemoteDeletes = settings.attachments?.pendingRemoteDeletes;
@@ -332,13 +334,15 @@ const keepDeviceLocalMigrations = (
     restored: AppData['settings'],
     previous: AppData['settings'] | undefined,
 ): AppData['settings'] => {
-    const { aiProviderSplit: _split, aiCompatibleCredentialCopied: _copied, ...migrations } = restored.migrations ?? {};
+    const { aiProviderSplit: _split, aiCompatibleCredentialCopied: _copied, archiveRetentionWaitStartedAt: _wait, ...migrations } = restored.migrations ?? {};
     const split = previous?.migrations?.aiProviderSplit;
     const copied = previous?.migrations?.aiCompatibleCredentialCopied;
+    const wait = previous?.migrations?.archiveRetentionWaitStartedAt;
     return {
         ...restored,
-        ...(restored.migrations || split || copied ? {
-            migrations: { ...migrations, ...(split ? { aiProviderSplit: split } : {}), ...(copied ? { aiCompatibleCredentialCopied: true } : {}) },
+        ...(restored.migrations || split || copied || wait ? {
+            migrations: { ...migrations, ...(split ? { aiProviderSplit: split } : {}), ...(copied ? { aiCompatibleCredentialCopied: true } : {}),
+                ...(wait ? { archiveRetentionWaitStartedAt: wait } : {}) },
         } : {}),
     };
 };

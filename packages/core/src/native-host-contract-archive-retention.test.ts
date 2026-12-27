@@ -22,7 +22,8 @@ async function openHost(settings: AppSettings = {}, initial: Partial<AppData> = 
     await flushPendingSave();
     resetForTests();
     let data: AppData = { tasks: [archived('old', 100), archived('recent', 5)], projects: [], sections: [],
-        areas: [], people: [], ...initial, settings: { deviceId: 'device-a', ...settings } };
+        areas: [], people: [], ...initial, settings: { deviceId: 'device-a',
+            migrations: { archiveRetentionWaitStartedAt: ago(1) }, ...settings } };
     let saves = 0;
     setStorageAdapter({
         getData: async () => structuredClone(data),
@@ -72,6 +73,16 @@ describe('native host contract: Archive retention runner', () => {
         expect(value(await reopened.host.runArchiveRetention({ editorOpen: false, selectedBackend: 'webdav' })).skipped)
             .toBe('waiting-for-sync');
         expect(purgedIds()).toEqual(['old']);
+    });
+
+    it('reports a run that waits for a steady clock as skipped and removes nothing', async () => {
+        const { host, data } = await openHost({ gtd: { archiveRetentionDays: 30 }, migrations: {} });
+        for (let run = 0; run < 2; run += 1) {
+            expect(value(await host.runArchiveRetention({ editorOpen: false, selectedBackend: 'off' })))
+                .toEqual({ outcome: 'skipped', purged: none, skipped: 'waiting-for-steady-clock' });
+        }
+        expect(purgedIds()).toEqual([]);
+        expect(data().settings.migrations?.archiveRetentionWaitStartedAt).toEqual(expect.any(String));
     });
 
     it('treats disconnected, unknown, empty and unreadable selections as configured', async () => {

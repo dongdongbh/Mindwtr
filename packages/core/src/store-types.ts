@@ -690,7 +690,7 @@ export interface TaskStore {
 
 
     runArchiveRetention: (options: { syncConfigured: boolean }) => Promise<StoreActionResult & {
-        skipped?: 'off' | 'not-ready' | 'waiting-for-sync';
+        skipped?: 'off' | 'not-ready' | 'waiting-for-sync' | 'waiting-for-steady-clock';
         purged?: { tasks: number; projects: number; sections: number };
     }>;
 

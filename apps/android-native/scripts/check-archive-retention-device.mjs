@@ -3,7 +3,7 @@
 
 import { execFileSync } from 'node:child_process';
 import { createHash, randomInt, randomUUID } from 'node:crypto';
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { check, connect, evidenced, fail, inboxCount, inEditor, isOn, linesAfter, logStamp, Stopped, switchOn, tab, tabSelected, tagged, taskRow, withDescription } from './device.mjs';
@@ -30,6 +30,7 @@ const ACTIVITY = `${PKG}/${PKG}.MainActivity`;
 const TAG = 'MindwtrNativeDev';
 const UI_FILE = '/data/local/tmp/mindwtr-native-dev-ui.xml';
 const DB = 'mindwtr-native-dev.db';
+const STAGED = '/data/local/tmp/mindwtr-retention-check.db';
 const work = resolve(app, 'android/build/archive-retention-check');
 const { en } = await import(resolve(repo, 'packages/core/src/i18n/locales/en.ts'));
 
@@ -84,6 +85,23 @@ const killApp = async () => {
         await sleep(500);
     }
     if (pid()) fail('the app process did not end');
+};
+
+const setWaitStartedHoursAgo = (hours) => {
+    if (pid()) fail('the app must be stopped to edit its database');
+    const db = pullDb();
+    const startedAt = new Date(Date.now() - hours * 60 * 60 * 1000).toISOString();
+    execFileSync('sqlite3', [db, `UPDATE settings SET data = json_set(data, '$.migrations.archiveRetentionWaitStartedAt', '${startedAt}') WHERE id = 1; PRAGMA wal_checkpoint(TRUNCATE);`]);
+    const next = `files/${DB}.retention-new`;
+    adbRaw('push', db, STAGED);
+    try {
+        runAs(`cp ${STAGED} ${next}`);
+        if (Number(runAs(`stat -c %s ${next}`)) !== statSync(db).size) fail('the staged database has the wrong size');
+        if (pid()) fail('the app started while its database was being replaced');
+        runAs(`rm -f files/${DB}-wal files/${DB}-shm && mv -f ${next} files/${DB}`);
+    } finally {
+        sh(`rm -f ${STAGED}`);
+    }
 };
 
 const leaveAndReturn = async () => {
@@ -273,17 +291,28 @@ try {
     check(inEditor(await screen()) && live(seeded()[OLD.id]), '(4) with an editor open, the return\'s run logged skipped=editor-open and removed nothing');
 
 
+    const returnUntil = async (needle) => {
+        for (let attempt = 0; attempt < 4 && ran(since, needle).length === 0; attempt += 1) {
+            await leaveAndReturn();
+            for (let wait = 0; wait < 15 && ran(since, needle).length === 0; wait += 1) await sleep(2_000);
+        }
+        return ran(since, needle);
+    };
     await toTabs();
     since = logStamp(allLogs());
-    for (let attempt = 0; attempt < 4 && ran(since, '"outcome":"purged"').length === 0; attempt += 1) {
-        await leaveAndReturn();
-        for (let wait = 0; wait < 15 && ran(since, '"outcome":"purged"').length === 0; wait += 1) await sleep(2_000);
-    }
-    const purged = ran(since, '"outcome":"purged"');
-    check(purged.length === 1 && purged[0].includes(`"taskCount":${ownLines}`), `(5) a return after this session synced logged outcome=purged taskCount=${ownLines} (${purged.length} lines)`);
+    check((await returnUntil('"skipped":"waiting-for-steady-clock"')).length > 0 && live(seeded()[OLD.id]),
+        '(5) after this session synced, the return\'s run logged skipped=waiting-for-steady-clock and removed nothing');
+
+    await killApp();
+    setWaitStartedHoursAgo(25);
+    since = logStamp(allLogs());
+    device.launch(ACTIVITY);
+    await waitFor('the Inbox', onInbox, 90_000);
+    const purged = await returnUntil('"outcome":"purged"');
+    check(purged.length === 1 && purged[0].includes(`"taskCount":${ownLines}`), `(6) with a wait that started 25 hours ago, a return after this session synced logged outcome=purged taskCount=${ownLines} (${purged.length} lines)`);
     rows = seeded();
-    check(Boolean(rows[OLD.id]?.purgedAt), `(5) the task archived ${OLD.days} days ago is purged on the phone`);
-    check(live(rows[RECENT.id]), `(5) the task archived ${RECENT.days} days ago stays`);
+    check(Boolean(rows[OLD.id]?.purgedAt), `(6) the task archived ${OLD.days} days ago is purged on the phone`);
+    check(live(rows[RECENT.id]), `(6) the task archived ${RECENT.days} days ago stays`);
     console.log('DEVICE_RESULT pass');
 } catch (error) {
     try {

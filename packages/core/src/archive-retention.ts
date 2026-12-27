@@ -14,6 +14,21 @@ const archiveTime = (value: unknown): number => {
 
 export const hasValidArchiveClock = (value: unknown): boolean => Number.isFinite(archiveTime(value));
 
+const STEADY_CLOCK_WAIT_MS = DAY_MS;
+const STEADY_CLOCK_WAIT_EXPIRES_MS = 14 * DAY_MS;
+
+export type SteadyClockWait =
+    | { state: 'over' | 'running'; elapsedMs: number }
+    | { state: 'restart'; reason: 'none' | 'clock-back' | 'too-old' };
+
+export const getSteadyClockWait = (startedAt: unknown, nowMs: number): SteadyClockWait => {
+    const elapsedMs = nowMs - archiveTime(startedAt);
+    if (!Number.isFinite(elapsedMs)) return { state: 'restart', reason: 'none' };
+    if (elapsedMs < 0) return { state: 'restart', reason: 'clock-back' };
+    if (elapsedMs > STEADY_CLOCK_WAIT_EXPIRES_MS) return { state: 'restart', reason: 'too-old' };
+    return { state: elapsedMs < STEADY_CLOCK_WAIT_MS ? 'running' : 'over', elapsedMs };
+};
+
 export type ArchiveRetentionPreview = {
     taskIds: string[];
     projectIds: string[];

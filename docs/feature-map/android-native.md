@@ -542,6 +542,7 @@ Every alert (questions, notices and errors) uses `ThemedAlert`, the native copy 
 - Code: `apps/android-native/android/app/src/main/java/tech/dongdongbh/mindwtr/pilot/SettingsScreen.kt`
 - Checks: `apps/android-native/scripts/check-archive-retention-device.mjs`, `apps/android-native/android/app/src/test/java/tech/dongdongbh/mindwtr/pilot/ArchiveRetentionRunTest.kt`
 - Notes: Apply stores the days and removes nothing by itself. The purge runs later, only after a sync in that session.
+- Notes: Archive retention removes due items only after the app has seen the clock run normally for 24 hours: the first run that finds a due item stores `migrations.archiveRetentionWaitStartedAt` on this device (never synced, not in backups), and a run 24 hours to 14 days later removes the items. A stored time that is older or lies in the future starts the wait again.
 - Notes: Android and native iOS ask the `dataSettings` read for `archiveRetentionGuide`; without the flag the read keeps its exact keys.
 
 ## Diagnostics log
