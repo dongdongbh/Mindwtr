@@ -826,7 +826,7 @@
   }
 
   .metadata-badge--interactive {
-    @apply cursor-pointer;
+    @apply min-w-0 max-w-full cursor-pointer;
   }
 
   .metadata-badge--interactive .metadata-badge {

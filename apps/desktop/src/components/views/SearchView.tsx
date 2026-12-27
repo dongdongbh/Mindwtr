@@ -289,18 +289,18 @@ const energyInUse = useTaskStore((state) => hasTaskEnergyLevel(state.tasks));
         <ErrorBoundary>
             <div className={cn("flex flex-col gap-4", shouldVirtualize && "h-full min-h-0")}>
             <header className="flex flex-wrap items-center justify-between gap-3">
-                <div className="space-y-1">
-                    <h2 className="text-3xl font-bold tracking-tight">
+                <div className="min-w-0 space-y-1">
+                    <h2 className="break-words text-3xl font-bold tracking-tight">
                         {savedSearch?.name || t('search.savedSearches')}
                     </h2>
                     {query && (
-                        <p className="text-sm text-muted-foreground">
+                        <p className="break-words text-sm text-muted-foreground">
                             {query}
                         </p>
                     )}
                 </div>
                 {savedSearch && (
-                    <div className="flex items-center gap-2">
+                    <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
                         <SortBySelect
                             value={sortBy}
                             onChange={(next) => { void setSavedSearchSortById(savedSearchId, next); }}

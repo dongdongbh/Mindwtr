@@ -138,7 +138,7 @@ export const TaskItem = memo(function TaskItem({
     onToggleSelect,
     showQuickDone = true,
     showStatusSelect = true,
-    showProjectBadgeInActions = true,
+    showProjectBadgeInActions = false,
     showProjectBadgeInMetadata = true,
     actionsOverlay = false,
     dragHandle,

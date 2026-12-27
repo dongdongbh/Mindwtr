@@ -81,6 +81,14 @@ describe('SearchView', () => {
         expect(order()).toBe('notes-first');
     });
 
+    it('names the project of a task once in its row', () => {
+        const project = { id: 'project-1', title: 'Launch the shop', status: 'active' as const, color: '#94a3b8', order: 0, tagIds: [], createdAt: nowIso, updatedAt: nowIso };
+        const tasks = [makeTask('task-1', { title: 'Launch notes', projectId: project.id })];
+        useTaskStore.setState({ tasks, _allTasks: tasks, projects: [project], _allProjects: [project] });
+        const view = renderSearchView();
+        expect(view.getAllByText('Launch the shop')).toHaveLength(1);
+    });
+
     it('selects and clears all visible saved-search results', () => {
         const { getAllByRole, getByRole, getByText, queryByText } = renderSearchView();
 

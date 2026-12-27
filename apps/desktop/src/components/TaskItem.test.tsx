@@ -301,8 +301,8 @@ describe('TaskItem', () => {
             </LanguageProvider>
         );
 
-        expect(getAllByText('Launch plan · Regular Backups implemented')).toHaveLength(2);
-        expect(getAllByRole('button', { name: /Launch plan · Regular Backups implemented/ })).toHaveLength(2);
+        expect(getAllByText('Launch plan · Regular Backups implemented')).toHaveLength(1);
+        expect(getAllByRole('button', { name: /Launch plan · Regular Backups implemented/ })).toHaveLength(1);
     });
 
     it('opens the quick action menu after the task details are expanded', async () => {

@@ -131,7 +131,7 @@ export const TaskItemDisplay = memo(function TaskItemDisplay({
     onRestoreRecentlyCompleted,
     onReopenCompleted,
     showStatusSelect = true,
-    showProjectBadgeInActions = true,
+    showProjectBadgeInActions = false,
     showProjectBadgeInMetadata = true,
     readOnly,
     interactionDisabled = false,
@@ -438,6 +438,7 @@ export const TaskItemDisplay = memo(function TaskItemDisplay({
                 <MetadataBadge
                     variant="project"
                     label={label}
+                    title={label}
                     dotColor={themeAccentDisplayColor(projectColor || DEFAULT_AREA_COLOR, resolvedThemePreset)}
                 />
             );
@@ -454,6 +455,7 @@ export const TaskItemDisplay = memo(function TaskItemDisplay({
                 <MetadataBadge
                     variant="project"
                     label={label}
+                    title={label}
                     dotColor={themeAccentDisplayColor(projectColor || DEFAULT_AREA_COLOR, resolvedThemePreset)}
                 />
             </span>
