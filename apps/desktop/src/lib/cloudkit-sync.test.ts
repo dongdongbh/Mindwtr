@@ -911,6 +911,19 @@ describe("desktop CloudKit transport", () => {
 
         expect(remoteTasks()).toEqual(["task-1@1"]);
       });
+
+      it("keeps an unchanged task that iCloud no longer has on this computer, and uploads it once it is edited", async () => {
+        await syncWith(library([row("task-1"), row("task-2")]));
+        remoteRows[RECORD_TYPES.task] = [row("task-2")];
+
+        await openAnotherLibrary();
+        await writeRemoteCloudKit(library([row("task-1"), row("task-2")]));
+        expect(remoteTasks()).toEqual(["task-2@1"]);
+
+        await writeRemoteCloudKit(library([row("task-1", 2), row("task-2")]));
+        expect(remoteTasks()).toEqual(["task-1@2", "task-2@1"]);
+        expect(invoke.mock.calls.filter(([command]) => command === "cloudkit_delete_records")).toEqual([]);
+      });
     });
 
     it("sends every record after the sync backend was switched", async () => {
