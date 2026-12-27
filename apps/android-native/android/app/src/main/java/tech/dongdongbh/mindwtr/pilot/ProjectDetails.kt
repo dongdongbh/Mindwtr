@@ -686,7 +686,7 @@ class ProjectDetailsModel(private val shell: InboxViewModel) : FilterSheetHost {
 
     private fun reviewEdit(projectId: String, kind: String, fields: JSONObject.() -> Unit): FailedAction {
         val requestId = UUID.randomUUID().toString()
-        return FailedAction("projectEdit", requestId, projectEdit(requestId, projectId, kind, JSONObject().apply(fields)).toString())
+        return projectEditAction(requestId, projectId, kind, JSONObject().apply(fields))
     }
 
     private fun queueFromReview(action: FailedAction, refused: (String) -> Unit) {
@@ -968,7 +968,7 @@ class ProjectDetailsModel(private val shell: InboxViewModel) : FilterSheetHost {
                      fields: JSONObject.() -> Unit = {}): String? {
         val id = projectId ?: return null
         val requestId = UUID.randomUUID().toString()
-        queue(FailedAction("projectEdit", requestId, projectEdit(requestId, id, kind, JSONObject().apply(fields)).toString()), answer, refused)
+        queue(projectEditAction(requestId, id, kind, JSONObject().apply(fields)), answer, refused)
         return requestId
     }
 
@@ -2402,6 +2402,9 @@ internal fun projectRepeatEdit(count: String, unit: String, maxCount: Int): JSON
     return JSONObject().put("count", number).put("unit", unit)
 }
 
+
+internal fun projectEditAction(requestId: String, projectId: String, kind: String, fields: JSONObject) =
+    FailedAction("projectEdit", requestId, projectEdit(requestId, projectId, kind, fields).toString())
 
 internal fun projectEdit(requestId: String, projectId: String, kind: String, fields: JSONObject): JSONObject =
     JSONObject().put("requestId", requestId).put("projectId", projectId).put("kind", kind).apply {

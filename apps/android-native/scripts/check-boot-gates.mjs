@@ -3091,7 +3091,10 @@ assert.deepEqual([.../val ATTACHMENT_COMMANDS = setOf\(([^)]*)\)/.exec(coreHost)
 
     {
         const details = code(source('ProjectDetails.kt'));
-        assert.match(details, /private fun edit\(projectId: String\?, kind: String, [^{]*fields: JSONObject\.\(\) -> Unit = \{\}\): String\? \{[\s\S]*?journalAhead\("projectEdit", json\)[\s\S]*?writes\.add\(FailedAction\("projectEdit", requestId, json\)\)/, 'an edit is journaled before it is queued');
+        assert.match(details, /private fun edit\(projectId: String\?, kind: String, [^{]*fields: JSONObject\.\(\) -> Unit = \{\}\): String\? \{[\s\S]{0,200}?queue\(projectEditAction\(requestId, id, kind, JSONObject\(\)\.apply\(fields\)\), answer, refused\)/, 'an edit goes through the one journaled queue');
+        assert.match(details, /private fun queueFromReview\([^)]*\([^)]*\)[^)]*\) \{[\s\S]{0,200}?queue\(action, /, 'an edit from Weekly Review goes through the same queue (#1459)');
+        assert.match(details, /private fun queue\(action: FailedAction, [^{]*\{[\s\S]{0,300}?journalAhead\("projectEdit", action\.title\)[\s\S]{0,300}?writes\.add\(action\)/, 'an edit is journaled before it is queued');
+        assert.deepEqual([...details.matchAll(/writes\.add\((\w+(?:\("\w+")?)/g)].map(([, added]) => added), ['FailedAction("projectCalendarReferenceCommit"', 'action'], 'no other code queues an edit without the journal');
         assert.doesNotMatch(details, /menuRead\("[^"]*Prepare"|commitPrepared/, 'Kotlin never prepares or commits an edit itself');
         assert.match(details, /private fun NotesPeek\(view: JSONObject, open: \(\) -> Unit\) \{[\s\S]{0,1400}?\.clickable\(role = Role\.Button, onClickLabel = expand, onClick = open\)[\s\S]{0,400}?MarkdownBlocks\(notesPeekBlocks\([^)]*\)\), view\.getJSONObject\("markdownLabels"\), \{ open\(\) \}\)/, 'a tap anywhere on the notes preview, links included, opens the notes, as on iOS (#1302)');
         assert.match(coreHost, /fun journalAhead\(name: String, json: String\) \{\s*require\(name == "projectEdit"\)[\s\S]{0,160}?\.append\("menuCommand", listOf\(name, json\)\)/);
@@ -3163,7 +3166,7 @@ for (const [name, text] of Object.entries(menuScreens)) {
 }
 
 
-assert.match(menuModel, /fun saveCreate\(\) \{\s+val action = createAction\(\) \?: return\s+if \(shell\.busy \|\| \(shell\.failedAction != null && shell\.failedAction != action\)\) return\s+store\.write\(action\)\s+send\(action\)/);
+assert.match(menuModel, /fun saveCreate\(\) \{\s+val action = createAction\(\) \?: return\s+if \(shell\.busy \|\| \(shell\.failedAction != null && shell\.failedAction != action\)\) return\s+if \(dialog\?\.optString\("kind"\) == WEEKLY_RENAME_DIALOG\) return saveProjectName\(action\)\s+store\.write\(action\)\s+send\(action\)/);
 assert.match(menuModel, /FileOutputStream\(partial\)\.use \{ out -> out\.write\(state\.toString\(\)\.toByteArray\(\)\); out\.fd\.sync\(\) \}\s+check\(partial\.renameTo\(file\)\)/);
 assert.match(model, /val menu = MenuModel\(this, saved, prefs, Workspace\.dir\(app, "menu", sandboxed\)\)/);
 assert.match(menuModel, /store\.read\(\)\?\.let \{ pending ->\s+if \(shell\.failedAction == null\) \{\s+shell\.owe\(pending\)\s+send\(pending\)/);
