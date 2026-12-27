@@ -15901,6 +15901,48 @@ final class FoundationUITests: XCTestCase {
         ["id": id, "name": "Synthetic " + id, "url": url, "enabled": enabled]
     }
 
+    private func projectCalendarMenuApp(_ calendars: [[String: Any]], arguments: [String] = []) -> XCUIApplication {
+        let (app, _) = seededApp(seedDocument(tasks: (1...30).map { seedTask("link-task-\($0)", "Link task \($0)", status: "next", ["projectId": "link-project"]) },
+            projects: [seedProject("link-project", "Link project")], settings: ["externalCalendars": calendars]),
+            arguments: ["-AppleLanguages", "(en-US)", "-AppleLocale", "en_US"] + arguments)
+        app.launch()
+        boardEnabled(app.buttons["tab-menu"], timeout: 30)
+        boardTap(app, "tab-menu"); boardTap(app, "menu-projects")
+        boardEnabled(app.buttons["project-open-link-project"], timeout: 30); app.buttons["project-open-link-project"].tap()
+        boardEnabled(app.buttons["project-actions-menu"], timeout: 30)
+        return app
+    }
+
+    func testProjectMenuOpensTheCalendarEventListInDetails() {
+        continueAfterFailure = false
+        let app = projectCalendarMenuApp([task465Subscription("link-feed", "http://127.0.0.1:9/events.ics")])
+        defer { app.terminate() }
+        for _ in 0..<3 { app.scrollViews["project-detail-scroll"].swipeUp() }
+        for _ in 0..<2 {
+            boardTap(app, "project-actions-menu")
+            let item = app.buttons["project-link-calendar-button"]
+            boardEnabled(item, timeout: 15)
+            XCTAssertEqual(item.label, "Link calendar event")
+            processEditorObserve(app, "Project menu with Link calendar event")
+            item.tap()
+            let search = app.textFields["project-calendar-search"]
+            boardEnabled(search, timeout: 30)
+            expectation(for: NSPredicate(format: "hittable == true"), evaluatedWith: search)
+            waitForExpectations(timeout: 15)
+            XCTAssertTrue(app.buttons["project-calendar-cancel"].exists)
+            processEditorObserve(app, "Calendar event list opened from the project menu")
+        }
+    }
+
+    func testProjectMenuHasNoCalendarItemWithoutACalendar() {
+        continueAfterFailure = false
+        let app = projectCalendarMenuApp([task465Subscription("link-off", "http://127.0.0.1:9/events.ics", enabled: false)])
+        defer { app.terminate() }
+        boardTap(app, "project-actions-menu")
+        boardEnabled(app.buttons["project-duplicate-button"], timeout: 15)
+        XCTAssertFalse(app.buttons["project-link-calendar-button"].exists)
+    }
+
     private func task465Library(_ app: XCUIApplication, _ subscriptions: [[String: Any]], settings: [String: Any] = [:]) -> String {
         seedLibrary(app, seedDocument(tasks: [seedTask("task465-schedulable", "Task465 schedulable", status: "next")],
             settings: settings.merging(["externalCalendars": subscriptions]) { $1 }))

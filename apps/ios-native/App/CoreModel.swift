@@ -1186,6 +1186,8 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     private(set) var projectStatusError: String?
     private(set) var projectStatusReadError: String?
     private(set) var projectCalendarReferenceOptions: CoreObject = [:]
+    private(set) var projectCalendarMenu: CoreObject = [:]
+    private(set) var projectCalendarReveals = 0
     private(set) var projectRepeat: CoreObject = [:]
     private(set) var projectRepeatError: String?
     var projectCalendarReferencePresented = false
@@ -24287,6 +24289,27 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         }
     }
 
+    var projectCalendarMenuVisible: Bool {
+        projectCalendarMenu.flag("configured") && !projectDetail.flag("readOnly")
+            && projectCalendarMenu.object("project").text("id") == projectHeader.text("id")
+    }
+
+    func readProjectCalendarMenu() async {
+        let id = projectHeader.text("id")
+        guard ready, selectedSurface == .project, projectCurrent, !id.isEmpty,
+              let summary = try? await query("projectCalendarReferenceOptions", [json(["projectId": id, "summary": true])]),
+              selectedSurface == .project, projectHeader.text("id") == id else { return }
+        projectCalendarMenu = summary
+    }
+
+    func revealProjectCalendarReference(detailsExpanded: Bool) async -> Bool {
+        guard await presentProjectCalendarReference() else { return false }
+        if detailsExpanded { await loadProjectCalendarReference(summary: false) }
+        return true
+    }
+
+    func projectCalendarReferenceRevealed() { projectCalendarReveals += 1 }
+
     func readProjectCalendarReference() async {
         guard await loadProjectCalendarReference(summary: true) else { return }
         if projectCalendarReferenceOptions["current"] is CoreObject || projectCalendarReferencePresented {
@@ -24339,15 +24362,21 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
 
     func openProjectCalendarReference() async {
-        guard projectActionsEnabled, !busy, !retryNeeded, !projectDetail.flag("readOnly"),
-              !projectCalendarReferencePending else { return }
         if projectCalendarReferencePresented { closeProjectCalendarReferencePicker(); return }
+        guard await presentProjectCalendarReference() else { return }
+        await loadProjectCalendarReference(summary: false)
+    }
+
+    private func presentProjectCalendarReference() async -> Bool {
+        guard projectActionsEnabled, !busy, !retryNeeded, !projectDetail.flag("readOnly"),
+              !projectCalendarReferencePending else { return false }
+        if projectCalendarReferencePresented { return true }
         let id = projectHeader.text("id")
-        guard await flushProjectNotesEdit(), projectHeader.text("id") == id else { return }
+        guard await flushProjectNotesEdit(), projectHeader.text("id") == id else { return false }
         projectCalendarReferenceQuery = ""
         projectCalendarReferenceSaveFailed = false
         projectCalendarReferencePresented = true
-        await loadProjectCalendarReference(summary: false)
+        return true
     }
 
     func changeProjectCalendarReference(_ value: CoreObject?) async {

@@ -592,6 +592,7 @@ struct ProjectDetailScreen: View {
             VStack(spacing: 0) {
                 ProjectDetailTopBar(model: model, palette: palette, renameFocused: $renameFocused,
                                     onResign: resignProjectNotesInput, onSubmitRename: submitRename,
+                                    onLinkCalendarEvent: linkCalendarEvent,
                                     onCancelProject: confirmProjectCancel, onDeleteProject: confirmProjectDelete)
                 ProjectDetailMessages(model: model, palette: palette, renameFocused: $renameFocused,
                                       onResign: resignProjectNotesInput, onSubmitRename: submitRename)
@@ -614,6 +615,15 @@ struct ProjectDetailScreen: View {
         .edgeSwipeBack(allowed: { !model.projectRowAreaOverList && !model.projectConvertPresented && !model.sectionMovePresented && !ProjectDetailTopBar.backDisabled(model) }) {
             resignProjectNotesInput()
             await model.closeProject()
+        }
+    }
+
+    private func linkCalendarEvent() {
+        resignProjectNotesInput()
+        Task {
+            guard await model.revealProjectCalendarReference(detailsExpanded: detailsExpanded) else { return }
+            detailsExpanded = true
+            model.projectCalendarReferenceRevealed()
         }
     }
 
@@ -641,6 +651,10 @@ struct ProjectDetailScreen: View {
                 await model.readProjectCalendarReference()
                 await model.readProjectRepeat()
             }
+        }
+        .task(id: [model.projectHeader.text("id"), model.projectDetail.text("mutationRevision"),
+                   model.projectCurrent ? "current" : "stale"]) {
+            await model.readProjectCalendarMenu()
         }
         .task(id: [model.projectHeader.text("id"), model.projectDetail.text("mutationRevision"),
                    model.projectCurrent ? "current" : "stale", model.projectNotesPeek.text("projectId")]) {
@@ -1131,7 +1145,7 @@ struct ProjectDetailScreen: View {
                 .accessibilityIdentifier("project-details-toggle")
             }
             if detailsExpanded {
-                ProjectCalendarReferenceCard(model: model, palette: palette)
+                ProjectCalendarReferenceCard(model: model, palette: palette).id("project-calendar-reference")
                 VStack(alignment: .leading, spacing: 16) {
                     ProjectStatusMetadata(model: model, palette: palette, metadata: metadata) {
                         resignProjectNotesInput()
@@ -1662,6 +1676,7 @@ private struct ProjectDetailTopBar: View {
     var renameFocused: FocusState<Bool>.Binding
     let onResign: () -> Void
     let onSubmitRename: () -> Void
+    let onLinkCalendarEvent: () -> Void
     let onCancelProject: () -> Void
     let onDeleteProject: () -> Void
 
@@ -1735,6 +1750,13 @@ private struct ProjectDetailTopBar: View {
                 }
                 .disabled(!model.projectDuplicateOpenEnabled)
                 .accessibilityIdentifier("project-duplicate-button")
+                if model.projectCalendarMenuVisible {
+                    Button(action: onLinkCalendarEvent) {
+                        Label(model.label(model.projectCalendarMenu.object("current").isEmpty
+                                          ? "projects.calendarLink" : "projects.calendarReplace"), systemImage: "calendar")
+                    }
+                    .accessibilityIdentifier("project-link-calendar-button")
+                }
                 Button {
                     let id = model.projectHeader.text("id")
                     let revision = model.projectDetail.text("projectRevision")
@@ -2008,6 +2030,7 @@ private struct ProjectDetailList: View {
     let details: (CoreObject) -> AnyView
 
     var body: some View {
+        ScrollViewReader { page in
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 8) {
                 if let error = model.projectError {
@@ -2026,7 +2049,7 @@ private struct ProjectDetailList: View {
                     && model.projectDetail.text("projectId") == model.projectHeader.text("id")) {
                     Group {
                         let metadata = model.projectDetail.object("metadata")
-                        if !metadata.isEmpty { details(metadata) }
+                        if !metadata.isEmpty { details(metadata).id("project-details") }
                         let items = model.projectDetail.objects("items")
                         if items.isEmpty {
                             let empty = model.projectDetail.object("empty")
@@ -2114,6 +2137,11 @@ private struct ProjectDetailList: View {
         .accessibilityIdentifier("project-detail-scroll")
         .refreshable { onResign(); await model.pullToRefresh() }
         .allowsHitTesting(!model.projectRenameEditing)
+        .onChange(of: model.projectCalendarReveals) { _ in
+            page.scrollTo("project-details", anchor: .top)
+            DispatchQueue.main.async { page.scrollTo("project-calendar-reference", anchor: .top) }
+        }
+        }
     }
 }
 
@@ -2960,6 +2988,7 @@ private struct ProjectSectionsMetadata: View {
 private struct ProjectCalendarReferenceCard: View {
     @Bindable var model: CoreModel
     let palette: AppPalette
+    @AccessibilityFocusState private var searchFocused: Bool
     var body: some View {
         let options = model.projectCalendarReferenceOptions
         let reference = options.object("current")
@@ -3016,6 +3045,7 @@ private struct ProjectCalendarReferenceCard: View {
         .padding(.vertical, 8)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("project-calendar-reference")
+        .onChange(of: model.projectCalendarReveals) { _ in searchFocused = true }
     }
 
     private func statusKey(_ options: CoreObject) -> String? {
@@ -3055,6 +3085,7 @@ private struct ProjectCalendarReferenceCard: View {
                 .overlay(RoundedRectangle(cornerRadius: 8).stroke(palette.border, lineWidth: 1))
                 .accessibilityLabel(model.label("common.search"))
                 .accessibilityIdentifier("project-calendar-search")
+                .accessibilityFocused($searchFocused)
                 .onChange(of: model.projectCalendarReferenceQuery) { value in
                     Task { await model.searchProjectCalendarReference(value) }
                 }
