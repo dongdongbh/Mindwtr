@@ -687,6 +687,12 @@ private fun ProjectDetailList(model: InboxViewModel, modifier: Modifier) = with(
         val gettingStarted = detail?.gettingStarted != null
         LaunchedEffect(openProjectId, gettingStarted) { if (gettingStarted && listState.firstVisibleItemIndex <= 1) listState.scrollToItem(0) }
 
+        LaunchedEffect(openProjectId, projectDetails.calendarReveal, detail) {
+            val shown = detail?.takeIf { projectDetails.calendarReveal && it.projectId == openProjectId } ?: return@LaunchedEffect
+            listState.scrollToItem(projectDetails.calendarReferenceIndex(shown, shown.metadata ?: return@LaunchedEffect))
+            projectDetails.calendarReveal = false
+        }
+
         var scrolledTo by remember(openProjectId) { mutableStateOf<String?>(null) }
         LaunchedEffect(highlightTaskId, detail) {
             val id = highlightTaskId ?: return@LaunchedEffect

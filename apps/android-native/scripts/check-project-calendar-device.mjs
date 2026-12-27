@@ -257,6 +257,17 @@ try {
     check(savedLines('unlinked') > unlinked, '(6) Unlink clears the stored link and logs outcome=unlinked');
     nodes = await waitFor('the unlinked card', (current) => cardText(current).includes(en['projects.calendarLink']) && !cardText(current).includes(NAMES.event), 30_000);
     check(!cardText(nodes).includes(en['projects.calendarTitle']), '(6) the card goes back to Link only');
+
+    requireAppFront();
+    sh('input keyevent KEYCODE_BACK');
+    await waitFor('the Projects list', (current) => !inProject(current), 15_000);
+    nodes = await openProject();
+    check(!tagged(nodes, 'project-calendar-reference'), '(7) Details is closed when the project opens');
+    nodes = await tapExpecting(tagged(nodes, 'project-actions-menu-button') ?? fail('no Actions'), (current) => Boolean(tagged(current, 'project-link-calendar-button')), 'the project menu with Link calendar event');
+    shot('native-menu');
+    nodes = await tapExpecting(tagged(nodes, 'project-link-calendar-button'), (current) => Boolean(tagged(current, 'project-calendar-search')), 'the event list');
+    check(!tagged(nodes, 'project-actions-sheet') && inside(card(nodes), tagged(nodes, 'project-calendar-search')), '(7) Link calendar event in the project menu opens Details with the event list open (#1550)');
+    shot('native-from-menu');
     console.log('Project calendar reference device check passed');
 } catch (error) {
     try {

@@ -174,6 +174,7 @@ class ProjectDetailsModel(private val shell: InboxViewModel) : FilterSheetHost {
     var calendarLoading by mutableStateOf(false); private set
     var calendarSaveFailed by mutableStateOf(false); private set
     var calendarPicker by mutableStateOf(false); private set
+    var calendarReveal by mutableStateOf(false)
     var calendarQuery by mutableStateOf(""); private set
     private var calendarLoadedFor: String? = null
 
@@ -392,7 +393,7 @@ class ProjectDetailsModel(private val shell: InboxViewModel) : FilterSheetHost {
         notesDraft = null; notesView = null; areaPicker = null; colorStored = null; tagPicker = null; tagDraft = ""; datePicker = null
         repeatDraft = null; repeatMenu = false; repeatError = null
         calendarStored = null; calendarOptions = null; calendarLoading = false; calendarSaveFailed = false
-        calendarPicker = false; calendarQuery = ""; calendarLoadedFor = null
+        calendarPicker = false; calendarReveal = false; calendarQuery = ""; calendarLoadedFor = null
         sections = null; sectionDraft = null; sectionDelete = null; sectionMove = null; sectionMoveId = null; sectionMoveDestination = null; help = null; actionsOpen = false; actionConfirm = null
         convertRow = null; convert = null; convertConfirm = false
         viewOptionsOpen = false; sortOpen = false; sort = null
@@ -492,14 +493,14 @@ class ProjectDetailsModel(private val shell: InboxViewModel) : FilterSheetHost {
     }
     fun closeTags() { tagPicker = null }
 
-    fun readCalendarReference() {
+    fun readCalendarReference(feed: Boolean = true) {
         val id = projectId ?: return
         val ticket = replies.ticket("calendarReference")
         shell.background(emptyList(), { it.menuRead("projectCalendarReferenceOptions", input(id).put("summary", true).toString()) }) { reply, _ ->
             if (!replies.current(ticket) || projectId != id) return@background
             calendarStored = reply
             val stored = storedCalendarReference(reply)
-            if (stored != null && stored != calendarLoadedFor) loadCalendarFeed(null)
+            if (feed && stored != null && stored != calendarLoadedFor) loadCalendarFeed(null)
         }
     }
 
@@ -533,6 +534,12 @@ class ProjectDetailsModel(private val shell: InboxViewModel) : FilterSheetHost {
         calendarQuery = ""
         calendarPicker = !calendarPicker
         if (calendarPicker) loadCalendarFeed(null)
+    }
+    fun revealCalendarReference() {
+        actionsOpen = false
+        open = true
+        if (!calendarPicker) openCalendarReference()
+        calendarReveal = true
     }
     fun searchCalendarReference(query: String) {
         calendarQuery = query.take(1000)
@@ -698,6 +705,7 @@ class ProjectDetailsModel(private val shell: InboxViewModel) : FilterSheetHost {
     fun openActions() {
         storeTyped()
         actionsOpen = true
+        readCalendarReference(feed = false)
         readConvert("convertRow", null, shell.projects?.title(projectId.orEmpty()).orEmpty()) { convertRow = it.getJSONObject("row") }
     }
 
@@ -1104,9 +1112,7 @@ fun LazyListScope.projectDetailsItems(model: InboxViewModel, projectId: String, 
     val metadata = detail?.metadata?.takeIf { detail.projectId == projectId } ?: return
 
     detail.gettingStarted?.let { actions -> item(key = "getting-started") { GettingStartedActions(model, actions) } }
-    val details = model.projectDetails
-    val notesOnTop = !details.reorderMode && projectNotesOnTop(details.storedNotes(), details.notesExpanded, details.notesOpenedOnTop)
-    for (key in projectDetailsKeys(details.open, notesOnTop, metadata.menuText("sequentialScopeLabel") != null)) item(key = key) {
+    for (key in model.projectDetails.keys(metadata)) item(key = key) {
         when (key) {
             "notes-top" -> ProjectNotes(model, projectId, detail.readOnly, onTop = true)
             "details" -> DetailsToggle(model, detail, metadata)
@@ -1122,6 +1128,14 @@ fun LazyListScope.projectDetailsItems(model: InboxViewModel, projectId: String, 
         }
     }
 }
+
+
+private fun ProjectDetailsModel.keys(metadata: JSONObject) = projectDetailsKeys(open,
+    !reorderMode && projectNotesOnTop(storedNotes(), notesExpanded, notesOpenedOnTop), metadata.menuText("sequentialScopeLabel") != null)
+
+
+internal fun ProjectDetailsModel.calendarReferenceIndex(detail: ProjectDetail, metadata: JSONObject): Int =
+    (if (detail.gettingStarted != null) 1 else 0) + keys(metadata).indexOf("details-calendar-reference")
 
 
 internal fun notesPeekBlocks(blocks: List<JSONObject>) = blocks.filter { it.getString("type") != "blank" }.take(3)
@@ -1762,6 +1776,10 @@ private fun ProjectActionsSheet(model: InboxViewModel) = with(model.projectDetai
             val listShape = RoundedCornerShape(10.dp)
             Column(Modifier.fillMaxWidth().clip(listShape).rnBorder(1.dp, c.border, listShape)) {
                 ProjectOptionRow(SettingsIonicons.CopyOutline, t("projects.duplicate"), "project-duplicate-button", idle) { duplicate() }
+                calendarStored?.takeIf { !archived && !reorderMode && it.optBoolean("configured") }?.let {
+                    val label = t(if (it.isNull("current")) "projects.calendarLink" else "projects.calendarReplace")
+                    ProjectOptionRow(Ionicons.CalendarOutline, label, "project-link-calendar-button", idle) { revealCalendarReference() }
+                }
 
                 convertRow?.let { row ->
                     ProjectOptionRow(Ionicons.FolderOpenOutline, row.getString("label"), "project-convert-to-section-button",
