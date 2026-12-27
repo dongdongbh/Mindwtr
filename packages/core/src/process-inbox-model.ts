@@ -906,6 +906,14 @@ export const canProcessInboxFileIntoProject = (
     return projectId === task.projectId || isSelectableProjectForTaskAssignment(project);
 };
 
+export const isProcessInboxSectionOpen = (
+    sectionId: string | null | undefined,
+    projectId: string | null | undefined,
+    sections: readonly Section[],
+): boolean => !sectionId || sections.some((section) => (
+    section.id === sectionId && section.projectId === projectId && !section.deletedAt
+));
+
 export type ProcessInboxNoticeReason =
     | 'invalid-date-command'
     | 'later-start-required'

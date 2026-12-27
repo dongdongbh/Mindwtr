@@ -158,6 +158,27 @@ describe.each([['direct', false], ['prepared', true]] as const)('Process Inbox w
         expect(flow.view.project).toMatchObject({ current: null, unavailable: UNAVAILABLE });
     });
 
+    it.each(['next', 'someday'])('files %s into the chosen project without a section that was deleted', async (choice) => {
+        const flow = chosen();
+        await flow.choose(choice);
+        expect(await useTaskStore.getState().deleteSection('s1')).toMatchObject({ success: true });
+        expect((await flow.choose('fileIt')).notice).toBeNull();
+
+        expect(savedTask()).toMatchObject({ status: choice, title: 'Typed title', projectId: 'p1' });
+        expect(savedTask().sectionId).toBeUndefined();
+    });
+
+    it('shows No section and keeps the project when the section was deleted', async () => {
+        const flow = chosen();
+        await flow.choose('next');
+        await useTaskStore.getState().deleteSection('s1');
+        flow.step({});
+
+        expect(flow.view.draft).toMatchObject({ projectId: 'p1', sectionId: null });
+        expect(flow.view.project).toMatchObject({ current: { label: '✓ Project p1' } });
+        expect(flow.view.project).not.toHaveProperty('unavailable');
+    });
+
     it('files into another project at the first tap', async () => {
         const flow = chosen();
         await flow.choose('next');

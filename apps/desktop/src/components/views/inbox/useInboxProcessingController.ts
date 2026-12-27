@@ -5,6 +5,7 @@ import {
     addBreadcrumb,
     buildQuickAddParseOptions,
     canProcessInboxFileIntoProject,
+    isProcessInboxSectionOpen,
     commitProcessInboxWorkflowEvent,
     DEFAULT_PROJECT_COLOR,
     createTaskSimilarityIndex,
@@ -408,6 +409,9 @@ export function useInboxProcessingController({
         setField('projectId', '');
         setProjectUnavailable('untold');
     }, [canFileIntoDraftProject, processingTask, setField, storedProjects]);
+    useEffect(() => {
+        if (processingTask && !isProcessInboxSectionOpen(draft.sectionId, draft.projectId, sections)) setField('sectionId', '');
+    }, [draft.projectId, draft.sectionId, processingTask, sections, setField]);
     const setChosenField = useCallback<TaskDraftSetter>((field, value) => {
         if (field === 'projectId') setProjectUnavailable('none');
         setField(field, value);

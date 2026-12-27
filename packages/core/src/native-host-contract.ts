@@ -153,6 +153,7 @@ import {
     formatProcessInboxProgressLabel,
     getProcessInboxProgress,
     canProcessInboxFileIntoProject,
+    isProcessInboxSectionOpen,
     getProcessInboxNotice,
     getProcessInboxProjectChoices,
     INITIAL_PROCESS_INBOX_ANSWERS,
@@ -4024,10 +4025,15 @@ function createInboxProcessingMethods(deps: InboxProcessingDeps) {
         return true;
     };
 
-    const dropClosedProject = (entry: InboxProcessingEntry, task: Task) => {
-        if (canProcessInboxFileIntoProject(entry.draft.projectId, task, useTaskStore.getState()._allProjects)) return;
-        entry.draft = { ...entry.draft, projectId: null, sectionId: null };
-        entry.projectUnavailable = 'untold';
+    const dropClosedDestination = (entry: InboxProcessingEntry, task: Task) => {
+        const { _allProjects, sections } = useTaskStore.getState();
+        const { projectId, sectionId } = entry.draft;
+        if (!canProcessInboxFileIntoProject(projectId, task, _allProjects)) {
+            entry.draft = { ...entry.draft, projectId: null, sectionId: null };
+            entry.projectUnavailable = 'untold';
+        } else if (!isProcessInboxSectionOpen(sectionId, projectId, sections)) {
+            entry.draft = { ...entry.draft, sectionId: null };
+        }
     };
 
     const chooseProject = (entry: InboxProcessingEntry, projectId: string | null) => {
@@ -4057,7 +4063,7 @@ function createInboxProcessingMethods(deps: InboxProcessingDeps) {
         const { state, plan, queue } = context();
         const task = entry.ended ? null : getProcessInboxCurrentCandidate(entry.session, queue);
         if (!task) return null;
-        dropClosedProject(entry, task);
+        dropClosedDestination(entry, task);
         const now = new Date();
         const t = deps.t();
         const browseScope = entry.draft.projectBrowseScope ?? (entry.draft.areaId ? { kind: 'area', areaId: entry.draft.areaId } : { kind: 'all' });
@@ -4118,7 +4124,7 @@ function createInboxProcessingMethods(deps: InboxProcessingDeps) {
         if (input.step !== resolveProcessInboxStep(entry.answers, entry.mode, plan)) {
             return refuse('STALE_REVISION', 'process.stepChanged');
         }
-        dropClosedProject(entry, task);
+        dropClosedDestination(entry, task);
         return { ok: true, value: { entry, task } };
     };
 

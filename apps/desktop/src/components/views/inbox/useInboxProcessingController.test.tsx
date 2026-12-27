@@ -1356,6 +1356,21 @@ describe('useInboxProcessingController when the chosen project closes', () => {
         expect(result.current.wizardProps.projectUnavailable).toBeNull();
     });
 
+    it('files into the project without a section that was deleted', async () => {
+        const { result, updateTask } = await open();
+        const sections = [{ id: 's-design', projectId: 'p-work', title: 'Design', order: 0, createdAt: at, updatedAt: at }];
+        act(() => useTaskStore.setState({ sections, _allSections: sections }));
+        act(() => result.current.wizardProps.setField('sectionId', 's-design'));
+        expect(result.current.wizardProps.draft.sectionId).toBe('s-design');
+        act(() => useTaskStore.setState({ sections: [], _allSections: [] }));
+
+        expect(result.current.wizardProps.draft).toMatchObject({ projectId: 'p-work', sectionId: '' });
+        await act(async () => { await result.current.wizardProps.handleConfirmReference(); });
+        expect(updateTask.mock.calls[0][1]).toMatchObject({ projectId: 'p-work', status: 'reference' });
+        expect(updateTask.mock.calls[0][1].sectionId).toBeUndefined();
+        expect(messages()).toEqual([]);
+    });
+
     it('moves the item to Trash without a question', async () => {
         const { result, deleteTask } = await open();
         act(() => setProjects([project('p-work', { status: 'archived' }), project('p-home')]));

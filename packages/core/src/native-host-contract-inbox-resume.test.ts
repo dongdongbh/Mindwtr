@@ -377,20 +377,19 @@ describe('Process Inbox files values that belong together as one value', () => {
     });
 
     it('a destination that is gone is refused for good, so the item can be changed and filed', async () => {
-        await seed({ projectId: 'p1' });
         const flow = new Flow('quick');
-        flow.step({ edit: { type: 'setSection', value: 's1' } });
+        flow.step({ edit: { type: 'setArea', value: 'ar1' } });
         flow.step({ edit: { type: 'set', field: 'title', value: 'Typed title' } });
-        await useTaskStore.getState().deleteSection('s1');
+        await useTaskStore.getState().deleteArea('ar1');
         await flow.choose('next');
         const file = () => host.commitInboxProcessingStep({ sessionId: flow.view.sessionId, taskId: flow.view.taskId, step: flow.view.step,
             decision: { choice: 'fileIt' }, requestId: generateUUID() });
 
-        expect(await file()).toMatchObject({ ok: false, error: { code: 'INVALID_INPUT', message: 'Section not found' } });
-        flow.step({ edit: { type: 'setSection', value: null } });
+        expect(await file()).toMatchObject({ ok: false, error: { code: 'INVALID_INPUT', message: 'Area not found' } });
+        flow.step({ edit: { type: 'setArea', value: null } });
         expect(flow.view.draft.title).toBe('Typed title');
         expect(await file()).toMatchObject({ ok: true });
-        expect(saved()).toMatchObject({ title: 'Typed title', projectId: 'p1', status: 'next' });
+        expect(saved()).toMatchObject({ title: 'Typed title', status: 'next' });
     });
 
     it('a failed save is still owed', async () => {
