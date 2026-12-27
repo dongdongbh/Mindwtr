@@ -6,6 +6,7 @@ import { buildFocusPools, deriveFocusTaskLists, getLaterStepIds } from './focus-
 import { applyListFilterEdit, EMPTY_LIST_FILTER_STATE } from './list-filter-state';
 import { buildAdvancedFilterCriteriaChips, removeAdvancedFilterCriteriaChip } from './saved-filter-labels';
 import { hasActiveFilterCriteria, normalizeFilterCriteria } from './saved-filters';
+import { openScreenHost, value } from './screen-parity.replay';
 import { buildWidgetPayload } from './widget-payload';
 import type { AppData, FilterCriteria, Project, SavedFilter, Section, Task } from './types';
 
@@ -122,6 +123,27 @@ describe('hide later steps (#1539)', () => {
         expect(edited.preservedCriteria).not.toHaveProperty('hideLaterSteps');
         expect(buildFocusAdvancedFilterChips({ activeSavedFilter: saved, criteria: saved.criteria, areaById: new Map(), t: (key) => key })
             .map(({ criterionId }) => criterionId)).not.toContain('hideLaterSteps');
+    });
+
+    it('gives the phone apps one ready control, only when it can change something or is on', async () => {
+        const open = (list: Task[]) => openScreenHost({ data: { tasks: list, projects, areas: [], settings: { savedFilters: [saved] } }, record: {}, log: [] });
+        const read = (host: Awaited<ReturnType<typeof open>>, input: object) => value(host.getContextsView({ offset: 0, limit: 100, filters: {}, ...input }));
+        const edit = { type: 'toggleHideLaterSteps' } as const;
+        const waiting = await open(tasks);
+        expect(read(waiting, { filterSheetOpen: false }).filters.hideLaterSteps).toBeNull();
+        expect(read(waiting, { filterSheetOpen: true }).filters.hideLaterSteps).toEqual({ label: 'Hide later steps', selected: false, edit });
+        const on = read(waiting, { filterSheetOpen: true, filterEdit: edit });
+        expect(on.filters.hideLaterSteps).toEqual({ label: 'Hide later steps', selected: true, edit });
+        expect(ids(on.rows)).not.toContain('pack boxes');
+        expect(on.criteria.hideLaterSteps).toBe(true);
+        const again = read(waiting, { filters: on.filters.state, preservedCriteria: on.preservedCriteria });
+        expect(ids(again.rows)).toEqual(ids(on.rows));
+        expect(ids(read(waiting, { savedFilterId: 'desk' }).rows)).not.toContain('pack boxes');
+
+        const nothingWaits = await open([task('loose')]);
+        expect(read(nothingWaits, { filterSheetOpen: true }).filters.hideLaterSteps).toBeNull();
+        expect(read(nothingWaits, { filterSheetOpen: true, filters: { hideLaterSteps: true } }).filters.hideLaterSteps).toMatchObject({ selected: true });
+        expect(nothingWaits.getContextsView({ offset: 0, limit: 100, filters: { hideLaterSteps: false } } as never)).toMatchObject({ ok: false, error: { code: 'INVALID_INPUT' } });
     });
 
     it('shows the same tasks in the widget of the saved filter', () => {

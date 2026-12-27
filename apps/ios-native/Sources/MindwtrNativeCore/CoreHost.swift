@@ -29971,7 +29971,7 @@ private final class Engine: @unchecked Sendable {
 
     private static func validateContextsFilters(_ value: Any) throws {
         let arrays: Set<String> = ["tokens", "excludedTokens", "projects", "excludedProjects", "statuses", "priorities", "energyLevels", "timeEstimates"]
-        let fields = arrays.union(["searchQuery", "location", "contextMatchMode", "tagMatchMode", "anyDateRange"])
+        let fields = arrays.union(["searchQuery", "location", "contextMatchMode", "tagMatchMode", "anyDateRange", "hideLaterSteps"])
         guard let filters = value as? [String: Any], Set(filters.keys).isSubset(of: fields) else {
             throw HostFailure("Unsupported native Contexts filters")
         }
@@ -29984,6 +29984,8 @@ private final class Engine: @unchecked Sendable {
                 }
             } else if field == "anyDateRange" {
                 guard value is [String: Any] else { throw HostFailure("Unsupported native Contexts date filter") }
+            } else if field == "hideLaterSteps" {
+                guard Self.isBoolean(value), value as? Bool == true else { throw HostFailure("Unsupported native Contexts filters") }
             } else {
                 guard let text = value as? String, text.utf16.count <= (field == "searchQuery" ? 2000 : 500),
                       !["contextMatchMode", "tagMatchMode"].contains(field) || ["any", "all"].contains(text) else {

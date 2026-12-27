@@ -5262,6 +5262,11 @@ function createListViewMethods(deps: ListViewDeps) {
                         excluded: view.filter.resolved.state.excludedProjects?.includes(project.id) ?? false,
                         edit: { type: 'cycleProject' as const, value: project.id },
                     })) ?? null, t),
+                    hideLaterSteps: view.filter.offersHideLaterSteps ? {
+                        label: tFallback(t, 'filters.hideLaterSteps', 'Hide later steps'),
+                        selected: view.filter.criteria.hideLaterSteps === true,
+                        edit: { type: 'toggleHideLaterSteps' as const },
+                    } : null,
                     statuses: CONTEXTS_FILTER_STATUSES.map((value) => ({ value, label: t(`status.${value}`),
                         selected: view.filter.resolved.state.statuses?.includes(value) ?? false,
                         edit: { type: 'toggleStatus' as const, value } })),

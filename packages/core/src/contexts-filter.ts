@@ -3,7 +3,7 @@ import { CONTEXTS_NO_CONTEXT_TOKEN } from './contexts-view-model';
 import { selectionsFromCriteria } from './filter-criteria';
 import { getFocusProjectFilterLabel, getFocusProjectFilterOptions } from './focus-controls';
 import type { ContextOrTagMatchMode } from './hierarchy-utils';
-import { applyHideLaterSteps } from './focus-sections';
+import { applyHideLaterSteps, getLaterStepIds } from './focus-sections';
 import { applyListFilterEdit, EMPTY_LIST_FILTER_STATE, resolveListFilterState, type ListFilterEdit, type ListFilterState } from './list-filter-state';
 import type { ListFilterOptions } from './menu-views-model';
 import { applyFilter, normalizeSavedFilters } from './saved-filters';
@@ -96,6 +96,8 @@ export function buildContextsFilterModel(input: {
         ...(activeSavedFilter && !input.edit ? activeSavedFilter.criteria : { ...resolved.criteria, ...preservedCriteria }),
         ...(visibility.timeEstimate ? {} : { timeEstimates: undefined, timeEstimateRange: undefined }),
     };
-    return { resolved, criteria, options, savedFilters, preservedCriteria, activeSavedFilter: input.edit ? null : activeSavedFilter,
+    const offersHideLaterSteps = criteria.hideLaterSteps === true || (input.filterSheetOpen === true
+        && getLaterStepIds(input.tasks, { now: new Date(), projects: input.projects, sections: input.sections }).size > 0);
+    return { resolved, criteria, options, offersHideLaterSteps, savedFilters, preservedCriteria, activeSavedFilter: input.edit ? null : activeSavedFilter,
         tasks: selectContextsFilterTasks(input.tasks, criteria, input.projects, input.sections).filter((task) => taskMatchesFilterSearchQuery(task, resolved.searchQuery)) };
 }

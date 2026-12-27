@@ -295,7 +295,8 @@ RN's App Intents and Siri code lives in `apps/mobile`; this client compiles only
 - Shortcuts: Long-press a chip to add it to the current selection.
 - Selectors: `contexts-search`, `contexts-filters`, `contexts-filter-save`, `contexts-more`, `contexts-sort`, `contexts-saved-filter-` (+ filter id)
 - Code: `apps/ios-native/App/ContextsScreen.swift`, `apps/ios-native/App/CoreModel.swift` (contextsSavedFilterSort)
-- Checks: `apps/ios-native/App/UITests/FoundationUITests.swift` (testContextsTokens…, testTask162ContextsRowIdentity…, testContextsSavedFilterSort…), `packages/core/src/native-host-contract-list-views.test.ts` (saved filter sort)
+- Checks: `apps/ios-native/App/UITests/FoundationUITests.swift` (testContextsTokens…, testTask162ContextsRowIdentity…, testContextsSavedFilterSort…, testContextsHideLaterSteps…), `apps/ios-native/Tests/MindwtrNativeCoreTests/CoreHostTests.swift` (testContextsReadsASavedFilterThatHidesLaterSteps…), `packages/core/src/hide-later-steps.test.ts`, `packages/core/src/native-host-contract-list-views.test.ts` (saved filter sort)
+- Hide later steps (#1539): Filters shows this switch (`contexts-filter-hideLaterSteps`) while a step of an ordered project or section waits for an earlier step, or while the choice is on. Core sends it as `filters.hideLaterSteps`. It uses the same rule as Focus. A saved filter and its widget keep it.
 - Layout: The Filters button and the round Sort button sit in the search row, and the saved-filter strip sits under it, as in RN. Save is in the Filters sheet header next to Clear and shows only when the selection can be saved; the name starts as the selected contexts joined by " + " (testContextsSearchRowHoldsFiltersAndSortAndSaveLivesInTheFiltersSheet).
 - Notes: A selected saved filter orders rows by its own sort, as mobile does. A sort picked while it is selected lasts only until the filter is tapped again and does not change the list sort.
 

@@ -44334,6 +44334,31 @@ extension FoundationUITests {
         waitForExpectations(timeout: 30)
     }
 
+    func testContextsHideLaterStepsNormal() {
+        let app = uiApp()
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seedDocument(
+            tasks: [seedTask("steps-first", "Call the movers", status: "next", ["projectId": "steps-move", "order": 0, "contexts": ["@phone"]]),
+                    seedTask("steps-later", "Pack the boxes", status: "next", ["projectId": "steps-move", "order": 1, "contexts": ["@home"]]),
+                    seedTask("steps-loose", "Water the plants", status: "next", ["contexts": ["@home"]])],
+            projects: [seedProject("steps-move", "Move house", ["isSequential": true])]))]
+        app.launch(); boardEnabled(app.buttons["tab-menu"], timeout: 30)
+        contextsFiltersOpen(app)
+        XCTAssertTrue(app.buttons["task-title-steps-later"].waitForExistence(timeout: 15))
+        boardTap(app, "contexts-filters")
+        let choice = app.switches["contexts-filter-hideLaterSteps"]
+        boardEnabled(choice)
+        XCTAssertEqual(choice.value as? String, "0")
+        choice.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap()
+        expectation(for: NSPredicate(format: "value == '1'"), evaluatedWith: choice)
+        waitForExpectations(timeout: 30)
+        let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = "Contexts hide later steps"; shot.lifetime = .keepAlways; add(shot)
+        boardTap(app, "contexts-filters-close")
+        XCTAssertTrue(app.buttons["task-title-steps-later"].waitForNonExistence(timeout: 15))
+        XCTAssertTrue(app.buttons["task-title-steps-first"].exists)
+        XCTAssertTrue(app.buttons["task-title-steps-loose"].exists)
+        app.terminate()
+    }
+
     private func contextsFiltersSomeday(_ app: XCUIApplication) {
         boardTap(app, "contexts-filters")
         for status in ["inbox", "next", "waiting", "someday", "reference"] {

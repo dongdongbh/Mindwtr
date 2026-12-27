@@ -43911,6 +43911,34 @@ extension CoreHostTests {
         return input
     }
 
+    func testContextsReadsASavedFilterThatHidesLaterStepsAndTakesItsStateBack() async throws {
+        let source = try await seedContextsFilter10Fixture()
+        var settings = try calendarPreferenceSettings()
+        settings["savedFilters"] = [["id": "steps", "name": "Steps", "view": "contexts", "createdAt": "2026-10-01T12:00:00.000Z", "updatedAt": "2026-10-01T12:00:00.000Z",
+                                     "criteria": ["statuses": ["next", "someday"], "hideLaterSteps": true] as [String: Any]] as [String: Any]]
+        try writeFocusSavedFilterSettings(settings)
+        let core = host(bundleURL: source)
+        _ = try await core.start()
+        _ = try await core.call("language", argumentsJSON: json(["en", "en-US"]))
+        let saved = try await contextsFilter10Read(core, ["filters": [:], "savedFilterId": "steps", "filterSheetOpen": true, "offset": 0, "limit": 50])
+        let filters = try XCTUnwrap(saved["filters"] as? [String: Any])
+        XCTAssertEqual((filters["state"] as? [String: Any])?["hideLaterSteps"] as? Bool, true)
+        let control = try XCTUnwrap(filters["hideLaterSteps"] as? [String: Any])
+        XCTAssertEqual(control["label"] as? String, "Hide later steps")
+        XCTAssertEqual(control["selected"] as? Bool, true)
+        let again = try await contextsFilter10Read(core, contextsFilter10Canonical(saved))
+        XCTAssertEqual(again["total"] as? Int, saved["total"] as? Int)
+        var edited = try contextsFilter10Canonical(saved)
+        edited["filterEdit"] = try XCTUnwrap(control["edit"])
+        let off = try await contextsFilter10Read(core, edited)
+        XCTAssertNil(((off["filters"] as? [String: Any])?["state"] as? [String: Any])?["hideLaterSteps"])
+        XCTAssertTrue((off["filters"] as? [String: Any])?["hideLaterSteps"] is NSNull)
+        for value in [false, 1, "true"] as [Any] {
+            await expectFailure { _ = try await self.contextsFilter10Read(core, ["filters": ["hideLaterSteps": value], "offset": 0, "limit": 50]) }
+        }
+        await core.close()
+    }
+
     func testContextsFiltersReadAlwaysFiltersWithDataRevisionAndPagesWithoutWrites() async throws {
         let source = try await seedContextsFilter10Fixture()
         let faults = HostIOFaults(), core = host(faults, bundleURL: source)

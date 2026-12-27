@@ -154,6 +154,7 @@ export type NativeListFilterView = {
     energyLevels: { value: TaskEnergyLevel; label: string; selected: boolean; edit: ListFilterEdit }[];
     timeEstimates: { value: TimeEstimateFilterValue; label: string; selected: boolean; edit: ListFilterEdit }[];
     taskDates: { label: string; options: { value: string; label: string; selected: boolean; edit: ListFilterEdit }[] };
+    hideLaterSteps?: { label: string; selected: boolean; edit: ListFilterEdit } | null;
 };
 
 export type NativeListChip = {

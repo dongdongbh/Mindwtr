@@ -134,6 +134,12 @@ struct ListFilterControls: View {
                     sectionLabel(localized("taskEdit.statusLabel"))
                     optionChips(statuses, id: prefix + "-filter-status")
                 }
+                let laterSteps = filters.object("hideLaterSteps")
+                if !laterSteps.isEmpty {
+                    Toggle(laterSteps.text("label"), isOn: Binding(get: { laterSteps.flag("selected") }, set: { _ in apply(laterSteps.object("edit")) }))
+                        .rnFont(14).frame(minHeight: 44).disabled(!enabled)
+                        .accessibilityIdentifier(prefix + "-filter-hideLaterSteps")
+                }
                 if !taskDates.isEmpty {
                     let dateOptions = taskDates.objects("options")
                     overviewRow(taskDates.text("label"), summary: summary(dateOptions.filter { $0.flag("selected") }.map { $0.text("label") }),
