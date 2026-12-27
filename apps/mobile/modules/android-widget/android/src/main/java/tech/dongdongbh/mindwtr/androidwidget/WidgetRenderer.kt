@@ -436,7 +436,7 @@ object WidgetRenderer {
       openHomeTargetIds = listOf(R.id.mindwtr_widget_root, R.id.mindwtr_widget_empty, R.id.mindwtr_widget_spacer),
       openChooserRequestCode = REQUEST_CHOOSER_BASE + appWidgetId,
       openChooserTargetId = R.id.mindwtr_widget_chooser,
-      chooserContentDescription = "${payload.chooseListLabel}: ${list.title}",
+      chooserContentDescription = if (payload.appLocked) list.title else "${payload.chooseListLabel}: ${list.title}",
     )
   }
 

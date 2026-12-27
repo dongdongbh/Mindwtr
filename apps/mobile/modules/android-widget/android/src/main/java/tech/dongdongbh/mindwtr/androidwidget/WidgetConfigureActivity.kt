@@ -34,6 +34,8 @@ class WidgetConfigureActivity : AppCompatActivity() {
   private var kind = WidgetKind.TASKS
   private var pendingBackground = WidgetBackground.DEFAULT
   private var pendingFocusAvailable = false
+  private var appLocked = false
+  private val choosesList: Boolean get() = kind == WidgetKind.TASKS && !appLocked
   private var payloadPreferences: SharedPreferences? = null
   private var lastPayload: String? = null
   private val payloadListener = SharedPreferences.OnSharedPreferenceChangeListener { _, name ->
@@ -58,10 +60,14 @@ class WidgetConfigureActivity : AppCompatActivity() {
       return
     }
     dropdown = kind == WidgetKind.TASKS && intent?.getBooleanExtra(EXTRA_DROPDOWN, false) == true
-    setContentView(R.layout.mindwtr_widget_configure)
-    if (kind == WidgetKind.COMPACT) {
-      findViewById<View>(R.id.mindwtr_widget_configure_lists).visibility = View.GONE
+    lastPayload = WidgetPayloadStore.readRaw(this)
+    val payload = lastPayload?.let { WidgetPayload.parse(it) } ?: WidgetPayload.EMPTY
+    appLocked = payload.appLocked
+    if (dropdown && appLocked) {
+      openLockedApp(payload)
+      return
     }
+    setContentView(R.layout.mindwtr_widget_configure)
     if (dropdown) {
       window.setGravity(android.view.Gravity.TOP)
       window.attributes = window.attributes.apply { y = dp(56) }
@@ -69,8 +75,6 @@ class WidgetConfigureActivity : AppCompatActivity() {
       findViewById<View>(R.id.mindwtr_widget_configure_title).visibility = View.GONE
       findViewById<View>(R.id.mindwtr_widget_configure_background_row).visibility = View.GONE
     }
-    lastPayload = WidgetPayloadStore.readRaw(this)
-    val payload = lastPayload?.let { WidgetPayload.parse(it) } ?: WidgetPayload.EMPTY
     groupingOptions = WidgetListStore.GROUPINGS.filter { it != "priority" || payload.prioritiesEnabled }
     val palette = payload.resolvedPalette(this)
     val current = WidgetListStore.read(this, appWidgetId)
@@ -118,7 +122,7 @@ class WidgetConfigureActivity : AppCompatActivity() {
       isChecked = pendingFocusAvailable
       setOnCheckedChangeListener { _, checked -> pendingFocusAvailable = checked }
     }
-    updateGroupingVisibility()
+    updateListVisibility()
     findViewById<TextView>(R.id.mindwtr_widget_configure_background_label).apply {
       text = payload.listTitles["background"] ?: "Background"
       setTextColor(textColor)
@@ -159,7 +163,7 @@ class WidgetConfigureActivity : AppCompatActivity() {
       hint = payload.listTitles["search"] ?: "Search"
       setTextColor(textColor)
       setHintTextColor(mutedColor)
-      visibility = if (kind == WidgetKind.TASKS && options.sumOf { it.second.size } > 12) View.VISIBLE else View.GONE
+      visibility = if (choosesList && options.sumOf { it.second.size } > 12) View.VISIBLE else View.GONE
       addTextChangedListener(object : TextWatcher {
         override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
         override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) { adapter.search(s?.toString() ?: "") }
@@ -195,11 +199,14 @@ class WidgetConfigureActivity : AppCompatActivity() {
     if (raw == lastPayload) return
     val payload = raw?.let { WidgetPayload.parse(it) } ?: return
     lastPayload = raw
+    appLocked = payload.appLocked
+    if (dropdown && appLocked) return openLockedApp(payload)
+    updateListVisibility()
     val groups = chooserGroups(payload)
     val search = findViewById<EditText>(R.id.mindwtr_widget_configure_search)
     val adapter = findViewById<ListView>(R.id.mindwtr_widget_configure_lists).adapter as ChooserAdapter
     adapter.replaceGroups(groups, search.text.toString())
-    search.visibility = if (groups.sumOf { it.second.size } > 12 || search.text.isNotEmpty()) View.VISIBLE else View.GONE
+    search.visibility = if (choosesList && (groups.sumOf { it.second.size } > 12 || search.text.isNotEmpty())) View.VISIBLE else View.GONE
   }
 
   override fun onSaveInstanceState(outState: Bundle) {
@@ -210,11 +217,17 @@ class WidgetConfigureActivity : AppCompatActivity() {
     super.onSaveInstanceState(outState)
   }
 
+  private fun openLockedApp(payload: WidgetPayload) {
+    startActivity(WidgetRenderer.appIntent(this, payload.focusUri))
+    finish()
+  }
+
   private fun save() {
-    if (kind == WidgetKind.TASKS) WidgetListStore.write(this, appWidgetId, pendingSelection)
+    if (WidgetPayloadStore.read(this).appLocked) appLocked = true
+    if (choosesList) WidgetListStore.write(this, appWidgetId, pendingSelection)
 
     if (!dropdown) {
-      if (kind == WidgetKind.TASKS) WidgetListStore.writeFocusAvailable(this, appWidgetId, pendingFocusAvailable)
+      if (choosesList) WidgetListStore.writeFocusAvailable(this, appWidgetId, pendingFocusAvailable)
       WidgetListStore.writeBackground(this, appWidgetId, pendingBackground, findViewById<SeekBar>(R.id.mindwtr_widget_opacity).progress)
     }
     val manager = AppWidgetManager.getInstance(this)
@@ -224,13 +237,18 @@ class WidgetConfigureActivity : AppCompatActivity() {
     finish()
   }
 
+  private fun updateListVisibility() {
+    findViewById<View>(R.id.mindwtr_widget_configure_lists).visibility = if (choosesList) View.VISIBLE else View.GONE
+    updateGroupingVisibility()
+  }
+
   private fun updateGroupingVisibility() {
     val focus = WidgetListStore.baseListId(pendingSelection) == WidgetListStore.DEFAULT_LIST
     findViewById<View>(R.id.mindwtr_widget_configure_grouping_row).visibility =
-      if (focus || kind != WidgetKind.TASKS) View.GONE else View.VISIBLE
+      if (focus || !choosesList) View.GONE else View.VISIBLE
 
     findViewById<View>(R.id.mindwtr_widget_configure_available).visibility =
-      if (!dropdown && focus && kind == WidgetKind.TASKS) View.VISIBLE else View.INVISIBLE
+      if (!dropdown && focus && choosesList) View.VISIBLE else View.INVISIBLE
     findViewById<Spinner>(R.id.mindwtr_widget_configure_grouping).setSelection(
       (groupingOptions.indexOf(WidgetListStore.grouping(pendingSelection)?.first) + 1).coerceAtLeast(0),
     )
