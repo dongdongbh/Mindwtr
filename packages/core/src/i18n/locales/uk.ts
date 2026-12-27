@@ -167,6 +167,8 @@ export const ukOverrides: Record<string, string> = {
     "settings.mcpAllowArchiveDesc": "Клієнти ШІ можуть архівувати завдання й проекти, але не видаляти їх.",
     "settings.mcpAllowDelete": "Дозволити видалення",
     "settings.mcpAllowDeleteDesc": "Дозволяє підключеним клієнтам ШІ видаляти завдання й проєкти.",
+    "settings.mcpAllowAttachFiles": "Дозволити прикріплення локальних файлів",
+    "settings.mcpAllowAttachFilesDesc": "Клієнти ШІ можуть прикріплювати будь-які файли на цьому комп’ютері, які може прочитати Mindwtr. Параметр «Дозволити редагування завдань і проєктів» теж має бути ввімкнений.",
     "settings.mcpPort": "Порт MCP",
     "settings.mcpPortDesc": "Від 1024 до 65535. Збереження перезапускає сервер, а клієнту ШІ знадобиться нова адреса.",
     "settings.mcpCopyHint": "Ці дані містять приватний маркер доступу. Діліться ними лише з клієнтом ШІ, якому довіряєте.",

@@ -93,6 +93,7 @@ export function SettingsMcpSection({ isTauri }: { isTauri: boolean }) {
             const request = config ? setMcpServerConfig({
                 allowArchive: status?.allowArchive ?? false,
                 allowDelete: status?.allowDelete ?? false,
+                allowAttachFiles: status?.allowAttachFiles ?? false,
                 port: status?.port ?? MCP_SERVER_PORT,
                 ...config,
             }) : getMcpServerStatus();
@@ -207,6 +208,10 @@ export function SettingsMcpSection({ isTauri }: { isTauri: boolean }) {
                             <SettingRow settingsKey={null} title={t('settings.mcpAllowDelete')} description={t('settings.mcpAllowDeleteDesc')}>
                                 <Switch aria-label={t('settings.mcpAllowDelete')} checked={status.allowDelete} disabled={busy}
                                     onCheckedChange={(allowDelete) => void runAction({ enabled: status.enabled, allowWrite: status.allowWrite, allowDelete })} />
+                            </SettingRow>
+                            <SettingRow settingsKey={null} title={t('settings.mcpAllowAttachFiles')} description={t('settings.mcpAllowAttachFilesDesc')}>
+                                <Switch aria-label={t('settings.mcpAllowAttachFiles')} checked={status.allowAttachFiles} disabled={busy}
+                                    onCheckedChange={(allowAttachFiles) => void runAction({ enabled: status.enabled, allowWrite: status.allowWrite, allowAttachFiles })} />
                             </SettingRow>
                             <form noValidate onSubmit={(event) => {
                                 event.preventDefault();

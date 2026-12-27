@@ -148,6 +148,8 @@ export const esOverrides: Record<string, string> = {
     "settings.mcpAllowArchiveDesc": "Los clientes de IA pueden archivar tareas y proyectos, pero no eliminarlos.",
     "settings.mcpAllowDelete": "Permitir eliminar",
     "settings.mcpAllowDeleteDesc": "Permite que los clientes de IA conectados eliminen tareas y proyectos.",
+    "settings.mcpAllowAttachFiles": "Permitir adjuntar archivos locales",
+    "settings.mcpAllowAttachFilesDesc": "Los clientes de IA pueden adjuntar cualquier archivo de este ordenador que Mindwtr pueda leer. «Permitir editar tareas y proyectos» también debe estar activado.",
     "settings.mcpPort": "Puerto MCP",
     "settings.mcpPortDesc": "De 1024 a 65535. Al guardar se reinicia el servidor y tu cliente de IA necesitará la nueva dirección.",
     "settings.mcpCopyHint": "Estos datos contienen un token de acceso privado. Compártelos solo con un cliente de IA de confianza.",

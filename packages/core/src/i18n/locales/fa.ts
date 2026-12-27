@@ -151,6 +151,8 @@ export const faOverrides: Record<string, string> = {
     "settings.mcpAllowArchiveDesc": "برنامه‌های هوش مصنوعی می‌توانند کارها و پروژه‌ها را بایگانی کنند، نه حذف.",
     "settings.mcpAllowDelete": "اجازه حذف",
     "settings.mcpAllowDeleteDesc": "به برنامه‌های هوش مصنوعی متصل اجازه حذف کارها و پروژه‌ها را می‌دهد.",
+    "settings.mcpAllowAttachFiles": "اجازه پیوست کردن فایل‌های محلی",
+    "settings.mcpAllowAttachFilesDesc": "برنامه‌های هوش مصنوعی می‌توانند هر فایلی از این رایانه را که Mindwtr می‌تواند بخواند پیوست کنند. «اجازه ویرایش کارها و پروژه‌ها» هم باید روشن باشد.",
     "settings.mcpPort": "درگاه MCP",
     "settings.mcpPortDesc": "از 1024 تا 65535. ذخیره کردن، سرور را دوباره راه‌اندازی می‌کند و برنامهٔ هوش مصنوعی شما به نشانی جدید نیاز دارد.",
     "settings.mcpCopyHint": "این جزئیات شامل یک توکن دسترسی خصوصی است. فقط با برنامهٔ هوش مصنوعی مورداعتماد به اشتراک بگذارید.",

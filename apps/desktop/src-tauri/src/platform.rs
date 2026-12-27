@@ -1,7 +1,7 @@
 use crate::*;
 use std::path::Component;
 
-fn ensure_local_attachment_path(path: &str) -> Result<(), String> {
+pub(crate) fn ensure_local_attachment_path(path: &str) -> Result<(), String> {
     let normalized = path.replace('\\', "/");
     let windows_path = normalized
         .as_bytes()
@@ -154,7 +154,7 @@ fn normalize_open_path_with(
         .and_then(require_local_resolved_path)
 }
 
-fn require_local_resolved_path(path: PathBuf) -> Result<PathBuf, String> {
+pub(crate) fn require_local_resolved_path(path: PathBuf) -> Result<PathBuf, String> {
     #[cfg(target_os = "windows")]
     if !matches!(path.components().next(), Some(Component::Prefix(prefix))
         if matches!(prefix.kind(), std::path::Prefix::Disk(_) | std::path::Prefix::VerbatimDisk(_)))
@@ -841,7 +841,7 @@ fn sanitize_attachment_file_name(raw: &str) -> Result<&str, String> {
     Ok(trimmed)
 }
 
-fn import_attachment_into(
+pub(crate) fn import_attachment_into(
     dest_dir: &Path,
     source: &Path,
     file_name: &str,

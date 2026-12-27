@@ -141,6 +141,8 @@ export const zhHans: Record<string, string> = {
     "settings.mcpAllowArchiveDesc": "AI 客户端可归档任务和项目，但不能删除它们。",
     "settings.mcpAllowDelete": "允许删除",
     "settings.mcpAllowDeleteDesc": "允许连接的 AI 客户端删除任务和项目。",
+    "settings.mcpAllowAttachFiles": "允许附加本地文件",
+    "settings.mcpAllowAttachFilesDesc": "AI 客户端可以附加此电脑上 Mindwtr 能读取的任何文件。还需要开启“允许编辑任务和项目”。",
     "settings.mcpPort": "MCP 端口",
     "settings.mcpPortDesc": "范围 1024 至 65535。保存会重启服务器，你的 AI 客户端需改用新地址。",
     "settings.mcpCopyHint": "详情含私密访问令牌，仅分享给你信任的 AI 客户端。",

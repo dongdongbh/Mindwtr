@@ -105,6 +105,8 @@ export const koOverrides: Record<string, string> = {
     "settings.mcpAllowArchiveDesc": "AI 클라이언트가 할 일과 프로젝트를 보관할 수 있지만 삭제는 못 합니다.",
     "settings.mcpAllowDelete": "삭제 허용",
     "settings.mcpAllowDeleteDesc": "연결된 AI 클라이언트가 작업과 프로젝트를 삭제하도록 허용합니다.",
+    "settings.mcpAllowAttachFiles": "로컬 파일 첨부 허용",
+    "settings.mcpAllowAttachFilesDesc": "AI 클라이언트가 이 컴퓨터에서 Mindwtr가 읽을 수 있는 모든 파일을 첨부할 수 있습니다. ‘작업 및 프로젝트 편집 허용’도 켜져 있어야 합니다.",
     "settings.mcpPort": "MCP 포트",
     "settings.mcpPortDesc": "1024부터 65535까지입니다. 저장하면 서버가 다시 시작되며 AI 클라이언트에 새 주소가 필요합니다.",
     "settings.mcpCopyHint": "비공개 액세스 토큰이 포함되어 있습니다. 신뢰하는 AI 클라이언트에만 공유하세요.",

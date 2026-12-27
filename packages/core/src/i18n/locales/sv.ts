@@ -151,6 +151,8 @@ export const svOverrides: Record<string, string> = {
     "settings.mcpAllowArchiveDesc": "AI-klienter kan arkivera uppgifter och projekt, men inte radera dem.",
     "settings.mcpAllowDelete": "Tillåt radering",
     "settings.mcpAllowDeleteDesc": "Låt anslutna AI-klienter radera uppgifter och projekt.",
+    "settings.mcpAllowAttachFiles": "Tillåt att lokala filer bifogas",
+    "settings.mcpAllowAttachFilesDesc": "AI-klienter kan bifoga alla filer på den här datorn som Mindwtr kan läsa. ”Tillåt redigering av uppgifter och projekt” måste också vara på.",
     "settings.mcpPort": "MCP-port",
     "settings.mcpPortDesc": "Från 1024 till 65535. När du sparar startas servern om och din AI-klient behöver den nya adressen.",
     "settings.mcpCopyHint": "Uppgifterna innehåller en privat åtkomsttoken. Dela dem bara med en AI-klient du litar på.",

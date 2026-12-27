@@ -115,6 +115,8 @@ const labels = {
     "settings.mcpAllowArchiveDesc": "AI clients can archive tasks and projects, but not delete them.",
     "settings.mcpAllowDelete": "Allow deletion",
     "settings.mcpAllowDeleteDesc": "Allow connected AI clients to delete tasks and projects.",
+    "settings.mcpAllowAttachFiles": "Allow attaching local files",
+    "settings.mcpAllowAttachFilesDesc": "AI clients can attach any file on this computer that Mindwtr can read. “Allow task and project edits” must be on too.",
     "settings.mcpPort": "MCP port",
     "settings.mcpPortDesc": "From 1024 to 65535. Saving restarts the server, and your AI client needs the new address.",
     "settings.mcpCopyHint": "The details contain a private access token. Share them only with an AI client you trust.",

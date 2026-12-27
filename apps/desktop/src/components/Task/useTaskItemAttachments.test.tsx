@@ -12,6 +12,7 @@ import { processAudioCapture, resolveSpeechCapture } from '../../lib/speech-to-t
 import { holdSyncSave } from '../../test/hold-sync-save';
 import { LanguageProvider } from '../../contexts/language-context';
 import { TaskAttachmentOverlays } from './TaskAttachmentOverlays';
+import addedFileAttachmentFields from '../../../../../packages/core/src/__fixtures__/added-file-attachment-fields.json';
 import { useTaskItemAttachments } from './useTaskItemAttachments';
 import { useUiStore } from '../../store/ui-store';
 import { openAttachmentTarget } from '../../lib/open-attachment-target';
@@ -117,6 +118,7 @@ describe('useTaskItemAttachments addFileAttachment', () => {
             size: 1024,
             localStatus: 'available',
         });
+        expect(Object.keys(result.current.editAttachments[0]).sort()).toEqual(addedFileAttachmentFields);
     });
 
     it('rejects the file and shows an error when the picked file cannot be read', async () => {

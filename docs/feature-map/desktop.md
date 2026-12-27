@@ -542,10 +542,11 @@ Source: `apps/desktop/src` (Tauri + React). Labels come from `packages/core/src/
 
 ## Local MCP server
 
-- Reach: Settings › Integrations › Local MCP server (advanced). Enable local MCP server, MCP port, Allow task and project edits, Allow archiving, Allow deletion, Copy connection details, Copy for Codex, Regenerate access token.
-- Code: `apps/desktop/src/components/views/settings/SettingsMcpSection.tsx`, `apps/desktop/src/lib/mcp-server.ts`, `apps/desktop/src-tauri/src/mcp_server.rs`, `apps/desktop/src-tauri/src/mcp_tools.rs`
+- Reach: Settings › Integrations › Local MCP server (advanced). Enable local MCP server, MCP port, Allow task and project edits, Allow archiving, Allow deletion, Allow attaching local files, Copy connection details, Copy for Codex, Regenerate access token.
+- Code: `apps/desktop/src/components/views/settings/SettingsMcpSection.tsx`, `apps/desktop/src/lib/mcp-server.ts`, `apps/desktop/src-tauri/src/mcp_server.rs`, `apps/desktop/src-tauri/src/mcp_tools.rs`, `apps/desktop/src-tauri/src/agent_file_attachment.rs`
 - Checks: `apps/desktop/src/components/views/settings/SettingsMcpSection.test.tsx`, `apps/desktop/src/components/views/CalendarView.external-refresh.test.tsx`
 - Notes: Default port is 8722 on 127.0.0.1 with a bearer token. Native app only, outside the sandbox. Regenerating the token revokes every old connection. Each successful write sends the `local-api-data-changed` event, so the open window shows the edit right away.
+- Attach a file: `mindwtr_attach_file` takes `id`, `expectedVersion` and an absolute `path`. It copies the file into the attachments folder like Add file (50 MB limit, any type) and appends it to the task. It needs Allow attaching local files (off by default, under Advanced) and Allow task and project edits; without them it returns `read_only`. It refuses folders and special files, network and device paths, and files in Mindwtr's own settings and data folders, also through a link. The Mac App Store and Flatpak builds can read only folders the user has allowed. The standalone server and the Local API do not have this tool (#1599).
 
 ## Settings › AI assistant
 

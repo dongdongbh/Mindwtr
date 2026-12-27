@@ -3135,6 +3135,8 @@ export const viOverrides: Record<string, string> = {
     "settings.mcpAllowArchiveDesc": "Ứng dụng AI có thể lưu trữ nhiệm vụ và dự án, nhưng không xóa được chúng.",
     "settings.mcpAllowDelete": "Cho phép xóa",
     "settings.mcpAllowDeleteDesc": "Cho phép các ứng dụng AI đã kết nối xóa nhiệm vụ và dự án.",
+    "settings.mcpAllowAttachFiles": "Cho phép đính kèm tệp trên máy",
+    "settings.mcpAllowAttachFilesDesc": "Ứng dụng AI có thể đính kèm mọi tệp trên máy tính này mà Mindwtr đọc được. “Cho phép chỉnh sửa nhiệm vụ và dự án” cũng phải được bật.",
     "settings.mcpPort": "Cổng MCP",
     "settings.mcpPortDesc": "Từ 1024 đến 65535. Khi lưu, máy chủ sẽ khởi động lại và ứng dụng AI của bạn sẽ cần địa chỉ mới.",
     "settings.mcpCopyHint": "Thông tin này chứa token truy cập riêng tư. Chỉ chia sẻ với ứng dụng AI mà bạn tin cậy.",

@@ -2246,6 +2246,8 @@ export const ruOverrides: Record<string, string> = {
     "settings.mcpAllowArchiveDesc": "ИИ-клиенты могут отправлять задачи и проекты в архив, но не удалять их.",
     "settings.mcpAllowDelete": "Разрешить удаление",
     "settings.mcpAllowDeleteDesc": "Разрешить подключённым ИИ-клиентам удалять задачи и проекты.",
+    "settings.mcpAllowAttachFiles": "Разрешить прикрепление локальных файлов",
+    "settings.mcpAllowAttachFilesDesc": "ИИ-клиенты могут прикреплять любые файлы на этом компьютере, доступные Mindwtr для чтения. Параметр «Разрешить изменение задач и проектов» тоже должен быть включён.",
     "settings.mcpPort": "Порт MCP",
     "settings.mcpPortDesc": "От 1024 до 65535. Сохранение перезапустит сервер, и ИИ-клиенту понадобится новый адрес.",
     "settings.mcpCopyHint": "Эти данные содержат закрытый токен доступа. Передавайте их только доверенному ИИ-клиенту.",

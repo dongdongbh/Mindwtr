@@ -2277,6 +2277,8 @@ export const arOverrides: Record<string, string> = {
     "settings.mcpAllowArchiveDesc": "يمكن لعملاء الذكاء الاصطناعي أرشفة المهام والمشاريع، دون حذفها.",
     "settings.mcpAllowDelete": "السماح بالحذف",
     "settings.mcpAllowDeleteDesc": "السماح لعملاء الذكاء الاصطناعي المتصلين بحذف المهام والمشاريع.",
+    "settings.mcpAllowAttachFiles": "السماح بإرفاق الملفات المحلية",
+    "settings.mcpAllowAttachFilesDesc": "يمكن لعملاء الذكاء الاصطناعي إرفاق أي ملف على هذا الكمبيوتر يستطيع Mindwtr قراءته. يجب أيضًا تفعيل «السماح بتعديل المهام والمشاريع».",
     "settings.mcpPort": "منفذ MCP",
     "settings.mcpPortDesc": "من 1024 إلى 65535. يعيد الحفظ تشغيل الخادم، ويحتاج عميل الذكاء الاصطناعي إلى العنوان الجديد.",
     "settings.mcpCopyHint": "تتضمن التفاصيل رمز وصول خاصًا. لا تشاركها إلا مع عميل ذكاء اصطناعي تثق به.",
