@@ -868,6 +868,7 @@ fn copy_attachment(
     }
     let mut output = File::create_new(destination).map_err(failed)?;
     copy_downloaded_file_mark(source, destination);
+    #[cfg(unix)]
     output
         .set_permissions(metadata.permissions())
         .map_err(failed)?;
