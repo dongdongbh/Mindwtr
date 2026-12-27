@@ -3341,6 +3341,7 @@ export const itOverrides: Record<string, string> = {
     "process.stepChanged": "Questo elemento o il suo passaggio è cambiato nel frattempo. Controllalo e rispondi di nuovo.",
     "process.textTooLong": "Questo testo è troppo lungo. Accorcialo per salvarlo.",
     'process.projectUnavailable': 'Il progetto scelto non è più disponibile. Scegline un altro o continua senza progetto.',
+    'process.openProject': 'Apri progetto',
         "taskEdit.reminders": "Promemoria di inizio e scadenza",
         "taskEdit.reminderPolicyInherit": "Usa predefinito ({value})",
         "taskEdit.reminderPolicySend": "Invia",

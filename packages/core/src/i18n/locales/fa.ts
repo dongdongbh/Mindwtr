@@ -1527,6 +1527,7 @@ export const faOverrides: Record<string, string> = {
         'process.stepChanged': 'این مورد یا مرحلهٔ آن در این فاصله تغییر کرده است. آن را بررسی کنید و دوباره پاسخ دهید.',
         'process.textTooLong': 'این متن بیش از حد طولانی است. برای ذخیره، آن را کوتاه کنید.',
         'process.projectUnavailable': 'پروژه‌ای که انتخاب کردید دیگر در دسترس نیست. پروژهٔ دیگری انتخاب کنید یا بدون پروژه ادامه دهید.',
+        'process.openProject': 'باز کردن پروژه',
         'process.twoMin': 'آیا کمتر از ۲ دقیقه طول می‌کشد؟',
         'process.twoMinDesc': 'اگر بله، همین حالا انجامش دهید!',
         'process.doneIt': 'انجامش دادم!',

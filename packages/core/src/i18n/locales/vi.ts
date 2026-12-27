@@ -3357,6 +3357,7 @@ export const viOverrides: Record<string, string> = {
     "process.stepChanged": "Mục này hoặc bước của nó đã thay đổi trong lúc đó. Hãy kiểm tra và trả lời lại.",
     "process.textTooLong": "Văn bản này quá dài. Hãy rút ngắn để lưu.",
     'process.projectUnavailable': 'Dự án bạn chọn không còn khả dụng. Hãy chọn dự án khác hoặc tiếp tục mà không có dự án.',
+    'process.openProject': 'Mở dự án',
     "process.delegateRequestCopied": "Đã sao chép yêu cầu. Hãy dán vào email hoặc cuộc trò chuyện.",
     "settings.catppuccinMacchiato": "Catppuccin Macchiato",
     "settings.dracula": "Dracula",

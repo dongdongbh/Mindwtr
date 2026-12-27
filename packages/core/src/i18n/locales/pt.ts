@@ -2710,6 +2710,7 @@ export const ptOverrides: Record<string, string> = {
     "process.stepChanged": "Este item ou sua etapa mudou nesse meio-tempo. Verifique-o e responda novamente.",
     "process.textTooLong": "Este texto é longo demais. Encurte-o para salvar.",
     'process.projectUnavailable': 'O projeto que você escolheu não está mais disponível. Escolha outro ou continue sem projeto.',
+    'process.openProject': 'Abrir projeto',
     "process.followUpLabel": "Acompanhamento",
     "process.delegateSendError": "Não foi possível enviar a mensagem de delegação.",
     "process.delegateRequestCopied": "Pedido copiado. Cole-o em um e-mail ou chat.",

@@ -1546,6 +1546,7 @@ export const jaOverrides: Record<string, string> = {
         'process.stepChanged': 'この項目またはそのステップが変更されました。確認してもう一度回答してください。',
         'process.textTooLong': 'このテキストは長すぎます。保存するには短くしてください。',
         'process.projectUnavailable': '選択したプロジェクトは利用できなくなりました。別のプロジェクトを選ぶか、プロジェクトなしで続けてください。',
+        'process.openProject': 'プロジェクトを開く',
         'process.twoMin': '2分以内に終わりますか？',
         'process.twoMinDesc': '終わるなら、今やってしまいましょう。',
         'process.doneIt': 'やった！',

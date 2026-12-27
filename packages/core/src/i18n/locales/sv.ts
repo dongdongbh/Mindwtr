@@ -1522,6 +1522,7 @@ export const svOverrides: Record<string, string> = {
         'process.stepChanged': 'Det här objektet eller dess steg har ändrats under tiden. Kontrollera det och svara igen.',
         'process.textTooLong': 'Den här texten är för lång. Korta den för att spara.',
         'process.projectUnavailable': 'Projektet du valde är inte längre tillgängligt. Välj ett annat eller fortsätt utan projekt.',
+        'process.openProject': 'Öppna projektet',
         'process.twoMin': 'Tar det mindre än 2 minuter?',
         'process.twoMinDesc': 'Om ja, gör det nu!',
         'process.doneIt': 'Gjort!',

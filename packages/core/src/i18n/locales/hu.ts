@@ -1498,6 +1498,7 @@ export const huOverrides: Record<string, string> = {
     'process.stepChanged': 'Ez az elem vagy a lépése időközben megváltozott. Ellenőrizd, és válaszolj újra.',
     'process.textTooLong': 'Ez a szöveg túl hosszú. Rövidítsd le a mentéshez.',
     'process.projectUnavailable': 'A kiválasztott projekt már nem érhető el. Válassz másikat, vagy folytasd projekt nélkül.',
+    'process.openProject': 'Projekt megnyitása',
     'process.twoMin': 'Kevesebb mint 2 percet vesz igénybe?',
     'process.twoMinDesc': 'Ha igen, csinálja meg most!',
     'process.doneIt': 'Megcsináltam!',

@@ -4048,13 +4048,17 @@ function createInboxProcessingMethods(deps: InboxProcessingDeps) {
         return getProcessInboxNotice(deps.t(), 'project-unavailable');
     };
 
+    const mergeOntoLatest = (entry: InboxProcessingEntry, task: Task) => {
+        entry.draft = rebaseInboxDraft(entry, task, processInboxDefaultAreaId());
+        entry.base = task;
+        entry.taskRevision = inboxTaskRevision(task);
+    };
+
     const takeSyncedChanges = (entry: InboxProcessingEntry, task: Task) => {
         if (!entry.mergeSyncedChanges || inboxTaskRevision(task) === entry.taskRevision) return;
         const fields = (Object.keys({ ...entry.base, ...task }) as Array<keyof Task>)
             .filter((field) => !SYNC_BOOKKEEPING_FIELDS.has(field) && JSON.stringify(task[field] ?? null) !== JSON.stringify(entry.base[field] ?? null)).sort();
-        entry.draft = rebaseInboxDraft(entry, task, processInboxDefaultAreaId());
-        entry.base = task;
-        entry.taskRevision = inboxTaskRevision(task);
+        mergeOntoLatest(entry, task);
         logInfo('Native Process Inbox saved onto a synced change', {
             scope: 'native-host', category: 'sync', force: true, context: { releaseCheck: 'v1.4.1/ios-inbox-merge', fields: fields.join(',') },
         });
@@ -4129,11 +4133,16 @@ function createInboxProcessingMethods(deps: InboxProcessingDeps) {
         return { ok: true, value: { entry, task } };
     };
 
+    const logProjectVisitEnd = (outcome: 'returned' | 'project-closed' | 'not-shown') => logInfo('Process Inbox project visit ended', {
+        scope: 'native-host', force: true, context: { releaseCheck: 'v1.4.2/inbox-project-visit', outcome },
+    });
+
     const takeStepInput = (
         entry: InboxProcessingEntry,
         task: Task,
-        input: { edit?: ProcessInboxDraftEdit; mode?: ProcessInboxMode; reload?: boolean },
+        input: { edit?: ProcessInboxDraftEdit; mode?: ProcessInboxMode; reload?: boolean; refresh?: boolean },
     ): NativeHostResult<null> => {
+        if (input.refresh === true && entry.mergeSyncedChanges) mergeOntoLatest(entry, task);
         if (input.reload === true && inboxTaskRevision(task) !== entry.taskRevision) {
             entry.draft = reloadProcessInboxDraft(entry.draft, task, processInboxDefaultAreaId());
             entry.taskRevision = inboxTaskRevision(task);
@@ -4451,6 +4460,7 @@ function createInboxProcessingMethods(deps: InboxProcessingDeps) {
             edit?: ProcessInboxDraftEdit;
             mode?: ProcessInboxMode;
             reload?: boolean;
+            refresh?: boolean;
         }): NativeHostResult<NativeInboxProcessingView> {
             const ready = deps.readiness();
             if (!ready.ok) return ready;
@@ -4458,18 +4468,24 @@ function createInboxProcessingMethods(deps: InboxProcessingDeps) {
                 || typeof input.step !== 'string'
                 || (input.edit !== undefined && !isValidInboxEdit(input.edit))
                 || (input.mode !== undefined && !INBOX_PROCESSING_MODES.has(input.mode))
-                || (input.reload !== undefined && typeof input.reload !== 'boolean')) {
+                || (input.reload !== undefined && typeof input.reload !== 'boolean')
+                || (input.refresh !== undefined && typeof input.refresh !== 'boolean')) {
                 return isInboxTextTooLong(input.edit) ? refuse('INVALID_INPUT', 'process.textTooLong')
-                    : fail('INVALID_INPUT', 'A session, task, step, and a valid edit, mode or reload are required');
+                    : fail('INVALID_INPUT', 'A session, task, step, and a valid edit, mode, reload or refresh are required');
             }
             const pendingEntry = sessions.get(input.sessionId);
             if (pendingEntry && awaitingNextView(pendingEntry)) return busy();
             const checked = current(input);
-            if (!checked.ok) return checked;
+            if (!checked.ok) {
+                if (input.refresh === true) logProjectVisitEnd('not-shown');
+                return checked;
+            }
             const { entry, task } = checked.value;
             const taken = takeStepInput(entry, task, input);
             if (!taken.ok) return taken;
-            return { ok: true, value: buildView(entry)! };
+            const view = buildView(entry)!;
+            if (input.refresh === true) logProjectVisitEnd(entry.projectUnavailable === 'none' ? 'returned' : 'project-closed');
+            return { ok: true, value: view };
         },
 
 

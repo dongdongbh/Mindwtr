@@ -2623,6 +2623,7 @@ export const hiOverrides: Record<string, string> = {
     "process.stepChanged": "इस बीच यह आइटम या इसका चरण बदल गया है। इसे जांचें और फिर से जवाब दें।",
     "process.textTooLong": "यह टेक्स्ट बहुत लंबा है। सहेजने के लिए इसे छोटा करें।",
     'process.projectUnavailable': 'आपका चुना हुआ प्रोजेक्ट अब उपलब्ध नहीं है। कोई दूसरा चुनें, या बिना प्रोजेक्ट के आगे बढ़ें।',
+    'process.openProject': 'प्रोजेक्ट खोलें',
     "process.followUpLabel": "फ़ॉलो-अप",
     "process.delegateSendError": "सौंपने का संदेश नहीं भेजा जा सका।",
     "process.delegateRequestCopied": "अनुरोध कॉपी किया गया। इसे किसी ईमेल या चैट में चिपकाएँ।",

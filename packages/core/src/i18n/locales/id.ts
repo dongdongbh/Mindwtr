@@ -1518,6 +1518,7 @@ export const idOverrides: Record<string, string> = {
     'process.stepChanged': 'Item ini atau langkahnya sudah berubah. Periksa lalu jawab lagi.',
     'process.textTooLong': 'Teks ini terlalu panjang. Persingkat untuk menyimpannya.',
     'process.projectUnavailable': 'Proyek yang Anda pilih tidak lagi tersedia. Pilih proyek lain, atau lanjutkan tanpa proyek.',
+    'process.openProject': 'Buka proyek',
     'process.twoMin': 'Apakah butuh waktu kurang dari 2 menit?',
     'process.twoMinDesc': 'Jika ya, kerjakan sekarang!',
     'process.doneIt': 'Sudah selesai!',

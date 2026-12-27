@@ -1530,6 +1530,7 @@ export const daOverrides: Record<string, string> = {
     'process.stepChanged': 'Dette element eller dets trin er ændret i mellemtiden. Kontrollér det, og svar igen.',
     'process.textTooLong': 'Denne tekst er for lang. Gør den kortere for at gemme den.',
     'process.projectUnavailable': 'Det projekt, du valgte, er ikke længere tilgængeligt. Vælg et andet, eller fortsæt uden et projekt.',
+    'process.openProject': 'Åbn projekt',
     'process.twoMin': 'Tager det mindre end 2 minutter?',
     'process.twoMinDesc': 'Hvis ja, så gør det nu!',
     'process.doneIt': 'gjort det!',

@@ -3292,6 +3292,7 @@ export const csOverrides: Record<string, string> = {
     "process.stepChanged": "Tato položka nebo její krok se mezitím změnily. Zkontrolujte ji a odpovězte znovu.",
     "process.textTooLong": "Tento text je příliš dlouhý. Zkraťte ho, aby se dal uložit.",
     'process.projectUnavailable': 'Vybraný projekt už není k dispozici. Vyberte jiný, nebo pokračujte bez projektu.',
+    'process.openProject': 'Otevřít projekt',
     "process.delegateRequestCopied": "Žádost zkopírována. Vložte ji do e-mailu nebo chatu.",
     "settings.catppuccinMacchiato": "Catppuccin Macchiato",
     "settings.dracula": "Dracula",

@@ -1553,6 +1553,7 @@ export type ProcessInboxStepView = {
             createLabel: string;
         } | null;
         current: ProcessInboxViewOption | null;
+        open?: { projectId: string; label: string; accessibilityLabel: string };
         unavailable?: string;
         areaLabel: string | null;
         inheritedArea?: string;
@@ -1882,6 +1883,11 @@ export function buildProcessInboxStepView(input: ProcessInboxViewInput): Process
             current: !conversion && fields.project && currentProject
                 ? { label: `✓ ${currentProject.title}`, selected: true, edit: { type: 'selectProject', value: currentProject.id } }
                 : null,
+            ...(!conversion && fields.project && currentProject ? { open: {
+                projectId: currentProject.id,
+                label: t('process.openProject'),
+                accessibilityLabel: formatI18nTemplate(t('task.aria.openProject'), { name: currentProject.title }),
+            } } : {}),
             ...(input.projectUnavailable && !conversion && fields.project ? { unavailable: getProcessInboxNotice(t, 'project-unavailable').message } : {}),
             areaLabel: showAreas ? areaLabel : null,
             ...(showAreas && currentProject ? { inheritedArea: inheritedArea?.name ?? t('projects.noArea') } : {}),

@@ -3292,6 +3292,7 @@ export const frOverrides: Record<string, string> = {
     "process.stepChanged": "Cet élément ou son étape a changé entre-temps. Vérifiez-le et répondez à nouveau.",
     "process.textTooLong": "Ce texte est trop long. Raccourcissez-le pour l’enregistrer.",
     'process.projectUnavailable': 'Le projet choisi n’est plus disponible. Choisissez-en un autre ou continuez sans projet.',
+    'process.openProject': 'Ouvrir le projet',
     "process.followUpLabel": "Relance",
     "process.delegateSendError": "Impossible d’envoyer le message de délégation.",
     "process.delegateRequestCopied": "Demande copiée. Collez-la dans un e-mail ou une discussion.",

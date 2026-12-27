@@ -2591,6 +2591,7 @@ export const arOverrides: Record<string, string> = {
     "process.stepChanged": "تغير هذا العنصر أو خطوته في هذه الأثناء. تحقق منه وأجب مرة أخرى.",
     "process.textTooLong": "هذا النص طويل جدًا. اختصره لحفظه.",
     'process.projectUnavailable': 'المشروع الذي اخترته لم يعد متاحًا. اختر مشروعًا آخر، أو تابع بدون مشروع.',
+    'process.openProject': 'فتح المشروع',
     "process.followUpLabel": "المتابعة",
     "process.delegateSendError": "تعذّر إرسال رسالة التفويض.",
     "process.delegateRequestCopied": "تم نسخ الطلب. ألصقه في بريد إلكتروني أو محادثة.",

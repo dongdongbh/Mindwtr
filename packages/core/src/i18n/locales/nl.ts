@@ -2179,6 +2179,7 @@ export const nlOverrides: Record<string, string> = {
     "process.stepChanged": "Dit item of de stap ervan is intussen gewijzigd. Controleer het en antwoord opnieuw.",
     "process.textTooLong": "Deze tekst is te lang. Maak hem korter om hem op te slaan.",
     'process.projectUnavailable': 'Het gekozen project is niet meer beschikbaar. Kies een ander project of ga verder zonder project.',
+    'process.openProject': 'Project openen',
     "process.twoMin": "Kost het minder dan 2 minuten?",
     "process.twoMinDesc": "Zo ja, doe het nu!",
     "process.doneIt": "Gedaan!",

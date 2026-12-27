@@ -100,7 +100,7 @@ const isAnswers: Check = (value) => isObjectRecord(value) && Object.keys(value).
     && Object.entries(ANSWER_CHECKS).every(([field, check]) => check(value[field]));
 
 const isWaitingInput: Check = (value) => isObjectRecord(value) && Object.keys(value).length === 1
-    && (isObjectRecord(value.edit) || isMode(value.mode) || value.reload === true);
+    && (isObjectRecord(value.edit) || isMode(value.mode) || value.reload === true || value.refresh === true);
 
 export const isNativeInboxResume = (value: unknown): value is NativeInboxResume => isObjectRecord(value)
     && Object.keys(value).length === 7 && isString(value.taskId) && isOpenedTask(value.opened, value.taskId) && isDraft(value.draft)
