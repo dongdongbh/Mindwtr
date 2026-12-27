@@ -96,7 +96,7 @@ const val REFERENCE_GROUP_BY_KEY = "mindwtr:view:reference:groupBy:v1"
 
 const val INBOX_GROUP_BY_KEY = "mindwtr:view:inbox:groupBy:v1"
 
-val REMEMBERED_GROUP_BY_OPTIONS = setOf("none", "context", "area", "project", "tag")
+val REMEMBERED_GROUP_BY_OPTIONS = setOf("none", "dueDate", "context", "area", "project", "tag")
 
 
 fun rememberedGroupBy(visit: String?, saved: String?): String? = visit ?: saved?.takeIf { it in REMEMBERED_GROUP_BY_OPTIONS }

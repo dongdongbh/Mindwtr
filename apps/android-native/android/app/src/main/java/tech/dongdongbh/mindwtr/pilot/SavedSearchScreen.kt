@@ -18,6 +18,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -38,11 +39,30 @@ import androidx.compose.ui.unit.dp
 import org.json.JSONObject
 
 
+internal class SavedSearchEntry(val key: String, val heading: JSONObject?, val item: MenuItem?)
+
+internal fun savedSearchEntries(groups: List<JSONObject>, items: List<MenuItem>): List<SavedSearchEntry> {
+    if (groups.isEmpty()) return items.map { SavedSearchEntry(it.key, null, it) }
+    val entries = mutableListOf<SavedSearchEntry>()
+    var start = 0
+    for (group in groups) {
+        if (start >= items.size) break
+        val id = group.getString("id")
+        val end = start + group.getInt("count")
+        entries += SavedSearchEntry("section:$id", group, null)
+        items.subList(start, minOf(end, items.size)).mapTo(entries) { SavedSearchEntry("$id:${it.key}", null, it) }
+        start = end
+    }
+    return entries
+}
+
+
 @Composable
 fun SavedSearchList(model: InboxViewModel) = with(model.menu) {
     val shown = page ?: return
     val view = shown.view
     val c = LocalTheme.current.colors
+    val entries = remember(shown) { savedSearchEntries(view.menuObjects("groups"), shown.items) }
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().background(c.bg).rnBorderBottom(c.border).padding(16.dp), verticalAlignment = Alignment.Top) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -51,7 +71,7 @@ fun SavedSearchList(model: InboxViewModel) = with(model.menu) {
             }
 
             view.optJSONObject("sort")?.let { sort ->
-                DirectControl(Lucide.ArrowUpDown, sort.getString("accessibilityLabel"), null, null, idle) { openDialog("savedSearchSort") }
+                DirectControl(Lucide.ArrowUpDown, "${sort.getString("accessibilityLabel")}, ${view.getJSONObject("group").getString("title")}", null, null, idle) { openDialog("savedSearchSort") }
             }
             view.optJSONObject("delete")?.let { delete ->
                 val label = delete.getString("label")
@@ -69,7 +89,10 @@ fun SavedSearchList(model: InboxViewModel) = with(model.menu) {
                 view.optJSONObject("empty")?.takeIf { shown.items.isEmpty() }?.let { empty ->
                     item(key = "empty") { EmptyLine(model, empty) }
                 }
-                items(shown.items, key = { it.key }) { item -> item.row?.let { TaskRowItem(model, it, status = RowStatus.Icon, details = true) } }
+                items(entries, key = { it.key }) { entry ->
+                    entry.heading?.let { GroupHeading(model, it) }
+                    entry.item?.row?.let { TaskRowItem(model, it, status = RowStatus.Icon, details = true) }
+                }
                 if (shown.items.size < shown.total) item(key = "more") { MoreRow(model) }
             }
         }

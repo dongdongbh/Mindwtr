@@ -11,7 +11,7 @@ class RememberedGroupByTest {
     @Test fun inboxUsesTheSharedNativeKey() = assertEquals("mindwtr:view:inbox:groupBy:v1", INBOX_GROUP_BY_KEY)
 
     @Test fun everySavedChoiceComesBack() {
-        for (saved in listOf("none", "context", "area", "project", "tag")) assertEquals(saved, rememberedGroupBy(null, saved))
+        for (saved in listOf("none", "dueDate", "context", "area", "project", "tag")) assertEquals(saved, rememberedGroupBy(null, saved))
     }
 
     @Test fun thisVisitsChoiceWins() = assertEquals("project", rememberedGroupBy("project", "tag"))

@@ -45,6 +45,7 @@ Every alert (questions, notices and errors) uses `ThemedAlert`, the native copy 
 
 - Reach: Inbox, Someday/Maybe, Reference, Done, Archived or Focus › Group › Project, Area, Context or Tags.
 - Code: `packages/core/src/task-row-meta.ts`, `packages/core/src/task-group-sections.ts`, `packages/core/src/native-host-contract.ts`, `packages/core/src/native-host-contract-menu-views.ts`, `packages/core/src/native-host-contract-inbox-view.ts`, `apps/android-native/android/app/src/main/java/tech/dongdongbh/mindwtr/pilot/TaskRowView.kt`
+- Due date (#1621): Inbox and Reference also have Group › Due date, with the same day headings as saved searches. Core gives a dated row a `validUntil` at midnight, so the headings change with the day while the list is open.
 - Checks: `packages/core/src/native-host-contract-grouped-row-chips.test.ts`, `packages/core/src/native-host-contract-focus-controls.test.ts`
 - Notes: Core leaves out the row part that repeats the group heading: the project under its project (a task in a section keeps a section-only part in the same style), the area under its area, and only that group's context or tag, so the next context or tag moves up and its +N count drops by one (#1703). Rows in "No …" groups and ungrouped lists keep every part. `TaskRowItem` draws whatever parts core sends, so the Kotlin code did not change.
 
@@ -256,7 +257,8 @@ Every alert (questions, notices and errors) uses `ThemedAlert`, the native copy 
 - Reach: Search › Save Search. Open one from Menu (the saved searches list). Delete is the red trash in its header.
 - Selectors: `saved-search-delete`
 - Code: `apps/android-native/android/app/src/main/java/tech/dongdongbh/mindwtr/pilot/SavedSearchScreen.kt`
-- Checks: `apps/android-native/scripts/check-sweep-saved-device.mjs`, `apps/android-native/scripts/check-search-device.mjs`
+- Checks: `apps/android-native/scripts/check-sweep-saved-device.mjs`, `apps/android-native/scripts/check-search-device.mjs`, `apps/android-native/android/app/src/test/java/tech/dongdongbh/mindwtr/pilot/SavedSearchGroupsTest.kt`, `packages/core/src/native-host-contract-saved-search.test.ts`
+- Grouping (#1621): the sort button opens one dialog with Sort and, below it, Group: No grouping, Due date, Context, Area, Project, Tags. The `savedSearchGroup` menu command stores the choice in the saved search. Due date shows Overdue, Today, Tomorrow, one heading for each later day, and No due date last. A task with two contexts or tags stands in both groups. The headings do not fold.
 - Notes: A deleted saved search shows core's empty line, with Inbox and Back.
 
 ## Area switcher

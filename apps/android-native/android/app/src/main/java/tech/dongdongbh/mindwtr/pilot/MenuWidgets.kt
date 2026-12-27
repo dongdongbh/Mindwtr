@@ -269,20 +269,23 @@ class Choice(val label: String, val selected: Boolean, val onClick: () -> Unit)
 
 
 @Composable
-fun ChoiceModal(model: InboxViewModel, title: String, choices: List<Choice>, dismiss: () -> Unit = { model.menu.keepDialog(null) }) = with(model.menu) {
+fun ChoiceModal(model: InboxViewModel, title: String, choices: List<Choice>, second: Pair<String, List<Choice>>? = null,
+                dismiss: () -> Unit = { model.menu.keepDialog(null) }) = with(model.menu) {
     val theme = LocalTheme.current
     val c = theme.colors
     Box(Modifier.fillMaxSize().windowScrim(theme.pickerScrim).clickable(role = Role.Button, onClick = dismiss).dialogFrame().padding(20.dp),
         contentAlignment = Alignment.Center) {
         Column(Modifier.widthIn(max = 360.dp).fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(c.cardBg)
-            .pointerInput(Unit) { detectTapGestures { } }.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(title, style = rnText(16, 700), color = c.text, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().semantics { heading() })
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                for (choice in choices) {
-                    Text(choice.label, style = rnText(14, 400), color = c.text, modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp))
-                        .then(if (choice.selected) Modifier.background(c.filterBg) else Modifier)
-                        .selectable(selected = choice.selected, enabled = idle, role = Role.Button) { dismiss(); choice.onClick() }
-                        .padding(horizontal = 10.dp, vertical = 8.dp))
+            .pointerInput(Unit) { detectTapGestures { } }.verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            for ((label, options) in listOfNotNull(title to choices, second)) {
+                Text(label, style = rnText(16, 700), color = c.text, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().semantics { heading() })
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    for (choice in options) {
+                        Text(choice.label, style = rnText(14, 400), color = c.text, modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp))
+                            .then(if (choice.selected) Modifier.background(c.filterBg) else Modifier)
+                            .selectable(selected = choice.selected, enabled = idle, role = Role.Button) { dismiss(); choice.onClick() }
+                            .padding(horizontal = 10.dp, vertical = 8.dp))
+                    }
                 }
             }
         }
@@ -486,8 +489,11 @@ fun MenuDialogs(model: InboxViewModel) = with(model.menu) {
         }
 
         "savedSearchSort" -> view?.optJSONObject("sort")?.let { modal ->
+            val group = view.getJSONObject("group")
             ChoiceModal(model, modal.getString("title"), modal.menuObjects("options").map { option ->
                 Choice(option.getString("label"), option.getBoolean("selected")) { savedSearchSort(option.getJSONObject("edit")) }
+            }, second = group.getString("title") to group.menuObjects("options").map { option ->
+                Choice(option.getString("label"), option.getBoolean("selected")) { savedSearchGroup(option.getJSONObject("edit")) }
             })
         }
         "completedAt" -> CompletedAtPicker(model, open)

@@ -25,7 +25,7 @@ private const val WINDOW = 100
 
 val MENU_KINDS = setOf("activateProject", "somedayMove", "somedayProjectMove", "taskDestinationMove", "taskDatesSave", "taskSwipeFocus", "taskRowChecklistEdit", "taskChecklistMove", "taskChecklistMoveUndo", "somedayUndo", "somedayTask", "somedaySection", "taskListSort", "archiveAction",
     "contextsAction", "trashAction", "reviewAction", "reviewTask", "calendarAction", "calendarCreate", "boardAction", "boardCreate",
-    "bulkAction", "focusGroup", "focusSort", "focusSave", "focusCriterion", "focusDelete", "focusMove", "focusReorder", "bulkCreate", "mindSweepAdd", "taskCompletedAt", "areaOrder", "areaColor", "areaRename", "projectNextAction", "savedSearchDelete", "savedSearchSort") + SETTINGS_KINDS
+    "bulkAction", "focusGroup", "focusSort", "focusSave", "focusCriterion", "focusDelete", "focusMove", "focusReorder", "bulkCreate", "mindSweepAdd", "taskCompletedAt", "areaOrder", "areaColor", "areaRename", "projectNextAction", "savedSearchDelete", "savedSearchSort", "savedSearchGroup") + SETTINGS_KINDS
 
 
 internal fun staleMoveLine(kind: String, message: String?): String? =
@@ -899,6 +899,9 @@ class MenuModel(internal val shell: InboxViewModel, private val saved: SavedStat
     fun savedSearchSort(edit: JSONObject) =
         act("savedSearchSort", JSONObject().put("id", own("savedSearch").optString("id")).put("sortBy", edit.opt("sortBy") ?: JSONObject.NULL))
 
+    fun savedSearchGroup(edit: JSONObject) =
+        act("savedSearchGroup", JSONObject().put("id", own("savedSearch").optString("id")).put("groupBy", edit.getString("groupBy")))
+
 
     fun details(on: Boolean) { editOwn("someday") { put("showDetails", on) }; reload() }
 
@@ -1514,7 +1517,7 @@ class MenuModel(internal val shell: InboxViewModel, private val saved: SavedStat
 
         "bulkAction", "focusGroup", "focusSort", "focusSave", "focusCriterion", "focusDelete", "focusMove", "focusReorder" -> JSONObject(action.title).put("requestId", action.id)
 
-        "bulkCreate", "mindSweepAdd", "savedSearchDelete", "savedSearchSort" -> JSONObject(action.title).put("requestId", action.id)
+        "bulkCreate", "mindSweepAdd", "savedSearchDelete", "savedSearchSort", "savedSearchGroup" -> JSONObject(action.title).put("requestId", action.id)
 
         "projectNextAction" -> JSONObject(action.title).put("requestId", action.id)
 
