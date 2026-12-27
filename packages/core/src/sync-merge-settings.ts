@@ -1,4 +1,5 @@
 import type { AiSettings, AppData, GtdSettings, SavedFilter, SortField, SettingsSyncGroup, SettingsSyncPreferences, SupportPromptSettings, TaskEditorFieldId } from './types';
+import { mergeTaxonomyNotes } from './taxonomy-notes';
 import { mergeTaxonomyCatalog } from './taxonomy-catalog';
 import {
     AI_PROVIDER_VALUE_SET,
@@ -1121,6 +1122,9 @@ export const mergeSettingsForSync = (
     incomingSettings: AppData['settings']
 ): AppData['settings'] => {
     const merged: AppData['settings'] = { ...localSettings };
+    if (localSettings.taxonomyNotes || incomingSettings.taxonomyNotes) {
+        merged.taxonomyNotes = mergeTaxonomyNotes(localSettings.taxonomyNotes, incomingSettings.taxonomyNotes);
+    }
     const taxonomy = mergeTaxonomyCatalog(localSettings.taxonomy, incomingSettings.taxonomy);
     if (taxonomy !== undefined) merged.taxonomy = taxonomy;
     const nextSyncUpdatedAt: NonNullable<AppData['settings']['syncPreferencesUpdatedAt']> = {};

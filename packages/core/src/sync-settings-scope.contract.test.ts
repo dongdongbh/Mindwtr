@@ -9,6 +9,7 @@ type Settings = AppData['settings'];
 
 const SYNCED_TOP_LEVEL_KEYS = [
     'taxonomy',
+    'taxonomyNotes',
     'syncPreferences',
     'syncPreferencesUpdatedAt',
     'analyticsProfileId',
@@ -95,6 +96,7 @@ const stampAll = (settings: Settings, at: string): Settings => ({
 
 
 const fullSettings = (): Settings => ({
+    taxonomyNotes: { '@shared': { text: 'Shared', rev: 1 } },
     taxonomy: { contexts: [{ token: '@Shared', rev: 1, revBy: 'scope-device', updatedAt: OLDER }] },
 
     syncPreferences: {

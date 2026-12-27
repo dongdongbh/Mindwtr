@@ -469,6 +469,7 @@ export type { NativeInboxOrganizeDestinationCreateRequest, NativeInboxOrganizeDe
     NativeInboxOrganizeDestinationCreateEnvelope, NativeInboxOrganizeDestinationCreateResult,
     NativeInboxOrganizeDestinationCreatePreparation } from './native-host-contract-inbox-organize-create';
 
+export { setTaxonomyNote } from './taxonomy-notes';
 export { getSavedTaxonomyTokens, normalizeTaxonomyToken, isTaxonomyCatalog, mergeTaxonomyCatalog } from './taxonomy-catalog';
 export { CONTEXTS_FILTER_STATUSES, buildContextsFilterModel, getContextsSaveCriteria, selectContextsFilterTasks } from './contexts-filter';
 

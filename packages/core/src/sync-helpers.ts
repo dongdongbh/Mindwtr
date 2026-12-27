@@ -222,6 +222,7 @@ const sanitizeSettingsForRemote = (settings: AppData['settings']): AppData['sett
     };
 
 
+    if (settings.taxonomyNotes) next.taxonomyNotes = settings.taxonomyNotes;
     if (settings.taxonomy !== undefined) next.taxonomy = settings.taxonomy;
     if (isNonEmptyString(settings.analyticsProfileId)) {
         next.analyticsProfileId = settings.analyticsProfileId;

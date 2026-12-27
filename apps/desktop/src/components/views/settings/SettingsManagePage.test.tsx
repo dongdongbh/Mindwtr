@@ -243,6 +243,18 @@ describe('Manage saved contexts and tags', () => {
         expect(addContext).toHaveBeenCalledTimes(1);
     });
 
+    it('edits the description of a saved context', async () => {
+        useTaskStore.setState({ settings: { taxonomy: {
+            contexts: [{ token: '@garden', rev: 1, revBy: 'test', updatedAt: '2026-10-20T00:00:00.000Z' }],
+        } } });
+        const view = render(<SettingsManagePage t={{ manage: 'Manage' }} translate={translate} requestConfirmation={vi.fn()} />);
+        fireEvent.click(view.getByRole('button', { name: /Contexts\s*1/ }));
+        fireEvent.click(view.getByRole('button', { name: /descriptionLabel @garden/ }));
+        fireEvent.change(view.getByRole('textbox', { name: /descriptionLabel @garden/ }), { target: { value: 'Outside' } });
+        fireEvent.click(view.getByRole('button', { name: 'Save' }));
+        await waitFor(() => expect(useTaskStore.getState().settings.taxonomyNotes?.['@garden'].text).toBe('Outside'));
+    });
+
     it('retains a failed rename draft and shows delete failures for unused catalogue rows', async () => {
         const stamp = '2026-10-20T00:00:00.000Z';
         const renameContext = vi.fn().mockRejectedValue(new Error('Disk full'));

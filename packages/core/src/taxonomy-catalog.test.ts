@@ -237,7 +237,9 @@ describe('saved contexts and tags', () => {
     it('renames and deletes unused and assigned values without changing unrelated assignments', async () => {
         const env = await open();
         await useTaskStore.getState().addContext('@Unused');
+        await useTaskStore.getState().updateSettings({ taxonomyNotes: { '@unused': { text: 'Outside', rev: 1 } } });
         await useTaskStore.getState().renameContext('@unused', '@Renamed');
+        expect(env.saved().settings.taxonomyNotes?.['@renamed'].text).toBe('Outside');
         expect(getSavedTaxonomyTokens(env.saved().settings, 'context')).toEqual(['@Renamed']);
         await useTaskStore.getState().deleteContext('@Renamed');
         expect(useTaskStore.getState().getDerivedState().allContexts).toEqual([]);

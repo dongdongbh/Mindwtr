@@ -4,7 +4,7 @@ import { DndContext, type DragEndEvent, closestCenter, useSensor, useSensors, Po
 import { SortableContext, sortableKeyboardCoordinates, verticalListSortingStrategy, useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { GripVertical, Trash2, ChevronDown, ChevronRight, Pencil, Check, X, ExternalLink } from 'lucide-react';
-import { DEFAULT_AREA_COLOR, formatI18nTemplate, getPersonNameKey, getPersonTaskCounts, sortViewSectionDefinitions, translateWithFallback, useTaskStore, type Area, type Person, type ViewSectionDefinition,
+import { setTaxonomyNote, DEFAULT_AREA_COLOR, formatI18nTemplate, getPersonNameKey, getPersonTaskCounts, sortViewSectionDefinitions, translateWithFallback, useTaskStore, type Area, type Person, type ViewSectionDefinition,
     baseTextCollator, buildSomedaySectionsSettingsUpdate, isManageAreaNameTaken, isSafePersonReferenceLink, orderSomedaySections, removeSomedaySection, renameSomedaySection, updateSettingsFromLatest,
 } from '@mindwtr/core';
 import { AreaColorPicker } from '../projects/AreaColorPicker';
@@ -262,6 +262,51 @@ type TokenEditorState = {
     failed: boolean;
 };
 
+function TokenDescription({ value, disabled, translate }: {
+    value: string;
+    disabled: boolean;
+    translate: (key: string) => string;
+}) {
+    const note = useTaskStore(s => s.settings.taxonomyNotes?.[value.toLowerCase()]?.text ?? '');
+    const [draft, setDraft] = useState<string | null>(null);
+    const [saving, setSaving] = useState(false);
+    const [failed, setFailed] = useState(false);
+    const label = translate('taskEdit.descriptionLabel');
+    const save = async () => {
+        if (draft === null) return;
+        setSaving(true);
+        setFailed(false);
+        try {
+            await updateSettingsFromLatest(current => ({
+                taxonomyNotes: setTaxonomyNote(current.taxonomyNotes, value, draft),
+            }));
+            setDraft(null);
+        } catch {
+            setFailed(true);
+        } finally {
+            setSaving(false);
+        }
+    };
+    return draft === null ? (
+        <button type="button" className="mx-2 mb-2 block text-left text-xs text-muted-foreground whitespace-pre-wrap break-words hover:underline"
+            disabled={disabled} aria-label={label + ' ' + value} onClick={() => setDraft(note)}>
+            {note || '+ ' + label}
+        </button>
+    ) : (
+        <div className="mx-2 mb-2 space-y-1 text-sm">
+            <textarea aria-label={label + ' ' + value} value={draft} disabled={saving || disabled}
+                className="block w-full rounded border bg-background p-2"
+                onChange={event => setDraft(event.target.value)} />
+            {failed && <p role="alert">{translate('settings.feedback.saveFailed')}</p>}
+            <button type="button" className="mr-3 font-medium" disabled={saving || disabled}
+                onClick={() => void save()}>{translate('common.save')}</button>
+            <button type="button" disabled={saving} onClick={() => { setDraft(null); setFailed(false); }}>
+                {translate('common.cancel')}
+            </button>
+        </div>
+    );
+}
+
 function TokenRow({ value, state, disabled, onEdit, onDraft, onSave, onDelete, onCancel, translate }: {
     value: string;
     state?: TokenEditorState;
@@ -310,6 +355,7 @@ function TokenRow({ value, state, disabled, onEdit, onDraft, onSave, onDelete, o
                         title={translate('common.delete')}><Trash2 className="w-4 h-4" /></button>
                 </div>
             )}
+            {!state?.editing && <TokenDescription value={value} disabled={!!busy} translate={translate} />}
             {state?.failed && <p role="alert" className="text-sm text-destructive">{translate('settings.feedback.saveFailed')}</p>}
             {state?.failed && !state.editing && <button type="button" onClick={onCancel} className="text-sm text-muted-foreground hover:text-foreground">{translate('common.close')}</button>}
         </>

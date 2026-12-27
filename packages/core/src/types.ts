@@ -599,6 +599,7 @@ export interface TaxonomyCatalog {
 
 export interface AppSettings extends NotificationSettings {
     taxonomy?: TaxonomyCatalog;
+    taxonomyNotes?: Record<string, { text: string; rev: number }>;
     gtd?: GtdSettings;
     attachments?: AttachmentSettings;
     features?: FeatureSettings;

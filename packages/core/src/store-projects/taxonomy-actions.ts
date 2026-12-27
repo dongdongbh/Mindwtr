@@ -8,6 +8,7 @@ import { normalizeProjectLifecycleFields } from '../project-status';
 import { clearDerivedCache } from '../store-settings';
 import type { PreparedTaxonomy, PreparedAreaAuthority, PreparedTaskEditResult } from '../store-types';
 import type { ProjectActionContext, TaxonomyActions } from './shared';
+import { moveTaxonomyNote } from '../taxonomy-notes';
 import { addSavedTaxonomyToken } from '../taxonomy-catalog';
 import { logInfo } from '../logger';
 
@@ -32,7 +33,8 @@ export const createTaxonomyActions = ({ set, get, debouncedSave, flushPendingSav
             const tasks = state._allTasks.map((row) => taskChanges.get(row) ?? row);
             const projects = kind === 'tag'
                 ? state._allProjects.map((row) => projectChanges.get(row) ?? row) : state._allProjects;
-            const settings = { ...device.settings, taxonomy: effect.catalogue!.after };
+            const updated = { ...device.settings, taxonomy: effect.catalogue!.after };
+            const settings = action === 'create' ? updated : moveTaxonomyNote(updated, kind, name, to);
             persist(set, debouncedSave, state, { tasks,
                 ...(kind === 'tag' ? { projects } : {}),
                 settings });
@@ -102,6 +104,7 @@ export const createTaxonomyActions = ({ set, get, debouncedSave, flushPendingSav
                 let settings = input.deviceIdToInitialize
                     ? { ...durable.settings, deviceId: input.deviceIdToInitialize } : durable.settings;
                 if (effect.catalogue) settings = { ...settings, taxonomy: effect.catalogue.after };
+                if (request.action !== 'create') settings = moveTaxonomyNote(settings, request.kind, request.name, request.to);
                 const freshTasks = tasks.map((row) => normalizeTaskForLoad(row));
                 const freshProjects = projects.map(normalizeProjectLifecycleFields);
                 clearDerivedCache();
