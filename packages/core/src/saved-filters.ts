@@ -19,6 +19,7 @@ import { normalizeBulkTaskTokenInput } from './bulk-task-tokens';
 import { safeParseDate, safeParseDueDate } from './date';
 import { matchesHierarchicalToken, normalizePrefixedToken } from './hierarchy-utils';
 import { logInfo } from './logger';
+import { deleteTaskOrdersOfDeletedFilters, isSavedFilterTaskOrderId } from './saved-filter-task-order';
 import type {
     CompletedDatePreset,
     CompletedDateRange,
@@ -621,6 +622,7 @@ export function normalizeSavedFilter(value: unknown): SavedFilter | null {
 
 export function normalizeSavedFilters(value: unknown): SavedFilter[] {
     return keepSavedFilters(value).flatMap((filter) => {
+        if (isSavedFilterTaskOrderId(filter.id)) return [];
         const normalized = normalizeSavedFilter(filter);
         return normalized ? [normalized] : [];
     });
@@ -632,11 +634,11 @@ export function markSavedFilterDeleted(
     filterId: string,
     deletedAt: string = new Date().toISOString(),
 ): SavedFilter[] {
-    const next = (filters ?? []).map((filter) => (
+    const next = deleteTaskOrdersOfDeletedFilters((filters ?? []).map((filter) => (
         filter.id === filterId
             ? { ...filter, updatedAt: deletedAt, deletedAt }
             : filter
-    ));
+    )));
     logInfo('Saved filter deleted; other saved filters kept as stored', {
         scope: 'saved-filters',
         category: 'storage',

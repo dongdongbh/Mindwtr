@@ -164,6 +164,7 @@ export interface FocusListContext {
     focusIncludeStartDates?: boolean;
 
     sortOrder?: 'asc' | 'desc';
+    taskOrder?: readonly string[] | null;
 }
 
 type StepContext = Pick<FocusListContext, 'now' | 'projects' | 'sections'>;
@@ -203,6 +204,7 @@ export function deriveFocusTaskLists(pools: FocusPools, ctx: FocusListContext): 
         projects,
         prioritizeByPriority: prioritiesEnabled,
         sortOrder: ctx.sortOrder,
+        taskOrder: ctx.taskOrder,
     }));
 
 
@@ -295,7 +297,7 @@ export function deriveFocusTaskLists(pools: FocusPools, ctx: FocusListContext): 
 
 export function mergeFocusMatrixLists<T extends Pick<FocusTaskLists, 'schedule' | 'nextActions'>>(
     lists: T,
-    ctx: Pick<FocusListContext, 'projects' | 'sortBy' | 'prioritiesEnabled' | 'sortOrder'>,
+    ctx: Pick<FocusListContext, 'projects' | 'sortBy' | 'prioritiesEnabled' | 'sortOrder' | 'taskOrder'>,
 ): T {
     const merged = [...lists.schedule, ...lists.nextActions];
     return {
@@ -305,6 +307,7 @@ export function mergeFocusMatrixLists<T extends Pick<FocusTaskLists, 'schedule' 
             projects: ctx.projects,
             prioritizeByPriority: ctx.prioritiesEnabled,
             sortOrder: ctx.sortOrder,
+            taskOrder: ctx.taskOrder,
         }),
     };
 }

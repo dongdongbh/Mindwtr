@@ -1462,6 +1462,7 @@ export const arOverrides: Record<string, string> = {
         'sort.created': 'الأقدم',
         'sort.created-desc': 'الأحدث',
         'sort.completed': 'تاريخ الإكمال',
+        'sort.manual': 'ترتيبي',
         'list.groupByCompletedDate': 'تاريخ الإكمال',
         'list.completedGroup.today': 'اليوم',
         'list.completedGroup.yesterday': 'أمس',

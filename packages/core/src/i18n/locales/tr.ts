@@ -1425,6 +1425,7 @@ export const trOverrides: Record<string, string> = {
         'sort.created': 'En eski',
         'sort.created-desc': 'En yeni',
         'sort.completed': 'Tamamlanma tarihi',
+        'sort.manual': 'Kendi sıralamam',
         'list.groupByCompletedDate': 'Tamamlanma tarihi',
         'list.completedGroup.today': 'Bugün',
         'list.completedGroup.yesterday': 'Dün',

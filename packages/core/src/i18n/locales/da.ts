@@ -2254,6 +2254,7 @@ export const daOverrides: Record<string, string> = {
     'sort.created': 'Ældste',
     'sort.created-desc': 'Nyeste',
     'sort.completed': 'Afslutningsdato',
+    'sort.manual': 'Min rækkefølge',
     'agenda.title': 'Fokus',
     'agenda.active': 'aktive genstande',
     'agenda.collapseOtherSections': 'Kun fokus',

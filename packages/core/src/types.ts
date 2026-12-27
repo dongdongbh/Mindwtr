@@ -308,7 +308,8 @@ export type SortField =
     | 'energy'
     | 'timeEstimate'
     | 'project'
-    | 'updated';
+    | 'updated'
+    | 'manual';
 
 export type FilterPriority = 'none' | TaskPriority;
 

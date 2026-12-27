@@ -2141,6 +2141,7 @@ export const esOverrides: Record<string, string> = {
 'sort.created': "Más antigua",
 'sort.created-desc': "Más nueva",
 'sort.completed': "Fecha de finalización",
+'sort.manual': "Mi orden",
 'agenda.title': "Enfoque",
 'agenda.active': "elementos activos",
         'agenda.collapseOtherSections': 'Solo enfoque',

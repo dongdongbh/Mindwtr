@@ -1772,6 +1772,7 @@ export const frOverrides: Record<string, string> = {
         'sort.created': 'Plus ancien',
         'sort.created-desc': 'Plus récent',
         'sort.completed': 'Date d’achèvement',
+        'sort.manual': 'Mon ordre',
         'list.groupByCompletedDate': 'Date d’achèvement',
         'list.completedGroup.today': 'Aujourd’hui',
         'list.completedGroup.yesterday': 'Hier',

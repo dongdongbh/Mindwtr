@@ -2715,6 +2715,7 @@ export const nlOverrides: Record<string, string> = {
     "sort.created": "Oudste",
     "sort.created-desc": "Nieuwste",
     "sort.completed": "Voltooiingsdatum",
+    "sort.manual": "Mijn volgorde",
     "agenda.title": "Focus",
     "agenda.active": "actieve items",
     "agenda.expandOtherSections": "Secties uitklappen",

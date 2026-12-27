@@ -1909,6 +1909,7 @@ export const koOverrides: Record<string, string> = {
         'sort.created': '오래된순',
         'sort.created-desc': '최신순',
         'sort.completed': '완료 날짜',
+        'sort.manual': '내 순서',
         'list.groupByCompletedDate': '완료 날짜',
         'list.completedGroup.today': '오늘',
         'list.completedGroup.yesterday': '어제',

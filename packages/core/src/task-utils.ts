@@ -6,6 +6,7 @@ import { resolveFeatureFlags } from './resolve-feature-flags';
 import { differenceInCalendarDays, startOfDay } from 'date-fns';
 import { hasTimeComponent, isDueForReview, safeParseDate, safeParseDueDate } from './date';
 import { hasRecurrenceRule } from './recurrence';
+import { sortTasksBySavedFilterOrder } from './saved-filter-task-order';
 import { timeEstimateToMinutes } from './calendar-scheduling';
 import { isTaskActionable, isTaskFinished, TASK_STATUS_ORDER } from './task-status';
 import { isTaskInActiveProject } from './project-utils';
@@ -262,6 +263,7 @@ type SortTasksBySavedPreferenceOptions = {
     projects?: readonly Project[];
     prioritizeByPriority?: boolean;
     sortOrder?: 'asc' | 'desc';
+    taskOrder?: readonly string[] | null;
 };
 
 function getFocusNextActionBucket(
@@ -1352,6 +1354,9 @@ export function sortTasksBySavedPreference<T extends Task>(
 ): T[] {
     if (!sortBy || sortBy === 'default') {
         return [...tasks];
+    }
+    if (sortBy === 'manual') {
+        return sortTasksBySavedFilterOrder(tasks, options.taskOrder ?? []);
     }
     if (sortBy === 'energy') {
         return sortTasksByEnergy(tasks, options.sortOrder === 'desc' ? -1 : 1);

@@ -1952,6 +1952,7 @@ export const viOverrides: Record<string, string> = {
         'sort.created': 'Đã tạo (cũ nhất)',
         'sort.created-desc': 'Đã tạo (mới nhất)',
         'sort.completed': 'Ngày hoàn thành',
+        'sort.manual': 'Thứ tự của tôi',
         'list.groupByCompletedDate': 'Ngày hoàn thành',
         'list.completedGroup.today': 'Hôm nay',
         'list.completedGroup.yesterday': 'Hôm qua',

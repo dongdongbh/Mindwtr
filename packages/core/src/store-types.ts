@@ -3,6 +3,7 @@ import type { NativePreparedTrashItemsRestore } from './native-host-contract-tra
 import type { ChecklistProjectConversion } from './checklist-project-conversion';
 import type { ProjectTaskSummary } from './project-row-meta';
 import type { FocusStarAction } from './focus-star';
+import type { SavedFilterTaskOrderChange } from './saved-filter-task-order-plan';
 import type { AppData, Area, Attachment, FilterCriteria, FocusGroupBy, Person, Project, ProjectFlowMode, SavedFilter, SavedSearch, Section, SortField, Task, TaskStatus } from './types';
 import type { TaskQueryOptions } from './storage';
 import type { TaskDateCoherenceIssue } from './task-date-coherence';
@@ -1045,6 +1046,7 @@ export interface TaskStore {
 
 
     updateSettings: (updates: Partial<AppData['settings']>) => Promise<void>;
+    changeSavedFilterTaskOrder: (input: { filterId: string; change: SavedFilterTaskOrderChange; shownIds: readonly string[] }) => Promise<{ changed: boolean }>;
 
     persistSnapshot: () => Promise<void>;
 

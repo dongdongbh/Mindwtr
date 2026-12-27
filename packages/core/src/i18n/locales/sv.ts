@@ -2178,6 +2178,7 @@ export const svOverrides: Record<string, string> = {
         'sort.created': 'Äldst',
         'sort.created-desc': 'Nyast',
         'sort.completed': 'Slutfört datum',
+        'sort.manual': 'Min ordning',
 
         'agenda.title': 'Fokus',
         'agenda.active': 'aktiva poster',

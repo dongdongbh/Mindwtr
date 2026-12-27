@@ -2275,6 +2275,18 @@ describe('canonical local reads contract', () => {
                 expect(nativeValue(await host.commitPreparedFocusSavedFilter({ request, prepared: planned.prepared })))
                     .toEqual(planned.prepared.result);
             },
+            changeSavedFilterTaskOrder: async (control) => {
+                await useTaskStore.getState().updateSettings({ savedFilters: [{
+                    id: 'ordered-filter', name: 'Contract order', view: 'focus', criteria: {}, createdAt: BASE_ISO, updatedAt: BASE_ISO,
+                }] });
+                control.expectPersisted((written) => {
+                    expect(written.settings.savedFilters?.find((filter) => filter.id === 'task-order:ordered-filter'))
+                        .toMatchObject({ name: 'Contract order (order)', active: true, taskKeys: [taskId] });
+                });
+                expect(await useTaskStore.getState().changeSavedFilterTaskOrder({
+                    filterId: 'ordered-filter', change: { type: 'activate' }, shownIds: [taskId],
+                })).toEqual({ changed: true });
+            },
             commitPreparedSavedSearchWrite: async (control) => {
                 const host = await nativeHost(control);
                 const operation = { type: 'save' as const, query: '#contract' };

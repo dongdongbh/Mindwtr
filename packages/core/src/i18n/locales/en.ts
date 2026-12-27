@@ -2207,6 +2207,7 @@ const labels = {
         'sort.created': 'Oldest',
         'sort.created-desc': 'Newest',
         'sort.completed': 'Completion date',
+        'sort.manual': 'My order',
 
 
         'agenda.title': 'Focus',

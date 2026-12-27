@@ -7,6 +7,7 @@ export interface FocusWidgetFilter {
     sortBy: SortField;
 
     sortOrder?: 'asc' | 'desc';
+    savedFilterId?: string;
 }
 
 export const NO_FOCUS_WIDGET_FILTER: FocusWidgetFilter = { criteria: {}, sortBy: DEFAULT_FOCUS_SORT_BY };
@@ -15,7 +16,7 @@ let current: FocusWidgetFilter = NO_FOCUS_WIDGET_FILTER;
 
 
 export function focusWidgetFilterKey(filter: FocusWidgetFilter): string {
-    return JSON.stringify([filter.criteria, filter.sortBy, filter.sortOrder ?? null]);
+    return JSON.stringify([filter.criteria, filter.sortBy, filter.sortOrder ?? null, filter.savedFilterId ?? null]);
 }
 
 export function getFocusWidgetFilter(): FocusWidgetFilter {

@@ -1413,6 +1413,7 @@ export function createNativeHostContract(options: {
                 sortBy: model.perspective.effectiveSortBy,
                 prioritiesEnabled: model.prioritiesEnabled,
                 sortOrder: model.filter.activeSavedFilter?.sortOrder,
+                taskOrder: model.taskOrder,
             }) : model.lists;
             const schedule = splitTodayTasksByStartTime(lists.schedule, now);
             cachedDeadlineBoosts = lists.projectDeadlineBoosts;

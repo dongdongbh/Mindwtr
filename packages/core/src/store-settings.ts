@@ -15,6 +15,8 @@ import type { AppData, AppSettings, Area, SavedFilter, Task, TaskEditorFieldId, 
 import type { DerivedCache, DerivedState, SavedSearchWriteScope, TaskStore } from './store-types';
 import type { FocusControlState } from './focus-controls';
 import { buildFocusControlsModel, planFocusFilterMove, selectFocusSavedFilters } from './focus-controls';
+import { deleteTaskOrdersOfDeletedFilters } from './saved-filter-task-order';
+import { planSavedFilterTaskOrder } from './saved-filter-task-order-plan';
 import {
     computeProjectDerivedState,
     computeTaskDerivedState,
@@ -472,7 +474,7 @@ type SettingsActionContext = {
     getStorage: () => StorageAdapter;
 };
 
-type SettingsActions = Pick<TaskStore, 'fetchData' | 'seedGettingStarted' | 'updateSettings' | 'commitPreparedGeneralPreference' | 'commitPreparedGtdWorkflow' | 'commitPreparedAppLock' | 'retryPreparedAppLockSnapshot' | 'commitPreparedNotificationSetting' | 'retryPreparedNotificationSettingSnapshot' | 'commitPreparedAIRequestTimeout' | 'retryPreparedAIRequestTimeoutSnapshot' | 'commitPreparedVoiceSettings' | 'retryPreparedVoiceSnapshot' | 'commitPreparedAITextConfiguration' | 'retryPreparedAITextConfigurationSnapshot' | 'applyPreparedAIReasoningEffort' | 'retryPreparedAIReasoningEffortSnapshot' | 'applyPreparedAIGeminiThinkingBudget' | 'retryPreparedAIGeminiThinkingBudgetSnapshot' | 'commitPreparedCalendarSubscriptionSetting' | 'commitPreparedCalendarSubscriptionAdd' | 'retryPreparedCalendarSubscriptionSettingSnapshot' | 'commitPreparedFocusSavedFilter' | 'commitPreparedSavedSearchWrite' | 'persistSnapshot' | 'getDerivedState' | 'getFocusedCount' | 'setHighlightTask'>;
+type SettingsActions = Pick<TaskStore, 'fetchData' | 'seedGettingStarted' | 'updateSettings' | 'changeSavedFilterTaskOrder' | 'commitPreparedGeneralPreference' | 'commitPreparedGtdWorkflow' | 'commitPreparedAppLock' | 'retryPreparedAppLockSnapshot' | 'commitPreparedNotificationSetting' | 'retryPreparedNotificationSettingSnapshot' | 'commitPreparedAIRequestTimeout' | 'retryPreparedAIRequestTimeoutSnapshot' | 'commitPreparedVoiceSettings' | 'retryPreparedVoiceSnapshot' | 'commitPreparedAITextConfiguration' | 'retryPreparedAITextConfigurationSnapshot' | 'applyPreparedAIReasoningEffort' | 'retryPreparedAIReasoningEffortSnapshot' | 'applyPreparedAIGeminiThinkingBudget' | 'retryPreparedAIGeminiThinkingBudgetSnapshot' | 'commitPreparedCalendarSubscriptionSetting' | 'commitPreparedCalendarSubscriptionAdd' | 'retryPreparedCalendarSubscriptionSettingSnapshot' | 'commitPreparedFocusSavedFilter' | 'commitPreparedSavedSearchWrite' | 'persistSnapshot' | 'getDerivedState' | 'getFocusedCount' | 'setHighlightTask'>;
 
 
 let lastLoadWasRecovery = false;
@@ -1016,6 +1018,27 @@ export const createSettingsActions = ({
                 lastDataChangeAt: shouldTrackChange ? getNextDataChangeAt(state.lastDataChangeAt) : state.lastDataChangeAt,
             };
         });
+    },
+
+    changeSavedFilterTaskOrder: async ({ filterId, change, shownIds }) => {
+        const { _tasksById, _allTasks, settings, updateSettings } = get();
+        const plan = planSavedFilterTaskOrder({
+            savedFilters: settings.savedFilters,
+            filterId,
+            change,
+            shownTasks: shownIds.flatMap((id) => _tasksById.get(id) ?? []),
+            allTasks: _allTasks,
+            nowIso: new Date().toISOString(),
+        });
+        if (!plan) return { changed: false };
+        await updateSettings({ savedFilters: plan.savedFilters });
+        logInfo('Saved filter task order written', {
+            scope: 'saved-filters',
+            category: 'storage',
+            force: true,
+            context: { releaseCheck: 'v1.4.3/saved-filter-task-order', count: plan.record.taskKeys.length, outcome: change.type },
+        });
+        return { changed: true };
     },
 
     commitPreparedGeneralPreference: async (input, authority) => {
@@ -1723,7 +1746,7 @@ export const createSettingsActions = ({
                         !== focusSavedFilterToken(input.scope.creation))) return state;
             const savedFilters = input.scope.before === null
                 ? [...filters, input.after]
-                : filters.map((filter) => filter.id === input.after.id ? input.after : filter);
+                : deleteTaskOrdersOfDeletedFilters(filters.map((filter) => filter.id === input.after.id ? input.after : filter));
             const syncPreferencesUpdatedAt = { ...(state.settings.syncPreferencesUpdatedAt ?? {}),
                 savedFilters: timestampAtLeastAfter(input.preparedAt, state.settings.syncPreferencesUpdatedAt?.savedFilters) };
             const settings = { ...state.settings, savedFilters, syncPreferencesUpdatedAt };

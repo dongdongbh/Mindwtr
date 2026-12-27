@@ -6,6 +6,7 @@ import { compareSomedayTasks, compareWaitingTasks } from './menu-views-model';
 import { applyFilter, normalizeSavedFilters } from './saved-filters';
 import { resolveFeatureFlags } from './resolve-feature-flags';
 import { logInfo } from './logger';
+import { getActiveSavedFilterTaskOrder, sortTasksBySavedFilterOrder } from './saved-filter-task-order';
 import { sortTasksBy, sortTasksBySavedPreference } from './task-utils';
 import type { AppData, FocusGroupBy, SavedFilter, Task, TaskSortBy } from './types';
 
@@ -165,7 +166,7 @@ function buildSavedFilterList(filter: SavedFilter, context: WidgetListContext): 
         : { ...filter.criteria, timeEstimates: undefined, timeEstimateRange: undefined };
     if (filter.view === 'focus') {
         const lists = context.getFocusLists({ criteria,
-            sortBy: filter.sortBy ?? DEFAULT_FOCUS_SORT_BY, sortOrder: filter.sortOrder });
+            sortBy: filter.sortBy ?? DEFAULT_FOCUS_SORT_BY, sortOrder: filter.sortOrder, savedFilterId: filter.id });
         const seen = new Set<string>();
         const focusSections = buildFocusTaskSections(lists, (key) => context.tr[key]).map((section) => ({
             ...section,
@@ -200,7 +201,10 @@ function buildSavedFilterList(filter: SavedFilter, context: WidgetListContext): 
             context: { releaseCheck: 'v1.3.7/task-date-filter', count: matched.length, outcome: 'projected' },
         });
     }
-    const tasks = filter.sortBy && filter.sortBy !== 'default'
+    const taskOrder = getActiveSavedFilterTaskOrder(data.settings?.savedFilters, filter.id);
+    const tasks = taskOrder
+        ? sortTasksBySavedFilterOrder(matched, taskOrder)
+        : filter.sortBy && filter.sortBy !== 'default'
         ? sortTasksBySavedPreference(matched, filter.sortBy, {
             projects,
             prioritizeByPriority: prioritiesEnabled,

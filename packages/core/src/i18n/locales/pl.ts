@@ -1404,6 +1404,7 @@ export const plOverrides: Record<string, string> = {
         'sort.created': 'Najstarsze',
         'sort.created-desc': 'Najnowsze',
         'sort.completed': 'Data ukończenia',
+        'sort.manual': 'Moja kolejność',
         'list.groupByCompletedDate': 'Data ukończenia',
         'list.completedGroup.today': 'Dzisiaj',
         'list.completedGroup.yesterday': 'Wczoraj',

@@ -2263,6 +2263,7 @@ export const itOverrides: Record<string, string> = {
         'sort.created': 'Meno recenti',
         'sort.created-desc': 'Più recenti',
         'sort.completed': 'Data di completamento',
+        'sort.manual': 'Il mio ordine',
     "agenda.title": "Adesso",
         'list.groupByCompletedDate': 'Data di completamento',
         'list.completedGroup.today': 'Oggi',

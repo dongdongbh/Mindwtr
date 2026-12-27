@@ -1,5 +1,5 @@
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { DEFAULT_FOCUS_CONTROL_STATE, type FocusControlState } from './focus-controls';
+import { applyFocusSavedFilter, DEFAULT_FOCUS_CONTROL_STATE, type FocusControlState } from './focus-controls';
 import { focusControlsWrites, loadFocusControlsFixture, seedFocusControlsStore, syncFocusSort } from './focus-controls.replay';
 import { loadTranslations } from './i18n/i18n-loader';
 import { createNativeHostContract } from './native-host-contract';
@@ -253,5 +253,24 @@ describe('native checked Focus grouping', () => {
         expect(groups.every((group) => typeof (group as { description?: string }).description === 'string')).toBe(true);
         expect(groups.reduce((sum, group) => sum + group.count, 0)).toBe(matrix.total);
         expect(matrix.rows.some((row) => (row as { laterToday?: boolean }).laterToday)).toBe(false);
+    });
+
+    it('keeps My order of a saved filter inside every matrix quadrant', async () => {
+        const host = await open();
+        const stamp = '2026-01-01T00:00:00.000Z';
+        const filter = { id: 'ordered', name: 'Ordered', view: 'focus' as const, criteria: {}, groupBy: 'matrix' as const, createdAt: stamp, updatedAt: stamp };
+        const store = useTaskStore.getState();
+        await store.updateSettings({ savedFilters: [filter], features: { ...store.settings.features, matrix: true } });
+        const quadrants = () => {
+            const section = value(host.getFocus({ limit: 100, controls: applyFocusSavedFilter(DEFAULT_FOCUS_CONTROL_STATE, filter) }))
+                .sections.find(({ key }) => key === 'next')! as unknown as { rows: { id: string }[]; groups: { count: number }[] };
+            const rows = section.rows.map(({ id }) => id);
+            return section.groups.map(({ count }) => rows.splice(0, count));
+        };
+        const before = quadrants();
+        expect(Math.max(...before.map((ids) => ids.length))).toBeGreaterThan(1);
+        const reversed = before.flat().reverse();
+        await store.changeSavedFilterTaskOrder({ filterId: 'ordered', change: { type: 'activate' }, shownIds: reversed });
+        expect(quadrants()).toEqual(before.map((ids) => [...ids].reverse()));
     });
 });

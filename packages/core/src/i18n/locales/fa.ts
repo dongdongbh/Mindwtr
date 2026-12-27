@@ -2183,6 +2183,7 @@ export const faOverrides: Record<string, string> = {
         'sort.created': 'قدیمی‌ترین',
         'sort.created-desc': 'جدیدترین',
         'sort.completed': 'تاریخ تکمیل',
+        'sort.manual': 'ترتیب من',
 
         'agenda.title': 'تمرکز',
         'agenda.active': 'مورد فعال',

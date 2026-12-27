@@ -25,6 +25,7 @@ import type { Language } from './i18n/i18n-types';
 import { stripMarkdown } from './markdown';
 import { isSelectableProjectForTaskAssignment, isTaskInActiveProject } from './project-utils';
 import { resolveFeatureFlags } from './resolve-feature-flags';
+import { getActiveSavedFilterTaskOrder } from './saved-filter-task-order';
 import { resolvePriorityLabelKey } from './priority-labels';
 import { getAccentTint, getTaskAccentColor } from './task-accent-color';
 import { isTaskActionable } from './task-status';
@@ -667,13 +668,15 @@ export function createWidgetPayloadProjection(
             criteria: filter.criteria,
             now,
         });
+        const taskOrder = getActiveSavedFilterTaskOrder(data.settings?.savedFilters, filter.savedFilterId);
         const lists = deriveFocusTaskLists(pools, {
             now,
             projects,
             sections: data.sections || [],
-            sortBy: filter.sortBy,
+            sortBy: taskOrder ? 'manual' : filter.sortBy,
             prioritiesEnabled,
             sortOrder: filter.sortOrder,
+            taskOrder,
             focusIncludeStartDates: data.settings?.gtd?.focusIncludeStartDates,
         });
         return { pools, lists };

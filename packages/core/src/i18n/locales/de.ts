@@ -1490,6 +1490,7 @@ export const deOverrides: Record<string, string> = {
         'sort.created': 'Älteste',
         'sort.created-desc': 'Neueste',
         'sort.completed': 'Abschlussdatum',
+        'sort.manual': 'Eigene Reihenfolge',
         'list.groupByCompletedDate': 'Abschlussdatum',
         'list.completedGroup.today': 'Heute',
         'list.completedGroup.yesterday': 'Gestern',

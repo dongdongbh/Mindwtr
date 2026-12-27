@@ -1409,6 +1409,7 @@ export const ruOverrides: Record<string, string> = {
         'sort.created': 'Самые старые',
         'sort.created-desc': 'Самые новые',
         'sort.completed': 'Дата завершения',
+        'sort.manual': 'Мой порядок',
         'list.groupByCompletedDate': 'Дата завершения',
         'list.completedGroup.today': 'Сегодня',
         'list.completedGroup.yesterday': 'Вчера',

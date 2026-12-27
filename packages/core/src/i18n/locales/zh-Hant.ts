@@ -2066,6 +2066,7 @@ export const zhHant: Record<string, string> = {
         'sort.created': '最早',
         'sort.created-desc': '最新',
         'sort.completed': '完成日期',
+        'sort.manual': '我的順序',
         'list.groupByCompletedDate': '完成日期',
         'list.completedGroup.today': '今天',
         'list.completedGroup.yesterday': '昨天',

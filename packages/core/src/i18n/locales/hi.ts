@@ -1417,6 +1417,7 @@ export const hiOverrides: Record<string, string> = {
         'sort.created': 'सबसे पुराना',
         'sort.created-desc': 'नवीनतम',
         'sort.completed': 'पूर्णता तिथि',
+        'sort.manual': 'मेरा क्रम',
         'list.groupByCompletedDate': 'पूर्णता तिथि',
         'list.completedGroup.today': 'आज',
         'list.completedGroup.yesterday': 'कल',

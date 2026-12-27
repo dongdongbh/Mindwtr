@@ -2149,6 +2149,7 @@ export const huOverrides: Record<string, string> = {
     'sort.created': 'Legrégebbi',
     'sort.created-desc': 'Legújabb',
     'sort.completed': 'Befejezés dátuma',
+    'sort.manual': 'Saját sorrend',
     'agenda.title': 'Fókusz',
     'agenda.active': 'aktív elem',
     'agenda.collapseOtherSections': 'Csak fókusz',

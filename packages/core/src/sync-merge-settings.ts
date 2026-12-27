@@ -30,6 +30,7 @@ import { isNonEmptyString, isObjectRecord, isValidTimestamp } from './sync-norma
 import { isDeepJsonEqual } from './sync-helpers';
 import { MAX_FOCUS_TASK_LIMIT, MIN_FOCUS_TASK_LIMIT, normalizeFocusTaskLimit } from './focus-utils';
 import { keepSavedFilters, normalizeSavedFilter, normalizeSavedFilters } from './saved-filters';
+import { deleteTaskOrdersOfDeletedFilters } from './saved-filter-task-order';
 import { chooseDeterministicWinner } from './sync-signatures';
 import { DELETE_VS_LIVE_AMBIGUOUS_WINDOW_MS } from './sync-types';
 import { isLocalCalendarSourceUrl } from './external-calendar-address';
@@ -183,7 +184,7 @@ const mergeSavedFiltersById = (
             : (localFilter ?? incomingFilter) as SavedFilter);
     }
 
-    const merged = Array.from(mergedById.values());
+    const merged = deleteTaskOrdersOfDeletedFilters(Array.from(mergedById.values()));
     if (localFilters.length > 0 && incomingFilters.length > 0 && localValue !== incomingValue) {
         logInfo('Saved filters merged as stored', {
             scope: 'saved-filters',

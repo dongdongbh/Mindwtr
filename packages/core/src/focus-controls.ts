@@ -26,8 +26,9 @@ import {
 } from './list-filter-state';
 import { buildAdvancedFilterCriteriaChips, removeAdvancedFilterCriteriaChip } from './saved-filter-labels';
 import { hasActiveFilterCriteria, markSavedFilterDeleted, normalizeSavedFilters, SAVED_FILTER_NO_PROJECT_ID } from './saved-filters';
+import { getActiveSavedFilterTaskOrder } from './saved-filter-task-order';
 import { resolveFeatureFlags } from './resolve-feature-flags';
-import { FOCUS_SORT_OPTIONS } from './task-list-sort-options';
+import { FOCUS_SORT_OPTIONS, withManualSortOption } from './task-list-sort-options';
 import { getTaskMetadataFilterVisibility, type TaskMetadataFilterVisibility } from './task-metadata-filter-visibility';
 import { isTaskActionable } from './task-status';
 import { isTaskCountedAsFocused } from './store-helpers';
@@ -56,8 +57,9 @@ export function normalizeFocusGroupBy(value: unknown): FocusGroupBy {
 }
 
 
-export function getFocusSortOptions(prioritiesEnabled: boolean, energyInUse = true): readonly SortField[] {
-    return FOCUS_SORT_OPTIONS.filter((option) => (option !== 'priority' || prioritiesEnabled) && (option !== 'energy' || energyInUse));
+export function getFocusSortOptions(prioritiesEnabled: boolean, energyInUse = true, hasSavedFilter = false): readonly SortField[] {
+    return withManualSortOption(FOCUS_SORT_OPTIONS, hasSavedFilter)
+        .filter((option) => (option !== 'priority' || prioritiesEnabled) && (option !== 'energy' || energyInUse));
 }
 
 
@@ -148,7 +150,9 @@ export function resolveFocusPerspective(input: {
     energyInUse?: boolean;
 }): TaskPerspectiveFeatureState<SortField, FocusGroupBy> {
     return resolveTaskPerspectiveForFeatures({
-        sortBy: input.activeSavedFilter?.sortBy ?? input.sortBy ?? normalizeFocusSortBy(input.settings?.gtd?.focusSortBy),
+        sortBy: getActiveSavedFilterTaskOrder(input.settings?.savedFilters, input.activeSavedFilter?.id)
+            ? 'manual'
+            : input.activeSavedFilter?.sortBy ?? input.sortBy ?? normalizeFocusSortBy(input.settings?.gtd?.focusSortBy),
         groupBy: normalizeFocusGroupBy(input.activeSavedFilter?.groupBy ?? normalizeFocusGroupBy(input.settings?.gtd?.focusGroupBy)),
         settings: input.settings,
         hasActiveFilters: input.hasActiveFilters,
@@ -616,6 +620,7 @@ export type FocusControlsModel = {
     savedFilters: SavedFilter[];
     filter: ResolvedFocusFilter;
     perspective: TaskPerspectiveFeatureState<SortField, FocusGroupBy>;
+    taskOrder: readonly string[] | null;
     prioritiesEnabled: boolean;
     matrixEnabled: boolean;
     pools: FocusPools;
@@ -692,6 +697,7 @@ export function buildFocusControlsModel(input: {
     const pools = buildFocusPools({ tasks: actionableTasks, visibleTasks: baseActiveTasks, projects: input.projects, criteria: filter.criteria, now,
         isAreaVisible: (task) => taskMatchesAreaFilterSelection(task, resolvedAreaFilter, projectById, areaById),
     });
+    const taskOrder = getActiveSavedFilterTaskOrder(settings.savedFilters, filter.activeSavedFilter?.id);
     const lists = deriveFocusTaskLists(pools, {
         now,
         projects: input.projects,
@@ -699,6 +705,7 @@ export function buildFocusControlsModel(input: {
         sortBy: perspective.effectiveSortBy,
         prioritiesEnabled: flags.priorities,
         sortOrder: filter.activeSavedFilter?.sortOrder,
+        taskOrder,
         focusIncludeStartDates: settings.gtd?.focusIncludeStartDates,
     });
     const reviewProjects = getReviewDueProjects(visibleProjects, now);
@@ -709,6 +716,7 @@ export function buildFocusControlsModel(input: {
         savedFilters,
         filter,
         perspective,
+        taskOrder,
         prioritiesEnabled: flags.priorities,
         matrixEnabled: flags.matrix,
         pools,

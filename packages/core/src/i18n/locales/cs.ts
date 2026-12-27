@@ -1739,6 +1739,7 @@ export const csOverrides: Record<string, string> = {
         'sort.created': 'Nejstarší',
         'sort.created-desc': 'Nejnovější',
         'sort.completed': 'Datum dokončení',
+        'sort.manual': 'Moje pořadí',
         'list.groupByCompletedDate': 'Datum dokončení',
         'list.completedGroup.today': 'Dnes',
         'list.completedGroup.yesterday': 'Včera',

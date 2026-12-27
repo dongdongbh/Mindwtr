@@ -1489,6 +1489,7 @@ export const ptOverrides: Record<string, string> = {
         'sort.created': 'Mais antigo',
         'sort.created-desc': 'Mais novo',
         'sort.completed': 'Data de conclusão',
+        'sort.manual': 'Minha ordem',
         'list.groupByCompletedDate': 'Data de conclusão',
         'list.completedGroup.today': 'Hoje',
         'list.completedGroup.yesterday': 'Ontem',

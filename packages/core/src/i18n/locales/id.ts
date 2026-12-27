@@ -2175,6 +2175,7 @@ export const idOverrides: Record<string, string> = {
     'sort.created': 'Terlama',
     'sort.created-desc': 'Terbaru',
     'sort.completed': 'Tanggal penyelesaian',
+    'sort.manual': 'Urutan saya',
 
     'agenda.title': 'Fokus',
     'agenda.active': 'item aktif',

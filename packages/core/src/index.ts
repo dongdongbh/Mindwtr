@@ -238,6 +238,8 @@ export * from './digest-utils';
 export * from './search';
 export * from './search-highlight';
 export * from './saved-filters';
+export { getActiveSavedFilterTaskOrder, sortTasksBySavedFilterOrder } from './saved-filter-task-order';
+export { planSavedFilterTaskOrder, type SavedFilterTaskOrderChange } from './saved-filter-task-order-plan';
 export * from './sqlite-copy-repair';
 export * from './saved-filter-labels';
 export * from './hierarchy-utils';

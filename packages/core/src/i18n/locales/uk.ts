@@ -2165,6 +2165,7 @@ export const ukOverrides: Record<string, string> = {
     "sort.created": "Найстаріший",
     "sort.created-desc": "Найновіший",
     "sort.completed": "Дата завершення",
+    "sort.manual": "Мій порядок",
     "agenda.title": "Фокус",
     "agenda.active": "активні елементи",
     "agenda.collapseOtherSections": "Тільки фокус",

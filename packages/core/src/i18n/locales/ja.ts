@@ -2206,6 +2206,7 @@ export const jaOverrides: Record<string, string> = {
         'sort.created': '古い順',
         'sort.created-desc': '新しい順',
         'sort.completed': '完了日',
+        'sort.manual': '自分の並び順',
 
 
         'agenda.title': 'フォーカス',

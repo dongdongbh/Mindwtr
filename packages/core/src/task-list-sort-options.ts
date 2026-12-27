@@ -35,6 +35,11 @@ export const FOCUS_SORT_OPTIONS: readonly SortField[] = [
 ];
 
 
+export function withManualSortOption<Sort extends SortField>(options: readonly Sort[], hasSavedFilter: boolean): readonly (Sort | 'manual')[] {
+    return hasSavedFilter ? options.flatMap((option) => option === 'default' ? [option, 'manual' as const] : [option]) : options;
+}
+
+
 export const DONE_TASK_LIST_SORT_OPTIONS: readonly TaskSortBy[] = [
     ...withoutEnergy(TASK_LIST_SORT_OPTIONS),
     'completed',
