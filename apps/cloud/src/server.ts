@@ -417,7 +417,7 @@ type EntityRouteContext = {
 };
 
 const buildEntityEtag = <T extends CloudEntity>(
-    route: EntityRouteDefinition<T>,
+    route: Pick<EntityRouteDefinition<T>, 'itemKey'>,
     entity: T,
 ): string => {
     const responseBody = { [route.itemKey]: entity };
@@ -437,6 +437,16 @@ const ifMatchAccepts = (headerValue: string, currentEtag: string): boolean => (
     headerValue.trim() === '*'
     || headerValue.split(',').some((candidate) => candidate.trim() === currentEtag)
 );
+
+const refuseStaleIfMatch = <T extends CloudEntity>(
+    req: Request,
+    route: Pick<EntityRouteDefinition<T>, 'itemKey'>,
+    current: T,
+): CloudDocumentChange | null => {
+    const ifMatch = req.headers.get('if-match');
+    if (ifMatch === null || ifMatchAccepts(ifMatch, buildEntityEtag(route, current))) return null;
+    return { kind: 'refuse', response: errorResponse('Entity changed; refresh and retry', 412) };
+};
 
 type EntityBodyResult =
     | { ok: true; body: Record<string, unknown> }
@@ -579,10 +589,8 @@ const handleEntityRoute = async <T extends CloudEntity>(
                 && (!item.deletedAt || route.canPatchDeletedEntity?.(bodyResult.body))
             ));
             if (idx < 0) return { kind: 'refuse', response: errorResponse(`${route.label} not found`, 404) };
-            const ifMatch = req.headers.get('if-match');
-            if (ifMatch !== null && !ifMatchAccepts(ifMatch, buildEntityEtag(route, collection[idx]))) {
-                return { kind: 'refuse', response: errorResponse('Entity changed; refresh and retry', 412) };
-            }
+            const staleRefusal = refuseStaleIfMatch(req, route, collection[idx]);
+            if (staleRefusal) return staleRefusal;
             const before = { ...data };
             const patchResult = route.patchEntity(bodyResult.body, collection[idx], data, nowIso);
             if (isResponse(patchResult)) return { kind: 'refuse', response: patchResult };
@@ -618,6 +626,8 @@ const handleEntityRoute = async <T extends CloudEntity>(
             const idx = collection.findIndex((item) => item.id === entityId && !item.deletedAt);
             if (idx < 0) return { kind: 'refuse', response: errorResponse(`${route.label} not found`, 404) };
             const existing = collection[idx];
+            const staleRefusal = refuseStaleIfMatch(req, route, existing);
+            if (staleRefusal) return staleRefusal;
             collection[idx] = {
                 ...existing,
                 deletedAt: nowIso,
@@ -1578,6 +1588,9 @@ export async function startCloudServer(options: CloudServerOptions = {}): Promis
                                 assertStorageRoot,
                                 withWriteLock: withRequestWriteLock,
                             }, finalizeWith(FINALIZE_REJECT_INVALID_REST_WRITE), (data, nowIso) => {
+                                const current = data.tasks.find((item) => item.id === taskId && !item.deletedAt);
+                                const staleRefusal = current && refuseStaleIfMatch(req, { itemKey: 'task' }, current);
+                                if (staleRefusal) return staleRefusal;
                                 const planned = planAppDataTaskUpdate({
                                     data,
                                     taskId,

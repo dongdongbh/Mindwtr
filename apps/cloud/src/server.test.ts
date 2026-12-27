@@ -3736,6 +3736,65 @@ describe('cloud server api', () => {
         expect(finalTask.description).toBe('written concurrently');
     });
 
+    for (const [name, method, suffix] of [
+        ['complete', 'POST', '/complete'],
+        ['archive', 'POST', '/archive'],
+        ['DELETE', 'DELETE', ''],
+    ] as const) {
+        test(`guards a task ${name} with the ETag from the individual GET`, async () => {
+            const jsonHeaders = { ...authHeaders, 'content-type': 'application/json' };
+            const created = await fetch(`${baseUrl}/v1/tasks`, {
+                method: 'POST',
+                headers: jsonHeaders,
+                body: JSON.stringify({ title: 'Guarded action' }),
+            });
+            const entityUrl = `${baseUrl}/v1/tasks/${(await created.json()).task.id}`;
+            const staleEtag = (await fetch(entityUrl, { headers: authHeaders })).headers.get('etag')!;
+            await fetch(entityUrl, { method: 'PATCH', headers: jsonHeaders, body: JSON.stringify({ description: 'newer' }) });
+
+            const act = (ifMatch?: string) => fetch(`${entityUrl}${suffix}`, {
+                method,
+                headers: { ...authHeaders, ...(ifMatch === undefined ? {} : { 'if-match': ifMatch }) },
+            });
+            const refused = await act(staleEtag);
+            expect(refused.status).toBe(412);
+            expect(await refused.json()).toEqual({ error: 'Entity changed; refresh and retry' });
+            const current = await fetch(entityUrl, { headers: authHeaders });
+            expect((await current.json()).task).toMatchObject({ status: 'inbox', description: 'newer', rev: 2 });
+
+            expect((await act(current.headers.get('etag')!)).status).toBe(200);
+        });
+
+        test(`answers a task ${name} without If-Match as before`, async () => {
+            const jsonHeaders = { ...authHeaders, 'content-type': 'application/json' };
+            const created = await fetch(`${baseUrl}/v1/tasks`, {
+                method: 'POST',
+                headers: jsonHeaders,
+                body: JSON.stringify({ title: 'Plain action' }),
+            });
+            const entityUrl = `${baseUrl}/v1/tasks/${(await created.json()).task.id}`;
+            await fetch(entityUrl, { method: 'PATCH', headers: jsonHeaders, body: JSON.stringify({ description: 'newer' }) });
+            expect((await fetch(`${entityUrl}${suffix}`, { method, headers: authHeaders })).status).toBe(200);
+            const missing = await fetch(`${baseUrl}/v1/tasks/${crypto.randomUUID()}${suffix}`, { method, headers: authHeaders });
+            expect(missing.status).toBe(404);
+        });
+    }
+
+    test('guards a project DELETE with the ETag from the individual GET', async () => {
+        const jsonHeaders = { ...authHeaders, 'content-type': 'application/json' };
+        const created = await fetch(`${baseUrl}/v1/projects`, {
+            method: 'POST',
+            headers: jsonHeaders,
+            body: JSON.stringify({ title: 'Guarded project' }),
+        });
+        const entityUrl = `${baseUrl}/v1/projects/${(await created.json()).project.id}`;
+        const etag = (await fetch(entityUrl, { headers: authHeaders })).headers.get('etag')!;
+        await fetch(entityUrl, { method: 'PATCH', headers: jsonHeaders, body: JSON.stringify({ supportNotes: 'newer' }) });
+        const refused = await fetch(entityUrl, { method: 'DELETE', headers: { ...authHeaders, 'if-match': etag } });
+        expect(refused.status).toBe(412);
+        expect((await fetch(entityUrl, { headers: authHeaders })).status).toBe(200);
+    });
+
     test('accepts a project PATCH with the current individual-entity ETag', async () => {
         const createResponse = await fetch(`${baseUrl}/v1/projects`, {
             method: 'POST',
