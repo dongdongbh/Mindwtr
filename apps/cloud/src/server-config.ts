@@ -40,6 +40,8 @@ export const CLOUD_LOG_MESSAGES = [
     'Capture webhook request accepted',
     'Capture webhook replay ignored',
     'Cloud dropped expired tombstones from the stored data',
+    'Cloud guarded task create answered',
+    'Cloud guarded task edit answered',
     'Cloud quick-add capture saved',
     'Cloud refused a queued Focus star on activation',
     'Cloud refused a write over the library size limit',

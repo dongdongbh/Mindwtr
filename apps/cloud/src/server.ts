@@ -1,5 +1,4 @@
 #!/usr/bin/env bun
-import { createHash } from 'crypto';
 import { existsSync, readFileSync, realpathSync, statSync, type Stats } from 'fs';
 import { basename, join } from 'path';
 import {
@@ -80,6 +79,14 @@ import {
     preflightResponse,
     UUID_PATTERN,
 } from './server-config';
+import {
+    buildEntityVersion,
+    buildGuardedTaskId,
+    findTaskMadeWithSameKey,
+    GUARDED_TASKS_ROUTE_PATH,
+    IDEMPOTENCY_KEY_PATTERN,
+    TASK_ETAG_PATTERN,
+} from './server-guarded-tasks';
 import { resolveCloudRuntimeConfig } from './server-runtime-config';
 import {
     abandonPreparedFilePublication,
@@ -416,21 +423,14 @@ type EntityRouteContext = {
     withWriteLock: ReturnType<typeof createWriteLockRunner>;
 };
 
-const buildEntityEtag = <T extends CloudEntity>(
-    route: Pick<EntityRouteDefinition<T>, 'itemKey'>,
-    entity: T,
-): string => {
-    const responseBody = { [route.itemKey]: entity };
-    const digest = createHash('sha256').update(JSON.stringify(responseBody, null, 2)).digest('hex');
-    return `"mindwtr-entity-sha256-${digest}"`;
-};
+const buildEntityEtag = (entity: CloudEntity): string => `"mindwtr-entity-${buildEntityVersion(entity)}"`;
 
 const entityJsonResponse = <T extends CloudEntity>(
     route: EntityRouteDefinition<T>,
     entity: T,
 ): Response => jsonResponse(
-    { [route.itemKey]: entity },
-    { headers: { ETag: buildEntityEtag(route, entity) } },
+    route.itemKey === 'task' ? { task: entity, version: buildEntityVersion(entity) } : { [route.itemKey]: entity },
+    { headers: { ETag: buildEntityEtag(entity) } },
 );
 
 const ifMatchAccepts = (headerValue: string, currentEtag: string): boolean => (
@@ -438,14 +438,12 @@ const ifMatchAccepts = (headerValue: string, currentEtag: string): boolean => (
     || headerValue.split(',').some((candidate) => candidate.trim() === currentEtag)
 );
 
-const refuseStaleIfMatch = <T extends CloudEntity>(
-    req: Request,
-    route: Pick<EntityRouteDefinition<T>, 'itemKey'>,
-    current: T,
-): CloudDocumentChange | null => {
+const entityChangedResponse = (): Response => errorResponse('Entity changed; refresh and retry', 412);
+
+const refuseStaleIfMatch = (req: Request, current: CloudEntity): CloudDocumentChange | null => {
     const ifMatch = req.headers.get('if-match');
-    if (ifMatch === null || ifMatchAccepts(ifMatch, buildEntityEtag(route, current))) return null;
-    return { kind: 'refuse', response: errorResponse('Entity changed; refresh and retry', 412) };
+    if (ifMatch === null || ifMatchAccepts(ifMatch, buildEntityEtag(current))) return null;
+    return { kind: 'refuse', response: entityChangedResponse() };
 };
 
 type EntityBodyResult =
@@ -589,7 +587,7 @@ const handleEntityRoute = async <T extends CloudEntity>(
                 && (!item.deletedAt || route.canPatchDeletedEntity?.(bodyResult.body))
             ));
             if (idx < 0) return { kind: 'refuse', response: errorResponse(`${route.label} not found`, 404) };
-            const staleRefusal = refuseStaleIfMatch(req, route, collection[idx]);
+            const staleRefusal = refuseStaleIfMatch(req, collection[idx]);
             if (staleRefusal) return staleRefusal;
             const before = { ...data };
             const patchResult = route.patchEntity(bodyResult.body, collection[idx], data, nowIso);
@@ -626,7 +624,7 @@ const handleEntityRoute = async <T extends CloudEntity>(
             const idx = collection.findIndex((item) => item.id === entityId && !item.deletedAt);
             if (idx < 0) return { kind: 'refuse', response: errorResponse(`${route.label} not found`, 404) };
             const existing = collection[idx];
-            const staleRefusal = refuseStaleIfMatch(req, route, existing);
+            const staleRefusal = refuseStaleIfMatch(req, existing);
             if (staleRefusal) return staleRefusal;
             collection[idx] = {
                 ...existing,
@@ -1211,6 +1209,90 @@ const ENTITY_ROUTES: Array<EntityRouteDefinition<any>> = [
     },
 ];
 
+const TASK_ROUTE: EntityRouteDefinition<Task> = ENTITY_ROUTES.find((route) => route.path === '/v1/tasks')!;
+
+const logGuardedCreate = (outcome: 'created' | 'replayed' | 'conflict'): void => logInfo('Cloud guarded task create answered', {
+    releaseCheck: 'v1.4.3/cloud-guarded-create',
+    outcome,
+});
+
+const createGuardedTask = async (req: Request, context: EntityRouteContext): Promise<Response> => {
+    const idempotencyKey = req.headers.get('idempotency-key') ?? '';
+    if (!IDEMPOTENCY_KEY_PATTERN.test(idempotencyKey)) {
+        return errorResponse('Idempotency-Key is required: 1 to 128 visible ASCII characters', 400);
+    }
+    const bodyResult = await readEntityObjectBody(req, context.maxBodyBytes, context.signal);
+    if (!bodyResult.ok) return bodyResult.response;
+    const guardedId = buildGuardedTaskId(context.key, idempotencyKey, bodyResult.body);
+
+    return await changeCloudDocument(context, finalizeWith(TASK_ROUTE.finalizeOptions), (data, nowIso) => {
+        const earlier = findTaskMadeWithSameKey(data.tasks, guardedId);
+        if (earlier && earlier.id !== guardedId) {
+            logGuardedCreate('conflict');
+            return {
+                kind: 'refuse',
+                response: errorResponse('Idempotency-Key was already used with a different request', 409),
+            };
+        }
+        if (earlier) {
+            logGuardedCreate('replayed');
+            return {
+                kind: 'unchanged',
+                response: jsonResponse({ task: earlier, version: buildEntityVersion(earlier), replayed: true }),
+            };
+        }
+        const created = TASK_ROUTE.createEntity(bodyResult.body, data, nowIso);
+        if (isResponse(created)) return { kind: 'refuse', response: created };
+        if (findAddedNetworkShareAttachment(created.attachments)) return refuseNetworkShareAttachment();
+        data.tasks.push({ ...created, id: guardedId });
+        return {
+            kind: 'write',
+            afterDurableWrite: () => logGuardedCreate('created'),
+            respond: (finalized) => {
+                const saved = finalized.tasks.find((task) => task.id === guardedId)!;
+                return jsonResponse(
+                    { task: saved, version: buildEntityVersion(saved) },
+                    { status: 201, headers: { ETag: buildEntityEtag(saved) } },
+                );
+            },
+        };
+    });
+};
+
+const editGuardedTask = async (
+    req: Request,
+    taskPathname: string,
+    url: URL,
+    context: EntityRouteContext,
+): Promise<Response> => {
+    if (!TASK_ETAG_PATTERN.test(req.headers.get('if-match')?.trim() ?? '')) {
+        return errorResponse('If-Match is required: the ETag of one task', 400);
+    }
+    const answer = await handleEntityRoute(TASK_ROUTE, req, taskPathname, url, context);
+    if (!answer) return errorResponse('Method not allowed', 405);
+    const response = answer.status === 404 ? entityChangedResponse() : answer;
+    if (response.ok || response.status === 412) {
+        logInfo('Cloud guarded task edit answered', {
+            releaseCheck: 'v1.4.3/cloud-guarded-edit',
+            outcome: response.ok ? 'saved' : 'conflict',
+        });
+    }
+    return response;
+};
+
+const handleGuardedTaskRequest = async (
+    req: Request,
+    pathname: string,
+    url: URL,
+    context: EntityRouteContext,
+): Promise<Response> => {
+    if (req.method === 'POST' && pathname === GUARDED_TASKS_ROUTE_PATH) return createGuardedTask(req, context);
+    if (req.method === 'PATCH' && pathname !== GUARDED_TASKS_ROUTE_PATH) {
+        return editGuardedTask(req, pathname.replace(GUARDED_TASKS_ROUTE_PATH, TASK_ROUTE.path), url, context);
+    }
+    return errorResponse('Method not allowed', 405);
+};
+
 const describeCalendarFeed = (record: CalendarFeedRecord | null) => (
     record
         ? { createdAt: record.createdAt, path: `${CALENDAR_FEED_PATH_PREFIX}${record.token}.ics`, token: record.token }
@@ -1569,6 +1651,8 @@ export async function startCloudServer(options: CloudServerOptions = {}): Promis
                     || pathname === '/v1/sections'
                     || pathname === '/v1/areas'
                     || pathname === '/v1/search'
+                    || pathname === GUARDED_TASKS_ROUTE_PATH
+                    || pathname.startsWith(`${GUARDED_TASKS_ROUTE_PATH}/`)
                     || pathname.startsWith('/v1/tasks/')
                     || pathname.startsWith('/v1/projects/')
                     || pathname.startsWith('/v1/sections/')
@@ -1591,7 +1675,7 @@ export async function startCloudServer(options: CloudServerOptions = {}): Promis
                                 withWriteLock: withRequestWriteLock,
                             }, finalizeWith(FINALIZE_REJECT_INVALID_REST_WRITE), (data, nowIso) => {
                                 const current = data.tasks.find((item) => item.id === taskId && !item.deletedAt);
-                                const staleRefusal = current && refuseStaleIfMatch(req, { itemKey: 'task' }, current);
+                                const staleRefusal = current && refuseStaleIfMatch(req, current);
                                 if (staleRefusal) return staleRefusal;
                                 const planned = planAppDataTaskUpdate({
                                     data,
@@ -1635,16 +1719,21 @@ export async function startCloudServer(options: CloudServerOptions = {}): Promis
                             });
                         }
 
+                        const entityRouteContext: EntityRouteContext = {
+                            assertStorageRoot,
+                            key: ctx.key,
+                            filePath: ctx.filePath,
+                            maxBodyBytes,
+                            maxLibraryBytes: maxDataBodyBytes,
+                            signal: requestAbortController.signal,
+                            withWriteLock: withRequestWriteLock,
+                        };
+                        if (pathname.startsWith(GUARDED_TASKS_ROUTE_PATH)) {
+                            return await handleGuardedTaskRequest(req, pathname, url, entityRouteContext);
+                        }
+
                         for (const entityRoute of ENTITY_ROUTES) {
-                            const entityRouteResponse = await handleEntityRoute(entityRoute, req, pathname, url, {
-                                assertStorageRoot,
-                                key: ctx.key,
-                                filePath: ctx.filePath,
-                                maxBodyBytes,
-                                maxLibraryBytes: maxDataBodyBytes,
-                                signal: requestAbortController.signal,
-                                withWriteLock: withRequestWriteLock,
-                            });
+                            const entityRouteResponse = await handleEntityRoute(entityRoute, req, pathname, url, entityRouteContext);
                             if (entityRouteResponse) return entityRouteResponse;
                         }
 

@@ -20,6 +20,7 @@ const STATIC_CLOUD_ROUTES = new Set([
     '/v1/capture',
     '/v1/capture-tokens',
     '/v1/data',
+    '/v1/guarded/tasks',
     '/v1/projects',
     '/v1/search',
     '/v1/sections',
@@ -31,6 +32,7 @@ export function canonicalCloudRoute(pathname: string): string {
     const taskActionMatch = pathname.match(/^\/v1\/tasks\/[^/]+\/(complete|archive)$/);
     if (taskActionMatch) return `/v1/tasks/:id/${taskActionMatch[1]}`;
     if (/^\/v1\/tasks\/[^/]+$/.test(pathname)) return '/v1/tasks/:id';
+    if (/^\/v1\/guarded\/tasks\/[^/]+$/.test(pathname)) return '/v1/guarded/tasks/:id';
     if (/^\/v1\/projects\/[^/]+$/.test(pathname)) return '/v1/projects/:id';
     if (/^\/v1\/sections\/[^/]+$/.test(pathname)) return '/v1/sections/:id';
     if (/^\/v1\/areas\/[^/]+$/.test(pathname)) return '/v1/areas/:id';
