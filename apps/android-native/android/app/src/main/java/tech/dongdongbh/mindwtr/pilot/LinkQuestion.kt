@@ -16,6 +16,7 @@ private const val TRUSTED_TYPES = "always-open-types"
 internal class TrustedLinkTypes(private val read: () -> Set<String>, private val write: (Set<String>) -> Unit) {
     var types by mutableStateOf(read())
         private set
+    val shown get() = types.sorted().joinToString(", ")
 
     fun trust(type: String) = keep(types + type)
 

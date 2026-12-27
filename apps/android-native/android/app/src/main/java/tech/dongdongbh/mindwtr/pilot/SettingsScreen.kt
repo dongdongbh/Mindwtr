@@ -415,7 +415,7 @@ private fun GeneralSettings(model: InboxViewModel, view: JSONObject) = with(mode
         privacy.optJSONObject("fetchLinkTitles")?.let { ToggleRow(model, it, true, props = theme.generalSwitch) { edit -> settings.general(edit) } }
         privacy.optJSONObject("appSearch")?.let { ToggleRow(model, it, true, props = theme.generalSwitch) { edit -> settings.general(edit) } }
         val trustedLinks = trustedLinkTypes(LocalContext.current)
-        if (trustedLinks.types.isNotEmpty()) SettingRow(t("links.alwaysOpenList"), trustedLinks.types.sorted().joinToString(", "), true) {
+        if (trustedLinks.types.isNotEmpty()) SettingRow(t("links.alwaysOpenList"), trustedLinks.shown, true) {
             Text(t("common.reset"), style = rnText(15, 600), color = theme.colors.tint, modifier = Modifier.testTag("trusted-links-reset")
                 .clickable(role = Role.Button) { trustedLinks.reset() }.heightIn(min = 48.dp).wrapContentHeight().padding(horizontal = 8.dp))
         }
