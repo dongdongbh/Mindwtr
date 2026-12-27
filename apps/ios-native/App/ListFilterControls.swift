@@ -284,7 +284,7 @@ struct ListFilterControls: View {
 
     private func overviewRow(_ label: String, summary: String, expanded: Bool? = nil, id: String,
                              action: @escaping () -> Void) -> some View {
-        Button(action: action) {
+        PickerRowButton(action: action) {
             HStack(spacing: 10) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(label).rnFont(14, .semibold)
@@ -298,7 +298,7 @@ struct ListFilterControls: View {
             .background(palette.card, in: RoundedRectangle(cornerRadius: 12))
             .overlay(RoundedRectangle(cornerRadius: 12).stroke(palette.border, lineWidth: 1)).contentShape(Rectangle())
         }
-        .buttonStyle(.plain).disabled(!enabled).accessibilityIdentifier(id)
+        .disabled(!enabled).accessibilityIdentifier(id)
         .accessibilityValue(expanded.map { localized($0 ? "markdown.collapse" : "markdown.expand") } ?? "")
     }
 
@@ -322,7 +322,7 @@ struct ListFilterControls: View {
     private func filterChip(_ label: String, selected: Bool, excluded: Bool = false, removable: Bool = false,
                             id: String, action: @escaping () -> Void) -> some View {
         let tone = excluded ? palette.danger : palette.tint
-        return Button(action: action) {
+        return PickerRowButton(action: action) {
             HStack(spacing: 4) {
                 Text(label).rnFont(12, .semibold).strikethrough(excluded)
                 if removable { AppIcon(name: "x", size: 12) }
@@ -332,7 +332,7 @@ struct ListFilterControls: View {
             .overlay(RoundedRectangle(cornerRadius: 22).stroke(selected ? tone : palette.border, lineWidth: 1))
             .contentShape(RoundedRectangle(cornerRadius: 22))
         }
-        .buttonStyle(.plain).disabled(!enabled).accessibilityIdentifier(id)
+        .disabled(!enabled).accessibilityIdentifier(id)
         .accessibilityAddTraits(selected ? .isSelected : []).accessibilityValue(excluded ? localized("filters.excluded") : "")
     }
 

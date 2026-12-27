@@ -37534,6 +37534,37 @@ extension FoundationUITests {
 
     func testInboxFiltersNormalAndColdRead() throws { try task738InboxFilters("NORMAL") }
 
+    func testFilterSheetDragFromARowOnlyScrollsLargest() {
+        continueAfterFailure = false
+        let app = uiApp()
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, task738Seed()), "-AppleLanguages", "(en-US)", "-AppleLocale", "en_US"]
+        app.launch(); defer { app.terminate() }
+        boardEnabled(app.buttons["inbox-filters-open"], timeout: 30)
+        for (tab, open, scrollID, rowID, pickerID, close) in [
+            ("tab-inbox", "inbox-filters-open", "inbox-filter-overview-scroll", "inbox-filter-tokens", "inbox-filter-picker-search", "inbox-filters-close"),
+            ("tab-focus", "focus-filters-open", "focus-controls-scroll", "focus-filter-tokens", "focus-filter-picker-back", "focus-controls-close"),
+        ] {
+            boardTap(app, tab); boardTap(app, open)
+            let scroll = app.scrollViews[scrollID], row = app.buttons[rowID]
+            let picker = app.descendants(matching: .any).matching(identifier: pickerID).firstMatch
+            boardEnabled(row, timeout: 15)
+            waitForFrameToSettle(row)
+            let origin = app.coordinate(withNormalizedOffset: .zero)
+            for drag in 1...6 {
+                let seen = row.frame.intersection(scroll.frame), before = row.frame.minY, up = drag % 2 == 1
+                XCTAssertGreaterThan(seen.height, 20, "Drag \(drag) must start on \(rowID)")
+                let start = CGVector(dx: seen.midX, dy: seen.midY)
+                origin.withOffset(start).press(forDuration: 0.3,
+                    thenDragTo: origin.withOffset(CGVector(dx: start.dx, dy: start.dy + (up ? -70 : 70))), withVelocity: .slow, thenHoldForDuration: 0.3)
+                XCTAssertFalse(picker.waitForExistence(timeout: 1.5), "Drag \(drag) on \(rowID) must scroll, not open the row")
+                if drag == 1 { XCTAssertLessThan(row.frame.minY, before - 20, "The first drag must scroll the sheet") }
+            }
+            row.tap()
+            XCTAssertTrue(picker.waitForExistence(timeout: 10), "A tap still opens \(rowID)")
+            boardTap(app, close)
+        }
+    }
+
     func testFilterPickerRowDragNeverTogglesAndSearchPaddingFocuses() throws {
         continueAfterFailure = false
         let app = uiApp(), library = seedLibrary(app, task738Seed())

@@ -312,7 +312,7 @@ struct FocusControlsPanel: View {
     }
 
     private func overviewRow(_ title: String, summary: String, expanded: Bool? = nil, id: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
+        PickerRowButton(action: action) {
             HStack(spacing: 10) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title).rnFont(14, .semibold)
@@ -326,7 +326,7 @@ struct FocusControlsPanel: View {
             .background(palette.bg, in: RoundedRectangle(cornerRadius: 12))
             .overlay(RoundedRectangle(cornerRadius: 12).stroke(palette.border, lineWidth: 1)).contentShape(Rectangle())
         }
-        .buttonStyle(.plain).disabled(!model.focusControlsEnabled).accessibilityIdentifier(id)
+        .disabled(!model.focusControlsEnabled).accessibilityIdentifier(id)
         .accessibilityValue(expanded.map { model.label($0 ? "markdown.collapse" : "markdown.expand") } ?? "")
     }
 
@@ -349,7 +349,7 @@ struct FocusControlsPanel: View {
     private func chip(_ title: String, selected: Bool, excluded: Bool = false, removable: Bool = false,
                       id: String, enabled: Bool = true, fill: Bool = false, action: @escaping () -> Void) -> some View {
         let tone = excluded ? palette.danger : palette.tint
-        return Button(action: action) {
+        return PickerRowButton(action: action) {
             HStack(spacing: 4) {
                 Text(title).rnFont(12, .semibold).strikethrough(excluded).multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
@@ -360,7 +360,7 @@ struct FocusControlsPanel: View {
             .background(selected ? tone : palette.filter, in: Capsule())
             .overlay(Capsule().stroke(selected ? tone : palette.border, lineWidth: 1)).contentShape(Capsule())
         }
-        .buttonStyle(.plain).disabled(!enabled || !model.focusControlsEnabled).opacity(enabled ? 1 : 0.5)
+        .disabled(!enabled || !model.focusControlsEnabled).opacity(enabled ? 1 : 0.5)
         .accessibilityAddTraits(selected ? .isSelected : []).accessibilityValue(excluded ? text.text("excluded") : "")
         .accessibilityIdentifier(id)
     }
