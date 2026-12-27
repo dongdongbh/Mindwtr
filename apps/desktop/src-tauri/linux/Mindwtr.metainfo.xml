@@ -88,6 +88,25 @@
   <url type="bugtracker">https://github.com/dongdongbh/Mindwtr/issues</url>
   <url type="vcs-browser">https://github.com/dongdongbh/Mindwtr</url>
   <releases>
+    <release version="1.4.2-rc.1" date="2026-12-27">
+      <url type="details">https://github.com/dongdongbh/Mindwtr/releases/tag/v1.4.2-rc.1</url>
+      <description>
+        <p>Mindwtr 1.4.2-rc.1 fixes problems found in 1.4.1 and includes security fixes.</p>
+        <p xml:lang="de">Mindwtr 1.4.2-rc.1 behebt Probleme aus 1.4.1 und enthält Sicherheitskorrekturen.</p>
+        <ul>
+          <li>Keep working when the system password store does not answer, and see the window load again after a WebKit crash.</li>
+          <li xml:lang="de">Weiterarbeiten, wenn der Passwortspeicher des Systems nicht antwortet; nach einem WebKit-Absturz lädt das Fenster neu.</li>
+          <li>Transcribe recordings on this device on ARM computers with an ordinary processor.</li>
+          <li xml:lang="de">Aufnahmen auch auf ARM-Computern mit gewöhnlichem Prozessor auf diesem Gerät transkribieren.</li>
+          <li>See what each choice does when the sync file and this computer both changed, and what a restore deletes on your other devices.</li>
+          <li xml:lang="de">Sehen, was jede Auswahl bewirkt, wenn Sync-Datei und dieser Computer beide geändert wurden, und was eine Wiederherstellung auf deinen anderen Geräten löscht.</li>
+          <li>Sync again after you correct a wrong clock, and keep your Archive when the clock was far ahead.</li>
+          <li xml:lang="de">Nach dem Korrigieren einer falschen Uhr wieder synchronisieren und das Archiv behalten, wenn die Uhr weit vorging.</li>
+          <li>Keep sync encryption on when the encrypted library is missing from the sync location, and connect Dropbox more reliably.</li>
+          <li xml:lang="de">Die Sync-Verschlüsselung bleibt an, wenn die verschlüsselte Bibliothek am Sync-Ziel fehlt, und die Verbindung mit Dropbox ist zuverlässiger.</li>
+        </ul>
+      </description>
+    </release>
     <release version="1.4.1" date="2026-12-26">
       <url type="details">https://github.com/dongdongbh/Mindwtr/releases/tag/v1.4.1</url>
       <description>
