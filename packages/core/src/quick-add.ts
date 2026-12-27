@@ -430,6 +430,10 @@ function hasNaturalTimeHint(text: string): boolean {
     return NATURAL_TIME_HINT_RE.test(text);
 }
 
+function hasStorableYear(date: Date): boolean {
+    return isValid(date) && date.getFullYear() >= 1 && Math.max(date.getFullYear(), date.getUTCFullYear()) <= 9999;
+}
+
 function resolveChronoDate(
     result: chrono.ParsedResult,
     now: Date,
@@ -447,7 +451,7 @@ function resolveChronoDate(
         parsed = set(parsed, { seconds: 0, milliseconds: 0 });
     }
 
-    return isValid(parsed) ? { date: parsed, hasExplicitTime } : null;
+    return hasStorableYear(parsed) ? { date: parsed, hasExplicitTime } : null;
 }
 
 

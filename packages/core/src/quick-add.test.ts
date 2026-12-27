@@ -740,6 +740,49 @@ describe('quick-add', () => {
         expect(result.detectedDate).toBeUndefined();
     });
 
+    describe('dates outside the years 1 to 9999', () => {
+        afterEach(() => configureDateFormatting({}));
+
+        it.each([
+            ['en', 'Open task 4292299D'],
+            ['en', 'Trip 9999999w'],
+            ['en', 'Trip 99999999w'],
+            ['en', 'Trip 99999mo'],
+            ['en', 'Trip 99999y'],
+            ['en', 'Trip in 99999 years at 5pm'],
+            ['en', 'Trip 4292299 days ago'],
+            ['de', 'Reise in 99999 Jahren'],
+            ['es', 'Viaje en 9999999 días'],
+            ['fr', 'Voyage dans 99999 ans'],
+            ['it', 'Viaggio 99999 anni'],
+            ['nl', 'Reis over 99999 jaar'],
+            ['ru', 'Поездка через 99999 лет'],
+            ['zh', '旅行 9999999天后'],
+            ['zh-Hant', '旅行 99999年後'],
+        ] as const)('keeps "%s: %s" as plain title text', (language, input) => {
+            configureDateFormatting({ language });
+            const result = parseQuickAdd(input, undefined, new Date('2026-12-27T12:00:00'));
+
+            expect(result.title).toBe(input);
+            expect(result.props).toEqual({});
+            expect(result.detectedDate).toBeUndefined();
+        });
+
+        it('reports a date command as invalid instead of storing it', () => {
+            const result = parseQuickAdd('Trip /due:4292299d', undefined, new Date('2026-12-27T12:00:00'));
+
+            expect(result.props.dueDate).toBeUndefined();
+            expect(result.invalidDateCommands).toEqual(['/due:4292299d']);
+        });
+
+        it('still reads far dates up to the year 9999', () => {
+            const now = new Date('2026-12-27T12:00:00');
+
+            expect(parseQuickAdd('Trip 12/31/9999', undefined, now).detectedDate?.date).toBe('9999-12-31');
+            expect(parseQuickAdd('Trip 9999d', undefined, now).detectedDate?.date).toBe('2054-05-13');
+        });
+    });
+
     it('strips unicode dashes before an auto-detected trailing date', () => {
         const now = new Date('2026-04-16T10:00:00Z');
         const result = parseQuickAdd('Tax deadline — April 15', undefined, now);
