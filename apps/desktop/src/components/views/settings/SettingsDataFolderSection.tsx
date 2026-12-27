@@ -126,7 +126,14 @@ export function SettingsDataFolderSection() {
         }
     };
 
-    const forget = async (copy: DataFolderCopy) => {
+    const askToForget = async (copy: DataFolderCopy) => {
+        const confirmed = await requestConfirmation({
+            title: t('dataFolder.removeTitle'),
+            description: `${t('dataFolder.removeText')}\n${copy.folder}`,
+            confirmLabel: t('dataFolder.removeFromList'),
+            cancelLabel: t('common.cancel'),
+        });
+        if (!confirmed) return;
         await forgetDataFolderCopy(copy.folder);
         await load();
     };
@@ -202,7 +209,7 @@ export function SettingsDataFolderSection() {
                                             </Button>
                                         )}
                                         {!copy.isThere && (
-                                            <Button variant="secondary" disabled={isBusy} onClick={() => void run(() => forget(copy))}>
+                                            <Button variant="secondary" disabled={isBusy} onClick={() => void run(() => askToForget(copy))}>
                                                 {t('dataFolder.removeFromList')}
                                             </Button>
                                         )}

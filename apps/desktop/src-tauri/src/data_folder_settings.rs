@@ -29,8 +29,18 @@ pub(crate) struct MovePreview {
     pub(crate) is_private: bool,
 }
 
-fn folder_size(folder: &Path) -> Result<u64, MoveError> {
-    Ok(scan_tree(folder)?.iter().map(|entry| entry.length).sum())
+fn folder_size(folder: &Path) -> io::Result<u64> {
+    let mut size = 0;
+    for entry in fs::read_dir(folder)? {
+        let path = entry?.path();
+        let metadata = fs::symlink_metadata(&path)?;
+        size += if metadata.is_dir() {
+            folder_size(&path)?
+        } else {
+            metadata.len()
+        };
+    }
+    Ok(size)
 }
 
 fn has_name_of_a_copy(folder: &Path) -> bool {
@@ -83,7 +93,9 @@ impl Places {
             Some(chosen) => check_destination(chosen, &self.with_own_folders(&state, rules))?,
             None => self.standard.clone(),
         };
-        let size = folder_size(&self.library_folder(&state))?;
+        let library = self.library_folder(&state);
+        scan_tree(&library)?;
+        let size = folder_size(&library)?;
         let parent = folder.parent().ok_or(Refusal::NotAFolder)?;
         let free = fs2::available_space(parent)?;
         if free < needed_space(size) {

@@ -309,6 +309,8 @@ const labels = {
     'dataFolder.copyMissing': "This folder cannot be found. Its drive may not be connected.",
     'dataFolder.copyLocked': "Mindwtr cannot delete this copy now. Restart Mindwtr and try again.",
     'dataFolder.removeFromList': "Remove from list",
+    'dataFolder.removeTitle': "Remove this copy from the list?",
+    'dataFolder.removeText': "The folder itself is not deleted. Mindwtr no longer shows where it is:",
     'dataFolder.deleteTitle': "Delete this copy?",
     'dataFolder.deleteText': "Everything in this folder is deleted for good:",
     'sandbox.title': "Sandbox · Sample data",

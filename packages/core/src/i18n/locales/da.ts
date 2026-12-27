@@ -339,6 +339,8 @@ export const daOverrides: Record<string, string> = {
     'dataFolder.copyMissing': "Denne mappe kan ikke findes. Dens drev er muligvis ikke tilsluttet.",
     'dataFolder.copyLocked': "Mindwtr kan ikke slette denne kopi nu. Genstart Mindwtr, og prøv igen.",
     'dataFolder.removeFromList': "Fjern fra listen",
+    'dataFolder.removeTitle': "Fjern denne kopi fra listen?",
+    'dataFolder.removeText': "Selve mappen slettes ikke. Mindwtr viser ikke længere, hvor den er:",
     'dataFolder.deleteTitle': "Slet denne kopi?",
     'dataFolder.deleteText': "Alt i denne mappe slettes permanent:",
     'sandbox.title': 'Sandbox · Eksempeldata',

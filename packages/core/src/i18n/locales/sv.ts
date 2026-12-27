@@ -345,6 +345,8 @@ export const svOverrides: Record<string, string> = {
     'dataFolder.copyMissing': "Den här mappen kan inte hittas. Dess disk är kanske inte ansluten.",
     'dataFolder.copyLocked': "Mindwtr kan inte ta bort den här kopian nu. Starta om Mindwtr och försök igen.",
     'dataFolder.removeFromList': "Ta bort från listan",
+    'dataFolder.removeTitle': "Ta bort den här kopian från listan?",
+    'dataFolder.removeText': "Själva mappen tas inte bort. Mindwtr visar inte längre var den finns:",
     'dataFolder.deleteTitle': "Ta bort den här kopian?",
     'dataFolder.deleteText': "Allt i den här mappen tas bort permanent:",
     'sandbox.title': "Sandlåda · Exempeldata",

@@ -307,6 +307,8 @@ export const idOverrides: Record<string, string> = {
     'dataFolder.copyMissing': "Folder ini tidak dapat ditemukan. Drive-nya mungkin tidak terhubung.",
     'dataFolder.copyLocked': "Mindwtr tidak dapat menghapus salinan ini sekarang. Mulai ulang Mindwtr lalu coba lagi.",
     'dataFolder.removeFromList': "Hapus dari daftar",
+    'dataFolder.removeTitle': "Hapus salinan ini dari daftar?",
+    'dataFolder.removeText': "Foldernya sendiri tidak dihapus. Mindwtr tidak lagi menampilkan lokasinya:",
     'dataFolder.deleteTitle': "Hapus salinan ini?",
     'dataFolder.deleteText': "Semua yang ada di folder ini dihapus selamanya:",
     'sandbox.title': "Sandbox · Data contoh",

@@ -161,6 +161,11 @@ describe('SettingsDataFolderSection', () => {
         expect(screen.queryByRole('button', { name: /^Delete/ })).toBeNull();
         expect(screen.getByText(/cannot delete this copy now/)).toBeTruthy();
         fireEvent.click(screen.getByRole('button', { name: 'Remove from list' }));
+        const dialog = await screen.findByRole('dialog');
+        expect(dialog.textContent).toContain('The folder itself is not deleted');
+        expect(dialog.textContent).toContain('/disk/Mindwtr');
+        expect(calls('data_folder_forget_copy')).toHaveLength(0);
+        fireEvent.click(within(dialog).getByRole('button', { name: 'Remove from list' }));
         await waitFor(() => expect(calls('data_folder_forget_copy')).toEqual([{ folder: '/disk/Mindwtr' }]));
     });
 });

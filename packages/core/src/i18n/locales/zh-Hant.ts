@@ -335,6 +335,8 @@ export const zhHant: Record<string, string> = {
     'dataFolder.copyMissing': "找不到此資料夾。其所在的磁碟可能未連接。",
     'dataFolder.copyLocked': "Mindwtr 現在無法刪除此副本。重新啟動 Mindwtr 後再試一次。",
     'dataFolder.removeFromList': "從清單中移除",
+    'dataFolder.removeTitle': "要從清單中移除此副本嗎？",
+    'dataFolder.removeText': "資料夾本身不會被刪除。Mindwtr 將不再顯示它的位置：",
     'dataFolder.deleteTitle': "刪除此副本？",
     'dataFolder.deleteText': "此資料夾中的所有內容將被永久刪除：",
     'sandbox.title': "沙盒 · 範例資料",

@@ -294,6 +294,8 @@ export const deOverrides: Record<string, string> = {
     'dataFolder.copyMissing': "Dieser Ordner kann nicht gefunden werden. Sein Laufwerk ist möglicherweise nicht angeschlossen.",
     'dataFolder.copyLocked': "Mindwtr kann diese Kopie jetzt nicht löschen. Starte Mindwtr neu und versuche es erneut.",
     'dataFolder.removeFromList': "Aus der Liste entfernen",
+    'dataFolder.removeTitle': "Diese Kopie aus der Liste entfernen?",
+    'dataFolder.removeText': "Der Ordner selbst wird nicht gelöscht. Mindwtr zeigt nicht mehr an, wo er ist:",
     'dataFolder.deleteTitle': "Diese Kopie löschen?",
     'dataFolder.deleteText': "Alles in diesem Ordner wird endgültig gelöscht:",
     'sandbox.title': "Sandbox · Beispieldaten",

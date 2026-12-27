@@ -342,6 +342,8 @@ export const huOverrides: Record<string, string> = {
     'dataFolder.copyMissing': "Ez a mappa nem található. Lehet, hogy a meghajtója nincs csatlakoztatva.",
     'dataFolder.copyLocked': "A Mindwtr most nem tudja törölni ezt a másolatot. Indítsa újra a Mindwtr-t, és próbálja újra.",
     'dataFolder.removeFromList': "Eltávolítás a listáról",
+    'dataFolder.removeTitle': "Eltávolítja ezt a másolatot a listáról?",
+    'dataFolder.removeText': "Maga a mappa nem törlődik. A Mindwtr többé nem mutatja, hol van:",
     'dataFolder.deleteTitle': "Törli ezt a másolatot?",
     'dataFolder.deleteText': "Ebben a mappában minden végleg törlődik:",
     'sandbox.title': 'Homokozó · Minta adatok',

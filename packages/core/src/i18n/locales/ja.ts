@@ -339,6 +339,8 @@ export const jaOverrides: Record<string, string> = {
     'dataFolder.copyMissing': "このフォルダーが見つかりません。ドライブが接続されていない可能性があります。",
     'dataFolder.copyLocked': "Mindwtr は現在このコピーを削除できません。Mindwtr を再起動してからやり直してください。",
     'dataFolder.removeFromList': "一覧から削除",
+    'dataFolder.removeTitle': "このコピーを一覧から削除しますか？",
+    'dataFolder.removeText': "フォルダー自体は削除されません。Mindwtr はその場所を表示しなくなります:",
     'dataFolder.deleteTitle': "このコピーを削除しますか？",
     'dataFolder.deleteText': "このフォルダー内のすべてが完全に削除されます:",
     'sandbox.title': "サンドボックス · サンプルデータ",

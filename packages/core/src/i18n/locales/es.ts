@@ -342,6 +342,8 @@ export const esOverrides: Record<string, string> = {
     'dataFolder.copyMissing': "No se puede encontrar esta carpeta. Puede que su unidad no esté conectada.",
     'dataFolder.copyLocked': "Mindwtr no puede eliminar esta copia ahora. Reinicia Mindwtr e inténtalo de nuevo.",
     'dataFolder.removeFromList': "Quitar de la lista",
+    'dataFolder.removeTitle': "¿Quitar esta copia de la lista?",
+    'dataFolder.removeText': "La carpeta en sí no se elimina. Mindwtr ya no muestra dónde está:",
     'dataFolder.deleteTitle': "¿Eliminar esta copia?",
     'dataFolder.deleteText': "Todo lo que hay en esta carpeta se elimina de forma permanente:",
     'sandbox.title': "Entorno de prueba · Datos de ejemplo",

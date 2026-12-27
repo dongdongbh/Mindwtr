@@ -33,7 +33,18 @@ fn settings_show_the_folder_in_use_and_every_copy_with_its_size() {
     assert_eq!((info.folder, info.is_moved), (folder, true));
     let copy = &info.copies[0];
     assert!(copy.can_delete && copy.is_there && !copy.may_differ);
-    assert!(copy.size.unwrap() > 0 && info.size.unwrap() > 0);
+    let old = lab.state().old_copies[0].folder.clone();
+    for (shown, real) in [(copy.size, &old), (info.size, &lab.places.standard)] {
+        let files = exact_contents(real);
+        let expected: u64 = files
+            .keys()
+            .map(|name| fs::metadata(real.join(name)).unwrap())
+            .filter(|metadata| metadata.is_file())
+            .map(|metadata| metadata.len())
+            .sum();
+        assert!(files.contains_key(Path::new(DB_FILE_NAME)));
+        assert!(shown.unwrap() >= expected);
+    }
 }
 
 #[test]
@@ -52,14 +63,14 @@ fn a_copy_on_a_drive_that_is_not_connected_stays_in_the_list() {
 #[test]
 fn the_preview_names_the_new_folder_and_changes_nothing() {
     let lab = Lab::new();
-    let state = lab.state();
+    let before = exact_contents(&lab.root);
     let preview = lab
         .places
         .preview_move(Some(&lab.drive("one")), &lab.rules())
         .unwrap();
+    assert_eq!(exact_contents(&lab.root), before);
     assert_eq!(preview.folder, lab.request(Some(&lab.drive("one"))));
     assert!(preview.size > 0 && preview.free > preview.size && preview.is_private);
-    assert_ne!(lab.state(), state);
     let (lab, folder) = moved_lab();
     let back = lab.places.preview_move(None, &lab.rules()).unwrap();
     assert_eq!(back.folder, lab.places.standard);

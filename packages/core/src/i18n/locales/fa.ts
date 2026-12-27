@@ -345,6 +345,8 @@ export const faOverrides: Record<string, string> = {
     'dataFolder.copyMissing': "این پوشه پیدا نمی‌شود. شاید درایو آن وصل نباشد.",
     'dataFolder.copyLocked': "Mindwtr اکنون نمی‌تواند این نسخه را حذف کند. Mindwtr را راه‌اندازی مجدد کنید و دوباره تلاش کنید.",
     'dataFolder.removeFromList': "برداشتن از فهرست",
+    'dataFolder.removeTitle': "این نسخه از فهرست برداشته شود؟",
+    'dataFolder.removeText': "خود پوشه حذف نمی‌شود. Mindwtr دیگر نشان نمی‌دهد کجاست:",
     'dataFolder.deleteTitle': "این نسخه حذف شود؟",
     'dataFolder.deleteText': "همه‌چیز در این پوشه برای همیشه حذف می‌شود:",
     'sandbox.title': "محیط آزمایشی · داده‌های نمونه",

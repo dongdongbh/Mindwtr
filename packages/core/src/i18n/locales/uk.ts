@@ -374,6 +374,8 @@ export const ukOverrides: Record<string, string> = {
     "dataFolder.copyMissing": "Цю папку не вдається знайти. Можливо, її диск не підключено.",
     "dataFolder.copyLocked": "Mindwtr не може видалити цю копію зараз. Перезапустіть Mindwtr і спробуйте ще раз.",
     "dataFolder.removeFromList": "Прибрати зі списку",
+    "dataFolder.removeTitle": "Прибрати цю копію зі списку?",
+    "dataFolder.removeText": "Сама папка не видаляється. Mindwtr більше не показуватиме, де вона:",
     "dataFolder.deleteTitle": "Видалити цю копію?",
     "dataFolder.deleteText": "Усе в цій папці видаляється назавжди:",
     "sandbox.title": "Пісочниця · Зразок даних",

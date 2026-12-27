@@ -262,7 +262,7 @@ fn is_sqlite_lock_file(path: &Path) -> bool {
         || (name.ends_with("-wal") && fs::metadata(path).is_ok_and(|metadata| metadata.len() == 0))
 }
 
-fn exact_contents(folder: &Path) -> Contents {
+pub(super) fn exact_contents(folder: &Path) -> Contents {
     let mut found = Contents::new();
     let mut folders = vec![folder.to_path_buf()];
     while let Some(current) = folders.pop() {

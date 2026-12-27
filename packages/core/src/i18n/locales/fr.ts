@@ -322,6 +322,8 @@ export const frOverrides: Record<string, string> = {
     'dataFolder.copyMissing': "Ce dossier est introuvable. Son lecteur n’est peut-être pas connecté.",
     'dataFolder.copyLocked': "Mindwtr ne peut pas supprimer cette copie maintenant. Redémarrez Mindwtr et réessayez.",
     'dataFolder.removeFromList': "Retirer de la liste",
+    'dataFolder.removeTitle': "Retirer cette copie de la liste ?",
+    'dataFolder.removeText': "Le dossier lui-même n’est pas supprimé. Mindwtr n’affiche plus son emplacement :",
     'dataFolder.deleteTitle': "Supprimer cette copie ?",
     'dataFolder.deleteText': "Tout le contenu de ce dossier est supprimé définitivement :",
     'sandbox.title': "Bac à sable · Données d’exemple",
