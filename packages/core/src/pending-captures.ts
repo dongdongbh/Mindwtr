@@ -668,19 +668,20 @@ export async function drainPendingCaptureQueue(deps: PendingCaptureDrainDeps): P
         || capture?.kind === 'pomodoro'
         || (capture?.kind === 'complete' && capture.source === 'apple-watch')
     );
-    const watchCommands = entries
-        .filter((entry) => isWatchCommand(entry.capture))
-        .sort((left, right) => {
-            const leftMs = left.capture?.createdAt ? Date.parse(left.capture.createdAt) : Number.POSITIVE_INFINITY;
-            const rightMs = right.capture?.createdAt ? Date.parse(right.capture.createdAt) : Number.POSITIVE_INFINITY;
-            const normalizedLeftMs = Number.isFinite(leftMs) ? leftMs : Number.POSITIVE_INFINITY;
-            const normalizedRightMs = Number.isFinite(rightMs) ? rightMs : Number.POSITIVE_INFINITY;
-            return normalizedLeftMs - normalizedRightMs || left.name.localeCompare(right.name);
-        });
-    let nextWatchCommand = 0;
-    const orderedEntries = entries.map((entry) => (
-        isWatchCommand(entry.capture) ? watchCommands[nextWatchCommand++] : entry
-    ));
+    const isTextCapture = (capture: PendingQueueItem | null) => (
+        capture !== null && (capture.kind === undefined || capture.kind === 'capture' || capture.kind === 'text')
+    );
+    const createdMs = ({ capture }: QueueEntry): number => {
+        const time = Date.parse(capture?.createdAt ?? '');
+        return Number.isFinite(time) ? time : Number.MAX_VALUE;
+    };
+    const inCreatedOrder = (queued: QueueEntry[], belongs: (capture: PendingQueueItem | null) => boolean): QueueEntry[] => {
+        const ordered = queued
+            .filter((entry) => belongs(entry.capture))
+            .sort((left, right) => createdMs(left) - createdMs(right) || left.name.localeCompare(right.name));
+        return queued.map((entry) => (belongs(entry.capture) ? ordered.shift()! : entry));
+    };
+    const orderedEntries = inCreatedOrder(inCreatedOrder(entries, isWatchCommand), isTextCapture);
 
 
     const tapTimeOf = (command: PendingCompletion | PendingDefer): number => (

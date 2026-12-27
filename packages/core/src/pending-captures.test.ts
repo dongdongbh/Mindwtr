@@ -348,6 +348,24 @@ describe('drainPendingCaptureQueue', () => {
         });
     });
 
+    it('files captures in the order they were made, not in the order of their random file names', async () => {
+        await openStore([]);
+        const line = (id: string, title: string, createdAt?: string) => ({
+            [`${id}.json`]: { id, title, source: 'android-quick-capture', ...(createdAt ? { createdAt } : {}) },
+        });
+        const queue = fakeQueue({
+            ...line('b7c1', 'Bread', '2026-12-27T13:00:00.001Z'),
+            ...line('1f02', 'Eggs', '2026-12-27T13:00:00.002Z'),
+            ...line('0a00', 'No time'),
+            ...line('e9d4', 'Milk', '2026-12-27T13:00:00.000Z'),
+        });
+
+        expect(await drainPendingCaptureQueue(storeDeps(queue.port))).toBe(4);
+
+        expect(useTaskStore.getState()._allTasks.map((entry) => entry.title)).toEqual(['Milk', 'Bread', 'Eggs', 'No time']);
+        expect(queue.stored.size).toBe(0);
+    });
+
     it('leaves audio and Pomodoro items in the queue untouched without their host ports', async () => {
         await openStore([task('open')]);
         const queue = fakeQueue({
