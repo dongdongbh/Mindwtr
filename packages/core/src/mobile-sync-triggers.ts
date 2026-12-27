@@ -238,7 +238,7 @@ export const createMobileSyncTriggers = (ports: MobileSyncTriggerPorts) => {
     if (!currentFingerprint || !previousFingerprint || currentFingerprint !== previousFingerprint) {
       return false;
     }
-    return now - lastAppStateSyncTriggerAt < APP_STATE_TRIGGER_DEDUPE_MS;
+    return Math.abs(now - lastAppStateSyncTriggerAt) < APP_STATE_TRIGGER_DEDUPE_MS;
   };
 
   const markAppStateSyncTrigger = (now: number) => {
@@ -437,7 +437,7 @@ export const createMobileSyncTriggers = (ports: MobileSyncTriggerPorts) => {
             .then((cadence) => {
               if (!isActive) return;
               const now = Date.now();
-              if (now - activeController.getLastAutoSyncAt() > cadence.foregroundMinIntervalMs) {
+              if (Math.abs(now - activeController.getLastAutoSyncAt()) > cadence.foregroundMinIntervalMs) {
                 if (shouldDedupeAppStateSyncTrigger(now) || !isActive) return;
                 markAppStateSyncTrigger(now);
                 void activeController.requestAutoSync(0, 'app-state-active').catch(reportError);

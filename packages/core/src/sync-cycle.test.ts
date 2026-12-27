@@ -1144,6 +1144,65 @@ describe('performSyncCycle', () => {
         expect(writeRemoteCalled).toBe(false);
     });
 
+    describe('a stored retry time that is further away than any wait the app sets', () => {
+        const NOW = '2026-01-01T00:00:00.000Z';
+        const cycleWithRetryIn = async (waitMs: number, settings: Partial<AppData['settings']> = {}) => {
+            const local = mockAppData([createMockTask('1', '2024-01-01T00:00:00.000Z')]);
+            local.settings.pendingRemoteWriteAt = '2025-12-31T23:59:59.000Z';
+            local.settings.pendingRemoteWriteRetryAt = new Date(Date.parse(NOW) + waitMs).toISOString();
+            local.settings.pendingRemoteWriteAttempts = 2;
+            Object.assign(local.settings, settings);
+            const logs: LogPayload[] = [];
+            const remoteWrites: AppData[] = [];
+            const localWrites: AppData[] = [];
+            let remoteReads = 0;
+            setLogger((payload) => logs.push(payload));
+            try {
+                const result = await performSyncCycle({
+                    readLocal: async () => local,
+                    readRemote: async () => { remoteReads += 1; return mockAppData(); },
+                    writeLocal: async (data) => { localWrites.push(data); },
+                    writeRemote: async (data) => { remoteWrites.push(data); },
+                    now: () => NOW,
+                });
+                return { result, remoteReads, remoteWrites, localWrites,
+                    limitLines: logs.filter((entry) => entry.context?.releaseCheck === 'v1.4.2/sync-wait-limit') };
+            } finally {
+                setLogger(consoleLogger);
+            }
+        };
+
+        it.each([
+            ['365 days', 365 * 24 * 60 * 60_000],
+            ['2 hours', 2 * 60 * 60_000],
+        ])('does not block sync for %s after a wrong clock was corrected', async (_label, waitMs) => {
+            const cycle = await cycleWithRetryIn(waitMs);
+            expect(cycle.result.status).toBe('success');
+            expect(cycle.remoteReads).toBe(1);
+            expect(cycle.remoteWrites).toHaveLength(1);
+            expect(cycle.localWrites.at(-1)?.settings.pendingRemoteWriteRetryAt).toBeUndefined();
+            expect(cycle.localWrites.at(-1)?.settings.pendingRemoteWriteAt).toBeUndefined();
+            expect(cycle.limitLines).toHaveLength(1);
+            expect(cycle.limitLines[0].context).toMatchObject({ aheadMinutes: Math.round(waitMs / 60_000) });
+        });
+
+        it('does not block sync when the retry time has no pending write beside it', async () => {
+            const cycle = await cycleWithRetryIn(365 * 24 * 60 * 60_000, { pendingRemoteWriteAt: undefined });
+            expect(cycle.result.status).toBe('success');
+            expect(cycle.remoteReads).toBe(1);
+        });
+
+        it.each([
+            ['the full hour that CloudKit can ask for', 60 * 60_000],
+            ['that hour after the clock moved back two seconds', 60 * 60_000 + 2_000],
+        ])('still waits %s', async (_label, waitMs) => {
+            const cycle = await cycleWithRetryIn(waitMs);
+            expect(cycle.result).toMatchObject({ status: 'skipped', skipped: 'pendingRemoteWriteBackoff', retryInMs: waitMs });
+            expect(cycle.remoteReads).toBe(0);
+            expect(cycle.limitLines).toEqual([]);
+        });
+    });
+
     it('increases pending remote write backoff when a recovery write fails again', async () => {
         const localWrites: AppData[] = [];
         const localWithPending = mockAppData([createMockTask('1', '2024-01-01T00:00:00.000Z')]);

@@ -26,6 +26,19 @@ describe('createWebdavSyncRateLimitController', () => {
         expect(controller.getBlockedUntil()).toBe(0);
     });
 
+    it('ends the cooldown when the clock was set back a year during it', () => {
+        const yearMs = 365 * 24 * 60 * 60_000;
+        let nowMs = yearMs;
+        const controller = createWebdavSyncRateLimitController({ now: () => nowMs });
+        for (const read of [() => controller.assertReady('webdav'), () => controller.getBlockedUntil()]) {
+            nowMs = yearMs;
+            controller.noteError('webdav', { status: 429 });
+            nowMs = 0;
+            expect(read).not.toThrow();
+            expect(controller.getBlockedUntil()).toBe(0);
+        }
+    });
+
     it('recognizes a rate-limit message, ignores other errors and other backends, and resets', () => {
         const controller = createWebdavSyncRateLimitController({ now: () => 0, cooldownMs: 10 });
 

@@ -1,5 +1,5 @@
 import { createSyncOrchestrator } from './sync-orchestrator';
-import { resolveSyncFailureCooldownMs } from './sync-runtime-utils';
+import { getRetryWaitMs, resolveSyncFailureCooldownMs } from './sync-runtime-utils';
 
 type SyncResult = {
     success: boolean;
@@ -116,7 +116,6 @@ const DEFAULT_INITIAL_SYNC_DELAY_MS = 1_500;
 const DEFAULT_PERIODIC_SYNC_INTERVAL_MS = 15 * 60 * 1000;
 const FOCUS_TRIGGER_DEDUPE_MS = 1_000;
 const REMOTE_WRITE_RETRY_MARGIN_MS = 1_000;
-const MAX_REMOTE_WRITE_RETRY_WAIT_MS = 60 * 60_000;
 
 export const createAutoSyncController = (
     options: AutoSyncControllerOptions
@@ -226,12 +225,13 @@ export const createAutoSyncController = (
         const retryAtMs = Date.parse(options.getPendingRemoteWriteRetryAt?.() ?? '');
         if (remoteWriteRetryTimer && retryAtMs === remoteWriteRetryAtMs) return;
         clearRemoteWriteRetry();
-        if (!allowDeferredWork || disposed || !Number.isFinite(retryAtMs) || retryAtMs <= now()) return;
+        const waitMs = getRetryWaitMs(retryAtMs, now());
+        if (!allowDeferredWork || disposed || waitMs === 0) return;
         remoteWriteRetryAtMs = retryAtMs;
         remoteWriteRetryTimer = setTimer(() => {
             remoteWriteRetryTimer = null;
             if (disposed) return;
-            if (now() < retryAtMs) {
+            if (getRetryWaitMs(retryAtMs, now()) > 0) {
                 refreshRemoteWriteRetry();
                 return;
             }
@@ -244,12 +244,12 @@ export const createAutoSyncController = (
             }, true);
             if (!runtimeActive) return;
             void requestAutoSync(0, 'remote-write-retry').catch((error) => options.reportError('Sync failed', error));
-        }, Math.min(retryAtMs - now() + REMOTE_WRITE_RETRY_MARGIN_MS, MAX_REMOTE_WRITE_RETRY_WAIT_MS));
+        }, waitMs + REMOTE_WRITE_RETRY_MARGIN_MS);
     };
 
     const scheduleAutoRetryAfterCooldown = (source: string, replaceExisting = false) => {
         if (!allowDeferredWork) return;
-        const waitMs = Math.max(0, autoSyncRetryAfter - now());
+        const waitMs = getRetryWaitMs(autoSyncRetryAfter, now());
         if (replaceExisting) {
             clearSyncThrottle();
             trace('Auto sync retry scheduled after failure', {
@@ -272,7 +272,7 @@ export const createAutoSyncController = (
     };
 
     const shouldRunAutoSyncNow = (source: string) => {
-        if (now() >= autoSyncRetryAfter) return true;
+        if (getRetryWaitMs(autoSyncRetryAfter, now()) === 0) return true;
         scheduleAutoRetryAfterCooldown(source);
         return false;
     };
@@ -314,7 +314,7 @@ export const createAutoSyncController = (
                 adaptiveMinIntervalMs,
             } = resolveEffectiveMinIntervalMs(request.minIntervalMs);
             const nowMs = now();
-            const elapsedMs = nowMs - lastAutoSyncAt;
+            const elapsedMs = Math.abs(nowMs - lastAutoSyncAt);
             if (effectiveMinIntervalMs < adaptiveMinIntervalMs && elapsedMs < adaptiveMinIntervalMs) {
                 trace('Auto sync local change skipped adaptive pacing', {
                     releaseCheck: 'v1.3.7/local-change-upload',
@@ -404,7 +404,7 @@ export const createAutoSyncController = (
                     cooldownMs: String(cooldownMs),
                     consecutiveFailures: String(consecutiveAutoSyncFailures),
                 });
-                autoSyncRetryAfter = Math.max(autoSyncRetryAfter, now() + cooldownMs);
+                autoSyncRetryAfter = now() + Math.max(getRetryWaitMs(autoSyncRetryAfter, now()), cooldownMs);
                 scheduleAutoRetryAfterCooldown(request.source, true);
             }
             if (!result.success && result.error && !ignorableFailure) {
@@ -475,8 +475,8 @@ export const createAutoSyncController = (
         handleFocus: () => {
             if (!allowDeferredWork || !canRunWindowSync()) return;
             const nowMs = now();
-            if (nowMs - lastFocusTriggerAt < FOCUS_TRIGGER_DEDUPE_MS) return;
-            if (nowMs - lastAutoSyncAt > focusMinIntervalMs) {
+            if (Math.abs(nowMs - lastFocusTriggerAt) < FOCUS_TRIGGER_DEDUPE_MS) return;
+            if (Math.abs(nowMs - lastAutoSyncAt) > focusMinIntervalMs) {
                 lastFocusTriggerAt = nowMs;
                 trace('Auto sync trigger', { source: 'focus' });
                 void requestAutoSync(undefined, 'focus').catch((error) => options.reportError('Sync failed', error));
@@ -556,7 +556,7 @@ export const createAutoSyncController = (
         getAutoSyncWaitMs: () => {
             const nowMs = now();
             const { minIntervalMs } = resolveEffectiveMinIntervalMs(undefined);
-            return Math.max(0, autoSyncRetryAfter - nowMs, minIntervalMs - (nowMs - lastAutoSyncAt));
+            return Math.max(getRetryWaitMs(autoSyncRetryAfter, nowMs), minIntervalMs - Math.abs(nowMs - lastAutoSyncAt), 0);
         },
         dispose: () => {
             disposed = true;

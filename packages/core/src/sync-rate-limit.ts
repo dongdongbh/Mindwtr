@@ -1,4 +1,4 @@
-import { isWebdavRateLimitedError } from './sync-runtime-utils';
+import { getRetryWaitMs, isWebdavRateLimitedError } from './sync-runtime-utils';
 import type { SyncBackend } from './sync-service-utils';
 
 export const WEBDAV_SYNC_COOLDOWN_MS = 60_000;
@@ -23,7 +23,7 @@ export const createWebdavSyncRateLimitController = (
             if (backend !== 'webdav') return;
             if (!blockedUntil) return;
             const nowMs = now();
-            if (nowMs >= blockedUntil) {
+            if (getRetryWaitMs(blockedUntil, nowMs) === 0) {
                 blockedUntil = 0;
                 return;
             }
@@ -41,7 +41,7 @@ export const createWebdavSyncRateLimitController = (
         },
         getBlockedUntil() {
             if (!blockedUntil) return 0;
-            if (now() >= blockedUntil) {
+            if (getRetryWaitMs(blockedUntil, now()) === 0) {
                 blockedUntil = 0;
                 return 0;
             }

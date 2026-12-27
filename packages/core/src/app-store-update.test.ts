@@ -23,6 +23,7 @@ describe('device-local update check expiry inherited from RN', () => {
         ['100', day + 99, false], ['100', day + 100, true],
         ['101', 100, false], ['invalid', 100, true], ['100ms', day + 100, true],
         ['-5', day, true],
+        [String(365 * day), day, true], [String(day + 1), 1, true],
     ])('last check %s at %i is due: %s', (raw, now, due) => {
         expect(shouldCheckForAppUpdate(raw, now)).toBe(due);
     });

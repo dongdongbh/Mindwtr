@@ -49,6 +49,12 @@ const CLOUDKIT_RETRY_AFTER_PATTERN = /\[retryAfter=(\d+(?:\.\d+)?)\]/i;
 
 
 const MAX_HONOURED_RETRY_AFTER_MS = 60 * 60 * 1000;
+const RETRY_WAIT_CLOCK_TOLERANCE_MS = 60 * 1000;
+
+export const getRetryWaitMs = (retryAtMs: number, nowMs: number): number => {
+    const waitMs = retryAtMs - nowMs;
+    return waitMs > 0 && waitMs <= MAX_HONOURED_RETRY_AFTER_MS + RETRY_WAIT_CLOCK_TOLERANCE_MS ? waitMs : 0;
+};
 
 export const parseCloudKitRetryAfterMs = (error: unknown): number | null => {
     const message = error instanceof Error ? error.message : String(error || '');
@@ -98,7 +104,7 @@ export const createWebdavDownloadBackoff = (options: WebdavDownloadBackoffOption
         getBlockedUntil(attachmentId: string): number | null {
             const blockedUntil = backoff.get(attachmentId);
             if (!blockedUntil) return null;
-            if (Date.now() >= blockedUntil) {
+            if (getRetryWaitMs(blockedUntil, Date.now()) === 0) {
                 backoff.delete(attachmentId);
                 return null;
             }
@@ -113,7 +119,7 @@ export const createWebdavDownloadBackoff = (options: WebdavDownloadBackoffOption
         },
         prune(now = Date.now()): void {
             for (const [id, blockedUntil] of backoff) {
-                if (blockedUntil <= now) {
+                if (getRetryWaitMs(blockedUntil, now) === 0) {
                     backoff.delete(id);
                 }
             }

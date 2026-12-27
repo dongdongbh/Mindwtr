@@ -144,6 +144,28 @@ describe('mobile sync triggers', () => {
     triggers.dispose();
   });
 
+  it('syncs on resume after the clock was set back a year while the app was open', async () => {
+    const yearMs = 365 * 24 * 60 * 60_000;
+    const start = Date.parse('2026-11-16T12:00:00.000Z');
+    vi.setSystemTime(start + yearMs);
+    const { ports } = createPorts({ initialAppState: 'background' });
+    const triggers = createMobileSyncTriggers(ports);
+    triggers.start();
+    await flush();
+    triggers.handleAppStateChange('active');
+    await flush();
+    const before = vi.mocked(ports.performSync).mock.calls.length;
+    expect(before).toBeGreaterThan(0);
+    triggers.handleAppStateChange('inactive');
+    await flush();
+    const left = vi.mocked(ports.performSync).mock.calls.length;
+    vi.setSystemTime(start);
+    triggers.handleAppStateChange('active');
+    await flush();
+    expect(ports.performSync).toHaveBeenCalledTimes(left + 1);
+    triggers.dispose();
+  });
+
   it('syncs a data change after the debounce only when the sync payload changed', async () => {
     const fake = createPorts();
     const triggers = createMobileSyncTriggers(fake.ports);

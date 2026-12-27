@@ -3,6 +3,7 @@ import {
     cloneAppData,
     createWebdavDownloadBackoff,
     getErrorStatus,
+    getRetryWaitMs,
     isWebdavRateLimitedError,
     parseCloudKitRetryAfterMs,
     resolveSyncFailureCooldownMs,
@@ -91,6 +92,32 @@ describe('sync-runtime-utils', () => {
         expect(backoff.getBlockedUntil('busy')).toBe(2_000);
 
         nowSpy.mockRestore();
+    });
+
+    it('downloads again when the clock was set back a year during a download wait', () => {
+        const backoff = createWebdavDownloadBackoff({ missingBackoffMs: 15 * 60_000, errorBackoffMs: 2 * 60_000 });
+        const nowSpy = vi.spyOn(Date, 'now').mockReturnValue(365 * 24 * 60 * 60_000);
+        backoff.setFromError('asked', { status: 500 });
+        backoff.setFromError('pruned', { status: 404 });
+        nowSpy.mockReturnValue(0);
+        expect(backoff.getBlockedUntil('asked')).toBeNull();
+        backoff.prune();
+        expect(backoff.size()).toBe(0);
+        nowSpy.mockRestore();
+    });
+
+    it('counts a wait as over when it is longer than any wait the app sets, and never shortens one it sets', () => {
+        const hourMs = 60 * 60_000;
+        const longest = resolveSyncFailureCooldownMs({
+            error: '[retryAfter=999999]', consecutiveFailures: 99, baseMs: 5_000, maxMs: 5 * 60_000,
+        });
+        expect(longest).toBe(hourMs);
+        expect(getRetryWaitMs(1_000 + longest, 1_000)).toBe(longest);
+        expect(getRetryWaitMs(1_000 + longest + 60_000, 1_000)).toBe(longest + 60_000);
+        expect(getRetryWaitMs(1_000 + longest + 60_001, 1_000)).toBe(0);
+        expect(getRetryWaitMs(1_000, 1_000)).toBe(0);
+        expect(getRetryWaitMs(999, 1_000)).toBe(0);
+        expect(getRetryWaitMs(Number.NaN, 1_000)).toBe(0);
     });
 
     it('reads the delay CloudKit asked for out of a bridge error (#948)', () => {

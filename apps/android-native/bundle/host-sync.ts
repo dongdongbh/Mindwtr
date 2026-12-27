@@ -75,6 +75,7 @@ import {
     type SyncCryptoPrimitives,
     type SyncSecretStoragePort,
     type SyncSecretAccessibility,
+    getRetryWaitMs,
 } from '@mindwtr/core';
 
 
@@ -688,7 +689,8 @@ export const createNativeSync = (bindings: NativeSyncBindings, fileEncryptionSta
         const retryAt = useTaskStore.getState().settings.pendingRemoteWriteRetryAt;
         const retryAtMs = Date.parse(retryAt ?? '');
         if (!retryAt || retryAt === iosRetriedRemoteWriteAt || !Number.isFinite(retryAtMs)) return null;
-        return retryAtMs + IOS_REMOTE_WRITE_RETRY_MARGIN_MS;
+        const nowMs = Date.now();
+        return retryAtMs > nowMs && getRetryWaitMs(retryAtMs, nowMs) === 0 ? nowMs : retryAtMs + IOS_REMOTE_WRITE_RETRY_MARGIN_MS;
     };
 
     const assertSelfHostedSyncAdmission = async () => {
@@ -757,7 +759,7 @@ export const createNativeSync = (bindings: NativeSyncBindings, fileEncryptionSta
             const startedAt = Date.now();
             const answer = await service.performMobileSync(syncPathOverride, options);
             if (fatalCleanupError) throw fatalCleanupError;
-            if (retryAt && Date.parse(retryAt) <= startedAt) iosRetriedRemoteWriteAt = retryAt;
+            if (retryAt && getRetryWaitMs(Date.parse(retryAt), startedAt) === 0) iosRetriedRemoteWriteAt = retryAt;
             if (before) {
                 const after = useTaskStore.getState().settings;
                 if ((after.lastSyncStatus === 'success' || after.lastSyncStatus === 'conflict')

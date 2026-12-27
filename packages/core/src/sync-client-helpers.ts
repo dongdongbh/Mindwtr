@@ -208,7 +208,7 @@ export const shouldRunAttachmentCleanup = (
     if (!lastCleanupAt) return true;
     const parsed = Date.parse(lastCleanupAt);
     if (Number.isNaN(parsed)) return true;
-    return Date.now() - parsed >= intervalMs;
+    return Math.abs(Date.now() - parsed) >= intervalMs;
 };
 
 export const normalizeCloudProvider = (

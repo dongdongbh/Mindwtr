@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { shouldCheckForAppUpdate } from '@mindwtr/core';
 
 import {
     APP_STORE_LISTING_URL,
@@ -41,7 +42,6 @@ import type { RecommendedDownload, SettingsUpdateModalProps } from './SettingsUp
 const UPDATE_BADGE_AVAILABLE_KEY = 'mindwtr-update-available';
 const UPDATE_BADGE_LAST_CHECK_KEY = 'mindwtr-update-last-check';
 const UPDATE_BADGE_LATEST_KEY = 'mindwtr-update-latest';
-const UPDATE_BADGE_INTERVAL_MS = 1000 * 60 * 60 * 24;
 
 type UseSettingsAboutPageOptions = {
     t: SettingsLabels;
@@ -197,15 +197,13 @@ export function useSettingsAboutPage({
 
         if (!installSourceResolved) return;
         if (!isAutoUpdateCheckAllowed(installSource)) return;
-        let lastCheck = 0;
+        let lastCheck: string | null = null;
         try {
-            lastCheck = Number(
-                localStorage.getItem(UPDATE_BADGE_LAST_CHECK_KEY) || 0,
-            );
+            lastCheck = localStorage.getItem(UPDATE_BADGE_LAST_CHECK_KEY);
         } catch (error) {
             reportError('Failed to read update check timestamp', error);
         }
-        if (Date.now() - lastCheck < UPDATE_BADGE_INTERVAL_MS) return;
+        if (!shouldCheckForAppUpdate(lastCheck)) return;
         try {
             localStorage.setItem(UPDATE_BADGE_LAST_CHECK_KEY, String(Date.now()));
         } catch (error) {

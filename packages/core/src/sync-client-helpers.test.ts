@@ -194,6 +194,7 @@ describe('sync-client-helpers', () => {
 
         expect(shouldRunAttachmentCleanup(recent)).toBe(false);
         expect(shouldRunAttachmentCleanup(stale)).toBe(true);
+        expect(shouldRunAttachmentCleanup(new Date(now + 365 * DEFAULT_ATTACHMENT_CLEANUP_INTERVAL_MS).toISOString())).toBe(true);
     });
 
     it('creates a named LocalSyncAbort error', () => {

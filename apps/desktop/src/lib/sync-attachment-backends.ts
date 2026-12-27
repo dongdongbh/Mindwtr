@@ -31,6 +31,7 @@ import {
     isWebdavRemoteWriteConflictError,
     isWebdavRateLimitedError,
     normalizeStrongWebdavEtag,
+    getRetryWaitMs,
     parseCloudKitAttachmentKey,
     handleRemoteAttachmentNotFound,
     validateAttachmentForUpload,
@@ -484,17 +485,14 @@ const recordUploadValidationFailure = (
     && recordAttachmentUploadFailure(deps, attachment, reason, progressBytes).mutated
 );
 
-const getWebdavAttachmentRateLimitRemainingMs = (): number => Math.max(0, webdavAttachmentRateLimitedUntil - Date.now());
+const getWebdavAttachmentRateLimitRemainingMs = (): number => getRetryWaitMs(webdavAttachmentRateLimitedUntil, Date.now());
 
 const markWebdavAttachmentRateLimited = (
     error: unknown,
     deps: Pick<AttachmentBackendDeps, 'logSyncWarning'>,
 ): boolean => {
     if (!isWebdavRateLimitedError(error)) return false;
-    webdavAttachmentRateLimitedUntil = Math.max(
-        webdavAttachmentRateLimitedUntil,
-        Date.now() + WEBDAV_ATTACHMENT_COOLDOWN_MS,
-    );
+    webdavAttachmentRateLimitedUntil = Date.now() + WEBDAV_ATTACHMENT_COOLDOWN_MS;
     logAttachmentWarning(deps, 'WebDAV rate limited; pausing attachment sync', error);
     return true;
 };

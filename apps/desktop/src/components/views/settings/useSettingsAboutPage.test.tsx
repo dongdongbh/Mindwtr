@@ -96,6 +96,18 @@ describe('useSettingsAboutPage background update check', () => {
         );
     });
 
+    it('checks again when the stored check lies a year ahead of a corrected clock, but not twice in a day', async () => {
+        const dayMs = 24 * 60 * 60 * 1000;
+        runtimeMock.getInstallSourceOrFallback.mockResolvedValue('winget');
+        window.localStorage.setItem('mindwtr-update-last-check', String(Date.now() + 365 * dayMs));
+        const first = render(<Harness />);
+        await waitFor(() => expect(updateServiceMock.checkForUpdates).toHaveBeenCalledTimes(1));
+        first.unmount();
+        render(<Harness />);
+        await new Promise((resolve) => setTimeout(resolve, 50));
+        expect(updateServiceMock.checkForUpdates).toHaveBeenCalledTimes(1);
+    });
+
     it('reports the localized copy, not the error message, when the check is rate-limited', async () => {
         const labels = getEnglishSettingsLabels();
         runtimeMock.getInstallSourceOrFallback.mockResolvedValue('scoop');

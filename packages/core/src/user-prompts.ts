@@ -353,11 +353,8 @@ export function shouldCheckUpdateReminder({
     updateReminderAllowed,
 }: UpdateReminderCheckInput): boolean {
     if (!updateReminderAllowed) return false;
-    return isCooldownElapsed(
-        promptState?.update?.lastCheckedAt,
-        nowMs,
-        UPDATE_REMINDER_CHECK_INTERVAL_MS,
-    );
+    const lastCheckedMs = parseTimeMs(promptState?.update?.lastCheckedAt);
+    return lastCheckedMs === null || Math.abs(nowMs - lastCheckedMs) >= UPDATE_REMINDER_CHECK_INTERVAL_MS;
 }
 
 export function recordUpdateReminderChecked(

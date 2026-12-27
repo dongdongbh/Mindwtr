@@ -320,6 +320,14 @@ describe('user prompt state', () => {
         })).toBe(false);
     });
 
+    it('checks for updates again when the stored check lies far ahead of a corrected clock', () => {
+        expect(shouldCheckUpdateReminder({
+            nowMs: baseMs,
+            promptState: recordUpdateReminderChecked(buildEligibleState(), baseMs + 365 * dayMs),
+            updateReminderAllowed: true,
+        })).toBe(true);
+    });
+
     it('shows update reminders when meaningfully behind and not dismissed for that version', () => {
         const state = buildUpdateEligibleState();
         expect(shouldShowUpdateReminder({

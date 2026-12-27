@@ -1510,7 +1510,10 @@ describe('desktop sync attachment backends', () => {
         expect(fsMocks.mkdir).not.toHaveBeenCalled();
     });
 
-    it('keeps WebDAV attachment sync in cooldown across repeated sync runs after rate limiting', async () => {
+    it.each([
+        ['the cooldown ends', 60_000],
+        ['the clock is set back a year', -365 * 24 * 60 * 60_000],
+    ])('keeps WebDAV attachment sync in cooldown across repeated sync runs after rate limiting until %s', async (_label, clockStepMs) => {
         vi.useFakeTimers();
         vi.setSystemTime(new Date('2026-06-12T00:00:00.000Z'));
         const rateLimitError = Object.assign(new Error('WebDAV MKCOL failed (503)'), { status: 503 });
@@ -1589,8 +1592,9 @@ describe('desktop sync attachment backends', () => {
         );
 
 
-        vi.advanceTimersByTime(60_000);
+        const afterStep = Date.now() + clockStepMs;
         vi.useRealTimers();
+        vi.useFakeTimers({ toFake: ['Date'], now: afterStep });
         coreMocks.webdavMakeDirectory.mockResolvedValueOnce(undefined);
 
         const recovered = await syncWebdavAttachments(
@@ -1603,6 +1607,7 @@ describe('desktop sync attachment backends', () => {
         expect(coreMocks.webdavMakeDirectory).toHaveBeenCalledTimes(2);
         expect(recovered).not.toBeNull();
         expect((recovered as AppData).tasks[0].attachments?.[0]?.cloudKey).toBeTruthy();
+        vi.useRealTimers();
     });
 
     it.each([[false, 11], [true, 11], [true, 100]] as const)('caps WebDAV upload batches and reports deferred transfers (activation=%s, files=%s)', async (activationProbe, attachmentCount) => {

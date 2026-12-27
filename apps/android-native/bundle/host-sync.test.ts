@@ -1432,6 +1432,24 @@ describe('event-owned iOS stored/resume pacing', () => {
         expect(fixture.sync.syncChangeSchedule(true)).toEqual({ delayMs: 11_000 });
     });
 
+    it('runs a deferred remote write at once, and only once, when its retry time lies a year ahead of a corrected clock', async () => {
+        resetForTests(); serve();
+        let now = Date.parse('2026-11-16T12:00:00.000Z');
+        spyOn(Date, 'now').mockImplementation(() => now);
+        const fixture = configured();
+        expect(await fixture.sync.performStoredAutomaticSync('startup')).toEqual({ success: true, skipped: false });
+        now += 60_000;
+        const farAhead = new Date(now + 365 * 24 * 60 * 60_000).toISOString();
+        const deferFarAhead = () => core.useTaskStore.setState((state) => ({
+            settings: { ...state.settings, pendingRemoteWriteRetryAt: farAhead } }) as never);
+        deferFarAhead();
+        expect(fixture.sync.syncChangeSchedule(true)).toEqual({ delayMs: 0 });
+        expect(await fixture.sync.performStoredAutomaticSync('change')).toMatchObject({ success: true });
+        expect(fixture.sync.state().cycles).toBe(2);
+        deferFarAhead();
+        expect(fixture.sync.syncChangeSchedule(true)).toEqual({ delayMs: null });
+    });
+
     it('reports the Menu tab sync badge from the stored sync, an unsynced edit and a failed sync like RN', async () => {
         resetForTests(); serve();
         let now = 100_000;

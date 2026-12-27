@@ -1511,10 +1511,12 @@ describe('createAutoSyncController deferred remote write retry', () => {
     const createDeferringHarness = (options: { isRuntimeActive?: () => boolean; canSync?: () => Promise<boolean> } = {}) => {
         const scheduler = createManualScheduler(START_MS);
         const store: { retryAt: string | undefined } = { retryAt: undefined };
+        const clock = { offsetMs: 0 };
+        const deviceNow = () => scheduler.now() + clock.offsetMs;
         const outcomes: Array<{ success: boolean; error?: string; retryInMs?: number }> = [];
         const performSync = vi.fn(async () => {
             const next = outcomes.shift() ?? { success: true };
-            store.retryAt = next.retryInMs === undefined ? undefined : iso(scheduler.now() + next.retryInMs);
+            store.retryAt = next.retryInMs === undefined ? undefined : iso(deviceNow() + next.retryInMs);
             return { success: next.success, error: next.error };
         });
         const logInfo = vi.fn();
@@ -1531,13 +1533,13 @@ describe('createAutoSyncController deferred remote write retry', () => {
             isRuntimeActive: options.isRuntimeActive ?? (() => true),
             getPendingRemoteWriteRetryAt: () => store.retryAt,
             logInfo,
-            now: scheduler.now,
+            now: deviceNow,
             setTimer,
             clearTimer: scheduler.clearTimer,
             minIntervalMs: 0,
             periodicSyncIntervalMs: null,
         });
-        return { scheduler, store, outcomes, performSync, controller, logInfo, timerDelays };
+        return { scheduler, store, clock, outcomes, performSync, controller, logInfo, timerDelays };
     };
 
     it('starts a sync by itself once the deferred upload may retry', async () => {
@@ -1602,24 +1604,67 @@ describe('createAutoSyncController deferred remote write retry', () => {
         expect(scheduler.getTimerCount()).toBe(0);
     });
 
-    it('waits at most an hour per timer for a retry time far ahead and syncs only once it arrives', async () => {
-        const { scheduler, outcomes, performSync, controller, timerDelays } = createDeferringHarness();
-        const thirtyDaysMs = 30 * 24 * 60 * 60_000;
-        outcomes.push({ success: true, retryInMs: thirtyDaysMs });
+    it('waits for the longest retry time that CloudKit can ask for', async () => {
+        const { scheduler, outcomes, performSync, controller } = createDeferringHarness();
+        outcomes.push({ success: true, retryInMs: 60 * 60_000 });
         await controller.requestSync();
-        expect(timerDelays).toEqual([60 * 60_000]);
 
-        await scheduler.advanceBy(1);
-        await settle();
-        expect(performSync).toHaveBeenCalledTimes(1);
         await scheduler.advanceBy(60 * 60_000);
         await settle();
         expect(performSync).toHaveBeenCalledTimes(1);
-        expect(timerDelays).toEqual([60 * 60_000, 60 * 60_000]);
-
-        await scheduler.advanceBy(thirtyDaysMs);
+        await scheduler.advanceBy(2_000);
         await waitForAssertion(() => expect(performSync).toHaveBeenCalledTimes(2));
-        expect(timerDelays.every((delay) => delay <= 60 * 60_000)).toBe(true);
+    });
+
+    it('does not wait for a retry time that no wait of the app can reach, and does not loop on it', async () => {
+        const { scheduler, outcomes, performSync, controller, timerDelays } = createDeferringHarness();
+        const yearMs = 365 * 24 * 60 * 60_000;
+        outcomes.push({ success: true, retryInMs: yearMs }, { success: true, retryInMs: yearMs });
+        await controller.requestSync();
+        controller.refreshRemoteWriteRetry();
+        await controller.requestSync();
+        await scheduler.advanceBy(24 * 60 * 60_000);
+        await settle();
+        expect(performSync).toHaveBeenCalledTimes(2);
+        expect(timerDelays).toEqual([]);
+    });
+
+    it('syncs when the armed timer ends after the clock was set back a year', async () => {
+        const { scheduler, outcomes, performSync, controller, clock } = createDeferringHarness();
+        const yearMs = 365 * 24 * 60 * 60_000;
+        clock.offsetMs = yearMs;
+        outcomes.push({ success: true, retryInMs: 10_000 });
+        await controller.requestSync();
+        clock.offsetMs = 0;
+        await scheduler.advanceBy(11_000);
+        await waitForAssertion(() => expect(performSync).toHaveBeenCalledTimes(2));
+    });
+
+    it('syncs on the next trigger after failures under a wrong clock, once the clock is set back', async () => {
+        const { scheduler, outcomes, performSync, controller, clock } = createDeferringHarness();
+        clock.offsetMs = 20 * 24 * 60 * 60_000;
+        outcomes.push({ success: false, error: 'certificate expired' });
+        await controller.requestSync();
+        clock.offsetMs = 0;
+        expect(controller.getAutoSyncWaitMs()).toBe(0);
+        controller.handleFocus();
+        await waitForAssertion(() => expect(performSync).toHaveBeenCalledTimes(2));
+        expect(scheduler.now()).toBe(START_MS);
+    });
+
+    it('waits the full cooldown for a failure that comes after the clock was set back', async () => {
+        const { scheduler, outcomes, performSync, controller, clock, timerDelays } = createDeferringHarness();
+        clock.offsetMs = 20 * 24 * 60 * 60_000;
+        outcomes.push({ success: false, error: 'certificate expired' }, { success: false, error: 'server down' });
+        await controller.requestSync();
+        clock.offsetMs = 0;
+        await controller.requestSync();
+        expect(timerDelays).toEqual([60_000, 120_000]);
+        await scheduler.advanceBy(119_999);
+        await settle();
+        expect(performSync).toHaveBeenCalledTimes(2);
+        await scheduler.advanceBy(1);
+        await waitForAssertion(() => expect(performSync).toHaveBeenCalledTimes(3));
     });
 
     it('drops the retry when sync stops', async () => {

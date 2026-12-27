@@ -1,6 +1,6 @@
 import type { AppData, Attachment, Area, Person, Project, Task } from './types';
 import { logInfo, logWarn } from './logger';
-import { parseCloudKitRetryAfterMs, resolveSyncFailureCooldownMs } from './sync-runtime-utils';
+import { getRetryWaitMs, parseCloudKitRetryAfterMs, resolveSyncFailureCooldownMs } from './sync-runtime-utils';
 import {
     PREPARED_UNCHANGED,
     type ClockSkewWarning,
@@ -1383,8 +1383,15 @@ const getPendingRemoteWriteBlockedMs = (data: AppData, nowIso: string): number =
     if (!isValidTimestamp(data.settings.pendingRemoteWriteRetryAt)) return 0;
     const retryAtMs = Date.parse(data.settings.pendingRemoteWriteRetryAt as string);
     const nowMs = Date.parse(nowIso);
-    if (!Number.isFinite(retryAtMs) || !Number.isFinite(nowMs)) return 0;
-    return Math.max(0, retryAtMs - nowMs);
+    const waitMs = getRetryWaitMs(retryAtMs, nowMs);
+    if (waitMs === 0 && retryAtMs > nowMs) {
+        logInfo('Sync ignored a retry time further away than any wait the app sets', {
+            scope: 'sync',
+            force: true,
+            context: { releaseCheck: 'v1.4.2/sync-wait-limit', aheadMinutes: Math.round((retryAtMs - nowMs) / 60_000) },
+        });
+    }
+    return waitMs;
 };
 
 const getSyncErrorMessage = (error: unknown): string | undefined => {

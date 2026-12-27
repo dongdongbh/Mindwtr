@@ -7,7 +7,7 @@ export const UPDATE_BADGE_INTERVAL_MS = 1000 * 60 * 60 * 24;
 
 
 export const shouldCheckForAppUpdate = (rawLastCheck: string | null | undefined, now = Date.now()): boolean => (
-    !(now - Number.parseInt(rawLastCheck || '0', 10) < UPDATE_BADGE_INTERVAL_MS)
+    !(Math.abs(now - Number.parseInt(rawLastCheck || '0', 10)) < UPDATE_BADGE_INTERVAL_MS)
 );
 
 
