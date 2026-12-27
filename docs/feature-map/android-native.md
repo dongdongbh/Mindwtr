@@ -323,7 +323,8 @@ Every alert (questions, notices and errors) uses `ThemedAlert`, the native copy 
 - Shortcuts: Swipe a row right for Done or Focus, and left for Organize, Dates…, Delete.
 - Selectors: `contexts-list`, `list-search`, `token-picker-list`
 - Code: `apps/android-native/android/app/src/main/java/tech/dongdongbh/mindwtr/pilot/ContextsScreen.kt`
-- Checks: `apps/android-native/scripts/check-review-device.mjs`, `apps/android-native/scripts/check-review-organize-device.mjs`
+- Checks: `apps/android-native/scripts/check-review-device.mjs`, `apps/android-native/scripts/check-review-organize-device.mjs`, `packages/core/src/hide-later-steps.test.ts`
+- Hide later steps (#1539): Filters shows this switch while a step of an ordered project or section waits for an earlier step, or while the choice is on. Core sends it as `filters.hideLaterSteps`. It uses the same rule as Focus. A saved filter and its widget keep it.
 - Notes: The bulk bar here adds Add context and Remove context. While a saved filter is selected, the list uses that filter's sort. A sort change then lasts only until another saved filter is chosen or saved, and does not change the global sort. Back from the Contexts screen clears the selected saved filter and its sort, as in RN; switching quick-access tabs keeps them. A filter saved here stores no sort, so it follows the global sort (#1485). The saved-filter chips fit their text, as RN's do. To save the current contexts as a filter, open Filters › Save, as in RN. The name starts as the selected contexts joined by " + ". Cancel and Save return to the Filters sheet.
 
 ## Trash

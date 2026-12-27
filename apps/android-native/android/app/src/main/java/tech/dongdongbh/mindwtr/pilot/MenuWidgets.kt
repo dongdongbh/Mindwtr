@@ -684,19 +684,16 @@ internal fun FilterSheet(host: FilterSheetHost, view: JSONObject, open: JSONObje
                         }
                     }
                     view.optJSONObject("archivedProjectsToggle")?.let { toggle ->
-                        val label = toggle.getString("label")
-                        val on = toggle.getBoolean("value")
-                        Row(Modifier.fillMaxWidth().heightIn(min = 44.dp).toggleable(on, enabled = idle, role = Role.Switch) { archivedProjects(it) }
-                            .semantics { contentDescription = label }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                            Text(label, style = rnText(15, 500), color = c.text, modifier = Modifier.weight(1f))
-                            RnSwitchGraphic(on, true, LocalTheme.current.referenceSwitch)
-                        }
+                        SheetSwitch(toggle.getString("label"), toggle.getBoolean("value"), idle) { archivedProjects(it) }
                     }
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         val statuses = filters.menuObjects("statuses")
                         if (statuses.isNotEmpty()) {
                             SheetLabel(t("taskEdit.statusLabel"))
                             ChipFlow(statuses, idle) { filterEdit(it) }
+                        }
+                        filters.optJSONObject("hideLaterSteps")?.let { choice ->
+                            SheetSwitch(choice.getString("label"), choice.getBoolean("selected"), idle) { filterEdit(choice.getJSONObject("edit")) }
                         }
                         filters.optJSONObject("taskDates")?.let { dates ->
                             Disclosure(dates.getString("label"), dates.menuObjects("options"), all, open.optBoolean("taskDates"), idle,
@@ -745,6 +742,15 @@ internal fun FilterSheet(host: FilterSheetHost, view: JSONObject, open: JSONObje
                     .clickable(role = Role.Button) { closeFilters() }.padding(horizontal = 10.dp, vertical = 12.dp))
             }
         }
+    }
+}
+
+@Composable
+private fun SheetSwitch(label: String, on: Boolean, enabled: Boolean, change: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth().heightIn(min = 44.dp).toggleable(on, enabled = enabled, role = Role.Switch, onValueChange = change)
+        .semantics { contentDescription = label }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        Text(label, style = rnText(15, 500), color = LocalTheme.current.colors.text, modifier = Modifier.weight(1f))
+        RnSwitchGraphic(on, true, LocalTheme.current.referenceSwitch)
     }
 }
 
