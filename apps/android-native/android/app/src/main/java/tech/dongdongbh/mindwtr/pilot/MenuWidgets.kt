@@ -494,7 +494,9 @@ fun MenuDialogs(model: InboxViewModel) = with(model.menu) {
         "bulkTag" -> AddTagDialog(model, open)
         "organize" -> OrganizeDialog(model, open)
         "move" -> MoveDialog(model, open)
-        "newSection", "addTask", "contextsSave" -> CreateDialog(model, open)
+        "newSection", "addTask", "contextsSave", WEEKLY_RENAME_DIALOG -> CreateDialog(model, open)
+        WEEKLY_PROJECT_DIALOG -> WeeklyProjectMenu(model, open)
+        WEEKLY_AREA_DIALOG -> WeeklyProjectAreas(model, open)
         "tokens" -> TokenPicker(model, open)
         "startReview", "reviewScope", "reviewMove", "reviewTag" -> ReviewDialog(model, open)
         "projectTask" -> ProjectTaskPrompt(model, open)
@@ -915,7 +917,7 @@ private fun CreateDialog(model: InboxViewModel, open: JSONObject) = with(model.m
         Text(if (section) t("viewSections.add") else if (contextsSave) t("savedFilters.saveTitle") else open.getString("title"), style = rnText(17, 700), color = c.text, modifier = Modifier.semantics { heading() })
         val focus = remember { FocusRequester() }
         LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
-        val label = if (section) t("viewSections.nameHint") else if (contextsSave) t("savedFilters.namePlaceholder") else addText?.getString("inputLabel").orEmpty()
+        val label = if (section) t("viewSections.nameHint") else if (contextsSave) t("savedFilters.namePlaceholder") else addText?.getString("inputLabel") ?: open.getString("title")
         val placeholder = if (section) t("viewSections.namePlaceholder") else if (contextsSave) t("savedFilters.namePlaceholder") else addText?.getString("placeholder").orEmpty()
         val shape = RoundedCornerShape(8.dp)
         val text = open.optString("text")

@@ -1155,6 +1155,9 @@ class MenuModel(internal val shell: InboxViewModel, private val saved: SavedStat
             "newSection" -> FailedAction("somedaySection", open.getString("requestId"), text)
             "addTask" -> FailedAction("somedayTask", open.getString("captureId"), text,
                 patch = mapOf("sectionId" to if (open.isNull("sectionId")) null else open.getString("sectionId")))
+            WEEKLY_RENAME_DIALOG -> open.getString("requestId").let { id ->
+                FailedAction("projectEdit", id, projectEdit(id, open.getString("projectId"), "title", JSONObject().put("title", text)).toString())
+            }
             "projectTask" -> FailedAction("reviewTask", open.getString("requestId"), addProjectTask(open.getString("projectId"), open.optString("text")).toString())
             else -> null
         }
@@ -1164,8 +1167,15 @@ class MenuModel(internal val shell: InboxViewModel, private val saved: SavedStat
     fun saveCreate() {
         val action = createAction() ?: return
         if (shell.busy || (shell.failedAction != null && shell.failedAction != action)) return
+        if (action.kind == "projectEdit") return saveProjectName(action)
         store.write(action)
         send(action)
+    }
+
+    private fun saveProjectName(action: FailedAction) = when {
+        shell.failedAction == action -> shell.retryOwed()
+        JSONObject(action.title).getString("title") == dialog?.optString("projectTitle") -> keepDialog(null)
+        else -> shell.projectDetails.renameFromReview(action)
     }
 
 

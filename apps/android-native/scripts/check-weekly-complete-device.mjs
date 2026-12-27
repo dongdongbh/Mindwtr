@@ -3,7 +3,7 @@ import { createHash, randomInt } from 'node:crypto';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { box, button, check, connect, evidenced, fail, inboxCount, Stopped, tab, tabSelected, tagged, withDescription } from './device.mjs';
+import { box, button, check, connect, evidenced, fail, field, inboxCount, Stopped, tab, tabSelected, tagged, withDescription } from './device.mjs';
 
 const [serial, apkArg] = process.argv.slice(2);
 if (!serial) {
@@ -29,7 +29,7 @@ const coreSrc = resolve(app, '../../packages/core/src');
 const { en } = await import(resolve(coreSrc, 'i18n/locales/en.ts'));
 
 const run = `${String(Date.now()).slice(-6)}${String(randomInt(1_000_000)).padStart(6, '0')}`;
-const names = { busy: `77${run}1`, idle: `77${run}2`, open: `77${run}3`, done: `77${run}4` };
+const names = { busy: `77${run}1`, idle: `77${run}2`, open: `77${run}3`, done: `77${run}4`, renamed: `77${run}5`, area: `77${run}6` };
 
 const device = connect({ serial, pkg: PKG, uiFile: UI_FILE, adb: adbBin });
 const { adbRaw, sh, home, front, requireAppFront, screen, waitFor, tap, tapExpecting } = device;
@@ -73,22 +73,33 @@ const core = (mode, db) => JSON.parse(execFileSync('bun', ['-e', `
             const result = await store().addTask(title, { status, projectId });
             if (!result.success) throw new Error('addTask failed: ' + result.error);
         }
+        const area = await store().addArea(names.area, { color: '#94a3b8' });
+        if (!area) throw new Error('addArea failed');
         await saved();
-        out = { busy: busy.id, idle: idle.id };
+        out = { busy: busy.id, idle: idle.id, area: area.id };
+    } else if (process.env.CHECK_MODE === 'back') {
+        const parked = live(store()._allProjects).find((item) => item.title === names.renamed);
+        const result = await store().updateProject(parked.id, { title: names.busy, status: 'active' });
+        if (!result.success) throw new Error('updateProject failed: ' + result.error);
+        await saved();
+        out = {};
     } else if (process.env.CHECK_MODE === 'remove') {
         const done = (result) => { if (!result.success) throw new Error('remove failed: ' + result.error); };
         const tasks = live(store()._allTasks).filter((task) => task.title === names.open || task.title === names.done).map((task) => task.id);
         if (tasks.length > 0) { done(await store().batchDeleteTasks(tasks)); done(await store().purgeTasks(tasks)); }
-        const projects = live(store()._allProjects).filter((project) => project.title === names.busy || project.title === names.idle).map((project) => project.id);
+        const projects = live(store()._allProjects).filter((project) => [names.busy, names.idle, names.renamed].includes(project.title)).map((project) => project.id);
         for (const id of projects) { done(await store().deleteProject(id)); done(await store().purgeProject(id)); }
+        await saved();
+        for (const area of live(store()._allAreas).filter((item) => item.name === names.area)) done(await store().deleteArea(area.id));
         await saved();
         out = { tasks: tasks.length, projects: projects.length };
     } else {
-        const status = (title) => live(store()._allProjects).find((project) => project.title === title)?.status ?? null;
+        const project = (title) => live(store()._allProjects).find((item) => item.title === title);
+        const status = (title) => project(title)?.status ?? null;
         const weekly = value(host.getWeeklyReview({ checkpoint: JSON.stringify({ step: 'projects', startedAt: new Date().toISOString() }), offset: 0, limit: 100 }));
         const more = value(host.getMoreMenu());
         const task = live(store()._allTasks).find((item) => item.title === names.open);
-        out = { busy: status(names.busy), idle: status(names.idle), openTask: task?.status ?? null, projectsTitle: weekly.step.title, next: weekly.labels.next,
+        out = { renamed: status(names.renamed), idleArea: project(names.idle)?.areaId ?? null, busy: status(names.busy), idle: status(names.idle), openTask: task?.status ?? null, projectsTitle: weekly.step.title, next: weekly.labels.next,
             quickAccess: more.quickAccessView, tiles: Object.fromEntries([...more.primary, ...more.utilities].map((item) => [item.id, item.label])) };
     }
     db.exec('PRAGMA wal_checkpoint(TRUNCATE)');
@@ -145,6 +156,24 @@ const openCard = async (title) => {
 };
 let seen = null;
 
+const openGuide = async () => {
+    if (seen.quickAccess === 'review') await tapExpecting(tab(await screen(), en['tab.review']) ?? fail('no Review tab'), onReview, 'the Review tab');
+    else {
+        let menu = await screen();
+        if (!tagged(menu, 'more-sheet')) menu = await tapExpecting(tab(menu, en['tab.menu']) ?? fail('no Menu tab'), (current) => Boolean(tagged(current, 'more-sheet')), 'the More sheet');
+        menu = await device.settle(menu);
+        await tapExpecting(withDescription(menu, seen.tiles.review) ?? fail('no Review tile'), onReview, 'Review');
+    }
+    const choices = await tapExpecting(button(await screen(), en['review.startReview']) ?? fail('no Start Review'),
+        (current) => Boolean(button(current, en['review.openGuide'])), 'the Start Review choices');
+    let nodes = await tapExpecting(button(choices, en['review.openGuide']), onWeekly, 'the Weekly Review');
+    for (let steps = 0; steps < 10 && stepTitle(nodes) !== seen.projectsTitle; steps += 1) {
+        const shown = stepTitle(nodes);
+        nodes = await tapExpecting(withDescription(nodes, seen.next) ?? fail('no Next'), (current) => onWeekly(current) && stepTitle(current) !== shown, 'the next step');
+    }
+    return nodes;
+};
+
 try {
     mkdirSync(work, { recursive: true });
     console.log(`device: ${sh('getprop ro.product.model')} / Android ${sh('getprop ro.build.version.release')} (API ${sh('getprop ro.build.version.sdk')})`);
@@ -165,21 +194,49 @@ try {
     seen = { ...core('read', pullDatabase('read')), ids: { [names.busy]: ids.busy, [names.idle]: ids.idle } };
     check(seen.busy === 'active' && seen.idle === 'active', `two active projects ${names.busy} (an open task) and ${names.idle} (done tasks only) are stored`);
 
-    if (seen.quickAccess === 'review') await tapExpecting(tab(await screen(), en['tab.review']) ?? fail('no Review tab'), onReview, 'the Review tab');
-    else {
-        let nodes = await screen();
-        if (!tagged(nodes, 'more-sheet')) nodes = await tapExpecting(tab(nodes, en['tab.menu']) ?? fail('no Menu tab'), (current) => Boolean(tagged(current, 'more-sheet')), 'the More sheet');
-        nodes = await device.settle(nodes);
-        await tapExpecting(withDescription(nodes, seen.tiles.review) ?? fail('no Review tile'), onReview, 'Review');
-    }
-    const choices = await tapExpecting(button(await screen(), en['review.startReview']) ?? fail('no Start Review'),
-        (current) => Boolean(button(current, en['review.openGuide'])), 'the Start Review choices');
-    let nodes = await tapExpecting(button(choices, en['review.openGuide']), onWeekly, 'the Weekly Review');
-    for (let steps = 0; steps < 10 && stepTitle(nodes) !== seen.projectsTitle; steps += 1) {
-        const shown = stepTitle(nodes);
-        nodes = await tapExpecting(withDescription(nodes, seen.next) ?? fail('no Next'), (current) => onWeekly(current) && stepTitle(current) !== shown, 'the next step');
-    }
+    let nodes = await openGuide();
     check(stepTitle(nodes) === seen.projectsTitle, `the Weekly Review reaches its "${seen.projectsTitle}" step`);
+
+    const openRowMenu = async (id, row) => {
+        await tap(await device.revealNode((current) => tagged(current, `review-project-menu-${id}`), "the project's More"));
+        const menu = await waitFor('the project menu', (current) => Boolean(tagged(current, 'review-project-menu-sheet')), 15_000);
+        await tap(tagged(menu, `review-project-menu-${row}`) ?? fail(`no ${row} in the project menu`));
+    };
+    const stays = (current) => stepTitle(current) === seen.projectsTitle;
+    await openRowMenu(ids.idle, 'area');
+    nodes = await waitFor('the areas', (current) => Boolean(tagged(current, 'review-project-area-sheet')), 15_000);
+    shoot('row-area');
+    await tap(tagged(nodes, `review-project-area-${ids.area}`) ?? fail('no area in the list'));
+    nodes = await waitFor('the areas to close', (current) => !tagged(current, 'review-project-area-sheet') && onWeekly(current), 15_000);
+    await sleep(1500);
+    check(core('read', pullDatabase('row-area')).idleArea === ids.area && stays(nodes), `(c) More > Area moves ${names.idle} to ${names.area} and the review stays on the step (#1459)`);
+
+    await openRowMenu(ids.busy, 'rename');
+    nodes = await waitFor('the current name', (current) => field(current)?.text === names.busy, 15_000);
+    shoot('row-rename');
+    await tap(field(nodes));
+    sh('input keycombination KEYCODE_CTRL_LEFT KEYCODE_A');
+    sh(`input text ${names.renamed}`);
+    nodes = await waitFor('the new name in the field', (current) => field(current)?.text === names.renamed, 10_000);
+    sh('settings put system accelerometer_rotation 0');
+    sh('settings put system user_rotation 1');
+    await waitFor('the typed name in landscape', (current) => field(current)?.text === names.renamed, 20_000);
+    sh('settings put system user_rotation 0');
+    nodes = await waitFor('the typed name in portrait', (current) => field(current)?.text === names.renamed, 20_000);
+    await tap(button(nodes, en['common.save']) ?? fail('no Save'));
+    nodes = await waitFor('the renamed project', (current) => !field(current) && Boolean(withDescription(current, names.renamed)), 20_000);
+    check(core('read', pullDatabase('row-rename')).renamed === 'active' && stays(nodes), `(d) More > Rename stores ${names.renamed}, also after a rotation, and the review stays on the step`);
+
+    await openRowMenu(ids.busy, 'someday');
+    nodes = await waitFor('the parked project to leave the step', (current) => onWeekly(current) && !withDescription(current, names.renamed), 20_000);
+    check(core('read', pullDatabase('row-someday')).renamed === 'someday' && stays(nodes), `(e) More > Move to Someday parks ${names.renamed} and the review stays on the step`);
+    await device.stopApp();
+    const again = pullDatabase('row-back');
+    core('back', again);
+    putDatabase(again);
+    device.launch(ACTIVITY);
+    await waitFor('the Inbox', onInbox, 60_000);
+    nodes = await openGuide();
 
     nodes = await openCard(names.busy);
     shoot('busy-expanded');

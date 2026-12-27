@@ -26,6 +26,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -103,7 +104,7 @@ fun WeeklyReview(model: InboxViewModel) = with(model.menu) {
     }
     var sharing by remember { mutableStateOf<ShareCardState?>(null) }
     sharing?.let { card -> return@with ShareCardSheet(model, card) { sharing = null } }
-    val covered = dialog?.optString("kind") == WEEKLY_COMPLETE_DIALOG
+    val covered = dialog?.optString("kind") in WEEKLY_PROJECT_DIALOGS
     Column(Modifier.fillMaxSize().background(c.bg).then(if (covered) Modifier.clearAndSetSemantics { testTag = "weekly-review" } else Modifier.testTag("weekly-review"))) {
         val current = view?.optJSONObject("step")
         Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -391,7 +392,7 @@ private fun LazyListScope.weeklyContent(model: InboxViewModel, shown: MenuPage, 
         "projects" -> {
             stepHeading(Lucide.FolderOpen, labels.getString("projectsDesc"), labels.getString("projectsGuide"))
             content.menuText("empty")?.let { emptyLine(it) }
-            projectEntries(model, shown.items, labels)
+            projectEntries(model, shown.items, labels, rowMenu = true)
         }
         else -> {
             item(key = "completed") { CompletedStep(content, labels) }
@@ -580,7 +581,7 @@ private fun ContextCard(model: InboxViewModel, shown: MenuPage, card: JSONObject
 
 
 @Composable
-private fun ProjectCard(model: InboxViewModel, project: JSONObject, labels: JSONObject) {
+private fun ProjectCard(model: InboxViewModel, project: JSONObject, labels: JSONObject, rowMenu: Boolean) {
     val menu = model.menu
     val c = LocalTheme.current.colors
     val id = project.getString("id")
@@ -600,14 +601,21 @@ private fun ProjectCard(model: InboxViewModel, project: JSONObject, labels: JSON
                 modifier = Modifier.clip(RoundedCornerShape(12.dp)).background(coreColorOrNull(badge.getString("background")) ?: c.filterBg).padding(horizontal = 8.dp, vertical = 4.dp))
         }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(project.getString("countLabel"), style = rnText(14, 400), color = c.secondaryText, modifier = Modifier.padding(start = 20.dp))
+            Text(project.getString("countLabel"), style = rnText(14, 400), color = c.secondaryText, modifier = Modifier.weight(1f).padding(start = 20.dp))
+            if (rowMenu) {
+                val more = "${t("common.more")}: $title"
+                Box(Modifier.size(48.dp).clickable(enabled = menu.idle, role = Role.Button) { menu.openWeeklyProject(WEEKLY_PROJECT_DIALOG, id, title) }
+                    .semantics { contentDescription = more }.testTag("review-project-menu-$id"), contentAlignment = Alignment.Center) {
+                    Icon(Lucide.MoreHorizontal, null, tint = c.secondaryText, modifier = Modifier.size(18.dp))
+                }
+            }
             Text(if (expanded) "▾" else "▸", style = rnText(12, 400), color = c.secondaryText, modifier = Modifier.padding(start = 8.dp))
         }
     }
 }
 
 
-private fun LazyListScope.projectEntries(model: InboxViewModel, list: List<MenuItem>, labels: JSONObject) {
+private fun LazyListScope.projectEntries(model: InboxViewModel, list: List<MenuItem>, labels: JSONObject, rowMenu: Boolean = false) {
     var open: JSONObject? = null
     list.forEachIndexed { index, entry ->
         val row = entry.row
@@ -617,7 +625,7 @@ private fun LazyListScope.projectEntries(model: InboxViewModel, list: List<MenuI
             item(key = "later:${entry.key}") { if (inOpen) ExpandedTask { ReviewLater(model, entry.json, "weekly") } else ReviewLater(model, entry.json, "weekly") }
         } else if (row == null) {
             open = entry.json.takeIf { it.getBoolean("expanded") }
-            item(key = entry.key) { ProjectCard(model, entry.json, labels) }
+            item(key = entry.key) { ProjectCard(model, entry.json, labels, rowMenu) }
         } else if (id != null && entry.json.menuText("projectId") == id) {
             item(key = "$id:${entry.key}") { ExpandedTask { ReviewRow(model, row) } }
         } else item(key = entry.key) { ReviewRow(model, row) }
@@ -664,6 +672,45 @@ private fun CompleteProjectLink(model: InboxViewModel, project: JSONObject) {
 
 
 internal const val WEEKLY_COMPLETE_DIALOG = "weeklyComplete"
+internal const val WEEKLY_PROJECT_DIALOG = "weeklyProject"
+internal const val WEEKLY_RENAME_DIALOG = "weeklyProjectRename"
+internal const val WEEKLY_AREA_DIALOG = "weeklyProjectArea"
+private val WEEKLY_PROJECT_DIALOGS = setOf(WEEKLY_COMPLETE_DIALOG, WEEKLY_PROJECT_DIALOG, WEEKLY_RENAME_DIALOG, WEEKLY_AREA_DIALOG)
+
+
+@Composable
+fun WeeklyProjectMenu(model: InboxViewModel, open: JSONObject) {
+    val menu = model.menu
+    val id = open.getString("projectId")
+    val title = open.getString("projectTitle")
+    PickerCard(title, { menu.keepDialog(null) }, "review-project-menu-sheet") {
+        AreaRow(t("common.rename"), null, enabled = menu.idle, tag = "review-project-menu-rename") { menu.openWeeklyProject(WEEKLY_RENAME_DIALOG, id, title) }
+        AreaRow(t("review.aiAction.someday"), null, enabled = menu.idle, tag = "review-project-menu-someday") { model.projectDetails.parkFromReview(id) }
+        AreaRow(t("projects.areaLabel"), null, enabled = menu.idle, tag = "review-project-menu-area") { model.projectDetails.askAreaFromReview(open) }
+    }
+}
+
+
+@Composable
+fun WeeklyProjectAreas(model: InboxViewModel, open: JSONObject) {
+    val menu = model.menu
+    val options = open.getJSONObject("options")
+    val current = options.getJSONObject("project").menuText("areaId")
+    val pick = { area: JSONObject? ->
+        if (area?.getString("id") == current) menu.keepDialog(null) else model.projectDetails.moveToAreaFromReview(open.getString("projectId"), area)
+    }
+    PickerCard(t("projects.areaLabel"), { menu.keepDialog(null) }, "review-project-area-sheet") {
+        AreaRow(options.getString("noAreaLabel"), null, enabled = menu.idle, tag = "review-project-area-none", chosen = current == null) { pick(null) }
+        Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState())) {
+            for (area in options.menuObjects("areas")) AreaRow(area.getString("label"), area, enabled = menu.idle,
+                tag = "review-project-area-${area.getString("id")}", chosen = area.getString("id") == current) { pick(area) }
+        }
+    }
+}
+
+
+internal fun MenuModel.openWeeklyProject(dialog: String, projectId: String, title: String) = keepDialog(JSONObject().put("kind", dialog).put("projectId", projectId)
+    .put("projectTitle", title).put("title", t("common.rename")).put("text", title).put("requestId", UUID.randomUUID().toString()))
 
 
 @Composable

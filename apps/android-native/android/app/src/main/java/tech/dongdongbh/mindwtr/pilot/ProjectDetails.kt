@@ -645,6 +645,53 @@ class ProjectDetailsModel(private val shell: InboxViewModel) : FilterSheetHost {
         edit(projectId, "lifecycle", refused = { message -> shell.showToast(t("common.error"), shell.userMessage(message), "error") }) { put("action", "complete") }
     }
 
+    fun renameFromReview(action: FailedAction) = queueFromReview(action) { message ->
+        val open = shell.menu.dialog?.takeIf { it.optString("kind") == WEEKLY_RENAME_DIALOG } ?: return@queueFromReview
+        shell.menu.keepDialog(JSONObject(open.toString()).put("requestId", UUID.randomUUID().toString()).put("error", message))
+    }
+
+    fun parkFromReview(projectId: String) {
+        shell.menu.keepDialog(null)
+        queueFromReview(reviewEdit(projectId, "status") { put("status", "someday") }, ::showReviewEditRefused)
+    }
+
+    fun askAreaFromReview(open: JSONObject) {
+        val query = JSONObject().put("projectId", open.getString("projectId")).toString()
+        shell.background(emptyList(), { runtime -> runCatching { runtime.menuRead("projectAreaOptions", query) } }) { reply, _ ->
+            if (shell.menu.dialog?.optString("projectId") != open.getString("projectId")) return@background
+            reply.onSuccess { options -> shell.menu.keepDialog(JSONObject(open.toString()).put("kind", WEEKLY_AREA_DIALOG).put("options", options)) }
+                .onFailure {
+                    shell.menu.keepDialog(null)
+                    showReviewEditRefused(t("projects.convertBlocked.missing-source"))
+                    shell.menu.reload()
+                }
+        }
+    }
+
+    fun moveToAreaFromReview(projectId: String, area: JSONObject?) {
+        shell.menu.keepDialog(null)
+        queueFromReview(reviewEdit(projectId, "area") { put("areaId", area?.getString("id") ?: JSONObject.NULL) }) {
+            showReviewEditRefused(t("projects.moveProjectFailed"))
+        }
+    }
+
+    private fun showReviewEditRefused(message: String) = shell.showToast(t("common.error"), message, "error")
+
+    private fun reviewEdit(projectId: String, kind: String, fields: JSONObject.() -> Unit): FailedAction {
+        val requestId = UUID.randomUUID().toString()
+        return FailedAction("projectEdit", requestId, projectEdit(requestId, projectId, kind, JSONObject().apply(fields)).toString())
+    }
+
+    private fun queueFromReview(action: FailedAction, refused: (String) -> Unit) {
+        shell.menu.editOwn("weekly") { put("keepProjectsStep", true) }
+        queue(action, answer = { reply ->
+            shell.menu.closeDialog(WEEKLY_RENAME_DIALOG)
+            val outcome = reply.optString("outcome")
+            if (outcome == "blocked") showReviewEditRefused(t("settings.feedback.actionFailed"))
+            Log.i(CoreHost.TAG, "Native Android Weekly Review project edit releaseCheck=v1.4.2/review-project-row-edit operation=${reply.optString("kind")} outcome=$outcome")
+        }, refused = { refused(t("projects.convertBlocked.missing-source")) })
+    }
+
     fun dismissReviewCompletion() { if (shell.menu.dialog?.optString("kind") == WEEKLY_COMPLETE_DIALOG) shell.menu.keepDialog(null) }
 
 
@@ -913,14 +960,17 @@ class ProjectDetailsModel(private val shell: InboxViewModel) : FilterSheetHost {
                      fields: JSONObject.() -> Unit = {}): String? {
         val id = projectId ?: return null
         val requestId = UUID.randomUUID().toString()
-        answer?.let { answers[requestId] = it }
-        refused?.let { refusals[requestId] = it }
-        val json = projectEdit(requestId, id, kind, JSONObject().apply(fields)).toString()
-        runCatching { checkNotNull(shell.coreHost()).journalAhead("projectEdit", json) }
-            .onFailure { Log.e(CoreHost.TAG, "Native Android project edit not journaled ahead ${failureForLog(it)}") }
-        writes.add(FailedAction("projectEdit", requestId, json))
-        pump()
+        queue(FailedAction("projectEdit", requestId, projectEdit(requestId, id, kind, JSONObject().apply(fields)).toString()), answer, refused)
         return requestId
+    }
+
+    private fun queue(action: FailedAction, answer: ((JSONObject) -> Unit)?, refused: ((String) -> Unit)?) {
+        answer?.let { answers[action.id] = it }
+        refused?.let { refusals[action.id] = it }
+        runCatching { checkNotNull(shell.coreHost()).journalAhead("projectEdit", action.title) }
+            .onFailure { Log.e(CoreHost.TAG, "Native Android project edit not journaled ahead ${failureForLog(it)}") }
+        writes.add(action)
+        pump()
     }
 
 
@@ -1558,13 +1608,14 @@ private fun NotesFullscreen(model: InboxViewModel, title: String, follow: (JSONO
 
 
 @Composable
-internal fun AreaRow(label: String, area: JSONObject?, muted: Boolean = false, enabled: Boolean = true, tag: String? = null, pick: () -> Unit) {
+internal fun AreaRow(label: String, area: JSONObject?, muted: Boolean = false, enabled: Boolean = true, tag: String? = null, chosen: Boolean = false, pick: () -> Unit) {
     val c = LocalTheme.current.colors
     Row(Modifier.fillMaxWidth().heightIn(min = 44.dp).rnBorderBottom(c.border).clickable(enabled = enabled, role = Role.Button, onClick = pick)
-        .semantics { contentDescription = label }.then(if (tag != null) Modifier.testTag(tag) else Modifier).padding(vertical = 10.dp),
+        .semantics { contentDescription = label; if (chosen) selected = true }.then(if (tag != null) Modifier.testTag(tag) else Modifier).padding(vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically) {
         if (area != null) Box(Modifier.padding(end = 8.dp).size(10.dp).clip(CircleShape).background(LocalTheme.current.identityColorOrNull(area.menuText("color")) ?: c.tint))
-        Text(label, style = rnText(14, 600), color = if (muted) c.secondaryText else c.text)
+        Text(label, style = rnText(14, 600), color = if (muted) c.secondaryText else c.text, modifier = Modifier.weight(1f))
+        if (chosen) Icon(Lucide.Check, null, tint = c.tint, modifier = Modifier.padding(start = 8.dp).size(16.dp))
     }
 }
 
