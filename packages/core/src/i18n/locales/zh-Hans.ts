@@ -316,6 +316,7 @@ export const zhHans: Record<string, string> = {
     'dataFolder.reasonDatabase': "新磁盘无法存放 Mindwtr 数据库。",
     'dataFolder.reasonUnsuitable': "此文件夹无法存放你的数据。请选择其他文件夹。",
     'dataFolder.reasonNotThatFolder': "这不是 Mindwtr 正在查找的文件夹。",
+    'dataFolder.reasonStandardFolder': "标准文件夹中有另一个资料库，因此 Mindwtr 还不能使用你的文件夹。请把另一个资料库移动到其他位置，然后重试。它在这里：{{folder}}",
     'dataFolder.reasonOther': "出现问题：{{message}}",
     'dataFolder.reasonUnknown': "出现问题。",
     'dataFolder.settingsText': "Mindwtr 在此电脑上存放你的任务和附件的位置。",

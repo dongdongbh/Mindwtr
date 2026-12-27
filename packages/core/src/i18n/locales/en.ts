@@ -290,6 +290,7 @@ const labels = {
     'dataFolder.reasonDatabase': "The new drive cannot hold a Mindwtr database.",
     'dataFolder.reasonUnsuitable': "This folder cannot hold your data. Choose another one.",
     'dataFolder.reasonNotThatFolder': "This is not the folder that Mindwtr is looking for.",
+    'dataFolder.reasonStandardFolder': "Another library is in the standard folder, so Mindwtr cannot use your folder yet. Move the other library to another place, and try again. It is here: {{folder}}",
     'dataFolder.reasonOther': "Something went wrong: {{message}}",
     'dataFolder.reasonUnknown': "Something went wrong.",
     'dataFolder.settingsText': "Where Mindwtr keeps your tasks and attachments on this computer.",

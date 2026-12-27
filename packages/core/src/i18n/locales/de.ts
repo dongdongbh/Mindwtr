@@ -275,6 +275,7 @@ export const deOverrides: Record<string, string> = {
     'dataFolder.reasonDatabase': "Das neue Laufwerk kann keine Mindwtr-Datenbank aufnehmen.",
     'dataFolder.reasonUnsuitable': "Dieser Ordner kann deine Daten nicht aufnehmen. Wähle einen anderen.",
     'dataFolder.reasonNotThatFolder': "Das ist nicht der Ordner, nach dem Mindwtr sucht.",
+    'dataFolder.reasonStandardFolder': "Im Standardordner liegt eine andere Bibliothek, deshalb kann Mindwtr deinen Ordner noch nicht verwenden. Verschiebe die andere Bibliothek an einen anderen Ort und versuche es erneut. Sie ist hier: {{folder}}",
     'dataFolder.reasonOther': "Etwas ist schiefgelaufen: {{message}}",
     'dataFolder.reasonUnknown': "Etwas ist schiefgelaufen.",
     'dataFolder.settingsText': "Wo Mindwtr deine Aufgaben und Anhänge auf diesem Computer speichert.",

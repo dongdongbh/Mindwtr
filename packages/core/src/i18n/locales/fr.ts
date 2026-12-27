@@ -303,6 +303,7 @@ export const frOverrides: Record<string, string> = {
     'dataFolder.reasonDatabase': "Le nouveau lecteur ne peut pas accueillir une base de données Mindwtr.",
     'dataFolder.reasonUnsuitable': "Ce dossier ne peut pas accueillir vos données. Choisissez-en un autre.",
     'dataFolder.reasonNotThatFolder': "Ce n’est pas le dossier que Mindwtr recherche.",
+    'dataFolder.reasonStandardFolder': "Une autre bibliothèque se trouve dans le dossier standard. Mindwtr ne peut donc pas encore utiliser votre dossier. Déplacez l’autre bibliothèque vers un autre emplacement, puis réessayez. Elle est ici : {{folder}}",
     'dataFolder.reasonOther': "Quelque chose s’est mal passé : {{message}}",
     'dataFolder.reasonUnknown': "Quelque chose s’est mal passé.",
     'dataFolder.settingsText': "Emplacement où Mindwtr garde vos tâches et pièces jointes sur cet ordinateur.",

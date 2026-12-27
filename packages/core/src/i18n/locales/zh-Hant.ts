@@ -316,6 +316,7 @@ export const zhHant: Record<string, string> = {
     'dataFolder.reasonDatabase': "新磁碟無法存放 Mindwtr 資料庫檔案。",
     'dataFolder.reasonUnsuitable': "此資料夾無法存放你的資料。請選擇其他資料夾。",
     'dataFolder.reasonNotThatFolder': "這不是 Mindwtr 正在尋找的資料夾。",
+    'dataFolder.reasonStandardFolder': "標準資料夾中有另一個資料庫，因此 Mindwtr 還不能使用你的資料夾。請把另一個資料庫移動到其他位置，然後重試。它在這裡：{{folder}}",
     'dataFolder.reasonOther': "發生錯誤：{{message}}",
     'dataFolder.reasonUnknown': "發生錯誤。",
     'dataFolder.settingsText': "Mindwtr 在此電腦上存放你的任務與附件的位置。",

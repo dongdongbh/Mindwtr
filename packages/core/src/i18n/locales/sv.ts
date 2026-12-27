@@ -326,6 +326,7 @@ export const svOverrides: Record<string, string> = {
     'dataFolder.reasonDatabase': "Den nya disken kan inte innehålla en Mindwtr-databas.",
     'dataFolder.reasonUnsuitable': "Den här mappen kan inte innehålla din data. Välj en annan.",
     'dataFolder.reasonNotThatFolder': "Det här är inte mappen som Mindwtr letar efter.",
+    'dataFolder.reasonStandardFolder': "Ett annat bibliotek finns i standardmappen, så Mindwtr kan inte använda din mapp än. Flytta det andra biblioteket till en annan plats och försök igen. Det finns här: {{folder}}",
     'dataFolder.reasonOther': "Något gick fel: {{message}}",
     'dataFolder.reasonUnknown': "Något gick fel.",
     'dataFolder.settingsText': "Där Mindwtr lagrar dina uppgifter och bilagor på den här datorn.",

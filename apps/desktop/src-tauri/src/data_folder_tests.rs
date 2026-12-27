@@ -1581,7 +1581,9 @@ fn a_real_library_at_the_standard_path_is_never_replaced_by_a_found_folder() {
     let before = exact_contents(&lab.places.standard);
     assert_eq!(
         lab.places.use_found_folder(&folder),
-        Err(MoveError::AnotherLibraryInPlace)
+        Err(MoveError::StandardFolderHasLibrary(
+            lab.places.standard.clone()
+        ))
     );
     assert_eq!(exact_contents(&lab.places.standard), before);
 }

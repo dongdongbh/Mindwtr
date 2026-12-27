@@ -323,6 +323,7 @@ export const huOverrides: Record<string, string> = {
     'dataFolder.reasonDatabase': "Az új meghajtó nem tud Mindwtr-adatbázist tárolni.",
     'dataFolder.reasonUnsuitable': "Ez a mappa nem tudja tárolni az adatait. Válasszon másikat.",
     'dataFolder.reasonNotThatFolder': "Ez nem az a mappa, amelyet a Mindwtr keres.",
+    'dataFolder.reasonStandardFolder': "Az alapértelmezett mappában egy másik könyvtár van, ezért a Mindwtr még nem tudja használni az Ön mappáját. Helyezze át a másik könyvtárat egy másik helyre, majd próbálja újra. Itt található: {{folder}}",
     'dataFolder.reasonOther': "Hiba történt: {{message}}",
     'dataFolder.reasonUnknown': "Hiba történt.",
     'dataFolder.settingsText': "Ahol a Mindwtr a feladatait és a mellékleteit tárolja ezen a számítógépen.",

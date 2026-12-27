@@ -288,6 +288,7 @@ export const idOverrides: Record<string, string> = {
     'dataFolder.reasonDatabase': "Drive baru tidak dapat menyimpan basis data Mindwtr.",
     'dataFolder.reasonUnsuitable': "Folder ini tidak dapat menyimpan data Anda. Pilih folder lain.",
     'dataFolder.reasonNotThatFolder': "Ini bukan folder yang dicari Mindwtr.",
+    'dataFolder.reasonStandardFolder': "Ada pustaka lain di folder standar, jadi Mindwtr belum dapat menggunakan folder Anda. Pindahkan pustaka lain itu ke lokasi lain, lalu coba lagi. Lokasinya: {{folder}}",
     'dataFolder.reasonOther': "Terjadi kesalahan: {{message}}",
     'dataFolder.reasonUnknown': "Terjadi kesalahan.",
     'dataFolder.settingsText': "Tempat Mindwtr menyimpan tugas dan lampiran Anda di komputer ini.",

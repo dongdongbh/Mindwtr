@@ -112,6 +112,7 @@ pub(crate) enum MoveError {
     OldCopyNotConnected,
     NotTheMissingFolder,
     AnotherLibraryInPlace,
+    StandardFolderHasLibrary(PathBuf),
     Refused(Refusal),
     Io(String),
 }
@@ -638,7 +639,7 @@ impl Places {
         let found = dunce::canonicalize(found)?;
         check_library(&found)?;
         if is_real_dir(&self.standard) && has_library(&self.standard) {
-            return Err(MoveError::AnotherLibraryInPlace);
+            return Err(MoveError::StandardFolderHasLibrary(self.standard.clone()));
         }
         if !is_readable {
             self.keep_unreadable_state()?;

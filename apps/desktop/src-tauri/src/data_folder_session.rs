@@ -161,6 +161,10 @@ impl MoveError {
             Self::OldCopyNotConnected => ("oldCopyNotConnected", None),
             Self::Refused(Refusal::AlreadyHasLibrary) => ("alreadyHasLibrary", None),
             Self::Refused(refusal) => (refusal.reason(), None),
+            Self::StandardFolderHasLibrary(folder) => (
+                "standardFolderHasLibrary",
+                Some(folder.to_string_lossy().into_owned()),
+            ),
             Self::Io(detail) => ("other", Some(detail.clone())),
             _ => ("other", None),
         };

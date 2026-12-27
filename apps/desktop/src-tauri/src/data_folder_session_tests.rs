@@ -476,7 +476,25 @@ fn with_icloud_moving_the_folder_at_the_standard_place_ends_the_two_library_ques
         Ok(Next::Show(View::FolderMissing { .. }))
     ));
     assert_eq!(
-        choose(&session, Choice::UseFolder { path: elsewhere }),
-        Err(MoveError::AnotherLibraryInPlace)
+        choose(
+            &session,
+            Choice::UseFolder {
+                path: elsewhere.clone()
+            }
+        ),
+        Err(MoveError::StandardFolderHasLibrary(
+            lab.places.standard.clone()
+        ))
     );
+    fs::rename(&lab.places.standard, lab.root.join("other-library")).unwrap();
+    assert_eq!(
+        choose(
+            &session,
+            Choice::UseFolder {
+                path: elsewhere.clone()
+            }
+        ),
+        Ok(Next::Open)
+    );
+    assert!(same_folder(&lab.places.standard, &elsewhere));
 }

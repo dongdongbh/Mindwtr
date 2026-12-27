@@ -191,6 +191,15 @@ describe('DataFolderWindow', () => {
         expect(page.getByRole('alert')).toHaveTextContent('This is not the folder that Mindwtr is looking for.');
     });
 
+    it('says which library to move when the found folder cannot be used yet', () => {
+        show(
+            { state: 'folderMissing', path: PATH },
+            { sync: 'icloud', canChangeLibrary: false, problemWithChoice: { reason: 'standardFolderHasLibrary', detail: '/standard/data' } },
+        );
+        const text = page.getByRole('alert').textContent!.replace(/[\u2066\u2069]/g, '');
+        expect(text).toBe('Another library is in the standard folder, so Mindwtr cannot use your folder yet. Move the other library to another place, and try again. It is here: /standard/data');
+    });
+
     it('reads from right to left in Persian, but shows a path from left to right', async () => {
         await loadTranslations('fa');
         const persian = toScreen({ state: 'folderMissing', path: PATH });

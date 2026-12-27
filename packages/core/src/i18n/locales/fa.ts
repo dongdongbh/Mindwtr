@@ -326,6 +326,7 @@ export const faOverrides: Record<string, string> = {
     'dataFolder.reasonDatabase': "درایو جدید نمی‌تواند پایگاه داده Mindwtr را نگهداری کند.",
     'dataFolder.reasonUnsuitable': "این پوشه نمی‌تواند داده‌های شما را نگهداری کند. پوشه دیگری انتخاب کنید.",
     'dataFolder.reasonNotThatFolder': "این پوشه‌ای نیست که Mindwtr دنبالش می‌گردد.",
+    'dataFolder.reasonStandardFolder': "کتابخانه دیگری در پوشه استاندارد است، بنابراین Mindwtr هنوز نمی‌تواند از پوشه شما استفاده کند. آن کتابخانه را به جای دیگری منتقل کنید و دوباره تلاش کنید. جای آن: {{folder}}",
     'dataFolder.reasonOther': "مشکلی پیش آمد: {{message}}",
     'dataFolder.reasonUnknown': "مشکلی پیش آمد.",
     'dataFolder.settingsText': "جایی که Mindwtr کارها و پیوست‌های شما را روی این رایانه نگه می‌دارد.",

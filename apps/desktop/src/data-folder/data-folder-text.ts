@@ -17,12 +17,15 @@ const REASON_KEYS: Record<string, string> = {
     notEnoughSpace: 'dataFolder.reasonNotEnoughSpace',
     databaseDoesNotWork: 'dataFolder.reasonDatabase',
     notTheMissingFolder: 'dataFolder.reasonNotThatFolder',
+    standardFolderHasLibrary: 'dataFolder.reasonStandardFolder',
     copyLocked: 'dataFolder.copyLocked',
     oldCopyNotConnected: 'dataFolder.reasonNotAFolder',
 };
 
 export function describeProblem(problem: Problem, t: (key: string) => string): string {
-    if (REASON_KEYS[problem.reason]) return t(REASON_KEYS[problem.reason]);
+    if (REASON_KEYS[problem.reason]) {
+        return formatI18nTemplate(t(REASON_KEYS[problem.reason]), { folder: `\u2066${problem.detail ?? ''}\u2069` });
+    }
     return problem.detail
         ? formatI18nTemplate(t('dataFolder.reasonOther'), { message: problem.detail })
         : t('dataFolder.reasonUnknown');

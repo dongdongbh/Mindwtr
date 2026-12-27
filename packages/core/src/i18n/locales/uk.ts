@@ -355,6 +355,7 @@ export const ukOverrides: Record<string, string> = {
     "dataFolder.reasonDatabase": "Новий диск не може містити базу даних Mindwtr.",
     "dataFolder.reasonUnsuitable": "Ця папка не може містити ваші дані. Виберіть іншу.",
     "dataFolder.reasonNotThatFolder": "Це не та папка, яку шукає Mindwtr.",
+    "dataFolder.reasonStandardFolder": "У стандартній папці є інша бібліотека, тому Mindwtr ще не може використовувати вашу папку. Перенесіть іншу бібліотеку в інше місце та спробуйте ще раз. Вона тут: {{folder}}",
     "dataFolder.reasonOther": "Щось пішло не так: {{message}}",
     "dataFolder.reasonUnknown": "Щось пішло не так.",
     "dataFolder.settingsText": "Де Mindwtr зберігає ваші завдання та вкладення на цьому комп’ютері.",

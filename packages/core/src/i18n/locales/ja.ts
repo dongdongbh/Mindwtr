@@ -320,6 +320,7 @@ export const jaOverrides: Record<string, string> = {
     'dataFolder.reasonDatabase': "新しいドライブには Mindwtr のデータベースを保存できません。",
     'dataFolder.reasonUnsuitable': "このフォルダーにはデータを保存できません。別のフォルダーを選んでください。",
     'dataFolder.reasonNotThatFolder': "これは Mindwtr が探しているフォルダーではありません。",
+    'dataFolder.reasonStandardFolder': "標準のフォルダーに別のライブラリがあるため、Mindwtr はまだこのフォルダーを使えません。もう一方のライブラリを別の場所に移動してから、再試行してください。場所: {{folder}}",
     'dataFolder.reasonOther': "問題が発生しました: {{message}}",
     'dataFolder.reasonUnknown': "問題が発生しました。",
     'dataFolder.settingsText': "Mindwtr がこのコンピューター上でタスクと添付ファイルを保存する場所です。",

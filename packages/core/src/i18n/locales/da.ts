@@ -320,6 +320,7 @@ export const daOverrides: Record<string, string> = {
     'dataFolder.reasonDatabase': "Det nye drev kan ikke indeholde en Mindwtr-database.",
     'dataFolder.reasonUnsuitable': "Denne mappe kan ikke indeholde dine data. Vælg en anden.",
     'dataFolder.reasonNotThatFolder': "Dette er ikke den mappe, som Mindwtr leder efter.",
+    'dataFolder.reasonStandardFolder': "Et andet bibliotek ligger i standardmappen, så Mindwtr kan ikke bruge din mappe endnu. Flyt det andet bibliotek til et andet sted, og prøv igen. Det ligger her: {{folder}}",
     'dataFolder.reasonOther': "Noget gik galt: {{message}}",
     'dataFolder.reasonUnknown': "Noget gik galt.",
     'dataFolder.settingsText': "Hvor Mindwtr gemmer dine opgaver og vedhæftede filer på denne computer.",

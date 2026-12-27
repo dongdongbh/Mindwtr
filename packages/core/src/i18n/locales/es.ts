@@ -323,6 +323,7 @@ export const esOverrides: Record<string, string> = {
     'dataFolder.reasonDatabase': "La unidad nueva no puede contener una base de datos de Mindwtr.",
     'dataFolder.reasonUnsuitable': "Esta carpeta no puede contener tus datos. Elige otra.",
     'dataFolder.reasonNotThatFolder': "Esta no es la carpeta que busca Mindwtr.",
+    'dataFolder.reasonStandardFolder': "Hay otra biblioteca en la carpeta estándar, por lo que Mindwtr aún no puede usar tu carpeta. Mueve la otra biblioteca a otro sitio y vuelve a intentarlo. Está aquí: {{folder}}",
     'dataFolder.reasonOther': "Algo ha ido mal: {{message}}",
     'dataFolder.reasonUnknown': "Algo ha ido mal.",
     'dataFolder.settingsText': "Donde Mindwtr guarda tus tareas y adjuntos en este equipo.",
