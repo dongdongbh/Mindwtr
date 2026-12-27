@@ -175,6 +175,7 @@ describe('bounded Gmail MIME parsing', () => {
         ['with too many faults', '< '.repeat(1_001)],
         ['with a script tag that the parser gives back as text', '<p>Hello</p><script a="1" a="2">hidden()</script>'],
         ['with a style tag that the parser gives back as text', '<p>Hello</p><style a="1" a="2">hidden {}</style>'],
+        ['with a script tag that closes itself', '<script src="x"/>hidden()</script><p>Hello</p>'],
         ['that ends inside a tag', '<p>Hello</p><a href="https://example.invalid'],
     ])('marks HTML %s as unreadable', (_name, text) => {
         expect(parseGmailMessage(htmlMessage(text))).toMatchObject({ id: 'm1', subject: 'Subject', bodyText: '', unreadable: true });

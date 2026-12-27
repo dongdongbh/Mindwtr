@@ -11166,6 +11166,7 @@ console.log('Runner: CoreWork on the one host after the app\'s boot order, the q
     const rnSection = readFileSync(resolve(app, '../mobile/components/settings/gmail-capture-section.tsx'), 'utf8');
     const coreGmail = readFileSync(resolve(app, '../../packages/core/src/gmail-capture.ts'), 'utf8');
     const rnKeys = new Set([...rnSection.matchAll(/'(settings\.gmailCapture[A-Za-z]*)'/g), ...coreGmail.matchAll(/'(settings\.gmailCapture[A-Za-z]*)'/g)].map((m) => m[1]));
+    assert(rnKeys.delete('settings.gmailCaptureUnreadable'), 'core writes the text of an unreadable email into the task, so no section shows it');
     const nativeKeys = new Set([...gmailKt.matchAll(/"(settings\.gmailCapture[A-Za-z]*)"/g)].map((m) => m[1]));
     const errorKeys = [...coreGmail.matchAll(/'(settings\.gmailCapture[A-Za-z]*Failed|settings\.gmailCaptureCancelled)'/g)].map((m) => m[1]);
     assert.equal(rnKeys.size, 30, 'RN\'s section and core\'s failure keys were read');

@@ -26,7 +26,7 @@ const identifier = (value: unknown): string => {
     return value;
 };
 const unavailable: GmailCaptureConfig = { available: false, connected: false, account: null, accountId: null, labelId: null, enabled: false };
-const boundedText = (text: string) => Array.from(text.replaceAll('\0', '')).slice(0, 16_000).join('');
+const boundedText = (text: string) => Array.from(text.split('\0').join('')).slice(0, 16_000).join('');
 const headerValue = (part: unknown, name: string): string => {
     const headers = part && typeof part === 'object' && 'headers' in part && Array.isArray(part.headers) ? part.headers : [];
     const found = headers.find((item) => typeof item?.name === 'string' && item.name.toLowerCase() === name);
@@ -34,7 +34,8 @@ const headerValue = (part: unknown, name: string): string => {
 };
 const HTML_FAULT_LIMIT = 1_000;
 const HTML_TAG_LIMIT = 50_000;
-const HIDDEN_TAG = /^(script|style|head)$/i;
+const HIDDEN_TAG = /^(script|style|head|template)$/i;
+const SELF_CLOSED_CODE = /<(?:script|style)\b[^<>]*\/>/i;
 const LINE_TAG = /^(br|p|div|li|tr|h[1-6])$/i;
 const ESCAPED_LESS_THAN = '\uFDD0';
 const TAG_START = /^(?:\/?[a-z]|[!?])/i;
@@ -51,6 +52,11 @@ function withoutLeftoverTags(text: string): string {
     }).join('');
 }
 
+function hasUnclosedCode(html: string): boolean {
+    const lowercase = html.toLowerCase();
+    return ['script', 'style'].some((name) => lowercase.lastIndexOf(`<${name}`) > lowercase.lastIndexOf(`</${name}`));
+}
+
 function withoutOpenComment(html: string): string {
     const start = html.lastIndexOf('<!--');
     return start >= 0 && !html.includes('-->', start) ? html.slice(0, start) : html;
@@ -58,7 +64,9 @@ function withoutOpenComment(html: string): string {
 
 function htmlText(html: string, DOMParser: GmailHtmlParser): string {
     if (html.split('<').length > HTML_TAG_LIMIT || html.split(/<[!?]/).length > HTML_FAULT_LIMIT) fail('other');
-    const source = withoutOpenComment(html).replace(/&(?:lt|#0*60|#x0*3c);/gi, ESCAPED_LESS_THAN);
+    const complete = withoutOpenComment(html);
+    if (SELF_CLOSED_CODE.test(complete) || hasUnclosedCode(complete)) fail('other');
+    const source = complete.replace(/&(?:lt|#0*60|#x0*3c);|<(?=\/[^a-z])/gi, ESCAPED_LESS_THAN);
     let faults = 0;
     const countFault = () => { if (++faults > HTML_FAULT_LIMIT) fail('other'); };
     const document = new DOMParser({ errorHandler: { warning: () => {}, error: countFault, fatalError: () => fail('other') } }).parseFromString(`<html><body>${source}</body></html>`, 'text/html');
@@ -72,7 +80,7 @@ function htmlText(html: string, DOMParser: GmailHtmlParser): string {
         for (let child = node.firstChild; child; child = child.nextSibling) text += visit(child, depth + 1);
         return text + (LINE_TAG.test(tag) ? '\n' : '');
     };
-    return visit(document as unknown as Node, 0).replaceAll(ESCAPED_LESS_THAN, '<').replace(/\n{3,}/g, '\n\n').trim();
+    return visit(document as unknown as Node, 0).split(ESCAPED_LESS_THAN).join('<').replace(/\n{3,}/g, '\n\n').trim();
 }
 
 export function parseGmailMessage(value: unknown, DOMParser: GmailHtmlParser): GmailCaptureBatch['messages'][number] | null {

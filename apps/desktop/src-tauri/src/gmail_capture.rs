@@ -891,22 +891,93 @@ fn decode_text_body(body: &Value) -> Result<String> {
     }
     Ok(String::from_utf8_lossy(&bytes).into_owned())
 }
-fn escape_plain_less_than(html: &str) -> String {
-    let mut pieces = html.split('<');
-    let mut escaped = pieces.next().unwrap_or_default().to_owned();
-    for piece in pieces {
-        let name = piece.strip_prefix('/').unwrap_or(piece);
-        let starts_tag =
-            name.starts_with(|c: char| c.is_ascii_alphabetic()) || piece.starts_with(['!', '?']);
-        escaped.push_str(if starts_tag { "<" } else { "&lt;" });
-        escaped.push_str(piece);
+fn tag_end(tag: &str) -> Option<usize> {
+    let mut quote = None;
+    let mut after_equals = false;
+    let mut value_holds_tag_end = false;
+    for (index, byte) in tag.bytes().enumerate() {
+        if quote.is_some() {
+            if quote == Some(byte) {
+                let next = tag.as_bytes().get(index + 1).copied().unwrap_or(b'>');
+                let is_delimited = next.is_ascii_whitespace() || matches!(next, b'/' | b'>');
+                if value_holds_tag_end && !is_delimited {
+                    return None;
+                }
+                quote = None;
+            }
+            value_holds_tag_end |= byte == b'>';
+            continue;
+        }
+        value_holds_tag_end = false;
+        match byte {
+            b'>' => return Some(index),
+            b'"' | b'\'' if after_equals => quote = Some(byte),
+            _ => {}
+        }
+        if !byte.is_ascii_whitespace() {
+            after_equals = byte == b'=';
+        }
     }
-    escaped
+    None
+}
+fn with_bare_tags(html: &str) -> Result<String> {
+    let lowercase = html.to_ascii_lowercase();
+    let mut bare = String::with_capacity(html.len());
+    let mut position = 0;
+    while let Some(offset) = html[position..].find('<') {
+        let start = position + offset;
+        bare.push_str(&html[position..start]);
+        let tag = &html[start + 1..];
+        let slash = if tag.starts_with('/') { "/" } else { "" };
+        let is_declaration = tag.starts_with(['!', '?']);
+        if !is_declaration && !tag[slash.len()..].starts_with(|c: char| c.is_ascii_alphabetic()) {
+            bare.push_str("&lt;");
+            position = start + 1;
+            continue;
+        }
+        let end = if tag.starts_with("!--") {
+            tag[3..].find("-->").map(|end| end + 5)
+        } else if is_declaration {
+            tag.find('>')
+        } else {
+            tag_end(tag)
+        };
+        let Some(end) = end else {
+            if !is_declaration && tag.contains('>') {
+                return Err(error("other"));
+            }
+            return Ok(bare);
+        };
+        position = start + 1 + end + 1;
+        if is_declaration {
+            continue;
+        }
+        let name: String = lowercase[start + 1 + slash.len()..]
+            .chars()
+            .take_while(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | ':'))
+            .collect();
+        if slash.is_empty() && matches!(name.as_str(), "script" | "style") {
+            let Some(close) = lowercase[position..].find(&format!("</{name}")) else {
+                return Err(error("other"));
+            };
+            position += close;
+            continue;
+        }
+        bare.push_str(&format!("<{slash}{name}>"));
+    }
+    bare.push_str(&html[position..]);
+    let hides_the_rest = ["head", "template"]
+        .iter()
+        .any(|name| bare.rfind(&format!("<{name}>")) > bare.rfind(&format!("</{name}>")));
+    if hides_the_rest {
+        return Err(error("other"));
+    }
+    Ok(bare)
 }
 fn html_text(html: &str) -> Result<String> {
     let raw = format!(
         "MIME-Version: 1.0\r\nContent-Type: text/html; charset=utf-8\r\n\r\n{}",
-        escape_plain_less_than(html)
+        with_bare_tags(html)?
     );
     mail_parser::MessageParser::default()
         .parse(raw.as_bytes())
