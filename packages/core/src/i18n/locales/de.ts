@@ -676,7 +676,7 @@ export const deOverrides: Record<string, string> = {
         'recurrence.strategyFluidDesc': 'Fällig nach Abschluss (z. B. Wäsche)',
         'recurrence.afterCompletion': 'Nach Abschluss wiederholen',
         'recurrence.afterCompletionShort': 'Nach Abschluss',
-        'recurrence.nextIfDoneToday': 'Nächster Termin bei Abschluss heute',
+        'recurrence.nextIfDoneToday': 'Bei Abschluss heute nächster Termin',
         'recurrence.showFutureInCalendar': 'Künftige Wiederholungen im Kalender anzeigen',
         'recurrence.showFutureInCalendarHint': 'Nur Planungsvorschau; die nächste echte Aufgabe wird erst erstellt, wenn diese abgeschlossen wird.',
 
@@ -2300,7 +2300,7 @@ export const deOverrides: Record<string, string> = {
         'quickAdd.pastedImagesAttached': '{{count}} Bilder angehängt',
         'recurrence.lastDay': 'Letzter Tag',
         'recurrence.lastDayOfMonth': 'Letzter Tag des Monats',
-        'recurrence.nextCalendarPreview': 'Vorschau nächster Kalender',
+        'recurrence.nextCalendarPreview': 'Nächster Termin',
         'recurrence.occurrenceProgressOf': 'von',
         'reference.emptyHint': 'Für Informationen, die Du behalten möchtest, bei denen Du aber nichts tun musst.',
         'review.activeTasks': 'aktive Aufgaben',

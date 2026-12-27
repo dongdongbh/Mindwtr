@@ -130,7 +130,7 @@ const t = (key: string) => {
         'recurrence.afterCompletionShort': 'after completion',
         'recurrence.showFutureInCalendar': 'Show future occurrences in Calendar',
         'recurrence.showFutureInCalendarHint': 'Planning-only preview.',
-        'recurrence.nextCalendarPreview': 'Next calendar preview',
+        'recurrence.nextCalendarPreview': 'Next',
         'recurrence.yearUnit': 'year(s)',
         'recurrence.endsLabel': 'Ends',
         'recurrence.endsNever': 'Never',

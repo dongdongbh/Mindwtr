@@ -1103,15 +1103,15 @@ describe('RN recurrence calendar preview parity', () => {
         if (originalTZ === undefined) delete process.env.TZ; else process.env.TZ = originalTZ;
     });
     const cases: Array<{ name: string; stored: Partial<Task>; edited?: Partial<TaskDraft>; hint: string }> = [
-    { name: 'scheduled daily', stored: { recurrence: { rule: 'daily', strategy: 'strict' } }, hint: 'Next calendar preview: Oct 2, 2026.' },
-    { name: 'custom monthly', stored: { dueDate: '2026-10-13', recurrence: { rule: 'monthly', strategy: 'strict', rrule: 'FREQ=MONTHLY;BYDAY=2TU' } }, hint: 'Next calendar preview: Nov 10, 2026.' },
+    { name: 'scheduled daily', stored: { recurrence: { rule: 'daily', strategy: 'strict' } }, hint: 'Next: Oct 2, 2026.' },
+    { name: 'custom monthly', stored: { dueDate: '2026-10-13', recurrence: { rule: 'monthly', strategy: 'strict', rrule: 'FREQ=MONTHLY;BYDAY=2TU' } }, hint: 'Next: Nov 10, 2026.' },
     { name: 'no recurrence', stored: {}, hint: '' },
     { name: 'exhausted count', stored: { recurrence: { rule: 'daily', strategy: 'strict', count: 3, completedOccurrences: 2 } }, hint: '' },
     { name: 'exhausted until', stored: { recurrence: { rule: 'daily', strategy: 'strict', until: '2026-10-01' } }, hint: '' },
-    { name: 'preview toggle off', stored: { recurrence: { rule: 'daily', strategy: 'strict' }, showFutureRecurrence: false }, hint: 'Next calendar preview: Oct 2, 2026.' },
-    { name: 'cleared draft date', stored: { recurrence: { rule: 'daily', strategy: 'strict' } }, edited: { dueDate: '' }, hint: 'Next calendar preview: Sep 28, 2026.' },
-    { name: 'stored completion progress', stored: { recurrence: { rule: 'daily', strategy: 'strict', count: 3, completedOccurrences: 1 } }, hint: 'Next calendar preview: Oct 2, 2026.' },
-    { name: 'after completion', stored: { dueDate: '2026-09-25', recurrence: { rule: 'daily', strategy: 'fluid' } }, hint: 'Next if done today: Sep 28, 2026.' },
+    { name: 'preview toggle off', stored: { recurrence: { rule: 'daily', strategy: 'strict' }, showFutureRecurrence: false }, hint: 'Next: Oct 2, 2026.' },
+    { name: 'cleared draft date', stored: { recurrence: { rule: 'daily', strategy: 'strict' } }, edited: { dueDate: '' }, hint: 'Next: Sep 28, 2026.' },
+    { name: 'stored completion progress', stored: { recurrence: { rule: 'daily', strategy: 'strict', count: 3, completedOccurrences: 1 } }, hint: 'Next: Oct 2, 2026.' },
+    { name: 'after completion', stored: { dueDate: '2026-09-25', recurrence: { rule: 'daily', strategy: 'fluid' } }, hint: 'If done today, next: Sep 28, 2026.' },
     { name: 'draft status done', stored: { recurrence: { rule: 'daily', strategy: 'strict' } }, edited: { status: 'done' }, hint: '' },
 ];
     it.each(cases)('keeps the original hint for $name', ({ stored, edited, hint }) => {
@@ -1133,7 +1133,7 @@ describe('RN recurrence calendar preview parity', () => {
         let tree!: renderer.ReactTestRenderer;
         act(() => { tree = renderer.create(<TaskEditScheduleField {...props} />); });
         const hints = tree.root.findAllByType(Text)
-            .map((node) => [node.props.children].flat().join('').match(/Next (?:calendar preview|if done today):.*$/)?.[0])
+            .map((node) => [node.props.children].flat().join('').match(/(?:Next|If done today, next): .*$/)?.[0])
             .filter(Boolean);
         expect(hints).toEqual(hint ? [hint] : []);
         expect(setDraftField).not.toHaveBeenCalled();

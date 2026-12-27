@@ -586,7 +586,7 @@ describe('task editor model calendar preview hint', () => {
         const input = { task, draft: createTaskDraft(task), settings: {}, projects: [], sections: [], areas: [], tasks: [task],
             people: [], contexts: [], tags: [], t: (key: string) => key, now: new Date('2026-09-27T12:00:00.000Z'),
             formatDate: createDateFormatter({ language: 'en', dateFormat: 'system', timeFormat: 'system', systemLocale: 'en-US' }) };
-        expect(buildTaskEditorModel(input).fields.recurrence.calendarPreviewHint).toBe('Next calendar preview: Oct 2, 2026.');
+        expect(buildTaskEditorModel(input).fields.recurrence.calendarPreviewHint).toBe('Next: Oct 2, 2026.');
         expect(buildTaskEditorModel({ ...input, draft: { ...input.draft, recurrence: '', recurrenceRRule: '' } })
             .fields.recurrence.calendarPreviewHint).toBe('');
     });

@@ -1608,8 +1608,8 @@ export function getProjectedRecurringTaskCalendarDate(
 
 export function formatRecurrencePreview(strategy: RecurrenceStrategy, date: string, t: (key: string) => string): string {
     const label = strategy === 'fluid'
-        ? tFallback(t, 'recurrence.nextIfDoneToday', 'Next if done today')
-        : tFallback(t, 'recurrence.nextCalendarPreview', 'Next calendar preview');
+        ? tFallback(t, 'recurrence.nextIfDoneToday', 'If done today, next')
+        : tFallback(t, 'recurrence.nextCalendarPreview', 'Next');
     return `${label}: ${date}`;
 }
 

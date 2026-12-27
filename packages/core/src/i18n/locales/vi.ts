@@ -186,7 +186,7 @@ export const viOverrides: Record<string, string> = {
         'task.addFailed': 'Không thể thêm nhiệm vụ',
         'taskEdit.suppressMindwtrRemindersViewValue': 'Đã tắt nhắc nhở Mindwtr',
         'taskEdit.noTags': 'Không có thẻ',
-        'recurrence.nextCalendarPreview': 'Xem trước lịch tiếp theo',
+        'recurrence.nextCalendarPreview': 'Ngày tiếp theo',
         'inbox.nextTask': 'Nhiệm vụ tiếp theo →',
         'inbox.tapNextHint': 'Nhấn "Nhiệm vụ tiếp theo" ở dưới cùng để áp dụng lựa chọn và tiếp tục.',
         'projects.nextActionPromptFailed': 'Không thể cập nhật hành động tiếp theo.',
@@ -735,7 +735,7 @@ export const viOverrides: Record<string, string> = {
         'recurrence.strategyFluidDesc': 'Đến hạn sau khi hoàn thành (vd. giặt quần áo)',
         'recurrence.afterCompletion': 'Lặp lại sau khi hoàn thành',
         'recurrence.afterCompletionShort': 'sau khi hoàn thành',
-        'recurrence.nextIfDoneToday': 'Lần tới nếu hoàn thành hôm nay',
+        'recurrence.nextIfDoneToday': 'Nếu hoàn thành hôm nay, ngày tiếp theo',
         'recurrence.showFutureInCalendar': 'Hiện các lần lặp lại sắp tới trong Lịch',
         'recurrence.showFutureInCalendarHint': 'Chỉ xem trước cho lên kế hoạch; nhiệm vụ tiếp theo vẫn được tạo khi hoàn thành cái này.',
 

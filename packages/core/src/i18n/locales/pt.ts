@@ -612,7 +612,7 @@ export const ptOverrides: Record<string, string> = {
         'recurrence.strategyFluidDesc': 'Vencimento após a conclusão (por exemplo, lavanderia)',
         'recurrence.afterCompletion': 'Repetir após a conclusão',
         'recurrence.afterCompletionShort': 'após a conclusão',
-        'recurrence.nextIfDoneToday': 'Próxima se concluída hoje',
+        'recurrence.nextIfDoneToday': 'Se concluída hoje, próxima data',
         'recurrence.showFutureInCalendar': 'Mostrar próximas ocorrências no Calendário',
         'recurrence.showFutureInCalendarHint': 'Pré-visualização apenas para planejamento; a próxima tarefa será criada somente após a conclusão desta.',
 
@@ -2504,7 +2504,7 @@ export const ptOverrides: Record<string, string> = {
     "recurrence.lastDay": "Último dia",
     "recurrence.lastDayOfMonth": "Último dia do mês",
     "recurrence.weekdayMonFri": "Dia útil (seg–sex)",
-    "recurrence.nextCalendarPreview": "Prévia da próxima data no calendário",
+    "recurrence.nextCalendarPreview": "Próxima data",
     "inbox.nextTask": "Próxima tarefa →",
     "inbox.tapNextHint": "Toque em \"Próxima tarefa\" na parte inferior para aplicar suas escolhas e seguir em frente.",
     "inbox.deferWhen": "Quando deve começar?",

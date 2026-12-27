@@ -898,7 +898,7 @@ export const itOverrides: Record<string, string> = {
         'recurrence.strategyFluidDesc': 'Scade dopo il completamento (es. bucato)',
         'recurrence.afterCompletion': 'Ripeti dopo il completamento',
         'recurrence.afterCompletionShort': 'dopo il completamento',
-        'recurrence.nextIfDoneToday': 'Prossima se completata oggi',
+        'recurrence.nextIfDoneToday': 'Se completata oggi, prossima data',
 
 
         "inbox.title": "Inbox",
@@ -2895,7 +2895,7 @@ export const itOverrides: Record<string, string> = {
         "task.aria.area": "Ambito",
         'recurrence.showFutureInCalendar': 'Mostra occorrenze future nel calendario',
         "recurrence.showFutureInCalendarHint": "Anteprima solo per pianificare: la prossima attività viene comunque creata quando completi questa.",
-    "recurrence.nextCalendarPreview": "Anteprima delle prossime date",
+    "recurrence.nextCalendarPreview": "Prossima data",
         'calendar.time': 'Ora',
         'calendar.items': 'Elementi',
         'calendar.tasks': 'Attività',

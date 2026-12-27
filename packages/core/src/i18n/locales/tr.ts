@@ -2449,7 +2449,7 @@ export const trOverrides: Record<string, string> = {
     "recurrence.lastDay": "Son gün",
     "recurrence.lastDayOfMonth": "Ayın son günü",
     "recurrence.weekdayMonFri": "Hafta içi (Pzt–Cum)",
-    "recurrence.nextCalendarPreview": "Sonraki takvim önizlemesi",
+    "recurrence.nextCalendarPreview": "Sonraki tarih",
     "inbox.nextTask": "Sonraki görev →",
     "inbox.tapNextHint": "Seçimlerinizi uygulayıp devam etmek için alttaki \"Sonraki görev\" düğmesine dokunun.",
     "mobileHelp.appShortcuts": "Görev ekle, Odak ve Takvim kısayolları için uygulama simgesine uzun basın.",

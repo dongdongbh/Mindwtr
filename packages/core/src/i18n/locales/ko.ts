@@ -244,7 +244,7 @@ export const koOverrides: Record<string, string> = {
         'task.addFailed': '할 일을 추가하지 못했습니다',
         'taskEdit.suppressMindwtrRemindersViewValue': 'Mindwtr 알림 꺼짐',
         'taskEdit.noTags': '태그 없음',
-        'recurrence.nextCalendarPreview': '다음 캘린더 미리보기',
+        'recurrence.nextCalendarPreview': '다음 날짜',
         'inbox.nextTask': '다음 할 일 →',
         'inbox.tapNextHint': '하단의 "다음 할 일"을 눌러 선택 사항을 적용하고 다음으로 이동하세요.',
         'projects.nextActionPromptFailed': '다음 작업을 업데이트하지 못했습니다.',
@@ -801,7 +801,7 @@ export const koOverrides: Record<string, string> = {
         'recurrence.strategyFluidDesc': '완료 후 반복(예: 세탁)',
         'recurrence.afterCompletion': '완료 후 반복',
         'recurrence.afterCompletionShort': '완료 후',
-        'recurrence.nextIfDoneToday': '오늘 완료할 경우 다음 날짜',
+        'recurrence.nextIfDoneToday': '오늘 완료하면 다음 날짜',
         'recurrence.showFutureInCalendar': '캘린더에 향후 반복 표시',
         'recurrence.showFutureInCalendarHint': '계획 전용 미리보기입니다. 이 할 일을 완료해야 다음 할 일이 생성됩니다.',
 

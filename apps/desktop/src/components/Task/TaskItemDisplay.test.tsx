@@ -614,7 +614,7 @@ describe('TaskItemDisplay', () => {
             </LanguageProvider>
         );
 
-        expect(getByText(/^Daily · Repeat every 3 day\(s\) · Next calendar preview: /)).toBeInTheDocument();
+        expect(getByText(/^Daily · Repeat every 3 day\(s\) · Next: /)).toBeInTheDocument();
     });
 
 
@@ -782,13 +782,13 @@ describe('TaskItemDisplay', () => {
                         readOnly={false}
                         t={(key: string) => ({
                             'recurrence.monthly': 'Monthly',
-                            'recurrence.nextCalendarPreview': 'Next calendar preview',
+                            'recurrence.nextCalendarPreview': 'Next',
                         }[key] ?? key)}
                     />
                 </LanguageProvider>
             );
 
-            expect(getByText('Monthly · Next calendar preview: Jul 9, 2026')).toBeInTheDocument();
+            expect(getByText('Monthly · Next: Jul 9, 2026')).toBeInTheDocument();
         } finally {
             vi.useRealTimers();
         }
@@ -835,7 +835,7 @@ describe('TaskItemDisplay', () => {
                 </LanguageProvider>
             );
 
-            expect(getByText('Daily · after completion · Repeat every 60 day(s) · Next if done today: Sep 1, 2026')).toBeInTheDocument();
+            expect(getByText('Daily · after completion · Repeat every 60 day(s) · If done today, next: Sep 1, 2026')).toBeInTheDocument();
         } finally {
             vi.useRealTimers();
         }
@@ -881,13 +881,13 @@ describe('TaskItemDisplay', () => {
                     readOnly={false}
                     t={(key: string) => ({
                         'recurrence.monthly': 'Monthly',
-                        'recurrence.nextCalendarPreview': 'Next calendar preview',
+                        'recurrence.nextCalendarPreview': 'Next',
                     }[key] ?? key)}
                 />
             </LanguageProvider>
         );
 
-        expect(getByText('Monthly · Next calendar preview: Jul 9, 2026')).toBeInTheDocument();
+        expect(getByText('Monthly · Next: Jul 9, 2026')).toBeInTheDocument();
     });
 
     it('wraps long task titles instead of truncating them', () => {

@@ -314,7 +314,7 @@ describe('TaskEditViewTab', () => {
               'taskEdit.recurrenceLabel': 'Recurrence',
               'status.next': 'Next',
               'recurrence.monthly': 'Monthly',
-              'recurrence.nextCalendarPreview': 'Next calendar preview',
+              'recurrence.nextCalendarPreview': 'Next',
             }[key] ?? key)
           }
           tc={{
@@ -382,7 +382,7 @@ describe('TaskEditViewTab', () => {
       );
     });
 
-    expect(tree.root.findByProps({ children: 'Monthly · Next calendar preview: formatted 2026-07-09' })).toBeTruthy();
+    expect(tree.root.findByProps({ children: 'Monthly · Next: formatted 2026-07-09' })).toBeTruthy();
   });
 
   it('shows the upcoming occurrence for an unscheduled recurring task without the calendar toggle', () => {
@@ -398,7 +398,7 @@ describe('TaskEditViewTab', () => {
                 'taskEdit.recurrenceLabel': 'Recurrence',
                 'status.next': 'Next',
                 'recurrence.monthly': 'Monthly',
-                'recurrence.nextCalendarPreview': 'Next calendar preview',
+                'recurrence.nextCalendarPreview': 'Next',
               }[key] ?? key)
             }
             tc={{
@@ -464,7 +464,7 @@ describe('TaskEditViewTab', () => {
         );
       });
 
-      expect(tree.root.findByProps({ children: 'Monthly · Next calendar preview: formatted 2026-07-09' })).toBeTruthy();
+      expect(tree.root.findByProps({ children: 'Monthly · Next: formatted 2026-07-09' })).toBeTruthy();
     } finally {
       vi.useRealTimers();
     }

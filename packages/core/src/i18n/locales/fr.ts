@@ -688,7 +688,7 @@ export const frOverrides: Record<string, string> = {
         'recurrence.strategyFluidDesc': 'Exigé après l’achèvement (par exemple, lessive).',
         'recurrence.afterCompletion': 'Répéter une fois terminé',
         'recurrence.afterCompletionShort': 'après l’achèvement',
-        'recurrence.nextIfDoneToday': 'Prochaine si terminée aujourd’hui',
+        'recurrence.nextIfDoneToday': 'Si terminée aujourd’hui, prochaine date',
         'recurrence.showFutureInCalendar': 'Voir les occurrences à venir dans le calendrier',
         'recurrence.showFutureInCalendarHint': 'Aperçu seulement dans le planning; la prochaine tâche sera créée après l’achèvement de la tâche actuelle.',
 
@@ -3047,7 +3047,7 @@ export const frOverrides: Record<string, string> = {
     "recurrence.occurrenceProgressOf": "sur",
     "recurrence.lastDay": "Dernier jour",
     "recurrence.lastDayOfMonth": "Dernier jour du mois",
-    "recurrence.nextCalendarPreview": "Aperçu des prochaines dates",
+    "recurrence.nextCalendarPreview": "Prochaine date",
     "inbox.nextTask": "Tâche suivante →",
     "inbox.tapNextHint": "Appuyez sur « Tâche suivante » en bas pour appliquer vos choix et continuer.",
     "inbox.deferWhen": "Quand doit-elle commencer ?",

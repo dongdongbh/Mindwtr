@@ -2411,7 +2411,7 @@ export const hiOverrides: Record<string, string> = {
     "recurrence.monthlyOnLastWeekday": "अंतिम {weekday}",
     "recurrence.showFutureInCalendar": "भविष्य की पुनरावृत्तियाँ कैलेंडर में दिखाएँ",
     "recurrence.showFutureInCalendarHint": "केवल योजना के लिए पूर्वावलोकन; अगला कार्य अब भी इस कार्य के पूरा होने पर ही बनता है।",
-    "recurrence.nextCalendarPreview": "अगला कैलेंडर पूर्वावलोकन",
+    "recurrence.nextCalendarPreview": "अगली तारीख",
     "inbox.nextTask": "अगला कार्य →",
     "inbox.tapNextHint": "अपने चुनाव लागू करने और आगे बढ़ने के लिए नीचे \"अगला कार्य\" पर टैप करें।",
     "mobileHelp.appShortcuts": "कार्य जोड़ें, फोकस और कैलेंडर शॉर्टकट के लिए ऐप आइकन को देर तक दबाएँ।",

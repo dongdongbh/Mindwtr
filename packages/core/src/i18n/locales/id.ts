@@ -822,10 +822,10 @@ export const idOverrides: Record<string, string> = {
     'recurrence.strategyFluidDesc': 'Jatuh tempo setelah diselesaikan (mis. mencuci pakaian)',
     'recurrence.afterCompletion': 'Ulangi setelah diselesaikan',
     'recurrence.afterCompletionShort': 'setelah diselesaikan',
-    'recurrence.nextIfDoneToday': 'Berikutnya jika diselesaikan hari ini',
+    'recurrence.nextIfDoneToday': 'Jika diselesaikan hari ini, tanggal berikutnya',
     'recurrence.showFutureInCalendar': 'Tampilkan kemunculan mendatang di Kalender',
     'recurrence.showFutureInCalendarHint': 'Pratinjau untuk perencanaan saja; tugas berikutnya tetap dibuat saat tugas ini diselesaikan.',
-    'recurrence.nextCalendarPreview': 'Pratinjau kalender berikutnya',
+    'recurrence.nextCalendarPreview': 'Tanggal berikutnya',
 
     'inbox.title': 'Kotak Masuk',
     'inbox.completedInSession': 'Diselesaikan dalam sesi ini',
