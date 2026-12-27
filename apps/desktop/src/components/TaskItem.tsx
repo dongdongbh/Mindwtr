@@ -1,7 +1,7 @@
 import { useUiStore } from '../store/ui-store';
 import { taskDraftToUpdatePatch } from '@mindwtr/core/task-draft';
 import { TaskProjectConversionDialog } from './TaskProjectConversionDialog';
-import { useState, memo, useContext, useEffect, useRef, useCallback, useMemo, type DragEvent, type ReactNode } from 'react';
+import { useState, memo, useContext, useEffect, useLayoutEffect, useRef, useCallback, useMemo, type DragEvent, type ReactNode } from 'react';
 import {
     applyTaskChecklistEdit,
     type ChecklistItem,
@@ -40,6 +40,7 @@ import {
     type TaskDraftSetter,
 } from '@mindwtr/core';
 import { cn } from '../lib/utils';
+import { keepOpenedEditorInView } from '../lib/editor-scroll';
 import { useObsidianStore } from '../store/obsidian-store';
 import { useLanguage } from '../contexts/language-context';
 import { TaskItemEditor } from './Task/TaskItemEditor';
@@ -1492,6 +1493,10 @@ export const TaskItem = memo(function TaskItem({
         }, 0);
         return () => clearTimeout(timer);
     }, [isEditing, isModalEditor]);
+    const opensInRow = isEditing && !isModalEditor && !inEditorPane;
+    useLayoutEffect(() => {
+        if (opensInRow && taskRootRef.current) return keepOpenedEditorInView(taskRootRef.current);
+    }, [opensInRow]);
     const handleEditorCancel = useCallback(() => requestEditorExit(() => {}), [requestEditorExit]);
     const submitEditor = useCallback((event?: React.FormEvent) => {
         void handleSubmit(event, inEditorPane ? { keepEditing: true } : undefined);

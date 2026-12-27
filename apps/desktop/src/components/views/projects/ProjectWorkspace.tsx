@@ -1097,7 +1097,8 @@ export function ProjectWorkspace({
             focusedHighlightIdRef.current = highlightTaskId;
             focusTaskRowWhenMounted(highlightTaskId);
         }
-        const cancelScroll = scrollIntoViewWhenMounted(`[data-task-id="${highlightTaskId}"]`);
+        const isBeingEdited = useUiStore.getState().editingTaskId === highlightTaskId;
+        const cancelScroll = isBeingEdited ? () => {} : scrollIntoViewWhenMounted(`[data-task-id="${highlightTaskId}"]`);
         const timer = window.setTimeout(() => setHighlightTask(null), HIGHLIGHT_DURATION_MS);
         return () => {
             cancelScroll();

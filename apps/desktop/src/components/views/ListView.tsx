@@ -844,7 +844,7 @@ const ListViewContent = memo(function ListViewContent({ title, statusFilter }: L
     });
 
 
-    const scrollToVirtualIndex = useCallback((index: number, align: 'auto' | 'center') => {
+    const scrollToVirtualIndex = useCallback((index: number, align: 'auto' | 'center' | 'start') => {
         const taskId = visibleTasks[index]?.id;
         const virtualIndex = isListGrouping && taskId
             ? firstGroupedRowIndexByTaskId.get(taskId) ?? index

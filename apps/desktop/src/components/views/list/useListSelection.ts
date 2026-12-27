@@ -17,6 +17,7 @@ import type {
 } from '@mindwtr/core';
 
 import type { TaskListScope } from '../../../contexts/keybinding-context';
+import { useUiStore } from '../../../store/ui-store';
 import { focusTaskRowWhenMounted, useRegisteredTaskListScope, type TaskListScopeDeps } from './task-list-scope';
 import { useTaskSelection } from './useTaskSelection';
 
@@ -41,7 +42,7 @@ type UseListSelectionOptions = {
     isProcessing: boolean;
     registerTaskListScope: (scope: TaskListScope | null) => void;
     restoreTask: (taskId: string) => Promise<unknown> | unknown;
-    scrollToVirtualIndex: (index: number, align: 'auto' | 'center') => void;
+    scrollToVirtualIndex: (index: number, align: 'auto' | 'center' | 'start') => void;
     selectionResetKey: string;
     setHighlightTask: (taskId: string | null) => void;
     shouldVirtualize: boolean;
@@ -289,8 +290,14 @@ export function useListSelection({
             highlightFocusControllerRef.current = new AbortController();
             focusTaskRowWhenMounted(highlightTaskId, highlightFocusControllerRef.current.signal);
         }
+        const isBeingEdited = useUiStore.getState().editingTaskId === highlightTaskId;
+        const isMounted = Boolean(document.querySelector(`[data-task-id="${highlightTaskId}"]`));
+        if (isBeingEdited && isMounted) {
+            const timer = window.setTimeout(() => setHighlightTask(null), 4000);
+            return () => window.clearTimeout(timer);
+        }
         if (shouldVirtualize) {
-            scrollToVirtualIndex(index, 'center');
+            scrollToVirtualIndex(index, isBeingEdited ? 'start' : 'center');
         } else {
             let retryTimer: number | null = null;
             let cancelled = false;
