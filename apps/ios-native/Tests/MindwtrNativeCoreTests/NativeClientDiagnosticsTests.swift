@@ -46,6 +46,7 @@ final class NativeClientDiagnosticsTests: XCTestCase {
     }
     private var approved: [(String, [String: Any])] {
         var result: [(String, [String: Any])] = [
+            ("Native iOS file cleanup of a discarded draft ran at the start", ["releaseCheck": "v1.4.1/ios-start-finishes-discard", "outcome": "finished"]),
             ("Native iOS retained editor draft protected from late close", ["releaseCheck": "v1.3.5/ios-editor-retained-close", "outcome": "ignored"]),
             ("Native iOS Process Inbox editor reloaded", ["releaseCheck": "v1.3.9/ios-inbox-processing-editor-reload", "outcome": "refreshed"]),
             ("Native iOS owed task view read loaded", ["releaseCheck": "v1.3.10/ios-owed-task-view-read", "outcome": "loaded"]),
@@ -68,16 +69,25 @@ final class NativeClientDiagnosticsTests: XCTestCase {
             ("Native iOS reminder dismissed", ["releaseCheck": "v1.3.9/ios-reminder-dismiss-background", "appState": "synthetic-appstate"]),
             ("Native iOS Sandbox reminder replay confirmed", ["releaseCheck": "v1.3.9/ios-sandbox-lifecycle", "operation": "reminderReplay", "outcome": "confirmed", "workspace": "personal"]),
             ("Native iOS Watch context published", ["releaseCheck": "v1.3.9/ios-watch-publication", "outcome": "submitted"]),
+            ("Native iOS Watch recording saved after an iPhone restart", ["releaseCheck": "v1.4.1/ios-watch-audio-restart", "outcome": "saved"]),
             ("Native iOS legacy widget actions acknowledged", ["releaseCheck": "v1.3.9/ios-widget-legacy-ack", "outcome": "confirmed", "count": 3]),
             ("Native iOS widget families published", ["releaseCheck": "v1.3.9/ios-widget-family-publication", "outcome": "ready", "count": 3]),
             ("Native iOS CloudKit change notification received", ["releaseCheck": "v1.3.9/ios-cloudkit-push", "operation": "push", "outcome": "received"]),
             ("Native iOS background sync hold ended", ["releaseCheck": "v1.3.9/ios-background-sync-hold", "outcome": "synthetic-outcome", "heldMs": "synthetic-heldms"]),
+            ("Native iOS background sync ended", ["releaseCheck": "v1.4.1/ios-dropbox-background-sync", "outcome": "synthetic-outcome", "backend": "dropbox", "detail": "synthetic-detail", "reminders": "synthetic-reminders", "durationMs": "synthetic-durationms"]),
             ("Native iOS background sync ended", ["releaseCheck": "v1.3.9/ios-background-sync", "outcome": "synthetic-outcome", "backend": "synthetic-backend", "detail": "synthetic-detail", "reminders": "synthetic-reminders", "durationMs": "synthetic-durationms"]),
             ("Native iOS sync cancelled without a restart", ["releaseCheck": "v1.3.9/ios-sync-clean-cancel", "operation": "synthetic-operation"]),
             ("Native iOS stale sync finished its operation", ["releaseCheck": "v1.3.10/ios-stale-sync-finish", "operation": "synthetic-operation"]),
             ("Native iOS unlocked screen read before startup sync", ["releaseCheck": "v1.4.1/ios-unlock-read-before-sync", "outcome": "read"]),
             ("Native iOS Reminders import waited for sync", ["releaseCheck": "v1.4.1/ios-reminders-import-after-sync"]),
+            ("Native iOS open task settled", ["releaseCheck": "v1.4.1/ios-open-task-settle", "outcome": "saved"]),
+            ("Native iOS calendar push waited for sync", ["releaseCheck": "v1.4.1/ios-calendar-push-after-sync"]),
+            ("Native iOS settings waited for sync", ["releaseCheck": "v1.4.1/ios-settings-wait-for-sync"]),
+            ("Native iOS alarms checked after leaving", ["releaseCheck": "v1.4.1/ios-reminder-check-on-leave", "outcome": "confirmed", "alarms": "both"]),
+            ("Native iOS refused alarms confirmed by a later try", ["releaseCheck": "v1.4.1/ios-reminder-retry", "attempt": "2", "alarms": "reminders"]),
+            ("Native iOS typed text kept on leave", ["releaseCheck": "v1.4.1/ios-typed-text-on-leave", "kind": "notes", "outcome": "saved"]),
             ("Native iOS tap during sync", ["releaseCheck": "v1.4.1/ios-tap-during-sync", "outcome": "shown"]),
+            ("Native iOS sync released the app on return", ["releaseCheck": "v1.4.1/ios-return-releases-sync-busy", "operation": "syncLeave"]),
             ("Native iOS backup result shown", ["releaseCheck": "v1.3.10/ios-backup-result-model", "operation": "synthetic-operation", "outcome": "shown"]),
             ("Native iOS Someday order retry returned", ["releaseCheck": "v1.3.10/ios-someday-order-retry-dropped", "reason": "synthetic-reason"]),
             ("Native iOS Retry tap returned", ["releaseCheck": "v1.3.10/ios-retry-tap-returned", "reason": "synthetic-reason"]),
@@ -172,6 +182,23 @@ final class NativeClientDiagnosticsTests: XCTestCase {
         XCTAssertEqual(try Data(contentsOf: log), bytes)
         XCTAssertEqual(try rows(), before)
         XCTAssertFalse(FileManager.default.fileExists(atPath: database.appendingPathExtension("pending.json").path))
+    }
+
+    func testATapOnALinkToAnotherAppIsWrittenToTheSavedDiagnostics() async throws {
+        let core = try await preparedHost(), before = try rows()
+        let apps = ["upnote": "UpNote", "obsidian": "Obsidian", "message": "Apple Mail", "x-devonthink-item": "DEVONthink"]
+        for scheme in apps.keys.sorted() {
+            let reply = try await core.call("logLinkHandoff", argumentsJSON: json(["failed", "markdown", scheme]))
+            XCTAssertEqual(reply, "{}")
+        }
+        let saved = try await lines(core)
+        for (scheme, app) in apps {
+            XCTAssertTrue(saved.contains { line in
+                line["message"] as? String == "Native \(app) handoff failed"
+                    && (line["context"] as? [String: String])?["scheme"] == scheme
+            }, scheme)
+        }
+        XCTAssertEqual(try rows(), before)
     }
 
     func testActualJSCAdmitsOnlyApprovedClientMarkersIntoSavedDiagnosticsWithoutDomainWrites() async throws {

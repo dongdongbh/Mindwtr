@@ -37,6 +37,12 @@ describe('keyring fallback warnings', () => {
         expect(warning).not.toContain('secret-value');
     });
 
+    it('says that nothing was saved when the password store did not answer', () => {
+        const message = 'The system password store did not answer. Nothing was saved. Unlock it and try again.';
+        expect(formatKeyringFallbackWarning(message)).toBe(message);
+        expect(formatKeyringFallbackWarning(`${message} /home/alice`)).not.toContain('/home/alice');
+    });
+
     it('subscribes once, forwards the sanitized payload, and unlistens on cleanup', async () => {
         let handler: NativeEventHandler | undefined;
         const unlisten = vi.fn<() => void>();

@@ -196,11 +196,11 @@ async function planOrder(host: ReturnType<typeof createNativeHostContract>) {
     const options = await host.getGtdTaskEditorFieldOptions({});
     if (!options.ok) throw new Error(JSON.stringify(options));
     const field = options.value.taskEditor.groups.flatMap((group) => group.fields)
-        .find((row) => row.id === 'status');
+        .find((row) => row.id === 'dueDate');
     const move = field?.sheet.order.moveDown.edit;
-    if (!move || move.type !== 'taskEditorOrder') throw new Error('Expected shared Status move');
+    if (!move || move.type !== 'taskEditorOrder') throw new Error('Expected shared Due Date move');
     const request: NativeGtdWorkflowRequest = { requestId: ID,
-        edit: { type: 'taskEditorOrder', field: 'status', value: move.value },
+        edit: { type: 'taskEditorOrder', field: 'dueDate', value: move.value },
         expected: options.value.expected };
     const prepared = await host.prepareGtdWorkflow(request);
     if (!prepared.ok || prepared.value.kind !== 'prepared') throw new Error(JSON.stringify(prepared));

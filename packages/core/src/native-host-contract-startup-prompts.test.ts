@@ -172,7 +172,7 @@ describe('native host contract: startup prompts', () => {
             announcement: {
                 id: 'update-reminder-1.4.0',
                 title: 'Update available',
-                body: 'Mindwtr 1.4.0 is available. You are using 1.3.4. Update when you have a minute to keep fixes and improvements current.',
+                body: 'Mindwtr 1.4.0 is available. You are using 1.3.4.',
                 action: { type: 'url', label: 'Update now', url: 'https://github.com/dongdongbh/Mindwtr/releases/tag/v1.4.0' },
             },
         });

@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi, onTestFinished } from 'vitest';
 import { noteSyncBackendActivated } from './sync-activation-history';
 
 import type { AppData, Attachment, Project, SortField, Task } from './types';
@@ -17,6 +17,7 @@ import type {
 } from './sync-run-ports';
 import { SyncRemoteWriteConflict } from './sync-run-ports';
 import { runStoreCommand } from './store-write-gate';
+import { forgetCheckedSyncLibrary } from './sync-checked-library';
 import { clearIdleSyncCycleSnapshot, normalizeRemoteWriteResult, runSharedSyncCycle, syncUrlPathForLog } from './sync-run';
 import { buildDiagnosticsErrorEntry } from './diagnostics-log';
 import { normalizeAppData } from './sync-normalization';
@@ -64,6 +65,7 @@ import { SqliteAdapter } from './sqlite-adapter';
 
 beforeEach(() => {
     clearIdleSyncCycleSnapshot();
+    forgetCheckedSyncLibrary();
 });
 
 const NOW = new Date('2026-07-13T10:00:00.000Z');
@@ -227,9 +229,11 @@ const createHarness = (config: HarnessConfig = {}) => {
         activationProbe?: boolean;
         fileSyncLockBusyRetryAttempt?: number;
         ignorePendingRemoteWriteBackoff?: boolean;
+        runAttachmentCleanupNow?: boolean;
         acceptMissingAttachmentIds?: readonly string[];
     } = {}) => runSharedSyncCycle({
         options: {
+            runAttachmentCleanupNow: options.runAttachmentCleanupNow,
             manual: config.manual ?? options.manual,
             activationProbe: config.activationProbe ?? options.activationProbe,
             acceptMissingAttachmentIds: options.acceptMissingAttachmentIds,
@@ -550,6 +554,235 @@ describe('runSharedSyncCycle', () => {
 
         expect((await run()).success).toBe(true);
         expect(io.writeRemote).toHaveBeenCalledTimes(1);
+    });
+
+    describe('iCloud after the local database was moved or replaced', () => {
+        const READS_ALL_LINE = 'Sync reads all iCloud records; this device holds fewer or older rows than after its last sync';
+        const stamped = (id: string, rev: number, fields: Partial<Task> = {}): Task => ({
+            ...createTask(id, `${id} at revision ${rev}`), rev, revBy: 'device-a', updatedAt: `2026-07-0${rev}T00:00:00.000Z`, ...fields,
+        });
+        const openICloud = (tasks: Task[], config: HarnessConfig = {}) => {
+            const cloud = { size: null as string | null, position: null as string | null, serial: 0, fullReads: 0, checks: 0 };
+            let pending: string | null = null;
+            const commit = async () => {
+                cloud.position = pending;
+            };
+            const bundle: ReturnType<typeof createHarness> = createHarness({
+                local: createData(tasks),
+                backend: 'cloudkit',
+                ...config,
+                io: {
+                    readRemoteFingerprint: undefined,
+                    readRemote: vi.fn(async () => {
+                        pending = String(cloud.serial);
+                        if (cloud.position === pending) {
+                            cloud.checks += 1;
+                            return null;
+                        }
+                        cloud.fullReads += 1;
+                        return bundle.harness.remote ? cloneAppData(bundle.harness.remote) : null;
+                    }),
+                    writeRemote: vi.fn(async (data: AppData) => {
+                        const rows = new Map((bundle.harness.remote?.tasks ?? []).map((task) => [task.id, task]));
+                        for (const task of data.tasks) rows.set(task.id, task);
+                        bundle.harness.remote = cloneAppData({ ...data, tasks: [...rows.values()] });
+                        cloud.serial += 1;
+                        pending = String(cloud.serial);
+                    }),
+                },
+                storage: {
+                    cloudKitLibrarySize: {
+                        load: async () => cloud.size,
+                        save: async (size) => { cloud.size = size; },
+                        forgetReadPosition: async () => { cloud.position = null; },
+                    },
+                    ...config.storage,
+                },
+                hooks: { finalizeSuccess: vi.fn(commit), onUnchangedSkip: vi.fn(commit) },
+            });
+            const replaceDatabase = (data: AppData) => {
+                bundle.harness.persisted = cloneAppData(data);
+                bundle.harness.inMemory = cloneAppData(data);
+                bundle.harness.lastDataChangeAt += 1;
+                bundle.harness.infos.length = 0;
+                cloud.fullReads = 0;
+                cloud.checks = 0;
+            };
+            const settle = async () => {
+                await bundle.run();
+                await bundle.run();
+                await bundle.run();
+                cloud.fullReads = 0;
+                cloud.checks = 0;
+            };
+            const revisions = (data: AppData | null) => Object.fromEntries((data?.tasks ?? []).map((task) => [task.id, task.rev]));
+            const logged = () => bundle.harness.infos.filter((info) => info.message === READS_ALL_LINE);
+            return { ...bundle, cloud, replaceDatabase, settle, revisions, logged };
+        };
+
+        it.each([
+            ['is empty', []],
+            ['is empty and already holds one new task', [stamped('new', 1)]],
+            ['is an older copy with as many tasks', [stamped('a', 2), stamped('b', 2)]],
+            ['is an older copy plus one new task', [stamped('a', 2), stamped('b', 2), stamped('new', 1)]],
+        ])('brings the iCloud tasks back when the database %s', async (_situation, tasks) => {
+            const device = openICloud([stamped('a', 5), stamped('b', 6)]);
+            await device.settle();
+            device.replaceDatabase(createData(tasks));
+
+            expect((await device.run()).success).toBe(true);
+
+            const expected = { a: 5, b: 6, ...(tasks.some((task) => task.id === 'new') ? { new: 1 } : {}) };
+            expect(device.revisions(device.harness.persisted)).toEqual(expected);
+            expect(device.revisions(device.harness.remote)).toEqual(expected);
+            expect(device.logged()).toEqual([
+                { message: READS_ALL_LINE, extra: { releaseCheck: 'v1.4.1/cloudkit-smaller-library-reads-all', backend: 'cloudkit' } },
+            ]);
+
+            await device.settle();
+            for (let sync = 0; sync < 3; sync += 1) expect((await device.run()).success).toBe(true);
+            expect(device.cloud).toMatchObject({ fullReads: 0, checks: 3 });
+        });
+
+        it('never reads everything again for edits, new tasks and deletes on this device', async () => {
+            const device = openICloud([stamped('a', 5), stamped('b', 6)]);
+            await device.settle();
+            const deletedAt = '2026-07-07T00:00:00.000Z';
+            for (const tasks of [
+                [stamped('a', 6), stamped('b', 6)],
+                [stamped('a', 6), stamped('b', 6), stamped('c', 1)],
+                [stamped('a', 6), stamped('b', 7, { deletedAt }), stamped('c', 1)],
+                [stamped('a', 6), stamped('b', 8, { deletedAt, purgedAt: deletedAt }), stamped('c', 1)],
+            ]) {
+                device.replaceDatabase(createData(tasks));
+                await device.run();
+                expect(device.cloud.fullReads).toBe(0);
+                expect(device.logged()).toEqual([]);
+            }
+        });
+
+        it.each([false, true])('reads everything at most once after old deleted tasks were removed here (read check %s)', async (enableReadCheckSkip) => {
+            const deletedAt = '2026-07-07T00:00:00.000Z';
+            const device = openICloud([stamped('a', 5), stamped('b', 7, { deletedAt, purgedAt: deletedAt })], { policy: { enableReadCheckSkip } });
+            await device.settle();
+            device.replaceDatabase({ ...device.harness.persisted, tasks: device.harness.persisted.tasks.filter((task) => task.id === 'a') });
+            device.harness.remote!.tasks = device.harness.remote!.tasks.filter((task) => task.id === 'a');
+
+            for (let sync = 0; sync < 4; sync += 1) expect((await device.run()).success).toBe(true);
+
+            expect(device.harness.infos.some((info) => info.message === 'Sync read check found no changes')).toBe(enableReadCheckSkip);
+            expect(device.cloud.fullReads).toBe(1);
+            expect(JSON.parse(device.cloud.size!)).toMatchObject({ sizes: [[1, 5], [0, 0], [0, 0], [0, 0], [0, 0]], stillSmallerAfterFullRead: false });
+        });
+
+        it('brings the iCloud tasks back again when the database is replaced a second time before the next sync', async () => {
+            const device = openICloud([stamped('a', 5), stamped('b', 6)]);
+            await device.settle();
+            for (const rev of [3, 2]) {
+                device.replaceDatabase(createData([stamped('a', rev), stamped('b', rev)]));
+
+                expect((await device.run()).success).toBe(true);
+
+                expect(device.cloud.fullReads).toBe(1);
+                expect(device.revisions(device.harness.remote)).toEqual({ a: 5, b: 6 });
+                expect(device.revisions(device.harness.persisted)).toEqual({ a: 5, b: 6 });
+            }
+        });
+
+        it.each([
+            ['no numbers', null],
+            ['numbers without the newest change time', JSON.stringify({ sizes: [[9, 99], [0, 0], [0, 0], [0, 0], [0, 0]], stillSmallerAfterFullRead: false })],
+        ])('reads nothing twice after an update that left a read position with %s, and saves them after that sync', async (_situation, size) => {
+            const device = openICloud([stamped('a', 5), stamped('b', 6)]);
+            await device.settle();
+            expect(device.cloud.position).not.toBeNull();
+            device.cloud.size = size;
+            device.cloud.fullReads = 0;
+
+            expect((await device.run()).success).toBe(true);
+
+            expect(device.cloud.fullReads).toBe(0);
+            expect(JSON.parse(device.cloud.size!)).toMatchObject({ sizes: [[2, 11], [0, 0], [0, 0], [0, 0], [0, 0]], newestUpdate: expect.any(Number) });
+        });
+
+        it('saves the library size of the same moment when the read check finds both sides equal', async () => {
+            const device = openICloud([stamped('a', 5)], { policy: { enableReadCheckSkip: true } });
+            await device.settle();
+            const newer = { ...device.harness.persisted, tasks: [stamped('a', 6), stamped('b', 6)] };
+            device.replaceDatabase(newer);
+            device.harness.remote = { ...device.harness.remote!, tasks: cloneAppData(newer).tasks };
+            device.cloud.serial += 1;
+
+            expect(await device.run()).toMatchObject({ skipped: 'unchanged' });
+
+            expect(device.cloud.position).toBe(String(device.cloud.serial));
+            expect(JSON.parse(device.cloud.size!).sizes[0]).toEqual([2, 12]);
+        });
+
+        const OLD_DELETE = '2026-06-20T00:00:00.000Z';
+        const oldDeleted = (id: string) => stamped(id, 9, { updatedAt: OLD_DELETE, deletedAt: OLD_DELETE, purgedAt: OLD_DELETE });
+
+        it('brings newer iCloud rows back when the older copy still holds deleted rows that have since been removed', async () => {
+            const device = openICloud([stamped('a', 5), stamped('b', 6)]);
+            await device.settle();
+            device.replaceDatabase(createData([stamped('a', 2), stamped('b', 2), oldDeleted('x'), oldDeleted('y')]));
+
+            await device.run();
+
+            expect(device.cloud.fullReads).toBe(1);
+            expect(device.revisions(device.harness.remote)).toMatchObject({ a: 5, b: 6 });
+            expect(device.revisions(device.harness.persisted)).toMatchObject({ a: 5, b: 6 });
+        });
+
+        it.each([
+            ['a row dated in the future gets a normal date', [stamped('a', 5), stamped('b', 6, { updatedAt: '2027-01-01T00:00:00.000Z' })], [stamped('a', 5), stamped('b', 7)]],
+            ['the newest row was a deleted one and is removed here', [stamped('a', 5), stamped('b', 8, { deletedAt: OLD_DELETE, purgedAt: OLD_DELETE })], [stamped('a', 5)]],
+        ])('reads everything at most once when %s', async (_situation, before, after) => {
+            const device = openICloud(before);
+            await device.settle();
+            device.replaceDatabase(createData(after));
+            if (after.length < before.length) device.harness.remote!.tasks = device.harness.remote!.tasks.filter((task) => task.id === 'a');
+
+            for (let sync = 0; sync < 4; sync += 1) expect((await device.run()).success).toBe(true);
+
+            expect(device.cloud.fullReads).toBe(1);
+        });
+
+        it('does not repeat the full read when the device cannot keep a row that iCloud has', async () => {
+            const persistLocal = vi.fn(async (data: AppData): Promise<void> => {
+                const kept = { ...data, tasks: data.tasks.filter((task) => task.id !== 'rejected') };
+                device.harness.persisted = cloneAppData(kept);
+                device.harness.inMemory = cloneAppData(kept);
+            });
+            const device = openICloud([stamped('a', 5)], { storage: { persistLocal } });
+            await device.settle();
+            device.harness.remote!.tasks.push(stamped('rejected', 9));
+            device.cloud.serial += 1;
+            for (let sync = 0; sync < 3; sync += 1) await device.run();
+            const fullReads = device.cloud.fullReads;
+            expect(fullReads).toBeLessThanOrEqual(2);
+
+            for (let rev = 6; rev < 9; rev += 1) {
+                device.harness.persisted.tasks[0].rev = rev;
+                device.harness.inMemory = cloneAppData(device.harness.persisted);
+                device.harness.lastDataChangeAt += 1;
+                expect((await device.run()).success).toBe(true);
+            }
+
+            expect(device.cloud.fullReads).toBe(fullReads);
+        });
+
+        it('keeps the read position and the remembered size during an activation check', async () => {
+            const device = openICloud([stamped('a', 5), stamped('b', 6)]);
+            await device.settle();
+            const { position, size } = device.cloud;
+            device.replaceDatabase(createData());
+
+            await device.run({ activationProbe: true, manual: true });
+
+            expect(device.cloud).toMatchObject({ position, size });
+            expect(device.logged()).toEqual([]);
+        });
     });
 
     it('keeps a Board order read from CloudKit on a device whose copy of the same revision lacks it', async () => {
@@ -979,6 +1212,21 @@ describe('runSharedSyncCycle', () => {
         expect(hooks.finalizeErrorStatus).not.toHaveBeenCalled();
         expect(hooks.requestFollowUp).not.toHaveBeenCalled();
         expect(harness.statusUpdates).toEqual([]);
+    });
+
+    it.each([
+        ['nothing', null, true],
+        ['an empty document', createData(), true],
+        ['only a deleted task', createData([{ ...createTask('t-gone', 'Gone'), deletedAt: '2026-07-04T00:00:00.000Z' }]), undefined],
+    ])('tells the first save that the location held %s', async (_case, remote, remoteHadNoData) => {
+        const { run } = createHarness({
+            local: createData([createTask('t-local', 'Local task')]),
+            activationProbe: true,
+            io: { readRemote: vi.fn(async () => remote) },
+        });
+        const result = await run();
+        expect(result.success).toBe(true);
+        expect(result.remoteHadNoData).toBe(remoteHadNoData);
     });
 
     it('returns a side-effect-free requeue when an activation probe meets a remote write conflict', async () => {
@@ -1977,6 +2225,69 @@ describe('runSharedSyncCycle', () => {
         expect(harness.statusUpdates.at(-1)).toMatchObject({ lastSyncStatus: 'success' });
         expect(harness.uiErrors.at(-1)).toBeNull();
         expect(harness.infos.some((info) => info.message === 'Sync fast check found no changes')).toBe(true);
+    });
+
+    describe('a save after upload that returns changed rows', () => {
+        const EDITED = '2026-07-13T10:00:05.000Z';
+        const postUploadChanges: [string, (data: AppData) => AppData, (remote: AppData) => void][] = [
+            ['a new row', (data) => ({ ...data, tasks: [...data.tasks, createTask('t-external', 'Added during sync')] }),
+                (remote) => expect(remote.tasks.map((task) => task.id).sort()).toEqual(['t-external', 't-local', 't-remote'])],
+            ['a higher revision', (data) => ({ ...data, tasks: data.tasks.map((task) => (task.id === 't-local'
+                ? { ...task, title: 'Edited during sync', rev: (task.rev ?? 0) + 1, revBy: 'mcp', updatedAt: EDITED }
+                : task)) }),
+                (remote) => expect(remote.tasks.find((task) => task.id === 't-local')).toMatchObject({ title: 'Edited during sync', revBy: 'mcp' })],
+            ['a tombstone', (data) => ({ ...data, tasks: data.tasks.map((task) => (task.id === 't-local'
+                ? { ...task, deletedAt: EDITED, rev: (task.rev ?? 0) + 1, revBy: 'mcp', updatedAt: EDITED }
+                : task)) }),
+                (remote) => expect(remote.tasks.find((task) => task.id === 't-local')?.deletedAt).toBe(EDITED)],
+        ];
+
+        const createPostUploadHarness = (change: (data: AppData) => AppData) => {
+            let saves = 0;
+            const bundle = createHarness({
+                fastSyncScope: 'scope-post-upload',
+                remote: createData([createTask('t-remote', 'Remote task')]),
+                storage: {
+                    persistLocal: vi.fn(async (data: AppData) => {
+                        saves += 1;
+                        const canonical = saves === 2 ? change(cloneAppData(data)) : cloneAppData(data);
+                        bundle.harness.persisted = cloneAppData(canonical);
+                        return canonical;
+                    }),
+                    applyDataToStore: vi.fn((data: AppData) => {
+                        bundle.harness.inMemory = cloneAppData(data);
+                    }),
+                },
+            });
+            return bundle;
+        };
+
+        it.each(postUploadChanges)('uploads %s on the next sync instead of recording it as matching the remote', async (_label, change, expectRemote) => {
+            const { harness, io, run } = createPostUploadHarness(change);
+
+            expect((await run()).success).toBe(true);
+            expect(harness.infos).toContainEqual(expect.objectContaining({
+                message: 'Sync kept the fast check off; the save after upload changed rows',
+                extra: { releaseCheck: 'v1.4.1/post-upload-save-changed', backend: 'cloud' },
+            }));
+
+            const second = await run();
+            expect(second.skipped).toBeUndefined();
+            expect(io.writeRemote).toHaveBeenCalledTimes(2);
+            expectRemote(harness.remote!);
+
+            expect(await run()).toMatchObject({ success: true, skipped: 'unchanged' });
+            expect(io.writeRemote).toHaveBeenCalledTimes(2);
+        });
+
+        it('still records the fast state when the save returns a new object with the uploaded rows', async () => {
+            const { harness, io, run } = createPostUploadHarness((data) => data);
+
+            await run();
+            expect(await run()).toMatchObject({ success: true, skipped: 'unchanged' });
+            expect(io.writeRemote).toHaveBeenCalledTimes(1);
+            expect(harness.infos.some((info) => info.extra?.releaseCheck === 'v1.4.1/post-upload-save-changed')).toBe(false);
+        });
     });
 
     const historyEntry = (status: 'success' | 'error') => ({ at: '2026-12-04T22:46:43.000Z', status, backend: 'cloud' as const, type: 'merge' as const,
@@ -3199,6 +3510,63 @@ describe('runSharedSyncCycle', () => {
         expect(sliced.remote).toEqual(atOnce.remote);
     });
 
+    it.each([
+        ['a saved', 'merged'],
+        ['an attachment-prepared', 'merged-presynced'],
+    ] as const)('merges %s copy that differs from memory in slices, with the same documents as at once (#853)', async (source, reconcile) => {
+        const count = 300;
+        const at = (minute: number) => `2026-07-12T10:${String(minute).padStart(2, '0')}:00.000Z`;
+        const tasks = (title: string, rev: number, updatedAt: string, deletedAt?: string) => Array.from({ length: count }, (_, index) => ({
+            ...createTask(`t-${index}`, `${title} ${index}`), rev, revBy: title, updatedAt, ...(index % 3 === 0 && deletedAt ? { deletedAt } : {}),
+        }));
+        const other = () => createData([...tasks('saved', 2, at(2)), createTask('t-saved-only', 'Saved only')]);
+        const cycle = async (bindSlices: boolean) => {
+            const bundle = createHarness({
+                local: createData(tasks('memory', 3, at(3), at(3))),
+                remote: createData(tasks('remote', 1, at(1))),
+                ...(source === 'a saved'
+                    ? { storage: { readPersistedLocal: vi.fn(async () => other()) } }
+                    : { policy: { preSyncAttachmentsBeforeFastCheck: true }, io: { syncAttachments: vi.fn(async (_data: AppData, helpers: SyncRunAttachmentHelpers) => (helpers.phase === 'prepare' ? other() : false)) } }),
+            });
+            const sections: string[] = [];
+            const trace = (globalThis as { __mindwtrTraceSection?: (name: string) => void });
+            trace.__mindwtrTraceSection = (name) => { if (name) sections.push(name); };
+            if (bindSlices) bundle.notifier.sliceYield = async () => { sections.push('yield'); };
+            let clock = 0;
+            const now = vi.spyOn(performance, 'now').mockImplementation(() => (clock += 10));
+            try {
+                expect((await bundle.run()).success).toBe(true);
+            } finally {
+                now.mockRestore();
+                delete trace.__mindwtrTraceSection;
+            }
+            const merge = sections.slice(sections.indexOf('sync:reconcileMerge'), sections.lastIndexOf('sync:reconcileMerge') + 1);
+            return { bundle, merge, persisted: bundle.harness.persisted, remote: bundle.harness.remote };
+        };
+        const atOnce = await cycle(false);
+        const sliced = await cycle(true);
+
+        expect(atOnce.merge).toEqual(['sync:reconcileMerge']);
+        expect(sliced.merge.filter((name) => name === 'yield').length).toBeGreaterThan(10);
+        expect(sliced.bundle.harness.infos).toContainEqual({ message: 'Sync local reconcile', extra: expect.objectContaining({
+            reconcile, sliced: 'true', releaseCheck: 'v1.4.1/sliced-reconcile-merge',
+        }) });
+        expect(atOnce.bundle.harness.infos.find((info) => info.extra?.reconcile === reconcile)?.extra).not.toHaveProperty('releaseCheck');
+        expect(sliced.persisted).toEqual(atOnce.persisted);
+        expect(sliced.remote).toEqual(atOnce.remote);
+        expect(sliced.persisted.tasks.find((task) => task.id === 't-0')).toMatchObject({ title: 'memory 0', rev: 3, deletedAt: at(3) });
+        expect(sliced.persisted.tasks.find((task) => task.id === 't-1')).toMatchObject({ title: 'memory 1', rev: 3 });
+        expect(sliced.persisted.tasks.some((task) => task.id === 't-saved-only')).toBe(true);
+
+        const { bundle } = sliced;
+        bundle.harness.inMemory = cloneAppData(bundle.harness.persisted);
+        bundle.storage.readPersistedLocal = vi.fn(async () => cloneAppData(bundle.harness.persisted));
+        bundle.io.syncAttachments = vi.fn(async () => false);
+        const writes = vi.mocked(bundle.io.writeRemote).mock.calls.length;
+        expect((await bundle.run()).success).toBe(true);
+        expect(vi.mocked(bundle.io.writeRemote).mock.calls.length).toBe(writes);
+    });
+
     it('prepares each save\'s rows and store publish in slices before the gate, and never yields from the gate through the publish (D9b W6)', async () => {
         const bundle = createHarness({ remote: createData([createTask('t-local', 'Local task'), createTask('t-remote', 'Remote task')]) });
 
@@ -3891,6 +4259,91 @@ describe('runSharedSyncCycle', () => {
         expect(harness.fastStates.size).toBe(0);
     });
 
+    describe('attachment cleanup asked for now, an hour after the last one', () => {
+        const openAligned = (options: { manual?: boolean; remoteDeleteError?: string } = {}) => {
+            const local = createData([createTask('t-1', 'Task')], { attachments: { lastCleanupAt: '2026-07-14T23:00:00.000Z' } });
+            const runAttachmentCleanup = vi.fn(async (data: AppData) => ({
+                data, invalidateFastSyncState: false, remoteDeleteError: options.remoteDeleteError,
+            }));
+            const bundle = createHarness({
+                local, remote: toRemoteSyncDocument(cloneAppData(local)), backend: 'webdav', fastSyncScope: 'scope-cleanup-now',
+                manual: options.manual, policy: { enableReadCheckSkip: true }, hooks: { runAttachmentCleanup },
+            });
+            bundle.harness.fastStates.set('scope-cleanup-now', {
+                scope: 'scope-cleanup-now',
+                localFingerprint: computeRemoteSyncDocumentFingerprint(toRemoteSyncDocument(local)),
+                remoteFingerprint: 'remote-fp-["t-1"]', checkedAt: NOW.toISOString(),
+            });
+            return { ...bundle, runAttachmentCleanup };
+        };
+
+        it.each([
+            ['the fast check', false, 0], ['the read check', true, 1],
+        ] as const)('reaches the cleanup where %s finds no changes', async (_name, manual, remoteReads) => {
+            const ordinary = openAligned({ manual });
+            expect(await ordinary.run()).toEqual({ success: true, skipped: 'unchanged' });
+            expect(ordinary.io.readRemote).toHaveBeenCalledTimes(remoteReads);
+            expect(ordinary.runAttachmentCleanup).not.toHaveBeenCalled();
+
+            const asked = openAligned({ manual });
+            const result = await asked.run({ runAttachmentCleanupNow: true });
+            expect(result).toMatchObject({ success: true, attachmentCleanup: {} });
+            expect(result.skipped).toBeUndefined();
+            expect(asked.runAttachmentCleanup).toHaveBeenCalledTimes(1);
+        });
+
+        it('hands back the delete that failed', async () => {
+            const { run } = openAligned({ remoteDeleteError: 'delete refused' });
+
+            expect(await run({ runAttachmentCleanupNow: true })).toMatchObject({
+                success: true, attachmentCleanup: { remoteDeleteError: 'delete refused' },
+            });
+        });
+    });
+
+    describe.each([
+        ['the server merged another device\'s change into the upload', { serverMergedRemoteData: true }],
+        ['the upload met a change it had not read', { remoteHasUnreadChanges: true }],
+    ])('attachment cleanup when %s', (_name, firstUpload) => {
+        const pendingDelete = { cloudKey: 'attachments/a.txt', title: 'a.txt' };
+        const openWithDueCleanup = () => {
+            const outcomes = [firstUpload, {}];
+            const runAttachmentCleanup = vi.fn(async (data: AppData) => ({ data, invalidateFastSyncState: false }));
+            return {
+                runAttachmentCleanup,
+                ...createHarness({
+                    local: createData([createTask('t-local', 'Local task')], { attachments: { pendingRemoteDeletes: [pendingDelete] } }),
+                    remote: createData([createTask('t-remote', 'Remote task')]),
+                    io: { writeRemote: vi.fn(async () => outcomes.shift()) },
+                    hooks: { runAttachmentCleanup },
+                }),
+            };
+        };
+
+        it('leaves the delete for the next sync', async () => {
+            const { harness, runAttachmentCleanup, run } = openWithDueCleanup();
+
+            expect(await run()).toMatchObject({ success: true });
+            expect(runAttachmentCleanup).not.toHaveBeenCalled();
+            expect(harness.persisted.settings.attachments?.pendingRemoteDeletes).toMatchObject([pendingDelete]);
+            expect(harness.infos).toContainEqual(expect.objectContaining({
+                message: 'Sync left the attachment cleanup for the next sync',
+                extra: expect.objectContaining({ releaseCheck: 'v1.4.1/attachment-cleanup-waits-for-merge' }),
+            }));
+
+            expect(await run()).toMatchObject({ success: true });
+            expect(runAttachmentCleanup).toHaveBeenCalledTimes(1);
+        });
+
+        it('says that a cleanup asked for now did not run', async () => {
+            const { runAttachmentCleanup, run } = openWithDueCleanup();
+
+            expect((await run({ runAttachmentCleanupNow: true })).attachmentCleanup).toBeUndefined();
+            expect(runAttachmentCleanup).not.toHaveBeenCalled();
+            expect((await run({ runAttachmentCleanupNow: true })).attachmentCleanup).toEqual({ remoteDeleteError: undefined });
+        });
+    });
+
     it('propagates unconfirmed native cleanup without any post-error work or remote lease release', async () => {
         const fatal = new NativeAttachmentCleanupUnconfirmedError();
         const lease = createFenceLease({ release: vi.fn().mockRejectedValue(new Error('Release must not run')) });
@@ -4223,6 +4676,56 @@ describe('runSharedSyncCycle', () => {
         expect(harness.remote?.tasks.map((task) => task.id)).toContain('t-local');
         expect(harness.warnings.some((warning) => warning.message.includes('appears corrupted'))).toBe(true);
         expect(harness.infos.some((info) => info.message.includes('Repairing corrupted WebDAV'))).toBe(true);
+    });
+
+    it.each([
+        ['no rows, in an automatic sync', [], {}, 0],
+        ['no rows, in a sync that compares both sides first', [], { policy: { enableReadCheckSkip: true } }, 0],
+        ['no rows, in Sync now', [], { manual: true }, 0],
+        ['one row, in an automatic sync', [createTask('t-local', 'Local task')], {}, 1],
+    ] as [string, Task[], HarnessConfig, number][])('writes a damaged File Sync file only from a library with rows (%s)', async (_situation, tasks, config, writes) => {
+        const { io, harness, run } = createHarness({
+            backend: 'file', local: createData(tasks), remote: createData([]),
+            io: { isRemoteFileUnreadable: () => true, requiresRemoteRepair: () => true }, ...config,
+        });
+
+        expect((await run()).success).toBe(writes === 1);
+
+        expect(io.writeRemote).toHaveBeenCalledTimes(writes);
+        expect(harness.infos.filter((info) => info.extra?.releaseCheck === 'v1.4.1/file-sync-unreadable-file-kept')).toHaveLength(1 - writes);
+    });
+
+    describe('a WebDAV file that cannot be read', () => {
+        const syncWithUnreadableFile = async (local: AppData, overrides: HarnessConfig = {}) => {
+            const opened = createHarness({
+                backend: 'webdav', local,
+                io: { readRemote: vi.fn(async () => { throw new Error('WebDAV GET failed: invalid JSON (Unexpected end of input)'); }) },
+                ...overrides,
+            });
+            return { ...opened, result: await opened.run() };
+        };
+
+        it.each([
+            ['a normal sync', {}],
+            ['a sync that compares both sides first', { policy: { enableReadCheckSkip: true } }],
+            ['Sync now', { manual: true }],
+        ] as [string, HarnessConfig][])('stays as it is when this device holds no rows (%s)', async (_kind, overrides) => {
+            const { result, io, harness } = await syncWithUnreadableFile({ ...createData([]), settings: { theme: 'dark' } }, overrides);
+
+            expect(result.success).toBe(false);
+            expect(result.error).toContain('invalid JSON');
+            expect(io.writeRemote).not.toHaveBeenCalled();
+            expect(harness.infos.some((info) => info.extra?.releaseCheck === 'v1.4.1/webdav-unreadable-file-kept')).toBe(true);
+        });
+
+        it('is still repaired from a library that holds only deleted rows', async () => {
+            const { result, io } = await syncWithUnreadableFile(createData([
+                { ...createTask('gone', 'Gone'), deletedAt: '2026-06-01T00:00:00.000Z' },
+            ]));
+
+            expect(result.success).toBe(true);
+            expect(io.writeRemote).toHaveBeenCalledTimes(1);
+        });
     });
 
     it('still reports the unchanged skip when persisting the status fails', async () => {
@@ -4979,6 +5482,159 @@ describe('local-only upload fast path', () => {
         ))).toBe(true);
     });
 
+    const SHORTCUT_LINE = 'Sync uploading a local-only change without a remote read';
+    const REFUSED_LINE = 'Sync reads the server before it uploads';
+    const syncedKinds = ['tasks', 'projects', 'sections', 'areas', 'people'] as const;
+    type Row = { id: string; rev?: number; updatedAt?: string; deletedAt?: string };
+    const row = (id: string, fields: Partial<Row> = {}) => ({
+        id, title: id, name: id, color: '#000000', order: 0, status: 'inbox', createdAt: STAMP, updatedAt: STAMP, rev: 3, ...fields,
+    });
+    const libraryOf = (kind: typeof syncedKinds[number], rows: Row[]): AppData => mergeAppData(
+        {
+            ...createData([editedTask('t-local', 'Local task')]),
+            projects: kind === 'sections' ? [row('p')] : [],
+            [kind]: [
+                ...(kind === 'tasks' ? [editedTask('t-local', 'Local task')] : []),
+                ...rows.map((item) => (kind === 'sections' ? { ...item, projectId: 'p' } : item)),
+            ],
+        } as AppData,
+        EMPTY_REMOTE,
+    );
+    const openSettled = async (local: AppData, scope: string) => {
+        const bundle = createHarness({
+            local, fastSyncScope: scope, policy: { preSyncAttachmentsBeforeFastCheck: true }, io: conditionalIo,
+        });
+        await bundle.run();
+        await bundle.run();
+        return bundle;
+    };
+    const saveLocally = (bundle: ReturnType<typeof createHarness>, change: (data: AppData) => AppData) => {
+        bundle.harness.persisted = cloneAppData(change(cloneAppData(bundle.harness.persisted)));
+        bundle.harness.inMemory = cloneAppData(bundle.harness.persisted);
+        bundle.harness.lastDataChangeAt += 1;
+        bundle.harness.infos.length = 0;
+        vi.mocked(bundle.io.readRemote).mockClear();
+    };
+    const editTask = (title: string, rev: number) => (data: AppData): AppData => ({
+        ...data, tasks: data.tasks.map((task) => (task.id === 't-local' ? { ...task, title, rev, updatedAt: '2026-07-13T09:30:00.000Z' } : task)),
+    });
+    const usedShortcut = (bundle: ReturnType<typeof createHarness>) => bundle.harness.infos.some((info) => info.message === SHORTCUT_LINE);
+    const refusals = (bundle: ReturnType<typeof createHarness>) => bundle.harness.infos.filter((info) => info.message === REFUSED_LINE).map((info) => info.extra);
+
+    it.each(syncedKinds.flatMap((kind) => [
+        [kind, 'missing', undefined, 'row-missing'],
+        [kind, 'deleted here before, now missing', undefined, 'row-missing'],
+        [kind, 'at a lower revision', { rev: 2 }, 'row-older'],
+        [kind, 'without a revision', { rev: undefined }, 'row-older'],
+        [kind, 'at the same revision but older', { updatedAt: '2026-06-30T00:00:00.000Z' }, 'row-older'],
+    ] as const))('reads the server first when one of the %s is %s', async (kind, situation, replacement, reason) => {
+        const known = row('x', situation.startsWith('deleted') ? { deletedAt: new Date().toISOString() } : {});
+        const bundle = await openSettled(libraryOf(kind, [known]), `scope-${kind}-${situation}`);
+        saveLocally(bundle, (data) => editTask('Edited here', 5)({
+            ...data,
+            [kind]: (data[kind] as Row[]).flatMap((item) => (item.id !== 'x' ? [item] : replacement ? [{ ...item, ...replacement }] : [])),
+        } as AppData));
+
+        await bundle.run();
+
+        expect(bundle.io.readRemote).toHaveBeenCalled();
+        expect(refusals(bundle)).toEqual([{ releaseCheck: 'v1.4.1/sync-shortcut-needs-check', backend: 'cloud', reason }]);
+        expect((bundle.harness.remote![kind] as Row[]).find((item) => item.id === 'x')).toMatchObject({ rev: 3, updatedAt: STAMP });
+        expect(bundle.harness.remote!.tasks.find((task) => task.id === 't-local')?.title).toBe('Edited here');
+    });
+
+    it('reads the server first when only the settings are older', async () => {
+        const settingsAt = (appearance: string) => ({ theme: 'dark', syncPreferences: { appearance: true }, syncPreferencesUpdatedAt: { appearance } }) as AppData['settings'];
+        const bundle = await openSettled({ ...messyLocal('Local task'), settings: settingsAt('2026-07-10T00:00:00.000Z') }, 'scope-older-settings');
+        saveLocally(bundle, (data) => editTask('Edited here', 5)({ ...data, settings: settingsAt('2026-07-02T00:00:00.000Z') }));
+
+        await bundle.run();
+
+        expect(refusals(bundle)).toMatchObject([{ reason: 'row-older' }]);
+    });
+
+    it('reads the server once after a purge, then uploads each edit without a read again', async () => {
+        vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-07-13T10:00:00.000Z') });
+        onTestFinished(() => { vi.useRealTimers(); });
+        const deletedAt = '2026-07-02T00:00:00.000Z';
+        const bundle = await openSettled(libraryOf('tasks', [row('x', { deletedAt, updatedAt: deletedAt })]), 'scope-purge');
+        expect(bundle.harness.remote!.tasks.map((task) => task.id)).toContain('x');
+        vi.setSystemTime(new Date('2027-01-01T00:00:00.000Z'));
+        saveLocally(bundle, (data) => editTask('First edit', 5)({ ...data, tasks: data.tasks.filter((task) => task.id !== 'x') }));
+        await bundle.run();
+        expect(refusals(bundle)).toMatchObject([{ reason: 'row-missing' }]);
+        expect(bundle.harness.remote!.tasks.map((task) => task.id)).not.toContain('x');
+
+        for (const [title, rev] of [['Second edit', 6], ['Third edit', 7]] as const) {
+            saveLocally(bundle, editTask(title, rev));
+            await bundle.run();
+            expect(bundle.io.readRemote).not.toHaveBeenCalled();
+            expect(usedShortcut(bundle)).toBe(true);
+            expect(bundle.harness.remote!.tasks.find((task) => task.id === 't-local')?.title).toBe(title);
+        }
+    });
+
+    it('checks later edits against its own last upload', async () => {
+        const bundle = await openSettled(messyLocal('Local task'), 'scope-own-upload');
+        saveLocally(bundle, (data) => ({ ...editTask('First edit', 5)(data), tasks: [...editTask('First edit', 5)(data).tasks, createTask('t-new', 'Added here')] }));
+        await bundle.run();
+        expect(usedShortcut(bundle)).toBe(true);
+
+        saveLocally(bundle, (data) => editTask('Second edit', 6)({ ...data, tasks: data.tasks.filter((task) => task.id !== 't-new') }));
+        await bundle.run();
+
+        expect(refusals(bundle)).toMatchObject([{ reason: 'row-missing' }]);
+        expect(bundle.harness.remote!.tasks.map((task) => task.id)).toContain('t-new');
+    });
+
+    it('reads the server first after an app start with an edit, and not after a start without one', async () => {
+        const bundle = await openSettled(messyLocal('Local task'), 'scope-app-start');
+        forgetCheckedSyncLibrary();
+        saveLocally(bundle, editTask('Edited before the start', 5));
+        await bundle.run();
+        expect(refusals(bundle)).toMatchObject([{ reason: 'not-checked-since-start' }]);
+
+        forgetCheckedSyncLibrary();
+        saveLocally(bundle, (data) => data);
+        expect(await bundle.run()).toMatchObject({ skipped: 'unchanged' });
+        saveLocally(bundle, editTask('Edited after the start', 6));
+        await bundle.run();
+        expect(usedShortcut(bundle)).toBe(true);
+        expect(bundle.io.readRemote).not.toHaveBeenCalled();
+    });
+
+    it.each([
+        ['an older copy', (data: AppData) => ({ ...editTask('Old title', 2)(data), tasks: editTask('Old title', 2)(data).tasks.filter((task) => task.id !== 't-new') }), false],
+        ['another edit', editTask('Second edit', 6), true],
+    ])('checks the library again when it changes to %s right after the check', async (_situation, change, staysShort) => {
+        const bundle = await openSettled(messyLocal('Local task'), `scope-late-${staysShort}`);
+        saveLocally(bundle, (data) => ({ ...editTask('First edit', 5)(data), tasks: [...editTask('First edit', 5)(data).tasks, createTask('t-new', 'Added here')] }));
+        await bundle.run();
+        saveLocally(bundle, editTask('First edit again', 5));
+        bundle.hooks.onMergePhaseStart = () => saveLocally(bundle, change);
+
+        expect((await bundle.run()).success).toBe(true);
+
+        expect(vi.mocked(bundle.io.readRemote).mock.calls.length > 0).toBe(!staysShort);
+        expect(refusals(bundle)).toHaveLength(staysShort ? 0 : 1);
+        expect(bundle.harness.remote!.tasks.map((task) => task.id)).toContain('t-new');
+        expect(bundle.harness.remote!.tasks.find((task) => task.id === 't-local')).toMatchObject({ rev: staysShort ? 6 : 5 });
+    });
+
+    it('reads the server once, not twice, for an edit made before the app started', async () => {
+        const bundle = await openSettled(messyLocal('Local task'), 'scope-one-read');
+        bundle.policy.enableReadCheckSkip = true;
+        bundle.io.acquireRemoteMutationFence = vi.fn(async () => createFenceLease());
+        forgetCheckedSyncLibrary();
+        saveLocally(bundle, editTask('Captured from a widget', 5));
+
+        expect((await bundle.run()).success).toBe(true);
+
+        expect(refusals(bundle)).toHaveLength(1);
+        expect(bundle.io.readRemote).toHaveBeenCalledTimes(1);
+        expect(bundle.harness.remote!.tasks.find((task) => task.id === 't-local')?.title).toBe('Captured from a widget');
+    });
+
     it('writes the same remote bytes a full cycle would have written', async () => {
         const fast = createHarness({
             local: messyLocal('Local task'),
@@ -4995,11 +5651,10 @@ describe('local-only upload fast path', () => {
             fastSyncScope: 'scope-full-bytes',
         });
         await settleThenEditLocally(fast, 'Edited only here');
-        await settleThenEditLocally(full, 'Edited only here');
         vi.mocked(fast.io.readRemote).mockClear();
-        vi.mocked(full.io.readRemote).mockClear();
-
         await fast.run();
+        await settleThenEditLocally(full, 'Edited only here');
+        vi.mocked(full.io.readRemote).mockClear();
         await full.run();
 
         expect(fast.io.readRemote).not.toHaveBeenCalled();
@@ -6540,6 +7195,94 @@ describe('AI provider form between devices that sync each other', () => {
         const { writes } = await loop(old, b);
         expect(writes.filter((write) => write.label === 'B' || write.round > 1)).toEqual([]);
         expect(localProvider(b)).toBe('openai-compatible');
+    });
+});
+
+describe('self-hosted server that another device changes during a sync', () => {
+    const openServer = async (answersWithVersion = true) => {
+        const server = { doc: createData([]), version: 1 };
+        const during = { read: undefined as (() => void) | undefined, upload: undefined as (() => void) | undefined };
+        const interrupt = (moment: keyof typeof during) => {
+            const change = during[moment];
+            during[moment] = undefined;
+            change?.();
+        };
+        const otherDeviceAdds = (id: string) => {
+            server.doc = cloneAppData({ ...server.doc, tasks: [...server.doc.tasks, { ...server.doc.tasks[0], id, title: id }] });
+            server.version += 1;
+        };
+        const transport = {
+            cloudHead: vi.fn(async () => ({ exists: true, fingerprint: `version-${server.version}` })),
+            cloudGet: vi.fn(async () => {
+                const doc = cloneAppData(server.doc);
+                interrupt('read');
+                return doc;
+            }),
+            cloudPut: vi.fn(async (data: AppData) => {
+                interrupt('upload');
+                const missing = server.doc.tasks.filter((task) => !data.tasks.some((sent) => sent.id === task.id));
+                server.doc = cloneAppData({ ...data, tasks: [...data.tasks, ...missing] });
+                server.version += 1;
+                return answersWithVersion
+                    ? { fingerprint: `version-${server.version}`, serverMergedRemoteData: missing.length > 0 }
+                    : {};
+            }),
+        } as unknown as SyncTransport;
+        const openIO = () => createSyncBackendIO({
+            backend: 'cloud', cloudProvider: 'selfhosted', cloud: { url: 'https://cloud.example.com/v1/data' }, dropboxRev: null,
+        }, transport);
+        const io: Partial<SyncBackendIO> = {};
+        const bundle = createHarness({
+            local: createData([createTask('t-1', 'Task')]), fastSyncScope: 'server-scope', io, policy: { enableReadCheckSkip: true },
+            storage: { applyDataToStore: (data) => { bundle.harness.inMemory = cloneAppData(data); } },
+        });
+        const sync = async (options?: Parameters<typeof bundle.run>[0]) => {
+            Object.assign(bundle.io, openIO());
+            return bundle.run(options);
+        };
+        const localIds = () => bundle.harness.persisted.tasks.map((task) => task.id).sort();
+        await sync();
+        vi.mocked(transport.cloudPut).mockClear();
+        return { ...bundle, during, otherDeviceAdds, transport, sync, localIds };
+    };
+
+    it.each([false, true])('gets a change that arrives just after the read, in a sync with nothing to upload (manual: %s)', async (manual) => {
+        const { sync, localIds, during, otherDeviceAdds, transport, harness } = await openServer();
+        otherDeviceAdds('t-2');
+        during.read = () => otherDeviceAdds('t-3');
+        expect(await sync({ manual })).toMatchObject({ success: true });
+        expect(localIds()).toEqual(['t-1', 't-2']);
+
+        expect(await sync()).toMatchObject({ success: true });
+        expect(localIds()).toEqual(['t-1', 't-2', 't-3']);
+        expect(transport.cloudPut).not.toHaveBeenCalled();
+
+        vi.mocked(transport.cloudGet).mockClear();
+        expect(await sync()).toEqual({ success: true, skipped: 'unchanged' });
+        expect(transport.cloudGet).not.toHaveBeenCalled();
+        expect(harness.infos).toContainEqual({
+            message: 'Sync saved the server version from before its read',
+            extra: { releaseCheck: 'v1.4.1/self-hosted-version-before-read', backend: 'cloud' },
+        });
+    });
+
+    it.each([
+        ['a server that says it merged', true], ['a server from before that answer', false],
+    ])('gets a change that arrives during the upload to %s', async (_name, answersWithVersion) => {
+        const { sync, localIds, during, otherDeviceAdds, transport, harness } = await openServer(answersWithVersion);
+        harness.persisted.tasks.push({ ...harness.persisted.tasks[0], id: 't-here', title: 'Added here' });
+        harness.inMemory = cloneAppData(harness.persisted);
+        during.upload = () => otherDeviceAdds('t-2');
+        expect(await sync()).toMatchObject({ success: true });
+        expect(localIds()).toEqual(['t-1', 't-here']);
+
+        expect(await sync()).toMatchObject({ success: true });
+        expect(localIds()).toEqual(['t-1', 't-2', 't-here']);
+        expect(transport.cloudPut).toHaveBeenCalledTimes(1);
+
+        vi.mocked(transport.cloudGet).mockClear();
+        expect(await sync()).toEqual({ success: true, skipped: 'unchanged' });
+        expect(transport.cloudGet).not.toHaveBeenCalled();
     });
 });
 

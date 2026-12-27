@@ -13,6 +13,33 @@
      "in German on an English phone, dates follow the app language",
      "in English on a German phone"
     ]
+   },
+   {
+    "base": "ad010254a51266627849c11bedda26c1fd240259",
+    "change": "German Review reads Durchsicht (was Revision), so the weekly review and evening review rows use the new word. Every other observation matched the frozen one.",
+    "command": "cd apps/mobile && MINDWTR_DUMP_NOTIFICATIONS_SETTINGS=<file> TZ=UTC bunx vitest run components/settings/notifications-settings-screen.parity.test.tsx",
+    "observations": [
+     "in German with day-month-year dates",
+     "in German on an English phone, dates follow the app language"
+    ]
+   },
+   {
+    "base": "367d9ed9f",
+    "command": "cd apps/mobile && MINDWTR_DUMP_NOTIFICATIONS_SETTINGS=<file> TZ=UTC bunx vitest run components/settings/notifications-settings-screen.parity.test.tsx, with shorter texts in Settings (all languages); only the texts changed, and every other observation matched the frozen one",
+    "observations": [
+     "reminders on: every switch off and on",
+     "permission denied: nothing turns on",
+     "master switch off: only start and due reminders dim",
+     "exact alarms denied: the notice follows any notification feature",
+     "exact alarms denied, nothing on",
+     "a fresh profile",
+     "exact alarms not asked on this Android",
+     "stored values, persistent capture on",
+     "odd stored values",
+     "in German with day-month-year dates",
+     "in German on an English phone, dates follow the app language",
+     "in English on a German phone"
+    ]
    }
   ]
  },
@@ -500,7 +527,7 @@
       1
      ],
      [
-      "Keep a persistent notification to capture from anywhere, including the lock screen.",
+      "A notification that stays, so you can capture anywhere, even on the lock screen.",
       "#64748b",
       1
      ],
@@ -692,7 +719,7 @@
       1
      ],
      [
-      "Keep a persistent notification to capture from anywhere, including the lock screen.",
+      "A notification that stays, so you can capture anywhere, even on the lock screen.",
       "#64748b",
       1
      ],
@@ -891,7 +918,7 @@
       1
      ],
      [
-      "Keep a persistent notification to capture from anywhere, including the lock screen.",
+      "A notification that stays, so you can capture anywhere, even on the lock screen.",
       "#64748b",
       1
      ],
@@ -1083,7 +1110,7 @@
       1
      ],
      [
-      "Keep a persistent notification to capture from anywhere, including the lock screen.",
+      "A notification that stays, so you can capture anywhere, even on the lock screen.",
       "#64748b",
       1
      ],
@@ -1275,7 +1302,7 @@
       1
      ],
      [
-      "Keep a persistent notification to capture from anywhere, including the lock screen.",
+      "A notification that stays, so you can capture anywhere, even on the lock screen.",
       "#64748b",
       1
      ],
@@ -1481,7 +1508,7 @@
       1
      ],
      [
-      "Keep a persistent notification to capture from anywhere, including the lock screen.",
+      "A notification that stays, so you can capture anywhere, even on the lock screen.",
       "#64748b",
       1
      ],
@@ -1680,7 +1707,7 @@
       1
      ],
      [
-      "Keep a persistent notification to capture from anywhere, including the lock screen.",
+      "A notification that stays, so you can capture anywhere, even on the lock screen.",
       "#64748b",
       1
      ],
@@ -1886,7 +1913,7 @@
       1
      ],
      [
-      "Keep a persistent notification to capture from anywhere, including the lock screen.",
+      "A notification that stays, so you can capture anywhere, even on the lock screen.",
       "#64748b",
       1
      ],
@@ -2085,7 +2112,7 @@
       1
      ],
      [
-      "Keep a persistent notification to capture from anywhere, including the lock screen.",
+      "A notification that stays, so you can capture anywhere, even on the lock screen.",
       "#64748b",
       1
      ],
@@ -2291,7 +2318,7 @@
       1
      ],
      [
-      "Keep a persistent notification to capture from anywhere, including the lock screen.",
+      "A notification that stays, so you can capture anywhere, even on the lock screen.",
       "#64748b",
       1
      ],
@@ -2503,7 +2530,7 @@
       1
      ],
      [
-      "Keep a persistent notification to capture from anywhere, including the lock screen.",
+      "A notification that stays, so you can capture anywhere, even on the lock screen.",
       "#64748b",
       1
      ],
@@ -2709,7 +2736,7 @@
       1
      ],
      [
-      "Keep a persistent notification to capture from anywhere, including the lock screen.",
+      "A notification that stays, so you can capture anywhere, even on the lock screen.",
       "#64748b",
       1
      ],
@@ -2901,7 +2928,7 @@
       1
      ],
      [
-      "Keep a persistent notification to capture from anywhere, including the lock screen.",
+      "A notification that stays, so you can capture anywhere, even on the lock screen.",
       "#64748b",
       1
      ],
@@ -3107,7 +3134,7 @@
       1
      ],
      [
-      "Keep a persistent notification to capture from anywhere, including the lock screen.",
+      "A notification that stays, so you can capture anywhere, even on the lock screen.",
       "#64748b",
       1
      ],
@@ -3381,7 +3408,7 @@
       1
      ],
      [
-      "Keep a persistent notification to capture from anywhere, including the lock screen.",
+      "A notification that stays, so you can capture anywhere, even on the lock screen.",
       "#64748b",
       1
      ],
@@ -3580,7 +3607,7 @@
       1
      ],
      [
-      "Keep a persistent notification to capture from anywhere, including the lock screen.",
+      "A notification that stays, so you can capture anywhere, even on the lock screen.",
       "#64748b",
       1
      ],
@@ -3854,7 +3881,7 @@
       1
      ],
      [
-      "Keep a persistent notification to capture from anywhere, including the lock screen.",
+      "A notification that stays, so you can capture anywhere, even on the lock screen.",
       "#64748b",
       1
      ],
@@ -4046,7 +4073,7 @@
       1
      ],
      [
-      "Keep a persistent notification to capture from anywhere, including the lock screen.",
+      "A notification that stays, so you can capture anywhere, even on the lock screen.",
       "#64748b",
       1
      ],
@@ -4244,7 +4271,7 @@
       1
      ],
      [
-      "Keep a persistent notification to capture from anywhere, including the lock screen.",
+      "A notification that stays, so you can capture anywhere, even on the lock screen.",
       "#64748b",
       1
      ],
@@ -4443,7 +4470,7 @@
       1
      ],
      [
-      "Keep a persistent notification to capture from anywhere, including the lock screen.",
+      "A notification that stays, so you can capture anywhere, even on the lock screen.",
       "#64748b",
       1
      ],
@@ -4635,7 +4662,7 @@
       1
      ],
      [
-      "Keep a persistent notification to capture from anywhere, including the lock screen.",
+      "A notification that stays, so you can capture anywhere, even on the lock screen.",
       "#64748b",
       1
      ],
@@ -4841,7 +4868,7 @@
       1
      ],
      [
-      "Keep a persistent notification to capture from anywhere, including the lock screen.",
+      "A notification that stays, so you can capture anywhere, even on the lock screen.",
       "#64748b",
       1
      ],
@@ -5039,7 +5066,7 @@
       1
      ],
      [
-      "Keep a persistent notification to capture from anywhere, including the lock screen.",
+      "A notification that stays, so you can capture anywhere, even on the lock screen.",
       "#64748b",
       1
      ],
@@ -5231,7 +5258,7 @@
       1
      ],
      [
-      "Keep a persistent notification to capture from anywhere, including the lock screen.",
+      "A notification that stays, so you can capture anywhere, even on the lock screen.",
       "#64748b",
       1
      ],
@@ -5429,7 +5456,7 @@
       1
      ],
      [
-      "Keep a persistent notification to capture from anywhere, including the lock screen.",
+      "A notification that stays, so you can capture anywhere, even on the lock screen.",
       "#64748b",
       1
      ],
@@ -5628,7 +5655,7 @@
       1
      ],
      [
-      "Keep a persistent notification to capture from anywhere, including the lock screen.",
+      "A notification that stays, so you can capture anywhere, even on the lock screen.",
       "#64748b",
       1
      ],
@@ -5834,7 +5861,7 @@
       1
      ],
      [
-      "Keep a persistent notification to capture from anywhere, including the lock screen.",
+      "A notification that stays, so you can capture anywhere, even on the lock screen.",
       "#64748b",
       1
      ],
@@ -6032,7 +6059,7 @@
       1
      ],
      [
-      "Keep a persistent notification to capture from anywhere, including the lock screen.",
+      "A notification that stays, so you can capture anywhere, even on the lock screen.",
       "#64748b",
       1
      ],
@@ -6231,7 +6258,7 @@
       1
      ],
      [
-      "Keep a persistent notification to capture from anywhere, including the lock screen.",
+      "A notification that stays, so you can capture anywhere, even on the lock screen.",
       "#64748b",
       1
      ],
@@ -6430,7 +6457,7 @@
       1
      ],
      [
-      "Keep a persistent notification to capture from anywhere, including the lock screen.",
+      "A notification that stays, so you can capture anywhere, even on the lock screen.",
       "#64748b",
       1
      ],
@@ -6629,7 +6656,7 @@
       1
      ],
      [
-      "Keep a persistent notification to capture from anywhere, including the lock screen.",
+      "A notification that stays, so you can capture anywhere, even on the lock screen.",
       "#64748b",
       1
      ],
@@ -6830,7 +6857,7 @@
       1
      ],
      [
-      "Keep a persistent notification to capture from anywhere, including the lock screen.",
+      "A notification that stays, so you can capture anywhere, even on the lock screen.",
       "#64748b",
       1
      ],
@@ -7022,7 +7049,7 @@
       1
      ],
      [
-      "Keep a persistent notification to capture from anywhere, including the lock screen.",
+      "A notification that stays, so you can capture anywhere, even on the lock screen.",
       "#64748b",
       1
      ],
@@ -7218,7 +7245,7 @@
       1
      ],
      [
-      "Keep a persistent notification to capture from anywhere, including the lock screen.",
+      "A notification that stays, so you can capture anywhere, even on the lock screen.",
       "#64748b",
       1
      ],
@@ -7410,7 +7437,7 @@
       1
      ],
      [
-      "Keep a persistent notification to capture from anywhere, including the lock screen.",
+      "A notification that stays, so you can capture anywhere, even on the lock screen.",
       "#64748b",
       1
      ],
@@ -7606,7 +7633,7 @@
       1
      ],
      [
-      "Keep a persistent notification to capture from anywhere, including the lock screen.",
+      "A notification that stays, so you can capture anywhere, even on the lock screen.",
       "#64748b",
       1
      ],
@@ -7802,7 +7829,7 @@
       1
      ],
      [
-      "Keep a persistent notification to capture from anywhere, including the lock screen.",
+      "A notification that stays, so you can capture anywhere, even on the lock screen.",
       "#64748b",
       1
      ],
@@ -7998,7 +8025,7 @@
       1
      ],
      [
-      "Keep a persistent notification to capture from anywhere, including the lock screen.",
+      "A notification that stays, so you can capture anywhere, even on the lock screen.",
       "#64748b",
       1
      ],
@@ -8196,7 +8223,7 @@
       1
      ],
      [
-      "Keep a persistent notification to capture from anywhere, including the lock screen.",
+      "A notification that stays, so you can capture anywhere, even on the lock screen.",
       "#64748b",
       1
      ],
@@ -8388,7 +8415,7 @@
       1
      ],
      [
-      "Keep a persistent notification to capture from anywhere, including the lock screen.",
+      "A notification that stays, so you can capture anywhere, even on the lock screen.",
       "#64748b",
       1
      ],
@@ -8580,7 +8607,7 @@
       1
      ],
      [
-      "Keep a persistent notification to capture from anywhere, including the lock screen.",
+      "A notification that stays, so you can capture anywhere, even on the lock screen.",
       "#64748b",
       1
      ],
@@ -8772,7 +8799,7 @@
       1
      ],
      [
-      "Keep a persistent notification to capture from anywhere, including the lock screen.",
+      "A notification that stays, so you can capture anywhere, even on the lock screen.",
       "#64748b",
       1
      ],
@@ -9046,7 +9073,7 @@
       1
      ],
      [
-      "Keep a persistent notification to capture from anywhere, including the lock screen.",
+      "A notification that stays, so you can capture anywhere, even on the lock screen.",
       "#64748b",
       1
      ],
@@ -9238,7 +9265,7 @@
       1
      ],
      [
-      "Keep a persistent notification to capture from anywhere, including the lock screen.",
+      "A notification that stays, so you can capture anywhere, even on the lock screen.",
       "#64748b",
       1
      ],
@@ -9436,7 +9463,7 @@
       1
      ],
      [
-      "Keep a persistent notification to capture from anywhere, including the lock screen.",
+      "A notification that stays, so you can capture anywhere, even on the lock screen.",
       "#64748b",
       1
      ],
@@ -9630,7 +9657,7 @@
       1
      ],
      [
-      "Android may delay reminders because Mindwtr does not have permission to schedule exact alarms.",
+      "Android may delay reminders until you allow exact alarms for Mindwtr.",
       "#64748b",
       1
      ],
@@ -9645,7 +9672,7 @@
       1
      ],
      [
-      "Keep a persistent notification to capture from anywhere, including the lock screen.",
+      "A notification that stays, so you can capture anywhere, even on the lock screen.",
       "#64748b",
       1
      ],
@@ -9842,7 +9869,7 @@
       1
      ],
      [
-      "Android may delay reminders because Mindwtr does not have permission to schedule exact alarms.",
+      "Android may delay reminders until you allow exact alarms for Mindwtr.",
       "#64748b",
       1
      ],
@@ -9857,7 +9884,7 @@
       1
      ],
      [
-      "Keep a persistent notification to capture from anywhere, including the lock screen.",
+      "A notification that stays, so you can capture anywhere, even on the lock screen.",
       "#64748b",
       1
      ],
@@ -10058,7 +10085,7 @@
       1
      ],
      [
-      "Keep a persistent notification to capture from anywhere, including the lock screen.",
+      "A notification that stays, so you can capture anywhere, even on the lock screen.",
       "#64748b",
       1
      ],
@@ -10257,7 +10284,7 @@
       1
      ],
      [
-      "Android may delay reminders because Mindwtr does not have permission to schedule exact alarms.",
+      "Android may delay reminders until you allow exact alarms for Mindwtr.",
       "#64748b",
       1
      ],
@@ -10272,7 +10299,7 @@
       1
      ],
      [
-      "Keep a persistent notification to capture from anywhere, including the lock screen.",
+      "A notification that stays, so you can capture anywhere, even on the lock screen.",
       "#64748b",
       1
      ],
@@ -10483,7 +10510,7 @@
       1
      ],
      [
-      "Keep a persistent notification to capture from anywhere, including the lock screen.",
+      "A notification that stays, so you can capture anywhere, even on the lock screen.",
       "#64748b",
       1
      ],
@@ -10682,7 +10709,7 @@
       1
      ],
      [
-      "Android may delay reminders because Mindwtr does not have permission to schedule exact alarms.",
+      "Android may delay reminders until you allow exact alarms for Mindwtr.",
       "#64748b",
       1
      ],
@@ -10697,7 +10724,7 @@
       1
      ],
      [
-      "Keep a persistent notification to capture from anywhere, including the lock screen.",
+      "A notification that stays, so you can capture anywhere, even on the lock screen.",
       "#64748b",
       1
      ],
@@ -10910,7 +10937,7 @@
       1
      ],
      [
-      "Keep a persistent notification to capture from anywhere, including the lock screen.",
+      "A notification that stays, so you can capture anywhere, even on the lock screen.",
       "#64748b",
       1
      ],
@@ -11102,7 +11129,7 @@
       1
      ],
      [
-      "Android may delay reminders because Mindwtr does not have permission to schedule exact alarms.",
+      "Android may delay reminders until you allow exact alarms for Mindwtr.",
       "#64748b",
       1
      ],
@@ -11117,7 +11144,7 @@
       1
      ],
      [
-      "Keep a persistent notification to capture from anywhere, including the lock screen.",
+      "A notification that stays, so you can capture anywhere, even on the lock screen.",
       "#64748b",
       1
      ],
@@ -11330,7 +11357,7 @@
       1
      ],
      [
-      "Keep a persistent notification to capture from anywhere, including the lock screen.",
+      "A notification that stays, so you can capture anywhere, even on the lock screen.",
       "#64748b",
       1
      ],
@@ -11522,7 +11549,7 @@
       1
      ],
      [
-      "Keep a persistent notification to capture from anywhere, including the lock screen.",
+      "A notification that stays, so you can capture anywhere, even on the lock screen.",
       "#64748b",
       1
      ],
@@ -11730,7 +11757,7 @@
       1
      ],
      [
-      "Keep a persistent notification to capture from anywhere, including the lock screen.",
+      "A notification that stays, so you can capture anywhere, even on the lock screen.",
       "#64748b",
       1
      ],
@@ -11924,7 +11951,7 @@
       1
      ],
      [
-      "Keep a persistent notification to capture from anywhere, including the lock screen.",
+      "A notification that stays, so you can capture anywhere, even on the lock screen.",
       "#64748b",
       1
      ],
@@ -12116,7 +12143,7 @@
       1
      ],
      [
-      "Keep a persistent notification to capture from anywhere, including the lock screen.",
+      "A notification that stays, so you can capture anywhere, even on the lock screen.",
       "#64748b",
       1
      ],
@@ -12322,7 +12349,7 @@
       1
      ],
      [
-      "Keep a persistent notification to capture from anywhere, including the lock screen.",
+      "A notification that stays, so you can capture anywhere, even on the lock screen.",
       "#64748b",
       1
      ],
@@ -12596,7 +12623,7 @@
       1
      ],
      [
-      "Keep a persistent notification to capture from anywhere, including the lock screen.",
+      "A notification that stays, so you can capture anywhere, even on the lock screen.",
       "#64748b",
       1
      ],
@@ -12795,7 +12822,7 @@
       1
      ],
      [
-      "Keep a persistent notification to capture from anywhere, including the lock screen.",
+      "A notification that stays, so you can capture anywhere, even on the lock screen.",
       "#64748b",
       1
      ],
@@ -12993,7 +13020,7 @@
       1
      ],
      [
-      "Keep a persistent notification to capture from anywhere, including the lock screen.",
+      "A notification that stays, so you can capture anywhere, even on the lock screen.",
       "#64748b",
       1
      ],
@@ -13194,7 +13221,7 @@
       1
      ],
      [
-      "Keep a persistent notification to capture from anywhere, including the lock screen.",
+      "A notification that stays, so you can capture anywhere, even on the lock screen.",
       "#64748b",
       1
      ],
@@ -13386,7 +13413,7 @@
       1
      ],
      [
-      "Keep a persistent notification to capture from anywhere, including the lock screen.",
+      "A notification that stays, so you can capture anywhere, even on the lock screen.",
       "#64748b",
       1
      ],
@@ -13660,7 +13687,7 @@
       1
      ],
      [
-      "Keep a persistent notification to capture from anywhere, including the lock screen.",
+      "A notification that stays, so you can capture anywhere, even on the lock screen.",
       "#64748b",
       1
      ],
@@ -13852,7 +13879,7 @@
       1
      ],
      [
-      "Keep a persistent notification to capture from anywhere, including the lock screen.",
+      "A notification that stays, so you can capture anywhere, even on the lock screen.",
       "#64748b",
       1
      ],
@@ -14050,7 +14077,7 @@
       1
      ],
      [
-      "Keep a persistent notification to capture from anywhere, including the lock screen.",
+      "A notification that stays, so you can capture anywhere, even on the lock screen.",
       "#64748b",
       1
      ],
@@ -14251,12 +14278,12 @@
       1
      ],
      [
-      "Dauerhafte Benachrichtigung zum Erfassen von überall, auch vom Sperrbildschirm.",
+      "Dauerhafte Benachrichtigung zum Erfassen überall, auch am Sperrbildschirm.",
       "#64748b",
       1
      ],
      [
-      "Wöchentliche Revision",
+      "Wochendurchsicht",
       "#0f172a",
       1
      ],
@@ -14266,7 +14293,7 @@
       1
      ],
      [
-      "Revisionstag",
+      "Tag der Durchsicht",
       "#0f172a",
       1
      ],
@@ -14276,7 +14303,7 @@
       1
      ],
      [
-      "Revisionszeit",
+      "Uhrzeit der Durchsicht",
       "#0f172a",
       1
      ],
@@ -14291,7 +14318,7 @@
       1
      ],
      [
-      "Morgendlicher Überblick und abendliche Revision‑Erinnerungen.",
+      "Morgendlicher Überblick und Erinnerung an die abendliche Durchsicht.",
       "#64748b",
       1
      ],
@@ -14316,17 +14343,17 @@
       0.5
      ],
      [
-      "Abendliche Revision",
+      "Abendliche Durchsicht",
       "#0f172a",
       1
      ],
      [
-      "Zeit für abendliche Revision: 20:00",
+      "Uhrzeit am Abend: 20:00",
       "#64748b",
       1
      ],
      [
-      "Zeit für abendliche Revision",
+      "Uhrzeit am Abend",
       "#0f172a",
       0.5
      ],
@@ -14358,7 +14385,7 @@
       false
      ],
      [
-      "Wöchentliche Revision",
+      "Wochendurchsicht",
       true,
       false
      ],
@@ -14368,19 +14395,19 @@
       false
      ],
      [
-      "Abendliche Revision",
+      "Abendliche Durchsicht",
       false,
       false
      ]
     ],
     "rows": [
      [
-      "Revisionstag|Dienstag",
+      "Tag der Durchsicht|Dienstag",
       false,
       false
      ],
      [
-      "Revisionszeit|18:00",
+      "Uhrzeit der Durchsicht|18:00",
       false,
       false
      ],
@@ -14390,7 +14417,7 @@
       false
      ],
      [
-      "Zeit für abendliche Revision|20:00",
+      "Uhrzeit am Abend|20:00",
       true,
       false
      ]
@@ -14443,12 +14470,12 @@
       1
      ],
      [
-      "Dauerhafte Benachrichtigung zum Erfassen von überall, auch vom Sperrbildschirm.",
+      "Dauerhafte Benachrichtigung zum Erfassen überall, auch am Sperrbildschirm.",
       "#64748b",
       1
      ],
      [
-      "Wöchentliche Revision",
+      "Wochendurchsicht",
       "#0f172a",
       1
      ],
@@ -14458,7 +14485,7 @@
       1
      ],
      [
-      "Revisionstag",
+      "Tag der Durchsicht",
       "#0f172a",
       1
      ],
@@ -14468,7 +14495,7 @@
       1
      ],
      [
-      "Revisionszeit",
+      "Uhrzeit der Durchsicht",
       "#0f172a",
       1
      ],
@@ -14483,7 +14510,7 @@
       1
      ],
      [
-      "Morgendlicher Überblick und abendliche Revision‑Erinnerungen.",
+      "Morgendlicher Überblick und Erinnerung an die abendliche Durchsicht.",
       "#64748b",
       1
      ],
@@ -14508,17 +14535,17 @@
       0.5
      ],
      [
-      "Abendliche Revision",
+      "Abendliche Durchsicht",
       "#0f172a",
       1
      ],
      [
-      "Zeit für abendliche Revision: 20:00",
+      "Uhrzeit am Abend: 20:00",
       "#64748b",
       1
      ],
      [
-      "Zeit für abendliche Revision",
+      "Uhrzeit am Abend",
       "#0f172a",
       0.5
      ],
@@ -14550,7 +14577,7 @@
       false
      ],
      [
-      "Wöchentliche Revision",
+      "Wochendurchsicht",
       true,
       false
      ],
@@ -14560,19 +14587,19 @@
       false
      ],
      [
-      "Abendliche Revision",
+      "Abendliche Durchsicht",
       false,
       false
      ]
     ],
     "rows": [
      [
-      "Revisionstag|Dienstag",
+      "Tag der Durchsicht|Dienstag",
       false,
       false
      ],
      [
-      "Revisionszeit|18:00",
+      "Uhrzeit der Durchsicht|18:00",
       false,
       false
      ],
@@ -14582,7 +14609,7 @@
       false
      ],
      [
-      "Zeit für abendliche Revision|20:00",
+      "Uhrzeit am Abend|20:00",
       true,
       false
      ]
@@ -14591,7 +14618,7 @@
     "modal": {
      "texts": [
       [
-       "Revisionstag",
+       "Tag der Durchsicht",
        "#0f172a",
        1
       ],
@@ -14717,12 +14744,12 @@
       1
      ],
      [
-      "Dauerhafte Benachrichtigung zum Erfassen von überall, auch vom Sperrbildschirm.",
+      "Dauerhafte Benachrichtigung zum Erfassen überall, auch am Sperrbildschirm.",
       "#64748b",
       1
      ],
      [
-      "Wöchentliche Revision",
+      "Wochendurchsicht",
       "#0f172a",
       1
      ],
@@ -14732,7 +14759,7 @@
       1
      ],
      [
-      "Revisionstag",
+      "Tag der Durchsicht",
       "#0f172a",
       1
      ],
@@ -14742,7 +14769,7 @@
       1
      ],
      [
-      "Revisionszeit",
+      "Uhrzeit der Durchsicht",
       "#0f172a",
       1
      ],
@@ -14757,7 +14784,7 @@
       1
      ],
      [
-      "Morgendlicher Überblick und abendliche Revision‑Erinnerungen.",
+      "Morgendlicher Überblick und Erinnerung an die abendliche Durchsicht.",
       "#64748b",
       1
      ],
@@ -14782,17 +14809,17 @@
       0.5
      ],
      [
-      "Abendliche Revision",
+      "Abendliche Durchsicht",
       "#0f172a",
       1
      ],
      [
-      "Zeit für abendliche Revision: 20:00",
+      "Uhrzeit am Abend: 20:00",
       "#64748b",
       1
      ],
      [
-      "Zeit für abendliche Revision",
+      "Uhrzeit am Abend",
       "#0f172a",
       0.5
      ],
@@ -14824,7 +14851,7 @@
       false
      ],
      [
-      "Wöchentliche Revision",
+      "Wochendurchsicht",
       true,
       false
      ],
@@ -14834,19 +14861,19 @@
       false
      ],
      [
-      "Abendliche Revision",
+      "Abendliche Durchsicht",
       false,
       false
      ]
     ],
     "rows": [
      [
-      "Revisionstag|Sonntag",
+      "Tag der Durchsicht|Sonntag",
       false,
       false
      ],
      [
-      "Revisionszeit|18:00",
+      "Uhrzeit der Durchsicht|18:00",
       false,
       false
      ],
@@ -14856,7 +14883,7 @@
       false
      ],
      [
-      "Zeit für abendliche Revision|20:00",
+      "Uhrzeit am Abend|20:00",
       true,
       false
      ]
@@ -14918,12 +14945,12 @@
       1
      ],
      [
-      "Dauerhafte Benachrichtigung zum Erfassen von überall, auch vom Sperrbildschirm.",
+      "Dauerhafte Benachrichtigung zum Erfassen überall, auch am Sperrbildschirm.",
       "#64748b",
       1
      ],
      [
-      "Wöchentliche Revision",
+      "Wochendurchsicht",
       "#0f172a",
       1
      ],
@@ -14933,7 +14960,7 @@
       1
      ],
      [
-      "Revisionstag",
+      "Tag der Durchsicht",
       "#0f172a",
       1
      ],
@@ -14943,7 +14970,7 @@
       1
      ],
      [
-      "Revisionszeit",
+      "Uhrzeit der Durchsicht",
       "#0f172a",
       1
      ],
@@ -14958,7 +14985,7 @@
       1
      ],
      [
-      "Morgendlicher Überblick und abendliche Revision‑Erinnerungen.",
+      "Morgendlicher Überblick und Erinnerung an die abendliche Durchsicht.",
       "#64748b",
       1
      ],
@@ -14983,17 +15010,17 @@
       0.5
      ],
      [
-      "Abendliche Revision",
+      "Abendliche Durchsicht",
       "#0f172a",
       1
      ],
      [
-      "Zeit für abendliche Revision: 20:00",
+      "Uhrzeit am Abend: 20:00",
       "#64748b",
       1
      ],
      [
-      "Zeit für abendliche Revision",
+      "Uhrzeit am Abend",
       "#0f172a",
       0.5
      ],
@@ -15025,7 +15052,7 @@
       false
      ],
      [
-      "Wöchentliche Revision",
+      "Wochendurchsicht",
       true,
       false
      ],
@@ -15035,19 +15062,19 @@
       false
      ],
      [
-      "Abendliche Revision",
+      "Abendliche Durchsicht",
       false,
       false
      ]
     ],
     "rows": [
      [
-      "Revisionstag|Sonntag",
+      "Tag der Durchsicht|Sonntag",
       false,
       false
      ],
      [
-      "Revisionszeit|18:00",
+      "Uhrzeit der Durchsicht|18:00",
       false,
       false
      ],
@@ -15057,7 +15084,7 @@
       false
      ],
      [
-      "Zeit für abendliche Revision|20:00",
+      "Uhrzeit am Abend|20:00",
       true,
       false
      ]
@@ -15112,7 +15139,7 @@
       1
      ],
      [
-      "Keep a persistent notification to capture from anywhere, including the lock screen.",
+      "A notification that stays, so you can capture anywhere, even on the lock screen.",
       "#64748b",
       1
      ],

@@ -48,6 +48,7 @@ import {
     resolveI18nText,
     type AppAnnouncement,
     type AppAnnouncementAction,
+    type RecordCounts,
 } from '@mindwtr/core';
 import { buildTrayTooltip } from './lib/tray-tooltip';
 import { useLocalDayKey } from './hooks/useLocalDayKey';
@@ -131,7 +132,7 @@ import {
 } from './lib/desktop-sync-runtime';
 import { resolveCloseBehavior } from './lib/window-behavior';
 import { handleDesktopCloseRequest } from './lib/close-request-handler';
-import { beginCloseFlush, resetCloseFlushGate } from './lib/close-flush-gate';
+import { requestQuit } from './lib/quit-request';
 import { hideMainWindowToTray } from './lib/hide-to-tray';
 import { useConfirmDialog } from './hooks/useConfirmDialog';
 import { useArchiveRetentionRunner } from './hooks/useArchiveRetentionRunner';
@@ -180,9 +181,6 @@ const DONATION_PROMPT_ENABLED = (
     || import.meta.env.VITE_DONATION_PROMPT_ENABLED === 'true'
 );
 const DONATION_PROMPT_STARTUP_DELAY_MS = 2000;
-
-
-const CLOSE_FLUSH_TIMEOUT_MS = 10_000;
 const MS_STORE_REVIEW_URL = 'ms-windows-store://review/?ProductId=9N0V5B0B6FRX';
 const MAC_APP_STORE_REVIEW_URL = 'macappstore://itunes.apple.com/app/id6758597144?action=write-review';
 
@@ -220,7 +218,7 @@ const writeDesktopOnboardingDismissed = () => {
 const buildUpdateReminderAnnouncement = (info: DesktopUpdateReminderInfo): AppAnnouncement => ({
     id: `update-reminder-${info.latestVersion}`,
     title: 'Update available',
-    body: `Mindwtr ${info.latestVersion} is available. You are using ${info.currentVersion}. Update when you have a minute to keep fixes and improvements current.`,
+    body: `Mindwtr ${info.latestVersion} is available. You are using ${info.currentVersion}.`,
     action: {
         type: 'url',
         label: info.actionLabel ?? 'View release',
@@ -547,7 +545,12 @@ function App() {
                 setExternalSyncChange(null);
                 return;
             }
-            showToast(result.error || t('settings.externalSyncResolveFailed'), 'error');
+            showToast(
+                result.localDataUnsafe
+                    ? t('settings.externalSyncKeepLocalRefused')
+                    : result.error || t('settings.externalSyncResolveFailed'),
+                'error',
+            );
         } finally {
             setResolvingExternalSync(false);
         }
@@ -741,6 +744,10 @@ function App() {
     }, [t]);
 
 
+    const describeExternalSyncRemoval = (key: string, { tasks, projects }: RecordCounts): string => (
+        tasks + projects > 0 ? ` ${resolveI18nText(t, key, { values: { taskCount: tasks, projectCount: projects } })}` : ''
+    );
+
     const translateOrFallbackRef = useRef(translateOrFallback);
     translateOrFallbackRef.current = translateOrFallback;
 
@@ -760,38 +767,35 @@ function App() {
             : undefined,
     }), [translateOrFallback]);
 
-    const hideToTray = useCallback(async () => {
-
-
-        resetCloseFlushGate();
-        await hideMainWindowToTray();
-    }, []);
-
-    const quitAfterCloseFlush = useCallback(async () => {
-
-
-        await beginCloseFlush({
-            flush: flushPendingSave,
-            timeoutMs: CLOSE_FLUSH_TIMEOUT_MS,
-            logStep: (step) => {
-                void logInfo(`Close trace: ${step}`, { scope: 'app', force: true });
-            },
-            reportError: (label, error) => {
-                void logError(error, { scope: 'app', step: label });
-            },
-        });
-        void logInfo('Close trace: invoking quit_app', { scope: 'app', force: true });
-        await invokeNative('quit_app');
-
-
-        void logInfo('Close trace: quit_app invoke returned without exit', { scope: 'app', force: true });
-    }, []);
-
-    const quitApp = useCallback(() => new Promise<void>((resolve, reject) => {
-        runAfterTaskEditExit(() => {
-            quitAfterCloseFlush().then(resolve, reject);
-        });
-    }), [quitAfterCloseFlush]);
+    const quitApp = useCallback(() => requestQuit({
+        confirmUnsavedQuit: () => requestConfirmation({
+            title: translateOrFallbackRef.current('app.closeStillSavingTitle', 'Mindwtr is still saving'),
+            description: translateOrFallbackRef.current(
+                'app.closeStillSavingBody',
+                'Mindwtr has not finished saving your recent changes. '
+                + 'Close anyway? Unsaved changes will be lost.'
+            ),
+            confirmLabel: translateOrFallbackRef.current('common.close', 'Close'),
+            destructive: true,
+            cancelLabel: translateOrFallbackRef.current('common.cancel', 'Cancel'),
+        }),
+        flush: flushPendingSave,
+        hasUnsavedChanges: () => useTaskStore.getState().persistenceFailure !== null,
+        logStep: (step) => {
+            void logInfo(`Close trace: ${step}`, { scope: 'app', force: true });
+        },
+        quit: async () => {
+            void logInfo('Close trace: invoking quit_app', { scope: 'app', force: true });
+            await invokeNative('quit_app');
+            void logInfo('Close trace: quit_app invoke returned without exit', { scope: 'app', force: true });
+        },
+        reportError: (label, error) => {
+            void logError(error, { scope: 'app', step: label });
+        },
+        showMainWindow: () => invokeNative<void>('show_main_window').catch((error) => {
+            void logError(error, { scope: 'app', step: 'showMainWindow' });
+        }),
+    }), [requestConfirmation]);
 
     useEffect(() => {
         if (import.meta.env.MODE === 'test' || import.meta.env.VITEST || process.env.NODE_ENV === 'test') return;
@@ -847,59 +851,10 @@ function App() {
         };
         window.addEventListener('beforeunload', handleUnload);
         let unlistenClose: (() => void) | null = null;
-        let closingPromise: Promise<void> | null = null;
-        let isClosing = false;
         if (isTauriRuntime()) {
             import('@tauri-apps/api/window')
                 .then(async ({ getCurrentWindow }) => {
-                    const window = getCurrentWindow();
-                    const unlisten = await window.onCloseRequested(async (event) => {
-                        if (closingPromise || isClosing) return;
-                        isClosing = true;
-                        event.preventDefault();
-
-
-                        const logStep = (step: string) => {
-                            void logInfo(`Close trace: ${step}`, { scope: 'app', force: true });
-                        };
-                        const boundedCloseFlushPromise = beginCloseFlush({
-                            flush: flushPendingSave,
-                            timeoutMs: CLOSE_FLUSH_TIMEOUT_MS,
-                            logStep,
-                            reportError,
-                        });
-                        closingPromise = boundedCloseFlushPromise.then(() => undefined);
-                        let timedOut = false;
-                        try {
-                            ({ timedOut } = await boundedCloseFlushPromise);
-                        } finally {
-
-
-                            closingPromise = null;
-                            isClosing = false;
-                        }
-                        if (!timedOut) return;
-                        const closeAnyway = await requestConfirmation({
-                            title: translateOrFallbackRef.current('app.closeStillSavingTitle', 'Mindwtr is still saving'),
-                            description: translateOrFallbackRef.current(
-                                'app.closeStillSavingBody',
-                                'Mindwtr has not finished saving your recent changes. '
-                                + 'Close anyway? Unsaved changes will be lost.'
-                            ),
-                            confirmLabel: translateOrFallbackRef.current('common.close', 'Close'),
-                            destructive: true,
-                            cancelLabel: translateOrFallbackRef.current('common.cancel', 'Cancel'),
-                        });
-                        if (!closeAnyway) {
-                            logStep('user kept the window open while save continues');
-
-
-                            resetCloseFlushGate();
-                            return;
-                        }
-                        logStep('user chose to close while save still pending');
-                        await quitApp().catch((error) => reportError('Quit failed', error));
-                    });
+                    const unlisten = await getCurrentWindow().onCloseRequested((event) => event.preventDefault());
                     if (disposed) {
                         unlisten();
                     } else {
@@ -1056,7 +1011,7 @@ function App() {
             SyncService.stopFileWatcher().catch((error) => reportError('File watcher failed', error));
             unsubscribeExternalSync();
         };
-    }, [fetchData, quitApp, requestConfirmation, sandboxMode, setError, showToast]);
+    }, [fetchData, sandboxMode, setError, showToast]);
 
     useEffect(() => {
         if (!startupDataReady || sandboxMode || !isTauriRuntime()) return;
@@ -1147,7 +1102,7 @@ function App() {
                         void logInfo(`Close trace: ${step}`, { scope: 'app', force: true });
                     },
                     getWindowSettings: () => useTaskStore.getState().settings?.window,
-                    hideToTray,
+                    hideToTray: hideMainWindowToTray,
                     isFlatpak,
                     promptOpenRef: closePromptOpenRef,
                     quitApp,
@@ -1169,7 +1124,32 @@ function App() {
             disposed = true;
             if (unlisten) unlisten();
         };
-    }, [hideToTray, isFlatpak, quitApp, sandboxMode, setClosePromptOpenValue, setClosePromptRememberValue, setError]);
+    }, [isFlatpak, quitApp, sandboxMode, setClosePromptOpenValue, setClosePromptRememberValue, setError]);
+
+    useEffect(() => {
+        if (!isTauriRuntime()) return;
+        const reportQuitError = (error: unknown) => {
+            void logError(error, { scope: 'app', step: 'quitRequest' });
+        };
+        const listening = import('@tauri-apps/api/event').then(({ listen }) => (
+            listen<number>('quit-requested', ({ payload: id }) => {
+                invokeNative('acknowledge_quit_request', { id })
+                    .then(() => {
+                        void logInfo('Quit request answered', {
+                            scope: 'app',
+                            force: true,
+                            extra: { releaseCheck: 'v1.4.1/desktop-quit-asks-page' },
+                        });
+                        return quitApp();
+                    })
+                    .catch(reportQuitError);
+            })
+        ));
+        listening.catch(reportQuitError);
+        return () => {
+            listening.then((unlisten) => unlisten(), () => undefined);
+        };
+    }, [quitApp]);
 
     useEffect(() => {
         if (!isTauriRuntime() || !isMacRuntime()) return;
@@ -1498,17 +1478,20 @@ function App() {
             setDesktopOnboardingGateSettled(true);
             return;
         }
-        if (desktopOnboardingDismissed || visibleDataCount > 0) {
+        if (!startupDataReady || desktopOnboardingDismissed || visibleDataCount > 0) {
             setDesktopOnboardingGateSettled(true);
             return;
         }
 
         let cancelled = false;
         setDesktopOnboardingGateSettled(false);
-        SyncService.getSyncBackend()
-            .then((backend) => {
+        Promise.all([
+            SyncService.getSyncBackend(),
+            isTauriRuntime() ? invokeNative<boolean>('is_database_damaged').catch(() => false) : false,
+        ])
+            .then(([backend, databaseDamaged]) => {
                 if (cancelled) return;
-                if (shouldOpenDesktopFirstRunOnboarding({
+                if (databaseDamaged !== true && shouldOpenDesktopFirstRunOnboarding({
                     hasHydratedSettings,
                     isLoading,
                     dismissed: desktopOnboardingDismissed,
@@ -1537,7 +1520,7 @@ function App() {
         return () => {
             cancelled = true;
         };
-    }, [desktopOnboardingDismissed, hasHydratedSettings, isLoading, sandboxMode, visibleDataCount]);
+    }, [desktopOnboardingDismissed, hasHydratedSettings, isLoading, sandboxMode, startupDataReady, visibleDataCount]);
 
     const dismissDesktopOnboarding = useCallback(() => {
         writeDesktopOnboardingDismissed();
@@ -1846,7 +1829,7 @@ function App() {
                     onViewChange={handleViewChange}
                     onOpenSyncSettings={openSyncSettings}
                 >
-                    <PersistenceFailureBanner />
+                    <PersistenceFailureBanner loadFinished={hasHydratedSettings} />
                     <Suspense
                         fallback={(
                             <LoadingFallback view={activeView} />
@@ -1883,9 +1866,6 @@ function App() {
                         onRememberChange={setClosePromptRememberValue}
                         onCancel={() => {
                             setClosePromptOpenValue(false);
-
-
-                            resetCloseFlushGate();
                         }}
                         onStay={() => {
                             const apply = async () => {
@@ -1895,7 +1875,7 @@ function App() {
                                 setClosePromptOpenValue(false);
 
 
-                                await hideToTray();
+                                await hideMainWindowToTray();
                             };
                             apply().catch((error) => {
                                 setClosePromptOpenValue(false);
@@ -1952,6 +1932,28 @@ function App() {
                                 <p className="text-xs text-muted-foreground mt-2">
                                     {translateOrFallback('settings.lastSync', 'Last sync')}: {externalSyncChange.lastSyncAt || translateOrFallback('settings.lastSyncNever', 'Never')}
                                 </p>
+                                <dl className="text-sm mt-3 space-y-2">
+                                    <div>
+                                        <dt className="font-medium">{t('settings.useExternal')}</dt>
+                                        <dd id="external-sync-use-external-effect" className="text-muted-foreground">
+                                            {t('settings.externalSyncUseExternalEffect')}
+                                            {describeExternalSyncRemoval('settings.externalSyncUseExternalDeletes', externalSyncChange.onlyHere)}
+                                        </dd>
+                                    </div>
+                                    <div>
+                                        <dt className="font-medium">{t('settings.mergeChanges')}</dt>
+                                        <dd id="external-sync-merge-effect" className="text-muted-foreground">
+                                            {t('settings.externalSyncMergeEffect')}
+                                        </dd>
+                                    </div>
+                                    <div>
+                                        <dt className="font-medium">{t('settings.keepLocal')}</dt>
+                                        <dd id="external-sync-keep-local-effect" className="text-muted-foreground">
+                                            {t('settings.externalSyncKeepLocalEffect')}
+                                            {describeExternalSyncRemoval('settings.externalSyncKeepLocalRemoves', externalSyncChange.onlyInFile)}
+                                        </dd>
+                                    </div>
+                                </dl>
                             </DialogBody>
                             <DialogFooter className="p-4 flex flex-wrap justify-end gap-2">
                                 <button
@@ -1965,6 +1967,7 @@ function App() {
                                 <button
                                     type="button"
                                     onClick={() => resolveExternalSync('use-external')}
+                                    aria-describedby="external-sync-use-external-effect"
                                     disabled={resolvingExternalSync}
                                     className="px-3 py-1.5 rounded-md text-sm bg-muted hover:bg-muted/80 disabled:opacity-50 disabled:cursor-not-allowed"
                                 >
@@ -1972,19 +1975,21 @@ function App() {
                                 </button>
                                 <button
                                     type="button"
-                                    onClick={() => resolveExternalSync('merge')}
+                                    onClick={() => resolveExternalSync('keep-local')}
+                                    aria-describedby="external-sync-keep-local-effect"
                                     disabled={resolvingExternalSync}
                                     className="px-3 py-1.5 rounded-md text-sm bg-secondary text-secondary-foreground hover:bg-secondary/90 disabled:opacity-50 disabled:cursor-not-allowed"
                                 >
-                                    {translateOrFallback('settings.mergeChanges', 'Merge')}
+                                    {translateOrFallback('settings.keepLocal', 'Keep local')}
                                 </button>
                                 <button
                                     type="button"
-                                    onClick={() => resolveExternalSync('keep-local')}
+                                    onClick={() => resolveExternalSync('merge')}
+                                    aria-describedby="external-sync-merge-effect"
                                     disabled={resolvingExternalSync}
                                     className="px-3 py-1.5 rounded-md text-sm bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-50 disabled:cursor-not-allowed"
                                 >
-                                    {translateOrFallback('settings.keepLocal', 'Keep local')}
+                                    {translateOrFallback('settings.mergeChanges', 'Merge')}
                                 </button>
                             </DialogFooter>
                         </Dialog>

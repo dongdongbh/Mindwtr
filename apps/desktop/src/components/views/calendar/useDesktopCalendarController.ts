@@ -733,6 +733,8 @@ export function useDesktopCalendarController() {
         saveTaskComposer: composer.saveTaskComposer,
         scheduleCandidates: selectedDay.scheduleCandidates,
         scheduleDays: nav.scheduleDays,
+        nextScheduleBlocks: nav.nextScheduleBlocks,
+        showMoreScheduleDays: nav.showMoreScheduleDays,
         scheduleError: selectedDay.scheduleError,
         schedulePlanningTask: selectedDay.schedulePlanningTask,
         scheduleQuery: selectedDay.scheduleQuery,

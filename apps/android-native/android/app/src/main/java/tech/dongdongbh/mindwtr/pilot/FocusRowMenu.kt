@@ -105,13 +105,17 @@ fun FocusRowMenuDialog(model: InboxViewModel, open: FocusRowMenu, close: (FocusR
             val context = LocalContext.current
             val dark = LocalTheme.current.isDark
             val custom = open.menu.getJSONObject("custom")
-            DisposableEffect(open, dark) {
+            AppClock.jalali?.let { names ->
+                return JalaliDayPicker(names, null, pickerDays(custom.getString("min"), custom.menuText("max")), { close(null) }) { day -> model.pickFocusDefer(open, day) }
+            }
+            val place = LocalDialogPlace.current
+            DisposableEffect(open, dark, place) {
                 val dialog = appDatePickerDialog(context, dark)
                 pickerMillis(custom.getString("min"))?.let { dialog.datePicker.minDate = it }
                 pickerMillis(custom.menuText("max"))?.let { dialog.datePicker.maxDate = it }
                 dialog.setOnDateSetListener { _, year, month, day -> model.pickFocusDefer(open, pickedDay(year, month, day)) }
                 dialog.setOnDismissListener { close(null) }
-                dialog.show()
+                dialog.showWithin(place)
                 onDispose { dialog.setOnDismissListener(null); dialog.dismiss() }
             }
         }

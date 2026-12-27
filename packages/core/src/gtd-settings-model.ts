@@ -21,7 +21,9 @@ import {
     normalizeTaskEditorOrder,
     TASK_EDITOR_SECTION_ORDER,
 } from './task-editor-layout';
-import type { AppSettings, Area, DefaultProjectFlowMode, FeatureSettings, TaskEditorFieldId, TaskEditorSectionId } from './types';
+import { resolveNewProjectTaskStatus } from './project-task-status';
+import { SETTINGS_DEFAULT_PROJECT_TASK_STATUS_VALUES } from './settings-options';
+import type { AppSettings, Area, DefaultProjectFlowMode, DefaultProjectTaskStatus, FeatureSettings, TaskEditorFieldId, TaskEditorSectionId } from './types';
 
 type Translate = (key: string) => string;
 
@@ -194,6 +196,7 @@ export type GtdSettingsEdit =
     | { type: 'defaultScheduleTime'; value: string }
     | { type: 'focusTaskLimit'; value: number }
     | { type: 'defaultProjectFlowMode'; value: DefaultProjectFlowMode }
+    | { type: 'defaultProjectTaskStatus'; value: DefaultProjectTaskStatus }
     | { type: 'autoArchiveDays'; value: number }
 
     | { type: 'pomodoroDurations'; focusMinutes: string; breakMinutes: string }
@@ -307,6 +310,8 @@ export function buildGtdSettingsUpdate(settings: AppSettings, edit: GtdSettingsE
             return withGtd({ focusTaskLimit: edit.value });
         case 'defaultProjectFlowMode':
             return withGtd({ defaultProjectFlowMode: edit.value });
+        case 'defaultProjectTaskStatus':
+            return withGtd({ defaultProjectTaskStatus: edit.value });
         case 'autoArchiveDays':
             return withGtd({ autoArchiveDays: edit.value });
         case 'captureMethod':
@@ -407,6 +412,10 @@ export type GtdTaskEditorField = {
     };
 };
 
+export type GtdTaskEditorHeaderField = Pick<GtdTaskEditorField, 'id' | 'label' | 'visible' | 'status' | 'visibility'>;
+
+export const TASK_EDITOR_HEADER_FIELDS: readonly TaskEditorFieldId[] = ['status', 'project', 'area'];
+
 export type GtdTaskEditorGroup = {
     id: TaskEditorSectionId;
     title: string;
@@ -430,6 +439,7 @@ export type GtdSettingsModel = {
         focusTaskLimit: Labelled & { options: GtdSettingsOption<number>[] };
         focusIncludeStartDates: GtdSettingsToggle;
         defaultProjectFlowMode: Labelled & { options: GtdSettingsOption<DefaultProjectFlowMode>[] };
+        defaultProjectTaskStatus: Labelled & { options: GtdSettingsOption<DefaultProjectTaskStatus>[] };
         autoArchive: GtdSettingsLink;
 
         taskEditor: GtdSettingsLink;
@@ -508,6 +518,8 @@ export type GtdSettingsModel = {
 
         groups: GtdTaskEditorGroup[];
 
+        headerFields?: GtdTaskEditorHeaderField[];
+
         initiallyExpanded: Record<TaskEditorSectionId, boolean>;
 
 
@@ -523,6 +535,7 @@ export function buildGtdSettingsModel(input: {
     taskOpenMode: GtdTaskOpenMode;
 
     captureIntent?: { enabled: boolean | null };
+    pinHeaderFields?: boolean;
     t: Translate;
 }): GtdSettingsModel {
     const { settings, t } = input;
@@ -549,6 +562,7 @@ export function buildGtdSettingsModel(input: {
 
     const focusTaskLimit = normalizeFocusTaskLimit(gtd?.focusTaskLimit);
     const flowMode: DefaultProjectFlowMode = gtd?.defaultProjectFlowMode === 'sequential' ? 'sequential' : 'parallel';
+    const projectTaskStatus = resolveNewProjectTaskStatus({ gtd });
     const hub: GtdSettingsModel['hub'] = {
         title: t('settings.gtd'),
         description: t('settings.gtdDesc'),
@@ -585,6 +599,12 @@ export function buildGtdSettingsModel(input: {
                 ['parallel', tFallback(t, 'settings.projectFlowParallel', 'Parallel')],
                 ['sequential', tFallback(t, 'settings.projectFlowSequential', 'Sequential')],
             ] as const).map(([value, label]) => option<DefaultProjectFlowMode>(value, label, flowMode === value, { type: 'defaultProjectFlowMode', value })),
+        },
+        defaultProjectTaskStatus: {
+            label: t('settings.defaultProjectTaskStatus'),
+            description: t('settings.defaultProjectTaskStatusDesc'),
+            options: SETTINGS_DEFAULT_PROJECT_TASK_STATUS_VALUES.map((value) => (
+                option<DefaultProjectTaskStatus>(value, t(`status.${value}`), projectTaskStatus === value, { type: 'defaultProjectTaskStatus', value }))),
         },
         autoArchive: { title: t('settings.autoArchive'), description: t('settings.autoArchiveDesc'), screen: 'gtd-archive' },
         taskEditor: { title: t('settings.taskEditorLayout'), description: t('settings.taskEditorLayoutDesc'), screen: 'gtd-task-editor' },
@@ -740,7 +760,7 @@ export function buildGtdSettingsModel(input: {
         )),
     };
 
-    return { hub, pomodoro, capture, review, inbox, archive, taskEditor: buildTaskEditor(settings, input.taskOpenMode, t, tr, toggle, option) };
+    return { hub, pomodoro, capture, review, inbox, archive, taskEditor: buildTaskEditor(settings, input.taskOpenMode, t, tr, toggle, option, input.pinHeaderFields === true) };
 }
 
 function buildTaskEditor(
@@ -750,6 +770,7 @@ function buildTaskEditor(
     tr: Translate,
     toggle: (label: string, description: string | null, value: boolean, edit: GtdSettingsEdit) => GtdSettingsToggle,
     option: <T>(value: T, label: string, selected: boolean, edit: GtdSettingsEdit) => GtdSettingsOption<T>,
+    pinHeaderFields: boolean,
 ): GtdSettingsModel['taskEditor'] {
     const taskEditor = settings.gtd?.taskEditor;
     const { featureHiddenFields, order, hidden } = resolveTaskEditorLayout(settings);
@@ -769,7 +790,8 @@ function buildTaskEditor(
     const sectionLabel = (id: TaskEditorSectionId) => t(`taskEdit.${id}`);
     const groupFields = TASK_EDITOR_SECTION_ORDER.map((id) => ({
         id,
-        fields: order.filter((fieldId) => isTaskEditorSectionableField(fieldId) && assignments[fieldId] === id),
+        fields: order.filter((fieldId) => isTaskEditorSectionableField(fieldId) && assignments[fieldId] === id
+            && !(pinHeaderFields && TASK_EDITOR_HEADER_FIELDS.includes(fieldId))),
     }));
     const move = (fieldId: TaskEditorFieldId, delta: number, fields: TaskEditorFieldId[], label: string): GtdTaskEditorMove => {
         const groupOrder = order.filter((id) => fields.includes(id));
@@ -844,6 +866,10 @@ function buildTaskEditor(
             ),
             fields: group.fields.map(field),
         })),
+        ...(pinHeaderFields ? { headerFields: TASK_EDITOR_HEADER_FIELDS.map((fieldId) => {
+            const { sheet: _sheet, ...row } = field(fieldId);
+            return row.visible ? { ...row, status: t('settings.taskEditorInHeader') } : row;
+        }) } : {}),
         initiallyExpanded: sectionOpen,
 
 

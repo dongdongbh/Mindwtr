@@ -58,11 +58,13 @@ public final class NativeBackgroundSync: @unchecked Sendable {
         self.now = now
     }
 
-    public static func backend(stored: String?, cloudProvider: String?, cloudKitAvailable: Bool) -> String? {
+    public static func backend(stored: String?, cloudProvider: String?, cloudKitAvailable: Bool,
+                               dropboxAvailable: Bool) -> String? {
         switch stored?.trimmingCharacters(in: .whitespacesAndNewlines) {
         case "webdav": return "webdav"
         case "cloud":
             let provider = cloudProvider?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            if provider == "dropbox" { return dropboxAvailable ? "dropbox" : nil }
             return provider.isEmpty || provider == "selfhosted" ? "selfhosted" : nil
         case "cloudkit": return cloudKitAvailable ? "cloudkit" : nil
         default: return nil

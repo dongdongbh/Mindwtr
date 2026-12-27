@@ -1,3 +1,4 @@
+import { matchesSavedJournal } from './saved-journal-match';
 import {
     planAppDataTaskUpdate,
     planTaskUpdateEffects,
@@ -1465,7 +1466,7 @@ export function createTaskActions({ set, get, getStorage, debouncedSave, flushPe
                 if (!move || deviceIdToInitialize !== null || state.settings.deviceId !== move.deviceIdBefore
                     || !taskEditValuesEqual(boardMoveScope(state, source), move.scope) || !admitMove?.()) return state;
                 try {
-                    if (!matches(boardMoveEffect(source, after.status, move, after.updatedAt), after)) return state;
+                    if (!matchesSavedJournal(boardMoveEffect(source, after.status, move, after.updatedAt), after, matches)) return state;
                 } catch (error) {
                     result = { success: false, reason: 'invalid', error: error instanceof Error ? error.message : 'Board Move scope refused' };
                     return state;

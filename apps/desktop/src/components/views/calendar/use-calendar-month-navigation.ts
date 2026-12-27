@@ -18,6 +18,7 @@ import {
     coerceCalendarViewMode,
     endOfCalendarMonth,
     getCalendarYear,
+    getNextCalendarScheduleBlocks,
     isSameCalendarMonth,
     needsCalendarSelectedDate,
     setCalendarMonthIndex,
@@ -46,6 +47,7 @@ import { getWorkspaceCache } from '../../../lib/workspace-cache';
 
 
 const CALENDAR_TIMELINE_DAY_COUNT_STORAGE_KEY = 'mindwtr.calendar.timelineDayCount';
+const SCHEDULE_BLOCK_DAYS = 61;
 
 export type CalendarMonthNavigationOptions = {
     calendarLocale: string;
@@ -114,6 +116,7 @@ export function useCalendarMonthNavigation({
     const [selectedDate, setSelectedDate] = useState<Date | null>(initialCalendarState.selectedDate);
     const [viewMode, setViewMode] = useState<CalendarViewMode>(initialCalendarState.viewMode);
     const [isMonthPickerOpen, setIsMonthPickerOpen] = useState(false);
+    const [scheduleBlocks, setScheduleBlocks] = useState(1);
     const [timelineDayCount, setTimelineDayCountState] = useState(readStoredTimelineDayCount);
 
     const setTimelineDayCount = useCallback((value: number) => {
@@ -166,13 +169,17 @@ export function useCalendarMonthNavigation({
             return { start: timelineStart, end: addDays(timelineStart, timelineDayCount - 1) };
         }
         if (viewMode === 'schedule') {
-            return { start: currentMonth, end: addDays(currentMonth, 60) };
+            return { start: currentMonth, end: addDays(currentMonth, SCHEDULE_BLOCK_DAYS * scheduleBlocks - 1) };
         }
         return {
             start: currentCalendarMonth,
             end: endOfCalendarMonth(currentCalendarMonth, calendarSystem),
         };
-    }, [calendarSystem, currentCalendarMonth, currentMonth, timelineDayCount, timelineStart, viewMode]);
+    }, [calendarSystem, currentCalendarMonth, currentMonth, scheduleBlocks, timelineDayCount, timelineStart, viewMode]);
+    const nextScheduleBlocks = getNextCalendarScheduleBlocks(scheduleBlocks);
+    const showMoreScheduleDays = () => {
+        if (nextScheduleBlocks !== null) setScheduleBlocks(nextScheduleBlocks);
+    };
     const timelineDays = useMemo(
         () => viewMode === 'day'
             ? [currentMonth]
@@ -246,6 +253,7 @@ export function useCalendarMonthNavigation({
     };
     const handlePrevMonth = () => {
         onNavigate();
+        setScheduleBlocks(1);
         setIsMonthPickerOpen(false);
         const next = viewMode === 'day'
             ? subDays(currentMonth, 1)
@@ -259,6 +267,7 @@ export function useCalendarMonthNavigation({
     };
     const handleNextMonth = () => {
         onNavigate();
+        setScheduleBlocks(1);
         setIsMonthPickerOpen(false);
         const next = viewMode === 'day'
             ? addDays(currentMonth, 1)
@@ -272,6 +281,7 @@ export function useCalendarMonthNavigation({
     };
     const handleToday = () => {
         const nextToday = new Date();
+        setScheduleBlocks(1);
         setCurrentMonth(nextToday);
         setSelectedDate(needsCalendarSelectedDate(viewMode) ? nextToday : null);
         onNavigate();
@@ -279,6 +289,7 @@ export function useCalendarMonthNavigation({
     };
     const handleViewModeChange = (nextMode: CalendarViewMode) => {
         setViewMode(nextMode);
+        setScheduleBlocks(1);
         writeStoredCalendarViewMode(nextMode);
         if (needsCalendarSelectedDate(nextMode)) {
             const nextDate = selectedDate ?? new Date();
@@ -303,9 +314,11 @@ export function useCalendarMonthNavigation({
         handleYearChange,
         isMonthPickerOpen,
         monthNames,
+        nextScheduleBlocks,
         openDayViewForDate,
         revealDate,
         scheduleDays,
+        showMoreScheduleDays,
         selectCalendarDate,
         selectedDate,
         setTimelineDayCount,

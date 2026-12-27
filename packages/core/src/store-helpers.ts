@@ -29,8 +29,10 @@ import { nextRevision, normalizeRevision } from './sync-revision';
 import type { AiSettings, AppData, Area, Attachment, Person, Project, Section, Task, TaskStatus } from './types';
 import { generateUUID as uuidv4 } from './uuid';
 import type { DerivedState, SaveBaseState, TaskStore } from './store-types';
+import { taskEditValuesEqual } from './json-value-equality';
 import { retainRawReadSettingsSnapshot } from './sqlite-raw-snapshot';
 import { mapPass, runToEnd, type CooperativePass } from './cooperative';
+import { withStoredViewSectionClear } from './view-section-clear';
 
 const hasOwnField = (value: object, field: PropertyKey): boolean => Object.prototype.hasOwnProperty.call(value, field);
 
@@ -354,7 +356,7 @@ export const normalizeTaskUpdate = (
     context?: { settings?: AppData['settings']; nowMs?: number; futureBoundary?: string;
         futureDates?: import('./task-utils').FocusDateLookup },
 ): Partial<Task> => {
-    let adjustedUpdates = updates;
+    let adjustedUpdates = withStoredViewSectionClear(task, updates);
     if (hasOwnField(updates, 'dueReminderLeadMinutes')) {
         adjustedUpdates = { ...adjustedUpdates, dueReminderLeadMinutes: updates.dueReminderLeadMinutes === undefined
             && task.dueReminderLeadMinutes === undefined ? undefined
@@ -1346,6 +1348,9 @@ export const stripSensitiveSettings = (settings: AppData['settings']): AppData['
         },
     };
 };
+
+export const savedSettingsMatch = (saved: AppData['settings'], loaded: AppData['settings']): boolean =>
+    taskEditValuesEqual(withoutVolatileSyncStatus(saved), withoutVolatileSyncStatus(loaded));
 
 export const normalizeAiSettingsForSync = (ai?: AiSettings): AiSettings | undefined => {
     if (!ai) return ai;

@@ -293,6 +293,7 @@ describe('actual iOS effects planning bridge with native-owned storage/effects',
         const result = await f.prepare();
         expect(result.value.plan.schedule).toHaveLength(1);
         expect(result.value.plan.schedule[0].details.data).toMatchObject({ dateOnly: 'true', dateOnlyKind: 'due' });
+        expect(result.value.plan.schedule[0].calendar).toMatchObject({ hour: 12, minute: 0, second: 0 });
         expect(f.log()).toBe('');
         await f.poll(f.state.MindwtrHost.iosReminderAcknowledged(token, 'active', 0, 0));
         expect(f.log()).not.toContain('v1.3.9/date-only-reminders');
@@ -301,6 +302,8 @@ describe('actual iOS effects planning bridge with native-owned storage/effects',
         const lines = f.log().trim().split('\n').map((line) => JSON.parse(line));
         expect(lines.some((entry) => entry.message === 'Date-only reminder scheduled'
             && entry.context.releaseCheck === 'v1.3.9/date-only-reminders' && entry.context.outcome === 'scheduled')).toBe(true);
+        expect(lines.find((entry) => entry.message === 'Native iOS reminders that follow local time scheduled')?.context)
+            .toMatchObject({ releaseCheck: 'v1.4.1/ios-local-time-reminders', outcome: 'scheduled', count: '1' });
         expect(f.log()).not.toContain('PRIVATE');
         expect(f.log()).not.toContain('task:one');
     });

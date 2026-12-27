@@ -251,14 +251,15 @@ export async function applySpeechResult(
     taskId: string,
     result: SpeechToTaskResult,
     store: QuickCaptureAudioStore,
-    options: { titleAtSave?: string; preserveDestination?: boolean } = {},
+    options: { titleAtSave?: string; preserveDestination?: boolean; somedayIsProjectDefault?: boolean } = {},
 ): Promise<SpeechApplyResult> {
     const { tasks: currentTasks, settings: currentSettings } = store.getState();
     const existing = currentTasks.find((task) => task.id === taskId);
     if (!existing) return 'skipped';
 
     const speechUpdates = (task: Task, settings: AppSettings, projects: readonly Project[]) => buildTaskUpdatesFromSpeechResult(
-        task, result, settings, { projects, keepDestination: options.preserveDestination }).updates;
+        task, result, settings, { projects, keepDestination: options.preserveDestination,
+            somedayIsProjectDefault: options.somedayIsProjectDefault }).updates;
     if (!Object.keys(speechUpdates(existing, currentSettings, store.getState().projects)).length) return 'empty';
 
 

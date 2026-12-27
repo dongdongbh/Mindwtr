@@ -1,3 +1,5 @@
+import { minutesToTimeEstimate, parseTimeEstimateInput } from '../calendar-scheduling';
+import type { TimeEstimate } from '../types';
 import { resolveSuggestedArea } from './areas';
 import type { AIAreaCandidate, BreakdownResponse, ClarifyResponse, ClarifySuggestion, CopilotResponse, ReviewAction, ReviewAnalysisResponse } from './types';
 import { normalizeTags, normalizeTimeEstimate, parseJson } from './utils';
@@ -65,13 +67,19 @@ const isCopilotResponse = (value: unknown): value is RawCopilotResponse => {
     return true;
 };
 
+const readClarifiedTimeEstimate = (answer: string): TimeEstimate | undefined => {
+    const minutes = parseTimeEstimateInput(answer);
+    return normalizeTimeEstimate(answer) ?? (minutes === null ? undefined : minutesToTimeEstimate(minutes));
+};
+
 export function parseClarifyResponse(text: string, areas: readonly AIAreaCandidate[]): ClarifyResponse {
     const { suggestedAction, ...response } = parseJson(text, isClarifyResponse);
     if (!suggestedAction) return { ...response, ...(suggestedAction === null ? { suggestedAction } : {}) };
 
-    const { areaId, ...suggestion } = suggestedAction;
+    const { areaId, timeEstimate: answeredEstimate, ...suggestion } = suggestedAction;
+    const timeEstimate = readClarifiedTimeEstimate(answeredEstimate ?? '');
     const area = suggestion.isProject ? undefined : resolveSuggestedArea(areaId, areas);
-    return { ...response, suggestedAction: { ...suggestion, ...(area ? { areaId: area.id } : {}) } };
+    return { ...response, suggestedAction: { ...suggestion, ...(timeEstimate ? { timeEstimate } : {}), ...(area ? { areaId: area.id } : {}) } };
 }
 
 export function parseCopilotResponse(text: string, areas: readonly AIAreaCandidate[]): CopilotResponse {

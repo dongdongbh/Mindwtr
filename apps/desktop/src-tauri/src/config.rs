@@ -1,5 +1,6 @@
 use crate::obsidian_paths::{matches_configured_vault_path, normalize_obsidian_inbox_file};
 use crate::*;
+use hmac::{Hmac, Mac};
 use sha2::{Digest, Sha256};
 use std::collections::BTreeMap;
 #[cfg(unix)]
@@ -7,8 +8,14 @@ use std::os::unix::fs::PermissionsExt;
 use std::path::PathBuf;
 
 const KEYRING_FALLBACK_WARNING_EVENT: &str = "keyring-fallback-warning";
+#[cfg(any(target_os = "linux", test))]
+const PASSWORD_STORE_SILENT: &str =
+    "The system password store did not answer. Nothing was saved. Unlock it and try again.";
+#[cfg(target_os = "linux")]
+const KEYRING_SAVE_CHECK: &str = "save_check";
 const CONFIG_CREDENTIAL_STATE_FILE_NAME: &str = "config-credential-state.json";
 const CONFIG_CREDENTIAL_STATE_VERSION: u8 = 1;
+const CREDENTIAL_BINDING_HMAC_PREFIX: &str = "hmac-sha256:";
 pub(crate) const ENCRYPTED_CREDENTIALS_LOCKED: &str = "Cannot unlock encrypted credentials";
 
 fn keyring_enabled() -> bool {
@@ -874,7 +881,7 @@ fn merge_config(base: &mut AppConfigToml, overrides: AppConfigToml) {
     *base = object_as_config(merged);
 }
 
-fn read_config_before_legacy_secret_migration(
+pub(crate) fn read_config_before_legacy_secret_migration(
     app: &tauri::AppHandle,
 ) -> Result<AppConfigToml, String> {
     let config_path = get_config_path(app);
@@ -1313,7 +1320,7 @@ fn endpoint_fingerprint(service: CredentialService, config: &AppConfigToml) -> S
     fingerprint_bytes(&encoded)
 }
 
-fn credential_fingerprint(secret: Option<&str>) -> String {
+fn legacy_credential_fingerprint(secret: Option<&str>) -> String {
     let mut digest = Sha256::new();
     match secret {
         Some(secret) => {
@@ -1323,6 +1330,139 @@ fn credential_fingerprint(secret: Option<&str>) -> String {
         None => digest.update(b"mindwtr-credential-absent\0"),
     }
     format!("{:x}", digest.finalize())
+}
+
+struct CredentialBindingKey<'a> {
+    loaded: std::cell::OnceCell<Option<String>>,
+    load: &'a dyn Fn() -> Option<String>,
+}
+
+impl<'a> CredentialBindingKey<'a> {
+    fn new(load: &'a dyn Fn() -> Option<String>) -> Self {
+        Self {
+            loaded: std::cell::OnceCell::new(),
+            load,
+        }
+    }
+
+    fn get(&self) -> Option<&str> {
+        self.loaded.get_or_init(self.load).as_deref()
+    }
+}
+
+fn load_credential_binding_key_with(
+    read: impl Fn() -> Result<Option<String>, String>,
+    write: impl FnOnce(String) -> Result<(), String>,
+) -> Option<String> {
+    match read() {
+        Ok(Some(stored)) => return Some(stored),
+        Ok(None) => {}
+        Err(_) => return None,
+    }
+    let minted: String = rand::random::<[u8; 32]>()
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect();
+    write(minted).ok()?;
+    read().ok().flatten()
+}
+
+fn load_credential_binding_key(app: &tauri::AppHandle) -> Option<String> {
+    load_credential_binding_key_with(
+        || get_keyring_secret(app, KEYRING_CREDENTIAL_BINDING_HMAC),
+        |minted| set_keyring_secret(app, KEYRING_CREDENTIAL_BINDING_HMAC, Some(minted)),
+    )
+}
+
+fn credential_binding_key_id(binding_key: &str) -> String {
+    let mut id =
+        fingerprint_bytes(format!("mindwtr-credential-binding-id\0{binding_key}").as_bytes());
+    id.truncate(16);
+    id
+}
+
+fn credential_fingerprint(secret: Option<&str>, binding_key: &CredentialBindingKey) -> String {
+    match secret {
+        Some(secret) => match binding_key.get() {
+            Some(binding_key) => hmac_credential_fingerprint(secret, binding_key),
+            None => legacy_credential_fingerprint(Some(secret)),
+        },
+        None => legacy_credential_fingerprint(None),
+    }
+}
+
+fn hmac_credential_fingerprint(secret: &str, binding_key: &str) -> String {
+    let mut mac = Hmac::<Sha256>::new_from_slice(binding_key.as_bytes())
+        .expect("HMAC accepts keys of any length");
+    mac.update(b"mindwtr-credential-present\0");
+    mac.update(secret.as_bytes());
+    format!(
+        "{CREDENTIAL_BINDING_HMAC_PREFIX}{}:{:x}",
+        credential_binding_key_id(binding_key),
+        mac.finalize().into_bytes()
+    )
+}
+
+fn credential_binding_key_id_of(fingerprint: &str) -> Option<&str> {
+    fingerprint
+        .strip_prefix(CREDENTIAL_BINDING_HMAC_PREFIX)
+        .and_then(|rest| rest.split_once(':'))
+        .map(|(id, _)| id)
+}
+
+fn credential_matches(expected: &str, secret: &str, binding_key: &CredentialBindingKey) -> bool {
+    if credential_binding_key_id_of(expected).is_none() {
+        return legacy_credential_fingerprint(Some(secret)) == expected;
+    }
+    binding_key
+        .get()
+        .is_some_and(|binding_key| hmac_credential_fingerprint(secret, binding_key) == expected)
+}
+
+fn credential_binding_key_lost(expected: &str, binding_key: &CredentialBindingKey) -> bool {
+    credential_binding_key_id_of(expected).is_some_and(|stored_id| {
+        binding_key
+            .get()
+            .is_some_and(|binding_key| credential_binding_key_id(binding_key) != stored_id)
+    })
+}
+
+fn credential_binding_kind(expected: &str, binding_key: &CredentialBindingKey) -> &'static str {
+    if credential_binding_key_id_of(expected).is_none() {
+        "legacy"
+    } else if binding_key.get().is_some() {
+        "hmac"
+    } else {
+        "hmac-unverifiable"
+    }
+}
+
+fn rehash_legacy_credential_binding(
+    state_path: &Path,
+    state: &mut ConfigCredentialStateFile,
+    service: CredentialService,
+    secret: Option<&str>,
+    binding_key: &CredentialBindingKey,
+) {
+    let service_key = service.state_key();
+    let Some(binding) = state.bindings.get_mut(service_key) else {
+        return;
+    };
+    if credential_binding_key_id_of(&binding.credential_fingerprint).is_some() {
+        return;
+    }
+    let Some(secret) = secret else {
+        return;
+    };
+    let Some(key) = binding_key.get() else {
+        return;
+    };
+    binding.credential_fingerprint = hmac_credential_fingerprint(secret, key);
+    let outcome = match write_config_credential_state_file(state_path, state) {
+        Ok(()) => "migrated",
+        Err(_) => "kept-legacy",
+    };
+    log::info!("Credential binding moved to HMAC extra.releaseCheck=v1.4.1/credential-binding-hmac service={service_key} outcome={outcome}");
 }
 
 fn load_config_credential_state_unlocked(
@@ -1343,21 +1483,27 @@ fn select_secret_for_fingerprint(
     keyring: Result<Option<String>, String>,
     fallback: Option<String>,
     secrets_path: &Path,
+    binding_key: &CredentialBindingKey,
 ) -> Result<Option<String>, String> {
-    if expected_fingerprint == credential_fingerprint(None) {
+    if expected_fingerprint == legacy_credential_fingerprint(None) {
         return Ok(None);
     }
     if let Ok(Some(secret)) = &keyring {
-        if credential_fingerprint(Some(secret)) == expected_fingerprint {
+        if credential_matches(expected_fingerprint, secret, binding_key) {
             return Ok(Some(secret.clone()));
         }
     }
     if let Some(secret) = &fallback {
-        if credential_fingerprint(Some(secret)) == expected_fingerprint {
+        if credential_matches(expected_fingerprint, secret, binding_key) {
             return Ok(fallback);
         }
     }
-    log_unmatched_credential_sources(&keyring, fallback.is_some(), secrets_path.exists());
+    log_unmatched_credential_sources(
+        &keyring,
+        fallback.is_some(),
+        secrets_path.exists(),
+        credential_binding_kind(expected_fingerprint, binding_key),
+    );
     Err("Credential binding does not match any available secret authority".to_string())
 }
 
@@ -1365,6 +1511,7 @@ fn log_unmatched_credential_sources(
     keyring: &Result<Option<String>, String>,
     fallback_present: bool,
     secrets_file_present: bool,
+    binding: &str,
 ) -> String {
     let store = match keyring {
         Ok(Some(_)) => "other-value",
@@ -1378,7 +1525,7 @@ fn log_unmatched_credential_sources(
         (false, true) => "no-entry",
         (false, false) => "file-missing",
     };
-    let line = format!("Credential binding matched no source extra.releaseCheck=v1.4.1/credential-binding-sources store={store} fallback={fallback}");
+    let line = format!("Credential binding matched no source extra.releaseCheck=v1.4.1/credential-binding-sources store={store} fallback={fallback} binding={binding}");
     log::warn!("{line}");
     line
 }
@@ -1387,8 +1534,9 @@ fn select_exact_secret_for_fingerprint(
     expected_fingerprint: &str,
     keyring: &Result<Option<String>, String>,
     fallback: Option<String>,
+    binding_key: &CredentialBindingKey,
 ) -> Result<Option<String>, String> {
-    if expected_fingerprint == credential_fingerprint(None) {
+    if expected_fingerprint == legacy_credential_fingerprint(None) {
         return match (keyring, fallback) {
             (Ok(None), None) => Ok(None),
             _ => Err("Pending credential authorities do not prove absence".to_string()),
@@ -1397,13 +1545,13 @@ fn select_exact_secret_for_fingerprint(
 
     let mut matched: Option<String> = None;
     if let Ok(Some(secret)) = keyring {
-        if credential_fingerprint(Some(secret)) != expected_fingerprint {
+        if !credential_matches(expected_fingerprint, secret, binding_key) {
             return Err("Pending keyring credential does not match its target".to_string());
         }
         matched = Some(secret.clone());
     }
     if let Some(secret) = fallback {
-        if credential_fingerprint(Some(&secret)) != expected_fingerprint {
+        if !credential_matches(expected_fingerprint, &secret, binding_key) {
             return Err("Pending fallback credential does not match its target".to_string());
         }
         matched = Some(secret);
@@ -1437,6 +1585,7 @@ fn reconcile_pending_credential_unlocked(
     config: &AppConfigToml,
     service: CredentialService,
     keyring: &Result<Option<String>, String>,
+    binding_key: &CredentialBindingKey,
 ) -> Result<PendingCredentialResolution, String> {
     let Some(pending) = state.pending_credential.clone() else {
         return Ok(PendingCredentialResolution::NotApplicable);
@@ -1461,6 +1610,7 @@ fn reconcile_pending_credential_unlocked(
             &binding.credential_fingerprint,
             keyring,
             fallback.clone(),
+            binding_key,
         ) {
             state.pending_credential = None;
             write_config_credential_state_file(state_path, state)?;
@@ -1472,9 +1622,12 @@ fn reconcile_pending_credential_unlocked(
     if pending.generation == expected_generation
         && pending.endpoint_fingerprint == current_endpoint_fingerprint
     {
-        if let Ok(secret) =
-            select_exact_secret_for_fingerprint(&pending.credential_fingerprint, keyring, fallback)
-        {
+        if let Ok(secret) = select_exact_secret_for_fingerprint(
+            &pending.credential_fingerprint,
+            keyring,
+            fallback,
+            binding_key,
+        ) {
             state.credential_generation = pending.generation;
             state.bindings.insert(
                 service_key.to_string(),
@@ -1498,32 +1651,50 @@ fn reconcile_pending_credential_unlocked(
 fn resolve_bound_credential_unlocked(
     config_path: &Path,
     secrets_path: &Path,
+    binding_key: &CredentialBindingKey,
     config: &AppConfigToml,
     service: CredentialService,
     keyring: Result<Option<String>, String>,
 ) -> Result<Option<String>, String> {
     let state_path = config_credential_state_path_from_secrets_path(secrets_path);
     let mut state = load_config_credential_state_unlocked(config_path, secrets_path)?;
-    if let PendingCredentialResolution::Resolved(secret) =
-        reconcile_pending_credential_unlocked(&state_path, &mut state, config, service, &keyring)?
-    {
+    if let PendingCredentialResolution::Resolved(secret) = reconcile_pending_credential_unlocked(
+        &state_path,
+        &mut state,
+        config,
+        service,
+        &keyring,
+        binding_key,
+    )? {
         return Ok(secret);
     }
     let service_key = service.state_key();
     let current_endpoint_fingerprint = endpoint_fingerprint(service, config);
-    if let Some(binding) = state.bindings.get(service_key) {
+    if let Some(binding) = state.bindings.get(service_key).cloned() {
         if binding.endpoint_fingerprint != current_endpoint_fingerprint {
             return Err(format!(
                 "{} endpoint does not match its committed credential binding",
                 service_key
             ));
         }
-        return select_secret_for_fingerprint(
-            &binding.credential_fingerprint,
-            keyring,
-            service.fallback(config).map(str::to_string),
-            secrets_path,
-        );
+        if !credential_binding_key_lost(&binding.credential_fingerprint, binding_key) {
+            let secret = select_secret_for_fingerprint(
+                &binding.credential_fingerprint,
+                keyring,
+                service.fallback(config).map(str::to_string),
+                secrets_path,
+                binding_key,
+            )?;
+            rehash_legacy_credential_binding(
+                &state_path,
+                &mut state,
+                service,
+                secret.as_deref(),
+                binding_key,
+            );
+            return Ok(secret);
+        }
+        log::warn!("Credential binding rebound to a new HMAC secret extra.releaseCheck=v1.4.1/credential-binding-hmac service={service_key} outcome=rebound");
     }
 
     let fallback = service.fallback(config).map(str::to_string);
@@ -1545,7 +1716,7 @@ fn resolve_bound_credential_unlocked(
         CredentialBinding {
             generation: service_generation,
             endpoint_fingerprint: current_endpoint_fingerprint,
-            credential_fingerprint: credential_fingerprint(effective.as_deref()),
+            credential_fingerprint: credential_fingerprint(effective.as_deref(), binding_key),
         },
     );
     write_config_credential_state_file(&state_path, &state)?;
@@ -1555,12 +1726,20 @@ fn resolve_bound_credential_unlocked(
 fn resolve_sync_snapshot_secret_unlocked(
     config_path: &Path,
     secrets_path: &Path,
+    load_binding_key: &dyn Fn() -> Option<String>,
     config: &AppConfigToml,
     service: CredentialService,
     keyring: Result<Option<String>, String>,
     required: bool,
 ) -> Result<SyncSnapshotSecret, String> {
-    match resolve_bound_credential_unlocked(config_path, secrets_path, config, service, keyring) {
+    match resolve_bound_credential_unlocked(
+        config_path,
+        secrets_path,
+        &CredentialBindingKey::new(load_binding_key),
+        config,
+        service,
+        keyring,
+    ) {
         Ok(secret) => Ok(SyncSnapshotSecret::Known(secret.unwrap_or_default())),
         Err(error)
             if error
@@ -1611,6 +1790,7 @@ fn sync_snapshot_credential_required(
 fn read_bound_credential_paths_with<ReadSecret>(
     config_path: &Path,
     secrets_path: &Path,
+    load_binding_key: &dyn Fn() -> Option<String>,
     service: CredentialService,
     mut read_secret: ReadSecret,
 ) -> Result<(AppConfigToml, Option<String>), String>
@@ -1622,6 +1802,7 @@ where
     let secret = resolve_bound_credential_unlocked(
         config_path,
         secrets_path,
+        &CredentialBindingKey::new(load_binding_key),
         &config,
         service,
         read_secret(),
@@ -1660,6 +1841,7 @@ where
 fn update_bound_credential_paths_with<MutateConfig, ReadSecret, WriteSecret, AfterStage>(
     config_path: &Path,
     secrets_path: &Path,
+    load_binding_key: &dyn Fn() -> Option<String>,
     service: CredentialService,
     secret_update: CredentialSecretUpdate,
     mutate_config: MutateConfig,
@@ -1676,9 +1858,11 @@ where
     let _credential_guard = lock_dropbox_credential_state()?;
     let previous_config = read_config_files_verified_unlocked(config_path, secrets_path)?;
     let previous_keyring = read_secret();
+    let binding_key = CredentialBindingKey::new(load_binding_key);
     let previous_effective_result = resolve_bound_credential_unlocked(
         config_path,
         secrets_path,
+        &binding_key,
         &previous_config,
         service,
         previous_keyring.clone(),
@@ -1704,7 +1888,8 @@ where
         CredentialSecretUpdate::Replace(secret) => secret.clone(),
     };
     let target_endpoint_fingerprint = endpoint_fingerprint(service, &next_config);
-    let target_credential_fingerprint = credential_fingerprint(next_secret.as_deref());
+    let target_credential_fingerprint =
+        credential_fingerprint(next_secret.as_deref(), &binding_key);
     let state_path = config_credential_state_path_from_secrets_path(secrets_path);
     let mut state = previous_state.clone();
     let next_generation = next_credential_generation_for_service(&state, service)?;
@@ -1741,6 +1926,7 @@ where
             read_secret(),
             service.fallback(&readback_config).map(str::to_string),
             secrets_path,
+            &binding_key,
         )?;
         after_stage(CredentialPublicationStage::ReadBack)?;
 
@@ -1801,6 +1987,7 @@ pub(crate) fn read_bound_credential(
     read_bound_credential_paths_with(
         &get_config_path(app),
         &get_secrets_path(app),
+        &|| load_credential_binding_key(app),
         service,
         || get_keyring_secret(app, service.keyring_key()),
     )
@@ -1818,6 +2005,7 @@ where
     update_bound_credential_paths_with(
         &get_config_path(app),
         &get_secrets_path(app),
+        &|| load_credential_binding_key(app),
         service,
         secret_update,
         mutate_config,
@@ -2033,7 +2221,7 @@ where
     update_dropbox_credential_state_unlocked(app, update)
 }
 
-fn migrate_legacy_secrets(
+pub(crate) fn migrate_legacy_secrets(
     app: &tauri::AppHandle,
     config: &mut AppConfigToml,
 ) -> Result<(), String> {
@@ -2118,6 +2306,7 @@ const WORKSPACE_KEYRING_KEYS: &[&str] = &[
     KEYRING_AI_ANTHROPIC,
     KEYRING_AI_GEMINI,
     KEYRING_EMAIL_CAPTURE_PASSWORD,
+    KEYRING_CREDENTIAL_BINDING_HMAC,
     crate::sync::KEYRING_DROPBOX_PROMOTION_JOURNAL,
     crate::sync_encryption::KEYRING_SYNC_ENCRYPTION_KEY,
 ];
@@ -2153,6 +2342,86 @@ fn keyring_entry(app: &tauri::AppHandle, key: &str) -> Result<Entry, String> {
     Entry::new(&keyring_service(app), key).map_err(|e| e.to_string())
 }
 
+#[cfg(any(target_os = "linux", test))]
+struct PasswordStorePatience {
+    limit: std::time::Duration,
+    late_reads: std::sync::atomic::AtomicUsize,
+    save_check_answered_at: std::sync::Mutex<Option<std::time::Instant>>,
+}
+
+#[cfg(any(target_os = "linux", test))]
+impl PasswordStorePatience {
+    const fn new(limit: std::time::Duration) -> Self {
+        Self {
+            limit,
+            late_reads: std::sync::atomic::AtomicUsize::new(0),
+            save_check_answered_at: std::sync::Mutex::new(None),
+        }
+    }
+
+    fn refuse_while_unanswered(&self) -> Result<(), String> {
+        if self.late_reads.load(std::sync::atomic::Ordering::SeqCst) == 0 {
+            Ok(())
+        } else {
+            Err(PASSWORD_STORE_SILENT.to_string())
+        }
+    }
+
+    fn require_answer_before_save(
+        &'static self,
+        check: impl FnOnce() -> Result<(), String> + Send + 'static,
+    ) -> Result<(), String> {
+        self.refuse_while_unanswered()?;
+        let mut answered_at = self
+            .save_check_answered_at
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        if answered_at.is_some_and(|at| at.elapsed() < std::time::Duration::from_secs(60)) {
+            return Ok(());
+        }
+        let _ = self.read(check);
+        self.refuse_while_unanswered()?;
+        *answered_at = Some(std::time::Instant::now());
+        Ok(())
+    }
+
+    fn read<Value: Send + 'static>(
+        &'static self,
+        read: impl FnOnce() -> Result<Value, String> + Send + 'static,
+    ) -> Result<Value, String> {
+        use std::sync::atomic::{AtomicBool, Ordering::SeqCst};
+        self.refuse_while_unanswered()?;
+        let settled = std::sync::Arc::new(AtomicBool::new(false));
+        let settled_by_reader = settled.clone();
+        let (answer, answered) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            let value = read();
+            let _ = answer.send(value);
+            if settled_by_reader.swap(true, SeqCst) {
+                self.late_reads.fetch_sub(1, SeqCst);
+            }
+        });
+        if let Ok(value) = answered.recv_timeout(self.limit) {
+            return value;
+        }
+        self.late_reads.fetch_add(1, SeqCst);
+        if settled.swap(true, SeqCst) {
+            self.late_reads.fetch_sub(1, SeqCst);
+            return answered
+                .try_recv()
+                .unwrap_or_else(|_| Err("The system password store read failed".to_string()));
+        }
+        log::warn!(
+            "System password store did not answer in time extra.releaseCheck=v1.4.2/password-store-timeout outcome=unavailable"
+        );
+        Err(PASSWORD_STORE_SILENT.to_string())
+    }
+}
+
+#[cfg(target_os = "linux")]
+static PASSWORD_STORE_PATIENCE: PasswordStorePatience =
+    PasswordStorePatience::new(std::time::Duration::from_secs(20));
+
 pub(crate) fn get_keyring_secret(
     app: &tauri::AppHandle,
     key: &str,
@@ -2160,6 +2429,17 @@ pub(crate) fn get_keyring_secret(
     if !keyring_enabled() {
         return Ok(None);
     }
+    #[cfg(target_os = "linux")]
+    {
+        let app = app.clone();
+        let key = key.to_string();
+        return PASSWORD_STORE_PATIENCE.read(move || read_keyring_secret(&app, &key));
+    }
+    #[cfg(not(target_os = "linux"))]
+    read_keyring_secret(app, key)
+}
+
+fn read_keyring_secret(app: &tauri::AppHandle, key: &str) -> Result<Option<String>, String> {
     #[cfg(target_os = "linux")]
     if uses_secret_portal() {
         return crate::portal_secrets::get(
@@ -2185,16 +2465,12 @@ pub(crate) fn set_keyring_secret(
         return Err("Portable mode stores secrets in secrets.toml".to_string());
     }
     #[cfg(target_os = "linux")]
-    if uses_secret_portal() {
+    {
+        PASSWORD_STORE_PATIENCE.refuse_while_unanswered()?;
         let stores_credential = value
             .as_deref()
             .is_some_and(|value| !value.trim().is_empty());
-        crate::portal_secrets::set(
-            &get_secrets_path(app).with_file_name("portal-secrets.keyring"),
-            &keyring_service(app),
-            key,
-            value,
-        )?;
+        write_keyring_secret(app, key, value)?;
         if stores_credential && crate::install::is_snap() {
             let diagnostic = format!(
                 "Snap encrypted credential write verified extra.releaseCheck=v1.3.10/snap-secret-portal"
@@ -2202,6 +2478,47 @@ pub(crate) fn set_keyring_secret(
             crate::logging::append_native_log_line(app, &diagnostic);
         }
         return Ok(());
+    }
+    #[cfg(not(target_os = "linux"))]
+    write_keyring_secret(app, key, value)
+}
+
+#[cfg(target_os = "linux")]
+pub(crate) fn require_answering_password_store(app: &tauri::AppHandle) -> Result<(), String> {
+    if !keyring_enabled() {
+        return Ok(());
+    }
+    let checked_app = app.clone();
+    PASSWORD_STORE_PATIENCE
+        .require_answer_before_save(move || {
+            write_keyring_secret(&checked_app, KEYRING_SAVE_CHECK, Some("ready".to_string()))?;
+            write_keyring_secret(&checked_app, KEYRING_SAVE_CHECK, None)
+        })
+        .inspect_err(|message| {
+            if let Err(error) = app.emit(KEYRING_FALLBACK_WARNING_EVENT, message.as_str()) {
+                log::warn!("Failed to emit password store warning: {error}");
+            }
+        })
+}
+
+#[cfg(not(target_os = "linux"))]
+pub(crate) fn require_answering_password_store(_app: &tauri::AppHandle) -> Result<(), String> {
+    Ok(())
+}
+
+fn write_keyring_secret(
+    app: &tauri::AppHandle,
+    key: &str,
+    value: Option<String>,
+) -> Result<(), String> {
+    #[cfg(target_os = "linux")]
+    if uses_secret_portal() {
+        return crate::portal_secrets::set(
+            &get_secrets_path(app).with_file_name("portal-secrets.keyring"),
+            &keyring_service(app),
+            key,
+            value,
+        );
     }
     let entry = keyring_entry(app, key)?;
     match value {
@@ -2271,6 +2588,7 @@ pub(crate) fn set_ai_key(
     provider: String,
     value: Option<String>,
 ) -> Result<(), String> {
+    require_answering_password_store(&app)?;
     let _config_guard = lock_config_read_modify_write()?;
     let next_value = value.and_then(|v| {
         let trimmed = v.trim().to_string();
@@ -2418,6 +2736,7 @@ pub(crate) fn set_ai_key_strict(
     provider: String,
     value: Option<String>,
 ) -> Result<(), String> {
+    require_answering_password_store(&app)?;
     let _config_guard = lock_config_read_modify_write()?;
     let plaintext_fallback = write_ai_key_strict_paths_with(
         &get_config_path(&app),
@@ -2620,6 +2939,7 @@ fn read_sync_configuration_pair(
     let webdav_password = resolve_sync_snapshot_secret_unlocked(
         &config_path,
         &secrets_path,
+        &|| load_credential_binding_key(app),
         &config,
         CredentialService::Webdav,
         get_keyring_secret(app, KEYRING_WEB_DAV_PASSWORD),
@@ -2633,6 +2953,7 @@ fn read_sync_configuration_pair(
     let cloud_token = resolve_sync_snapshot_secret_unlocked(
         &config_path,
         &secrets_path,
+        &|| load_credential_binding_key(app),
         &config,
         CredentialService::Cloud,
         get_keyring_secret(app, KEYRING_CLOUD_TOKEN),
@@ -3177,6 +3498,9 @@ pub(crate) fn set_webdav_config(
     allow_weak_fingerprint: Option<bool>,
     replace_password: Option<bool>,
 ) -> Result<bool, String> {
+    if !password.trim().is_empty() {
+        require_answering_password_store(&app)?;
+    }
     let _config_guard = lock_config_read_modify_write()?;
     let url = url.trim().to_string();
     let allow_insecure_http = allow_insecure_http.unwrap_or(false);
@@ -3253,6 +3577,9 @@ pub(crate) fn set_cloud_config(
     token: String,
     allow_insecure_http: Option<bool>,
 ) -> Result<bool, String> {
+    if !token.trim().is_empty() {
+        require_answering_password_store(&app)?;
+    }
     let _config_guard = lock_config_read_modify_write()?;
     let url = url.trim().to_string();
     let next_token = {
@@ -3382,6 +3709,383 @@ pub(crate) fn read_external_calendar_file(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn patient_for(limit_ms: u64) -> &'static PasswordStorePatience {
+        Box::leak(Box::new(PasswordStorePatience::new(
+            std::time::Duration::from_millis(limit_ms),
+        )))
+    }
+
+    #[test]
+    fn a_password_store_that_answers_gives_its_value_and_its_error() {
+        let store = patient_for(5_000);
+        assert_eq!(store.read(|| Ok(Some("value"))), Ok(Some("value")));
+        assert_eq!(
+            store.read(|| Err::<(), _>("locked".to_string())),
+            Err("locked".to_string())
+        );
+        assert_eq!(store.refuse_while_unanswered(), Ok(()));
+    }
+
+    #[test]
+    fn a_silent_password_store_is_unavailable_until_its_late_answer_arrives() {
+        let store = patient_for(50);
+        let (unlock, unlocked) = std::sync::mpsc::channel::<()>();
+        let first = store.read(move || {
+            unlocked.recv().map_err(|error| error.to_string())?;
+            Ok(Some("late"))
+        });
+        assert!(first.is_err());
+
+        let asked_again = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let asked = asked_again.clone();
+        let second = store.read(move || {
+            asked.store(true, std::sync::atomic::Ordering::SeqCst);
+            Ok(None::<&str>)
+        });
+        assert!(second.is_err());
+        assert!(!asked_again.load(std::sync::atomic::Ordering::SeqCst));
+        assert!(store.refuse_while_unanswered().is_err());
+
+        unlock.send(()).unwrap();
+        while store.refuse_while_unanswered().is_err() {
+            std::thread::yield_now();
+        }
+        assert_eq!(store.read(|| Ok(Some("now"))), Ok(Some("now")));
+    }
+
+    #[test]
+    fn a_save_is_refused_only_while_the_password_store_is_silent() {
+        let missing = patient_for(5_000);
+        assert_eq!(
+            missing.require_answer_before_save(|| Err("no password store".to_string())),
+            Ok(())
+        );
+        assert_eq!(
+            missing.require_answer_before_save(|| panic!("checked again within a minute")),
+            Ok(())
+        );
+
+        let silent = patient_for(50);
+        let (unlock, unlocked) = std::sync::mpsc::channel::<()>();
+        let refused = silent
+            .require_answer_before_save(move || unlocked.recv().map_err(|error| error.to_string()));
+        assert_eq!(refused, Err(PASSWORD_STORE_SILENT.to_string()));
+
+        unlock.send(()).unwrap();
+        while silent.refuse_while_unanswered().is_err() {
+            std::thread::yield_now();
+        }
+        assert_eq!(silent.require_answer_before_save(|| Ok(())), Ok(()));
+    }
+
+    fn test_binding_key() -> Option<String> {
+        Some("throwaway-binding-key-a".to_string())
+    }
+
+    fn other_install_binding_key() -> Option<String> {
+        Some("throwaway-binding-key-b".to_string())
+    }
+
+    fn no_binding_key() -> Option<String> {
+        None
+    }
+
+    fn commit_webdav_binding(
+        config_path: &Path,
+        secrets_path: &Path,
+        load_binding_key: &dyn Fn() -> Option<String>,
+        keyring: &std::cell::RefCell<Option<String>>,
+        secret: &str,
+    ) {
+        update_bound_credential_paths_with(
+            config_path,
+            secrets_path,
+            load_binding_key,
+            CredentialService::Webdav,
+            CredentialSecretUpdate::Replace(Some(secret.to_string())),
+            |config| config.webdav_url = Some("https://dav.example/mindwtr".to_string()),
+            || Ok(keyring.borrow().clone()),
+            |next| {
+                *keyring.borrow_mut() = next;
+                Ok(())
+            },
+            |_| Ok(()),
+        )
+        .expect("commit WebDAV binding");
+    }
+
+    fn webdav_binding_fingerprint(secrets_path: &Path) -> String {
+        read_config_credential_state_file(&config_credential_state_path_from_secrets_path(
+            secrets_path,
+        ))
+        .unwrap()
+        .expect("state exists")
+        .bindings[CredentialService::Webdav.state_key()]
+        .credential_fingerprint
+        .clone()
+    }
+
+    fn seeded_credential_dir() -> (tempfile::TempDir, PathBuf, PathBuf) {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let config_path = dir.path().join("config.toml");
+        let secrets_path = dir.path().join("secrets.toml");
+        write_config_files(&config_path, &secrets_path, &AppConfigToml::default())
+            .expect("seed config");
+        (dir, config_path, secrets_path)
+    }
+
+    #[test]
+    fn a_new_credential_binding_stores_an_hmac_and_no_unsalted_hash() {
+        let (_dir, config_path, secrets_path) = seeded_credential_dir();
+        let keyring = std::cell::RefCell::new(None::<String>);
+        let secret = "throwaway-dav-secret";
+        commit_webdav_binding(
+            &config_path,
+            &secrets_path,
+            &test_binding_key,
+            &keyring,
+            secret,
+        );
+
+        let fingerprint = webdav_binding_fingerprint(&secrets_path);
+        assert!(fingerprint.starts_with(CREDENTIAL_BINDING_HMAC_PREFIX));
+        let raw = fs::read_to_string(config_credential_state_path_from_secrets_path(
+            &secrets_path,
+        ))
+        .expect("read state");
+        assert!(!raw.contains(&legacy_credential_fingerprint(Some(secret))));
+        assert!(!raw.contains(secret));
+        assert!(!raw.contains("throwaway-binding-key-a"));
+    }
+
+    #[test]
+    fn a_legacy_binding_verifies_once_and_is_rewritten_as_hmac() {
+        let (_dir, config_path, secrets_path) = seeded_credential_dir();
+        let keyring = std::cell::RefCell::new(None::<String>);
+        let secret = "throwaway-legacy-secret";
+        commit_webdav_binding(
+            &config_path,
+            &secrets_path,
+            &no_binding_key,
+            &keyring,
+            secret,
+        );
+        assert_eq!(
+            webdav_binding_fingerprint(&secrets_path),
+            legacy_credential_fingerprint(Some(secret))
+        );
+
+        for _ in 0..2 {
+            let (_, resolved) = read_bound_credential_paths_with(
+                &config_path,
+                &secrets_path,
+                &test_binding_key,
+                CredentialService::Webdav,
+                || Ok(keyring.borrow().clone()),
+            )
+            .expect("legacy binding resolves");
+            assert_eq!(resolved.as_deref(), Some(secret));
+            assert_eq!(
+                webdav_binding_fingerprint(&secrets_path),
+                hmac_credential_fingerprint(secret, "throwaway-binding-key-a")
+            );
+        }
+    }
+
+    #[test]
+    fn a_legacy_binding_stays_legacy_while_the_secret_store_cannot_hold_a_binding_key() {
+        let (_dir, config_path, secrets_path) = seeded_credential_dir();
+        let keyring = std::cell::RefCell::new(None::<String>);
+        let secret = "throwaway-portable-secret";
+        commit_webdav_binding(
+            &config_path,
+            &secrets_path,
+            &no_binding_key,
+            &keyring,
+            secret,
+        );
+
+        let (_, resolved) = read_bound_credential_paths_with(
+            &config_path,
+            &secrets_path,
+            &no_binding_key,
+            CredentialService::Webdav,
+            || Ok(keyring.borrow().clone()),
+        )
+        .expect("legacy binding resolves without a binding key");
+        assert_eq!(resolved.as_deref(), Some(secret));
+        assert_eq!(
+            webdav_binding_fingerprint(&secrets_path),
+            legacy_credential_fingerprint(Some(secret))
+        );
+    }
+
+    #[test]
+    fn a_fallback_credential_resolves_while_the_secret_store_is_down() {
+        let (_dir, config_path, secrets_path) = seeded_credential_dir();
+        let dead_keyring = || Err("keyring unavailable".to_string());
+        update_bound_credential_paths_with(
+            &config_path,
+            &secrets_path,
+            &no_binding_key,
+            CredentialService::Webdav,
+            CredentialSecretUpdate::Replace(Some("throwaway-fallback-secret".to_string())),
+            |config| config.webdav_url = Some("https://dav.example/mindwtr".to_string()),
+            dead_keyring,
+            |_| Err("keyring unavailable".to_string()),
+            |_| Ok(()),
+        )
+        .expect("a dead secret store keeps the credential in secrets.toml");
+
+        let (_, resolved) = read_bound_credential_paths_with(
+            &config_path,
+            &secrets_path,
+            &no_binding_key,
+            CredentialService::Webdav,
+            dead_keyring,
+        )
+        .expect("the secrets.toml credential still resolves");
+        assert_eq!(resolved.as_deref(), Some("throwaway-fallback-secret"));
+    }
+
+    #[test]
+    fn a_wrong_secret_fails_against_hmac_and_legacy_bindings() {
+        for load_binding_key in [
+            &test_binding_key as &dyn Fn() -> Option<String>,
+            &no_binding_key,
+        ] {
+            let (_dir, config_path, secrets_path) = seeded_credential_dir();
+            let keyring = std::cell::RefCell::new(None::<String>);
+            commit_webdav_binding(
+                &config_path,
+                &secrets_path,
+                load_binding_key,
+                &keyring,
+                "throwaway-right-secret",
+            );
+            let committed = webdav_binding_fingerprint(&secrets_path);
+            *keyring.borrow_mut() = Some("throwaway-wrong-secret".to_string());
+
+            let error = read_bound_credential_paths_with(
+                &config_path,
+                &secrets_path,
+                &test_binding_key,
+                CredentialService::Webdav,
+                || Ok(keyring.borrow().clone()),
+            )
+            .expect_err("a different secret must not resolve");
+            assert_eq!(
+                error,
+                "Credential binding does not match any available secret authority"
+            );
+            assert_eq!(webdav_binding_fingerprint(&secrets_path), committed);
+        }
+    }
+
+    #[test]
+    fn a_lost_binding_key_keeps_the_stored_credential() {
+        let (_dir, config_path, secrets_path) = seeded_credential_dir();
+        let keyring = std::cell::RefCell::new(None::<String>);
+        let secret = "throwaway-kept-secret";
+        commit_webdav_binding(
+            &config_path,
+            &secrets_path,
+            &test_binding_key,
+            &keyring,
+            secret,
+        );
+        let committed = webdav_binding_fingerprint(&secrets_path);
+
+        let config = read_config_files_verified(&config_path, &secrets_path).expect("read config");
+        assert_eq!(
+            resolve_sync_snapshot_secret_unlocked(
+                &config_path,
+                &secrets_path,
+                &no_binding_key,
+                &config,
+                CredentialService::Webdav,
+                Ok(keyring.borrow().clone()),
+                true,
+            )
+            .expect("an unavailable binding key stays opaque"),
+            SyncSnapshotSecret::Opaque,
+        );
+        assert_eq!(webdav_binding_fingerprint(&secrets_path), committed);
+        assert_eq!(keyring.borrow().as_deref(), Some(secret));
+
+        let (_, resolved) = read_bound_credential_paths_with(
+            &config_path,
+            &secrets_path,
+            &other_install_binding_key,
+            CredentialService::Webdav,
+            || Ok(keyring.borrow().clone()),
+        )
+        .expect("a replaced binding key rebinds the stored credential");
+        assert_eq!(resolved.as_deref(), Some(secret));
+        assert_eq!(keyring.borrow().as_deref(), Some(secret));
+        assert_eq!(
+            webdav_binding_fingerprint(&secrets_path),
+            hmac_credential_fingerprint(secret, "throwaway-binding-key-b")
+        );
+    }
+
+    #[test]
+    fn two_installs_bind_the_same_secret_to_different_fingerprints() {
+        let mint = || {
+            let store = std::cell::RefCell::new(None::<String>);
+            let minted = load_credential_binding_key_with(
+                || Ok(store.borrow().clone()),
+                |value| {
+                    *store.borrow_mut() = Some(value);
+                    Ok(())
+                },
+            )
+            .expect("a working secret store holds a minted binding key");
+            assert_eq!(store.borrow().as_deref(), Some(minted.as_str()));
+            minted
+        };
+        let first = mint();
+        let second = mint();
+        assert_eq!(first.len(), 64);
+        assert_ne!(first, second);
+        let secret = "throwaway-shared-secret";
+        assert_ne!(
+            hmac_credential_fingerprint(secret, &first),
+            hmac_credential_fingerprint(secret, &second)
+        );
+    }
+
+    #[test]
+    fn a_binding_key_is_minted_only_when_the_store_reports_no_entry() {
+        let writes = std::cell::Cell::new(0);
+        let count_write = |_: String| {
+            writes.set(writes.get() + 1);
+            Ok(())
+        };
+        assert_eq!(
+            load_credential_binding_key_with(
+                || Ok(Some("throwaway-stored".to_string())),
+                count_write
+            ),
+            Some("throwaway-stored".to_string())
+        );
+        assert_eq!(
+            load_credential_binding_key_with(
+                || Err(ENCRYPTED_CREDENTIALS_LOCKED.to_string()),
+                count_write
+            ),
+            None
+        );
+        assert_eq!(writes.get(), 0);
+        assert_eq!(
+            load_credential_binding_key_with(
+                || Ok(None),
+                |_| Err("Portable mode stores secrets in secrets.toml".to_string())
+            ),
+            None
+        );
+    }
 
     #[cfg(target_os = "linux")]
     #[test]
@@ -3834,7 +4538,10 @@ mod tests {
         fs::write(&secrets_path, "not = [valid").expect("corrupt secrets");
         let error = read_config_files_verified(&config_path, &secrets_path)
             .expect_err("unparseable secrets must fail");
-        assert!(error.contains("secrets.toml"), "error should name the file: {error}");
+        assert!(
+            error.contains("secrets.toml"),
+            "error should name the file: {error}"
+        );
     }
 
     #[test]
@@ -3851,6 +4558,7 @@ mod tests {
             resolve_sync_snapshot_secret_unlocked(
                 &config_path,
                 &secrets_path,
+                &test_binding_key,
                 &initial,
                 CredentialService::Cloud,
                 Err("keyring unavailable".to_string()),
@@ -3864,6 +4572,7 @@ mod tests {
         let committed = update_bound_credential_paths_with(
             &config_path,
             &secrets_path,
+            &test_binding_key,
             CredentialService::Cloud,
             CredentialSecretUpdate::Replace(Some("cloud-token".to_string())),
             |config| config.cloud_url = Some("https://trusted.example".to_string()),
@@ -3879,6 +4588,7 @@ mod tests {
             resolve_sync_snapshot_secret_unlocked(
                 &config_path,
                 &secrets_path,
+                &test_binding_key,
                 &committed,
                 CredentialService::Cloud,
                 Err("keyring unavailable".to_string()),
@@ -3895,6 +4605,7 @@ mod tests {
         let error = resolve_sync_snapshot_secret_unlocked(
             &config_path,
             &secrets_path,
+            &test_binding_key,
             &changed_endpoint,
             CredentialService::Cloud,
             Err("keyring unavailable".to_string()),
@@ -3953,6 +4664,7 @@ mod tests {
             let mut config = update_bound_credential_paths_with(
                 &config_path,
                 &secrets_path,
+                &test_binding_key,
                 service,
                 CredentialSecretUpdate::Replace(Some("dormant-secret".to_string())),
                 |config| match service {
@@ -3990,6 +4702,7 @@ mod tests {
                 resolve_sync_snapshot_secret_unlocked(
                     &config_path,
                     &secrets_path,
+                    &test_binding_key,
                     &config,
                     service,
                     Err("keyring unavailable".to_string()),
@@ -4009,6 +4722,7 @@ mod tests {
             assert!(read_bound_credential_paths_with(
                 &config_path,
                 &secrets_path,
+                &test_binding_key,
                 service,
                 || Err("keyring unavailable".to_string()),
             )
@@ -4029,6 +4743,7 @@ mod tests {
                 assert!(resolve_sync_snapshot_secret_unlocked(
                     &config_path,
                     &secrets_path,
+                    &test_binding_key,
                     &demanded_config,
                     service,
                     Err("keyring unavailable".to_string()),
@@ -4042,6 +4757,7 @@ mod tests {
                 resolve_sync_snapshot_secret_unlocked(
                     &config_path,
                     &secrets_path,
+                    &test_binding_key,
                     &config,
                     service,
                     Err("keyring unavailable".to_string()),
@@ -4526,6 +5242,7 @@ mod tests {
             update_bound_credential_paths_with(
                 &config_path,
                 &secrets_path,
+                &test_binding_key,
                 CredentialService::Webdav,
                 CredentialSecretUpdate::Replace(Some("old-password".to_string())),
                 |config| {
@@ -4544,6 +5261,7 @@ mod tests {
             let result = update_bound_credential_paths_with(
                 &config_path,
                 &secrets_path,
+                &test_binding_key,
                 CredentialService::Webdav,
                 CredentialSecretUpdate::Replace(Some("new-password".to_string())),
                 |config| {
@@ -4571,6 +5289,7 @@ mod tests {
             if let Ok((config, password)) = read_bound_credential_paths_with(
                 &config_path,
                 &secrets_path,
+                &test_binding_key,
                 CredentialService::Webdav,
                 || Ok(keyring.borrow().clone()),
             ) {
@@ -4595,6 +5314,7 @@ mod tests {
         update_bound_credential_paths_with(
             &config_path,
             &secrets_path,
+            &test_binding_key,
             CredentialService::Cloud,
             CredentialSecretUpdate::Replace(Some("fallback-token".to_string())),
             |config| config.cloud_url = Some("https://cloud.example".to_string()),
@@ -4607,6 +5327,7 @@ mod tests {
         let (config, token) = read_bound_credential_paths_with(
             &config_path,
             &secrets_path,
+            &test_binding_key,
             CredentialService::Cloud,
             || Err("keyring unavailable".to_string()),
         )
@@ -4631,6 +5352,7 @@ mod tests {
         update_bound_credential_paths_with(
             &config_path,
             &secrets_path,
+            &test_binding_key,
             CredentialService::Webdav,
             CredentialSecretUpdate::Replace(Some("kept-password".to_string())),
             |config| config.webdav_url = Some("https://old.example".to_string()),
@@ -4645,6 +5367,7 @@ mod tests {
         update_bound_credential_paths_with(
             &config_path,
             &secrets_path,
+            &test_binding_key,
             CredentialService::Webdav,
             CredentialSecretUpdate::Keep,
             |config| config.webdav_url = Some("https://new.example".to_string()),
@@ -4659,6 +5382,7 @@ mod tests {
         let (kept_config, kept_password) = read_bound_credential_paths_with(
             &config_path,
             &secrets_path,
+            &test_binding_key,
             CredentialService::Webdav,
             || Ok(keyring.borrow().clone()),
         )
@@ -4672,6 +5396,7 @@ mod tests {
         update_bound_credential_paths_with(
             &config_path,
             &secrets_path,
+            &test_binding_key,
             CredentialService::Webdav,
             CredentialSecretUpdate::Replace(None),
             |config| config.webdav_url = None,
@@ -4694,6 +5419,7 @@ mod tests {
         let (cleared_config, cleared_password) = read_bound_credential_paths_with(
             &config_path,
             &secrets_path,
+            &test_binding_key,
             CredentialService::Webdav,
             || Ok(keyring.borrow().clone()),
         )
@@ -4723,6 +5449,7 @@ mod tests {
             update_bound_credential_paths_with(
                 &config_path,
                 &secrets_path,
+                &test_binding_key,
                 CredentialService::Webdav,
                 CredentialSecretUpdate::Replace(Some("dav-password".to_string())),
                 |config| config.webdav_url = Some("https://dav.example".to_string()),
@@ -4754,6 +5481,7 @@ mod tests {
                     read_bound_credential_paths_with(
                         &config_path,
                         &secrets_path,
+                        &test_binding_key,
                         CredentialService::Webdav,
                         || Err("keyring unavailable".to_string()),
                     )
@@ -4774,6 +5502,7 @@ mod tests {
             assert!(update_bound_credential_paths_with(
                 &config_path,
                 &secrets_path,
+                &test_binding_key,
                 CredentialService::Webdav,
                 CredentialSecretUpdate::Replace(None),
                 clear_webdav_config_fields,
@@ -4789,6 +5518,7 @@ mod tests {
             let (config, password) = read_bound_credential_paths_with(
                 &config_path,
                 &secrets_path,
+                &test_binding_key,
                 CredentialService::Webdav,
                 || Err("keyring unavailable".to_string()),
             )
@@ -4798,6 +5528,7 @@ mod tests {
             let cleared = update_bound_credential_paths_with(
                 &config_path,
                 &secrets_path,
+                &test_binding_key,
                 CredentialService::Webdav,
                 CredentialSecretUpdate::Replace(None),
                 clear_webdav_config_fields,
@@ -4825,6 +5556,7 @@ mod tests {
             assert!(read_bound_credential_paths_with(
                 &config_path,
                 &secrets_path,
+                &test_binding_key,
                 CredentialService::Webdav,
                 || Ok(Some("stale-keyring-password".to_string())),
             )
@@ -4861,6 +5593,7 @@ mod tests {
         update_bound_credential_paths_with(
             &config_path,
             &secrets_path,
+            &test_binding_key,
             CredentialService::Webdav,
             CredentialSecretUpdate::Replace(None),
             |config| config.webdav_url = Some("https://cred-writer.example".to_string()),
@@ -4908,6 +5641,7 @@ mod tests {
             update_bound_credential_paths_with(
                 &cred_config_path,
                 &cred_secrets_path,
+                &test_binding_key,
                 CredentialService::Webdav,
                 CredentialSecretUpdate::Replace(None),
                 |config| config.webdav_url = Some("https://cred-writer.example".to_string()),
@@ -4947,6 +5681,7 @@ mod tests {
         update_bound_credential_paths_with(
             &config_path,
             &secrets_path,
+            &test_binding_key,
             CredentialService::Cloud,
             CredentialSecretUpdate::Replace(Some("never-persist-this-token".to_string())),
             |config| config.cloud_url = Some("https://private-endpoint.example".to_string()),
@@ -4984,6 +5719,7 @@ mod tests {
         let mut committed = update_bound_credential_paths_with(
             &config_path,
             &secrets_path,
+            &test_binding_key,
             CredentialService::Cloud,
             CredentialSecretUpdate::Replace(Some("cloud-token".to_string())),
             |config| config.cloud_url = Some("https://trusted.example".to_string()),
@@ -5002,6 +5738,7 @@ mod tests {
         let result = read_bound_credential_paths_with(
             &config_path,
             &secrets_path,
+            &test_binding_key,
             CredentialService::Cloud,
             || Ok(keyring.borrow().clone()),
         );
@@ -5022,6 +5759,7 @@ mod tests {
         let committed = update_bound_credential_paths_with(
             &config_path,
             &secrets_path,
+            &test_binding_key,
             CredentialService::Cloud,
             CredentialSecretUpdate::Replace(Some("old-token".to_string())),
             |config| config.cloud_url = Some("https://old.example".to_string()),
@@ -5043,7 +5781,10 @@ mod tests {
             service: CredentialService::Cloud.state_key().to_string(),
             generation: state.credential_generation + 1,
             endpoint_fingerprint: endpoint_fingerprint(CredentialService::Cloud, &interrupted),
-            credential_fingerprint: credential_fingerprint(Some("new-token")),
+            credential_fingerprint: credential_fingerprint(
+                Some("new-token"),
+                &CredentialBindingKey::new(&test_binding_key),
+            ),
         });
         write_config_credential_state_file(&state_path, &state).unwrap();
         *keyring.borrow_mut() = Some("new-token".to_string());
@@ -5051,6 +5792,7 @@ mod tests {
         assert!(read_bound_credential_paths_with(
             &config_path,
             &secrets_path,
+            &test_binding_key,
             CredentialService::Cloud,
             || Ok(keyring.borrow().clone()),
         )
@@ -5070,6 +5812,7 @@ mod tests {
                 let committed = update_bound_credential_paths_with(
                     &config_path,
                     &secrets_path,
+                    &test_binding_key,
                     CredentialService::Webdav,
                     CredentialSecretUpdate::Replace(old_password.map(str::to_string)),
                     |config| config.webdav_url = Some("https://old.example/dav".to_string()),
@@ -5084,7 +5827,10 @@ mod tests {
                 let mut target = committed;
                 target.webdav_url = Some("https://new.example/dav".to_string());
                 let target_endpoint = endpoint_fingerprint(CredentialService::Webdav, &target);
-                let target_credential = credential_fingerprint(Some("new-password"));
+                let target_credential = credential_fingerprint(
+                    Some("new-password"),
+                    &CredentialBindingKey::new(&test_binding_key),
+                );
                 let state_path = config_credential_state_path_from_secrets_path(&secrets_path);
                 let mut state = read_config_credential_state_file(&state_path)
                     .unwrap()
@@ -5130,6 +5876,7 @@ mod tests {
                 let result = read_bound_credential_paths_with(
                     &config_path,
                     &secrets_path,
+                    &test_binding_key,
                     CredentialService::Webdav,
                     || Ok(keyring.borrow().clone()),
                 );
@@ -5178,6 +5925,7 @@ mod tests {
             update_bound_credential_paths_with(
                 &config_path,
                 &secrets_path,
+                &test_binding_key,
                 CredentialService::Cloud,
                 CredentialSecretUpdate::Replace(Some("cloud-token".to_string())),
                 |config| config.cloud_url = Some("https://cloud.example".to_string()),
@@ -5192,6 +5940,7 @@ mod tests {
             let committed = update_bound_credential_paths_with(
                 &config_path,
                 &secrets_path,
+                &test_binding_key,
                 pending_service,
                 CredentialSecretUpdate::Replace(Some("old-service-secret".to_string())),
                 |config| match pending_service {
@@ -5231,7 +5980,10 @@ mod tests {
                 service: pending_service.state_key().to_string(),
                 generation: state.credential_generation + 1,
                 endpoint_fingerprint: endpoint_fingerprint(pending_service, &target),
-                credential_fingerprint: credential_fingerprint(Some("new-service-secret")),
+                credential_fingerprint: credential_fingerprint(
+                    Some("new-service-secret"),
+                    &CredentialBindingKey::new(&test_binding_key),
+                ),
             });
             write_config_credential_state_file(&state_path, &state).unwrap();
             *pending_keyring.borrow_mut() = Some("new-service-secret".to_string());
@@ -5239,6 +5991,7 @@ mod tests {
             assert!(read_bound_credential_paths_with(
                 &config_path,
                 &secrets_path,
+                &test_binding_key,
                 pending_service,
                 || Ok(pending_keyring.borrow().clone()),
             )
@@ -5246,6 +5999,7 @@ mod tests {
             let (cloud_config, cloud_token) = read_bound_credential_paths_with(
                 &config_path,
                 &secrets_path,
+                &test_binding_key,
                 CredentialService::Cloud,
                 || Ok(cloud_keyring.borrow().clone()),
             )
@@ -5278,6 +6032,7 @@ mod tests {
         let committed = update_bound_credential_paths_with(
             &config_path,
             &secrets_path,
+            &test_binding_key,
             CredentialService::Email,
             CredentialSecretUpdate::Replace(Some("old-email-secret".to_string())),
             |config| {
@@ -5305,7 +6060,10 @@ mod tests {
             service: CredentialService::Email.state_key().to_string(),
             generation: pending_generation,
             endpoint_fingerprint: endpoint_fingerprint(CredentialService::Email, &target),
-            credential_fingerprint: credential_fingerprint(Some("new-email-secret")),
+            credential_fingerprint: credential_fingerprint(
+                Some("new-email-secret"),
+                &CredentialBindingKey::new(&test_binding_key),
+            ),
         });
         write_config_credential_state_file(&state_path, &state).unwrap();
         *email_keyring.borrow_mut() = Some("new-email-secret".to_string());
@@ -5315,6 +6073,7 @@ mod tests {
         let (_, cloud_token) = read_bound_credential_paths_with(
             &config_path,
             &secrets_path,
+            &test_binding_key,
             CredentialService::Cloud,
             || Ok(None),
         )
@@ -5338,6 +6097,7 @@ mod tests {
         let (recovered_config, recovered_secret) = read_bound_credential_paths_with(
             &config_path,
             &secrets_path,
+            &test_binding_key,
             CredentialService::Email,
             || Ok(email_keyring.borrow().clone()),
         )
@@ -5958,6 +6718,7 @@ mod tests {
                 resolve_sync_snapshot_secret_unlocked(
                     &config_path,
                     &secrets_path,
+                    &test_binding_key,
                     &config,
                     service,
                     keyring_read(),
@@ -5979,6 +6740,7 @@ mod tests {
         update_bound_credential_paths_with(
             &config_path,
             &secrets_path,
+            &test_binding_key,
             CredentialService::Webdav,
             CredentialSecretUpdate::Replace(Some("dav-password".to_string())),
             |config| {
@@ -5997,6 +6759,7 @@ mod tests {
             resolve_sync_snapshot_secret_unlocked(
                 &config_path,
                 &secrets_path,
+                &test_binding_key,
                 &committed,
                 CredentialService::Webdav,
                 keyring_read(),
@@ -6017,6 +6780,7 @@ mod tests {
         let (config, password) = read_bound_credential_paths_with(
             &config_path,
             &secrets_path,
+            &test_binding_key,
             CredentialService::Webdav,
             keyring_read,
         )
@@ -6035,7 +6799,8 @@ mod tests {
     #[test]
     fn an_unmatched_binding_logs_each_source_state_without_the_secret() {
         let secret = "hunter2-binding-secret";
-        let fingerprint = credential_fingerprint(Some(secret));
+        let fingerprint =
+            credential_fingerprint(Some(secret), &CredentialBindingKey::new(&test_binding_key));
         for (store, fallback_present, file_present, expected) in [
             (
                 Ok(Some(secret.to_string())),
@@ -6063,9 +6828,13 @@ mod tests {
                 "store=unavailable fallback=no-entry",
             ),
         ] {
-            let line = log_unmatched_credential_sources(&store, fallback_present, file_present);
+            let line =
+                log_unmatched_credential_sources(&store, fallback_present, file_present, "hmac");
             assert!(line.contains("extra.releaseCheck=v1.4.1/credential-binding-sources"));
-            assert!(line.ends_with(expected), "{line}");
+            assert!(
+                line.ends_with(&format!("{expected} binding=hmac")),
+                "{line}"
+            );
             assert!(!line.contains(secret));
             assert!(!line.contains(&fingerprint[..16]));
         }
@@ -6082,6 +6851,7 @@ mod tests {
         update_bound_credential_paths_with(
             &config_path,
             &secrets_path,
+            &test_binding_key,
             CredentialService::Cloud,
             CredentialSecretUpdate::Replace(Some("first-token".to_string())),
             |config| config.cloud_url = Some("https://cloud.example".to_string()),
@@ -6101,6 +6871,7 @@ mod tests {
             resolve_sync_snapshot_secret_unlocked(
                 &config_path,
                 &secrets_path,
+                &test_binding_key,
                 &config,
                 CredentialService::Cloud,
                 dead_keyring(),
@@ -6112,6 +6883,7 @@ mod tests {
         assert!(read_bound_credential_paths_with(
             &config_path,
             &secrets_path,
+            &test_binding_key,
             CredentialService::Cloud,
             dead_keyring,
         )
@@ -6120,6 +6892,7 @@ mod tests {
         update_bound_credential_paths_with(
             &config_path,
             &secrets_path,
+            &test_binding_key,
             CredentialService::Cloud,
             CredentialSecretUpdate::Replace(Some("re-entered-token".to_string())),
             |config| config.cloud_url = Some("https://cloud.example".to_string()),
@@ -6132,6 +6905,7 @@ mod tests {
         let (config, token) = read_bound_credential_paths_with(
             &config_path,
             &secrets_path,
+            &test_binding_key,
             CredentialService::Cloud,
             dead_keyring,
         )

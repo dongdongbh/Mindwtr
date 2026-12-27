@@ -1,0 +1,14 @@
+[
+  { "body": "{\"error\":\"Token namespace creation is disabled\"}", "reason": "Token namespace creation is disabled" },
+  { "body": "{\"error\":\"Token namespace limit reached\"}", "reason": "Token namespace limit reached" },
+  { "body": "{\"error\":\"Capture-only token\"}", "reason": "Capture-only token" },
+  { "body": "{\"error\":\"Invalid data: live task 6f1c references missing or deleted project 9a2b\"}", "reason": "Invalid data" },
+  { "body": "{\"error\":\"Stored data failed validation: tasks[0].title must be non-empty\"}", "reason": "Stored data failed validation" },
+  { "body": "{\"error\":\"Failed to read data\"}", "reason": "Failed to read data" },
+  { "body": "{\"error\":\"Cloud storage unavailable\"}", "reason": "Cloud storage unavailable" },
+  { "body": "{\"error\":\"Unauthorized\"}", "reason": null },
+  { "body": "{\"error\":\"Upstream https://cloud.private.example/v1/data refused Bearer s3cr3t-token-value\"}", "reason": null },
+  { "body": "{\"error\":{\"message\":\"Capture-only token\"}}", "reason": null },
+  { "body": "<html>Capture-only token</html>", "reason": null },
+  { "body": "", "reason": null }
+]

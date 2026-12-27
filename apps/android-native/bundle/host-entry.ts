@@ -99,6 +99,7 @@ import {
     prepareNativeAttachmentDraftDiscardCandidatesV3, prepareNativeAttachmentDraftDiscardCandidatesV4, prepareNativeAttachmentDraftDiscardCandidatesV5,
     prepareNativeAttachmentCleanupWitness,
     isNativeAttachmentCleanupWitnessEligible,
+    countNativeAttachmentCleanupHolders,
     isAttachmentFileInUse,
     planAttachmentOpen,
     getAttachmentResolutionMessage,
@@ -112,6 +113,7 @@ import {
     buildCalendarSubscriptionSettingsModel,
     diagnosticsEntryFromLogPayload,
     getGeneralSettingsDeviceWrites,
+    getDateFormattingConfig,
     getPersistenceStatus,
     runSerializedSyncDocumentWriteOperation,
     setStorageTimeoutMs,
@@ -183,6 +185,7 @@ import { readShareCard } from './host-share-card';
 import { createNativeAppSearch, type AppSearchCall } from './host-app-search';
 import { readMarkdownReferences } from './host-markdown-references';
 import { readHtmlPaste } from './host-html-paste';
+import { jalaliPickerNames } from './host-jalali-names';
 import { createIOSSiriReminders } from './host-ios-siri-reminders';
 import { enrichAndroidCaptureTitle, enrichAndroidEditorLinkTitles } from './host-link-title';
 import { createNativeAI, runNativeAIProviderSplit } from './host-ai';
@@ -210,7 +213,7 @@ import { normalizeTaskForLoad } from '../../../packages/core/src/task-status';
 import { normalizeProjectLifecycleFields } from '../../../packages/core/src/project-status';
 import { hasRawReadRow, rawReadRow } from '../../../packages/core/src/sqlite-raw-snapshot';
 import { taskEditValuesEqual } from '../../../packages/core/src/json-value-equality';
-import { ensureDeviceId, stripSensitiveSettings } from '../../../packages/core/src/store-helpers';
+import { ensureDeviceId, savedSettingsMatch, stripSensitiveSettings } from '../../../packages/core/src/store-helpers';
 import { resolveDefaultNewTaskAreaId } from '../../../packages/core/src/area-utils';
 import { getTaskReminderDefault } from '../../../packages/core/src/task-reminder-policy';
 import { classifyAppleReminderForImport, normalizeAppleRemindersImportSettings } from '../../../packages/core/src/apple-reminders-import-model';
@@ -529,6 +532,7 @@ const collectFeedbackDiagnostics = async (): Promise<string | null> => {
 };
 
 
+const LINK_APP_NAMES: Record<string, string> = { upnote: 'UpNote', obsidian: 'Obsidian', message: 'Apple Mail', 'x-devonthink-item': 'DEVONthink' };
 const QUEUE = `files/${PENDING_CAPTURES_DIRECTORY}`;
 const pendingCaptureQueue = {
     list: async () => JSON.parse(checked(native().fileList(QUEUE))) as string[] | null,
@@ -607,7 +611,11 @@ class ValidatedSqliteAdapter extends NativeReceiptSqliteAdapter {
     }
 }
 
-type Pending = { done: boolean; value?: unknown; error?: string; controller: AbortController };
+class CoreRefusal extends Error {
+    constructor(message: string, readonly userText: string | undefined) { super(message); }
+}
+
+type Pending = { done: boolean; value?: unknown; error?: string; userText?: string; controller: AbortController };
 const pending = new Map<number, Pending>();
 let nextId = 1;
 let nativePomodoroSettlementPending = false;
@@ -624,7 +632,10 @@ const submit = (work: (signal: AbortSignal) => Promise<unknown>): string => {
         return value;
     }).then(
         (value) => { slot.value = value; },
-        (error) => { slot.error = error instanceof Error ? error.message : String(error); },
+        (error) => {
+            slot.error = error instanceof Error ? error.message : String(error);
+            if (error instanceof CoreRefusal) slot.userText = error.userText;
+        },
     ).finally(() => { slot.done = true; });
     return String(id);
 };
@@ -679,6 +690,7 @@ const nativeSync: NativeSync | null = globalThis.__mindwtrHostPlatform !== 'ios'
     : null;
 let iosManualSync: NativeSync | null = null;
 let iosCleanupCallback: ((requestJSON: string) => unknown) | null = null;
+let iosSharedAttachmentRemoved = false;
 let iosDirectorySync: ReturnType<typeof createIosDirectoryFileSync> | null = null;
 const invalidIosEncryptionActionInput = (input: Record<string, unknown>): boolean => {
     const action = input.action;
@@ -728,6 +740,12 @@ const iosCloudKitRecords = createNativeCloudKitRecords(iosCloudKitCall, () => {
         clear: () => keyValue.remove(CLOUDKIT_READ_POSITION_STORAGE_KEY),
     },
     onReadChecked: (fields) => {
+        if (fields.outcome === 'probe-kept') {
+            void (async () => diagnosticsLog.append({ ts: new Date().toISOString(), level: 'info', scope: 'native-ios',
+                message: 'Native iOS CloudKit sync used the iCloud activation read instead of downloading again',
+                context: { releaseCheck: 'v1.4.1/ios-icloud-probe-position-kept', outcome: 'probe-kept' } }, { force: true }))().catch(() => {});
+            return;
+        }
         void (async () => diagnosticsLog.append({ ts: new Date().toISOString(), level: 'info', scope: 'native-ios',
             message: 'Native iOS CloudKit read checked for changes since the last sync',
             context: { releaseCheck: 'v1.4.0/ios-cloudkit-changes-read', ...fields } }, { force: true }))().catch(() => {});
@@ -917,6 +935,9 @@ const iosCalendar = globalThis.__mindwtrHostPlatform === 'ios' && calendarCall ?
             try { checked(native().calendarPushDue!(JSON.stringify(ids))); }
             catch {                                                                  }
         },
+        run: () => iosCalendarPushOwner,
+        earlierRunOperationReleased: () => logInfo('Native iOS calendar push released an operation of an earlier run', { scope: 'native-ios', force: true,
+            context: { releaseCheck: 'v1.4.1/ios-calendar-push-stale-operation', outcome: 'released' } }),
     } } : {}),
     log: {
         info: (message, context) => logInfo(message, { scope: context?.scope, context: context?.extra }),
@@ -960,6 +981,7 @@ const contract = createNativeHostContract({
         } };
     },
     projectPickerGroups: true,
+    ...(globalThis.__mindwtrHostPlatform === 'android' ? { boardCardOrder: false } : {}),
     ...(globalThis.__mindwtrHostPlatform === 'android' || globalThis.__mindwtrHostPlatform === 'ios' ? { repeatingProjectCompletion: true } : {}),
     ...(nativeAbout ? { about: nativeAbout } : {}),
     ...(iosAnalyticsAbout ? { analyticsAbout: iosAnalyticsAbout } : {}),
@@ -1162,8 +1184,8 @@ const requireReminders = () => {
     if (!reminders) throw new Error('Reminder alarms are not available on this host');
     return reminders;
 };
-const unwrap = <T>(result: { ok: true; value: T } | { ok: false; error: { code: string; message: string } }): T => {
-    if ('error' in result) throw new Error(`${result.error.code}: ${result.error.message}`);
+const unwrap = <T>(result: { ok: true; value: T } | { ok: false; error: { code: string; message: string; userText?: string } }): T => {
+    if ('error' in result) throw new CoreRefusal(`${result.error.code}: ${result.error.message}`, result.error.userText);
     return result.value;
 };
 const editorJson = (json: string): unknown => {
@@ -1597,6 +1619,7 @@ const logEntryPoint = (input: { kind?: unknown }, result: Reply): Reply => {
 const MENU_READS: Record<string, (input: never) => Reply> = {
     more: () => contract.getMoreMenu(),
     projects: (input) => contract.getFilteredProjects(input),
+    projectOpenTasks: (input) => contract.getProjectOpenTasks(input),
     projectDetailView: (input) => contract.getProjectDetailView(input),
     projectTaskOrderView: (input) => contract.getProjectTaskOrderView(input),
     projectDetailFilterView: (input) => contract.getProjectDetailFilterView(input),
@@ -2047,14 +2070,33 @@ const backupJson = (json: string): unknown => {
     catch { throw new Error('INVALID_INPUT: Invalid backup document input'); }
 };
 
-const inspectBackup = (read: () => string, metadataJSON: string, format: string) => {
+const syncIsOn = async (): Promise<boolean> => {
+    if (typeof native().kvGet !== 'function') return false;
+    try { return ((await keyValue.get(SYNC_BACKEND_KEY))?.trim() || 'off') !== 'off'; }
+    catch { return true; }
+};
+
+const inspectBackup = async (read: () => string, metadataJSON: string, format: string) => {
     backupAdapter(true);
     const pending = getPersistenceStatus();
     if (pending.queued || pending.inFlight || pending.immediate || pending.retrying || pending.failed) {
         throw new Error('NOT_READY: Backup inspection is unavailable while saving is pending');
     }
     if (format !== 'json' && format !== 'json-restore' && format !== 'csv' && format !== 'todoist' && format !== 'ticktick' && format !== 'dgt' && format !== 'omnifocus') throw new Error('INVALID_INPUT: Invalid backup document input');
-    return inspectNativeBackupDocument(read(), backupJson(metadataJSON) as Parameters<typeof inspectNativeBackupDocument>[1], backupTranslate, format);
+    const syncOn = format === 'json-restore' && await syncIsOn();
+    return inspectNativeBackupDocument(read(), backupJson(metadataJSON) as Parameters<typeof inspectNativeBackupDocument>[1], backupTranslate, format, syncOn);
+};
+
+const readSnapshotSource = (source: string): string => {
+    if (globalThis.__mindwtrHostPlatform !== 'android' || !source) return source;
+    try {
+        const text = channelRead(source);
+        channelClose(source);
+        return text;
+    } catch (error) {
+        if (channelCode(error)) return '';
+        throw error;
+    }
 };
 
 const iosWatchReadiness = () => {
@@ -2605,9 +2647,10 @@ const preparePomodoroRequest = async (requestJSON: string, watchSourceJSON?: str
     assertCurrent();
     const data = await adapter.getData({ rawTasks: true });
     assertCurrent();
-    const canonical = [data.tasks, data.projects, data.sections ?? [], data.areas ?? [], data.people ?? [], stripSensitiveSettings(data.settings)];
-    if (!taskEditValuesEqual(references, canonical)
-        && !taskEditValuesEqual(references, [data.tasks.map((task) => normalizeTaskForLoad(task)),
+    const rows = references.slice(0, -1);
+    const canonical = [data.tasks, data.projects, data.sections ?? [], data.areas ?? [], data.people ?? []];
+    if (!savedSettingsMatch(stripSensitiveSettings(data.settings), state.settings) || !taskEditValuesEqual(rows, canonical)
+        && !taskEditValuesEqual(rows, [data.tasks.map((task) => normalizeTaskForLoad(task)),
             data.projects.map(normalizeProjectLifecycleFields), ...canonical.slice(2)])) throw stale();
     const session = await adapter.readPomodoroSession();
     assertCurrent();
@@ -2793,11 +2836,16 @@ const settledAttachmentDiscardState = () => {
     } catch { throw attachmentDiscardNotReady(); }
 };
 
+const withoutInstallFolder = (uri: string): string =>
+    uri.replace('file:///private/var/', 'file:///var/').replace(/\/Application\/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\//i, '/Application/');
 const nativeAttachmentFileInUse = (uri: string, owners: readonly (Task | Project)[]): boolean => {
     if (isAttachmentFileInUse(uri, owners)) return true;
     const counterpart = uri.startsWith('file:///private/var/') ? 'file:///var/' + uri.slice('file:///private/var/'.length)
         : uri.startsWith('file:///var/') ? 'file:///private/var/' + uri.slice('file:///var/'.length) : null;
-    return counterpart !== null && isAttachmentFileInUse(counterpart, owners);
+    if (counterpart !== null && isAttachmentFileInUse(counterpart, owners)) return true;
+    const folderless = withoutInstallFolder(uri);
+    return folderless.includes('/Application/') && isAttachmentFileInUse(folderless, owners.filter((owner) => owner.attachments?.length).map((owner) => ({
+        deletedAt: owner.deletedAt, attachments: owner.attachments?.map((item) => ({ ...item, uri: withoutInstallFolder(item.uri) })) })));
 };
 
 const retireAttachmentDiscard = (json: string, keepCallback: () => string, retireCallback: () => string, availability = false): string => {
@@ -3316,7 +3364,7 @@ globalThis.MindwtrHost = {
         pending.delete(id);
         return JSON.stringify(slot.error === undefined
             ? { ok: true, value: slot.value }
-            : { ok: false, error: slot.error });
+            : { ok: false, error: slot.error, userText: slot.userText });
     },
 
 
@@ -3719,8 +3767,12 @@ globalThis.MindwtrHost = {
     },
     clockFormat(): string {
         return submit(async () => {
-            const timeFormat = useTaskStore.getState().settings?.timeFormat;
-            return { is24Hour: timeFormat === '24h' ? true : timeFormat === '12h' ? false : null };
+            const settings = useTaskStore.getState().settings;
+            const timeFormat = settings?.timeFormat;
+            return {
+                is24Hour: timeFormat === '24h' ? true : timeFormat === '12h' ? false : null,
+                jalali: jalaliPickerNames(getDateFormattingConfig(), settings?.weekStart),
+            };
         });
     },
     theme(stored: string): string {
@@ -7115,16 +7167,17 @@ globalThis.MindwtrHost = {
     },
 
 
-    inboxStart(mode: string): string {
+    inboxStart(mode: string, resume = ''): string {
         return submit(async () => {
             requireSaved();
-            return unwrap(contract.startInboxProcessing({ mode: mode as 'guided' | 'quick', mergeSyncedChanges: globalThis.__mindwtrHostPlatform !== 'ios' }));
+            return unwrap(contract.startInboxProcessing({ mode: mode as 'guided' | 'quick', mergeSyncedChanges: globalThis.__mindwtrHostPlatform !== 'ios',
+                ...(resume ? { resume: JSON.parse(resume) } : {}) }));
         });
     },
     inboxStartDetailed(mode: string): string {
         return submit(async () => {
             requireSaved();
-            return unwrap(contract.startInboxProcessing({ mode: mode as 'guided' | 'quick', includeDetails: true }));
+            return unwrap(contract.startInboxProcessing({ mode: mode as 'guided' | 'quick', includeDetails: true, mergeSyncedChanges: true }));
         });
     },
     inboxEditorReload(json: string): string {
@@ -7340,10 +7393,11 @@ globalThis.MindwtrHost = {
         return submit(async () => ({ bytes: await backupAdapter().libraryBytes() }));
     },
 
-    backupSnapshotRestoreModel(snapshotName: string, mode = 'undo'): string {
+    backupSnapshotRestoreModel(snapshotName: string, mode = 'undo', snapshotSource = ''): string {
         return submit(async () => {
             if (mode !== 'undo' && mode !== 'restore') throw new Error('INVALID_INPUT: Invalid backup document input');
-            return buildNativeBackupSnapshotRestoreConfirmation(snapshotName, backupTranslate, mode === 'undo');
+            const sync = await syncIsOn() ? { snapshotText: readSnapshotSource(snapshotSource) } : undefined;
+            return buildNativeBackupSnapshotRestoreConfirmation(snapshotName, backupTranslate, mode === 'undo', sync);
         });
     },
 
@@ -7625,7 +7679,7 @@ globalThis.MindwtrHost = {
     },
     ingest(requestId: string): string {
         return submit(async () => taskResult('ingest', await contract.ingestPendingCaptures({ requestId, queue: pendingCaptureQueue, lastApplied: lastAppliedRecord,
-            onTextCaptureSaved: enrichAndroidCaptureTitle })));
+            onTextCaptureSaved: enrichAndroidCaptureTitle, reportLeft: globalThis.__mindwtrHostPlatform !== 'ios' })));
     },
 
 
@@ -7689,13 +7743,14 @@ globalThis.MindwtrHost = {
             return taskResult('reminderSnooze', result);
         });
     },
-    logLinkHandoff(outcome: string, surface: string, scheme = 'upnote'): string {
+    logLinkHandoff(outcome: string, surface: string, requestedScheme?: string): string {
         return submit(async () => {
+            const scheme = requestedScheme === undefined ? 'upnote' : requestedScheme;
             if (!['opened', 'failed'].includes(outcome) || !['markdown', 'attachment'].includes(surface)
-                || !['upnote', 'obsidian'].includes(scheme)) return {};
+                || !Object.hasOwn(LINK_APP_NAMES, scheme)) return {};
             const meta = { scope: 'links', force: true, context: { outcome, surface, scheme,
                 ...(scheme === 'obsidian' ? { releaseCheck: 'v1.3.9/ios-native-obsidian-link' } : {}) } };
-            const noteApp = scheme === 'upnote' ? 'UpNote' : 'Obsidian';
+            const noteApp = LINK_APP_NAMES[scheme];
             if (outcome === 'failed') logWarn(`Native ${noteApp} handoff failed`, meta);
             else logInfo(`Native ${noteApp} handoff accepted`, meta);
             return {};
@@ -7706,7 +7761,7 @@ globalThis.MindwtrHost = {
             try {
                 const warning = ['Native iOS reminder response settled', 'Native iOS personal intake check failed'].includes(message);
                 (warning ? logWarn : logInfo)(message, { scope: globalThis.__mindwtrHostPlatform === 'ios' ? 'native-ios' : 'native-android',
-                    ...(warning || ['Native iOS capture copilot completed', 'Native iOS RN attachment without a file hash opened after a container move', 'Native iOS attachment under an old app folder read from its current folder', 'Native iOS settled legacy library check skipped', 'Native iOS analytics opt-out finished', 'Native iOS store review requested', 'Native iOS ordinary project next action confirmed', 'Native iOS CloudKit change notification received', 'Native iOS stale sync finished its operation', 'Native iOS unlocked screen read before startup sync', 'Native iOS Reminders import waited for sync', 'Native iOS tap during sync', 'Native iOS Someday order retry returned', 'Native iOS Retry tap returned', 'Native iOS background due badge refreshed', 'Native Whisper model store initialized', 'Native Whisper model operation failed', 'Native Android sandbox switch requested', 'Native Android sandbox closed'].includes(message) ? { force: true } : {}), context: JSON.parse(contextJson) as Record<string, unknown> });
+                    ...(warning || ['Native iOS capture copilot completed', 'Native iOS RN attachment without a file hash opened after a container move', 'Native iOS attachment under an old app folder read from its current folder', 'Native iOS settled legacy library check skipped', 'Native iOS analytics opt-out finished', 'Native iOS store review requested', 'Native iOS ordinary project next action confirmed', 'Native iOS CloudKit change notification received', 'Native iOS stale sync finished its operation', 'Native iOS unlocked screen read before startup sync', 'Native iOS Reminders import waited for sync', 'Native iOS calendar push waited for sync', 'Native iOS settings waited for sync', 'Native iOS alarms checked during sync', 'Native iOS background sync ended', 'Native iOS alarms checked after leaving', 'Native iOS refused alarms confirmed by a later try', 'Native iOS typed text kept on leave', 'Native iOS Focus sort saved', 'Native iOS tap during sync', 'Native iOS Watch recording saved after an iPhone restart', 'Native iOS open task settled', 'Native iOS sync released the app on return', 'Native iOS Someday order retry returned', 'Native iOS Retry tap returned', 'Native iOS background due badge refreshed', 'Native Whisper model store initialized', 'Native Whisper model operation failed', 'Native iOS voice recording missing at start', 'Native Android sandbox switch requested', 'Native Android sandbox closed'].includes(message) ? { force: true } : {}), context: JSON.parse(contextJson) as Record<string, unknown> });
             } catch {                                                    }
             return {};
         });
@@ -7980,12 +8035,17 @@ globalThis.MindwtrHost = {
         retainedCallback: () => string, retireCallback: () => string): string {
         if (globalThis.__mindwtrHostPlatform !== 'ios'
             || typeof retainedCallback !== 'function' || typeof retireCallback !== 'function') throw new Error('INVALID_INPUT');
-        const eligible = isNativeAttachmentCleanupWitnessEligible(
-            attachmentCleanupJson(projectionJSON, 16 * 1024 * 1024), attachmentCleanupJson(witnessJSON, 128 * 1024),
-        );
+        const projection = attachmentCleanupJson(projectionJSON, 16 * 1024 * 1024);
+        const witness = attachmentCleanupJson(witnessJSON, 128 * 1024);
+        const eligible = isNativeAttachmentCleanupWitnessEligible(projection, witness);
+        const shared = eligible && countNativeAttachmentCleanupHolders(projection, (witness as { attachmentID: string }).attachmentID) > 1;
         const result: unknown = eligible ? retireCallback() : retainedCallback();
         if (typeof result !== 'string' || result.length > 1024 || new TextEncoder().encode(result).byteLength > 1024) {
             throw new Error('INVALID_INPUT');
+        }
+        if (shared) {
+            try { if ((JSON.parse(result) as { outcome?: unknown }).outcome === 'removed') iosSharedAttachmentRemoved = true; }
+            catch { }
         }
         return result;
     },
@@ -8079,6 +8139,10 @@ globalThis.MindwtrHost = {
             const selfHostedAvailability = webdavTaskAvailability || ['selfhosted-task-availability', 'selfhosted-project-availability'].includes(operation) && outcome === 'confirmed';
             const preexistingReplay = operation === 'preexisting-journal-replay' && outcome === 'confirmed';
             const containerRecovery = operation === 'container-relocation' && outcome === 'confirmed';
+            const droppedRefusedFile = operation === 'draft-refused-file-dropped' && outcome === 'confirmed';
+            const discardedFileCopy = operation === 'discarded-file-copy' && outcome === 'confirmed';
+            const stepAfterRestart = operation === 'file-step-after-restart' && ['voice', 'draft', 'project', 'reminders'].includes(outcome);
+            const movedDraft = droppedRefusedFile || discardedFileCopy || stepAfterRestart || operation === 'draft-folder-moved' && ['saved', 'discarded', 'finished'].includes(outcome);
             const fileOpen = operation === 'file-open' && outcome === 'prepared';
             const projectFileOpen = operation === 'project-file-open' && outcome === 'prepared';
             const relocatedOpen = ['relocated-task-file-open', 'relocated-project-file-open'].includes(operation) && outcome === 'prepared';
@@ -8091,10 +8155,18 @@ globalThis.MindwtrHost = {
             const taskFileHash = operation === 'task-file-hash' && outcome === 'saved';
             const ownedCleanup = operation === 'cleanup-owned-retirement' && ['removed', 'absent', 'retained'].includes(outcome);
             const editorAcknowledged = ['editor-add', 'editor-remove', 'editor-save', 'editor-discard', 'editor-recover'].includes(operation) && outcome === 'confirmed';
-            if (globalThis.__mindwtrHostPlatform !== 'ios' || !localAttachments && !finishedDiscard && !unstartedDiscard && !removedDraft && !mixedSave && !mixedDiscard && !mixedAdd && !providerAdd && !photoAdd && !audioPlayback && !completeSave && !completeUndo && !ownedResume && !editorAcknowledged && !preexistingReplay && !containerRecovery && !fileOpen && !projectFileOpen && !relocatedOpen && !relocatedAvailability && !relocatedProjectAvailability && !cachedProjectAvailability && !projectFileRemove && !projectFileAdd && !projectFileHash && !taskFileHash && !ownedCleanup && !availabilityConsumer && !selfHostedAvailability && !projectDownload && !taskDownloadMaterial && !cloudKitTaskAvailability && !dropboxAvailability
+            if (globalThis.__mindwtrHostPlatform !== 'ios' || !localAttachments && !finishedDiscard && !unstartedDiscard && !removedDraft && !mixedSave && !mixedDiscard && !mixedAdd && !providerAdd && !photoAdd && !audioPlayback && !completeSave && !completeUndo && !ownedResume && !editorAcknowledged && !preexistingReplay && !containerRecovery && !movedDraft && !fileOpen && !projectFileOpen && !relocatedOpen && !relocatedAvailability && !relocatedProjectAvailability && !cachedProjectAvailability && !projectFileRemove && !projectFileAdd && !projectFileHash && !taskFileHash && !ownedCleanup && !availabilityConsumer && !selfHostedAvailability && !projectDownload && !taskDownloadMaterial && !cloudKitTaskAvailability && !dropboxAvailability
                 || !(['add', 'checkpoint', 'save'].includes(operation) && ['confirmed', 'replayed'].includes(outcome)
                     || operation === 'discard' && outcome === 'retained'
-                    || operation === 'discard-capacity' && outcome === 'confirmed' || finishedDiscard || unstartedDiscard || removedDraft || mixedSave || mixedDiscard || mixedAdd || providerAdd || photoAdd || audioPlayback || completeSave || completeUndo || ownedResume || editorAcknowledged || preexistingReplay || containerRecovery || fileOpen || projectFileOpen || relocatedOpen || relocatedAvailability || relocatedProjectAvailability || cachedProjectAvailability || projectFileRemove || projectFileAdd || projectFileHash || taskFileHash || ownedCleanup || availabilityConsumer || selfHostedAvailability || projectDownload || taskDownloadMaterial || cloudKitTaskAvailability || dropboxAvailability)) return {};
+                    || operation === 'discard-capacity' && outcome === 'confirmed' || finishedDiscard || unstartedDiscard || removedDraft || mixedSave || mixedDiscard || mixedAdd || providerAdd || photoAdd || audioPlayback || completeSave || completeUndo || ownedResume || editorAcknowledged || preexistingReplay || containerRecovery || movedDraft || fileOpen || projectFileOpen || relocatedOpen || relocatedAvailability || relocatedProjectAvailability || cachedProjectAvailability || projectFileRemove || projectFileAdd || projectFileHash || taskFileHash || ownedCleanup || availabilityConsumer || selfHostedAvailability || projectDownload || taskDownloadMaterial || cloudKitTaskAvailability || dropboxAvailability)) return {};
+            if (ownedCleanup && iosSharedAttachmentRemoved) {
+                iosSharedAttachmentRemoved = false;
+                try {
+                    await diagnosticsLog.append({ ts: new Date().toISOString(), level: 'info', scope: 'native-ios',
+                        message: 'Native iOS shared attachment file retired',
+                        context: { releaseCheck: 'v1.4.1/ios-shared-attachment-retired', outcome: 'removed' } }, { force: true });
+                } catch { }
+            }
             try {
                 if (completeSave && outcome === 'domainSaved') await diagnosticsLog.append({
                     ts: new Date().toISOString(), level: 'info', scope: 'native-ios',
@@ -8126,6 +8198,10 @@ globalThis.MindwtrHost = {
                         : projectFileHash ? { releaseCheck: 'v1.3.5/ios-project-file-hash' }
                         : taskFileHash ? { releaseCheck: 'v1.3.5/ios-task-file-hash' }
                         : containerRecovery ? { releaseCheck: 'v1.3.5/ios-attachment-container-recovery' }
+                        : droppedRefusedFile ? { releaseCheck: 'v1.4.1/ios-draft-refused-file-dropped' }
+                        : discardedFileCopy ? { releaseCheck: 'v1.4.1/ios-discard-frees-sync' }
+                        : stepAfterRestart ? { releaseCheck: 'v1.4.1/ios-file-step-after-restart' }
+                        : movedDraft ? { releaseCheck: 'v1.4.1/ios-draft-folder-moved' }
                         : preexistingReplay ? { releaseCheck: 'v1.3.5/ios-preexisting-attachment-journal-replay' }
                         : ownedResume ? { releaseCheck: 'v1.3.5/ios-owned-editor-resume' }
                         : completeSave || completeUndo ? { releaseCheck: 'v1.3.5/ios-attachment-complete-save' }
@@ -9154,7 +9230,7 @@ globalThis.MindwtrHost = {
                 current();
                 const saved = await adapter!.readRowBaseline();
                 current();
-                if (!saved || !taskEditValuesEqual(stripSensitiveSettings(saved.settings), settings))
+                if (!saved || !savedSettingsMatch(stripSensitiveSettings(saved.settings), settings))
                     throw new Error('STALE_REVISION: AI saved settings changed; reload before reading');
                 return saved.settings;
             };
@@ -9229,7 +9305,7 @@ globalThis.MindwtrHost = {
                 current();
                 const saved = await adapter!.readRowBaseline();
                 current();
-                if (!saved || !taskEditValuesEqual(stripSensitiveSettings(saved.settings), settings)) {
+                if (!saved || !savedSettingsMatch(stripSensitiveSettings(saved.settings), settings)) {
                     throw new Error('STALE_REVISION: AI saved settings changed; reload before reading');
                 }
                 return saved.settings;

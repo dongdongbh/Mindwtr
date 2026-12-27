@@ -292,7 +292,7 @@ class DataTransferModel(private val menu: MenuModel, private val saved: SavedSta
     fun askSnapshot(name: String, undo: Boolean) {
         if (busy) return
         whenHosted { runtime ->
-            val model = runtime.backupSnapshotModel(name, if (undo) "undo" else "restore")
+            val model = runtime.backupSnapshotModel(File(snapshots, name), if (undo) "undo" else "restore")
             shell.ui { question = JSONObject().put("kind", "snapshot").put("model", model).put("name", name).put("undo", undo) }
         }
     }
@@ -499,7 +499,7 @@ class DataTransferModel(private val menu: MenuModel, private val saved: SavedSta
     private fun failureModel(runtime: CoreHost, operation: String, error: String): Pair<String, String> = runCatching {
         val model = runtime.backupFailureModel(operation, error, DataTransferLimits.MAX_DATA_TRANSFER_BYTES / (1024 * 1024))
         model.getString("title") to model.getString("message")
-    }.getOrElse { (words()?.optString("restoreFailed") ?: "") to error.substringAfter(": ") }
+    }.getOrElse { (words()?.optString("restoreFailed") ?: "") to shell.userMessage(error) }
 
     private fun stop(at: String) {
         if (debugProperty("backup_stop") != at) return
@@ -514,7 +514,7 @@ class DataTransferModel(private val menu: MenuModel, private val saved: SavedSta
         val runtime = shell.coreHost() ?: run { shell.ui { whenHosted(work) }; return }
         Thread({ runCatching { work(runtime) }.onFailure { failure ->
             Log.w(CoreHost.TAG, "Data transfer failed ${failureForLog(failure)}")
-            shell.ui { finish(); shell.showToast(words()?.optString("restoreFailed"), (failure.message ?: "").substringAfter(": "), "error", durationMs = 5_200) }
+            shell.ui { finish(); shell.showToast(words()?.optString("restoreFailed"), shell.userMessage(failure), "error", durationMs = 5_200) }
         } }, "mindwtr-data-transfer").start()
     }
 

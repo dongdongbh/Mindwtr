@@ -1,5 +1,5 @@
 import { captureDestinationProps, isCaptureDestinationAvailable, type CaptureDestination } from './capture-destination';
-import type { Area, Attachment, Project, Section, Task } from './types';
+import type { Area, Attachment, Project, Section, Task, TaskStatus } from './types';
 import type { QuickAddResult } from './quick-add';
 import type { StoreActionResult } from './store-types';
 import { getQuickAddProjectInitialProps } from './quick-add';
@@ -29,6 +29,7 @@ export type CaptureAssemblyInput = {
     starNewTask?: boolean;
 
     suppressDetectedDate?: boolean;
+    statusIsProjectDefault?: boolean;
 };
 
 export type CaptureProjectToCreate = {
@@ -299,6 +300,16 @@ export type CaptureTaskPlan = {
 };
 
 
+type CaptureStatusSource = Pick<CaptureAssemblyInput, 'parsed' | 'extraProps' | 'statusIsProjectDefault'>;
+
+const isCaptureStatusChosen = (input: CaptureStatusSource): boolean => (
+    Boolean(input.parsed.props.status || input.extraProps?.status)
+);
+
+export const isSomedayProjectDefault = (input: CaptureStatusSource, savedStatus: TaskStatus | undefined): boolean => (
+    input.statusIsProjectDefault === true && savedStatus === 'someday' && !isCaptureStatusChosen(input)
+);
+
 export function planCaptureTask(
     input: CaptureAssemblyInput,
     options: CaptureTransactionOptions = {},
@@ -327,10 +338,15 @@ export function planCaptureTask(
         }
     }
 
-    const statusChosen = Boolean(input.parsed.props.status || input.extraProps?.status);
+    const statusChosen = isCaptureStatusChosen(input);
     if (!statusChosen && props.status === 'inbox') {
         const { status: _defaultStatus, ...unchosen } = props;
         props = { ...props, status: resolveCaptureStatusForStart(unchosen, 'inbox') };
+    }
+    const leavesProject = !props.projectId && !assembly.projectToCreate;
+    const isCommitted = Boolean(props.isFocusedToday || props.startTime || props.dueDate);
+    if (input.statusIsProjectDefault && !statusChosen && props.status === 'someday' && (isCommitted || leavesProject)) {
+        props = { ...props, status: 'next' };
     }
 
 

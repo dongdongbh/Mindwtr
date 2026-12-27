@@ -561,7 +561,11 @@ pub(crate) fn get_linux_distro() -> Option<LinuxDistroInfo> {
         }
     }
 
-    Some(LinuxDistroInfo { id, id_like })
+    Some(LinuxDistroInfo {
+        id,
+        id_like,
+        arch: env::consts::ARCH.to_string(),
+    })
 }
 
 pub(crate) fn is_niri_session() -> bool {

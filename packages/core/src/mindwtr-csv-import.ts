@@ -29,7 +29,7 @@ import {
     toImportBytes,
     type ImportArchiveBudget,
 } from './import-source-reader';
-import { normalizeRecurrenceForLoad } from './recurrence';
+import { normalizeRecurrenceForLoad, parseRRuleString } from './recurrence';
 import { createProjectOrderReserver, normalizeTagId } from './store-helpers';
 import { nextRevision } from './sync-revision';
 import { buildTaskContainerMovePatch } from './task-container-rules';
@@ -431,8 +431,26 @@ type MindwtrCsvRowSource = {
 };
 
 
-const SUPPORTED_RRULE_KEYS = new Set(['FREQ', 'INTERVAL', 'BYDAY', 'BYMONTHDAY', 'BYMONTH', 'COUNT', 'UNTIL', 'WKST']);
+const SUPPORTED_RRULE_KEYS = new Set(['FREQ', 'INTERVAL', 'BYDAY', 'BYMONTHDAY', 'BYMONTH', 'BYSETPOS', 'COUNT', 'UNTIL', 'WKST']);
 const UNSUPPORTED_RECURRENCE_SAMPLE_LIMIT = 3;
+
+const MAX_OCCURRENCES_OF_ONE_WEEKDAY_IN_A_MONTH = 5;
+
+const hasReachableMonthlyPosition = (rrule: string): boolean => {
+    const { rule, byDay = [], byMonthDay = [], bySetPos } = parseRRuleString(rrule);
+    if (rule !== 'monthly' || !bySetPos || (byDay.length > 0) === (byMonthDay.length > 0)) return false;
+    const mostDatesInOneMonth = byMonthDay.length + byDay.reduce(
+        (total, day) => total + (day.length > 2 ? 1 : MAX_OCCURRENCES_OF_ONE_WEEKDAY_IN_A_MONTH),
+        0,
+    );
+    return Math.abs(bySetPos) <= mostDatesInOneMonth;
+};
+
+const isSupportedRecurrenceRule = (ruleParts: string[]): boolean => {
+    const ruleKeys = ruleParts.map((part) => part.split('=')[0].toUpperCase());
+    return ruleKeys.every((ruleKey) => SUPPORTED_RRULE_KEYS.has(ruleKey))
+        && (!ruleKeys.includes('BYSETPOS') || hasReachableMonthlyPosition(ruleParts.join(';')));
+};
 
 const parseRecurrenceCell = (
     raw: string,
@@ -446,7 +464,7 @@ const parseRecurrenceCell = (
     const parts = value.split(';').map((part) => part.trim()).filter(Boolean);
     const isFluid = parts.some((part) => part.toUpperCase() === MINDWTR_CSV_FLUID_RECURRENCE_TOKEN);
     const ruleParts = parts.filter((part) => part.toUpperCase() !== MINDWTR_CSV_FLUID_RECURRENCE_TOKEN);
-    const recurrence = ruleParts.every((part) => SUPPORTED_RRULE_KEYS.has(part.split('=')[0].toUpperCase()))
+    const recurrence = isSupportedRecurrenceRule(ruleParts)
         ? normalizeRecurrenceForLoad(ruleParts.join(';'))
         : undefined;
 

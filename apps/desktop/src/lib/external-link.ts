@@ -4,6 +4,7 @@ import { logInfo, logWarn } from './app-log';
 import { isTauriRuntime } from './runtime';
 import { useUiStore } from '../store/ui-store';
 
+const canFallBackToBrowser = (href: string): boolean => /^(?:https?|mailto|tel|mid):/i.test(href);
 export const isUpNoteHref = (href: string): boolean => /^upnote:\/\//i.test(href);
 
 
@@ -21,7 +22,7 @@ export async function openExternalLink(href: string, surface: 'markdown' | 'atta
                 return;
             } catch (error) {
 
-                if (upnote) throw error;
+                if (!canFallBackToBrowser(href)) throw error;
             }
         }
 

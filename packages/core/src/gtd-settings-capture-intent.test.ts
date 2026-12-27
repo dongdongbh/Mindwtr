@@ -7,7 +7,7 @@ import { flushPendingSave, resetForTests } from './store';
 
 const WORDS = {
     label: 'Automation capture',
-    description: 'Allow trusted automation apps with your token to queue text to Inbox. Captures appear the next time Mindwtr opens.',
+    description: 'Apps you trust with your token can add text to Inbox. It appears when you next open Mindwtr.',
     token: { label: 'Capture token', copyLabel: 'Copy token' },
     messages: {
         copied: 'Capture token copied.',

@@ -267,6 +267,23 @@ describe('a late transcript on the task as stored', () => {
     });
 });
 
+describe('a spoken date on a task that is Someday only by the project default', () => {
+    const spoken = { transcript: 'Paint', title: 'Paint', dueDate: '2027-03-01' };
+
+    it('saves the date and Next in the same update', async () => {
+        const { state, store } = fakeStore([task({ status: 'someday' })]);
+        await applySpeechResult('t1', spoken, store, { somedayIsProjectDefault: true });
+        expect(state.updateTask).toHaveBeenCalledTimes(1);
+        expect(state.tasks[0]).toMatchObject({ status: 'next', dueDate: '2027-03-01' });
+    });
+
+    it('keeps Someday when the capture does not say that it is the default', async () => {
+        const { state, store } = fakeStore([task({ status: 'someday' })]);
+        await applySpeechResult('t1', spoken, store);
+        expect(state.tasks[0]).toMatchObject({ status: 'someday', dueDate: '2027-03-01' });
+    });
+});
+
 describe('speech provider dispatch', () => {
     const ports = () => ({
         readBytes: vi.fn(async () => ({ bytes: new Uint8Array([1]), mimeType: 'audio/mp4' })),

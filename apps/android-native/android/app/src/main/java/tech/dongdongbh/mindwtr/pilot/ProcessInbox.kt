@@ -28,13 +28,13 @@ import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -71,6 +71,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.io.FileOutputStream
@@ -85,6 +86,31 @@ fun readProcessingMode(prefs: SharedPreferences): String =
 
 val STEP_KINDS = setOf("inboxCommit", "inboxSkip")
 
+const val LEAVE_INBOX = "leave"
+internal val FailedAction.leavesInbox: Boolean get() = kind == "inboxSkip" && title == LEAVE_INBOX
+
+
+data class RefusedText(val text: String, val message: String)
+
+private val UNSAVED_TEXT = setOf("projectSearch", "tokenInput")
+
+private fun typedField(input: JSONObject): String? = input.optJSONObject("edit")?.let { edit ->
+    when (edit.optString("type")) {
+        "set" -> edit.getString("field")
+        "setExtraAction" -> "action${edit.getInt("index")}"
+        else -> null
+    }
+}
+
+
+internal fun List<JSONObject>.withEdit(input: JSONObject, inFlight: JSONObject?): List<JSONObject> {
+    val replaces = lastOrNull()?.let { it !== inFlight && typedField(it) != null && typedField(it) == typedField(input) } == true
+    return (if (replaces) dropLast(1) else this) + input
+}
+
+
+internal fun cannotResumeInbox(message: String?): Boolean = listOf("STALE_REVISION", "INVALID_INPUT").any { message?.startsWith(it) == true }
+
 
 data class InboxProcessing(
     val sessionId: String,
@@ -93,13 +119,75 @@ data class InboxProcessing(
     val edits: List<JSONObject> = emptyList(),
     val queued: Pair<String, String>? = null,
     val hidden: Boolean = false,
+    val leaveRefused: Boolean = false,
+    val asking: Boolean = false,
+    val discarding: Boolean = false,
+    val openedAction: String = "",
+    val refused: Map<String, RefusedText> = emptyMap(),
 ) {
     val taskId: String get() = view.getString("taskId")
     val step: String get() = view.getString("step")
 
+    val typed: Boolean get() {
+        val opened = view.optJSONObject("session")?.optJSONObject("opened") ?: return true
+        val draft = view.getJSONObject("draft")
+        val title = draft.typedText("title")
+        return (title.isNotEmpty() && title != opened.typedText("title")) || draft.typedText("description") != opened.typedText("description")
+    }
+
+    val losesText: Boolean get() {
+        val draft = view.getJSONObject("draft")
+        val actions = draft.optJSONArray("extraActions") ?: JSONArray()
+        val opened = view.optJSONObject("session")?.optJSONObject("opened")
+        return refused.isNotEmpty() || draft.typedText("delegateWho").isNotEmpty()
+            || draft.typedText("assignedTo") != opened?.typedText("assignedTo").orEmpty()
+            || (0 until actions.length()).any { actions.getString(it).isNotBlank() }
+            || (converting && draft.typedText("nextAction") != openedAction.trim())
+    }
+
+    val savesOnLeaving: Boolean get() = !leaveRefused && "title" !in refused && "description" !in refused
+
+    private val converting: Boolean get() = view.optJSONObject("draft")?.optBoolean("convertToProject") == true
+
+    val refusal: String? get() = refused.values.firstOrNull()?.message
+    fun asksToLeave(failed: FailedAction?): Boolean = failed != null || leaveRefused || refused.isNotEmpty()
+    val failedToLeave: Boolean get() = pending?.leavesInbox == true
+    val reopens: Boolean get() = pending == null || failedToLeave
+
+    fun shown(field: String, stored: String): String = refused[field]?.text ?: stored
+
+    fun accepted(edit: JSONObject, view: JSONObject) =
+        copy(view = view, edits = edits.drop(1), refused = typedField(edit)?.let { refused - it } ?: refused)
+
+    fun refused(edit: JSONObject, message: String): InboxProcessing {
+        val field = typedField(edit)?.takeUnless { it in UNSAVED_TEXT }
+        val text = field?.let { refused + (it to RefusedText(edit.getJSONObject("edit").getString("value"), message)) }
+        return copy(edits = edits.drop(1), queued = null, refused = text ?: refused)
+    }
+
+    fun answered(leaving: Boolean, reply: JSONObject): InboxProcessing? {
+        val refused = leaving && !reply.isNull("notice")
+        if (leaving && !refused) return null
+        return reply.optJSONObject("view")?.let {
+            val sameSplit = converting && it.optString("taskId") == taskId
+            copy(view = it, pending = null, leaveRefused = refused,
+                openedAction = if (sameSplit) openedAction else it.optJSONObject("draft")?.text("nextAction").orEmpty())
+        }
+    }
+
     fun state(): JSONObject = JSONObject().put("sessionId", sessionId).put("view", view).put("hidden", hidden).put("pending", pending?.let {
         JSONObject().put("kind", it.kind).put("id", it.id).put("title", it.title).put("patch", JSONObject(it.patch))
-    } ?: JSONObject.NULL)
+    } ?: JSONObject.NULL).put("edits", JSONArray(edits)).put("openedAction", openedAction)
+        .put("refused", JSONObject(refused.mapValues { (_, it) -> JSONObject().put("text", it.text).put("message", it.message) }))
+
+
+    val canResume: Boolean get() = view.optJSONObject("session") != null
+
+
+    fun resume(): JSONObject = view.getJSONObject("session").let { session ->
+        JSONObject().put("taskId", taskId).put("opened", session.opt("opened")).put("answers", session.opt("answers")).put("mode", view.opt("mode"))
+            .put("draft", view.opt("draft")).put("suggestionRevision", view.opt("suggestionRevision")).put("waiting", JSONArray(edits))
+    }
 
     companion object {
 
@@ -111,14 +199,19 @@ data class InboxProcessing(
                 val patch = action.getJSONObject("patch")
                 FailedAction(action.getString("kind"), action.getString("id"), action.getString("title"),
                     patch = patch.keys().asSequence().associateWith<String, String?> { patch.getString(it) })
-            }, hidden = saved.optBoolean("hidden"))
+            }, hidden = saved.optBoolean("hidden"), edits = saved.items("edits"), openedAction = saved.optString("openedAction"), refused = saved.optJSONObject("refused")?.let { refused ->
+                refused.keys().asSequence().associateWith { field -> refused.getJSONObject(field).let { RefusedText(it.getString("text"), it.getString("message")) } }
+            }.orEmpty()).also { flow ->
+                require(flow.taskId.isNotEmpty() && flow.step.isNotEmpty() && flow.view.optJSONObject("draft") != null) { "The stored Process Inbox item is not complete" }
+            }
     }
 }
 
 
 class ProcessingStore(private val dir: File) {
-    private val file = File(dir, "processing")
-    fun read(): InboxProcessing? = runCatching { InboxProcessing.restore(JSONObject(file.readText())) }.getOrNull()
+    val file = File(dir, "processing")
+    fun read(unreadable: (Throwable) -> Unit = {}): InboxProcessing? =
+        if (!file.exists()) null else runCatching { InboxProcessing.restore(JSONObject(file.readText())) }.onFailure(unreadable).getOrNull()
     fun write(state: JSONObject) {
         dir.mkdirs()
         val partial = File(dir, "processing-partial")
@@ -129,6 +222,7 @@ class ProcessingStore(private val dir: File) {
 }
 
 private fun JSONObject.text(name: String): String? = if (!has(name) || isNull(name)) null else getString(name)
+private fun JSONObject.typedText(name: String): String = text(name).orEmpty().trim()
 private fun JSONObject.items(name: String): List<JSONObject> = optJSONArray(name)?.let { list -> List(list.length()) { list.getJSONObject(it) } }.orEmpty()
 private fun JSONObject.child(name: String): JSONObject? = if (!has(name) || isNull(name)) null else getJSONObject(name)
 
@@ -153,7 +247,7 @@ fun ProcessInboxScreen(model: InboxViewModel, flow: InboxProcessing) = with(mode
         writable && !busy && (failedAction == null || (failedAction == flow.pending && flow.pending?.kind == kind && flow.pending.title == choice))
     }
     var pickDate by rememberSaveable { mutableStateOf<String?>(null) }
-    BackHandler(enabled = !failed) { if (!busy) closeProcessing() }
+    BackHandler { if (!busy) leaveProcessing() }
 
     LaunchedEffect(busy, failed) { if (!busy && !failed) pumpStep() }
 
@@ -172,7 +266,7 @@ fun ProcessInboxScreen(model: InboxViewModel, flow: InboxProcessing) = with(mode
     }
 
     Column(Modifier.fillMaxSize().background(c.bg).systemBarsPadding().semantics { testTagsAsResourceId = true }.testTag("process-inbox")) {
-        ProgressHeader(model, flow, canAnswer("inboxSkip", ""), locked)
+        ProgressHeader(model, flow, canAnswer("inboxSkip", ""), locked, !busy)
         error?.let { message -> FailureBanner(message) { OwedRetry(model) } }
         Column(Modifier.weight(1f).fillMaxWidth().imePadding()) {
             Column(Modifier.weight(1f).verticalScroll(scroll).padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 16.dp)) {
@@ -189,14 +283,20 @@ fun ProcessInboxScreen(model: InboxViewModel, flow: InboxProcessing) = with(mode
 
             ToastCard(model, Modifier.padding(bottom = 8.dp))
             view.text("fileIt")?.let { label ->
-                Box(Modifier.fillMaxWidth().rnBorderTop(c.border).padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 10.dp)) {
-                    FilledButton(label, canAnswer("inboxCommit", "fileIt"), Modifier.fillMaxWidth()) { answer("inboxCommit", "fileIt") }
+                Box(Modifier.fillMaxWidth().rnBorderTop(c.border).padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 10.dp), contentAlignment = Alignment.Center) {
+                    FilledButton(label, canAnswer("inboxCommit", "fileIt"), Modifier.wideButton()) { answer("inboxCommit", "fileIt") }
                 }
             }
         }
     }
 
     AIOverlays(model)
+    if (flow.asking) {
+        ThemedAlert(t("taskEdit.discardChanges"), t("taskEdit.discardChangesDesc"), listOf(
+            AlertButton(t("common.cancel"), "cancel", model::stayInProcessing),
+            AlertButton(t("common.discard"), "destructive") { discardAndLeave() },
+        ), onDismiss = model::stayInProcessing)
+    }
     pickDate?.let { field ->
         val row = dateRows(view).firstOrNull { it.getString("field") == field }
 
@@ -228,7 +328,7 @@ private fun dateRows(view: JSONObject): List<JSONObject> = listOfNotNull(view.ch
 
 
 @Composable
-private fun ProgressHeader(model: InboxViewModel, flow: InboxProcessing, canSkip: Boolean, locked: Boolean) = with(model) {
+private fun ProgressHeader(model: InboxViewModel, flow: InboxProcessing, canSkip: Boolean, locked: Boolean, canLeave: Boolean) = with(model) {
     val c = LocalTheme.current.colors
     val view = flow.view
     val progress = view.getJSONObject("progress")
@@ -237,9 +337,9 @@ private fun ProgressHeader(model: InboxViewModel, flow: InboxProcessing, canSkip
         .padding(start = 20.dp, end = 20.dp, top = headerTopPadding(statusTop).dp, bottom = 10.dp),
         verticalAlignment = Alignment.CenterVertically) {
         val close = t("common.close")
-        Box(Modifier.widthIn(min = 72.dp).heightIn(min = 44.dp).clickable(enabled = !locked, role = Role.Button) { closeProcessing() }
+        Box(Modifier.widthIn(min = 72.dp).heightIn(min = 44.dp).clickable(enabled = canLeave, role = Role.Button) { leaveProcessing() }
             .semantics { contentDescription = close }, contentAlignment = Alignment.CenterStart) {
-            Icon(Lucide.X, null, tint = c.text, modifier = Modifier.size(22.dp).fade(if (locked) 0.5f else 1f))
+            Icon(Lucide.X, null, tint = c.text, modifier = Modifier.size(22.dp).fade(if (canLeave) 1f else 0.5f))
         }
         Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
             Text(progress.getString("label"), style = rnText(12, 400), color = c.secondaryText, modifier = Modifier.padding(bottom = 4.dp))
@@ -322,7 +422,7 @@ private fun InboxViewModel.CaptureCard(flow: InboxProcessing, locked: Boolean, s
         if (flow.view.child("project")?.child("conversion") != null) {
             Text(titleLabel, style = rnText(12, 600), color = c.secondaryText)
         }
-        DraftInput("${flow.taskId}:title", capture.getString("title"), pending, titleLabel, titleLabel, !locked, Modifier.fillMaxWidth().testTag("process-title"),
+        DraftInput("${flow.taskId}:title", flow.shown("title", capture.getString("title")), pending, titleLabel, titleLabel, !locked, Modifier.fillMaxWidth().testTag("process-title"),
             rnText(17, 700, 24), singleLine = false) { send(JSONObject().put("type", "set").put("field", "title").put("value", it)) }
         CapturedLine(capture.optJSONObject("captured"))
         val similar = capture.items("similarTasks")
@@ -360,7 +460,7 @@ private fun InboxViewModel.CaptureCard(flow: InboxProcessing, locked: Boolean, s
             }
         }
         if (notesOpen) {
-            DraftInput("${flow.taskId}:description", note, pending, capture.getString("descriptionPlaceholder"), noteLabel, !locked,
+            DraftInput("${flow.taskId}:description", flow.shown("description", note), pending, capture.getString("descriptionPlaceholder"), noteLabel, !locked,
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(c.bg).rnBorder(1.dp, c.border, RoundedCornerShape(10.dp))
                     .padding(horizontal = 12.dp, vertical = 10.dp), rnText(14, 400), singleLine = false, minLines = 4) {
                 send(JSONObject().put("type", "set").put("field", "description").put("value", it))
@@ -419,7 +519,7 @@ private fun StepBody(model: InboxViewModel, flow: InboxProcessing, locked: Boole
                     val shape = RoundedCornerShape(12.dp)
                     Box(Modifier.weight(1f).widthIn(min = 96.dp).heightIn(min = 48.dp).clip(shape).background(if (on) c.tint else c.cardBg)
                         .rnBorder(1.dp, if (on) c.tint else c.border, shape).semantics { contentDescription = label }
-                        .selectable(selected = on, enabled = !locked, role = Role.Tab) { send(option.getJSONObject("edit")) }
+                        .selectable(selected = on, enabled = !locked, role = Role.RadioButton) { send(option.getJSONObject("edit")) }
                         .padding(horizontal = 10.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
                         Text(label, style = rnText(14, 600), color = if (on) c.onTint else c.text, textAlign = TextAlign.Center)
                     }
@@ -506,10 +606,11 @@ private fun DateRow(row: JSONObject, locked: Boolean, send: (JSONObject) -> Unit
             SmallOutlined(display, "$label: $display", !locked, filled = true) { pickDate(row.getString("field")) }
             val context = LocalContext.current
             val dark = LocalTheme.current.isDark
+            val place = LocalDialogPlace.current
             row.child("clear")?.let { SmallOutlined(it.getString("label"), "$label: ${it.getString("label")}", !locked, filled = false) { send(it.getJSONObject("edit")) } }
             row.child("time")?.let { time ->
                 SmallOutlined("", "$label: ${time.getString("label")}", !locked, filled = false, icon = Lucide.Clock) {
-                    pickTime(context, time, dark) { picked -> send(JSONObject(time.getJSONObject("edit").toString()).put("value", picked)) }
+                    pickTime(context, time, dark, place) { picked -> send(JSONObject(time.getJSONObject("edit").toString()).put("value", picked)) }
                 }
             }
             row.child("timeMode")?.let { SmallOutlined(it.getString("label"), "$label: ${it.getString("label")}", !locked, filled = false) { send(it.getJSONObject("edit")) } }
@@ -521,7 +622,7 @@ private fun DateRow(row: JSONObject, locked: Boolean, send: (JSONObject) -> Unit
                 val shape = RoundedCornerShape(999.dp)
                 Box(Modifier.weight(1f).widthIn(min = 92.dp).heightIn(min = 34.dp).clip(shape).background(if (on) c.tint else c.filterBg)
                     .rnBorder(1.dp, if (on) c.tint else c.border, shape).semantics { contentDescription = "$label: $text" }
-                    .selectable(selected = on, enabled = !locked, role = Role.Tab) { send(chip.getJSONObject("edit")) }
+                    .selectable(selected = on, enabled = !locked, role = Role.RadioButton) { send(chip.getJSONObject("edit")) }
                     .padding(horizontal = 10.dp, vertical = 7.dp), contentAlignment = Alignment.Center) {
                     Text(text, style = rnText(12, 600), color = if (on) c.onTint else c.secondaryText, textAlign = TextAlign.Center, maxLines = 2)
                 }
@@ -554,7 +655,7 @@ private fun DelegateSection(flow: InboxProcessing, delegate: JSONObject, locked:
     Text(delegate.getString("hint"), style = rnText(13, 400), color = c.secondaryText, modifier = Modifier.padding(bottom = 12.dp))
     val whoLabel = delegate.getString("whoLabel")
     Text(whoLabel, style = rnText(12, 400), color = c.secondaryText, modifier = Modifier.padding(bottom = 4.dp))
-    DraftInput("${flow.taskId}:delegateWho", delegate.getString("who"), flow.edits.isNotEmpty(), delegate.getString("whoPlaceholder"), whoLabel,
+    DraftInput("${flow.taskId}:delegateWho", flow.shown("delegateWho", delegate.getString("who")), flow.edits.isNotEmpty(), delegate.getString("whoPlaceholder"), whoLabel,
         !locked, Modifier.inputBox(c), rnText(14, 400)) { send(JSONObject().put("type", "set").put("field", "delegateWho").put("value", it)) }
     Suggestions(delegate.items("whoSuggestions"), locked, send)
     delegate.child("followUp")?.let { DateRow(it, locked, send, pickDate) }
@@ -578,7 +679,7 @@ private fun OptionChip(option: JSONObject, prefix: String, locked: Boolean, send
     val edit = option.getJSONObject("edit")
     val shape = RoundedCornerShape(12.dp)
     Row(Modifier.padding(bottom = 8.dp).fillMaxWidth().clip(shape).background(if (on) c.filterBg else c.cardBg).rnBorder(1.dp, if (on) c.tint else c.border, shape)
-        .semantics { contentDescription = "$prefix: $label" }.selectable(selected = on, enabled = !locked, role = Role.Tab) { send(edit) }
+        .semantics { contentDescription = "$prefix: $label" }.selectable(selected = on, enabled = !locked, role = Role.RadioButton) { send(edit) }
         .padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
         if (!edit.isNull("value")) Box(Modifier.padding(end = 8.dp).size(8.dp).clip(CircleShape).background(LocalTheme.current.identityColorOrNull(option.text("color")) ?: c.secondaryText))
         Text(label, style = rnText(14, 600), color = c.text)
@@ -624,7 +725,7 @@ private fun InboxViewModel.ProjectSection(flow: InboxProcessing, project: JSONOb
             Box {
                 Text("$label: $selected ▾", style = rnText(13, 500), color = c.secondaryText,
                     modifier = Modifier.clickable(enabled = !locked, role = Role.Button) { expanded = !expanded }.padding(vertical = 8.dp))
-                DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+                AnchoredMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
                     for (option in options) DropdownMenuItem(text = { Text(option.getString("label")) }, onClick = {
                         expanded = false
                         send(option.getJSONObject("edit"))
@@ -637,18 +738,18 @@ private fun InboxViewModel.ProjectSection(flow: InboxProcessing, project: JSONOb
         val nextLabel = conversion.getString("nextActionLabel")
         Text(nextLabel, style = rnText(12, 600), color = c.secondaryText, modifier = Modifier.padding(bottom = 6.dp))
         val titleHint = flow.view.getJSONObject("capture").getString("titleLabel")
-        DraftInput("${flow.taskId}:nextAction", conversion.getString("nextAction"), pending, titleHint, nextLabel, !locked, Modifier.inputBox(c, filled = true),
+        DraftInput("${flow.taskId}:nextAction", flow.shown("nextAction", conversion.getString("nextAction")), pending, titleHint, nextLabel, !locked, Modifier.inputBox(c, filled = true),
             rnText(14, 400), onDone = { conversion.child("nextActionSubmit")?.let(send) }) {
             send(JSONObject().put("type", "set").put("field", "nextAction").put("value", it))
         }
         conversion.items("rows").forEachIndexed { index, row ->
             Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                DraftInput("${flow.taskId}:action$index", row.getString("value"), pending, titleHint, nextLabel, !locked,
+                DraftInput("${flow.taskId}:action$index", flow.shown("action$index", row.getString("value")), pending, titleHint, nextLabel, !locked,
                     Modifier.weight(1f).inputBox(c, filled = true), rnText(14, 400), onDone = { row.child("submit")?.let(send) }) {
                     send(JSONObject().put("type", "setExtraAction").put("index", index).put("value", it))
                 }
                 val remove = conversion.getString("removeActionLabel")
-                Box(Modifier.padding(start = 8.dp).size(36.dp).clickable(enabled = !locked, role = Role.Button) { send(row.getJSONObject("remove")) }
+                Box(Modifier.padding(start = 8.dp).size(36.dp).clickable(enabled = !locked && flow.refused.isEmpty(), role = Role.Button) { send(row.getJSONObject("remove")) }
                     .semantics { contentDescription = remove }, contentAlignment = Alignment.Center) {
                     Icon(Lucide.X, null, tint = c.secondaryText, modifier = Modifier.size(16.dp))
                 }
@@ -657,7 +758,7 @@ private fun InboxViewModel.ProjectSection(flow: InboxProcessing, project: JSONOb
         val add = conversion.getJSONObject("addAction")
         Text(add.getString("label"), style = rnText(13, 600), color = c.tint, modifier = Modifier.padding(top = 6.dp)
             .clickable(enabled = !locked, role = Role.Button) { send(add.getJSONObject("edit")) }.padding(vertical = 4.dp))
-        FilledButton(conversion.getString("createLabel"), canAnswer("inboxCommit", "createProject"), Modifier.padding(top = 12.dp).fillMaxWidth()) {
+        FilledButton(conversion.getString("createLabel"), canAnswer("inboxCommit", "createProject"), Modifier.padding(top = 12.dp).wideButton()) {
             answer("inboxCommit", "createProject")
         }
         return@Section
@@ -764,6 +865,7 @@ private fun MoreOptions(flow: InboxProcessing, more: JSONObject, locked: Boolean
             Text(organization.getString("title"), style = rnText(18, 700), color = c.text, modifier = Modifier.padding(bottom = 6.dp).semantics { heading() })
             for ((labelName, listName) in listOf("priorityLabel" to "priorities", "energyLabel" to "energyLevels", "timeEstimateLabel" to "timeEstimates")) {
                 val label = organization.text(labelName) ?: continue
+                val clearsOnSecondTap = listName == "priorities"
                 Text(label, style = rnText(12, 600), color = c.secondaryText, modifier = Modifier.padding(top = 6.dp, bottom = 6.dp))
                 FlowRow(Modifier.padding(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     for (option in organization.items(listName)) {
@@ -772,7 +874,8 @@ private fun MoreOptions(flow: InboxProcessing, more: JSONObject, locked: Boolean
                         val chipShape = RoundedCornerShape(10.dp)
                         Box(Modifier.clip(chipShape).background(if (on) c.tint else c.filterBg).rnBorder(1.dp, if (on) c.tint else c.border, chipShape)
                             .semantics { contentDescription = "$label: $text" }
-                            .selectable(selected = on, enabled = !locked, role = Role.Tab) { send(option.getJSONObject("edit")) }
+                            .then(if (clearsOnSecondTap) Modifier.toggleable(value = on, enabled = !locked, role = Role.Checkbox) { send(option.getJSONObject("edit")) }
+                                else Modifier.selectable(selected = on, enabled = !locked, role = Role.RadioButton) { send(option.getJSONObject("edit")) })
                             .padding(horizontal = 10.dp, vertical = 8.dp)) {
                             Text(text, style = rnText(13, 600), color = if (on) c.onTint else c.text)
                         }
@@ -781,7 +884,7 @@ private fun MoreOptions(flow: InboxProcessing, more: JSONObject, locked: Boolean
             }
             organization.text("assignedToLabel")?.let { label ->
                 Text(label, style = rnText(12, 600), color = c.secondaryText, modifier = Modifier.padding(top = 6.dp, bottom = 6.dp))
-                DraftInput("${flow.taskId}:assignedTo", organization.getString("assignedTo"), flow.edits.isNotEmpty(),
+                DraftInput("${flow.taskId}:assignedTo", flow.shown("assignedTo", organization.getString("assignedTo")), flow.edits.isNotEmpty(),
                     organization.getString("assignedToPlaceholder"), label, !locked, Modifier.inputBox(c), rnText(14, 400)) {
                     send(JSONObject().put("type", "set").put("field", "assignedTo").put("value", it))
                 }

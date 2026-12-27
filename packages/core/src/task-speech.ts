@@ -24,6 +24,7 @@ export type SpeechUpdatePlan = {
 export type SpeechProjectChoices = {
     projects: readonly Project[];
     keepDestination?: boolean;
+    somedayIsProjectDefault?: boolean;
 };
 
 const normalizeSpeechTranscriptForTask = (transcript: string | null | undefined): string | undefined => {
@@ -85,7 +86,7 @@ function placeSpokenProject(
 }
 
 export function buildTaskUpdatesFromSpeechResult(
-    existing: Pick<Task, 'title' | 'description' | 'dueDate' | 'startTime' | 'tags' | 'contexts' | 'projectId' | 'areaId'>,
+    existing: Pick<Task, 'title' | 'description' | 'dueDate' | 'startTime' | 'tags' | 'contexts' | 'projectId' | 'areaId'> & Partial<Pick<Task, 'status'>>,
     result: SpeechResultLike,
     settings: AppData['settings'] | undefined,
     choices: SpeechProjectChoices,
@@ -144,6 +145,10 @@ export function buildTaskUpdatesFromSpeechResult(
     if (result.startTime) {
         const parsed = safeParseDate(result.startTime);
         if (parsed) updates.startTime = hasTimeComponent(result.startTime) ? parsed.toISOString() : formatLocalDate(parsed);
+    }
+
+    if (choices.somedayIsProjectDefault && existing.status === 'someday' && (updates.dueDate || updates.startTime)) {
+        updates.status = 'next';
     }
 
     const normalizeList = (items: string[] | null | undefined, prefix: string) => {

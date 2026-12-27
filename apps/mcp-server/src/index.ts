@@ -130,12 +130,25 @@ const logInfo = (message: string, context?: Record<string, unknown>) => writeMcp
 const logWarn = (message: string, context?: Record<string, unknown>) => writeMcpLog('warn', message, context);
 const logDebug = (message: string, context?: Record<string, unknown>) => writeMcpLog('debug', message, context);
 
+const describeErrorKind = (error: unknown): string => {
+  const { code } = Object(error) as { code?: unknown };
+  if (typeof code === 'string' && /^[A-Z][A-Z0-9_]+$/.test(code)) return code;
+  const text = error instanceof Error ? error.message : String(error);
+  return /\bSQLITE_[A-Z_]+/.exec(text)?.[0] ?? (error instanceof Error ? error.name : 'unknown');
+};
+
+const logErrorKind = (message: string, error: unknown) => writeMcpLog('error', message, { error: describeErrorKind(error) });
+
+const withoutRowIds = (context: Record<string, unknown> = {}): Record<string, unknown> => (
+  Object.fromEntries(Object.entries(context).filter(([name]) => name !== 'id' && !name.endsWith('Id')))
+);
+
 const elapsedMs = (startedAt: number): number => Math.round(performance.now() - startedAt);
 
 const requestPath = (input: Parameters<typeof fetch>[0]): string => {
   const raw = input instanceof Request ? input.url : String(input);
   try {
-    return new URL(raw).pathname;
+    return new URL(raw).pathname.replace(/\/(tasks|projects|sections|areas|people)\/[^/]+(\/[a-z]+)?$/, '/$1/:id$2');
   } catch {
     return 'invalid-url';
   }
@@ -173,8 +186,8 @@ const installCoreLoggerBridge = () => {
   let forwardingProofWritten = false;
   setLogger((event: LogPayload) => {
     const context = sanitizeLogContext({
-      ...event.context,
-      ...(event.error !== undefined ? { error: event.error } : {}),
+      ...withoutRowIds(event.context),
+      ...(event.error !== undefined ? { error: describeErrorKind(event.error) } : {}),
     });
     writeLog({
       ts: new Date().toISOString(),
@@ -223,8 +236,12 @@ const createToolErrorHandling = (onToolCall?: ToolCallLogger) => <TInput>(
     onToolCall?.(scope, 'ok', elapsedMs(startedAt));
     return response;
   } catch (error) {
-    logError(`Tool execution failed: ${scope}`, error);
-    onToolCall?.(scope, getMindwtrToolErrorCode(error), elapsedMs(startedAt));
+    const code = getMindwtrToolErrorCode(error);
+    writeMcpLog('error', `Tool execution failed: ${scope}`, {
+      code,
+      ...(code === 'internal_error' ? { error: describeErrorKind(error) } : {}),
+    });
+    onToolCall?.(scope, code, elapsedMs(startedAt));
     return createMcpErrorResponse(error);
   }
 };
@@ -510,7 +527,7 @@ const completeTaskSchema = z.object({
 });
 export const updateTaskSchema = z.object({
   id: z.string(),
-  title: z.string().max(MAX_TASK_TITLE_LENGTH).optional(),
+  title: z.string().trim().min(1, 'Task title is required').max(MAX_TASK_TITLE_LENGTH).optional(),
   status: taskStatusSchema.optional(),
   projectId: z.string().nullable().optional(),
   sectionId: z.string().nullable().optional(),
@@ -1125,7 +1142,7 @@ const attachLifecycleHandlers = (service: MindwtrService, onShutdown?: () => voi
     try {
       await service.close();
     } catch (error) {
-      logError('Failed to close database connection', error);
+      logErrorKind('Failed to close database connection', error);
     }
   };
 
@@ -1172,7 +1189,7 @@ export async function startMcpServer(argv: string[] = process.argv.slice(2)) {
       createServer: () => createMindwtrMcpServer(service, config, debug),
       token: httpConfig.token,
       host: httpConfig.host,
-      logError,
+      logError: logErrorKind,
     });
     attachLifecycleHandlers(service, () => {
       httpServer.close();

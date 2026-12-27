@@ -352,6 +352,9 @@ try {
     const answeredMs = Date.now() - tappedAt;
     check(argonTimes().length === argonBefore, `(2) a tap made during the Argon2id derivation was answered in ${answeredMs} ms, before the derivation ended: the engine is never held by it`);
     await cardShows(en['settings.syncEncryptionStatusOn'], 120_000);
+    await reveal(action(en['settings.syncEncryptionDisable']), 'the Disable button');
+    check(!withDescription(await screen(), en['settings.syncEncryptionUpgrade']),
+        '(2) after Enable the card has no Upgrade sync encryption button: this device wrote the current format (#1673)');
     const enabled = remoteArtifacts(dav, FOLDER);
     check(enabled.plain.length === 0 && enabled.encrypted.some((file) => file.path.endsWith('/data.json.enc')),
         `(2) Enable left only MWENC1 files in the folder (${enabled.all.map((file) => file.path.split('/').pop()).join(', ')})`);
@@ -365,6 +368,12 @@ try {
     await runEncryption(second, 'unlock', { current: PASSPHRASE });
     await second.syncNow('webdav', { ...fields(WEBDAV_PORT), password: null });
     check((await second.titles()).includes(titles.phone), '(3) with the same passphrase the second device reads the phone\'s task: the phone\'s Argon2id and AES-GCM equal core\'s');
+    const offersUpgrade = async () => Boolean(encryptionCard(await second.view())?.rows.some((row) => row.action?.type === 'open' && row.action.flow === 'upgrade'));
+    check(await offersUpgrade(), '(3) a device that only unlocked still offers Upgrade sync encryption: it has not confirmed the format (#1673)');
+    const beforeUpgrade = remoteArtifacts(dav, FOLDER).fingerprint;
+    await runEncryption(second, 'upgrade', { current: PASSPHRASE });
+    check(remoteArtifacts(dav, FOLDER).fingerprint === beforeUpgrade && !await offersUpgrade(),
+        '(3) Upgrade on an already current server changes no file and then hides (#1673)');
     await second.capture(titles.host);
     await second.syncNow('webdav', { ...fields(WEBDAV_PORT), password: null });
     check(remoteArtifacts(dav, FOLDER).plain.length === 0, '(3) the second device wrote encrypted too');
@@ -495,8 +504,10 @@ try {
         check(holders.length === 0, `(8) no app file holds a passphrase (${holders.join(', ') || 'none'}: files, journal, receipts, databases, preferences)`);
     }
 
-    const leaked = sh(`logcat -d | grep -c -F -e '${PASSPHRASE}' -e '${NEXT}' || true`).trim();
-    check(leaked === '0', `(8) no logcat line holds a passphrase (${leaked} lines)`);
+    const appUid = sh(`pm list packages -U ${PKG}`).split('\n').map((line) => line.trim().match(/^package:(\S+) uid:(\d+)$/))
+        .find((match) => match?.[1] === PKG)?.[2] ?? fail(`no uid for ${PKG}`);
+    const leaked = sh(`logcat -d -v uid | grep -E '^[^ ]+ [^ ]+ +${appUid} ' | grep -c -F -e '${PASSPHRASE}' -e '${NEXT}' || true`).trim();
+    check(leaked === '0', `(8) no logcat line from the app's processes (uid ${appUid}) holds a passphrase (${leaked} lines)`);
     const secretPrefs = sh(`run-as ${PKG} cat shared_prefs/SecureStore.xml`);
     console.log(`info - SecureStore entries: ${[...secretPrefs.matchAll(/name="([^"]+)"/g)].map(([, name]) => name).join(', ')}`);
     console.log(`info - Argon2id on the phone (ms): ${argonTotal.map((d) => `${d.ms} (m=${d.m} t=${d.t} p=${d.p})`).join(', ')}`);

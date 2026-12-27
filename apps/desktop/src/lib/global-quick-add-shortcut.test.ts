@@ -283,14 +283,14 @@ describe('global quick add shortcut', () => {
     it('keeps the saved shortcut and shows the taken notice when it is taken at startup', () => {
         expect(applyOutcome({})).toEqual({
             persist: null,
-            takenNotice: 'Mindwtr could not use Shift+Cmd+K. The system or another app may already use it.',
+            takenNotice: 'Shift+Cmd+K did not work. The system or another app may already use it.',
         });
     });
 
     it('reverts the setting to the shortcut that stayed active when a newly chosen one is taken', () => {
         expect(applyOutcome({ isStartup: false })).toEqual({
             persist: GLOBAL_QUICK_ADD_SHORTCUT_DEFAULT,
-            takenNotice: 'Mindwtr could not use Shift+Cmd+K. The system or another app may already use it.',
+            takenNotice: 'Shift+Cmd+K did not work. The system or another app may already use it.',
         });
     });
 

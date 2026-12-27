@@ -376,6 +376,42 @@ export const readResponseBody = async (
 };
 
 
+const isWholeOrFromStart = (res: Response, received: number, wanted: number): boolean => {
+    if (res.status === 200) return true;
+    if (res.status !== 206) return false;
+    const range = /^bytes 0-\d+\/(\d+|\*)$/i.exec(res.headers.get('content-range')?.trim() ?? '');
+    return range !== null && (received >= wanted || Number(range[1]) === received);
+};
+
+export const fileStartRange = (byteCount: number): Record<string, string> => ({ Range: `bytes=0-${byteCount - 1}` });
+
+export const readProvenFileStart = async (
+    res: Response,
+    byteCount: number,
+    signal?: AbortSignal,
+): Promise<Uint8Array | null> => {
+    const reader = res.body?.getReader?.();
+    let received = new Uint8Array(0);
+    if (reader) {
+        const cancelReader = () => {
+            void reader.cancel().catch(() => undefined);
+        };
+        try {
+            while (received.length < byteCount) {
+                const { done, value } = await waitForAbort(reader.read(), signal, cancelReader);
+                if (done) break;
+                if (value) received = new Uint8Array(concatChunks([received, value], received.length + value.length));
+            }
+        } finally {
+            cancelReader();
+        }
+    } else {
+        received = new Uint8Array(await waitForAbort(res.arrayBuffer(), signal));
+    }
+    return isWholeOrFromStart(res, received.length, byteCount) ? received.slice(0, byteCount) : null;
+};
+
+
 export const readDecodedResponseText = async (
     res: Response,
     limitBytes: number,

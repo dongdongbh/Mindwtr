@@ -113,7 +113,7 @@ describe('widget times', () => {
 
     it('reads a 24-hour or 12-hour setting as the app does', () => {
         expect(times({ timeFormat: '24h' })).toEqual({ due: '21:30', start: 'Today 08:05' });
-        expect(times({ timeFormat: '12h' })).toEqual({ due: '09:30 PM', start: 'Today 08:05 AM' });
+        expect(times({ timeFormat: '12h' })).toEqual({ due: '9:30 PM', start: 'Today 8:05 AM' });
     });
 
     it('reads the System setting as the app does on that device', () => {

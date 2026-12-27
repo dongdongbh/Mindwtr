@@ -5693,9 +5693,8 @@ describe('attachment sync', () => {
       );
     });
 
-    it('cloudkit, including the pending-remote-delete flush', async () => {
+    it('cloudkit, without touching pending remote deletes', async () => {
       const cloudkit = await import('./cloudkit-sync');
-      vi.mocked(cloudkit.deleteCloudKitAttachmentAssets).mockResolvedValue(undefined);
       vi.mocked(cloudkit.saveCloudKitAttachmentAsset).mockResolvedValue(undefined as never);
 
       const appData = frozenData();
@@ -5706,9 +5705,9 @@ describe('attachment sync', () => {
 
       expect(didMutate).toBe(true);
       expect(data.tasks[0].attachments?.[0]?.cloudKey).toBe('cloudkit:pure');
-      expect(data.settings.attachments?.pendingRemoteDeletes).toBeUndefined();
+      expect(cloudkit.deleteCloudKitAttachmentAssets).not.toHaveBeenCalled();
+      expect(data.settings).toBe(appData.settings);
       expect(appData.tasks[0].attachments?.[0]?.cloudKey).toBeUndefined();
-      expect(appData.settings.attachments?.pendingRemoteDeletes).toHaveLength(1);
     });
   });
 

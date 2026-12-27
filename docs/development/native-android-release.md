@@ -12,18 +12,20 @@ A native RC makes three files:
 
 | File | Gradle task | ABIs | Signing key | Where it goes |
 | --- | --- | --- | --- | --- |
-| `mindwtr-<version>.aab` | `:app:bundlePlayRelease` | arm64-v8a, armeabi-v7a | EAS upload key | Play internal and beta |
-| `mindwtr-<version>.apk` | `:app:assemblePlayRelease` | arm64-v8a, armeabi-v7a | EAS upload key | GitHub prerelease |
+| `mindwtr-<version>.aab` | `:app:bundlePlayRelease` | arm64-v8a, armeabi-v7a | Play upload key | Play internal and beta |
+| `mindwtr-<version>.apk` | `:app:assemblePlayRelease` | arm64-v8a, armeabi-v7a | Play upload key | GitHub prerelease |
 | `mindwtr-<version>-foss.apk` | `:app:assembleFossRelease`, through `apps/android-native/scripts/build-foss-apk.sh` | arm64-v8a | Maintainer release key, applied by `apksigner` after the unsigned build | GitHub prerelease |
 
 An ABI (application binary interface) is a processor type that a native library is built for. The sets match what RN ships today.
 
 `scripts/ci/build-android-native-release.sh <aab|apk|foss> <output-dir>` builds and checks each file. It first checks that `RELEASE_VERSION` (the tag without `v`) and `RELEASE_VERSION_CODE` equal the committed native version (see **Version source** below). For the AAB and the APK, it runs Gradle in `apps/android-native/android` with the signing key. For FOSS, it runs the FOSS entry point (see **FOSS build** below) and then signs the unsigned APK with `apksigner`. Then it checks:
 
-- the signer certificate SHA-256 equals `EXPECTED_SIGNER_SHA256` (the workflow sets the known EAS or maintainer certificate; in a fork, the FOSS workflow reads it from the repository variable `FOSS_EXPECTED_SIGNER_SHA256`, and the build stops if it is not set);
+- the signer certificate SHA-256 equals `EXPECTED_SIGNER_SHA256` (the workflow sets the known Play upload or maintainer certificate; in a fork, the FOSS workflow reads it from the repository variable `FOSS_EXPECTED_SIGNER_SHA256`, and the build stops if it is not set);
 - the APK package name, versionCode, and versionName (with `aapt2 dump badging`);
 - 16 KB alignment of the 64-bit native libraries;
 - for FOSS, that no Google Play library class is in the APK.
+
+The release build runs R8. R8 shrinks the code and removes unused resources. In the Play build (the AAB and the GitHub APK), R8 also renames classes and methods to short names (obfuscation). The FOSS build keeps the original names: only the FOSS flavor adds `apps/android-native/android/app/proguard-foss.pro`, which holds `-dontobfuscate`. We promised IzzyOnDroid this in #682. For each APK, the script also writes R8's mapping file next to it, compressed with gzip: `mindwtr-<version>-mapping.txt.gz` and `mindwtr-<version>-foss-mapping.txt.gz`. The mapping file lists the original name of each renamed class and method, and the original line numbers of code that R8 moved. These files are public release assets. The AAB carries its own mapping, and Play reads it from there.
 
 The Play AAB and the GitHub APK need different diagnostic heartbeat channels. So the workflow runs Gradle twice in one job. The second run reuses the first run's compiled outputs.
 
@@ -77,7 +79,7 @@ The release planner (`scripts/ci/android-play-release-plan.py`) refuses any vers
 
 | Secret | Used for |
 | --- | --- |
-| `ANDROID_UPLOAD_KEYSTORE_BASE64` | EAS upload keystore, base64 |
+| `ANDROID_UPLOAD_KEYSTORE_BASE64` | Play upload keystore, base64 |
 | `ANDROID_UPLOAD_KEY_ALIAS` | its key alias |
 | `ANDROID_UPLOAD_STORE_PASSWORD` | its keystore password |
 | `ANDROID_UPLOAD_KEY_PASSWORD` | its key password |
@@ -85,16 +87,13 @@ The release planner (`scripts/ci/android-play-release-plan.py`) refuses any vers
 
 The `validate` jobs of `release-rc.yml` and `release.yml` check all eight secrets. When one is missing, the RC stops before any platform builds or publishes.
 
-`eas-cli` 21.5.0 cannot download the keystore without prompts. Export it once by hand:
+The upload keystore lives only in these secrets and in the maintainer's own backup. GitHub cannot read a secret back. To restore the secrets from the backup:
 
-1. Run `tools/eas-cli/node_modules/.bin/eas credentials -p android` in `apps/mobile`.
-2. Choose the `production` build profile.
-3. Choose **Keystore: Manage everything needed to build your project**, then **Download existing keystore**.
-4. Note the keystore password, key alias, and key password that it prints. It saves a `.jks` file in the current folder.
-5. Check the certificate: `keytool -list -v -keystore <file>.jks` must show SHA256 `09:90:2A:7F:33:AE:C0:74:A1:FA:56:42:EF:36:0F:34:9D:AE:6E:8B:67:38:7D:36:B5:23:F9:66:A3:22:0E:F8`.
-6. Run `base64 -w0 <file>.jks | gh secret set ANDROID_UPLOAD_KEYSTORE_BASE64`.
-7. Run `gh secret set` for `ANDROID_UPLOAD_KEY_ALIAS`, `ANDROID_UPLOAD_STORE_PASSWORD`, and `ANDROID_UPLOAD_KEY_PASSWORD`.
-8. Delete the `.jks` file.
+1. Check the certificate: `keytool -list -v -keystore <file>.jks` must show SHA256 `09:90:2A:7F:33:AE:C0:74:A1:FA:56:42:EF:36:0F:34:9D:AE:6E:8B:67:38:7D:36:B5:23:F9:66:A3:22:0E:F8`.
+2. Run `base64 -w0 <file>.jks | gh secret set ANDROID_UPLOAD_KEYSTORE_BASE64`.
+3. Run `gh secret set` for `ANDROID_UPLOAD_KEY_ALIAS`, `ANDROID_UPLOAD_STORE_PASSWORD`, and `ANDROID_UPLOAD_KEY_PASSWORD`.
+
+If the key is lost, request an upload key reset on the App integrity page in Play Console. Google re-signs every Play install with its own app signing key, so a new upload key keeps Play updates working. The GitHub `mindwtr-<version>.apk` is signed with the upload key itself, so a new key means users of that APK must uninstall it before they can update.
 
 ## FOSS build (F-Droid and IzzyOnDroid)
 
@@ -114,7 +113,7 @@ The core bundle and the generated widget and shortcut files are byte-identical b
 
 **CI signs with `apksigner sign --alignment-preserved`.** Without that flag, apksigner realigns the APK. Then IzzyOnDroid cannot copy our signature onto its unsigned rebuild with `apksigcopier`, and the reproducibility check fails.
 
-**The build-tools lock overrides two transitive packages.** `uuid` is 14.0.0, the same override as the root and mobile. `glob` is 13.0.6. `@expo/config-plugins` 54 needs `glob ^13`, and no 13.x release is free of the glob advisories. 13.0.6 is the version the mobile and EAS locks already use, so the `android-native` profile in `scripts/ci/validate-npm-audit.js` accepts the same reviewed glob and minimatch advisories. These tools run only at build time and do not ship in the APK.
+**The build-tools lock overrides three transitive packages.** `uuid` is 14.0.0, the same override as the root and mobile. `plist` is 5.0.1, the first release without GHSA-rwwr-mcmf-whxp; only `xcode` loads it, through `simple-plist`, and the Android build never does. `glob` is 13.0.6. `@expo/config-plugins` 54 needs `glob ^13`, and no 13.x release is free of the glob advisories. 13.0.6 is the version the mobile lock already uses, so the `android-native` profile in `scripts/ci/validate-npm-audit.js` accepts the same reviewed glob and minimatch advisories. These tools run only at build time and do not ship in the APK.
 
 The React Native Android build (`apps/mobile/scripts/android_build.sh`) refuses version 1.4.0 and later. So an old store recipe fails loudly instead of shipping a React Native 1.4.x.
 
@@ -131,6 +130,21 @@ RELEASE_VERSION=1.4.0-rc.1 RELEASE_VERSION_CODE=177 \
 ```
 
 For the FOSS APK alone, run `bash apps/android-native/scripts/build-foss-apk.sh` in a clean clone.
+
+## Read an obfuscated stack trace
+
+R8 renames classes and methods in the Play build. A crash in logcat then shows names such as `a.b.c(SourceFile:12)`. Play Console shows readable crash reports, because Play reads the mapping from the AAB. For a GitHub Play APK, download the mapping file of the same version from the GitHub release, then run:
+
+```sh
+gunzip mindwtr-<version>-mapping.txt.gz
+$ANDROID_HOME/cmdline-tools/latest/bin/retrace mindwtr-<version>-mapping.txt trace.txt
+```
+
+A FOSS stack trace shows the original class and method names. R8 still inlines small methods into their callers, so a FOSS trace can lack the inlined frames and show changed line numbers. Run `retrace` with `mindwtr-<version>-foss-mapping.txt` to get them back. IzzyOnDroid ships the GitHub FOSS APK only when its own rebuild matches it byte for byte, so the FOSS mapping file fits the IzzyOnDroid APK. F-Droid builds and signs its own APK. The FOSS mapping file fits that APK only when F-Droid's build matches ours.
+
+The Diagnostics log has no stack traces. Its `error=` fields hold exception class names. `apps/android-native/android/app/proguard-rules.pro` keeps the names of exception classes, so these fields stay readable without a mapping file.
+
+The FOSS build keeps class names, so the dex scan in `verify_foss_no_google_services.py` sees every Google Play library class by its real name. The Gradle task `checkFossDependencies` also checks the FOSS dependency list.
 
 ## Update checks in a native RC
 

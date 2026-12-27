@@ -1,19 +1,16 @@
 package tech.dongdongbh.mindwtr.pilot
 
-import android.os.Build
-import android.view.Window
-import androidx.core.view.WindowCompat
+import android.graphics.Color
+import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
+import androidx.activity.enableEdgeToEdge
 import kotlin.math.pow
 
 
-data class SystemBarStyle(val statusColor: Int?, val navigationColor: Int?, val lightStatus: Boolean, val lightNavigation: Boolean)
+data class SystemBarIcons(val darkStatusIcons: Boolean, val darkNavigationIcons: Boolean)
 
 
-fun systemBarStyle(bg: Int, dark: Boolean, sdk: Int): SystemBarStyle {
-    val lightNavigation = luminance(bg) > 0.5
-    val color = bg.takeIf { sdk < 35 }
-    return SystemBarStyle(color, color.takeUnless { sdk < 26 && lightNavigation }, lightStatus = !dark, lightNavigation)
-}
+fun systemBarIcons(bg: Int, dark: Boolean): SystemBarIcons = SystemBarIcons(darkStatusIcons = !dark, darkNavigationIcons = luminance(bg) > 0.5)
 
 
 private fun luminance(argb: Int): Double {
@@ -24,14 +21,10 @@ private fun luminance(argb: Int): Double {
     return 0.2126 * channel(16) + 0.7152 * channel(8) + 0.0722 * channel(0)
 }
 
-@Suppress("DEPRECATION")
-fun Window.applySystemBars(bg: Int, dark: Boolean) {
-    val style = systemBarStyle(bg, dark, Build.VERSION.SDK_INT)
-    style.statusColor?.let { statusBarColor = it }
-    style.navigationColor?.let { navigationBarColor = it }
-    WindowCompat.getInsetsController(this, decorView).apply {
-        isAppearanceLightStatusBars = style.lightStatus
-        isAppearanceLightNavigationBars = style.lightNavigation
-    }
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) isNavigationBarContrastEnforced = false
+private fun transparentBar(darkIcons: Boolean): SystemBarStyle =
+    if (darkIcons) SystemBarStyle.light(Color.TRANSPARENT, Color.BLACK) else SystemBarStyle.dark(Color.TRANSPARENT)
+
+fun ComponentActivity.applySystemBars(bg: Int, dark: Boolean) {
+    val icons = systemBarIcons(bg, dark)
+    enableEdgeToEdge(transparentBar(icons.darkStatusIcons), transparentBar(icons.darkNavigationIcons))
 }

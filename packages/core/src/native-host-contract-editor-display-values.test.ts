@@ -98,4 +98,12 @@ describe('native task editor reads keep their exact iOS key sets', () => {
         const edited = value(host.editTaskDraft({ id: 't1', draft: model.draft, edit: { type: 'fields', patch: { priority: 'low' } }, displayValues: true }));
         expect((edited as Record<string, any>).displayValues.priority).toEqual({ text: 'Low', tone: 'value' });
     });
+
+    it('adds chipText only to set date values (#1562)', () => {
+        const model = value(host.getTaskEditorModel({ id: 't1', displayValues: true })) as Record<string, any>;
+        for (const [field, entry] of Object.entries(model.displayValues)) {
+            expect(keys(entry as object), field).toEqual(field === 'dueDate' ? ['chipText', 'text', 'tone'] : ['text', 'tone']);
+        }
+        expect(model.displayValues.dueDate).toEqual({ text: '01/02/2020', tone: 'danger', chipText: 'Jan 2, 2020' });
+    });
 });

@@ -191,8 +191,8 @@ class PomodoroModel(private val shell: InboxViewModel) {
 
     private fun stale(failure: Exception, action: String?, userAction: Boolean, answer: Boolean, attempt: Int): PomodoroStale {
         val outcome = pomodoroStale(failure.message, answer, attempt) ?: throw failure
-        Log.i(CoreHost.TAG, "Native Android Pomodoro stale transition retried releaseCheck=v1.4.1/pomodoro-stale-retry " +
-            "action=${action ?: "read"} source=${if (userAction) "user" else "auto"} attempt=${attempt + 1} outcome=${outcome.name.lowercase()}")
+        shell.logLine("Native Android Pomodoro stale transition retried releaseCheck=v1.4.1/pomodoro-stale-retry",
+            "action" to (action ?: "read"), "source" to (if (userAction) "user" else "auto"), "attempt" to attempt + 1, "outcome" to outcome.name.lowercase())
         return outcome
     }
 
@@ -489,7 +489,7 @@ fun PomodoroPicker(model: InboxViewModel) = with(model.pomodoro) {
     val choose = { id: String? -> if (enabled) { closePicker(); act("selectTask", JSONObject().put("taskId", id ?: JSONObject.NULL)) } }
 
     Box(Modifier.fillMaxSize().background(Color(0x99000000)).semantics { testTagsAsResourceId = true }
-        .pointerInput(Unit) { detectTapGestures { closePicker() } }.padding(20.dp),
+        .pointerInput(Unit) { detectTapGestures { closePicker() } }.dialogFrame().padding(20.dp),
         contentAlignment = Alignment.Center) {
         val shape = RoundedCornerShape(14.dp)
         Column(Modifier.fillMaxWidth().heightIn(max = (LocalConfiguration.current.screenHeightDp * 0.72f).dp).clip(shape).background(c.cardBg)

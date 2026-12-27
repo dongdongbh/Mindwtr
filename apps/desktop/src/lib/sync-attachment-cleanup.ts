@@ -3,6 +3,7 @@ import {
     type Attachment,
     type AttachmentCleanupRemoteDelete,
     cloudDeleteFile,
+    cloudKitAttachmentCleanup,
     collectReferencedAttachmentFileNames,
     getErrorStatus,
     isStaleAttachmentWriteTempFile,
@@ -27,6 +28,7 @@ import {
     DropboxUnauthorizedError,
     getDropboxFileMetadata,
 } from './dropbox-sync';
+import { deleteCloudKitAttachmentAssets, isCloudKitAvailable } from './cloudkit-sync';
 import { getBaseSyncUrl, getCloudBaseUrl } from './sync-attachments';
 import type { CloudConfig, WebDavConfig } from './sync-attachment-backends';
 import {
@@ -60,6 +62,7 @@ export type AttachmentCleanupGuards = {
 
     ensureLocalSnapshotFresh: () => void;
     assertRemoteMutationFenceHeld?: (minRemainingMs?: number) => Promise<void>;
+    askedNow?: boolean;
 };
 
 const MAX_APPENDED_CLEANUP_ERROR_CHARS = 300;
@@ -203,14 +206,16 @@ export const cleanupOrphanedAttachments = async (
     backend: SyncBackend,
     deps: AttachmentCleanupDeps,
     guards: AttachmentCleanupGuards,
-): Promise<AppData> => {
+): Promise<{ appData: AppData; shouldInvalidateFastSyncState: boolean; remoteDeleteError?: string }> => {
     const maybeYield = createCooperativeYield(4);
+    const cloudKitCleanup = backend === 'cloudkit' ? cloudKitAttachmentCleanup(deleteCloudKitAttachmentAssets) : undefined;
     const resolveRemoteDeleteAttachment = async (): Promise<AttachmentCleanupRemoteDelete | undefined> => {
         let webdavConfig: WebDavConfig | null = null;
         let cloudConfig: CloudConfig | null = null;
         let cloudProvider: CloudProvider = 'selfhosted';
         let dropboxAppKey = '';
 
+        if (cloudKitCleanup) return isCloudKitAvailable() ? cloudKitCleanup.deleteRemoteAttachment : undefined;
         if (backend === 'webdav') {
             webdavConfig = await deps.getWebDavConfig();
             if (!webdavConfig.url) return undefined;
@@ -311,13 +316,16 @@ export const cleanupOrphanedAttachments = async (
         guards.ensureLocalSnapshotFresh();
     };
 
+    let remoteDeleteError: string | undefined;
     const result = await runAttachmentCleanupLifecycle({
         appData,
         maxAttachmentTargets: ATTACHMENT_CLEANUP_BATCH_LIMIT,
+        failedRemoteDeletesUseATry: !guards.askedNow,
         beforeEachAttachment: yieldThenEnsureFresh,
         beforeEachRemoteDelete: yieldThenEnsureFresh,
         deleteLocalAttachment: (attachment) => deleteAttachmentFile(attachment, deps, guards),
         resolveRemoteDeleteAttachment,
+        canDeleteRemoteAttachment: cloudKitCleanup?.canDeleteRemoteAttachment,
 
 
         shouldRetainRemoteAttachment: backend === 'file' ? () => true : undefined,
@@ -333,6 +341,7 @@ export const cleanupOrphanedAttachments = async (
                 || isWebdavRemoteWriteConflictError(error)
                 || error instanceof DropboxConflictError
             ) throw error;
+            remoteDeleteError ??= describeAttachmentCleanupErrorForLog(error).message;
             logAttachmentCleanupWarning(deps, 'Failed to delete remote attachment', error);
         },
         onBatchLimitReached: ({ limit, total }) => {
@@ -344,5 +353,9 @@ export const cleanupOrphanedAttachments = async (
     });
 
     await cleanupAttachmentTempFiles(deps, result.appData);
-    return result.appData;
+    return {
+        appData: result.appData,
+        shouldInvalidateFastSyncState: result.shouldInvalidateFastSyncState,
+        remoteDeleteError,
+    };
 };

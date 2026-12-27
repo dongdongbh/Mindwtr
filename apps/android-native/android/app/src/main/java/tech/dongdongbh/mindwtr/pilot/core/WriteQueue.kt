@@ -1,5 +1,8 @@
 package tech.dongdongbh.mindwtr.pilot.core
 
+import org.json.JSONObject
+import java.io.File
+
 
 internal class WriteQueue<T : Any>(private val isWrite: (T) -> Boolean) {
     private var running: T? = null
@@ -62,6 +65,10 @@ internal fun <A : Any> drainOrStop(cancel: () -> A?, resume: (A) -> Unit, stop: 
 internal class TimedOut(method: String, val drained: String) : IllegalStateException("Core $method timed out")
 
 
+internal fun drainedReply(method: String, drained: String, journaled: Boolean): JSONObject =
+    JSONObject(drained).takeIf { journaled && it.optBoolean("ok") } ?: throw TimedOut(method, drained)
+
+
 internal fun endFailedWrite(failure: Throwable, hostStopped: Boolean, settle: (String) -> Unit, drop: () -> Unit) {
     if (failure is TimedOut) settle(failure.drained) else if (!hostStopped) drop()
 }
@@ -73,3 +80,18 @@ internal fun dropUnacceptedWrite(journal: WriteJournal?, entry: WriteJournal.Ent
 
 internal fun <R : Any> answerOrPending(poll: () -> R?, failed: (Exception) -> Unit): R? =
     try { poll() } catch (failure: Exception) { failed(failure); null }
+
+
+internal class HostStopRecord(private val file: File) {
+    fun save(method: String, cause: String) {
+        file.parentFile?.mkdirs()
+        file.writeText(JSONObject().put("method", method).put("cause", cause).toString())
+    }
+
+    fun take(): JSONObject? {
+        if (!file.isFile) return null
+        val stop = runCatching { JSONObject(file.readText()) }.getOrNull()
+        file.delete()
+        return stop?.let { JSONObject().put("method", it.optString("method")).put("cause", it.optString("cause")) }
+    }
+}

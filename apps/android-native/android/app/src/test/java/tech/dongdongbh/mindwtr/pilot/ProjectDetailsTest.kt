@@ -52,6 +52,37 @@ class ProjectDetailsTest {
     }
 
 
+    @Test fun textAlreadySentIsNotSentAgainOverANewerNote() {
+        val sent = SentText()
+        assertEquals(true, sent.settles("Old note", "Old note", "Old note"))
+        assertEquals(false, sent.settles("Typed", "Old note", "Old note"))
+        assertEquals(false, sent.settles(null, "Old note", "Old note"))
+
+        assertEquals("text typed and taken back gives way to another device's note", true, sent.settles("Old note", "Newer note", "Old note"))
+        assertEquals(emptyList<Pair<String, String>>(), editsOnLeave(null, "Title", notes = "Old note", storedNotes = titleBase(sent.text, "Old note", "Newer note")))
+
+        sent.send("Typed", stored = "Old note")
+        assertEquals(emptyList<Pair<String, String>>(), editsOnLeave(null, "Title", notes = "Typed", storedNotes = sent.text ?: "Newer note"))
+        assertEquals("the save is not done yet", false, sent.settles("Typed", "Old note", "Old note"))
+        assertEquals("the save is not done yet", false, sent.settles("Typed", "Newer note", "Old note"))
+        sent.landed("Typed")
+        assertEquals("the stored note is not read again yet", false, sent.settles("Typed", "Old note", "Old note"))
+        assertEquals("the save shows", true, sent.settles("Typed", "Typed", "Old note"))
+        assertEquals("another device's newer note shows", true, sent.settles("Typed", "Newer note", "Old note"))
+        assertEquals("text typed after the save stays", false, sent.settles("Typed more", "Newer note", "Old note"))
+    }
+
+    @Test fun onlyTheLastSentTextCounts() {
+        val sent = SentText().apply { send("First", "Old note"); send("Second", "Old note") }
+        sent.landed("First")
+        assertEquals(false, sent.settles("Second", "First", "Old note"))
+        assertEquals("going back to the stored text is a change until the sent text is gone", false, sent.settles("Old note", "Old note", "Old note"))
+        sent.refused("First")
+        assertEquals("Second", sent.text)
+        sent.refused("Second")
+        assertEquals("a refused text can be sent again", null, sent.text)
+    }
+
     @Test fun aCommitComparesWithTheTitleAtOpenOrLastSent() {
 
         assertEquals(null, titleToStore(typed = "Old ", stored = titleBase(sent = null, opened = "Old", stored = "Remote")))

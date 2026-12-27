@@ -5,6 +5,8 @@ import type { AppData, Attachment } from './types';
 import { ATTACHMENTS_DIR_NAME, getBaseSyncUrl, getCloudBaseUrl } from './attachment-paths';
 import { runAttachmentCleanupLifecycle } from './attachment-cleanup';
 import { NativeAttachmentCleanupUnconfirmedError } from './native-attachment-cleanup';
+import { cloudKitAttachmentCleanup } from './cloudkit-attachments';
+import { isAttachmentSyncAbortError } from './mobile-attachment-common';
 import { decodeUriSafe } from './async-utils';
 import { cloudDeleteFile } from './cloud';
 import { DropboxConflictError } from './dropbox';
@@ -30,6 +32,8 @@ export type MobileAttachmentCleanupCoreFunctions = {
 export type MobileAttachmentCleanupHost = {
   fs: Pick<MobileAttachmentFileSystemPort, 'documentDirectory' | 'cacheDirectory' | 'delete' | 'deleteUnlessKept'>;
   retireLocalAttachment?(attachmentID: string, targetURI: string, keep: () => boolean): Promise<boolean>;
+
+  deleteCloudKitAttachmentAssets?(recordNames: string[], options: { signal?: AbortSignal }): Promise<void>;
 
   isDropboxConflictError?(error: unknown): boolean;
   core?: Partial<MobileAttachmentCleanupCoreFunctions>;
@@ -112,7 +116,10 @@ export const runMobileAttachmentCleanup = async (
     || isCloudBackend
     || isDropboxBackend
   );
-  const deleteRemoteAttachment = canAttemptRemoteDelete
+  const cloudKitCleanup = options.backend === 'cloudkit' && host.deleteCloudKitAttachmentAssets
+    ? cloudKitAttachmentCleanup((recordNames) => host.deleteCloudKitAttachmentAssets!(recordNames, { signal: options.signal }))
+    : undefined;
+  const deleteRemoteAttachment = cloudKitCleanup?.deleteRemoteAttachment ?? (canAttemptRemoteDelete
     ? async (target: { cloudKey: string }) => {
       if (isWebdavBackend && options.webdavConfig) {
         const baseSyncUrl = core.getBaseSyncUrl(options.webdavConfig.url);
@@ -157,7 +164,7 @@ export const runMobileAttachmentCleanup = async (
         );
       }
     }
-    : undefined;
+    : undefined);
 
   const result = await runAttachmentCleanupLifecycle({
     appData: options.appData,
@@ -166,7 +173,7 @@ export const runMobileAttachmentCleanup = async (
     beforeEachRemoteDelete: options.ensureLocalSnapshotFresh,
     deleteLocalAttachment: deleteAttachmentFile,
     deleteRemoteAttachment,
-
+    canDeleteRemoteAttachment: cloudKitCleanup?.canDeleteRemoteAttachment,
 
     shouldRetainRemoteAttachment: options.backend === 'file' ? () => true : undefined,
     isRemoteMissingError: (error) => options.isRemoteMissingError(error) || getErrorStatus(error) === 404,
@@ -180,6 +187,7 @@ export const runMobileAttachmentCleanup = async (
         isSyncRemoteMutationFenceError(error)
         || isWebdavRemoteWriteConflictError(error)
         || isDropboxConflictError(error)
+        || (cloudKitCleanup && isAttachmentSyncAbortError(error, options.signal))
       ) throw error;
       options.logSyncWarning('Failed to delete remote attachment', error);
     },

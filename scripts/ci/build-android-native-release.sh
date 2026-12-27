@@ -39,16 +39,19 @@ case "${artifact_kind}" in
     abis="arm64-v8a,armeabi-v7a"
     built="${gradle_root}/app/build/outputs/bundle/playRelease/app-play-release.aab"
     final_name="mindwtr-${RELEASE_VERSION}.aab"
+    mapping=""
     ;;
   apk)
     gradle_task=":app:assemblePlayRelease"
     abis="arm64-v8a,armeabi-v7a"
     built="${gradle_root}/app/build/outputs/apk/play/release/app-play-release.apk"
     final_name="mindwtr-${RELEASE_VERSION}.apk"
+    mapping="${gradle_root}/app/build/outputs/mapping/playRelease/mapping.txt"
     ;;
   foss)
     built="${gradle_root}/app/build/outputs/apk/foss/release/app-foss-release-unsigned.apk"
     final_name="mindwtr-${RELEASE_VERSION}-foss.apk"
+    mapping="${gradle_root}/app/build/outputs/mapping/fossRelease/mapping.txt"
     ;;
   *) usage ;;
 esac
@@ -66,7 +69,7 @@ chmod 600 "${keystore}"
 
 mkdir -p "${output_dir}"
 final_path="${output_dir}/${final_name}"
-rm -f "${built}"
+rm -f "${built}" ${mapping:+"${mapping}"}
 if [[ "${artifact_kind}" == "foss" ]]; then
   env -u SIGNING_KEYSTORE_BASE64 -u SIGNING_STORE_PASSWORD -u SIGNING_KEY_PASSWORD \
     bash "${repo_root}/apps/android-native/scripts/build-foss-apk.sh"
@@ -94,6 +97,9 @@ else
   cp "${built}" "${final_path}"
 fi
 rm -rf "${secret_dir}"
+if [[ -n "${mapping}" ]]; then
+  gzip -9 -n -c "${mapping}" > "${output_dir}/${final_name%.apk}-mapping.txt.gz"
+fi
 
 if [[ "${artifact_kind}" == "aab" ]]; then
   jarsigner -verify "${final_path}" | grep -q "jar verified"

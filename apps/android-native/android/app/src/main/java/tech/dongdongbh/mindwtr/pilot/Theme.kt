@@ -203,7 +203,8 @@ class MindwtrTheme(val colors: ThemeColors, val isDark: Boolean, val isMaterial:
 
     val onAction = rgb("#FFFFFF")
 
-    fun onActionSurface(fill: Color): Color = if (!isEink && isDark && fill.luminance() > 0.42f) colors.onTint else onAction
+    fun onActionSurface(fill: Color): Color =
+        if (!isEink && isDark && contrastRatio(colors.onTint, fill) > contrastRatio(onAction, fill)) colors.onTint else onAction
 
     val transparent = rgba(0, 0, 0, 0f)
 
@@ -297,7 +298,9 @@ class MindwtrTheme(val colors: ThemeColors, val isDark: Boolean, val isMaterial:
 
     val captureSave = if (wallpaper != null) colors.tint else rgb("#3B82F6")
     val nowLine = colors.danger
-    val blockText = if (!isEink && isDark && colors.tint.luminance() > 0.42f) colors.onTint else rgb("#FFFFFF")
+    val blockFill = if (isDark) colors.tint.copy(alpha = 0.85f) else colors.tint
+    val blockText = onActionSurface(blockFill.compositeOver(colors.bg))
+    val blockTime = if (isDark) blockText else blockText.copy(alpha = 0.9f)
     val composerScrim = rgba(0, 0, 0, 0.55f)
 
     val alertScrim = rgba(0, 0, 0, 0.58f)
@@ -321,6 +324,12 @@ fun Modifier.fade(alpha: Float): Modifier = graphicsLayer { this.alpha = alpha }
 
 
 internal val ICON_MASK = rgb("#000000")
+
+internal fun contrastRatio(a: Color, b: Color): Float {
+    val first = a.luminance() + 0.05f
+    val second = b.luminance() + 0.05f
+    return maxOf(first, second) / minOf(first, second)
+}
 
 
 fun wallpaperColorsApply(reply: ThemeChoice.Reply?, sdk: Int): Boolean =

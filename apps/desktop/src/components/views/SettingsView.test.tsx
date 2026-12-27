@@ -69,7 +69,7 @@ vi.mock('../../lib/update-service', () => ({
     }),
     compareVersions: vi.fn(() => 0),
     normalizeInstallSource: vi.fn((value: string) => value),
-    verifyDownloadChecksum: vi.fn().mockResolvedValue(true),
+    downloadCheckedUpdate: vi.fn().mockResolvedValue({ outcome: 'unavailable' }),
 }));
 
 vi.mock('./settings/SettingsUpdateModal', () => ({

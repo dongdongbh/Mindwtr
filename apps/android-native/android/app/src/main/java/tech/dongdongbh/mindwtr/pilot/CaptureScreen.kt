@@ -3,6 +3,7 @@ package tech.dongdongbh.mindwtr.pilot
 import android.content.res.Configuration
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.ime
 import androidx.compose.ui.unit.max
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -31,7 +32,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.offset
@@ -114,6 +114,11 @@ val CAPTURE_KINDS = setOf("capture", "captureLines", "capturePicker")
 private val READ = JSONObject().put("read", true)
 
 
+private const val CAPTURE_NOTE_LIMIT = 500_000
+
+private fun JSONObject.typedNote(): String? = optJSONObject("edit")?.takeIf { it.optString("type") == "setNote" }?.getString("value")
+
+
 data class CaptureDraft(
     val session: String,
     val text: String,
@@ -134,6 +139,16 @@ data class CaptureDraft(
 ) {
 
     fun reading(): CaptureDraft = if (requests.lastOrNull() === READ) this else copy(requests = requests + READ)
+
+    fun readingIfChangedSince(asked: CaptureDraft): CaptureDraft =
+        if (text != asked.text || picker?.toString() != asked.picker?.toString()) reading() else this
+
+    fun note(): String = requests.lastOrNull { it.typedNote() != null }?.typedNote() ?: options.optString("note")
+
+    fun refused(): CaptureDraft {
+        val kept = note().takeIf { it.length <= CAPTURE_NOTE_LIMIT } ?: options.optString("note")
+        return copy(options = JSONObject(options.toString()).put("note", kept), requests = emptyList(), queuedSave = null)
+    }
 
     fun state(): JSONObject = JSONObject().put("session", session).put("text", text).put("options", options).put("view", view)
         .put("picker", picker ?: JSONObject.NULL).put("expanded", expanded).put("captureId", captureId).put("pickerRequestId", pickerRequestId)
@@ -164,13 +179,18 @@ data class CaptureDraft(
 }
 
 
+internal fun <Engine, Reply> readThenPump(perform: (finished: () -> Unit, work: (Engine) -> Unit) -> Unit, ui: (() -> Unit) -> Unit, pump: () -> Unit,
+                                          read: (Engine) -> Reply, keep: (Reply) -> Unit) =
+    perform(pump) { engine -> val reply = read(engine); ui { keep(reply) } }
+
+
 fun CaptureDraft.asOneTask(plan: JSONObject): CaptureDraft = copy(text = plan.getString("text"), confirm = null, lineIds = emptyList(),
     linesText = null, queuedSave = "save",
     requests = requests + JSONObject().put("edit", JSONObject().put("type", "setNote").put("value", plan.getString("note"))))
 
 
 class CaptureStore(private val dir: File) {
-    private val file = File(dir, "capture")
+    val file = File(dir, "capture")
     fun read(): CaptureDraft? = runCatching { CaptureDraft.restore(JSONObject(file.readText())) }.getOrNull()
     fun write(state: JSONObject) {
         dir.mkdirs()
@@ -273,8 +293,8 @@ fun CapturePopup(model: InboxViewModel, draft: CaptureDraft) = with(model) {
     BoxWithConstraints(Modifier.fillMaxSize().windowScrim(theme.scrim).testTag("quick-capture")) {
         val sheetMax = max(260.dp, maxHeight - max(statusTop, 12.dp) - 8.dp)
         Box(Modifier.fillMaxSize().pointerInput(closable) { detectTapGestures { if (closable) closeCapture() } })
-        Column(Modifier.align(Alignment.BottomCenter).windowImePadding().widthIn(max = 860.dp).fillMaxWidth().heightIn(max = sheetMax)
-            .clip(RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp)).background(c.cardBg).pointerInput(Unit) { detectTapGestures { } }
+        Column(Modifier.align(sheetAlignment()).windowImePadding().widthIn(max = 860.dp).fillMaxWidth().heightIn(max = sheetMax)
+            .clip(sheetShape(20.dp)).background(c.cardBg).pointerInput(Unit) { detectTapGestures { } }
             .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = if (draft.expanded) max(20.dp, navigation + 12.dp) else max(12.dp, navigation + 6.dp))) {
             Row(Modifier.fillMaxWidth().padding(bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(copy.getString("title"), style = rnText(16, 700), color = c.text, maxLines = 2, modifier = Modifier.weight(1f).semantics { heading() })
@@ -390,7 +410,8 @@ fun CapturePopup(model: InboxViewModel, draft: CaptureDraft) = with(model) {
             if (!landscape) footer()
         }
 
-        ToastCard(model, Modifier.align(Alignment.BottomCenter).imePadding().padding(bottom = 16.dp))
+        val keyboardTop = WindowInsets.ime.asPaddingValues().calculateBottomPadding()
+        ToastCard(model, Modifier.align(Alignment.BottomCenter).windowImePadding().padding(bottom = 16.dp + (navigation - keyboardTop).coerceAtLeast(0.dp)))
         draft.picker?.let { picker -> view.child("picker")?.takeIf { it.getString("kind") == picker.getString("kind") }?.let { CapturePicker(model, draft, it, locked) } }
         draft.confirm?.let { LinesConfirm(model, it, locked) }
     }
@@ -498,10 +519,9 @@ private fun InboxViewModel.TitleField(value: String, label: String, enabled: Boo
 @Composable
 private fun NoteField(draft: CaptureDraft, placeholder: String, label: String, enabled: Boolean, send: (String) -> Unit) {
     val c = LocalTheme.current.colors
-    val coreValue = draft.options.optString("note")
-    val pending = draft.requests.isNotEmpty()
-    var field by remember(draft.session) { mutableStateOf(TextFieldValue(coreValue, TextRange(coreValue.length))) }
-    LaunchedEffect(draft.session, coreValue) { if (!pending && field.text != coreValue) field = TextFieldValue(coreValue, TextRange(coreValue.length)) }
+    val value = draft.note()
+    var field by remember(draft.session) { mutableStateOf(TextFieldValue(value, TextRange(value.length))) }
+    if (field.text != value) field = TextFieldValue(value, TextRange(value.length))
     val shape = RoundedCornerShape(12.dp)
     BasicTextField(field, { typed -> val changed = typed.text != field.text; field = typed; if (changed) send(typed.text) }, enabled = enabled,
         textStyle = rnText(15, 400).copy(color = if (enabled) c.text else c.secondaryText), cursorBrush = SolidColor(c.tint),
@@ -575,20 +595,24 @@ private fun RowScope.OptionChip(icon: ImageVector, label: String, description: S
 }
 
 
+internal fun focusChipDescription(focus: JSONObject): String =
+    focus.getString("accessibilityLabel").let { if (focus.getBoolean("enabled")) it else "${focus.getString("label")}. $it" }
+
+
 @Composable
 private fun RowScope.FocusChip(model: InboxViewModel, view: JSONObject, collapsed: Boolean, locked: Boolean) = with(model) {
     val theme = LocalTheme.current
     val c = theme.colors
     val focus = view.getJSONObject("focus")
     val on = focus.getBoolean("selected")
-    val label = focus.getString("accessibilityLabel")
+    val label = focusChipDescription(focus)
     val pill = RoundedCornerShape(999.dp)
-    Row(Modifier.then(if (collapsed) Modifier else Modifier.weight(1f).widthIn(min = 120.dp)).heightIn(min = if (collapsed) 40.dp else 44.dp)
+    Row(Modifier.fade(if (focus.getBoolean("enabled")) 1f else 0.5f).then(if (collapsed) Modifier else Modifier.weight(1f).widthIn(min = 120.dp)).heightIn(min = if (collapsed) 40.dp else 44.dp)
         .clip(pill).background(if (on) theme.starWash else c.filterBg).rnBorder(1.dp, if (on) theme.star else c.border, pill)
         .clickable(enabled = !locked, role = Role.Button) { editCapture(focus.getJSONObject("edit")) }
         .semantics { contentDescription = label; selected = on }.padding(horizontal = if (collapsed) 12.dp else 10.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
-        FocusStar(on, !focus.getBoolean("enabled"), 16, Modifier)
+        Icon(if (on) Lucide.StarFilled else Lucide.Star, null, tint = if (on) theme.star else c.text, modifier = Modifier.size(16.dp))
         Text(focus.getString("label"), style = rnText(12, 600), color = if (on) theme.star else c.text, maxLines = 1)
     }
 }
@@ -625,7 +649,7 @@ private fun DueDates(due: JSONObject, enabled: Boolean, send: (JSONObject) -> Un
 internal fun PickerCard(title: String, dismiss: () -> Unit, content: @Composable () -> Unit) {
     val theme = LocalTheme.current
     val c = theme.colors
-    Box(Modifier.fillMaxSize().windowScrim(theme.scrim).windowImePadding().pointerInput(Unit) { detectTapGestures { dismiss() } }.padding(horizontal = 20.dp),
+    Box(Modifier.fillMaxSize().windowScrim(theme.scrim).pointerInput(Unit) { detectTapGestures { dismiss() } }.windowImePadding().padding(horizontal = 20.dp),
         contentAlignment = Alignment.Center) {
         val shape = RoundedCornerShape(16.dp)
         Column(Modifier.fillMaxWidth().clip(shape).background(c.cardBg).rnBorder(1.dp, c.border, shape).pointerInput(Unit) { detectTapGestures { } }

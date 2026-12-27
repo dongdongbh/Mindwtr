@@ -57,6 +57,7 @@ import {
     differsOnlyByOlderPeerFields,
     hasSamePersistedOperationIdentity,
     keepOlderPeerFields,
+    keepsUnsetViewSections,
     olderPeerFieldsFor,
 } from './sync-older-peer-fields';
 
@@ -421,6 +422,7 @@ function* mergeEntitiesPass<T extends MergeableEntity>(
     let discardedLiveConflictWarnings = 0;
     let taskStatusResolutionWarnings = 0;
     let futureTimestampClampWarnings = 0;
+    let unsetViewSectionsKept = 0;
     let archiveTwinMerges = 0;
     let strippedArchiveClockMerges = 0;
     const olderPeerFields = olderPeerFieldsFor<T>(entityType);
@@ -844,11 +846,13 @@ function* mergeEntitiesPass<T extends MergeableEntity>(
 
         let mergedItem = mergeConflict ? mergeConflict(normalizedLocalItem, normalizedIncomingItem, winner) : winner;
         if (olderPeerFields.length > 0) {
+            const beforeKeep = mergedItem;
             mergedItem = keepOlderPeerFields(
                 olderPeerFields,
                 mergedItem,
                 winner === normalizedIncomingItem ? normalizedLocalItem : normalizedIncomingItem,
             );
+            if (keepsUnsetViewSections(beforeKeep, mergedItem)) unsetViewSectionsKept += 1;
         }
         if (archiveTwin) {
 
@@ -892,6 +896,12 @@ function* mergeEntitiesPass<T extends MergeableEntity>(
         });
     }
 
+    if (unsetViewSectionsKept > 0) {
+        logInfo('Sync merge kept view sections the newer copy did not have', {
+            scope: 'sync',
+            context: { releaseCheck: 'v1.4.1/view-sections-kept', entityType, count: unsetViewSectionsKept },
+        });
+    }
     if (archiveTwinMerges > 0) {
         logInfo('Sync merge joined copies archived on two devices', {
             scope: 'sync',

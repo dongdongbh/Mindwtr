@@ -266,6 +266,35 @@ final class BackupDocumentHostTests: XCTestCase {
         let final = try await snapshots(core); XCTAssertTrue(final.isEmpty)
     }
 
+    func testReplacementAndSnapshotQuestionsNameOtherDevicesOnlyWhileSyncIsOn() async throws {
+        let setup = host(calendarStorage: true); _ = try await setup.start()
+        _ = try await capture(setup, "Original fixture")
+        let (url, _) = try await source(setup)
+        let merge = try await setup.prepareBackupImport(url)
+        _ = try await setup.mergeBackupImport(merge.id)
+        let roster = try await snapshots(setup)
+        let reference = try json(XCTUnwrap(roster.first))
+        await setup.close()
+        for (backend, syncOn) in [("off", false), ("webdav", true)] {
+            let storage = try NativeDeviceKV(containerURL: root, bundleIdentifier: calendarNamespace)
+            try storage.set("@mindwtr_sync_backend", backend)
+            storage.close()
+            let core = host(calendarStorage: true); _ = try await core.start()
+            let replacement = try await core.prepareBackupImport(url, action: .replace)
+            let preview = try object(replacement.json)
+            let question = try object(await core.backupSnapshotRestoreModel(reference))
+            XCTAssertEqual(Set(preview.keys), Set(["valid", "title", "summary", "confirmLabel", "cancelLabel", "errorTitle", "errorMessage"]))
+            XCTAssertEqual(Set(question.keys), Set(["title", "message", "confirmLabel", "cancelLabel"]))
+            for text in [preview["summary"] as? String ?? "", question["message"] as? String ?? ""] {
+                XCTAssertFalse(text.isEmpty)
+                XCTAssertEqual(text.contains("Sync is on, so your other devices also get the restored data"), syncOn, text)
+                XCTAssertEqual(text.contains("This deletes 1 task(s) and 0 project(s) on all devices"), syncOn, text)
+            }
+            await core.discardBackupImport(replacement.id)
+            await core.close()
+        }
+    }
+
     func testConfirmationMergesLatestStateAndRestartUndoUsesExactSnapshot() async throws {
         let core = host(); _ = try await core.start()
         let original = try await capture(core, "Before preview")

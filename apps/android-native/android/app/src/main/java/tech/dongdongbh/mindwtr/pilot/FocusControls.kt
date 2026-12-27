@@ -381,9 +381,9 @@ private fun FocusSheet(model: InboxViewModel, filters: Boolean = false, tall: Bo
     val close = t("common.close")
     val bottom = if (filters) max(12.dp, windowNavigationBottom()) else 20.dp
     Box(Modifier.fillMaxSize().windowScrim(theme.scrim).clickable(role = Role.Button) { model.menu.focusControls.keepDialog(null) }.semantics { contentDescription = close }) {
-        val shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
+        val shape = sheetShape(24.dp)
         val height = (LocalConfiguration.current.screenHeightDp * (if (filters) 0.82f else 0.78f)).dp
-        Column(Modifier.align(Alignment.BottomCenter).windowImePadding().fillMaxWidth().then(if (tall) Modifier.height(height) else Modifier.heightIn(max = height))
+        Column(Modifier.align(sheetAlignment()).windowImePadding().fillMaxWidth().then(if (tall) Modifier.height(height) else Modifier.heightIn(max = height))
             .clip(shape).background(c.cardBg).rnBorder(1.dp, c.border, shape).pointerInput(Unit) { detectTapGestures { } }
             .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = bottom), content = content)
     }

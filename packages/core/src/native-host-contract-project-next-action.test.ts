@@ -601,11 +601,11 @@ describe('Reference prompt transactional receipt prerequisite', () => {
             const sent = value(await sqlite.host.prepareReferenceProjectNextAction({ request: sendRequest, origin: proof })).prepared;
             if (sent.operation.kind !== 'add') throw new Error('Expected Add');
             expect(sent.operation.task.suppressMindwtrReminders).toBe(false);
-            await useTaskStore.getState().updateSettings({ taskReminderDefault: 'skip' }); await flushPendingSave();
+            await useTaskStore.getState().updateSettings({ taskReminderDefault: 'skip', gtd: { defaultProjectTaskStatus: 'someday' } }); await flushPendingSave();
             const request = add(WRITE);
             const prepared = value(await sqlite.host.prepareReferenceProjectNextAction({ request, origin: proof })).prepared;
             if (prepared.operation.kind !== 'add') throw new Error('Expected Add');
-            expect(prepared.operation.task.suppressMindwtrReminders).toBe(true);
+            expect(prepared.operation.task).toMatchObject({ suppressMindwtrReminders: true, status: 'next' });
             expect(value(await sqlite.host.commitPreparedReferenceProjectNextAction({ request, prepared }))).toEqual(prepared.result);
             expect(useTaskStore.getState()._tasksById.get(prepared.operation.task.id)?.suppressMindwtrReminders).toBe(true);
             expect(value(sqlite.host.validatePreparedReferenceProjectNextAction({ request: sendRequest, prepared: sent }))).toEqual(sent.result);

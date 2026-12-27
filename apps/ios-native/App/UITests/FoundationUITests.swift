@@ -27,30 +27,58 @@ final class FoundationUITests: XCTestCase {
         replaceProjectNotesText(title, with: "Preview completion edited")
         let complete = app.buttons["task-preview-mark-done"]
         boardEnabled(complete)
+        XCTAssertFalse(app.staticTexts["Mark Done"].exists)
+        XCTAssertFalse(app.buttons["task-editor-layout-help"].exists)
+        let completionFrame = complete.frame
+        let titleFrame = title.frame
+        XCTAssertTrue(rtl ? completionFrame.midX > titleFrame.maxX - 4 : completionFrame.midX < titleFrame.minX + 4, "circle \(completionFrame) before title \(titleFrame)")
+        XCTAssertLessThanOrEqual(abs(completionFrame.minY - titleFrame.minY), 12)
+        XCTAssertGreaterThanOrEqual(completionFrame.width.rounded(), 44)
+        XCTAssertGreaterThanOrEqual(completionFrame.height.rounded(), 44)
         let status = editorRow(app, "status")
         XCTAssertTrue(status.exists)
-        let statusFrame = status.frame
-        let completionFrame = complete.frame
-        let statusCenter = CGPoint(x: statusFrame.midX, y: statusFrame.midY)
-        let completionCenter = CGPoint(x: completionFrame.midX, y: completionFrame.midY)
-        XCTAssertFalse(completionFrame.contains(statusCenter))
-        XCTAssertFalse(statusFrame.contains(completionCenter))
-        if !largest {
-            XCTAssertLessThan(statusCenter.x, completionFrame.minX)
-            XCTAssertTrue((completionFrame.minY...completionFrame.maxY).contains(statusCenter.y))
-        }
-        XCTAssertGreaterThanOrEqual(completionFrame.width, 44)
-        XCTAssertGreaterThanOrEqual(completionFrame.height, 44)
+        XCTAssertGreaterThan(status.frame.minY, titleFrame.minY)
         let picture = XCTAttachment(screenshot: app.screenshot()); picture.name = "Preview Mark Done"; picture.lifetime = .keepAlways; add(picture)
         complete.tap()
-        XCTAssertTrue(complete.waitForNonExistence(timeout: 40))
+        XCTAssertTrue(app.buttons["task-view-close"].waitForNonExistence(timeout: 40))
         XCTAssertFalse(app.buttons["persistence-retry"].exists)
+        boardEnabled(app.buttons["task-completion-undo"], timeout: 10)
+        XCTAssertFalse(app.buttons["Preview completion edited"].exists)
+        boardTap(app, "task-completion-undo")
+        boardEnabled(app.buttons["Preview completion edited"], timeout: 20)
         app.terminate(); app.launch()
         boardEnabled(app.buttons["capture-open"], timeout: 40)
+        boardEnabled(app.buttons["Preview completion edited"], timeout: 20)
         XCTAssertFalse(app.buttons["Preview completion original"].exists)
-        XCTAssertFalse(app.buttons["task-preview-mark-done"].exists)
+        app.buttons["Preview completion edited"].tap()
+        showTaskForm(app)
+        boardEnabled(app.buttons["task-preview-mark-done"])
+        editorRowValue(app, "status", equals: "Inbox")
     }
-    func testPreviewMarkDoneSavesDirtyDraftFromStatusCard() throws { try previewCompletionFlow(largest: false, rtl: false) }
+
+    func testPreviewMarkDoneOnARepeatCreatesOneNextTaskAndUndoRemovesIt() throws {
+        continueAfterFailure = false
+        let (app, _) = seededApp(seedDocument(tasks: [seedTask("repeat-water", "Water the plants", ["recurrence": ["rule": "daily"]])]))
+        app.launch(); defer { app.terminate() }
+        boardEnabled(app.buttons["capture-open"], timeout: 40)
+        let rows = app.buttons.matching(NSPredicate(format: "label == %@", "Water the plants"))
+        boardEnabled(rows.firstMatch, timeout: 20)
+        XCTAssertEqual(rows.count, 1)
+        rows.firstMatch.tap()
+        showTaskForm(app)
+        boardTap(app, "task-preview-mark-done")
+        boardEnabled(app.buttons["task-completion-undo"], timeout: 20)
+        boardEnabled(rows.firstMatch, timeout: 20)
+        XCTAssertEqual(rows.count, 1)
+        boardTap(app, "task-completion-undo")
+        XCTAssertTrue(app.buttons["task-completion-undo"].waitForNonExistence(timeout: 20))
+        boardEnabled(rows.firstMatch, timeout: 20)
+        XCTAssertEqual(rows.count, 1)
+        app.open(URL(string: "mindwtr-native-dev://open?task=repeat-water")!)
+        boardEnabled(app.buttons["task-preview-mark-done"], timeout: 30)
+        editorRowValue(app, "status", equals: "Inbox")
+    }
+    func testPreviewMarkDoneSavesTheDraftClosesAndOffersUndo() throws { try previewCompletionFlow(largest: false, rtl: false) }
     func testPreviewMarkDoneLargestTextDarkAndRTL() throws { try previewCompletionFlow(largest: true, rtl: true) }
 
     private func nativeShareApp(_ largest: Bool) throws -> (XCUIApplication, String) {
@@ -1477,7 +1505,7 @@ final class FoundationUITests: XCTestCase {
         let app = try task496App("HINT"); defer { app.terminate() }
         let toggle = app.switches["calendar-push-enabled"], hint = app.staticTexts["calendar-push-device-copies-hint"]
         task442Reveal(app, hint, in: app.scrollViews["calendar-settings-scroll"])
-        XCTAssertEqual(hint.label, "Each device adds its own copy of each event. If your calendars sync between devices, turn this on for one device only.")
+        XCTAssertEqual(hint.label, "If your calendars sync between devices, turn this on for one device only. Otherwise events appear more than once.")
         XCTAssertGreaterThanOrEqual(hint.frame.minY, toggle.frame.maxY - 0.5)
     }
 
@@ -1653,7 +1681,7 @@ final class FoundationUITests: XCTestCase {
         app.open(URL(string: url)!)
     }
 
-    private func task454OpenInRunningApp(_ url: String) {
+    func task454OpenInRunningApp(_ url: String) {
         XCUIDevice.shared.system.open(URL(string: url)!)
         let confirm = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Open"]
         if confirm.waitForExistence(timeout: 2) { confirm.tap() }
@@ -2203,7 +2231,7 @@ final class FoundationUITests: XCTestCase {
 
     private enum EncryptionStage { case off, on, locked }
 
-    private func localWebDAV(_ variable: String = "MINDWTR_LOCAL_WEBDAV") throws -> (base: String, user: String, password: String) {
+    func localWebDAV(_ variable: String = "MINDWTR_LOCAL_WEBDAV") throws -> (base: String, user: String, password: String) {
         guard let raw = ProcessInfo.processInfo.environment[variable] else {
             throw XCTSkip("Needs the run's local WebDAV fixture server in " + variable)
         }
@@ -2215,7 +2243,7 @@ final class FoundationUITests: XCTestCase {
         return (parts[0], parts[1], parts[2])
     }
 
-    private func localWebDAVCollection(_ variable: String = "MINDWTR_LOCAL_WEBDAV") throws -> String {
+    func localWebDAVCollection(_ variable: String = "MINDWTR_LOCAL_WEBDAV") throws -> String {
         let server = try localWebDAV(variable)
         let collection = server.base + "/" + UUID().uuidString.lowercased() + "/"
         var request = URLRequest(url: try XCTUnwrap(URL(string: collection)), timeoutInterval: 10)
@@ -2561,7 +2589,7 @@ final class FoundationUITests: XCTestCase {
         app.launch(); defer { app.terminate() }
         task371OpenSync(app, flow: "abandon")
         for name in encryptionFields("change") { XCTAssertFalse(app.secureTextFields["sync-encryption-" + name].exists) }
-        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label == %@", "Abandon the unfinished encryption change on this device only. Encryption turns off here and the sync location is not contacted, so it may stay partly encrypted, and this device keeps sync paused there. Finish or undo the change from a device that can reach it.")).firstMatch.exists)
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label == %@", "This gives up the unfinished change on this device only and turns encryption off here. The sync location may stay partly encrypted, so sync stays paused. Finish or undo the change from a device that can reach it.")).firstMatch.exists)
         revealPagedElement(app, app.buttons["sync-encryption-cancel"], in: app.scrollViews["sync-screen"])
         boardTap(app, "sync-encryption-cancel")
         let abandon = app.buttons["sync-encryption-open-abandon"]
@@ -2572,7 +2600,7 @@ final class FoundationUITests: XCTestCase {
         boardTap(app, "sync-encryption-abandon")
         let recheck = app.buttons["sync-encryption-recheck"]
         boardEnabled(recheck, timeout: 60)
-        let partly = app.staticTexts.matching(NSPredicate(format: "label == %@", "This sync location is partly encrypted: an encryption change was cut off there. Sync stays paused here so plain files never land beside encrypted ones. Finish or undo the change from a device that can reach it, then check again.")).firstMatch
+        let partly = app.staticTexts.matching(NSPredicate(format: "label == %@", "An encryption change was cut off, so this sync location is partly encrypted. Sync is paused. Finish or undo the change from a device that can reach it, then check again.")).firstMatch
         XCTAssertTrue(partly.exists)
         for id in ["open-enable", "open", "open-change", "open-disable", "open-abandon"] {
             XCTAssertFalse(app.buttons["sync-encryption-" + id].exists)
@@ -2601,7 +2629,7 @@ final class FoundationUITests: XCTestCase {
         task371OpenSync(app, openFlow: false)
         let recheck = app.buttons["sync-encryption-recheck"]
         boardEnabled(recheck, timeout: 30)
-        let partly = app.staticTexts.matching(NSPredicate(format: "label == %@", "This sync location is partly encrypted: an encryption change was cut off there. Sync stays paused here so plain files never land beside encrypted ones. Finish or undo the change from a device that can reach it, then check again.")).firstMatch
+        let partly = app.staticTexts.matching(NSPredicate(format: "label == %@", "An encryption change was cut off, so this sync location is partly encrypted. Sync is paused. Finish or undo the change from a device that can reach it, then check again.")).firstMatch
         XCTAssertTrue(partly.exists)
         revealPagedElement(app, recheck, in: app.scrollViews["sync-screen"])
         boardTap(app, "sync-encryption-recheck")
@@ -2623,7 +2651,7 @@ final class FoundationUITests: XCTestCase {
         app.launchArguments = ["--native-ui-test-library", library, "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         app.launch(); defer { app.terminate() }
         task371OpenSync(app, flow: "enable", backend: "off")
-        let hint = "Sync is not set up yet — the passphrase is saved on this device now, and the first sync uploads everything already encrypted."
+        let hint = "Sync is not set up yet. The passphrase is saved on this device, and the first sync uploads only encrypted data."
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label == %@", hint)).firstMatch.exists)
         for name in encryptionFields("enable") {
             task322Type(app, "sync-encryption-" + name, "synthetic-native-local-388", secure: true)
@@ -2648,7 +2676,7 @@ final class FoundationUITests: XCTestCase {
         app.launchArguments = ["--native-ui-test-library", library, "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         app.launch(); defer { app.terminate() }
         task371OpenSync(app, flow: "disable", backend: "off")
-        let warning = "Sync is not set up, so no synced files change — this only removes the passphrase and key from this device. A sync location that was encrypted earlier stays encrypted and still needs the passphrase."
+        let warning = "Sync is not set up, so no synced files change. This only removes the passphrase and key from this device. A location you encrypted before stays encrypted and still needs the passphrase."
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label == %@", warning)).firstMatch.exists)
         for name in encryptionFields("change") { XCTAssertFalse(app.secureTextFields["sync-encryption-" + name].exists) }
         revealPagedElement(app, app.buttons["sync-encryption-cancel"], in: app.scrollViews["sync-screen"])
@@ -2694,7 +2722,7 @@ final class FoundationUITests: XCTestCase {
         }
         revealPagedElement(app, app.buttons["sync-encryption-enable"], in: app.scrollViews["sync-screen"])
         boardTap(app, "sync-encryption-enable")
-        let refusal = app.staticTexts.matching(NSPredicate(format: "label == %@", "This WebDAV server does not provide or enforce safe version checks (strong ETags and conditional writes), so Mindwtr cannot safely sync or change encryption. Use a compatible WebDAV provider, File Sync, or Dropbox.")).firstMatch
+        let refusal = app.staticTexts.matching(NSPredicate(format: "label == %@", "This WebDAV server lacks the version checks (strong ETags) that safe sync needs. Use another WebDAV provider, File Sync or Dropbox.")).firstMatch
         XCTAssertTrue(refusal.waitForExistence(timeout: 60))
         boardEnabled(app.buttons["sync-back"], timeout: 60)
         for name in encryptionFields("enable") {
@@ -2818,7 +2846,7 @@ final class FoundationUITests: XCTestCase {
         app.launch(); task371OpenSync(app, flow: flow)
     }
 
-    private func task322OpenSync(_ app: XCUIApplication, expectsOff: Bool = true) {
+    func task322OpenSync(_ app: XCUIApplication, expectsOff: Bool = true) {
         if !app.buttons["settings-back"].exists {
             boardEnabled(app.buttons["tab-menu"], timeout: 30)
             boardTap(app, "tab-menu")
@@ -2843,7 +2871,7 @@ final class FoundationUITests: XCTestCase {
         XCTAssertFalse(app.buttons["sync-reload"].exists, "Reload settings shows only with typed fields or a page that needs a reload")
     }
 
-    private func task322WebDav(_ app: XCUIApplication) {
+    func task322WebDav(_ app: XCUIApplication) {
         let option = app.buttons["sync-option-webdav"]
         revealPagedElement(app, option, in: app.scrollViews["sync-screen"])
         boardTap(app, "sync-option-webdav")
@@ -2852,7 +2880,7 @@ final class FoundationUITests: XCTestCase {
         waitForExpectations(timeout: 15)
     }
 
-    private func task322Type(_ app: XCUIApplication, _ id: String, _ text: String, secure: Bool = false) {
+    func task322Type(_ app: XCUIApplication, _ id: String, _ text: String, secure: Bool = false) {
         let field = secure ? app.secureTextFields[id] : app.textFields[id]
         boardEnabled(field, timeout: 30)
         revealPagedElement(app, field, in: app.scrollViews["sync-screen"])
@@ -2881,7 +2909,7 @@ final class FoundationUITests: XCTestCase {
     private func task322RestartGate(_ app: XCUIApplication) {
         let gate = app.descendants(matching: .any).matching(identifier: "sync-restart-gate").firstMatch
         XCTAssertTrue(gate.waitForExistence(timeout: 30))
-        XCTAssertTrue(app.staticTexts["The operation could not be confirmed. Close and reopen Mindwtr before trying again."].exists)
+        XCTAssertTrue(app.staticTexts["Mindwtr could not confirm this. Close and reopen it before you try again."].exists)
         for id in ["tab-menu", "tab-inbox", "capture-open", "settings-back", "sync-back", "sync-save", "sync-now", "sync-test",
                    "sync-reload", "persistence-retry", "task-attachment-retry", "task-recovery-retry-checkpoint"] {
             XCTAssertFalse(app.buttons[id].exists, "Unknown Sync completion cannot expose editing or same-host retry")
@@ -3040,7 +3068,7 @@ final class FoundationUITests: XCTestCase {
         task322Type(app, "sync-token", token, secure: true)
         revealPagedElement(app, app.buttons["sync-save"], in: app.scrollViews["sync-screen"])
         boardTap(app, "sync-save")
-        expectation(for: NSPredicate(format: "exists == true AND label == %@", "Success\nSync completed!"),
+        expectation(for: NSPredicate(format: "exists == true AND label BEGINSWITH %@", "Success\nSync completed!"),
                     evaluatedWith: app.staticTexts["sync-status"])
         waitForExpectations(timeout: 60)
         boardEnabled(app.buttons["sync-back"], timeout: 60)
@@ -4024,7 +4052,7 @@ final class FoundationUITests: XCTestCase {
         _ = try XCTUnwrap(box.read()).get()
     }
 
-    private func staleSyncAppLog(_ library: String) -> [String]? {
+    func staleSyncAppLog(_ library: String) -> [String]? {
         #if targetEnvironment(simulator)
         let applications = URL(fileURLWithPath: NSHomeDirectory()).deletingLastPathComponent()
         let relative = "Library/Application Support/NativeUITests/" + library + "/logs/mindwtr.log"
@@ -4765,12 +4793,12 @@ final class FoundationUITests: XCTestCase {
         if XCUIDevice.shared.appearance != .light { XCUIDevice.shared.appearance = .light }
     }
 
-    private func assertScreenScheme(_ app: XCUIApplication, dark: Bool, file: StaticString = #filePath, line: UInt = #line) {
+    private func screenLuminance(_ app: XCUIApplication) -> Double? {
         guard let image = app.screenshot().image.cgImage,
               let context = CGContext(data: nil, width: 16, height: 16, bitsPerComponent: 8, bytesPerRow: 64,
                                       space: CGColorSpaceCreateDeviceRGB(),
                                       bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue),
-              let pixels = context.data else { return XCTFail("Screenshot pixels unavailable", file: file, line: line) }
+              let pixels = context.data else { return nil }
         context.interpolationQuality = .medium
         context.draw(image, in: CGRect(x: 0, y: 0, width: 16, height: 16))
         let bytes = pixels.bindMemory(to: UInt8.self, capacity: 1024)
@@ -4778,7 +4806,20 @@ final class FoundationUITests: XCTestCase {
         for index in stride(from: 0, to: 1024, by: 4) {
             total += 0.2126 * Double(bytes[index]) + 0.7152 * Double(bytes[index + 1]) + 0.0722 * Double(bytes[index + 2])
         }
-        let luminance = total / 256 / 255
+        return total / 256 / 255
+    }
+
+    private func assertScreenScheme(_ app: XCUIApplication, dark: Bool, file: StaticString = #filePath, line: UInt = #line) {
+        var luminance = screenLuminance(app)
+        for attempt in 1...20 where luminance.map({ ($0 < 0.5) != dark }) ?? true {
+            if attempt.isMultiple(of: 5) {
+                XCUIDevice.shared.appearance = dark ? .light : .dark
+                XCUIDevice.shared.appearance = dark ? .dark : .light
+            }
+            Thread.sleep(forTimeInterval: 0.5)
+            luminance = screenLuminance(app)
+        }
+        guard let luminance else { return XCTFail("Screenshot pixels unavailable", file: file, line: line) }
         XCTAssertEqual(luminance < 0.5, dark, "screen luminance \(luminance)", file: file, line: line)
     }
 
@@ -4813,8 +4854,7 @@ final class FoundationUITests: XCTestCase {
         let title = app.textFields["task-editor-title"]; boardEnabled(title)
         appendToTaskTitle(title, " draft")
         XCTAssertEqual(title.value as? String, "Task138 scheduled task draft")
-        boardTap(app, "task-more")
-        let skip = app.buttons["task-skip-occurrence"]; boardEnabled(skip)
+        let skip = taskMoreReveal(app, "task-skip-occurrence"); boardEnabled(skip)
         XCTAssertEqual(skip.label, "Skip this occurrence")
         let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = "Skip occurrence"; shot.lifetime = .keepAlways; add(shot)
         skip.tap()
@@ -5196,6 +5236,35 @@ final class FoundationUITests: XCTestCase {
         XCTAssertFalse(unscheduleItem(app).exists); app.terminate()
     }
 
+    func testCalendarScheduleShowMoreDaysRevealsLaterDays() {
+        continueAfterFailure = false
+        let start = Calendar.current.startOfDay(for: Date())
+        let tasks = (0..<30).map { offset -> [String: Any] in
+            let parts = Calendar.current.dateComponents([.year, .month, .day], from: Calendar.current.date(byAdding: .day, value: offset, to: start)!)
+            return seedTask("more-days-\(offset)", "More days task \(offset)", status: "next",
+                            ["startTime": String(format: "%04d-%02d-%02d", parts.year!, parts.month!, parts.day!)])
+        }
+        let (app, _) = seededApp(seedDocument(tasks: tasks, settings: ["calendar": ["viewMode": "schedule"]]))
+        app.launch(); defer { app.terminate() }
+        openUnscheduleCalendar(app)
+        boardTap(app, "calendar-mode-schedule")
+        let list = app.scrollViews["calendar-schedule"]
+        let later = app.buttons["calendar-item-scheduled-more-days-25"]
+        let more = app.buttons["calendar-more-days"]
+        revealPagedElement(app, more, in: list)
+        XCTAssertTrue(app.buttons["calendar-item-scheduled-more-days-17"].exists)
+        XCTAssertFalse(later.exists, "The first block stops after 18 days with items")
+        more.tap()
+        revealPagedElement(app, later, in: list)
+        XCTAssertTrue(later.isHittable)
+        let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = "Calendar Schedule more days"; shot.lifetime = .keepAlways; add(shot)
+        later.tap()
+        boardEnabled(app.buttons["calendar-action-cancel"])
+        boardTap(app, "calendar-action-cancel")
+        boardTap(app, "calendar-today")
+        expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: later); waitForExpectations(timeout: 15)
+    }
+
     private func calendarUnscheduleFailedSave(_ app: XCUIApplication) {
         app.launchArguments = ["--native-ui-test-library", seedLibrary(app, scheduledTaskSeed(129, today: true))]
         failCommit(app, "calendarUnscheduleCommit", count: 3)
@@ -5550,7 +5619,7 @@ final class FoundationUITests: XCTestCase {
         boardEnabled(capture, timeout: 30)
         XCTAssertTrue(app.buttons["capture-destination"].label.contains("Task1600 Project"))
         capture.tap(); capture.typeText("Task1600 project capture")
-        saveProjectCaptureAndCheckNextAction(app, capture: capture, task: "Task1600 project capture")
+        saveProjectCaptureAndCheckStatus(app, capture: capture, task: "Task1600 project capture")
     }
 
     func testProjectAddTaskButtonOpensEmptyAfterAnUnsavedDraftIsClosed() {
@@ -5577,7 +5646,7 @@ final class FoundationUITests: XCTestCase {
         expectation(for: NSPredicate(format: "label CONTAINS %@", "Task1600 Project"), evaluatedWith: app.buttons["capture-destination"])
         waitForExpectations(timeout: 30)
         capture.tap(); capture.typeText("Fresh project task 1600")
-        saveProjectCaptureAndCheckNextAction(app, capture: capture, task: "Fresh project task 1600")
+        saveProjectCaptureAndCheckStatus(app, capture: capture, task: "Fresh project task 1600")
         XCTAssertFalse(app.buttons["Stale draft 1600"].exists)
     }
 
@@ -5640,7 +5709,49 @@ final class FoundationUITests: XCTestCase {
         XCTAssertFalse(app.buttons["persistence-retry"].exists)
     }
 
-    private func saveProjectCaptureAndCheckNextAction(_ app: XCUIApplication, capture: XCUIElement, task: String) {
+    func testNewProjectTasksStartWithTheStatusChosenInSettings() {
+        let app = uiApp()
+        let section: [String: Any] = ["id": "task1600-section", "projectId": "task1600-project", "title": "Task1600 Section", "order": 0,
+                                      "createdAt": Self.seedTimestamp, "updatedAt": Self.seedTimestamp]
+        let seed = seedDocument(tasks: [seedTask("task1600-existing", "Task1600 existing task", status: "next",
+                                                 ["projectId": "task1600-project"])],
+                                projects: [seedProject("task1600-project", "Task1600 Project")], sections: [section])
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seed)]
+        defer { app.terminate() }
+        let project = "project-add-task-button", projectSection = "project-section-add-task-task1600-section"
+        for (choice, additions) in [("someday", [(project, "Task1600 from the project", "Someday"),
+                                                 (projectSection, "Task1600 from the section", "Someday"),
+                                                 (project, "Task1600 typed /next", "Next")]),
+                                    ("next", [(project, "Task1600 project again", "Next"),
+                                              (projectSection, "Task1600 section again", "Next")])] {
+            app.launch()
+            boardEnabled(app.buttons["tab-menu"], timeout: 30)
+            task103Open(app)
+            let option = task103Option(app, "defaultProjectTaskStatus", choice)
+            XCTAssertFalse(option.isSelected)
+            option.tap()
+            expectation(for: NSPredicate(format: "selected == true AND enabled == true"), evaluatedWith: option)
+            waitForExpectations(timeout: 20)
+            let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = "New project tasks start as " + choice; shot.lifetime = .keepAlways; add(shot)
+            app.terminate(); app.launch()
+            boardEnabled(app.buttons["tab-menu"], timeout: 30)
+            boardTap(app, "tab-menu"); boardTap(app, "menu-projects")
+            let projectRow = app.buttons["project-open-task1600-project"]
+            XCTAssertTrue(projectRow.waitForExistence(timeout: 30))
+            projectRow.coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.5)).tap()
+            XCTAssertTrue(app.staticTexts["project-detail-title"].waitForExistence(timeout: 30))
+            for (button, task, status) in additions {
+                boardTap(app, button)
+                let capture = app.textViews["capture-input"]
+                boardEnabled(capture, timeout: 30)
+                capture.tap(); capture.typeText(task)
+                saveProjectCaptureAndCheckStatus(app, capture: capture, task: task.replacingOccurrences(of: " /next", with: ""), status: status)
+            }
+            app.terminate()
+        }
+    }
+
+    private func saveProjectCaptureAndCheckStatus(_ app: XCUIApplication, capture: XCUIElement, task: String, status: String = "Next") {
         let title = app.staticTexts["project-detail-title"]
         boardTap(app, "capture-save")
         expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: capture)
@@ -5650,7 +5761,7 @@ final class FoundationUITests: XCTestCase {
         let row = app.scrollViews["project-detail-scroll"].buttons[task]
         boardEnabled(row, timeout: 30); row.tap(); showTaskForm(app)
         boardEnabled(app.textFields["task-editor-title"], timeout: 30)
-        editorRowValue(app, "status", equals: "Next")
+        editorRowValue(app, "status", equals: status)
         boardTap(app, "task-view-close")
         XCTAssertTrue(title.waitForExistence(timeout: 30))
         XCTAssertFalse(app.buttons["persistence-retry"].exists)
@@ -6988,12 +7099,21 @@ final class FoundationUITests: XCTestCase {
         app.terminate()
     }
 
-    func testOwnedEmptyDiscardCleanupRetryReleasesRecoveryGateThroughRestart() {
+    func testOwnedEmptyDiscardFinishesItsFileCleanupWithoutTheRecoveryScreenThroughRestart() {
+        discardOwnedEmptyDraft(cleanupInterrupted: false)
+    }
+
+    func testOwnedEmptyDiscardRetryFinishesAnInterruptedFileCleanupThroughRestart() {
+        discardOwnedEmptyDraft(cleanupInterrupted: true)
+    }
+
+    private func discardOwnedEmptyDraft(cleanupInterrupted: Bool) {
         continueAfterFailure = false
         let app = uiApp()
         let library = UUID().uuidString.lowercased()
         app.launchArguments = ["--native-ui-test-library", library]
-        print("Owned empty discard retry isolated library: " + library)
+        if cleanupInterrupted { app.launchEnvironment["MINDWTR_UI_TEST_FAIL_COMMIT"] = "attachmentOwnedDiscardFinish" }
+        print("Owned empty discard isolated library: " + library)
         app.launch()
         boardTap(app, "capture-open")
         let capture = app.textViews["capture-input"]
@@ -7016,20 +7136,22 @@ final class FoundationUITests: XCTestCase {
         XCTAssertFalse(app.staticTexts["task-attachment-error"].exists)
         boardTap(app, "task-view-close"); boardTap(app, "task-editor-discard")
         let gate = app.descendants(matching: .any).matching(identifier: "task-recovery-gate").firstMatch
-        XCTAssertTrue(gate.waitForExistence(timeout: 30))
-        let retry = app.buttons["task-attachment-retry"]
-        boardEnabled(retry, timeout: 30)
-        XCTAssertTrue(app.buttons["task-attachment-continue"].exists)
-        XCTAssertTrue(app.staticTexts["task-attachment-status"].label.contains("discarded"))
-        XCTAssertFalse(app.staticTexts["task-attachment-error"].exists)
-        retry.tap()
+        if cleanupInterrupted {
+            XCTAssertTrue(gate.waitForExistence(timeout: 30))
+            let retry = app.buttons["task-attachment-retry"]
+            boardEnabled(retry, timeout: 30)
+            XCTAssertTrue(app.buttons["task-attachment-continue"].exists)
+            XCTAssertTrue(app.staticTexts["task-attachment-status"].label.contains("discarded"))
+            XCTAssertTrue(app.staticTexts["task-attachment-error"].exists)
+            retry.tap()
+        }
         boardEnabled(app.buttons["tab-inbox"], timeout: 30)
         boardEnabled(row, timeout: 30)
         XCTAssertFalse(gate.exists)
         XCTAssertFalse(app.buttons["task-recovery-resume"].exists)
         XCTAssertFalse(app.buttons["task-recovery-open"].exists)
         XCTAssertFalse(app.buttons["Attachment discard unsaved"].exists)
-        app.terminate(); app.launch()
+        app.terminate(); app.launchEnvironment["MINDWTR_UI_TEST_FAIL_COMMIT"] = nil; app.launch()
         boardEnabled(app.buttons["tab-inbox"], timeout: 30)
         boardEnabled(row, timeout: 30)
         XCTAssertFalse(gate.exists)
@@ -7798,6 +7920,12 @@ final class FoundationUITests: XCTestCase {
         expectFocus(append, "Return keeps + Add Item focused for the next item")
         append.typeText("Charger\n")
         boardEnabled(app.buttons["task-view-checklist-toggle-1"])
+        taskMoreTap(app, "task-checklist-reveal")
+        expectFocus(append, "Checklist… while + Add Item already has the cursor keeps it with the keyboard up")
+        taskEndEditing(app)
+        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 10))
+        taskMoreTap(app, "task-checklist-reveal")
+        expectFocus(append, "Checklist… after the keyboard was dismissed focuses + Add Item again")
         let added = XCTAttachment(screenshot: XCUIScreen.main.screenshot()); added.name = "1692 checklist from the menu"; added.lifetime = .keepAlways; add(added)
         boardTap(app, "task-editor-save")
         boardEnabled(empty)
@@ -7812,7 +7940,15 @@ final class FoundationUITests: XCTestCase {
         let full = app.buttons["Buy groceries"]
         boardEnabled(full)
         full.tap()
-        taskMoreTap(app, "task-checklist-reveal")
+        boardTap(app, "task-more")
+        let menuOrder = ["task-editor-copy-link", "task-editor-copy-id", "task-share", "task-duplicate", "task-promote", "task-checklist-reveal", "task-cancel", "task-delete"]
+        XCTAssertTrue(app.buttons["task-delete"].waitForExistence(timeout: 10))
+        let shownOrder = menuOrder.filter { app.buttons[$0].exists }
+        XCTAssertEqual(shownOrder.filter { $0 != "task-cancel" }, menuOrder.filter { $0 != "task-cancel" })
+        XCTAssertEqual(shownOrder.sorted { app.buttons[$0].frame.minY < app.buttons[$1].frame.minY }, shownOrder,
+                       "Add checklist item… follows the safe actions and precedes Cancel and Delete")
+        let menu = XCTAttachment(screenshot: XCUIScreen.main.screenshot()); menu.name = "task editor more menu order"; menu.lifetime = .keepAlways; add(menu)
+        boardTap(app, "task-checklist-reveal")
         expectFocus(append, "Checklist… on a task with a checklist focuses + Add Item after the last one")
         XCTAssertEqual(app.buttons["task-view-checklist-toggle-0"].label, "Milk")
         let appended = XCTAttachment(screenshot: XCUIScreen.main.screenshot()); appended.name = "1692 checklist menu on a task with items"; appended.lifetime = .keepAlways; add(appended)
@@ -8560,10 +8696,15 @@ final class FoundationUITests: XCTestCase {
         }
         boardEnabled(title)
         XCTAssertEqual(title.value as? String, first)
-        for id in ["capture-open", "inbox-process-primary", "tab-menu"] {
-            XCTAssertFalse(app.buttons[id].exists && app.buttons[id].isEnabled)
-            XCTAssertFalse(app.buttons[id].isHittable)
+        func assertCovered(_ ids: [String]) {
+            for id in ids {
+                XCTAssertFalse(app.buttons[id].exists && app.buttons[id].isEnabled, id)
+                XCTAssertFalse(app.buttons[id].isHittable, id)
+            }
+            XCTAssertFalse(app.buttons["capture-open"].exists && app.buttons["capture-open"].isEnabled)
+            XCTAssertEqual(app.buttons["tab-menu"].isHittable, boardOnPad, "Only the window navigation of an iPad stays usable beside Process Inbox")
         }
+        assertCovered(["inbox-process-primary"])
         processText("process-inbox-title", "Process edited final")
         processTap("process-inbox-notes-toggle")
         processText("process-inbox-notes", "Saved notes final")
@@ -8595,12 +8736,12 @@ final class FoundationUITests: XCTestCase {
         XCTAssertEqual(app.staticTexts["process-inbox-progress"].label, "0/4 tasks")
         processTap("process-inbox-notes-toggle")
         XCTAssertEqual(app.descendants(matching: .any).matching(identifier: "process-inbox-notes").firstMatch.value as? String, "Saved notes final")
-        processText("process-inbox-title", "Unsaved close draft")
+        processText("process-inbox-title", "Saved by close")
         boardTap(app, "process-inbox-close")
         boardEnabled(app.buttons["inbox-process-primary"])
         boardTap(app, "inbox-process-primary")
         boardEnabled(title)
-        XCTAssertEqual(title.value as? String, "Process edited final")
+        XCTAssertEqual(title.value as? String, "Saved by close")
         boardTap(app, "process-inbox-close")
         if app.buttons["tab-review"].exists { boardTap(app, "tab-review") }
         else { boardTap(app, "tab-menu"); boardTap(app, "menu-review") }
@@ -8616,10 +8757,7 @@ final class FoundationUITests: XCTestCase {
             revealPagedElement(app, entry, in: app.scrollViews["review-guide-content-inbox"])
             boardTap(app, entry.identifier)
             boardEnabled(app.buttons["process-inbox-close"])
-            for id in ["review-guide-close", "review-guide-next", "tab-menu"] {
-                XCTAssertFalse(app.buttons[id].exists && app.buttons[id].isEnabled)
-                XCTAssertFalse(app.buttons[id].isHittable)
-            }
+            assertCovered(["review-guide-close", "review-guide-next"])
             boardTap(app, "process-inbox-close")
             boardEnabled(app.buttons["review-guide-close"])
             XCTAssertEqual(app.staticTexts["review-guide-step"].label, step)
@@ -8800,7 +8938,7 @@ final class FoundationUITests: XCTestCase {
         XCTAssertEqual(app.staticTexts.matching(NSPredicate(format: "identifier BEGINSWITH %@", "mind-sweep-captured-")).count, 0)
         for _ in 0..<4 { sweepTap("mind-sweep-next") }
         XCTAssertEqual(app.staticTexts["mind-sweep-summary-count"].label,
-            "Nothing surfaced this time — your head may already be clear.")
+            "Nothing captured this time.")
         boardTap(app, "mind-sweep-close")
         app.terminate(); app.launch()
         boardEnabled(app.buttons["search-open"], timeout: 30)
@@ -8908,6 +9046,36 @@ final class FoundationUITests: XCTestCase {
         XCTAssertEqual(cards.count, 1)
     }
 
+    func testBoardSwipeDeleteOffersUndoThatPutsTheCardBack() throws {
+        guard !boardOnPad else { throw XCTSkip("Side-by-side Board columns have no swipes") }
+        continueAfterFailure = false
+        let app = uiApp(); defer { app.terminate() }
+        app.launchArguments = ["--native-ui-test-library", boardSeedLibrary(app, [boardDraftTask()]),
+                               "-AppleLanguages", "(en-US)", "-AppleLocale", "en_US"]
+        app.launch(); boardEnabled(app.buttons["tab-menu"], timeout: 40)
+        boardOpen(app)
+        let card = app.buttons["board-task-n-draft"], undo = app.buttons["task-delete-undo"]
+        func deleteCard() {
+            revealPagedElement(app, card, in: app.scrollViews["board-scroll"])
+            card.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.5)).press(forDuration: 0.05,
+                thenDragTo: card.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.5)))
+            XCTAssertTrue(card.waitForNonExistence(timeout: 15))
+            boardEnabled(undo, timeout: 5)
+            XCTAssertEqual(app.staticTexts["task-delete-notice"].label, "Task deleted")
+        }
+        deleteCard()
+        boardTap(app, "task-delete-undo")
+        XCTAssertTrue(card.waitForExistence(timeout: 15), "Undo puts the card back on the Board")
+        XCTAssertFalse(undo.exists)
+        XCTAssertEqual(app.staticTexts["board-count-next"].label, "1")
+        deleteCard()
+        XCTAssertEqual(app.staticTexts["board-count-next"].label, "0")
+        app.terminate(); app.launch(); boardEnabled(app.buttons["tab-menu"], timeout: 40)
+        boardOpen(app)
+        XCTAssertEqual(app.staticTexts["board-count-next"].label, "0")
+        XCTAssertFalse(card.exists)
+    }
+
     private let boardStatuses = ["inbox", "next", "waiting", "someday", "done"]
 
     private var boardOnPad: Bool { UIDevice.current.userInterfaceIdiom == .pad }
@@ -8916,7 +9084,8 @@ final class FoundationUITests: XCTestCase {
         continueAfterFailure = false
         let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", boardSeedLibrary(app, tasks), "-AppleLanguages", "(en-US)",
-                               "-AppleLocale", "en_US", "-AppleInterfaceStyle", "Light"]
+                               "-AppleLocale", "en_US", "-AppleInterfaceStyle", "Light",
+                               "-mindwtr:view:sidebarHidden:v1", "<true/>"]
         app.launch(); boardEnabled(app.buttons["tab-menu"], timeout: 40)
         boardSelectAllAreas(app); boardOpen(app)
         return app
@@ -10104,12 +10273,16 @@ final class FoundationUITests: XCTestCase {
         let scroll = app.scrollViews["board-scroll"]
         revealPagedElement(app, app.buttons["board-more-next"], in: scroll)
         boardTap(app, "board-more-next")
+        expectation(for: NSPredicate(format: "count == 100"), evaluatedWith: tasks)
+        waitForExpectations(timeout: 15)
         boardEnabled(app.buttons["board-filter-open"])
-        XCTAssertEqual(tasks.count, 100)
+        let halfway = tasks.matching(NSPredicate(format: "label CONTAINS %@", "Native contexts page 75")).firstMatch
+        revealPagedElement(app, halfway, in: scroll)
         revealPagedElement(app, app.buttons["board-more-next"], in: scroll)
         boardTap(app, "board-more-next")
+        expectation(for: NSPredicate(format: "count == 103"), evaluatedWith: tasks)
+        waitForExpectations(timeout: 15)
         boardEnabled(app.buttons["board-filter-open"])
-        XCTAssertEqual(tasks.count, 103)
         XCTAssertFalse(app.buttons["board-more-next"].exists)
         let last = tasks.matching(NSPredicate(format: "label CONTAINS %@", "Native contexts page 102")).firstMatch
         revealPagedElement(app, last, in: scroll)
@@ -10190,6 +10363,13 @@ final class FoundationUITests: XCTestCase {
                        step + ": a real touch on " + id + " takes effect")
     }
 
+    private func openProjectRowDetails(_ app: XCUIApplication, _ id: String) {
+        let row = app.buttons["project-open-" + id], details = app.buttons["project-details-toggle"]
+        revealPagedElement(app, row, in: app.scrollViews["projects-scroll"], requireHittable: false)
+        provenTap(app, row, "Open the project", appears: details)
+        boardTap(app, "project-details-toggle")
+    }
+
     private func probeAttach(_ app: XCUIApplication, _ step: String, _ ids: [String] = []) {
         let probe = app.staticTexts["kept-tab-accessibility-probe"]
         var lines = ["kept-tab probe: " + (probe.exists ? probe.label : "missing")]
@@ -10208,7 +10388,7 @@ final class FoundationUITests: XCTestCase {
         attachHierarchy("PROBE " + step)
     }
 
-    private func boardEnabled(_ query: XCUIElement, timeout: TimeInterval = 10) {
+    func boardEnabled(_ query: XCUIElement, timeout: TimeInterval = 10) {
         let element = query.firstMatch
         if !element.exists, !element.waitForExistence(timeout: timeout) {
             attachHierarchy("Missing " + String(describing: element)); XCTFail("Element did not appear: \(element)")
@@ -10245,13 +10425,19 @@ final class FoundationUITests: XCTestCase {
         XCTAssertTrue(app.buttons["review-scope-done"].waitForNonExistence(timeout: 10))
     }
 
-    private func taskMoreTap(_ app: XCUIApplication, _ id: String) {
+    @discardableResult
+    private func taskMoreReveal(_ app: XCUIApplication, _ id: String) -> XCUIElement {
         boardTap(app, "task-more")
         let item = app.buttons[id]
         for _ in 0..<4 where !(item.waitForExistence(timeout: 2) && item.isHittable) {
             app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.6))
                 .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.25)))
         }
+        return item
+    }
+
+    private func taskMoreTap(_ app: XCUIApplication, _ id: String) {
+        taskMoreReveal(app, id)
         boardTap(app, id)
     }
 
@@ -10273,7 +10459,7 @@ final class FoundationUITests: XCTestCase {
         waitForFrameToSettle(element)
     }
 
-    private func boardTap(_ app: XCUIApplication, _ id: String) {
+    func boardTap(_ app: XCUIApplication, _ id: String) {
         let element = app.buttons.matching(identifier: id).firstMatch
         boardEnabled(element)
         if id.hasPrefix("menu-"), !element.isHittable,
@@ -10387,7 +10573,7 @@ final class FoundationUITests: XCTestCase {
         return top
     }
 
-    private func revealPagedElement(_ app: XCUIApplication, _ element: XCUIElement, in scroll: XCUIElement, more: String = "", ready: XCUIElement? = nil, outerEdge: Bool = false, requireHittable: Bool = true, settle: Bool = false) {
+    func revealPagedElement(_ app: XCUIApplication, _ element: XCUIElement, in scroll: XCUIElement, more: String = "", ready: XCUIElement? = nil, outerEdge: Bool = false, requireHittable: Bool = true, settle: Bool = false) {
         XCTAssertTrue(scroll.exists || scroll.waitForExistence(timeout: 10))
         func visibleViewport() -> CGRect {
             let pinnedCaptureFooter = scroll.identifier == "capture-scroll" && element.exists
@@ -10511,7 +10697,7 @@ final class FoundationUITests: XCTestCase {
         defer { XCUIDevice.shared.orientation = originalOrientation }
         XCUIDevice.shared.orientation = .portrait
         let app = uiApp()
-        app.launchArguments = ["--native-ui-test-kept-tab-accessibility"]
+        app.launchArguments = ["--native-ui-test-library", UUID().uuidString.lowercased(), "--native-ui-test-kept-tab-accessibility"]
         app.launch()
         boardEnabled(app.buttons["capture-open"], timeout: 30)
         boardSelectAllAreas(app)
@@ -10543,8 +10729,10 @@ final class FoundationUITests: XCTestCase {
         XCTAssertTrue(layout.waitForExistence(timeout: 10))
         for _ in 0..<6 {
             if timeline.frame.intersection(layout.frame).height >= 120 { break }
-            layout.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.8)).press(forDuration: 0.05,
-                thenDragTo: layout.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2)))
+            let origin = app.coordinate(withNormalizedOffset: .zero), x = layout.frame.midX
+            let startY = min(timeline.frame.minY, layout.frame.maxY) - 8
+            origin.withOffset(CGVector(dx: x, dy: startY)).press(forDuration: 0.05,
+                thenDragTo: origin.withOffset(CGVector(dx: x, dy: startY - 120)), withVelocity: .slow, thenHoldForDuration: 0.15)
         }
         let visibleTimeline = timeline.frame.intersection(layout.frame).intersection(app.frame)
         XCTAssertGreaterThanOrEqual(visibleTimeline.height, 120, "The timeline must actually be revealed, not only have an offscreen frame")
@@ -11958,6 +12146,43 @@ final class FoundationUITests: XCTestCase {
         }
         return seedDocument(tasks: rows + [seedTask(task, "Linked preview reference", status: "reference")],
                             projects: [seedProject(project, "Linked preview Project")])
+    }
+
+    func testAppLinksInADescriptionOpenExactlyOrOfferToCopyAndUnsafeLinksStayText() throws {
+        #if !targetEnvironment(simulator)
+        throw XCTSkip("A device can have Apple Mail and DEVONthink")
+        #else
+        let mail = "message://%3Cid%40mail.example%3E", item = "x-devonthink-item://7AECE09A-FCC7-4193-BE9E-2D7461715306"
+        let app = uiApp(), library = seedLibrary(app, seedDocument(tasks: [seedTask("app-links", "App links", status: "next",
+            ["isFocusedToday": true, "description": "[mail](\(mail)) and [item](\(item))\n\n[script](javascript:alert(1)) and [file](file:///etc/hosts)"])]))
+        app.launchArguments = ["--native-ui-test-library", library]
+        app.launch(); boardEnabled(app.buttons["tab-focus"], timeout: 30); boardTap(app, "tab-focus")
+        boardEnabled(app.buttons["task-title-app-links"]); app.buttons["task-title-app-links"].tap()
+        boardEnabled(app.buttons["task-view-close"])
+        XCTAssertTrue(app.links["mail"].waitForExistence(timeout: 10))
+        XCTAssertEqual(app.links.allElementsBoundByIndex.map(\.label), ["mail", "item"])
+        for word in ["script", "file"] {
+            XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", word)).firstMatch.exists, word)
+        }
+        let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = "app-links"; shot.lifetime = .keepAlways; add(shot)
+        let title = app.textFields["task-editor-title"]
+        for (label, href) in [("mail", mail), ("item", item)] {
+            app.links[label].tap()
+            let copy = app.alerts.buttons["Copy link"]
+            XCTAssertTrue(copy.waitForExistence(timeout: 10), "A link that no app opens says so")
+            XCTAssertTrue(app.alerts.staticTexts["Could not open this link. Make sure the app that handles it is installed. You can copy the link and open it there."].exists)
+            copy.tap()
+            XCTAssertTrue(app.alerts.firstMatch.waitForNonExistence(timeout: 5))
+            title.tap(); title.doubleTap()
+            let paste = app.menuItems["Paste"].exists ? app.menuItems["Paste"] : app.buttons["Paste"]
+            XCTAssertTrue(paste.waitForExistence(timeout: 5)); paste.tap()
+            expectation(for: NSPredicate(format: "value CONTAINS %@", href), evaluatedWith: title)
+            waitForExpectations(timeout: 10)
+        }
+        let handoffs = try XCTUnwrap(staleSyncAppLog(library)).filter { $0.contains("handoff failed") }
+        XCTAssertEqual(handoffs.count, 2)
+        app.terminate()
+        #endif
     }
 
     func testFocusDescriptionReferencesOpenLinkedTargets() {
@@ -14051,7 +14276,7 @@ final class FoundationUITests: XCTestCase {
         task89Area(app, index: index, title: title).tap()
         let alert = app.alerts.firstMatch
         XCTAssertTrue(alert.waitForExistence(timeout: 10))
-        XCTAssertTrue(alert.staticTexts["Delete this area? Projects and tasks in this area will be kept and moved to unassigned."].exists)
+        XCTAssertTrue(alert.staticTexts["Delete this area? Its projects and tasks stay, but without an area."].exists)
         boardEnabled(task84AlertButton(alert, id: "manage-area-delete-cancel", label: "Cancel"))
         boardEnabled(task84AlertButton(alert, id: "manage-area-delete-confirm", label: "Delete"))
         return alert
@@ -14675,7 +14900,7 @@ final class FoundationUITests: XCTestCase {
     }
 
 
-    private func task442Reveal(_ app: XCUIApplication, _ element: XCUIElement, in scroll: XCUIElement, requireEnabled: Bool = true) {
+    func task442Reveal(_ app: XCUIApplication, _ element: XCUIElement, in scroll: XCUIElement, requireEnabled: Bool = true) {
         XCTAssertTrue(scroll.waitForExistence(timeout: 10))
         func viewport() -> CGRect {
             var frame = scroll.frame.intersection(app.frame)
@@ -15477,7 +15702,7 @@ final class FoundationUITests: XCTestCase {
         var containedQueryRepeats = 0
         for _ in 0..<60 {
             if visible() { break }
-            let viewport = task467Viewport(app, scroll), row = element.frame
+            let viewport = task467Viewport(app, scroll), row = element.exists ? element.frame : .zero
             if requireHittable, element.identifier == "calendar-query", element.exists,
                row.minX >= viewport.minX, row.maxX <= viewport.maxX,
                row.minY >= viewport.minY, row.maxY <= viewport.maxY {
@@ -16462,6 +16687,118 @@ final class FoundationUITests: XCTestCase {
 
     func testGeneralCalendarSystemNormal() { task99Normal() }
     func testGeneralCalendarSystemLargest() { task99Normal() }
+
+    private func openJalaliDueDate(_ app: XCUIApplication, calendar: String) {
+        task97Open(app); task97Picker(app, "calendarSystem"); task97Choose(app, calendar)
+        boardTap(app, "general-back"); boardTap(app, "settings-back"); boardTap(app, "tab-inbox")
+        let row = app.descendants(matching: .any)["inbox-scroll"].firstMatch.buttons["task-title-jalali-due"]
+        boardEnabled(row, timeout: 20); row.tap()
+        showTaskForm(app)
+        editorOpenSheet(app, "dueDate")
+    }
+
+    private func openDueDatePicker(_ app: XCUIApplication, month: String, year: String) -> XCUIElement {
+        boardTap(app, "task-editor-dueDate")
+        let picker = app.datePickers["task-date-dueDate-picker"]
+        XCTAssertTrue(picker.waitForExistence(timeout: 10))
+        let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = "Due date picker " + year; shot.lifetime = .keepAlways; add(shot)
+        let title = picker.buttons["DatePicker.Show"].value as? String ?? ""
+        XCTAssertTrue(title.contains(month) && title.contains(year), title)
+        return picker
+    }
+
+    private func datePickerFollowsThePersianCalendar(language: String, month: String, gregorianMonth: String) {
+        let app = uiApp()
+        app.launchArguments = task99Arguments(seedLibrary(app, seedDocument(
+            tasks: [seedTask("jalali-due", "Jalali due", ["dueDate": "2026-03-22T17:30"])],
+            settings: ["language": language, "theme": "dark", "dateFormat": "ymd", "timeFormat": "24h", "weekStart": "monday"])), locale: "en_US")
+        app.launch(); defer { app.terminate() }
+        openJalaliDueDate(app, calendar: "jalali")
+        let picker = openDueDatePicker(app, month: month, year: "1405")
+        let days = picker.collectionViews.firstMatch.buttons
+        let firstMonday = days.containing(NSPredicate(format: "label == '3'")).firstMatch
+        XCTAssertTrue(firstMonday.waitForExistence(timeout: 5))
+        XCTAssertEqual(firstMonday.frame.midX, days.allElementsBoundByIndex.map(\.frame.midX).max() ?? 0, accuracy: 1,
+                       "The week starts on Monday, at the right side on a Persian iPhone")
+        let day = days.containing(NSPredicate(format: "label == '1'")).firstMatch
+        boardEnabled(day); day.tap()
+        boardTap(app, "task-date-dueDate-done")
+        editorSheetDone(app)
+        boardTap(app, "task-editor-save")
+        XCTAssertTrue(app.buttons["task-editor-save"].waitForNonExistence(timeout: 20))
+        openJalaliDueDate(app, calendar: "gregorian")
+        let saved = app.buttons["task-editor-dueDate"].value as? String ?? ""
+        XCTAssertTrue(saved.contains("2026-03-21") && saved.contains("17:30"), saved)
+        _ = openDueDatePicker(app, month: gregorianMonth, year: "2026")
+    }
+
+    func testDatePickerFollowsThePersianCalendarSetting() {
+        datePickerFollowsThePersianCalendar(language: "fa", month: "فروردین", gregorianMonth: "مارس")
+    }
+
+    func testDatePickerFollowsThePersianCalendarSettingInEnglish() {
+        datePickerFollowsThePersianCalendar(language: "en", month: "Farvardin", gregorianMonth: "March")
+    }
+
+    func testDatePickerOnAnIranianIPhoneShowsTheDigitsOfTheApp() {
+        for (due, month, day) in [("2026-12-25", "دی 1405", "4"), ("2025-03-20", "اسفند 1403", "30")] {
+            let app = uiApp()
+            app.launchArguments = task99Arguments(seedLibrary(app, seedDocument(
+                tasks: [seedTask("jalali-due", "Jalali due", ["dueDate": due])],
+                settings: ["language": "fa", "calendarSystem": "jalali"])))
+            app.launch()
+            let row = app.descendants(matching: .any)["inbox-scroll"].firstMatch.buttons["task-title-jalali-due"]
+            boardEnabled(row, timeout: 40); row.tap()
+            showTaskForm(app)
+            editorOpenSheet(app, "dueDate")
+            let words = month.split(separator: " ").map(String.init)
+            let picker = openDueDatePicker(app, month: words[0], year: words[1])
+            let selected = picker.collectionViews.firstMatch.buttons.containing(NSPredicate(format: "label == %@", day)).firstMatch
+            XCTAssertTrue(selected.exists && selected.isSelected, due)
+            app.terminate()
+        }
+    }
+
+    func testCompactAndWheelDatePickersFollowThePersianCalendar() {
+        let app = uiApp()
+        app.launchArguments = task99Arguments(seedLibrary(app, seedDocument(
+            tasks: [seedTask("jalali-done", "Jalali done")],
+            projects: [seedProject("jalali-project", "Jalali project", ["reviewAt": "2026-03-21T21:00:00.000Z"])],
+            settings: ["language": "en", "calendarSystem": "jalali", "features": ["projects": true]])), locale: "en_US")
+        app.launchEnvironment["TZ"] = "Asia/Tehran"
+        app.launch(); defer { app.terminate() }
+        let status = app.buttons["task-status-jalali-done"].firstMatch
+        boardEnabled(status, timeout: 40); status.tap()
+        boardTap(app, "task-status-completion-time")
+        XCTAssertTrue(app.datePickers["row-backdate-picker"].waitForExistence(timeout: 20))
+        let wheel = app.pickerWheels.element(boundBy: 0)
+        wheel.swipeDown(velocity: .slow)
+        let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = "Completion time wheel"; shot.lifetime = .keepAlways; add(shot)
+        let shown = wheel.value as? String ?? ""
+        let calendar = Calendar(identifier: .persian)
+        XCTAssertTrue((calendar.monthSymbols + calendar.shortMonthSymbols).contains { shown.contains($0) }, shown)
+        boardTap(app, "row-backdate-cancel")
+        boardTap(app, "tab-menu"); boardTap(app, "menu-projects")
+        let project = app.buttons["project-open-jalali-project"]
+        boardEnabled(project)
+        project.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.5)).tap()
+        boardTap(app, "project-details-toggle")
+        let open = app.buttons["project-review-date-open"]
+        revealPagedElement(app, open, in: pageScroll(app))
+        boardEnabled(open); open.tap()
+        let picker = app.datePickers["project-date-picker"]
+        boardEnabled(picker)
+        revealPagedElement(app, picker, in: pageScroll(app))
+        picker.tap()
+        XCTAssertTrue(app.buttons["DatePicker.Show"].waitForExistence(timeout: 10))
+        let popover = XCTAttachment(screenshot: app.screenshot()); popover.name = "Project review date"; popover.lifetime = .keepAlways; add(popover)
+        XCTAssertTrue((app.buttons["DatePicker.Show"].value as? String ?? "").contains("Farvardin 1405"))
+        let days = app.collectionViews.containing(NSPredicate(format: "label == '31'")).firstMatch.buttons
+        XCTAssertTrue(days.containing(NSPredicate(format: "label == '2'")).firstMatch.isSelected, "The review day is the day in Tehran")
+        days.containing(NSPredicate(format: "label == '1'")).firstMatch.tap()
+        expectation(for: NSPredicate(format: "label CONTAINS '1405/01/01'"), evaluatedWith: open)
+        waitForExpectations(timeout: 15)
+    }
 
     func testGeneralCalendarSystemPersianPreferredLanguage() {
         let app = uiApp(); app.launchArguments = task99Arguments(seedLibrary(app, seedDocument()), language: "fa", locale: "en_US")
@@ -17585,6 +17922,98 @@ final class FoundationUITests: XCTestCase {
         app.terminate()
     }
 
+    func testExpandAllWithFiveThousandTasksBuildsOnlyTheRowsNearTheScreen() {
+        continueAfterFailure = false
+        let app = uiApp()
+        let projects = (0..<5).map { seedProject("large-\($0)", "Large project \($0)") }
+        let tasks = (0..<5_000).map { seedTask("large-task-\($0)", "Large task \($0)", status: "next", ["projectId": "large-\($0 / 1_000)"]) }
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seedDocument(tasks: tasks, projects: projects)),
+                               "-AppleLanguages", "(en-US)", "-AppleLocale", "en_US"]
+        app.launch(); defer { app.terminate() }
+        openProjectRows(app)
+        boardEnabled(app.buttons["projects-expand-all"], timeout: 60)
+        let openTasks = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "project-open-task-"))
+        let start = Date()
+        app.buttons["projects-expand-all"].tap()
+        XCTAssertTrue(openTasks.firstMatch.waitForExistence(timeout: 120))
+        print("EXPAND-ALL seconds=\(Date().timeIntervalSince(start)) rows=\(openTasks.count)")
+        XCTAssertLessThan(openTasks.count, 200)
+    }
+
+    func testProjectsListRowExpandsOpenTasksAndOpensOneInTheEditor() {
+        let app = uiApp()
+        app.launchArguments = ["--native-ui-test-library", UUID().uuidString.lowercased()]
+        app.launch()
+        let suffix = String(UUID().uuidString.prefix(8))
+        let projectTitle = "Expand " + suffix
+        for title in ["First open " + suffix, "Second open " + suffix] {
+            boardEnabled(app.buttons["capture-open"], timeout: 30)
+            app.buttons["capture-open"].tap()
+            app.textViews["capture-input"].typeText(title + " +" + projectTitle)
+            boardTap(app, "capture-save")
+        }
+        openProjectRows(app)
+        let project = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@ AND label CONTAINS %@", "project-open-", projectTitle)).firstMatch
+        boardEnabled(project, timeout: 20)
+        let id = String(project.identifier.dropFirst("project-open-".count))
+        let openTasks = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "project-open-task-"))
+        XCTAssertEqual(openTasks.count, 0)
+        boardTap(app, "project-row-tasks-" + id)
+        let first = openTasks.matching(NSPredicate(format: "label == %@", "First open " + suffix)).firstMatch
+        let second = openTasks.matching(NSPredicate(format: "label == %@", "Second open " + suffix)).firstMatch
+        boardEnabled(first, timeout: 20)
+        boardEnabled(second)
+        XCTAssertLessThan(first.frame.minY, second.frame.minY)
+        XCTAssertGreaterThan(first.frame.minY, project.frame.minY)
+        let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = "Projects list row expanded to its open tasks"
+        shot.lifetime = .keepAlways; add(shot)
+        XCTAssertEqual(app.buttons["projects-expand-all"].label, "Collapse all")
+        boardTap(app, "projects-expand-all")
+        XCTAssertTrue(first.waitForNonExistence(timeout: 10))
+        XCTAssertEqual(app.buttons["projects-expand-all"].label, "Expand projects")
+        boardTap(app, "projects-expand-all")
+        boardEnabled(second, timeout: 20)
+        second.tap()
+        showTaskForm(app)
+        XCTAssertEqual(app.textFields["task-editor-title"].value as? String, "Second open " + suffix)
+        app.terminate()
+    }
+
+    func testProjectDetailViewOptionsButtonShowsSlidersAndOpensOptions() {
+        let app = uiApp()
+        app.launchArguments = ["--native-ui-test-library", UUID().uuidString.lowercased()]
+        defer { XCUIDevice.shared.appearance = .light }
+        app.launch()
+        let suffix = String(UUID().uuidString.prefix(8))
+        let projectTitle = "Sliders " + suffix
+        boardEnabled(app.buttons["capture-open"], timeout: 30)
+        app.buttons["capture-open"].tap()
+        app.textViews["capture-input"].typeText("Open task " + suffix + " +" + projectTitle)
+        boardTap(app, "capture-save")
+        for dark in [false, true] {
+            if dark {
+                app.terminate()
+                XCUIDevice.shared.appearance = .dark
+                app.launch()
+                boardEnabled(app.buttons["capture-open"], timeout: 30)
+            }
+            openProjectRows(app)
+            let project = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@ AND label CONTAINS %@", "project-open-", projectTitle)).firstMatch
+            boardEnabled(project, timeout: 20)
+            project.tap()
+            let options = app.buttons["project-task-view-options-button"]
+            boardEnabled(options, timeout: 20)
+            boardEnabled(app.buttons["project-actions-menu"])
+            XCTAssertEqual(options.label, "More options")
+            assertScreenScheme(app, dark: dark)
+            let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = "Project header view options sliders " + (dark ? "dark" : "light")
+            shot.lifetime = .keepAlways; add(shot)
+        }
+        app.buttons["project-task-view-options-button"].tap()
+        boardEnabled(app.buttons["project-view-sort-option"], timeout: 10)
+        app.terminate()
+    }
+
     func testProjectsListRowSwipeDuplicateAndDeleteWithUndo() {
         let app = projectRowsApp("Project row swipe")
         let gamma = createProjectRow(app, "Row Gamma")
@@ -18384,15 +18813,13 @@ final class FoundationUITests: XCTestCase {
         failCommit(app, "projectDateCommit", count: 3)
         app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seedDocument(
             projects: [seedProject(target, "Metadata parallel Project", ["startDate": "2027-03-08T12:00:00.000Z"])],
-            settings: ["language": "en", "theme": "light", "features": ["projects": true]]))]
+            settings: ["language": "en", "theme": "light", "features": ["projects": true]])), "--native-ui-test-kept-tab-accessibility"]
         app.launch()
         boardEnabled(app.buttons["tab-menu"], timeout: 30)
         boardTap(app, "tab-menu"); boardTap(app, "menu-projects")
         let picker = app.datePickers["project-date-picker"]
         func openStartDate() -> XCUIElementQuery {
-            let row = app.buttons["project-open-" + target]
-            revealPagedElement(app, row, in: app.scrollViews["projects-scroll"])
-            row.tap(); boardTap(app, "project-details-toggle")
+            openProjectRowDetails(app, target)
             let open = app.buttons["project-start-date-open"]
             revealPagedElement(app, open, in: pageScroll(app))
             boardEnabled(open); open.tap()
@@ -18615,6 +19042,11 @@ final class FoundationUITests: XCTestCase {
         projectSectionOrder(seed: projectFamilySeed(sections: ["Renamed Section", "Renamed Section", "Third Section"]))
     }
 
+    private func closeProjectSections(_ app: XCUIApplication) {
+        boardTap(app, "project-sections-close")
+        XCTAssertTrue(app.scrollViews["project-sections-scroll"].waitForNonExistence(timeout: 10))
+    }
+
     private func projectSectionOrder(seed: String) {
         let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seed)]
@@ -18678,7 +19110,7 @@ final class FoundationUITests: XCTestCase {
         boardTap(app, "project-sections-close"); boardTap(app, "project-back")
         app.terminate(); app.launch(); projects(); open(); tap("project-sections-open")
         assertOrder([second, first, third])
-        boardTap(app, "project-sections-close"); tap("project-notes-toggle")
+        closeProjectSections(app); tap("project-notes-toggle")
         XCTAssertEqual(notes.value as? String, "Notes before Section order\n")
         boardTap(app, "project-back"); app.terminate()
     }
@@ -18884,7 +19316,7 @@ final class FoundationUITests: XCTestCase {
         app.terminate(); app.launch(); projects(); open(); tap("project-sections-open")
         XCTAssertFalse(app.staticTexts["project-section-row-" + first].exists)
         XCTAssertEqual(app.staticTexts["project-section-row-" + second].label, "Renamed Section")
-        boardTap(app, "project-sections-close"); tap("project-notes-toggle")
+        closeProjectSections(app); tap("project-notes-toggle")
         XCTAssertEqual(notes.value as? String, "Notes before Section delete\n")
         boardTap(app, "project-back"); app.terminate()
     }
@@ -19031,7 +19463,7 @@ final class FoundationUITests: XCTestCase {
         XCTAssertFalse(title.exists); boardTap(app, "project-sections-close"); boardTap(app, "project-back")
         app.terminate(); app.launch(); projects(); open(); tap("project-sections-open")
         saved(first, "Renamed Section"); saved(second, "Renamed Section")
-        boardTap(app, "project-sections-close"); tap("project-notes-toggle")
+        closeProjectSections(app); tap("project-notes-toggle")
         XCTAssertEqual(notes.value as? String, "Notes before Section rename\n")
         boardTap(app, "project-back"); app.terminate()
     }
@@ -19095,7 +19527,7 @@ final class FoundationUITests: XCTestCase {
         XCTAssertFalse(title.exists)
         XCTAssertEqual(app.staticTexts["project-section-row-" + first].label, "Retry Section rename")
         XCTAssertEqual(app.staticTexts["project-section-row-7ede4d8e-359b-4612-8d5f-f0f11e9218a9"].label, "Native Section")
-        boardTap(app, "project-sections-close"); tap("project-sections-open")
+        closeProjectSections(app); tap("project-sections-open")
         XCTAssertEqual(app.staticTexts["project-section-row-" + first].label, "Retry Section rename")
         boardTap(app, "project-sections-close"); boardTap(app, "project-back")
         app.terminate()
@@ -19648,7 +20080,7 @@ final class FoundationUITests: XCTestCase {
 
     private func projectReviewDates(seed: String) {
         let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seed)]
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seed), "--native-ui-test-kept-tab-accessibility"]
         app.launchEnvironment["TZ"] = "America/New_York"
         app.launch()
         let picker = app.datePickers["project-date-picker"]
@@ -19665,11 +20097,7 @@ final class FoundationUITests: XCTestCase {
             boardEnabled(app.buttons["tab-menu"], timeout: 30)
             boardTap(app, "tab-menu"); boardTap(app, "menu-projects")
         }
-        func open(_ id: String) {
-            let row = app.buttons["project-open-" + id]
-            revealPagedElement(app, row, in: app.scrollViews["projects-scroll"])
-            row.tap(); boardTap(app, "project-details-toggle")
-        }
+        func open(_ id: String) { openProjectRowDetails(app, id) }
         func day(_ expected: String, change: String? = nil) {
             XCTAssertTrue(picker.waitForExistence(timeout: 10))
             let days = openProjectDateCalendar(app)
@@ -21333,7 +21761,7 @@ final class FoundationUITests: XCTestCase {
             XCTAssertFalse(app.textFields["focus-saved-name"].isEnabled)
             XCTAssertEqual(app.textFields["focus-saved-name"].value as? String, "Native recovered filter")
             let retry = app.buttons["focus-saved-retry"]
-            boardEnabled(retry); XCTAssertTrue(retry.isHittable); XCTAssertGreaterThanOrEqual(retry.frame.height, 44)
+            boardEnabled(retry); XCTAssertTrue(retry.isHittable); XCTAssertGreaterThanOrEqual(retry.frame.height, 44 - 0.01)
             retry.tap(); boardEnabled(retry)
         }
         let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = "Saved filter exact retry"; shot.lifetime = .keepAlways; add(shot)
@@ -23934,8 +24362,7 @@ final class FoundationUITests: XCTestCase {
             boardEnabled(app.textFields["task-editor-title"], timeout: 30)
         }
         func convert() {
-            boardTap(app, "task-more")
-            let action = app.buttons["task-reference-action-menu"]; boardEnabled(action)
+            let action = taskMoreReveal(app, "task-reference-action-menu"); boardEnabled(action)
             XCTAssertTrue(action.isHittable)
             let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = "Reference action menu"; shot.lifetime = .keepAlways; add(shot)
             action.tap()
@@ -25876,6 +26303,85 @@ final class FoundationUITests: XCTestCase {
         app.terminate()
     }
 
+    func testReturnDuringLeaveSyncOpensScreensWhileSelfHostedSyncStalls() throws {
+        guard let cloud = try localCloud("native-selfhosted-1682-", variable: "MINDWTR_LOCAL_CLOUD_STALL") else {
+            throw XCTSkip("Needs a stalling self-hosted fixture in MINDWTR_LOCAL_CLOUD_STALL")
+        }
+        try localCloudControl(cloud.url, "release")
+        continueAfterFailure = false
+        let library = UUID().uuidString.lowercased(), title = "Task1682 leave row"
+        try localCloudData(cloud.url, token: cloud.token, tasks: [seedTask("task1682-leave", title)])
+        connectLocalCloud(library, url: cloud.url, token: cloud.token)
+        defer { try? localCloudControl(cloud.url, "release") }
+        let app = encryptionApp(library)
+        app.launch()
+        let row = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", title)).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 30))
+        Thread.sleep(forTimeInterval: 8)
+        try localCloudControl(cloud.url, "stall")
+        boardTap(app, "capture-open")
+        let capture = app.textViews["capture-input"]
+        boardEnabled(capture, timeout: 3); capture.tap(); capture.typeText("Task1682 saved before leaving")
+        boardTap(app, "capture-save")
+        XCTAssertTrue(app.buttons["Task1682 saved before leaving"].waitForExistence(timeout: 5))
+        XCUIDevice.shared.press(.home)
+        var held = 0
+        for _ in 0..<20 where held == 0 {
+            held = try localCloudHeld(cloud.url)
+            if held == 0 { Thread.sleep(forTimeInterval: 0.5) }
+        }
+        XCTAssertGreaterThan(held, 0, "Leaving the app with an unsynced change starts a sync that waits on the server")
+        app.activate()
+        XCTAssertTrue(app.wait(for: .runningForeground, timeout: 10))
+        boardEnabled(app.buttons["tab-focus"], timeout: 10)
+        Thread.sleep(forTimeInterval: 1)
+        try assertScreensFillWhileSyncStalls(app, cloud: cloud.url, moment: "return during the leave sync")
+        app.terminate()
+    }
+
+    func testPullWhileTheLeaveSyncStallsSaysTheAppIsBusy() throws {
+        guard let cloud = try localCloud("native-selfhosted-1682-", variable: "MINDWTR_LOCAL_CLOUD_STALL") else {
+            throw XCTSkip("Needs a stalling self-hosted fixture in MINDWTR_LOCAL_CLOUD_STALL")
+        }
+        try localCloudControl(cloud.url, "release")
+        continueAfterFailure = false
+        let library = UUID().uuidString.lowercased(), title = "Stalled pull row"
+        try localCloudData(cloud.url, token: cloud.token, tasks: [seedTask("stalled-pull", title)])
+        connectLocalCloud(library, url: cloud.url, token: cloud.token)
+        defer { try? localCloudControl(cloud.url, "release") }
+        let app = encryptionApp(library)
+        app.launch(); defer { app.terminate() }
+        let row = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", title)).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 30))
+        Thread.sleep(forTimeInterval: 8)
+        try localCloudControl(cloud.url, "stall")
+        boardTap(app, "capture-open")
+        let capture = app.textViews["capture-input"]
+        boardEnabled(capture, timeout: 3); capture.tap(); capture.typeText("Stalled pull capture")
+        boardTap(app, "capture-save")
+        XCTAssertTrue(app.buttons["Stalled pull capture"].waitForExistence(timeout: 5))
+        XCUIDevice.shared.press(.home)
+        var held = 0
+        for _ in 0..<20 where held == 0 {
+            held = try localCloudHeld(cloud.url)
+            if held == 0 { Thread.sleep(forTimeInterval: 0.5) }
+        }
+        XCTAssertGreaterThan(held, 0, "Leaving the app with an unsynced change starts a sync that waits on the server")
+        app.activate()
+        XCTAssertTrue(app.wait(for: .runningForeground, timeout: 10))
+        boardEnabled(app.buttons["tab-focus"], timeout: 10)
+        let inbox = app.descendants(matching: .any)["inbox-scroll"].firstMatch
+        XCTAssertTrue(inbox.waitForExistence(timeout: 10))
+        let toast = app.descendants(matching: .any)["sync-error-toast"]
+        withoutIdleWait(app, reason: "The refresh spinner turns while the pull waits, and the message shows for only 4.2 seconds after that.") {
+            inbox.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2))
+                .press(forDuration: 0.1, thenDragTo: inbox.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.85)))
+        }
+        XCTAssertTrue(toast.waitForExistence(timeout: 12), "A pull that cannot start says so")
+        XCTAssertEqual(toast.label, "Mindwtr is finishing other work. Try again in a moment.")
+        XCTAssertGreaterThan(try localCloudHeld(cloud.url), 0, "The leave sync was still waiting on the server when the message showed")
+    }
+
     func testAppLockMalformedSavedFlagConcealsContent() throws {
         guard ProcessInfo.processInfo.environment["MINDWTR_UI_MALFORMED_APP_LOCK_LIBRARY"] == "18f1c2d3-516c-4b42-b132-ee7b021c3d5f" else {
             throw XCTSkip("Needs the staged library 18f1c2d3 with a malformed saved app lock flag; backup import drops settings.security, so the seed hook cannot write it")
@@ -26022,7 +26528,7 @@ final class FoundationUITests: XCTestCase {
         task103Time(app, "930", expected: "09:30")
         task103Time(app, "", expected: "")
         task103Time(app, "09:30", expected: "09:30")
-        for (field, value) in [("focusTaskLimit", "3"), ("defaultProjectFlowMode", "sequential")] {
+        for (field, value) in [("focusTaskLimit", "3"), ("defaultProjectFlowMode", "sequential"), ("defaultProjectTaskStatus", "someday")] {
             let option = task103Option(app, field, value); option.tap()
             expectation(for: NSPredicate(format: "selected == true AND enabled == true"), evaluatedWith: option)
             waitForExpectations(timeout: 20)
@@ -26033,6 +26539,7 @@ final class FoundationUITests: XCTestCase {
         XCTAssertEqual(app.textFields["gtd-defaultScheduleTime"].value as? String, "09:30")
         XCTAssertTrue(task103Option(app, "focusTaskLimit", "3").isSelected)
         XCTAssertTrue(task103Option(app, "defaultProjectFlowMode", "sequential").isSelected)
+        XCTAssertTrue(task103Option(app, "defaultProjectTaskStatus", "someday").isSelected)
         boardTap(app, "gtd-back"); boardEnabled(app.buttons["settings-back"])
         app.terminate()
     }
@@ -26754,6 +27261,16 @@ final class FoundationUITests: XCTestCase {
         }
     }
 
+    private func taskEditorHeaderFieldPinned(_ app: XCUIApplication, _ id: String) {
+        let row = app.descendants(matching: .any).matching(identifier: "gtd-taskEditorField-" + id).firstMatch
+        revealPagedElement(app, row, in: app.scrollViews["gtd-taskEditor-scroll"])
+        XCTAssertTrue(row.label.contains("In header"), row.label)
+        XCTAssertFalse(app.buttons["gtd-taskEditorField-" + id].exists, "A header field opens no sheet, so it cannot move")
+        XCTAssertTrue(app.buttons["gtd-taskEditorFieldVisible-" + id].exists, "A header field keeps its hide switch")
+        let basic = app.buttons["gtd-editor-group-basic"]
+        if basic.exists { XCTAssertLessThan(row.frame.minY, basic.frame.minY, "Header fields sit above the groups") }
+    }
+
     private func task145OpenField(_ app: XCUIApplication, _ field: String, group: String) {
         task144Group(app, group, expanded: true)
         let row = app.buttons["gtd-taskEditorField-" + field]
@@ -26774,12 +27291,8 @@ final class FoundationUITests: XCTestCase {
         let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = "RN within-section order"; shot.lifetime = .keepAlways; add(shot)
         boardTap(app, "gtd-field-done")
         XCTAssertEqual(app.buttons["gtd-editor-group-basic"].value as? String, "Collapse")
-        task145OpenField(app, "status", group: "basic")
-        XCTAssertTrue(app.buttons["gtd-field-section-basic"].isSelected, "Status can move to any section since #1635")
-        XCTAssertTrue(up.isEnabled, "Description sits above Status by default since #1302")
-        task145Move(app, "moveUp")
-        task145Move(app, "moveDown"); XCTAssertTrue(up.isEnabled)
-        boardTap(app, "gtd-field-done"); app.terminate(); app.launch(); task144Open(app)
+        taskEditorHeaderFieldPinned(app, "status")
+        app.terminate(); app.launch(); task144Open(app)
         task145OpenField(app, "description", group: "basic")
         revealPagedElement(app, app.buttons["gtd-field-moveDown"], in: app.scrollViews["gtd-field-scroll"]); XCTAssertFalse(up.isEnabled)
         boardTap(app, "gtd-field-done"); app.terminate()
@@ -26947,8 +27460,7 @@ final class FoundationUITests: XCTestCase {
     private func task143Normal() {
         continueAfterFailure = false
         let app = uiApp(); app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seedDocument(tasks: [seedTask("task143-empty", "Task143 empty editor")]))]
-        app.launch(); task143OpenField(app, "status")
-        XCTAssertTrue(app.buttons["gtd-field-section-basic"].isSelected, "Status can move to any section since #1635"); boardTap(app, "gtd-field-done")
+        app.launch(); task108Open(app); taskEditorHeaderFieldPinned(app, "status")
         for section in ["scheduling", "basic", "details"] {
             task143OpenField(app); task143Pick(app, section)
             if section == "scheduling" {
@@ -31953,7 +32465,7 @@ extension FoundationUITests {
         let viewport = task190Viewport(app)
         if choice.frame.height > viewport.height + 0.001 {
             XCTAssertGreaterThanOrEqual(choice.frame.intersection(viewport).height, 44 - 0.01, "\(choice.frame) in \(viewport)")
-        } else { XCTAssertTrue(app.frame.contains(choice.frame) && scroll.frame.contains(choice.frame)) }
+        } else { XCTAssertTrue(app.frame.contains(choice.frame) && scroll.frame.insetBy(dx: -0.01, dy: -0.01).contains(choice.frame), "\(choice.frame) in \(scroll.frame), app \(app.frame)") }
         XCTAssertTrue(app.textFields["reference-destination-search"].exists); XCTAssertTrue(app.buttons["reference-destination-cancel"].exists)
         boardEnabled(choice); XCTAssertGreaterThanOrEqual(choice.frame.height, 44 - 0.01); XCTAssertGreaterThanOrEqual(choice.frame.width, 44 - 0.01)
         return choice
@@ -32309,7 +32821,8 @@ extension FoundationUITests {
         XCTAssertTrue(task191Prompt(app).waitForNonExistence(timeout: 30))
         if edit {
             boardEnabled(app.buttons["task-view-close"], timeout: 30)
-            XCTAssertTrue(app.textFields["task-editor-title"].exists); XCTAssertTrue(app.buttons["task-editor-save"].exists)
+            XCTAssertTrue(app.textFields["task-editor-title"].exists)
+            XCTAssertFalse(app.buttons["task-editor-save"].exists, "A new task without a change shows no Save")
             XCTAssertTrue((app.textFields["task-editor-title"].value as? String ?? "").contains("Task191 created edit"))
             boardTap(app, "task-view-close"); XCTAssertFalse(app.buttons["task-editor-discard"].exists)
         } else { XCTAssertFalse(app.buttons["task-editor-save"].exists) }
@@ -32674,7 +33187,8 @@ extension FoundationUITests {
                     if stalledScans >= 2 && !forwardOnly { searchUp.toggle(); stalledScans = 0 }
                 } else { previousVisibleRows = nil; stalledScans = 0 }
                 let above = frame.isEmpty ? searchUp : frame.minY < viewport.minY
-                let distance = viewport.height * 0.6, y = viewport.minY + viewport.height * (above ? 0.25 : 0.75)
+                let needed = above ? viewport.minY - frame.minY : frame.maxY - viewport.maxY
+                let distance = min(viewport.height * 0.6, frame.isEmpty ? .infinity : max(44, needed + 24)), y = viewport.minY + viewport.height * (above ? 0.25 : 0.75)
                 origin.withOffset(CGVector(dx: viewport.midX, dy: y)).press(forDuration: 0.05,
                     thenDragTo: origin.withOffset(CGVector(dx: viewport.midX, dy: y + (above ? distance : -distance))),
                     withVelocity: .slow, thenHoldForDuration: 0.15)
@@ -34436,7 +34950,7 @@ extension FoundationUITests {
         app.launch(); task423Settings(app)
         for (id, title, failure) in [
             ("check-updates", "Check for Updates", "Failed to check for updates"),
-            ("rate", "Rate our app", "Could not open the app store rating page. Please try again later.")
+            ("rate", "Rate our app", "Could not open the app store rating page. Try again later.")
         ] {
             revealPagedElement(app, app.buttons["settings-about"], in: app.scrollViews["settings-scroll"])
             boardTap(app, "settings-about"); boardEnabled(app.buttons["about-back"])
@@ -36131,6 +36645,99 @@ extension FoundationUITests {
             && $0["alarmDirty"] as? Bool == false && $0["ownerGeneration"] is NSNull }
         XCTAssertEqual(settled["addAttempts"] as? Int, 1)
         XCTAssertEqual(settled["lifecycleActive"] as? Bool, true)
+    }
+
+    private func leaveAndReturn(_ app: XCUIApplication, awaySeconds: TimeInterval = 4) {
+        XCUIDevice.shared.press(.home)
+        RunLoop.current.run(until: Date().addingTimeInterval(awaySeconds))
+        app.activate()
+        XCTAssertTrue(app.wait(for: .runningForeground, timeout: 10))
+    }
+
+    func testChangesMadeJustBeforeLeavingAreCheckedForAlarmsWhileAway() throws {
+        let tasks = (1...2).map { seedTask("alarm-leave-\($0)", "Alarm leave task \($0)") }
+        let app = try task586App("IDLE", flags: ["--native-pomodoro-alarm-timer-checks-only-away"], tasks: tasks); defer { app.terminate() }
+        task586Wait(app) { $0["outcome"] as? String == "retained" && $0["alarmDirty"] as? Bool == false
+            && $0["ownerGeneration"] is NSNull }
+        boardTap(app, "tab-inbox")
+        boardTap(app, "task-status-alarm-leave-1"); boardTap(app, "task-complete")
+        leaveAndReturn(app)
+        task586Wait(app) { $0["checkedAfterLeaving"] as? String == "reminders" }
+        boardTap(app, "tab-focus"); boardEnabled(app.buttons["pomodoro-toggle"], timeout: 30)
+        let toggle = app.buttons["pomodoro-toggle"]
+        revealPagedElement(app, toggle, in: pageScroll(app)); boardEnabled(toggle); toggle.tap()
+        leaveAndReturn(app)
+        let started = task586Wait(app) { $0["addAttempts"] as? Int == 1 && $0["alarmDirty"] as? Bool == false }
+        XCTAssertTrue((started["checkedAfterLeaving"] as? String ?? "").contains("pomodoro"), "\(started)")
+        leaveAndReturn(app)
+        let again = task586Wait(app) { $0["alarmDirty"] as? Bool == false && $0["ownerGeneration"] is NSNull }
+        XCTAssertEqual(again["addAttempts"] as? Int, 1, "Leaving with nothing owed adds no alarm")
+    }
+
+    func testAChangeAtTheEndOfTheLeaveCheckIsCheckedWhileStillAway() throws {
+        let app = try task586App("IDLE", flags: ["--native-alarm-change-after-leave-check"], tasks: [seedTask("alarm-late", "Alarm late task")])
+        defer { app.terminate() }
+        task586Wait(app) { $0["outcome"] as? String == "retained" && $0["alarmDirty"] as? Bool == false }
+        boardTap(app, "tab-inbox")
+        boardTap(app, "task-status-alarm-late"); boardTap(app, "task-complete")
+        XCUIDevice.shared.press(.home)
+        RunLoop.current.run(until: Date().addingTimeInterval(5))
+        let checks = (staleSyncAppLog(app.launchArguments[1]) ?? []).filter { $0.contains("Native iOS alarms checked after leaving") }
+        XCTAssertEqual(checks.count, 2, "The late change is checked before the app returns, and only once")
+    }
+
+    private func alarmRetryLines(_ app: XCUIApplication) -> [String] {
+        (staleSyncAppLog(app.launchArguments[1]) ?? []).filter { $0.contains("v1.4.1/ios-reminder-retry") }
+    }
+
+    func testARefusedReminderAlarmIsAddedByALaterTryWithoutAnyChange() throws {
+        continueAfterFailure = false
+        let app = uiApp(), due = ISO8601DateFormatter().string(from: Date().addingTimeInterval(3_600))
+        let library = seedLibrary(app, seedDocument(tasks: [seedTask("alarm-refused", "Alarm refused task", status: "next", ["dueDate": due])],
+                                                    settings: ["notificationsEnabled": true]))
+        app.launchArguments = ["--native-ui-test-library", library, "--native-reminder-refuse-first-add"]
+        app.launch(); defer { app.terminate() }
+        boardEnabled(app.buttons["tab-focus"], timeout: 40)
+        func added() -> [String] {
+            (staleSyncAppLog(library) ?? []).filter { $0.contains("Native iOS reminders reconciled") && $0.contains("\"scheduled\":\"1\"") }
+        }
+        for _ in 0..<40 where added().isEmpty || alarmRetryLines(app).isEmpty { RunLoop.current.run(until: Date().addingTimeInterval(1)) }
+        XCTAssertEqual(added().count, 1, "A later try adds the refused alarm once")
+        let retry = try XCTUnwrap(alarmRetryLines(app).first, "The later try is logged")
+        XCTAssertEqual(alarmRetryLines(app).count, 1)
+        XCTAssertTrue(retry.contains("reminders"), retry)
+        XCTAssertFalse(retry.contains("Alarm refused task"))
+    }
+
+    func testTask586ARefusedPomodoroAlarmIsAddedByALaterTry() throws {
+        let app = try task586App("REFUSED", flags: ["--native-pomodoro-alarm-refuse-first-add"]); defer { app.terminate() }
+        let settled = task586Wait(app) { $0["addAttempts"] as? Int == 2 && $0["alarmDirty"] as? Bool == false }
+        XCTAssertEqual(settled["outcome"] as? String, "scheduled")
+        XCTAssertTrue(alarmRetryLines(app).contains { $0.contains("pomodoro") })
+    }
+
+    func testTask586ThreeRefusedTriesAreNotStartedAgainByWorkThatChangesNoAlarm() throws {
+        let app = try task586App("REFUSED", flags: ["--native-pomodoro-alarm-refuse-every-add"]); defer { app.terminate() }
+        func adds() -> Int { task586Wait(app) { $0["ownerGeneration"] is NSNull }["addAttempts"] as? Int ?? 0 }
+        for _ in 0..<60 where adds() < 4 { RunLoop.current.run(until: Date().addingTimeInterval(1)) }
+        XCTAssertEqual(adds(), 4, "One check and three later tries")
+        boardTap(app, "tab-review"); boardTap(app, "tab-inbox")
+        RunLoop.current.run(until: Date().addingTimeInterval(1))
+        let afterWork = adds()
+        XCTAssertGreaterThan(afterWork, 4, "Ordinary work still checks an alarm that is owed")
+        RunLoop.current.run(until: Date().addingTimeInterval(14))
+        XCTAssertEqual(adds(), afterWork, "Ordinary work starts no new later tries")
+        XCTAssertTrue(alarmRetryLines(app).isEmpty)
+    }
+
+    func testTask586DeniedNotificationsNeedNoLaterTry() throws {
+        let app = try task586App("DENIED", flags: ["--native-pomodoro-alarm-denied"]); defer { app.terminate() }
+        let first = task586Wait(app) { $0["alarmDirty"] as? Bool == false && $0["ownerGeneration"] is NSNull }
+        RunLoop.current.run(until: Date().addingTimeInterval(14))
+        let later = task586Wait(app) { $0["ownerGeneration"] is NSNull }
+        XCTAssertEqual(later["permissionReads"] as? Int, first["permissionReads"] as? Int)
+        XCTAssertEqual(later["addAttempts"] as? Int, 0)
+        XCTAssertTrue(alarmRetryLines(app).isEmpty)
     }
 
     func testTask586HostRetirementRejectsLateHeldCallbackAndDrainsItsSlot() throws {
@@ -38840,7 +39447,7 @@ extension FoundationUITests {
         aiTextConfigurationTap(app, "ai-text-copilot-model-save"); aiTextConfigurationReady(app)
         let copilotHint = app.staticTexts["ai-text-copilot-model-hint"]
         revealPagedElement(app, copilotHint, in: app.scrollViews["ai-text-scroll"], outerEdge: true)
-        XCTAssertTrue(copilotHint.label.contains("sent to your AI provider as you type"), copilotHint.label)
+        XCTAssertTrue(copilotHint.label.contains("go to your AI provider"), copilotHint.label)
         aiTextConfigurationTap(app, "ai-text-endpoint-edit")
         aiTextConfigurationReplace(app, "ai-text-endpoint-input", with: "")
         aiTextConfigurationTap(app, "ai-text-endpoint-save"); aiTextConfigurationReady(app)
@@ -38991,6 +39598,24 @@ extension FoundationUITests {
         typeCaptureKeysAndWatchSave(app)
         boardTap(app, "capture-save")
         XCTAssertTrue(app.textViews["capture-input"].waitForNonExistence(timeout: 15))
+        boardTap(app, "tab-inbox")
+        XCTAssertTrue(app.buttons["Waterproof"].waitForExistence(timeout: 15), "Save stores the typed title")
+    }
+
+    func testCaptureSaveRightAfterTheLastLetterSavesTheWholeTitle() {
+        continueAfterFailure = false
+        let app = uiApp()
+        app.launchArguments = ["--native-ui-test-library", UUID().uuidString.lowercased(), "--native-capture-preview-hold",
+                               "-AppleLanguages", "(en-US)", "-AppleLocale", "en_US"]
+        app.launch(); defer { app.terminate() }
+        boardEnabled(app.buttons["capture-open"], timeout: 40)
+        boardTap(app, "capture-open")
+        let input = app.textViews["capture-input"]
+        boardEnabled(input); input.typeText("Water")
+        boardEnabled(app.buttons["capture-save"], timeout: 15)
+        input.typeText("proof")
+        app.buttons["capture-save"].tap()
+        XCTAssertTrue(input.waitForNonExistence(timeout: 4), "Save does not wait for the preview")
         boardTap(app, "tab-inbox")
         XCTAssertTrue(app.buttons["Waterproof"].waitForExistence(timeout: 15), "Save stores the typed title")
     }
@@ -40301,6 +40926,73 @@ extension FoundationUITests {
 }
 
 extension FoundationUITests {
+    private func tickRowChecklistItemsQuickly(status: String, open: (XCUIApplication) -> XCUIElement) {
+        continueAfterFailure = false
+        let taskID = "row-ticks", ticked = [13, 14, 15]
+        let items = (1...15).map { ["id": "check-\($0)", "title": "Step \($0)", "isCompleted": false] as [String: Any] }
+        let app = uiApp()
+        app.launchArguments = task191LaunchArguments(seedLibrary(app, seedDocument(
+            tasks: (1...12).map { seedTask("row-ticks-before-\($0)", "Before \($0)", status: status) }
+                + [seedTask(taskID, "Row ticks", status: status, ["checklist": items])]
+                + (1...20).map { seedTask("row-ticks-after-\($0)", "Later \($0)", status: status) })))
+        let chip = app.buttons["task-inline-checklist-" + taskID]
+        func item(_ number: Int) -> XCUIElement { app.buttons["task-inline-checklist-toggle-" + taskID + "-check-\(number)"] }
+        func openChecklist() {
+            boardEnabled(app.buttons["tab-menu"], timeout: 40)
+            let scroll = open(app)
+            revealPagedElement(app, chip, in: scroll)
+            boardEnabled(chip); chip.tap()
+            boardEnabled(item(1), timeout: 30)
+            let input = editorTextInput(app, "task-inline-checklist-input-" + taskID)
+            revealPagedElement(app, input, in: scroll)
+            settleEditorScroll(input)
+        }
+        let arguments = app.launchArguments
+        app.launchArguments = arguments + ["--native-save-busy-hold"]
+        app.launch(); defer { app.terminate() }
+        openChecklist()
+        let openValue = chip.value as? String, places = ticked.map { item($0).frame }
+        func assertStill(_ moment: String) {
+            XCTAssertTrue(item(15).exists, "The checklist stays on the row \(moment)")
+            XCTAssertEqual(chip.value as? String, openValue, "The checklist stays open \(moment)")
+            for (number, place) in zip(ticked, places) {
+                XCTAssertEqual(item(number).frame.minY, place.minY, accuracy: 1, "Step \(number) keeps its place \(moment)")
+            }
+        }
+        for number in ticked {
+            item(number).tap()
+            assertStill("after a tap on step \(number)")
+            XCTAssertTrue(item(number).isSelected, "Step \(number) shows its tick at once")
+        }
+        let end = Date().addingTimeInterval(9)
+        while Date() < end { assertStill("while the ticks are saved") }
+        XCTAssertFalse(app.buttons["persistence-retry"].exists)
+        app.terminate()
+        app.launchArguments = arguments
+        app.launch()
+        openChecklist()
+        for number in 1...15 {
+            XCTAssertEqual(item(number).isSelected, ticked.contains(number), "Step \(number) after a restart")
+        }
+    }
+
+    func testQuickTicksInAWaitingRowChecklistKeepTheListStillAndAreAllSaved() throws {
+        tickRowChecklistItemsQuickly(status: "waiting") { app in
+            boardTap(app, "tab-menu"); boardTap(app, "menu-waiting")
+            XCTAssertTrue(app.staticTexts["waiting-title"].waitForExistence(timeout: 30))
+            return app.scrollViews["waiting-scroll"]
+        }
+    }
+
+    func testQuickTicksInAFocusRowChecklistKeepTheListStillAndAreAllSaved() throws {
+        tickRowChecklistItemsQuickly(status: "next") { app in
+            boardTap(app, "tab-focus"); boardEnabled(app.buttons["focus-view-options"], timeout: 30)
+            return app.scrollViews["focus-scroll"]
+        }
+    }
+}
+
+extension FoundationUITests {
     func testRowQuickStatusWaitingSomedayAndColdRead() throws {
         continueAfterFailure = false
         let app = uiApp(bundleIdentifier: "tech.dongdongbh.mindwtr.native.dev")
@@ -41150,6 +41842,75 @@ extension FoundationUITests {
         XCTAssertEqual(status.label, "Status: Connected")
         XCTAssertFalse(app.buttons["persistence-retry"].exists)
     }
+
+    private func dropboxConnectedApp(_ extra: [String], tasks: [[String: Any]] = []) throws -> (app: XCUIApplication, library: String) {
+        continueAfterFailure = false
+        let app = uiApp(bundleIdentifier: "tech.dongdongbh.mindwtr.native.dev"), library = seedLibrary(app, seedDocument(tasks: tasks))
+        app.launchArguments = task191LaunchArguments(library) + ["--native-dropbox-fixture-server"] + extra
+        app.launch()
+        task736OpenInbox(app)
+        task371OpenSync(app, openFlow: false, backend: "off")
+        boardEnabled(app.buttons["sync-option-dropbox"], timeout: 30)
+        boardTap(app, "sync-option-dropbox")
+        let connect = app.buttons["sync-dropbox-connect"]
+        revealPagedElement(app, connect, in: app.scrollViews["sync-screen"])
+        boardEnabled(connect, timeout: 30)
+        boardTap(app, "sync-dropbox-connect")
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label == %@", "Status: Connected")).firstMatch.waitForExistence(timeout: 60))
+        boardEnabled(app.buttons["sync-back"], timeout: 60)
+        boardTap(app, "sync-back")
+        boardEnabled(app.buttons["settings-back"], timeout: 30)
+        boardTap(app, "settings-back")
+        XCTAssertTrue(app.buttons["settings-back"].waitForNonExistence(timeout: 30))
+        Thread.sleep(forTimeInterval: 50)
+        return (app, library)
+    }
+
+    func testATaskAddedJustBeforeLeavingTheAppGoesToDropboxAtOnce() throws {
+        let (app, library) = try dropboxConnectedApp([], tasks: [seedTask("dropbox-leave", "Dropbox leave task")]); defer { app.terminate() }
+        func settled() -> [String] { (staleSyncAppLog(library) ?? []).filter { $0.contains("Native iOS automatic Dropbox sync settled") } }
+        let before = settled().count
+        boardTap(app, "task-status-dropbox-leave"); boardTap(app, "task-complete")
+        XCUIDevice.shared.press(.home)
+        var lines: [String] = []
+        for _ in 0..<20 where lines.isEmpty {
+            Thread.sleep(forTimeInterval: 1)
+            lines = Array(settled().dropFirst(before))
+        }
+        XCTAssertTrue(lines.contains { $0.contains("leave") && $0.contains("synced") }, "Leaving sends the change to Dropbox: \(lines)")
+        app.activate()
+        boardEnabled(app.buttons["tab-menu"], timeout: 30)
+        XCTAssertFalse(app.buttons["persistence-retry"].exists)
+    }
+
+    private func dropboxBackgroundRun(_ extra: [String] = []) throws -> (app: XCUIApplication, line: String) {
+        let (app, library) = try dropboxConnectedApp(["--native-background-sync-on-leave"] + extra)
+        uiBatchCapture(app, "Dropbox background task")
+        XCUIDevice.shared.press(.home)
+        var ended: String?
+        for _ in 0..<60 where ended == nil {
+            Thread.sleep(forTimeInterval: 1)
+            ended = staleSyncAppLog(library)?.last { $0.contains("Native iOS background sync ended") }
+        }
+        return (app, try XCTUnwrap(ended, "The background run must end with a log line"))
+    }
+
+    func testABackgroundSyncSaysWhenTheReminderCheckAfterItWasRefused() throws {
+        let (app, line) = try dropboxBackgroundRun(["--native-background-reminder-checks-refused"]); defer { app.terminate() }
+        XCTAssertTrue(line.contains("synced"), line)
+        XCTAssertTrue(line.contains("failed"), "A refused check is not logged as replanned: \(line)")
+        XCTAssertFalse(line.contains("replanned"), line)
+    }
+
+    func testDropboxSyncsInTheBackgroundAfterTheAppIsLeft() throws {
+        let (app, line) = try dropboxBackgroundRun(); defer { app.terminate() }
+        for part in ["v1.4.1/ios-dropbox-background-sync", "dropbox", "finished", "synced"] {
+            XCTAssertTrue(line.contains(part), "\(part) is missing in \(line)")
+        }
+        app.activate()
+        boardEnabled(app.buttons["tab-menu"], timeout: 30)
+        XCTAssertFalse(app.buttons["persistence-retry"].exists)
+    }
 }
 
 
@@ -41366,6 +42127,661 @@ extension FoundationUITests {
         XCTAssertEqual(title.value as? String, "Guided filing saved")
         XCTAssertEqual(app.staticTexts["process-inbox-progress"].label, "0/2 tasks")
         boardTap(app, "process-inbox-close")
+    }
+
+    func testProcessInboxDoneInTheEditorFinishesTheTaskAndShowsTheNextOne() throws {
+        let app = try processEditorApp("DONE"); defer { app.terminate() }
+        processEditorCapture(app, ["Guided done first", "Guided done second"])
+        boardTap(app, "inbox-process-primary")
+        let processing = app.descendants(matching: .any).matching(identifier: "process-inbox-title").firstMatch
+        boardEnabled(processing, timeout: 30)
+        let first = processing.value as? String ?? "", next = first == "Guided done first" ? "Guided done second" : "Guided done first"
+        for changed in [first, next] {
+            boardTap(app, "process-inbox-edit")
+            let title = app.descendants(matching: .any).matching(identifier: "task-editor-title").firstMatch
+            boardEnabled(title, timeout: 30)
+            XCTAssertEqual(title.value as? String, changed)
+            if changed == first { replaceTextView(title, with: changed + " edited") }
+            boardTap(app, "task-preview-mark-done")
+            XCTAssertTrue(title.waitForNonExistence(timeout: 30))
+            if changed == first {
+                expectation(for: NSPredicate(format: "value == %@", next), evaluatedWith: processing)
+                waitForExpectations(timeout: 20)
+            } else {
+                XCTAssertTrue(processing.waitForNonExistence(timeout: 20), "No task is left to process")
+            }
+            XCTAssertFalse(app.staticTexts["process-inbox-error"].exists)
+            XCTAssertFalse(app.buttons["persistence-retry"].exists)
+        }
+    }
+
+    func testDoneInTheEditorSurvivesTryAgainAfterALostSave() throws {
+        continueAfterFailure = false
+        let app = uiApp()
+        failCommit(app, "draftCommit", count: 3)
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seedDocument(tasks: [seedTask("retry-done", "Retry done", status: "next")])),
+                               "-AppleLanguages", "(en-US)", "-AppleLocale", "en_US"]
+        app.launch(); defer { app.terminate() }
+        boardEnabled(app.buttons["capture-open"], timeout: 40)
+        app.open(URL(string: "mindwtr-native-dev://open?task=retry-done")!)
+        showTaskForm(app)
+        let title = app.textFields["task-editor-title"]
+        boardEnabled(title, timeout: 30)
+        replaceProjectNotesText(title, with: "Retry done edited")
+        boardTap(app, "task-preview-mark-done")
+        let retry = app.buttons["task-view-retry"]
+        for _ in 0..<3 { boardEnabled(retry, timeout: 30); retry.tap() }
+        XCTAssertTrue(app.buttons["task-completion-undo"].waitForExistence(timeout: 30))
+        XCTAssertFalse(title.exists)
+    }
+
+    private func processInboxText(_ app: XCUIApplication, _ id: String) -> XCUIElement {
+        app.descendants(matching: .any).matching(identifier: id).firstMatch
+    }
+
+    private func openProcessInboxWithNote(_ app: XCUIApplication, title: String, note: String) {
+        boardTap(app, "inbox-process-primary")
+        let field = processInboxText(app, "process-inbox-title")
+        boardEnabled(field, timeout: 30)
+        XCTAssertEqual(field.value as? String, title)
+        let notes = processInboxText(app, "process-inbox-notes")
+        if !notes.exists { boardTap(app, "process-inbox-notes-toggle") }
+        XCTAssertTrue(notes.waitForExistence(timeout: 10))
+        let shown = notes.value as? String ?? ""
+        XCTAssertEqual(shown == notes.placeholderValue ? "" : shown, note)
+    }
+
+    private func processInboxCloseApp(language: String = "en") -> XCUIApplication {
+        continueAfterFailure = false
+        let app = uiApp()
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seedDocument(tasks: [seedTask("close-draft", "Close original")], settings: ["language": language])),
+                               "-AppleLanguages", "(en-US)", "-AppleLocale", "en_US"]
+        return app
+    }
+
+    func testClosingProcessInboxSavesTheTypedTitleAndNote() throws {
+        let app = processInboxCloseApp(); defer { app.terminate() }
+        app.launch(); boardEnabled(app.buttons["inbox-process-primary"], timeout: 40)
+        openProcessInboxWithNote(app, title: "Close original", note: "")
+        replaceTextView(processInboxText(app, "process-inbox-title"), with: "Close typed title")
+        replaceTextView(processInboxText(app, "process-inbox-notes"), with: "Close typed note")
+        boardTap(app, "process-inbox-close")
+        XCTAssertTrue(app.buttons["process-inbox-close"].waitForNonExistence(timeout: 20))
+        openProcessInboxWithNote(app, title: "Close typed title", note: "Close typed note")
+        boardTap(app, "process-inbox-close")
+        XCTAssertTrue(app.buttons["process-inbox-close"].waitForNonExistence(timeout: 20))
+        app.terminate(); app.launch(); boardEnabled(app.buttons["inbox-process-primary"], timeout: 40)
+        openProcessInboxWithNote(app, title: "Close typed title", note: "Close typed note")
+    }
+
+    func testClosingProcessInboxAsksOnlyAfterARefusedSaveAndKeepsTheText() throws {
+        let app = processInboxCloseApp(); defer { app.terminate() }
+        app.launch(); boardEnabled(app.buttons["inbox-process-primary"], timeout: 40)
+        openProcessInboxWithNote(app, title: "Close original", note: "")
+        let title = processInboxText(app, "process-inbox-title"), error = app.staticTexts["process-inbox-error"]
+        let refused = "Close refused /due:someday-maybe", discard = app.buttons["process-inbox-discard-confirm"].firstMatch
+        replaceTextView(title, with: refused)
+        boardTap(app, "process-inbox-close")
+        XCTAssertTrue(error.waitForExistence(timeout: 20), "A refused save leaves Process Inbox open with its message")
+        XCTAssertEqual(title.value as? String, refused)
+        XCTAssertFalse(discard.exists)
+        boardTap(app, "process-inbox-close")
+        XCTAssertTrue(discard.waitForExistence(timeout: 10), "The second Close asks before the text is lost")
+        app.alerts.firstMatch.buttons["Cancel"].tap()
+        XCTAssertTrue(discard.waitForNonExistence(timeout: 10))
+        XCTAssertEqual(title.value as? String, refused)
+        replaceTextView(title, with: "Close accepted")
+        boardTap(app, "process-inbox-close")
+        XCTAssertTrue(app.buttons["process-inbox-close"].waitForNonExistence(timeout: 20), "Corrected text is saved without a question")
+        openProcessInboxWithNote(app, title: "Close accepted", note: "")
+        replaceTextView(title, with: refused)
+        boardTap(app, "process-inbox-close")
+        XCTAssertTrue(error.waitForExistence(timeout: 20))
+        boardTap(app, "process-inbox-close")
+        XCTAssertTrue(discard.waitForExistence(timeout: 10))
+        discard.tap()
+        XCTAssertTrue(app.buttons["process-inbox-close"].waitForNonExistence(timeout: 20))
+        openProcessInboxWithNote(app, title: "Close accepted", note: "")
+    }
+
+    func testClosingProcessInboxAsksBeforeTypedActionsOrANameAreLost() throws {
+        let app = processInboxCloseApp(); defer { app.terminate() }
+        app.launch(); boardEnabled(app.buttons["inbox-process-primary"], timeout: 40)
+        let close = app.buttons["process-inbox-close"], discard = app.buttons["process-inbox-discard-confirm"].firstMatch
+        let scroll = app.scrollViews["process-inbox-scroll"]
+        func tap(_ id: String) { revealPagedElement(app, app.buttons[id], in: scroll); boardTap(app, id) }
+        func field(_ id: String) -> XCUIElement {
+            let field = processInboxText(app, id)
+            XCTAssertTrue(field.waitForExistence(timeout: 10)); revealPagedElement(app, field, in: scroll)
+            return field
+        }
+        func closeAsksAndKeeps(_ id: String, _ text: String) {
+            replaceTextView(field(id), with: text)
+            boardTap(app, "process-inbox-close")
+            XCTAssertTrue(discard.waitForExistence(timeout: 10), "The first Close asks before \(id) is lost")
+            app.alerts.firstMatch.buttons["Cancel"].tap()
+            XCTAssertTrue(discard.waitForNonExistence(timeout: 10))
+            XCTAssertEqual(field(id).value as? String, text)
+        }
+        func closeAndConfirm() {
+            boardTap(app, "process-inbox-close")
+            XCTAssertTrue(discard.waitForExistence(timeout: 10))
+            discard.tap()
+            XCTAssertTrue(close.waitForNonExistence(timeout: 20))
+        }
+
+        openProcessInboxWithNote(app, title: "Close original", note: "")
+        tap("process-inbox-choice-actionable")
+        if app.buttons["process-inbox-choice-no"].waitForExistence(timeout: 3) { tap("process-inbox-choice-no") }
+        tap("process-inbox-choice-delegate")
+        closeAsksAndKeeps("process-inbox-delegate-who", "Sam")
+        closeAndConfirm()
+
+        openProcessInboxWithNote(app, title: "Close original", note: "")
+        boardTap(app, "process-inbox-mode"); tap("process-inbox-choice-project")
+        if !processInboxText(app, "process-inbox-next-action").waitForExistence(timeout: 3) { tap("process-inbox-choice-project") }
+        _ = field("process-inbox-next-action")
+        boardTap(app, "process-inbox-close")
+        XCTAssertTrue(close.waitForNonExistence(timeout: 20), "Nothing typed, no question")
+
+        openProcessInboxWithNote(app, title: "Close original", note: "")
+        tap("process-inbox-choice-project")
+        if !processInboxText(app, "process-inbox-next-action").waitForExistence(timeout: 3) { tap("process-inbox-choice-project") }
+        closeAsksAndKeeps("process-inbox-next-action", "Typed next action")
+        tap("process-inbox-add-action")
+        closeAsksAndKeeps("process-inbox-extra-0", "Typed extra action")
+        scroll.swipeDown(); scroll.swipeDown()
+        replaceTextView(field("process-inbox-title"), with: "Close project title")
+        closeAndConfirm()
+        openProcessInboxWithNote(app, title: "Close project title", note: "")
+    }
+
+    func testClosingProcessInboxAsksBeforeATypedAssignedPersonIsLost() throws {
+        continueAfterFailure = false
+        let app = uiApp(); defer { app.terminate() }
+        let task = seedTask("assigned", "Assigned item", ["assignedTo": "Sam"])
+        app.launchArguments = task191LaunchArguments(seedLibrary(app, seedDocument(tasks: [task], settings: ["gtd": ["taskEditor": ["hidden": ["location"], "defaultsVersion": 6]]])))
+        app.launch(); boardEnabled(app.buttons["inbox-process-primary"], timeout: 40)
+        let close = app.buttons["process-inbox-close"], discard = app.buttons["process-inbox-discard-confirm"].firstMatch
+        let scroll = app.scrollViews["process-inbox-scroll"], assigned = processInboxText(app, "process-inbox-assigned-to")
+        func openAssigned(_ person: String) {
+            boardTap(app, "inbox-process-primary"); boardEnabled(close)
+            for id in ["actionable", "no", "defer", "single"].map({ "process-inbox-choice-" + $0 }) {
+                revealPagedElement(app, app.buttons[id], in: scroll); boardTap(app, id)
+            }
+            XCTAssertTrue(assigned.waitForExistence(timeout: 10)); revealPagedElement(app, assigned, in: scroll)
+            XCTAssertEqual(assigned.value as? String, person)
+        }
+        func closes(_ message: String) {
+            boardTap(app, "process-inbox-close")
+            XCTAssertTrue(close.waitForNonExistence(timeout: 20), message)
+        }
+        openAssigned("Sam")
+        closes("Nothing typed, no question")
+        openAssigned("Sam")
+        replaceTextView(assigned, with: "Alex")
+        boardTap(app, "process-inbox-close")
+        XCTAssertTrue(discard.waitForExistence(timeout: 10), "Close asks before the typed person is lost")
+        discard.tap()
+        XCTAssertTrue(close.waitForNonExistence(timeout: 20))
+        openAssigned("Sam")
+        replaceTextView(assigned, with: "Alex")
+        scroll.swipeDown(); scroll.swipeDown()
+        let title = processInboxText(app, "process-inbox-title")
+        revealPagedElement(app, title, in: scroll); replaceTextView(title, with: "Assigned typed")
+        closes("The save of the title also saves the person, so there is no question")
+        openAssigned("Alex")
+    }
+
+    private func keptInboxTextOutcomes(_ app: XCUIApplication, _ library: String) -> [String] {
+        let lines = (staleSyncAppLog(library) ?? []).filter { $0.contains("ios-typed-text-on-leave") && $0.contains("\"kind\":\"inbox\"") }
+        return ["restored", "item-changed", "item-gone", "saved-before", "damaged", "failed"].filter { outcome in
+            lines.contains { $0.contains("\"outcome\":\"" + outcome + "\"") }
+        }
+    }
+
+    func testProcessInboxTextTypedBeforeTheSystemEndsTheAppComesBack() throws {
+        let app = processInboxCloseApp(); defer { app.terminate() }
+        let use = app.buttons["process-inbox-kept-use"].firstMatch
+        func endAndReopen() {
+            XCUIDevice.shared.press(.home)
+            XCTAssertTrue(app.wait(for: .runningBackground, timeout: 15))
+            app.terminate(); app.launch()
+            boardEnabled(app.buttons["tab-inbox"], timeout: 40)
+            if !app.buttons["tab-inbox"].isSelected { boardTap(app, "tab-inbox") }
+        }
+        func shows(_ title: String, _ note: String) {
+            boardEnabled(app.buttons["process-inbox-close"], timeout: 20)
+            if !processInboxText(app, "process-inbox-notes").waitForExistence(timeout: 2) { boardTap(app, "process-inbox-notes-toggle") }
+            expectation(for: NSPredicate(format: "value == %@", title), evaluatedWith: processInboxText(app, "process-inbox-title"))
+            expectation(for: NSPredicate(format: "value == %@", note), evaluatedWith: processInboxText(app, "process-inbox-notes"))
+            waitForExpectations(timeout: 15)
+        }
+        app.launch(); boardEnabled(app.buttons["inbox-process-primary"], timeout: 40)
+        openProcessInboxWithNote(app, title: "Close original", note: "")
+        replaceTextView(processInboxText(app, "process-inbox-title"), with: "Kept title")
+        replaceTextView(processInboxText(app, "process-inbox-notes"), with: "Kept note")
+        endAndReopen()
+        boardEnabled(app.buttons["inbox-process-primary"], timeout: 30); boardTap(app, "inbox-process-primary")
+        shows("Kept title", "Kept note")
+        XCTAssertFalse(use.exists)
+        endAndReopen()
+        boardTap(app, "task-title-close-draft"); showTaskForm(app)
+        let title = app.textFields["task-editor-title"]
+        boardEnabled(title, timeout: 20)
+        replaceProjectNotesText(title, with: "Changed meanwhile")
+        boardTap(app, "task-editor-save")
+        XCTAssertTrue(app.buttons["task-editor-save"].waitForNonExistence(timeout: 20))
+        if !title.waitForNonExistence(timeout: 5) { boardTap(app, "task-view-close") }
+        XCTAssertTrue(title.waitForNonExistence(timeout: 20))
+        boardEnabled(app.buttons["inbox-process-primary"], timeout: 30); boardTap(app, "inbox-process-primary")
+        XCTAssertTrue(use.waitForExistence(timeout: 15), "A changed item is not overwritten without a question")
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Kept title'")).firstMatch.exists)
+        app.alerts.buttons["Cancel"].firstMatch.tap()
+        XCTAssertEqual(processInboxText(app, "process-inbox-title").value as? String, "Changed meanwhile")
+        boardTap(app, "process-inbox-close")
+        XCTAssertTrue(app.buttons["process-inbox-close"].waitForNonExistence(timeout: 20))
+        boardTap(app, "inbox-process-primary")
+        XCTAssertTrue(use.waitForExistence(timeout: 15), "Cancel keeps the text for later")
+        use.tap()
+        shows("Kept title", "Kept note")
+        boardTap(app, "process-inbox-close")
+        XCTAssertTrue(app.buttons["process-inbox-close"].waitForNonExistence(timeout: 20))
+        openProcessInboxWithNote(app, title: "Kept title", note: "Kept note")
+        XCTAssertFalse(use.waitForExistence(timeout: 3), "Saved text is not offered again")
+        XCTAssertEqual(keptInboxTextOutcomes(app, app.launchArguments[1]), ["restored", "item-changed"])
+    }
+
+    func testProcessInboxTextOfAnItemThatLeftTheInboxIsOfferedToCopy() throws {
+        continueAfterFailure = false
+        let app = uiApp(); defer { app.terminate() }
+        app.launchArguments = task191LaunchArguments(seedLibrary(app, seedDocument(tasks: [seedTask("gone-a", "Gone a"), seedTask("gone-b", "Gone b")])))
+        app.launch(); boardEnabled(app.buttons["inbox-process-primary"], timeout: 40)
+        boardTap(app, "inbox-process-primary")
+        let title = processInboxText(app, "process-inbox-title")
+        boardEnabled(title, timeout: 30)
+        let first = title.value as? String == "Gone a" ? "gone-a" : "gone-b"
+        replaceTextView(title, with: "Text of a gone item")
+        XCUIDevice.shared.press(.home)
+        XCTAssertTrue(app.wait(for: .runningBackground, timeout: 15))
+        app.terminate(); app.launch()
+        boardEnabled(app.buttons["tab-inbox"], timeout: 40)
+        if !app.buttons["tab-inbox"].isSelected { boardTap(app, "tab-inbox") }
+        boardTap(app, "task-status-" + first); boardTap(app, "task-complete")
+        XCTAssertTrue(app.buttons["task-title-" + first].waitForNonExistence(timeout: 20))
+        boardTap(app, "inbox-process-primary")
+        let discard = app.buttons["process-inbox-kept-discard"].firstMatch
+        XCTAssertTrue(discard.waitForExistence(timeout: 15), "Text of a gone item is shown")
+        XCTAssertTrue(app.buttons["process-inbox-kept-copy"].firstMatch.exists)
+        XCTAssertFalse(app.buttons["process-inbox-kept-use"].firstMatch.exists)
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Text of a gone item'")).firstMatch.exists)
+        discard.tap()
+        XCTAssertNotEqual(title.value as? String, "Text of a gone item")
+        boardTap(app, "process-inbox-close")
+        XCTAssertTrue(app.buttons["process-inbox-close"].waitForNonExistence(timeout: 20))
+        boardTap(app, "inbox-process-primary")
+        boardEnabled(title, timeout: 20)
+        XCTAssertFalse(discard.waitForExistence(timeout: 3), "Discarded text is not offered again")
+        XCTAssertEqual(keptInboxTextOutcomes(app, app.launchArguments[1]), ["item-gone"])
+    }
+
+    func testRefusedProcessInboxTextCanBeCorrectedAndKeepsWhatWasTypedAfterIt() throws {
+        let app = processInboxCloseApp(language: "de"); defer { app.terminate() }
+        app.launchArguments.append("--native-process-inbox-long-title-refused")
+        app.launch(); boardEnabled(app.buttons["inbox-process-primary"], timeout: 40)
+        openProcessInboxWithNote(app, title: "Close original", note: "")
+        let title = processInboxText(app, "process-inbox-title"), notes = processInboxText(app, "process-inbox-notes")
+        let refused = app.buttons["process-inbox-read-retry"]
+        replaceTextView(title, with: "A title that is much longer than the forty letters allowed here")
+        XCTAssertTrue(refused.waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["Dieser Text ist zu lang. K\u{fc}rze ihn, um ihn zu speichern."].exists, "The reason is in the language of the app")
+        replaceTextView(notes, with: "Typed after the refusal")
+        XCTAssertTrue(refused.exists)
+        XCTAssertFalse(app.buttons["process-inbox-skip"].isEnabled, "Skip cannot save an older title")
+        replaceTextView(title, with: "Short title")
+        XCTAssertTrue(refused.waitForNonExistence(timeout: 10))
+        boardTap(app, "process-inbox-close")
+        XCTAssertTrue(app.buttons["process-inbox-close"].waitForNonExistence(timeout: 20))
+        openProcessInboxWithNote(app, title: "Short title", note: "Typed after the refusal")
+    }
+
+    func testClosingProcessInboxFinishesAfterTryAgain() throws {
+        let app = processInboxCloseApp(); defer { app.terminate() }
+        failCommit(app, "inboxPreparedCommit", count: 2)
+        app.launch(); boardEnabled(app.buttons["inbox-process-primary"], timeout: 40)
+        openProcessInboxWithNote(app, title: "Close original", note: "")
+        let title = processInboxText(app, "process-inbox-title"), scroll = app.scrollViews["process-inbox-scroll"]
+        replaceTextView(title, with: "Close after retry")
+        boardTap(app, "process-inbox-close")
+        let retry = app.buttons["process-inbox-save-retry"], error = app.staticTexts["process-inbox-error"]
+        XCTAssertTrue(retry.waitForExistence(timeout: 20))
+        XCTAssertEqual(title.value as? String, "Close after retry")
+        revealPagedElement(app, retry, in: scroll)
+        retry.tap()
+        boardEnabled(retry, timeout: 20)
+        XCTAssertEqual(title.value as? String, "Close after retry")
+        revealPagedElement(app, error, in: scroll); revealPagedElement(app, retry, in: scroll)
+        XCTAssertTrue(error.exists && !error.label.isEmpty, "While the save waits, its message stays on the screen")
+        XCTAssertTrue(retry.isHittable, "Try again can be tapped again after it failed")
+        let shown = XCTAttachment(screenshot: app.screenshot()); shown.name = "Process Inbox save waits"; shown.lifetime = .keepAlways; add(shown)
+        retry.tap()
+        XCTAssertTrue(app.buttons["process-inbox-close"].waitForNonExistence(timeout: 20), "Try again saves the text and finishes the close")
+        openProcessInboxWithNote(app, title: "Close after retry", note: "")
+    }
+
+    func testProjectsSaysNoProjectsOnlyAfterTheListIsRead() throws {
+        continueAfterFailure = false
+        for projects in [[seedProject("read-first", "Read first")], []] {
+            let app = uiApp()
+            app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seedDocument(tasks: [seedTask("read-task", "Read task")], projects: projects)),
+                                   "-AppleLanguages", "(en-US)", "-AppleLocale", "en_US", "--native-refresh-busy-hold"]
+            app.launch(); defer { app.terminate() }
+            boardEnabled(app.buttons["tab-menu"], timeout: 40)
+            boardTap(app, "tab-menu"); boardTap(app, "menu-projects")
+            XCTAssertTrue(app.textFields["projects-create-title"].waitForExistence(timeout: 10))
+            let empty = app.staticTexts["projects-empty"], row = app.buttons["project-open-read-first"]
+            XCTAssertFalse(row.exists, "The fixture needs a read that is still open")
+            XCTAssertFalse(empty.exists, "Projects does not say there are none before it has read them")
+            XCTAssertTrue((projects.isEmpty ? empty : row).waitForExistence(timeout: 20))
+            XCTAssertEqual(empty.exists, projects.isEmpty)
+        }
+    }
+
+    private static let longName = "Household repairs and everything the builder promised to finish before winter"
+
+    private func largestTextApp(_ seed: String, _ extra: [String] = []) -> XCUIApplication {
+        continueAfterFailure = false
+        let app = uiApp()
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seed), "-AppleLanguages", "(en-US)", "-AppleLocale", "en_US",
+                               "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"] + extra
+        return app
+    }
+
+    private func assertWraps(_ long: XCUIElement, comparedWith short: XCUIElement) {
+        XCTAssertTrue(long.waitForExistence(timeout: 15)); XCTAssertTrue(short.waitForExistence(timeout: 15))
+        XCTAssertGreaterThan(long.frame.height, short.frame.height + 40, "A long name wraps at the largest text size")
+    }
+
+    func testLongNamesWrapAtTheLargestTextInTheAreaFilterAndFocus() throws {
+        let app = largestTextApp(seedDocument(
+            tasks: [seedTask("wrap-long", Self.longName, status: "next", ["isFocusedToday": true]),
+                    seedTask("wrap-short", "Sweep", status: "next", ["isFocusedToday": true])],
+            projects: [seedProject("wrap-project-long", Self.longName, ["reviewAt": "2020-01-01"]),
+                       seedProject("wrap-project-short", "Yard", ["reviewAt": "2020-01-01", "order": 1])],
+            areas: [seedArea("wrap-area-long", Self.longName), seedArea("wrap-area-short", "Home", order: 1)]))
+        app.launch(); defer { app.terminate() }
+        boardEnabled(app.buttons["tab-focus"], timeout: 40)
+        boardTap(app, "area-open")
+        assertWraps(app.buttons["area-option-wrap-area-long"], comparedWith: app.buttons["area-option-wrap-area-short"])
+        app.buttons["area-dismiss"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2)).tap()
+        XCTAssertTrue(app.staticTexts["area-title"].waitForNonExistence(timeout: 10))
+        openFocusOrderTest(app)
+        assertWraps(focusOrderRow(app, "wrap-long"), comparedWith: focusOrderRow(app, "wrap-short"))
+        boardTap(app, "focus-reorder-done")
+        let scroll = app.scrollViews["focus-scroll"]
+        let long = app.buttons["focus-project-wrap-project-long"], short = app.buttons["focus-project-wrap-project-short"]
+        revealPagedElement(app, long, in: scroll)
+        let height = long.frame.height
+        revealPagedElement(app, short, in: scroll)
+        XCTAssertGreaterThan(height, short.frame.height + 40, "A long project title wraps in Review due projects")
+    }
+
+    func testLongCapturedItemsWrapAtTheLargestTextInMindSweep() throws {
+        let app = largestTextApp(seedDocument(tasks: [seedTask("sweep-seed", "Sweep seed")]))
+        app.launch(); defer { app.terminate() }
+        let entry = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "inbox-mind-sweep-")).firstMatch
+        boardEnabled(entry, timeout: 40); entry.tap()
+        let scroll = app.scrollViews["mind-sweep-scroll"]
+        for id in ["mind-sweep-scope-work", "mind-sweep-start"] { revealPagedElement(app, app.buttons[id], in: scroll); boardTap(app, id) }
+        for title in [Self.longName, "Sweep"] {
+            revealPagedElement(app, app.textFields["mind-sweep-input"], in: scroll)
+            replaceTextView(app.textFields["mind-sweep-input"], with: title)
+            revealPagedElement(app, app.buttons["mind-sweep-add"], in: scroll)
+            boardTap(app, "mind-sweep-add")
+        }
+        let long = app.staticTexts["mind-sweep-captured-commitments-0"], short = app.staticTexts["mind-sweep-captured-commitments-1"]
+        assertWraps(long, comparedWith: short)
+    }
+
+    func testStartupPromptButtonsStackAtTheLargestText() throws {
+        let app = largestTextApp(seedDocument(), ["--native-startup-prompts", "--native-startup-prompt-preview", "donation"])
+        app.launch(); defer { app.terminate() }
+        let dismiss = app.buttons["startup-prompt-dismiss"], action = app.buttons["startup-prompt-action"]
+        XCTAssertTrue(dismiss.waitForExistence(timeout: 40)); XCTAssertTrue(action.exists)
+        XCTAssertTrue(dismiss.frame.maxY <= action.frame.minY || action.frame.maxY <= dismiss.frame.minY,
+                      "The two buttons stack, so each label has the full width")
+        XCTAssertGreaterThanOrEqual(action.frame.minX, app.frame.minX); XCTAssertLessThanOrEqual(action.frame.maxX, app.frame.maxX)
+        dismiss.tap()
+        XCTAssertTrue(dismiss.waitForNonExistence(timeout: 10))
+    }
+
+    func testProjectAndContextLinksInTheProcessInboxEditorCloseProcessInboxFirst() throws {
+        continueAfterFailure = false
+        for (field, link, page) in [("task-editor-destination", "task-field-open-project", "project-back"),
+                                    ("task-contexts-quick-@desk", "task-field-open-contexts", "contexts-back")] {
+            let app = uiApp()
+            app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seedDocument(
+                tasks: [seedTask("guided-link", "Guided link", status: "inbox", ["projectId": "guided-project", "contexts": ["@desk"]])],
+                projects: [seedProject("guided-project", "Guided project")])), "-AppleLanguages", "(en-US)", "-AppleLocale", "en_US"]
+            app.launch()
+            boardEnabled(app.buttons["inbox-process-primary"], timeout: 40)
+            boardTap(app, "inbox-process-primary")
+            boardEnabled(app.buttons["process-inbox-edit"], timeout: 30)
+            replaceTextView(processInboxText(app, "process-inbox-title"), with: "Guided typed")
+            boardTap(app, "process-inbox-edit")
+            boardEnabled(app.textFields["task-editor-title"], timeout: 30)
+            let control = app.buttons[field]
+            revealPagedElement(app, control, in: app.scrollViews["task-editor-scroll"])
+            boardEnabled(control); control.press(forDuration: 1.0)
+            boardTap(app, link)
+            boardEnabled(app.buttons[page], timeout: 30)
+            XCTAssertFalse(app.buttons["process-inbox-close"].exists, "Process Inbox closes before the link opens its page")
+            XCTAssertFalse(app.staticTexts["persistence-error"].exists)
+            app.terminate(); app.launch()
+            boardEnabled(app.buttons["inbox-process-primary"], timeout: 40)
+            openProcessInboxWithNote(app, title: "Guided typed", note: "")
+            app.terminate()
+        }
+    }
+
+    func testAddTaskTextComesBackAfterTheSystemEndsTheAppAndNotAfterCloseOrSave() throws {
+        continueAfterFailure = false
+        let app = uiApp()
+        app.launchArguments = ["--native-ui-test-library", UUID().uuidString.lowercased(), "-AppleLanguages", "(en-US)", "-AppleLocale", "en_US"]
+        app.launch(); defer { app.terminate() }
+        let input = app.textViews["capture-input"]
+        func open() {
+            boardEnabled(app.buttons["capture-open"], timeout: 40)
+            boardTap(app, "capture-open"); boardEnabled(input, timeout: 20)
+        }
+        func leaveAndEnd() {
+            XCUIDevice.shared.press(.home)
+            XCTAssertTrue(app.wait(for: .runningBackground, timeout: 15))
+            app.terminate(); app.launch()
+        }
+        func shown(_ text: String) -> Bool {
+            XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", text), object: input)], timeout: 5) == .completed
+        }
+        open(); input.typeText("Text typed before the call")
+        leaveAndEnd()
+        open()
+        XCTAssertTrue(shown("Text typed before the call"))
+        boardTap(app, "capture-save")
+        XCTAssertTrue(input.waitForNonExistence(timeout: 20))
+        boardEnabled(app.buttons["Text typed before the call"], timeout: 20)
+        app.terminate(); app.launch()
+        open()
+        XCTAssertFalse(shown("Text typed before the call"), "Saved text does not come back")
+        input.typeText("Text the user closes")
+        XCUIDevice.shared.press(.home)
+        XCTAssertTrue(app.wait(for: .runningBackground, timeout: 15))
+        app.activate()
+        boardTap(app, "capture-close")
+        XCTAssertTrue(input.waitForNonExistence(timeout: 20))
+        app.terminate(); app.launch()
+        open()
+        XCTAssertFalse(shown("Text the user closes"), "Closed text does not come back")
+    }
+
+    func testKeptAddTaskTextSurvivesAShortcutLinkAndLaterText() throws {
+        continueAfterFailure = false
+        let app = uiApp()
+        app.launchArguments = ["--native-ui-test-library", UUID().uuidString.lowercased(), "-AppleLanguages", "(en-US)", "-AppleLocale", "en_US"]
+        app.launch(); defer { app.terminate() }
+        let input = app.textViews["capture-input"]
+        func leaveAndEnd() {
+            XCUIDevice.shared.press(.home)
+            XCTAssertTrue(app.wait(for: .runningBackground, timeout: 15))
+            app.terminate(); app.launch()
+            boardEnabled(app.buttons["capture-open"], timeout: 40)
+        }
+        func opensWith(_ text: String) {
+            boardTap(app, "capture-open"); boardEnabled(input, timeout: 20)
+            expectation(for: NSPredicate(format: "value == %@", text), evaluatedWith: input)
+            waitForExpectations(timeout: 10)
+        }
+        boardEnabled(app.buttons["capture-open"], timeout: 40)
+        boardTap(app, "capture-open"); boardEnabled(input, timeout: 20)
+        input.typeText("Typed first")
+        leaveAndEnd()
+        app.open(URL(string: "mindwtr-native-dev:///capture?title=From%20a%20link")!)
+        boardEnabled(input, timeout: 30)
+        XCTAssertEqual(input.value as? String, "From a link")
+        leaveAndEnd()
+        opensWith("Typed first")
+        boardTap(app, "capture-close")
+        XCTAssertTrue(input.waitForNonExistence(timeout: 20))
+        opensWith("From a link")
+        boardTap(app, "capture-close")
+        XCTAssertTrue(input.waitForNonExistence(timeout: 20))
+        boardTap(app, "capture-open"); boardEnabled(input, timeout: 20)
+        XCTAssertNotEqual(input.value as? String, "Typed first")
+        XCTAssertNotEqual(input.value as? String, "From a link")
+    }
+
+    func testProjectNotesTypedBeforeLeavingAreSavedWhenTheSystemEndsTheApp() throws {
+        continueAfterFailure = false
+        let app = uiApp()
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seedDocument(projects: [seedProject("leave-notes", "Leave notes")])),
+                               "-AppleLanguages", "(en-US)", "-AppleLocale", "en_US"]
+        app.launch(); defer { app.terminate() }
+        func notes() -> XCUIElement {
+            boardEnabled(app.buttons["capture-open"], timeout: 40)
+            app.open(URL(string: "mindwtr-native-dev://open?project=leave-notes")!)
+            boardEnabled(app.buttons["project-back"], timeout: 30)
+            let notes = app.textViews["project-notes-input"]
+            if !notes.exists {
+                if !app.buttons["project-notes-toggle"].isHittable { boardTap(app, "project-details-toggle") }
+                boardTap(app, "project-notes-toggle")
+            }
+            boardEnabled(notes, timeout: 20)
+            return notes
+        }
+        let input = notes()
+        input.tap(); input.typeText("Notes typed before leaving")
+        XCUIDevice.shared.press(.home)
+        XCTAssertTrue(app.wait(for: .runningBackground, timeout: 15))
+        RunLoop.current.run(until: Date().addingTimeInterval(3))
+        app.terminate(); app.launch()
+        XCTAssertEqual(notes().value as? String, "Notes typed before leaving")
+    }
+
+    func testChecklistItemsTypedWithoutWaitingAreAllAddedInTheRow() throws {
+        continueAfterFailure = false
+        let app = uiApp(), taskID = "inline-fast"
+        app.launchArguments = task191LaunchArguments(seedLibrary(app, seedDocument(tasks: [seedTask(taskID, "Inline fast", status: "waiting",
+            ["checklist": [["id": "check-fast", "title": "First step", "isCompleted": false]]])])))
+        app.launch(); defer { app.terminate() }
+        boardEnabled(app.buttons["tab-menu"], timeout: 40)
+        boardTap(app, "tab-menu"); boardTap(app, "menu-waiting")
+        XCTAssertTrue(app.staticTexts["waiting-title"].waitForExistence(timeout: 30))
+        boardTap(app, "task-inline-checklist-" + taskID)
+        let input = editorTextInput(app, "task-inline-checklist-input-" + taskID)
+        boardEnabled(input); input.tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 10))
+        input.typeText("Passport\nCharger\nTickets\n")
+        for title in ["Passport", "Charger", "Tickets"] {
+            boardEnabled(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@ AND label == %@",
+                "task-inline-checklist-toggle-" + taskID + "-", title)).firstMatch, timeout: 30)
+        }
+        let left = input.value as? String ?? ""
+        XCTAssertTrue(left.isEmpty || left == input.placeholderValue, "+ Add Item is empty after the last Return, not \(left.debugDescription)")
+    }
+
+    func testChecklistItemsTypedWithoutWaitingAreAllAddedInTheEditor() throws {
+        continueAfterFailure = false
+        let app = uiApp(), taskID = "editor-fast"
+        app.launchArguments = task191LaunchArguments(seedLibrary(app, seedDocument(tasks: [seedTask(taskID, "Editor fast", status: "next",
+            ["checklist": [["id": "check-fast", "title": "First step", "isCompleted": false]]])])))
+        app.launch(); defer { app.terminate() }
+        boardEnabled(app.buttons["capture-open"], timeout: 40)
+        app.open(URL(string: "mindwtr-native-dev://open?task=" + taskID)!)
+        boardEnabled(app.buttons["task-view-close"], timeout: 30)
+        let append = editorTextInput(app, "task-view-checklist-append")
+        revealPagedElement(app, append, in: app.scrollViews["task-editor-scroll"])
+        boardEnabled(append); append.tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 10))
+        append.typeText("Passport\nCharger\nTickets\n")
+        for (index, title) in ["First step", "Passport", "Charger", "Tickets"].enumerated() {
+            let item = app.buttons["task-view-checklist-toggle-\(index)"]
+            boardEnabled(item, timeout: 30)
+            XCTAssertEqual(item.label, title)
+        }
+    }
+
+    func testASwipeThatStartsOnAChecklistFieldInARowScrollsTheList() throws {
+        continueAfterFailure = false
+        let app = uiApp(), taskID = "row-swipe"
+        let items = (1...6).map { ["id": "check-\($0)", "title": "Step \($0)", "isCompleted": false] as [String: Any] }
+        app.launchArguments = task191LaunchArguments(seedLibrary(app, seedDocument(tasks: [seedTask(taskID, "Row swipe", status: "waiting", ["checklist": items])]
+            + (1...25).map { seedTask("row-swipe-\($0)", "Other \($0)", status: "waiting") })))
+        app.launch(); defer { app.terminate() }
+        boardEnabled(app.buttons["tab-menu"], timeout: 40)
+        boardTap(app, "tab-menu"); boardTap(app, "menu-waiting")
+        XCTAssertTrue(app.staticTexts["waiting-title"].waitForExistence(timeout: 30))
+        let scroll = app.scrollViews["waiting-scroll"], open = app.buttons["task-inline-checklist-" + taskID]
+        revealPagedElement(app, open, in: scroll); boardEnabled(open); open.tap()
+        let field = editorTextInput(app, "task-inline-checklist-input-" + taskID)
+        func swipeUp(_ place: String) {
+            revealPagedElement(app, field, in: scroll)
+            settleEditorScroll(field)
+            let before = field.frame.minY
+            let start = field.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.5))
+            start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -160)))
+            settleEditorScroll(field)
+            XCTAssertTrue(!field.exists || field.frame.minY < before - 40, "A swipe that starts on \(place) scrolls the list")
+        }
+        swipeUp("the empty field")
+        for _ in 0..<6 where !field.exists || !field.isHittable { scroll.swipeDown() }
+        boardEnabled(field); field.tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 10))
+        field.typeText("A long item that needs more than one line in this narrow field on a phone")
+        swipeUp("a field with two lines of text")
+    }
+
+    func testASwipeThatStartsOnAChecklistFieldScrollsTheEditor() throws {
+        continueAfterFailure = false
+        let app = uiApp(), taskID = "editor-swipe"
+        let items = (1...40).map { ["id": "check-\($0)", "title": "Step \($0)", "isCompleted": false] as [String: Any] }
+        app.launchArguments = task191LaunchArguments(seedLibrary(app, seedDocument(tasks: [seedTask(taskID, "Editor swipe", status: "next",
+            ["checklist": items])])))
+        app.launch(); defer { app.terminate() }
+        boardEnabled(app.buttons["capture-open"], timeout: 40)
+        app.open(URL(string: "mindwtr-native-dev://open?task=" + taskID)!)
+        boardEnabled(app.buttons["task-view-close"], timeout: 30)
+        func swipeUp(from id: String, _ place: String) {
+            let field = editorTextInput(app, id)
+            revealPagedElement(app, field, in: app.scrollViews["task-editor-scroll"])
+            settleEditorScroll(field)
+            let before = field.frame.minY
+            let start = field.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.5))
+            start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -160)))
+            settleEditorScroll(field)
+            XCTAssertTrue(!field.exists || field.frame.minY < before - 40, "A swipe that starts on \(place) scrolls the editor")
+        }
+        swipeUp(from: "task-view-checklist-append", "+ Add Item")
+        openChecklistEditor(app)
+        swipeUp(from: "task-checklist-input-8", "a checklist row")
     }
 
     func testProcessInboxEditorQuickReviewReturn() throws {
@@ -42128,6 +43544,59 @@ extension FoundationUITests {
         processEditorObserve(app, "UI21 completed all-day chip disabled with dim and strikethrough for visual review")
         XCTAssertFalse(app.staticTexts["calendar-error"].exists)
         XCTAssertFalse(app.buttons["persistence-retry"].exists)
+    }
+
+    func testStartReviewAndFocusFilterWindowsFitTheirContent() {
+        continueAfterFailure = false
+        let app = uiApp()
+        app.launchArguments = task192Arguments(seedLibrary(app, seedDocument(
+            tasks: [seedTask("fit-task", "Fit task", status: "next", ["projectId": "fit-project", "contexts": ["@fit"], "timeEstimate": "30min"])],
+            projects: [seedProject("fit-project", "Fit project")])))
+        app.launch(); defer { app.terminate() }
+        boardEnabled(app.buttons["capture-open"], timeout: 30)
+        boardTap(app, "tab-focus"); boardTap(app, "focus-filters-open")
+        let scroll = app.scrollViews["focus-controls-scroll"]
+        boardEnabled(app.buttons["focus-filter-taskDates"])
+        func assertFits() throws {
+            let end = try XCTUnwrap(scroll.buttons.allElementsBoundByIndex.map(\.frame.maxY).max())
+            XCTAssertEqual(scroll.frame.maxY, end + 12, accuracy: 1)
+        }
+        XCTAssertNoThrow(try assertFits())
+        let closed = scroll.frame.height
+        processEditorObserve(app, "Focus filter window fits its content")
+        boardTap(app, "focus-filter-taskDates")
+        expectation(for: NSPredicate { _, _ in scroll.frame.height > closed + 20 }, evaluatedWith: app)
+        waitForExpectations(timeout: 10)
+        boardTap(app, "focus-controls-close")
+        boardTap(app, "tab-review"); boardTap(app, "review-start")
+        let cancel = app.buttons["review-start-cancel"]
+        boardEnabled(cancel)
+        processEditorObserve(app, "Start Review window fits its content")
+        cancel.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 1)).withOffset(CGVector(dx: 0, dy: 60)).tap()
+        XCTAssertTrue(cancel.waitForNonExistence(timeout: 10), "A tap just below the last choice must be outside the window")
+    }
+
+    func testCalendarAllDayAreaFitsItsTasks() throws {
+        continueAfterFailure = false
+        let calendar = Calendar.current
+        let day = calendar.date(byAdding: .hour, value: 36, to: calendar.startOfDay(for: Date()))!
+        let parts = calendar.dateComponents([.year, .month, .day], from: day)
+        let key = String(format: "%04d-%02d-%02d", parts.year!, parts.month!, parts.day!)
+        let ids = [UUID().uuidString.lowercased(), UUID().uuidString.lowercased()]
+        let app = uiApp(bundleIdentifier: "tech.dongdongbh.mindwtr.native.dev")
+        let library = seedLibrary(app, seedDocument(
+            tasks: ids.enumerated().map { seedTask($1, "All-day \($0 + 1)", status: "next", ["startTime": key]) },
+            settings: ["language": "en", "theme": "light", "calendar": ["viewMode": "day"]]))
+        app.launchArguments = task192Arguments(library)
+        app.launch(); defer { app.terminate() }
+        calendarAllDayOpen(app, day: key)
+        let items = ids.map { app.buttons["calendar-item-scheduled-" + $0] }
+        for item in items { XCTAssertTrue(item.waitForExistence(timeout: 30)) }
+        let list = app.scrollViews["calendar-all-day-items"].frame
+        let content = items[0].frame.union(items[1].frame)
+        processEditorObserve(app, "Day with two all-day tasks")
+        XCTAssertEqual(list.height, content.height, accuracy: 1)
+        XCTAssertLessThanOrEqual(app.scrollViews["calendar-day-timeline"].frame.minY - content.maxY, 24)
     }
 
     func testCalendarAllDayLargestLandscapeControlsAndTimelineRemainReachable() throws {
@@ -44245,11 +45714,12 @@ extension FoundationUITests {
 
 extension FoundationUITests {
     func testCaptureFooterStaysAboveKeyboard() { captureFooterAboveKeyboard("capture-footer-normal") }
+    func testCaptureFooterStaysAboveKeyboardWithoutWordSuggestions() { captureFooterAboveKeyboard("capture-footer-no-words", wordSuggestions: false) }
     func testCaptureFooterStaysAboveKeyboardLargest() { captureFooterAboveKeyboard("capture-footer-largest") }
 
-    private func captureFooterAboveKeyboard(_ shotName: String) {
+    private func captureFooterAboveKeyboard(_ shotName: String, wordSuggestions: Bool = true) {
         continueAfterFailure = false
-        let (app, _) = seededApp(seedDocument())
+        let (app, _) = seededApp(seedDocument(), arguments: ["-KeyboardPrediction", wordSuggestions ? "YES" : "NO"])
         defer { app.terminate() }
         app.launch()
         boardEnabled(app.buttons["capture-open"], timeout: 40); boardTap(app, "capture-open")
@@ -44264,8 +45734,9 @@ extension FoundationUITests {
         let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = shotName; shot.lifetime = .keepAlways; add(shot)
         XCTAssertTrue(save.exists && another.isHittable, "Add another stays on screen with the keyboard up")
         if keyboardShown && keyboard.exists {
-            XCTAssertLessThanOrEqual(save.frame.maxY, keyboard.frame.minY - 40, "Save sits above the keyboard and its suggestion bar, as in RN")
-            XCTAssertLessThanOrEqual(another.frame.maxY, keyboard.frame.minY - 40)
+            let keyboardTop = keyboard.frame.minY - (wordSuggestions ? 40 : 18)
+            XCTAssertLessThanOrEqual(save.frame.maxY, keyboardTop, "Save sits above the keyboard and its suggestion bar")
+            XCTAssertLessThanOrEqual(another.frame.maxY, keyboardTop)
         }
         captureClose(app)
         XCTAssertTrue(input.waitForNonExistence(timeout: 15))
@@ -44775,6 +46246,33 @@ extension FoundationUITests {
         task337NoRestartGate(app, timeout: 3)
     }
 
+    func testSyncSettingsBesideAKeptTaskDraftOfferReloadInsteadOfEndlessProgress() throws {
+        continueAfterFailure = false
+        let app = uiApp()
+        let library = seedLibrary(app, seedDocument(tasks: [seedTask("sync-kept-draft", "Sync kept draft")]))
+        app.launchArguments = task191LaunchArguments(library)
+        app.launch(); defer { app.terminate() }
+        task736OpenInbox(app)
+        boardEnabled(app.buttons["Sync kept draft"], timeout: 30); app.buttons["Sync kept draft"].tap()
+        showTaskForm(app)
+        let title = app.descendants(matching: .any).matching(identifier: "task-editor-title").firstMatch
+        boardEnabled(title); appendToTaskTitle(title, " changed")
+        boardEnabled(app.staticTexts["task-recovery-protected"], timeout: 30)
+        app.terminate(); app.launch()
+        boardEnabled(title, timeout: 30)
+        boardTap(app, "task-view-close"); boardTap(app, "task-editor-keep-for-later")
+        boardEnabled(app.buttons["task-recovery-open"], timeout: 30)
+        boardTap(app, "tab-menu"); boardTap(app, "menu-settings")
+        revealPagedElement(app, app.buttons["settings-sync"], in: app.scrollViews["settings-scroll"])
+        boardTap(app, "settings-sync")
+        let reload = app.buttons["sync-reload"]
+        boardEnabled(reload, timeout: 30)
+        XCTAssertTrue(app.staticTexts["sync-error"].exists)
+        XCTAssertFalse(app.descendants(matching: .any)["sync-progress"].exists, "Nothing loads while the kept draft refuses the page")
+        boardTap(app, "sync-reload"); boardEnabled(reload, timeout: 30)
+        XCTAssertTrue(app.buttons["sync-back"].isEnabled)
+    }
+
     func testSyncNowOfflineShowsTheOfflineMessage() throws {
         continueAfterFailure = false
         let app = uiApp(bundleIdentifier: "tech.dongdongbh.mindwtr.native.dev")
@@ -44830,7 +46328,7 @@ extension FoundationUITests {
         XCTAssertTrue(app.buttons["sync-option-file"].isSelected)
         let error = app.staticTexts["sync-error"]
         XCTAssertFalse(error.waitForExistence(timeout: 3), error.exists ? error.label : "")
-        XCTAssertFalse(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "finish setting up this sync method")).firstMatch.exists,
+        XCTAssertFalse(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Finish setting up this sync method")).firstMatch.exists,
             "The picked folder is saved, so the Encryption card can act on it")
     }
 
@@ -45145,7 +46643,7 @@ extension FoundationUITests {
         boardEnabled(option, timeout: 30); revealPagedElement(app, option, in: app.scrollViews["sync-screen"])
         boardTap(app, "sync-option-dropbox")
         XCTAssertTrue(app.buttons["sync-dropbox-connect"].waitForExistence(timeout: 30))
-        let note = app.staticTexts["To change encryption, finish setting up this sync method first. Encryption changes apply only to a saved sync method."]
+        let note = app.staticTexts["Finish setting up this sync method first. Then you can change encryption."]
         revealPagedElement(app, note, in: app.scrollViews["sync-screen"], requireHittable: false)
         XCTAssertTrue(note.exists)
         XCTAssertFalse(app.buttons["sync-encryption-open-disable"].exists)
@@ -45732,6 +47230,23 @@ extension FoundationUITests {
         return app
     }
 
+    func testTaskEditorHiddenStatusDropsTheStatusChipAndMarkDone() {
+        continueAfterFailure = false
+        let gtd: [String: Any] = ["taskEditor": ["hidden": ["status"]]]
+        let seed = seedDocument(tasks: [seedTask("hidden-status", "Hidden status task", status: "next", ["projectId": "hidden-status-project"])],
+                                projects: [seedProject("hidden-status-project", "Hidden status project")], settings: ["gtd": gtd])
+        let (app, _) = seededApp(seed, arguments: ["-AppleLanguages", "(en-US)", "-AppleLocale", "en_US"])
+        app.launch()
+        defer { app.terminate() }
+        boardEnabled(app.buttons["capture-open"], timeout: 40)
+        app.open(URL(string: "mindwtr-native-dev://open?task=hidden-status")!)
+        let destination = editorRow(app, "destination")
+        XCTAssertTrue(destination.waitForExistence(timeout: 30), "The project chip stays when Status is hidden")
+        XCTAssertGreaterThan(destination.frame.minY, app.textFields["task-editor-title"].frame.minY, "The project chip sits under the title")
+        XCTAssertFalse(editorRow(app, "status").exists, "No status chip when Status is hidden")
+        XCTAssertFalse(app.buttons["task-preview-mark-done"].exists, "No Mark Done when Status is hidden")
+    }
+
     func testTaskEditorOneLineRowsFitFourFieldsWithoutScrolling() {
         continueAfterFailure = false
         let suffix = String(UUID().uuidString.prefix(8))
@@ -45748,6 +47263,12 @@ extension FoundationUITests {
             XCTAssertTrue(row.isHittable, "Not hittable without scrolling: \(row.identifier)")
             XCTAssertTrue(windowFrame.contains(row.frame), "Outside window without scrolling: \(row.identifier) \(row.frame) vs \(windowFrame)")
         }
+        let title = app.textFields["task-editor-title"]
+        XCTAssertGreaterThan(status.frame.minY, title.frame.minY, "Status sits in the header under the title")
+        XCTAssertEqual(destination.frame.midY, status.frame.midY, accuracy: 2, "The project chip shares the Status line")
+        XCTAssertGreaterThan(destination.frame.minX, status.frame.maxX, "The project chip follows the Status chip")
+        XCTAssertLessThan(status.frame.maxY, due.frame.minY, "The card starts after the header")
+        XCTAssertLessThanOrEqual(destination.frame.width, windowFrame.width / 2 + 1, "The project chip takes at most half the width")
         XCTAssertEqual(status.value as? String, "Inbox")
         XCTAssertEqual(destination.value as? String, project)
         XCTAssertNotEqual(due.value as? String, "Not set")
@@ -45887,12 +47408,14 @@ extension FoundationUITests {
         if !status.isHittable, scroll.exists { revealPagedElement(app, status, in: scroll) }
         boardEnabled(status)
         XCTAssertEqual(status.value as? String, "Inbox")
-        XCTAssertGreaterThanOrEqual(status.frame.height, 56, "Stacked accessibility status row must grow vertically")
+        XCTAssertGreaterThanOrEqual(status.frame.height, 44, "The merged status control keeps a 44 pt target at accessibility sizes")
         let destination = app.buttons["task-editor-destination"]
         if !destination.isHittable, scroll.exists { revealPagedElement(app, destination, in: scroll) }
         boardEnabled(destination)
         XCTAssertEqual(destination.value as? String, project)
-        XCTAssertGreaterThanOrEqual(destination.frame.height, 56, "Stacked accessibility row must grow vertically instead of truncating")
+        XCTAssertGreaterThanOrEqual(destination.frame.height, 44, "The project chip keeps a 44 pt target at accessibility sizes")
+        XCTAssertGreaterThanOrEqual(destination.frame.minY, status.frame.maxY - 1, "A long project chip wraps under the Status chip at accessibility sizes")
+        XCTAssertLessThanOrEqual(destination.frame.maxX, app.windows.firstMatch.frame.maxX, "The project chip is not clipped")
         let axlShot = XCTAttachment(screenshot: app.screenshot())
         axlShot.name = "ios-editor-axl"
         axlShot.lifetime = .keepAlways
@@ -45942,6 +47465,174 @@ extension FoundationUITests {
         XCTAssertTrue(shown.waitForExistence(timeout: 30), "The note shows the pasted image")
         XCTAssertEqual(app.images.matching(NSPredicate(format: "identifier BEGINSWITH %@", "markdown-image-")).count, 2, "Both pasted pictures show")
         let viewShot = XCTAttachment(screenshot: app.screenshot()); viewShot.name = "Notes show the pasted image"; viewShot.lifetime = .keepAlways; add(viewShot)
+    }
+
+    private func pasteImageIntoTaskNote(_ hooks: [String]) throws -> (app: XCUIApplication, note: XCUIElement) {
+        UIPasteboard.general.images = [UIGraphicsImageRenderer(size: CGSize(width: 120, height: 80)).image { context in
+            UIColor.systemTeal.setFill(); context.fill(CGRect(x: 0, y: 0, width: 120, height: 80))
+        }]
+        guard UIPasteboard.general.hasImages else { throw XCTSkip("The test runner cannot write the pasteboard on this device") }
+        let app = uiApp()
+        let seed = seedDocument(tasks: [seedTask("paste-later", "Paste later")], settings: ["gtd": ["taskEditor": ["sectionOpen": ["details": true]]]])
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seed), "-AppleLanguages", "(en)", "-AppleLocale", "en_US"] + hooks
+        app.launch()
+        boardEnabled(app.buttons["Paste later"], timeout: 30); app.buttons["Paste later"].tap()
+        showTaskForm(app)
+        let note = taskNoteInput(app)
+        revealPagedElement(app, note, in: app.scrollViews["task-editor-scroll"])
+        note.typeText("See the screenshot")
+        note.press(forDuration: 1.2)
+        let paste = app.menuItems["Paste"].exists ? app.menuItems["Paste"] : app.buttons["Paste"]
+        XCTAssertTrue(paste.waitForExistence(timeout: 5), "The note offers Paste for an image")
+        paste.tap()
+        assertNoPastePrompt(app)
+        return (app, note)
+    }
+
+    private func addedFiles(_ library: String) throws -> [String] {
+        let applications = URL(fileURLWithPath: NSHomeDirectory()).deletingLastPathComponent()
+        let relative = "Library/Application Support/NativeUITests/" + library + "/attachment-files/documents/attachments"
+        for container in try FileManager.default.contentsOfDirectory(at: applications, includingPropertiesForKeys: nil) {
+            if let names = try? FileManager.default.contentsOfDirectory(atPath: container.appendingPathComponent(relative).path) {
+                return names.filter { !$0.hasPrefix(".") }
+            }
+        }
+        throw XCTSkip("The library folder of the app is not readable here")
+    }
+
+    private func discardATaskDraftWithAPastedPicture(stoppedAt stop: String?) throws -> (app: XCUIApplication, library: String, syncFile: URL, gate: XCUIElement) {
+        continueAfterFailure = false
+        let folder = try fileSyncFolder(), syncFile = folder.appendingPathComponent("data.json")
+        let app = fileSyncApp(seedDocument(tasks: [seedTask("discard-picture", "Discard picture")],
+            settings: ["gtd": ["taskEditor": ["sectionOpen": ["details": true]]]]), folder: folder)
+        let library = app.launchArguments[1]
+        app.launch(); fileSyncPickFolder(app)
+        XCTAssertNotNil(fileSyncWait(syncFile) { String(decoding: $0, as: UTF8.self).contains("Discard picture") })
+        boardEnabled(app.buttons["sync-back"], timeout: 90)
+        app.terminate()
+        app.launchEnvironment["MINDWTR_UI_TEST_FAIL_COMMIT"] = stop
+        UIPasteboard.general.images = [UIGraphicsImageRenderer(size: CGSize(width: 120, height: 80)).image { context in
+            UIColor.systemTeal.setFill(); context.fill(CGRect(x: 0, y: 0, width: 120, height: 80))
+        }]
+        guard UIPasteboard.general.hasImages else { throw XCTSkip("The test runner cannot write the pasteboard on this device") }
+        addTeardownBlock { UIPasteboard.general.items = [] }
+        app.launch()
+        boardEnabled(app.buttons["Discard picture"], timeout: 30); app.buttons["Discard picture"].tap()
+        showTaskForm(app)
+        let note = taskNoteInput(app)
+        revealPagedElement(app, note, in: app.scrollViews["task-editor-scroll"])
+        note.typeText("See the screenshot"); note.press(forDuration: 1.2)
+        let paste = app.menuItems["Paste"].exists ? app.menuItems["Paste"] : app.buttons["Paste"]
+        XCTAssertTrue(paste.waitForExistence(timeout: 5)); paste.tap()
+        expectNote(note, matches: "See the screenshot\\n!\\[Image\\]\\(mindwtr://attachment/[A-Za-z0-9-]+\\)")
+        XCTAssertEqual(try addedFiles(library).count, 1, "The picture is really added")
+        taskEndEditing(app)
+        boardTap(app, "task-view-close"); boardTap(app, "task-editor-discard")
+        return (app, library, syncFile, app.descendants(matching: .any).matching(identifier: "task-recovery-gate").firstMatch)
+    }
+
+    private func expectTheDiscardIsFinished(_ app: XCUIApplication, library: String, syncFile: URL, gate: XCUIElement) throws {
+        boardEnabled(app.buttons["tab-inbox"], timeout: 30)
+        boardEnabled(app.buttons["Discard picture"], timeout: 30)
+        XCTAssertTrue(app.buttons["task-recovery-open"].waitForNonExistence(timeout: 10))
+        XCTAssertFalse(gate.exists)
+        XCTAssertEqual(try addedFiles(library), [], "The added file is gone")
+        let title = "Synced after the discard"
+        boardTap(app, "capture-open")
+        let capture = app.textViews["capture-input"]
+        boardEnabled(capture); capture.tap(); capture.typeText(title); boardTap(app, "capture-save")
+        XCTAssertNotNil(fileSyncWait(syncFile) { String(decoding: $0, as: UTF8.self).contains(title) }, "Sync runs after the discard")
+        app.terminate(); app.launchEnvironment["MINDWTR_UI_TEST_FAIL_COMMIT"] = nil; app.launch()
+        boardEnabled(app.buttons["tab-inbox"], timeout: 30)
+        boardEnabled(app.buttons[title], timeout: 30)
+        XCTAssertFalse(gate.exists); XCTAssertFalse(app.buttons["task-recovery-open"].exists)
+        app.terminate()
+    }
+
+    func testDiscardingATaskDraftWithAPastedPictureDeletesTheFileAndSyncs() throws {
+        let draft = try discardATaskDraftWithAPastedPicture(stoppedAt: nil)
+        try expectTheDiscardIsFinished(draft.app, library: draft.library, syncFile: draft.syncFile, gate: draft.gate)
+    }
+
+    func testContinueAfterAnInterruptedFileCleanupFinishesIt() throws {
+        let draft = try discardATaskDraftWithAPastedPicture(stoppedAt: "attachmentOwnedDiscardFinish")
+        XCTAssertTrue(draft.gate.waitForExistence(timeout: 30))
+        boardTap(draft.app, "task-attachment-continue")
+        try expectTheDiscardIsFinished(draft.app, library: draft.library, syncFile: draft.syncFile, gate: draft.gate)
+    }
+
+    func testRetryFinishesADiscardThatStoppedRightAfterItsDecision() throws {
+        for restart in [false, true] {
+            let draft = try discardATaskDraftWithAPastedPicture(stoppedAt: "attachmentDiscardDecided")
+            if restart {
+                boardEnabled(draft.app.buttons["task-attachment-retry"], timeout: 30)
+                draft.app.terminate(); draft.app.launchEnvironment["MINDWTR_UI_TEST_FAIL_COMMIT"] = nil; draft.app.launch()
+                XCTAssertTrue(draft.gate.waitForExistence(timeout: 30), "A draft that is still saved shows the screen")
+            }
+            boardTap(draft.app, "task-attachment-retry")
+            try expectTheDiscardIsFinished(draft.app, library: draft.library, syncFile: draft.syncFile, gate: draft.gate)
+        }
+    }
+
+    func testTheStartFinishesAConfirmedDiscardWithoutTheRecoveryScreen() throws {
+        for stop in ["attachmentDiscardEditorRemoved", "attachmentDiscardDetached"] {
+            let draft = try discardATaskDraftWithAPastedPicture(stoppedAt: stop)
+            boardEnabled(draft.app.buttons["task-attachment-retry"], timeout: 30)
+            XCTAssertEqual(try addedFiles(draft.library).count, 1)
+            draft.app.terminate(); draft.app.launchEnvironment["MINDWTR_UI_TEST_FAIL_COMMIT"] = nil; draft.app.launch()
+            try expectTheDiscardIsFinished(draft.app, library: draft.library, syncFile: draft.syncFile, gate: draft.gate)
+        }
+    }
+
+    func testAFailedCleanupAtTheStartOpensTheLibraryAndShowsTheRecoveryScreen() throws {
+        let draft = try discardATaskDraftWithAPastedPicture(stoppedAt: "attachmentDiscardDetached")
+        boardEnabled(draft.app.buttons["task-attachment-retry"], timeout: 30)
+        draft.app.terminate(); draft.app.launch()
+        XCTAssertTrue(draft.gate.waitForExistence(timeout: 30))
+        XCTAssertTrue(draft.app.staticTexts["task-attachment-error"].exists)
+        XCTAssertEqual(try addedFiles(draft.library).count, 1)
+        boardTap(draft.app, "task-attachment-retry")
+        try expectTheDiscardIsFinished(draft.app, library: draft.library, syncFile: draft.syncFile, gate: draft.gate)
+    }
+
+    private func expectNote(_ note: XCUIElement, matches pattern: String) {
+        expectation(for: NSPredicate(format: "value MATCHES %@", "(?s)" + pattern), evaluatedWith: note)
+        waitForExpectations(timeout: 30)
+    }
+
+    func testTextTypedWhileAPastedImageLoadsStaysInTheNote() throws {
+        continueAfterFailure = false
+        defer { UIPasteboard.general.items = [] }
+        let (app, note) = try pasteImageIntoTaskNote(["--native-note-paste-hold-once"])
+        defer { app.terminate() }
+        note.typeText(" typed later")
+        XCTAssertEqual(note.value as? String, "See the screenshot typed later", "The picture still loads while the text is typed")
+        expectNote(note, matches: "See the screenshot typed later\\n!\\[Image\\]\\(mindwtr://attachment/[A-Za-z0-9-]+\\)")
+    }
+
+    func testAPastedImageReachesTheNoteAfterItsFieldIsGone() throws {
+        continueAfterFailure = false
+        defer { UIPasteboard.general.items = [] }
+        let (app, note) = try pasteImageIntoTaskNote(["--native-note-paste-hold-once", "--native-note-paste-removes-field"])
+        defer { app.terminate() }
+        XCTAssertTrue(note.waitForNonExistence(timeout: 5), "The note field is gone while the picture loads")
+        let shown = app.images.matching(NSPredicate(format: "identifier BEGINSWITH %@", "markdown-image-")).firstMatch
+        XCTAssertFalse(shown.exists)
+        XCTAssertTrue(shown.waitForExistence(timeout: 40), "The note shows the picture although its field was gone")
+        expectNote(taskNoteInput(app), matches: "See the screenshot\\n!\\[Image\\]\\(mindwtr://attachment/[A-Za-z0-9-]+\\)")
+    }
+
+    func testAPastedImageThatCannotReachTheNoteStaysAnAttachmentAndSaysSo() throws {
+        continueAfterFailure = false
+        defer { UIPasteboard.general.items = [] }
+        let (app, note) = try pasteImageIntoTaskNote(["--native-note-paste-refused"])
+        defer { app.terminate() }
+        let message = app.staticTexts["task-attachment-error"]
+        XCTAssertTrue(message.waitForExistence(timeout: 30), "The person hears that the picture is not in the note")
+        XCTAssertEqual(message.label, "Couldn't complete this action. Try again.")
+        XCTAssertEqual(note.value as? String, "See the screenshot")
+        let file = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH %@", "task-attachment-open-")).firstMatch
+        XCTAssertTrue(file.waitForExistence(timeout: 10), "The picture stays as an attachment")
     }
 
     func testPastingRichTextIntoTaskNotesKeepsItsLinksAsMarkdown() throws {

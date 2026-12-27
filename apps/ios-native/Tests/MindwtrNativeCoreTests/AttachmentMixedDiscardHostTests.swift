@@ -4,14 +4,15 @@ import Darwin
 @testable import MindwtrNativeCore
 
 
-final class AttachmentMixedDiscardHostTests: XCTestCase {
+class AttachmentMixedDiscardHostTests: XCTestCase {
+    var layout: AppFolderLayout { .library }
     private typealias Store = NativeAttachmentDraftStore
     private var root: URL!
     private var bundle: URL!
     private var originalBundle: URL!
-    private var database: URL { root.appendingPathComponent("core.sqlite") }
-    private var managed: URL { root.appendingPathComponent("attachment-files/documents/attachments", isDirectory: true) }
-    private var cache: URL { root.appendingPathComponent("attachment-files/cache", isDirectory: true) }
+    private var database: URL { layout.database(root) }
+    private var managed: URL { layout.managed(root) }
+    private var cache: URL { layout.cache(root) }
     private var store: Store { .init(databaseURL: database) }
     private var editor: EditorDraftStore { .init(databaseURL: database) }
     private var journal: URL { database.appendingPathExtension("pending.json") }
@@ -20,8 +21,7 @@ final class AttachmentMixedDiscardHostTests: XCTestCase {
     override func setUpWithError() throws {
         guard let path = ProcessInfo.processInfo.environment["MINDWTR_CORE_BUNDLE"] else { throw XCTSkip("Set MINDWTR_CORE_BUNDLE to actual core-host.js") }
         bundle = URL(fileURLWithPath: path); originalBundle = bundle
-        let checkout = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-        let directory = checkout.appendingPathComponent(".build/task262/\(UUID().uuidString.prefix(8))", isDirectory: true)
+        let directory = AppFolderLayout.fixtures.appendingPathComponent("task262/\(UUID().uuidString.prefix(8))", isDirectory: true)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         guard let physical = Darwin.realpath(directory.path, nil) else { throw NativeAttachmentFilesError.unavailable }
         defer { free(physical) }; root = URL(fileURLWithPath: String(cString: physical), isDirectory: true)
@@ -33,7 +33,7 @@ final class AttachmentMixedDiscardHostTests: XCTestCase {
         let encoder = JSONEncoder(); encoder.outputFormatting = [.sortedKeys]; return try encoder.encode(value)
     }
     private func core(_ faults: HostIOFaults = HostIOFaults()) -> CoreHost {
-        let host = CoreHost(databaseURL: database, bundleURL: bundle, faults: faults)
+        let host = layout.host(root, bundle: bundle, faults: faults)
         addTeardownBlock { await host.close() }; return host
     }
     private func sql(_ statement: String, _ args: [Any] = []) throws -> String {
@@ -190,6 +190,78 @@ final class AttachmentMixedDiscardHostTests: XCTestCase {
         try (String(contentsOf: originalBundle, encoding: .utf8) + "\n;(()=>{" + suffix + "})();\n").write(to: bundle, atomically: true, encoding: .utf8)
     }
 
+    func testReplacedPrivateCopyKeepsThePreparedDiscardWithNothingWritten() async throws { try await expectPreparedDiscardWaits("copy") }
+    func testReplacedPrivateFolderKeepsThePreparedDiscardWithNothingWritten() async throws { try await expectPreparedDiscardWaits("folder") }
+    func testForeignFileInThePrivateFolderKeepsThePreparedDiscardWithNothingWritten() async throws { try await expectPreparedDiscardWaits("extra") }
+    private func expectPreparedDiscardWaits(_ mode: String) async throws {
+        var host = try await seed(stopAdd: .beforeFilled)
+        let retained = try await detach(host), added = try XCTUnwrap(NativeAttachmentDraftCoordinator.mixedSaveAdds(retained).last)
+        XCTAssertEqual(added.phase, .stagePrepared)
+        let copy = try XCTUnwrap(URL(string: XCTUnwrap(added.stage?.uri))), folder = copy.deletingLastPathComponent(), saved = try domain()
+        let foreign = Data("Foreign bytes".utf8), kept = root.appendingPathComponent("kept-" + mode)
+        let placed = mode == "extra" ? folder.appendingPathComponent("unknown") : copy
+        if mode != "extra" { try FileManager.default.moveItem(at: mode == "folder" ? folder : copy, to: kept) }
+        if mode == "folder" { try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false) }
+        try foreign.write(to: placed)
+        let identity = try inode(placed), evidence = try Data(contentsOf: store.url)
+        await refused { _ = try await self.finish(host, retained) }
+        XCTAssertFalse(FileManager.default.fileExists(atPath: journal.path)); XCTAssertEqual(try Data(contentsOf: store.url), evidence)
+        await host.close(); host = core(noWrites()); _ = try await host.start()
+        await refused { _ = try await self.finish(host, retained) }
+        XCTAssertFalse(FileManager.default.fileExists(atPath: journal.path))
+        XCTAssertEqual(try Data(contentsOf: placed), foreign); XCTAssertEqual(try inode(placed), identity)
+        try FileManager.default.removeItem(at: folder)
+        _ = try await finish(host, retained)
+        try released(); XCTAssertEqual(try domain(), saved)
+        await host.close(); let cold = core(noWrites()); _ = try await cold.start(); await cold.close()
+    }
+
+    func testGoneAddedFilesCountAsRemovedAndAChangedFileStaysWithNothingWritten() async throws {
+        var failures: [String] = [], finished = 0
+        for mode in ["file", "folder", "new-folder", "content", "replaced", "folder-after-record"] {
+            for restart in [false, true] {
+                let parent = try isolate(); defer { root = parent }
+                do {
+                    var host = try await seed(adds: 2)
+                    let retained = try await detach(host)
+                    let file = try XCTUnwrap(retained.operations.compactMap { entry -> URL? in if case .add(let op) = entry { return URL(string: op.targetURI) }; return nil }.first), saved = try domain()
+                    if mode == "folder-after-record" {
+                        await boundary(.afterDiscardFinishJournal, host: host)
+                        await refused { _ = try await self.finish(host, retained) }
+                    }
+                    if restart { await host.close() }
+                    switch mode {
+                    case "file": try FileManager.default.removeItem(at: file)
+                    case "content": try Data("Changed by a person".utf8).write(to: file)
+                    case "replaced":
+                        let kept = try Data(contentsOf: file), other = root.appendingPathComponent("other-copy")
+                        try kept.write(to: other); try FileManager.default.removeItem(at: file); try FileManager.default.moveItem(at: other, to: file)
+                    default:
+                        try FileManager.default.removeItem(at: managed)
+                        if mode == "new-folder" { try FileManager.default.createDirectory(at: managed, withIntermediateDirectories: false) }
+                    }
+                    if restart { host = core(noWrites()); _ = try await host.start() }
+                    if ["content", "replaced"].contains(mode) {
+                        let kept = try Data(contentsOf: file)
+                        await refused { _ = try await self.finish(host, retained) }
+                        XCTAssertFalse(FileManager.default.fileExists(atPath: journal.path), mode)
+                        XCTAssertEqual(try Data(contentsOf: file), kept, mode)
+                        await host.close(); host = core(noWrites()); _ = try await host.start()
+                        XCTAssertEqual(try Data(contentsOf: file), kept, mode)
+                        try FileManager.default.removeItem(at: file)
+                    }
+                    if mode == "folder-after-record" { if !restart { _ = try await host.retryPending() } }
+                    else { _ = try await self.finish(host, retained) }
+                    try released()
+                    XCTAssertEqual(try domain(), saved, mode)
+                    await host.close(); let cold = core(noWrites()); _ = try await cold.start(); await cold.close()
+                    finished += 1
+                } catch { failures.append("\(mode), restart \(restart): \(error)") }
+            }
+        }
+        XCTAssertEqual(failures, []); XCTAssertEqual(finished, 12)
+    }
+
     func testEmptyAndBaselineRemoveOnlyReleaseWithoutFileOrDomainMutation() async throws {
         for empty in [false, true] {
             let parent = try isolate(); defer { root = parent }
@@ -203,6 +275,126 @@ final class AttachmentMixedDiscardHostTests: XCTestCase {
             try released(); XCTAssertEqual(try domain(), rows); XCTAssertEqual(try Data(contentsOf: baselineTarget()), bytes)
             XCTAssertEqual(try inode(baselineTarget()), identity); await host.close()
         }
+    }
+    private func installInApplicationFolder() throws { root = try layout.install(in: XCTUnwrap(root)) }
+    private var phoneRestarts = false
+    private func moveApplicationFolder(foreign: Bool = false) throws {
+        if phoneRestarts { try layout.restartPhone(XCTUnwrap(root)) } else { root = try layout.move(XCTUnwrap(root), foreign: foreign) }
+    }
+    private var updateLogLine: String { phoneRestarts ? "v1.4.1/ios-file-step-after-restart" : "v1.4.1/ios-draft-folder-moved" }
+    private func movedLog() -> String { layout.log(root) }
+    func testEveryUnfinishedDraftStepAlsoWorksAfterThePhoneRestarted() async throws {
+        phoneRestarts = true; defer { phoneRestarts = false }
+        try await testMovedDraftIsDiscardedAndOnlyItsOwnFileIsDeleted()
+        try await testInterruptedCleanupFinishesAfterEachStepAndSeveralMoves()
+        try await testMovedHalfFinishedAddIsDiscardedAtEveryPhase()
+        try await testMovedDraftKeepsAFileThatAnotherTaskUsesUnderAnyFolder()
+        try await testMovedDraftWithAMissingFileIsDiscardedAndAReplacedFileIsNeverDeleted()
+    }
+    func testMovedDraftIsDiscardedAndOnlyItsOwnFileIsDeleted() async throws {
+        for (moves, detachFirst) in [(1, true), (1, false), (2, true), (2, false)] {
+            let fixture = try isolate(); defer { root = fixture }
+            try installInApplicationFolder()
+            var host = try await seed(adds: 1), retained = detachFirst ? try await detach(host) : try record()
+            for _ in 0..<moves { await host.close(); try moveApplicationFolder(); host = core(noWrites()); _ = try await host.start() }
+            let baseline = try Data(contentsOf: baselineTarget()), rows = try domain()
+            if !detachFirst { retained = try await detach(host) }
+            let result = try outcomes(await finish(host, retained), retained)
+            XCTAssertEqual(result.map { $0["target"] as? String }, ["removed"]); try released()
+            XCTAssertEqual(try Data(contentsOf: baselineTarget()), baseline); XCTAssertEqual(try domain(), rows)
+            XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: managed.path).filter { !$0.hasPrefix(".") }, ["baseline.txt"])
+            await host.close(); XCTAssertTrue(movedLog().contains(updateLogLine))
+        }
+    }
+    func testInterruptedCleanupFinishesAfterEachStepAndSeveralMoves() async throws {
+        for point in [AttachmentDraftBoundary.beforeDiscardFinishJournal, .afterDiscardFinishJournal, .beforeDiscardTarget(0), .afterDiscardTarget(0),
+                      .afterDiscardStage(0), .afterDiscardTerminal, .afterDiscardRelease] {
+            for moves in [1, 3] {
+                let fixture = try isolate(); defer { root = fixture }
+                try installInApplicationFolder()
+                let host = try await seed(adds: 1), rows = try domain(), retained = try await detach(host)
+                await boundary(point, host: host); await refused { _ = try await self.finish(host, retained) }; await host.close()
+                for _ in 0..<moves { try moveApplicationFolder() }
+                let cold = core(noWrites()); _ = try await cold.start()
+                if try store.readMixed() != nil { _ = try await finish(cold, retained) }
+                try released(); XCTAssertFalse(FileManager.default.fileExists(atPath: journal.path), "\(point) \(moves)")
+                XCTAssertEqual(try domain(), rows, "\(point) \(moves)")
+                XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: managed.path).filter { !$0.hasPrefix(".mindwtr-attachment-installer") }, ["baseline.txt"], "\(point) \(moves)")
+                await cold.close()
+            }
+        }
+    }
+    func testMovedDraftWithARemovedFileBringsItBackOnDiscard() async throws {
+        for adds in [0, 1] {
+            let fixture = try isolate(); defer { root = fixture }
+            try installInApplicationFolder()
+            let host = try await seed(adds: adds); try await remove(host); let rows = try domain(), baseline = try Data(contentsOf: baselineTarget())
+            await host.close(); try moveApplicationFolder(); try moveApplicationFolder()
+            let cold = core(noWrites()); _ = try await cold.start(); let retained = try await detach(cold)
+            _ = try await finish(cold, retained); try released()
+            XCTAssertEqual(try domain(), rows); XCTAssertEqual(try Data(contentsOf: baselineTarget()), baseline)
+            XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: managed.path).filter { !$0.hasPrefix(".mindwtr-attachment-installer") }, ["baseline.txt"])
+            await cold.close()
+        }
+    }
+    func testMovedHalfFinishedAddIsDiscardedAtEveryPhase() async throws {
+        for point in [AttachmentDraftBoundary.afterIntent, .afterStageProof, .afterFilled, .afterPublication, .afterPublicationProof, .afterResult] {
+            let fixture = try isolate(); defer { root = fixture }
+            try installInApplicationFolder()
+            let host = try await seed(stopAdd: point); await host.close(); try moveApplicationFolder()
+            let cold = core(noWrites()); _ = try await cold.start()
+            let retained = try await detach(cold); _ = try outcomes(await finish(cold, retained), retained); try released()
+            XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: managed.path).filter { $0 != ".mindwtr-attachment-installer.lock" }, ["baseline.txt"], "\(point)")
+            await cold.close()
+        }
+    }
+    func testMovedDraftKeepsAFileThatAnotherTaskUsesUnderAnyFolder() async throws {
+        for user in ["recorded", "middle", "current"] {
+            let fixture = try isolate(); defer { root = fixture }
+            try installInApplicationFolder()
+            let host = try await seed(adds: 1), add = try XCTUnwrap(NativeAttachmentDraftCoordinator.mixedSaveAdds(record()).first)
+            var metadata = try XCTUnwrap(object(add.preparedJSON)["attachment"] as? [String: Any])
+            let leaf = try XCTUnwrap(URL(string: add.targetURI)).lastPathComponent
+            await host.close(); try moveApplicationFolder()
+            if user == "middle" { metadata["uri"] = managed.appendingPathComponent(leaf).absoluteString }
+            try moveApplicationFolder()
+            if user == "current" { metadata["uri"] = managed.appendingPathComponent(leaf).absoluteString }
+            _ = try sql("UPDATE tasks SET attachments=? WHERE id='reference-task'", [json([metadata])])
+            let bytes = try Data(contentsOf: managed.appendingPathComponent(leaf)), cold = core(noWrites()); _ = try await cold.start()
+            let retained = try await detach(cold), result = try outcomes(await finish(cold, retained), retained)
+            XCTAssertEqual(result.map { $0["target"] as? String }, ["referenced"], user); try released()
+            XCTAssertEqual(try Data(contentsOf: managed.appendingPathComponent(leaf)), bytes, user); await cold.close()
+        }
+    }
+    func testMovedDraftWithAMissingFileIsDiscardedAndAReplacedFileIsNeverDeleted() async throws {
+        for replaced in [false, true] {
+            let fixture = try isolate(); defer { root = fixture }
+            try installInApplicationFolder()
+            let host = try await seed(adds: 1), add = try XCTUnwrap(NativeAttachmentDraftCoordinator.mixedSaveAdds(record()).first)
+            await host.close(); try moveApplicationFolder()
+            let file = managed.appendingPathComponent(try XCTUnwrap(URL(string: add.targetURI)).lastPathComponent)
+            try FileManager.default.removeItem(at: file)
+            if replaced { try Data("another file with this name".utf8).write(to: file) }
+            let cold = core(noWrites()); _ = try await cold.start(); let retained = try await detach(cold)
+            if replaced {
+                await refused { _ = try await self.finish(cold, retained) }
+                XCTAssertEqual(try Data(contentsOf: file), Data("another file with this name".utf8)); XCTAssertNotNil(try store.readMixed())
+            } else {
+                let result = try outcomes(await finish(cold, retained), retained)
+                XCTAssertEqual(result.map { $0["target"] as? String }, ["absent"]); try released()
+            }
+            await cold.close()
+        }
+    }
+    func testDraftFromAForeignFolderStaysRefusedWithItsFile() async throws {
+        let fixture = try XCTUnwrap(root); defer { root = fixture }
+        try installInApplicationFolder()
+        let host = try await seed(adds: 1), retained = try await detach(host)
+        await host.close(); try moveApplicationFolder(foreign: true)
+        let files = try FileManager.default.contentsOfDirectory(atPath: managed.path).sorted(), cold = core(noWrites()); _ = try await cold.start()
+        await refused { _ = try await self.finish(cold, retained) }
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: managed.path).sorted(), files); XCTAssertNotNil(try store.readMixed())
+        await cold.close()
     }
     func testRetainedDecidedIsReacknowledgedBeforeDetachingEditor() async throws {
         let host = try await seed(), before = try latest(), raw = try discardRequest(before)
@@ -538,7 +730,7 @@ final class AttachmentMixedDiscardHostTests: XCTestCase {
         func compact(_ value: Any) throws -> String {
             String(decoding: try JSONSerialization.data(withJSONObject: value, options: [.sortedKeys, .withoutEscapingSlashes]), as: UTF8.self)
         }
-        let files = try NativeAttachmentFiles(libraryRoot: root)
+        let files = try layout.files(root)
         let installer = try NativeAttachmentInstaller(managedRoot: managed, sourceRoots: [cache])
         let sourceProof = NativeAttachmentFiles.CacheSourceProof(sourceURI: template.source.sourceURI, sha256: template.source.sha256,
             size: template.source.size, identity: template.source.identity, cacheRootIdentity: template.source.cacheRootIdentity,
@@ -739,4 +931,8 @@ final class AttachmentMixedDiscardHostTests: XCTestCase {
         let decision = try record(); _ = try await finish(host, decision); try released()
         let absent = try await host.readAttachmentDraft(); XCTAssertEqual(absent, "null"); XCTAssertEqual(try domain(), beforeRows)
     }
+}
+
+final class AttachmentMixedDiscardHostTestsOnProductionLayout: AttachmentMixedDiscardHostTests {
+    override var layout: AppFolderLayout { .production }
 }

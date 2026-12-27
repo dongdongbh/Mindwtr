@@ -22,10 +22,10 @@ final class NativeDropboxSelectedAdmissionTests: XCTestCase {
             XCTAssertThrowsError(try NativeDropboxSelectedAdmission.validateHTTP(json(input.merging(["text": text]) { _, new in new }), configuration: config(), cloudKey: "attachments/a"))
         }
     }
-    func testSelectedSecretWritesAreOnlyExistingTokenAccountWhenUnlocked() throws {
+    func testSelectedSecretWritesAreOnlyExistingTokenAccountAfterFirstUnlock() throws {
         try NativeDropboxSelectedAdmission.validateSecret(json(["op": "get", "key": "mindwtr_dropbox_tokens"]))
-        try NativeDropboxSelectedAdmission.validateSecret(json(["op": "set", "key": "mindwtr_dropbox_tokens", "value": "synthetic", "accessibility": "when-unlocked"]))
-        let refused: [[String: Any]] = [["op": "delete", "key": "mindwtr_dropbox_tokens"], ["op": "get", "key": "other"], ["op": "get", "key": "mindwtr_dropbox_tokens", "extra": true], ["op": "set", "key": "mindwtr_dropbox_tokens", "value": "synthetic", "accessibility": "after-first-unlock"]]
+        try NativeDropboxSelectedAdmission.validateSecret(json(["op": "set", "key": "mindwtr_dropbox_tokens", "value": "synthetic", "accessibility": "after-first-unlock"]))
+        let refused: [[String: Any]] = [["op": "delete", "key": "mindwtr_dropbox_tokens"], ["op": "get", "key": "other"], ["op": "get", "key": "mindwtr_dropbox_tokens", "extra": true], ["op": "set", "key": "mindwtr_dropbox_tokens", "value": "synthetic", "accessibility": "when-unlocked"]]
         for input in refused {
             XCTAssertThrowsError(try NativeDropboxSelectedAdmission.validateSecret(json(input)))
         }

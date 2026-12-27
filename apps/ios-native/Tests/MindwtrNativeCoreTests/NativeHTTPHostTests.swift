@@ -277,6 +277,40 @@ final class NativeHTTPHostTests: XCTestCase {
         try await drained()
     }
 
+    func testRangeFromFileStartStopsAFullAnswerAtTheRequestedBytes() async throws {
+        let faults = faults { transport in
+            switch transport.request.url!.path {
+            case "/ignored": transport.reply(Data([1,2,3,4,5,6]), headers: ["Content-Length": "6"])
+            case "/ignored-stream": transport.reply(Data([1,2,3,4,5,6]))
+            case "/shorter": transport.reply(Data([1]), headers: ["Content-Length": "1"])
+            case "/damaged": transport.reply(Data([1]), headers: ["Content-Length": "3"])
+            case "/partial": transport.reply(Data([1,2]), status: 206, headers: ["Content-Length": "2", "Content-Range": "bytes 0-1/6"])
+            default: transport.reply(Data([1,2,3,4,5,6]), status: 206, headers: ["Content-Length": "6"])
+            }
+        }; faults.httpByteLimit = 4
+        let host = try host("""
+        const base=\(try literal(base)), answers=[];
+        for(const [path,range] of [['ignored','bytes=0-1'],['ignored-stream','bytes=0-1'],['shorter','bytes=0-1'],['partial','bytes=0-1'],
+          ['damaged','bytes=0-1'],['oversized-partial','bytes=0-1'],['ignored','bytes=0-4'],['ignored','bytes=2-3']]) {
+          try{const r=await fetch(base+path,{headers:{Range:range}});answers.push(r.status+':'+Array.from(new Uint8Array(await r.arrayBuffer())).join(','))}
+          catch(e){answers.push(e.message)}
+        }
+        return {answers};
+        """, faults: faults)
+        try await start(host); let result = try await probe(host)
+        let tooLarge = "Response exceeds the 4 byte download limit"
+        XCTAssertEqual(result["answers"] as? [String], ["200:1,2", "200:1,2", "200:1", "206:1,2", "Network request failed", tooLarge, tooLarge, tooLarge])
+        try await drained()
+    }
+
+    func testFileStartBytesAcceptsOnlyARangeFromTheFileStartWithinTheLimit() {
+        XCTAssertEqual(NativeHTTPJobs.fileStartBytes("bytes=0-63", limit: 1000), 64)
+        XCTAssertEqual(NativeHTTPJobs.fileStartBytes("bytes=0-999", limit: 1000), 1000)
+        for range in [nil, "", "bytes=0-", "bytes=0-+3", "bytes=64-127", "bytes=-64", "bytes=0-63,100-120", "bytes=0-1000", "bytes=0-99999999999999999999"] {
+            XCTAssertNil(NativeHTTPJobs.fileStartBytes(range, limit: 1000))
+        }
+    }
+
     func testNativeCapReplyIsBodylessAndCancellationClearsItsMarkerBeforeDelivery() async throws {
         for cancelled in [false, true] {
             let entered = expectation(description: "Native cap completion boundary"), release = DispatchSemaphore(value: 0)

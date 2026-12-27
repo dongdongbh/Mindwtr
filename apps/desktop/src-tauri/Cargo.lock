@@ -3219,6 +3219,7 @@ dependencies = [
  "fs2",
  "gdkx11",
  "gtk",
+ "hmac",
  "hound",
  "imap",
  "keyring",

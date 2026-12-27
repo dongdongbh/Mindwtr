@@ -45,7 +45,13 @@ GENERATED_PREFIXES = (
     ("apps", "android-native", "android", "app", "build"),
     ("apps", "android-native", "android", "app", ".cxx"),
     ("apps", "android-native", "android", "widget", "build"),
+    ("apps", "android-native", "android", "whisper", "build"),
+    ("apps", "android-native", "android", "whisper", ".cxx"),
+    ("apps", "android-native", "android", "third_party", "quickjs-wrapper", "build"),
+    ("apps", "android-native", "android", "third_party", "quickjs-wrapper", ".cxx"),
     ("apps", "android-native", "android", "app", "src", "main", "assets", "core-host.js"),
+    ("apps", "android-native", "android", "app", "src", "main", "assets", "core-host.qjsc"),
+    ("apps", "mcp-server", "dist"),
     ("apps", "ios-native", "Resources", "core-host.js"),
     ("apps", "ios-native", "Resources", "label-keys.json"),
     ("apps", "ios-native", "Sources", "MindwtrNativeCore", "Resources", "sandbox-host.js"),
@@ -57,6 +63,8 @@ GENERATED_PREFIXES = (
     (".gradle",),
     (".venv-comments",),
     ("coverage",),
+    ("apps", "android-native", "build-tools", "node_modules"),
+    ("test-results",),
 )
 PACKAGE_GENERATED_NAMES = ("node_modules", "coverage")
 
@@ -233,11 +241,17 @@ def proven_signature(path: Path, relative: str,
     return equal and path_signature(path, relative) == before, before
 
 
-def has_unreachable_reflog_commit(path: Path, origin_head: str) -> bool:
-    commits = sorted(set(os.fsdecode(run_git(path, "reflog", "show", "--format=%H", "HEAD")).split()))
-    if not commits:
-        return False
-    return bool(run_git(path, "rev-list", "-n", "1", *commits, "--not", "--branches", "--tags", origin_head))
+def unreachable_reflog_commits(path: Path, origin_head: str) -> list[str]:
+    commits = set(os.fsdecode(run_git(path, "reflog", "show", "--format=%H", "HEAD")).split())
+    commits.add(os.fsdecode(run_git(path, "rev-parse", "HEAD")).strip())
+    unreachable = os.fsdecode(run_git(path, "rev-list", *sorted(commits), "--not", "--branches", "--tags", origin_head))
+    return sorted(commits.intersection(unreachable.split()))
+
+
+def last_commit_activity(path: Path) -> int:
+    committed = int(run_git(path, "log", "-1", "--format=%ct", "HEAD")) * 10**9
+    git_directory = Path(os.fsdecode(run_git(path, "rev-parse", "--absolute-git-dir")).strip())
+    return max(committed, (git_directory / "HEAD").lstat().st_mtime_ns)
 
 
 def internal_tracked_links(path: Path) -> set[str]:
@@ -297,12 +311,26 @@ def only_unrelated_mount_warnings(stderr: bytes, path: Path) -> bool:
         for mount in mounts)
 
 
+def only_shared_package_mappings(output: bytes, path: Path) -> bool:
+    opened = re.findall(rb"\nf([^\0]*)\0n([^\0]*)\0", output)
+    if not opened or len(opened) != len(re.findall(rb"\nf", output)):
+        return False
+    try:
+        return all(
+            descriptor in (b"mem", b"txt")
+            and "node_modules" in Path(os.fsdecode(name)).relative_to(path).parts
+            and Path(os.fsdecode(name)).lstat().st_nlink > 1
+            for descriptor, name in opened)
+    except (OSError, ValueError):
+        return False
+
+
 def process_active(path: Path) -> bool:
 
 
     try:
         result = subprocess.run(
-            ["lsof", "-n", "-P", "-F0p", "+D", str(path)],
+            ["lsof", "-n", "-P", "-F0pfn", "+D", str(path)],
             stdout=subprocess.PIPE, stderr=subprocess.PIPE,
             timeout=PROBE_TIMEOUT_SECONDS, check=False,
         )
@@ -311,7 +339,7 @@ def process_active(path: Path) -> bool:
     if (result.stderr and not only_unrelated_mount_warnings(result.stderr, path)) or result.returncode not in (0, 1):
         raise SafetyError("process_probe_failed")
     if result.stdout:
-        return True
+        return not only_shared_package_mappings(result.stdout, path)
     if result.returncode == 0:
         raise SafetyError("process_probe_failed")
     return False
@@ -470,7 +498,9 @@ class Cleanup:
                  now: Callable[[], float] = time.time,
                  probe: Callable[[Path], bool] = process_active,
                  free_bytes: Callable[[Path], int] = lambda path: shutil.disk_usage(path).free,
-                 lock_path: Path = DEFAULT_LOCK_PATH, min_free_gb: float = DEFAULT_MIN_FREE_GB):
+                 lock_path: Path = DEFAULT_LOCK_PATH, min_free_gb: float = DEFAULT_MIN_FREE_GB,
+                 save_commits: bool = False):
+        self.save_commits = save_commits
         self.repo = checked_path(repo)
         self.worktree_root = checked_path(worktree_root)
         self.archive_root = checked_path(archive_root, must_exist=False)
@@ -564,9 +594,10 @@ class Cleanup:
             if head != record.get("head") or not re.fullmatch(r"[0-9a-f]{40,64}", head):
                 raise SafetyError("head_changed_or_invalid")
             result["head"] = head
-            if subprocess_ancestor(self.repo, head, self.origin_head) is False:
+            merged = subprocess_ancestor(self.repo, head, self.origin_head)
+            if not merged and not self.save_commits:
                 raise SafetyError("not_merged_into_origin_main")
-            if has_unreachable_reflog_commit(path, self.origin_head):
+            if not self.save_commits and unreachable_reflog_commits(path, self.origin_head):
                 raise SafetyError("unreachable_reflog_commit")
             for entry in run_git(path, "ls-files", "-v", "-z").split(b"\0"):
                 if entry and (entry[:1] == b"S" or entry[0] in b"abcdefghijklmnopqrstuvwxyz"):
@@ -577,6 +608,8 @@ class Cleanup:
                 raise SafetyError("dirty_or_untracked")
             groups, evidence = ignored_inventory(path)
             newest = activity_mtime(path, groups, internal_tracked_links(path))
+            if self.save_commits:
+                newest = last_commit_activity(path)
             result.update(newest_activity_utc=dt.datetime.fromtimestamp(newest / 1e9, dt.timezone.utc).isoformat(),
                           generated_group_count=len(groups), evidence_present=evidence)
             if newest > int((self.now() - self.older_than_days * 86400) * 1e9):
@@ -588,7 +621,8 @@ class Cleanup:
                 result.update(decision="eligible", reason="merged_inactive_changes_on_origin_main",
                               changed_path_count=len(proven))
             else:
-                result.update(decision="eligible", reason="clean_merged_inactive")
+                result.update(decision="eligible",
+                              reason="clean_merged_inactive" if merged else "clean_inactive_commits_saved")
         except SafetyError as error:
             result["reason"] = str(error)
         except OSError:
@@ -659,6 +693,15 @@ class Cleanup:
             else:
                 run_git(path, "restore", "--source=HEAD", "--staged", "--worktree", "--", relative)
 
+    def save_unreachable_commits(self, path: Path) -> list[str]:
+        saved = []
+        name = re.sub(r"[^A-Za-z0-9_-]", "-", path.name)
+        for commit in unreachable_reflog_commits(path, self.origin_head):
+            ref = f"refs/wt-archive/{name}/{commit[:12]}"
+            run_git(self.repo, "update-ref", ref, commit)
+            saved.append(ref)
+        return saved
+
     def retire(self, initial: dict) -> dict:
         result = dict(initial)
         path = Path(initial["path"])
@@ -685,6 +728,8 @@ class Cleanup:
                 raise SafetyError("recheck_" + checked.get("reason", "head_changed"))
             if checked["head"] != initial["head"]:
                 raise SafetyError("recheck_head_changed")
+            if self.save_commits:
+                result["saved_refs"] = self.save_unreachable_commits(path)
             self.discard_changes_on_origin_main(path)
             run_git(self.repo, "worktree", "remove", "--", str(path))
             result.update(decision="removed", reason="retired")
@@ -763,11 +808,13 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--report", type=Path)
     parser.add_argument("--lock", type=Path, default=DEFAULT_LOCK_PATH)
     parser.add_argument("--min-free-gb", type=float, default=DEFAULT_MIN_FREE_GB)
+    parser.add_argument("--save-commits", action="store_true")
     args = parser.parse_args(argv)
     try:
         cleanup = Cleanup(args.repo, args.worktree_root, args.archive_root,
                           older_than_days=args.older_than_days, protect=args.protect,
-                          lock_path=args.lock, min_free_gb=args.min_free_gb)
+                          lock_path=args.lock, min_free_gb=args.min_free_gb,
+                          save_commits=args.save_commits)
         if args.report:
             validate_report_path(args.report, cleanup.archive_root, apply=args.apply)
         report = cleanup.run(apply=args.apply, report_path=args.report)

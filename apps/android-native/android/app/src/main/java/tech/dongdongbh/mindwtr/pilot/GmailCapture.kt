@@ -300,7 +300,7 @@ internal fun GmailLabelPicker(model: InboxViewModel) {
     val theme = LocalTheme.current
     val c = theme.colors
     BackHandler { gmail.closePicker() }
-    BoxWithConstraints(Modifier.fillMaxSize().windowScrim(theme.settingsScrim).pointerInput(Unit) { detectTapGestures { gmail.closePicker() } }.padding(20.dp),
+    BoxWithConstraints(Modifier.fillMaxSize().windowScrim(theme.settingsScrim).pointerInput(Unit) { detectTapGestures { gmail.closePicker() } }.dialogFrame().padding(20.dp),
         contentAlignment = Alignment.Center) {
         val shape = RoundedCornerShape(16.dp)
         Column(Modifier.widthIn(max = 440.dp).fillMaxWidth().heightIn(max = maxHeight * 0.7f).clip(shape).background(c.cardBg)

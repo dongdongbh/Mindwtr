@@ -55,7 +55,7 @@ describe('Focus schedule date presentation', () => {
         expect(display(value, { dateFormatting: jalali })?.label).toBe(createDateFormatter(jalali)(parsed, 'P'));
         expect(display(value, { dateFormatting: jalali })?.label).not.toBe(value);
         expect(display('2026-11-12', { dateFormatting: jalali })?.label).toBe(createDateFormatter(jalali)(new Date(2026, 10, 12), 'EEEE'));
-        expect(display('2026-11-12T14:30:00', { dateFormatting: { ...dateFormatting, timeFormat: '12h' } })?.label).toMatch(/Thursday · 02:30\s?PM/);
+        expect(display('2026-11-12T14:30:00', { dateFormatting: { ...dateFormatting, timeFormat: '12h' } })?.label).toMatch(/Thursday · 2:30\s?PM/);
     });
 
     it.each(['America/Los_Angeles', 'Pacific/Kiritimati', 'Pacific/Honolulu'])('uses written local dates and instant-local dates in %s', (zone) => {

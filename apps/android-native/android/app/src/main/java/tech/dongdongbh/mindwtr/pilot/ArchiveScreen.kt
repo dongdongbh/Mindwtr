@@ -1,5 +1,6 @@
 package tech.dongdongbh.mindwtr.pilot
 
+import androidx.compose.ui.semantics.selected
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.background
@@ -144,8 +145,10 @@ private fun ArchivedTask(model: InboxViewModel, item: MenuItem, labels: JSONObje
         onRestore = { archive(JSONObject().put("type", "moveToInbox").put("taskId", row.id).put("taskRevision", row.taskRevision)) },
         onDelete = { trash?.let { confirm(it, JSONObject().put("type", "trashTask").put("taskId", row.id).put("taskRevision", row.taskRevision)) } }) { actions ->
         val shape = RoundedCornerShape(12.dp)
-        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min).clip(shape).background(c.taskItemBg)
-            .rnBorder(if (selecting && isSelected) 2.dp else 1.dp, if (selecting && isSelected) c.tint else c.border, shape)
+        val shown = model.showsBeside(row.id) && !selecting
+        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min).clip(shape).background(c.taskItemBg).then(if (shown) Modifier.background(theme.tintWash) else Modifier)
+            .rnBorder(if (selecting && isSelected) 2.dp else 1.dp, if (shown || (selecting && isSelected)) c.tint else c.border, shape)
+            .listRow(model.writable && !model.busy && model.failedAction == null)
             .clickable(enabled = model.writable && !model.busy && model.failedAction == null) {
                 if (selecting) toggleSelected(row.id) else model.openEditor(row.id)
             }
@@ -153,6 +156,7 @@ private fun ArchivedTask(model: InboxViewModel, item: MenuItem, labels: JSONObje
             .semantics {
                 contentDescription = if (selecting) "${labels.getString("select")} ${row.title}" else row.title
                 testTag = "task-row"
+                if (shown) selected = true
                 if (!selecting) customActions = actions
             }.padding(16.dp)) {
             if (selecting) {

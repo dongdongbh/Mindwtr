@@ -117,11 +117,11 @@ export async function publishFlight({ appId, flightId, tag, fileName, archive, r
   throw new Error(`Timed out waiting for flight submission ${submissionId} to finish committing.`);
 }
 
-export function createStoreRequest({ token, tenantId, fetchImpl = fetch, log = console.log }) {
+export function createStoreRequest({ token, tenantId, fetchImpl = fetch, log = console.log, sleep = pause }) {
   return async (method, url, data) => {
     const upload = method === 'UPLOAD';
     if (upload) log(`::add-mask::${url}`);
-    const response = await fetchImpl(url, {
+    const send = () => fetchImpl(url, {
       method: upload ? 'PUT' : method,
       headers: upload
         ? { 'x-ms-blob-type': 'BlockBlob', 'Content-Type': 'application/octet-stream' }
@@ -129,6 +129,12 @@ export function createStoreRequest({ token, tenantId, fetchImpl = fetch, log = c
       body: data ? (upload ? data : JSON.stringify(data)) : undefined,
       signal: AbortSignal.timeout(upload ? 300_000 : 60_000),
     });
+    let response = await send();
+    for (let retry = 1; retry <= 3 && method === 'GET' && response.status >= 500; retry++) {
+      log(`Store GET answered HTTP ${response.status}; retry ${retry} of 3.`);
+      await sleep(retry * 10_000);
+      response = await send();
+    }
     if (!response.ok) throw new Error(`Store ${upload ? 'upload' : method} failed (HTTP ${response.status}); inspect the flight in Partner Center.`);
     const text = await response.text();
     return text && !upload ? JSON.parse(text) : {};

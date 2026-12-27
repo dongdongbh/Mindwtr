@@ -59,6 +59,13 @@ describe('openAttachmentTarget', () => {
         expect(invokeMock).not.toHaveBeenCalled();
     });
 
+    it.each(['message://%3C4tpDMR89@mail.example%3E', 'x-devonthink-item://7AECE09A-FCC7-4193-BE9E-2D7461715306'])('passes %s to the OS unchanged', async (uri) => {
+        (window as any).__TAURI_INTERNALS__ = {};
+        await openAttachmentTarget(uri, 'app-link');
+        expect(openShellMock).toHaveBeenCalledExactlyOnceWith(uri);
+        expect(invokeMock).not.toHaveBeenCalled();
+    });
+
     it('passes an UpNote attachment to the OS without decoding its noteId', async () => {
         (window as any).__TAURI_INTERNALS__ = {};
         const uri = 'upnote://x-callback-url/openNote?noteId=Note%2FCase%2520&new_window=true';

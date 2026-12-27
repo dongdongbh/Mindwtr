@@ -694,7 +694,7 @@ export function useInboxProcessingController({
         }
         try {
             await navigator.clipboard.writeText(`${subject}\n\n${body}`);
-            showToast(tFallback(t, 'process.delegateRequestCopied', 'Request copied — paste it into an email or chat.'), 'success');
+            showToast(tFallback(t, 'process.delegateRequestCopied', 'Request copied. Paste it into an email or chat.'), 'success');
         } catch (error) {
             reportError('Failed to prepare delegation request', error);
             showToast(tFallback(t, 'process.delegateSendError', 'Could not prepare the request.'), 'error');

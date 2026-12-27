@@ -482,13 +482,13 @@ export function getStatusListScreenText(kind: StatusListKind, t: Translate, sett
         ? {
             title: tFallback(t, 'nav.reference', 'Reference'),
             emptyText: tFallback(t, 'reference.empty', 'Nothing filed yet'),
-            emptyHint: tFallback(t, 'reference.emptyHint', 'Reference holds info you might want later — no action required.'),
+            emptyHint: tFallback(t, 'reference.emptyHint', 'For information you want to keep but don\'t need to act on.'),
             emptyActionLabel: null,
         }
         : {
             title: tFallback(t, 'nav.done', 'Done'),
             emptyText: tFallback(t, 'list.done', 'Done'),
-            emptyHint: tFallback(t, 'done.emptyHint', 'Completed tasks land here — a running log of what you finished.'),
+            emptyHint: tFallback(t, 'done.emptyHint', 'Completed tasks appear here.'),
             emptyActionLabel: null,
         };
 }

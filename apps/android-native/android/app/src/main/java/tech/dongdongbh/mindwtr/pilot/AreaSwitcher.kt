@@ -88,9 +88,9 @@ fun AreaSheet(model: InboxViewModel) = with(model) {
     BackHandler { showAreaSheet(false) }
     Box(Modifier.fillMaxSize().windowScrim(theme.scrim)) {
         Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { showAreaSheet(false) } })
-        val shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
+        val shape = sheetShape(24.dp)
         Column(
-            Modifier.align(Alignment.BottomCenter).fillMaxWidth().heightIn(max = (LocalConfiguration.current.screenHeightDp * 0.7f).dp).clip(shape).background(c.cardBg)
+            Modifier.align(sheetAlignment()).dialogFrame().fillMaxWidth().heightIn(max = (LocalConfiguration.current.screenHeightDp * 0.7f).dp).clip(shape).background(c.cardBg)
                 .rnBorder(1.dp, c.border, shape).padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = max(20.dp, windowNavigationBottom() + 12.dp)),
         ) {
             Text(t("projects.areaFilter"), style = rnText(16, 700), color = c.text,

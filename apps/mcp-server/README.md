@@ -593,6 +593,7 @@ Any MCP-compatible client can work as long as it can launch a **stdio** server w
   - Input: `{ name, color?, icon? }`
 - `mindwtr_update_area` **(requires `--write`)**
   - Input: `{ id, name?, color?, icon? }`
+  - A name that another live area already has is refused (`validation_error`) and nothing changes. Capitals and spaces around the name do not count. Areas are never merged.
 - `mindwtr_delete_area` **(requires `--write`)**
   - Input: `{ id }`
 - `mindwtr_add_person` **(requires `--write`)**

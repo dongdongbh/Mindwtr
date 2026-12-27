@@ -42,7 +42,7 @@ enum NativeReminderRequest {
 
             guard key.range(of: #"\Asnooze:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\z"#,
                             options: .regularExpression) != nil,
-                  id >= snoozeBase, repeatKind == "once", !ownerKey.hasPrefix("snooze:") else {
+                  id >= snoozeBase, repeatKind == "once", alarm["calendar"] == nil, !ownerKey.hasPrefix("snooze:") else {
                 throw HostFailure(invalid)
             }
         } else {
@@ -54,8 +54,8 @@ enum NativeReminderRequest {
         let trigger: UNCalendarNotificationTrigger
         switch repeatKind {
         case "once":
-            guard alarm["calendar"] == nil else { throw HostFailure(invalid) }
-            trigger = UNCalendarNotificationTrigger(dateMatching: absolute, repeats: false)
+            trigger = try localTrigger(alarm["calendar"], firingAt: milliseconds)
+                ?? UNCalendarNotificationTrigger(dateMatching: absolute, repeats: false)
         case "daily", "weekly":
             guard let slot = alarm["calendar"] as? [String: Any],
                   Set(slot.keys) == (repeatKind == "daily" ? Set(["hour", "minute"]) : Set(["hour", "minute", "weekday"])),
@@ -102,6 +102,17 @@ enum NativeReminderRequest {
     private static func integer(_ value: Any?, within range: ClosedRange<Int>) -> Int? {
         guard let number = integerNumber(value), number >= Double(range.lowerBound), number <= Double(range.upperBound) else { return nil }
         return Int(number)
+    }
+
+    private static func localTrigger(_ calendar: Any?, firingAt milliseconds: Double) throws -> UNCalendarNotificationTrigger? {
+        guard let calendar else { return nil }
+        guard let moment = calendar as? [String: Any], Set(moment.keys) == Set(["month", "day", "hour", "minute", "second"]),
+              let month = integer(moment["month"], within: 1...12), let day = integer(moment["day"], within: 1...31),
+              let hour = integer(moment["hour"], within: 0...23), let minute = integer(moment["minute"], within: 0...59),
+              let second = integer(moment["second"], within: 0...59) else { throw HostFailure(invalid) }
+        let components = DateComponents(month: month, day: day, hour: hour, minute: minute, second: second)
+        let trigger = UNCalendarNotificationTrigger(dateMatching: components, repeats: false)
+        return trigger.nextTriggerDate() == Date(timeIntervalSince1970: milliseconds / 1_000) ? trigger : nil
     }
 
     private static func absoluteComponents(_ milliseconds: Double) throws -> DateComponents {

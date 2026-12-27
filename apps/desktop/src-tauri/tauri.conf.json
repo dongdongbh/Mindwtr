@@ -82,7 +82,7 @@
       "requireLiteralLeadingDot": false
     },
     "shell": {
-      "open": "^(mailto:[^\\s]+|tel:[^\\s]+|mid:[^\\s]+|https?://[^\\s]+|[uU][pP][nN][oO][tT][eE]://[^\\s]+|[jJ][oO][pP][lL][iI][nN]://[^\\s]+|obsidian://[^\\s]+|ms-windows-store://[^\\s]+)$"
+      "open": "^(mailto:[^\\s]+|tel:[^\\s]+|mid:[^\\s]+|https?://[^\\s]+|[uU][pP][nN][oO][tT][eE]://[^\\s]+|[jJ][oO][pP][lL][iI][nN]://[^\\s]+|obsidian://[^\\s]+|[mM][eE][sS][sS][aA][gG][eE]://[^\\s]+|[xX]-[dD][eE][vV][oO][nN][tT][hH][iI][nN][kK]-[iI][tT][eE][mM]://[^\\s]+|ms-windows-store://[^\\s]+)$"
     }
   }
 }

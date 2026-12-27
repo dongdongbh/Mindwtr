@@ -2557,7 +2557,7 @@
     "deferred": null,
     "empty": [
      "Nothing you're waiting on",
-     "Park tasks here when the next move is someone else's — you'll see them until they clear."
+     "For tasks that someone else has to do first."
     ],
     "writes": [],
     "toasts": []
@@ -16139,7 +16139,7 @@
     "deferred": null,
     "empty": [
      "Nothing on your someday list",
-     "Park ideas and goals you might pursue later — off your plate, not out of mind."
+     "For ideas and goals you may start later."
     ],
     "writes": [],
     "toasts": []
@@ -16358,7 +16358,7 @@
     "deferred": null,
     "empty": [
      "Nothing on your someday list",
-     "Park ideas and goals you might pursue later — off your plate, not out of mind."
+     "For ideas and goals you may start later."
     ],
     "writes": [],
     "toasts": []
@@ -16556,7 +16556,7 @@
     "deferred": null,
     "empty": [
      "Nothing on your someday list",
-     "Park ideas and goals you might pursue later — off your plate, not out of mind."
+     "For ideas and goals you may start later."
     ],
     "writes": [],
     "toasts": []
@@ -17352,7 +17352,7 @@
     },
     "empty": {
      "message": "Nothing filed yet",
-     "hint": "Reference holds info you might want later — no action required.",
+     "hint": "For information you want to keep but don't need to act on.",
      "actionLabel": null
     },
     "filterSheet": {
@@ -17538,7 +17538,7 @@
     },
     "empty": {
      "message": "Nothing filed yet",
-     "hint": "Reference holds info you might want later — no action required.",
+     "hint": "For information you want to keep but don't need to act on.",
      "actionLabel": null
     },
     "filterSheet": {
@@ -17628,7 +17628,7 @@
     },
     "empty": {
      "message": "Nothing filed yet",
-     "hint": "Reference holds info you might want later — no action required.",
+     "hint": "For information you want to keep but don't need to act on.",
      "actionLabel": null
     },
     "filterSheet": {
@@ -17746,7 +17746,7 @@
     },
     "empty": {
      "message": "Nothing filed yet",
-     "hint": "Reference holds info you might want later — no action required.",
+     "hint": "For information you want to keep but don't need to act on.",
      "actionLabel": null
     },
     "filterSheet": {
@@ -17855,7 +17855,7 @@
     },
     "empty": {
      "message": "Nothing filed yet",
-     "hint": "Reference holds info you might want later — no action required.",
+     "hint": "For information you want to keep but don't need to act on.",
      "actionLabel": null
     },
     "filterSheet": {
@@ -17987,7 +17987,7 @@
     },
     "empty": {
      "message": "Nothing filed yet",
-     "hint": "Reference holds info you might want later — no action required.",
+     "hint": "For information you want to keep but don't need to act on.",
      "actionLabel": null
     },
     "filterSheet": {
@@ -18130,7 +18130,7 @@
     },
     "empty": {
      "message": "Nothing filed yet",
-     "hint": "Reference holds info you might want later — no action required.",
+     "hint": "For information you want to keep but don't need to act on.",
      "actionLabel": null
     },
     "filterSheet": {
@@ -18768,7 +18768,7 @@
     },
     "empty": {
      "message": "Nothing filed yet",
-     "hint": "Reference holds info you might want later — no action required.",
+     "hint": "For information you want to keep but don't need to act on.",
      "actionLabel": null
     },
     "filterSheet": {
@@ -18982,7 +18982,7 @@
     },
     "empty": {
      "message": "Nothing filed yet",
-     "hint": "Reference holds info you might want later — no action required.",
+     "hint": "For information you want to keep but don't need to act on.",
      "actionLabel": null
     },
     "filterSheet": {
@@ -19095,7 +19095,7 @@
     },
     "empty": {
      "message": "Nothing filed yet",
-     "hint": "Reference holds info you might want later — no action required.",
+     "hint": "For information you want to keep but don't need to act on.",
      "actionLabel": null
     },
     "filterSheet": {
@@ -19213,7 +19213,7 @@
     },
     "empty": {
      "message": "Nothing filed yet",
-     "hint": "Reference holds info you might want later — no action required.",
+     "hint": "For information you want to keep but don't need to act on.",
      "actionLabel": null
     },
     "filterSheet": {
@@ -19331,7 +19331,7 @@
     },
     "empty": {
      "message": "Nothing filed yet",
-     "hint": "Reference holds info you might want later — no action required.",
+     "hint": "For information you want to keep but don't need to act on.",
      "actionLabel": null
     },
     "filterSheet": {
@@ -19442,7 +19442,7 @@
     },
     "empty": {
      "message": "Nothing filed yet",
-     "hint": "Reference holds info you might want later — no action required.",
+     "hint": "For information you want to keep but don't need to act on.",
      "actionLabel": null
     },
     "filterSheet": {
@@ -19547,7 +19547,7 @@
     },
     "empty": {
      "message": "Nothing filed yet",
-     "hint": "Reference holds info you might want later — no action required.",
+     "hint": "For information you want to keep but don't need to act on.",
      "actionLabel": null
     },
     "filterSheet": {
@@ -19622,7 +19622,7 @@
     },
     "empty": {
      "message": "Nothing filed yet",
-     "hint": "Reference holds info you might want later — no action required.",
+     "hint": "For information you want to keep but don't need to act on.",
      "actionLabel": null
     },
     "filterSheet": {
@@ -19758,7 +19758,7 @@
     },
     "empty": {
      "message": "Nothing filed yet",
-     "hint": "Reference holds info you might want later — no action required.",
+     "hint": "For information you want to keep but don't need to act on.",
      "actionLabel": null
     },
     "filterSheet": {
@@ -19835,7 +19835,7 @@
     },
     "empty": {
      "message": "Completed",
-     "hint": "Completed tasks land here — a running log of what you finished.",
+     "hint": "Completed tasks appear here.",
      "actionLabel": null
     },
     "filterSheet": {
@@ -20018,7 +20018,7 @@
     },
     "empty": {
      "message": "Completed",
-     "hint": "Completed tasks land here — a running log of what you finished.",
+     "hint": "Completed tasks appear here.",
      "actionLabel": null
     },
     "filterSheet": {
@@ -20118,7 +20118,7 @@
     },
     "empty": {
      "message": "Completed",
-     "hint": "Completed tasks land here — a running log of what you finished.",
+     "hint": "Completed tasks appear here.",
      "actionLabel": null
     },
     "filterSheet": {
@@ -20219,7 +20219,7 @@
     },
     "empty": {
      "message": "Completed",
-     "hint": "Completed tasks land here — a running log of what you finished.",
+     "hint": "Completed tasks appear here.",
      "actionLabel": null
     },
     "filterSheet": {
@@ -20320,7 +20320,7 @@
     },
     "empty": {
      "message": "Completed",
-     "hint": "Completed tasks land here — a running log of what you finished.",
+     "hint": "Completed tasks appear here.",
      "actionLabel": null
     },
     "filterSheet": {
@@ -20426,7 +20426,7 @@
     },
     "empty": {
      "message": "Completed",
-     "hint": "Completed tasks land here — a running log of what you finished.",
+     "hint": "Completed tasks appear here.",
      "actionLabel": null
     },
     "filterSheet": {
@@ -20523,7 +20523,7 @@
     },
     "empty": {
      "message": "Completed",
-     "hint": "Completed tasks land here — a running log of what you finished.",
+     "hint": "Completed tasks appear here.",
      "actionLabel": null
     },
     "filterSheet": {
@@ -20805,7 +20805,7 @@
     },
     "empty": {
      "message": "Completed",
-     "hint": "Completed tasks land here — a running log of what you finished.",
+     "hint": "Completed tasks appear here.",
      "actionLabel": null
     },
     "filterSheet": {
@@ -20987,7 +20987,7 @@
     },
     "empty": {
      "message": "Completed",
-     "hint": "Completed tasks land here — a running log of what you finished.",
+     "hint": "Completed tasks appear here.",
      "actionLabel": null
     },
     "filterSheet": {
@@ -21066,7 +21066,7 @@
     },
     "empty": {
      "message": "Completed",
-     "hint": "Completed tasks land here — a running log of what you finished.",
+     "hint": "Completed tasks appear here.",
      "actionLabel": null
     },
     "filterSheet": {
@@ -21140,7 +21140,7 @@
     },
     "empty": {
      "message": "Completed",
-     "hint": "Completed tasks land here — a running log of what you finished.",
+     "hint": "Completed tasks appear here.",
      "actionLabel": null
     },
     "filterSheet": {
@@ -21217,7 +21217,7 @@
     },
     "empty": {
      "message": "Completed",
-     "hint": "Completed tasks land here — a running log of what you finished.",
+     "hint": "Completed tasks appear here.",
      "actionLabel": null
     },
     "filterSheet": {
@@ -21328,7 +21328,7 @@
     },
     "empty": {
      "message": "Completed",
-     "hint": "Completed tasks land here — a running log of what you finished.",
+     "hint": "Completed tasks appear here.",
      "actionLabel": null
     },
     "filterSheet": {
@@ -21513,7 +21513,7 @@
     },
     "empty": {
      "message": "Completed",
-     "hint": "Completed tasks land here — a running log of what you finished.",
+     "hint": "Completed tasks appear here.",
      "actionLabel": null
     },
     "filterSheet": {
@@ -21572,7 +21572,7 @@
     },
     "empty": {
      "message": "Completed",
-     "hint": "Completed tasks land here — a running log of what you finished.",
+     "hint": "Completed tasks appear here.",
      "actionLabel": null
     },
     "filterSheet": {

@@ -217,7 +217,7 @@ class SettingsModel(private val menu: MenuModel, private val saved: SavedStateHa
         screen == "manage" -> "manageSettings" to JSONObject().put("openSections", prefs.getString(MANAGE_SECTIONS_KEY, null) ?: JSONObject.NULL)
         screen == "data" -> "dataSettings" to JSONObject().put("archiveRetentionGuide", true)
         screen == "notifications" -> "notificationsSettings" to JSONObject()
-        else -> "gtdSettings" to JSONObject()
+        else -> "gtdSettings" to JSONObject().put("pinHeaderFields", true)
     }
 
 
@@ -544,7 +544,7 @@ class SettingsModel(private val menu: MenuModel, private val saved: SavedStateHa
             "gtdSetting" -> {
                 val edit = JSONObject(action.title).getJSONObject("edit")
                 val invalid = page?.view?.optJSONObject("hub")?.optJSONObject("defaultScheduleTime")?.optString("invalidMessage")
-                shell.showToast(null, if (edit.getString("type") == "defaultScheduleTime" && invalid != null) invalid else message.substringAfter(": "), "warning")
+                shell.showToast(null, if (edit.getString("type") == "defaultScheduleTime" && invalid != null) invalid else shell.userMessage(message), "warning")
             }
             "calendarSetting" -> calendar.refused(failure)
             "manageEditor" -> menu.dialog?.takeIf { it.optString("kind") == "manageEditor" && it.optString("requestId") == action.id }

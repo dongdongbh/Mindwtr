@@ -342,6 +342,14 @@ describe('desktop data transfer', () => {
         );
     });
 
+    it('exports the data on screen when the waiting save fails', async () => {
+        runtimeRef.isTauri = true;
+        nativePickerMocks.save.mockResolvedValue('/exports/backup.json');
+        coreMocks.flushPendingSave.mockRejectedValue(new Error('file is not a database'));
+
+        await expect(exportDesktopBackup(emptyData)).resolves.toBe(true);
+    });
+
     it('returns false and does not report completion when the native TaskNotes save is cancelled', async () => {
         runtimeRef.isTauri = true;
         nativePickerMocks.save.mockResolvedValue(null);

@@ -19,9 +19,10 @@ final class NativeAttachmentCleanupOwnedTests: XCTestCase {
     private let taskID = UUID().uuidString.lowercased(), attachmentID = UUID().uuidString.lowercased()
     private let bytes = Data("Synthetic original cleanup generation".utf8)
     private let fixedFailure = "Attachment cleanup could not be confirmed; retry the retained request"
-    private var database: URL { root.appendingPathComponent("core.sqlite") }
+    private var layout = AppFolderLayout.library
+    private var database: URL { layout.database(root) }
     private var journal: URL { database.appendingPathExtension("pending.json") }
-    private var managed: URL { root.appendingPathComponent("attachment-files/documents/attachments", isDirectory: true) }
+    private var managed: URL { layout.managed(root) }
     private var target: URL { managed.appendingPathComponent(attachmentID + ".txt") }
 
     override func setUpWithError() throws {
@@ -48,7 +49,7 @@ final class NativeAttachmentCleanupOwnedTests: XCTestCase {
         try XCTUnwrap(NativeJSON.jsonObject(with: Data(text.utf8)) as? [String: Any])
     }
     private func core(faults: HostIOFaults = HostIOFaults(), bundleURL: URL? = nil) -> CoreHost {
-        let value = CoreHost(databaseURL: database, bundleURL: bundleURL ?? bundle, faults: faults)
+        let value = layout.host(root, bundle: bundleURL ?? bundle, faults: faults)
         addTeardownBlock { await value.close() }; return value
     }
     private func attachment(id: String? = nil, uri: String? = nil, deleted: Bool = true) -> [String: Any] {
@@ -107,6 +108,12 @@ final class NativeAttachmentCleanupOwnedTests: XCTestCase {
         return try String(contentsOf: file, encoding: .utf8).split(separator: "\n")
             .filter { $0.contains("v1.3.5/ios-cleanup-owned-retirement") }.map { try object(String($0)) }
     }
+    private func sharedMarkers() throws -> [[String: Any]] {
+        let file = root.appendingPathComponent("logs/mindwtr.log")
+        guard FileManager.default.fileExists(atPath: file.path) else { return [] }
+        return try String(contentsOf: file, encoding: .utf8).split(separator: "\n")
+            .filter { $0.contains("v1.4.1/ios-shared-attachment-retired") }.map { try object(String($0)) }
+    }
     private func intentFault(_ name: String = "afterIntent") -> HostIOFaults {
         let faults = HostIOFaults(); var fired = false
         faults.cleanupBoundary = { boundary in
@@ -126,7 +133,7 @@ final class NativeAttachmentCleanupOwnedTests: XCTestCase {
         let absentInput = try request()
         try assertReply(await cold.retireAttachmentCleanup(absentInput), request: absentInput, outcome: "retained")
         XCTAssertFalse(FileManager.default.fileExists(atPath: journal.path)); XCTAssertEqual(try rows(), before); await cold.close()
-        let entries = try markers(); XCTAssertEqual(entries.count, 1)
+        let entries = try markers(); XCTAssertEqual(entries.count, 1); XCTAssertEqual(try sharedMarkers().count, 0)
         let marker = try XCTUnwrap(entries.first)
         XCTAssertEqual(marker["context"] as? [String: String], ["releaseCheck": "v1.3.5/ios-cleanup-owned-retirement", "operation": "cleanup-owned-retirement", "outcome": "removed"])
         let log = try String(contentsOf: root.appendingPathComponent("logs/mindwtr.log"), encoding: .utf8)
@@ -173,6 +180,41 @@ final class NativeAttachmentCleanupOwnedTests: XCTestCase {
             XCTAssertEqual(FileManager.default.fileExists(atPath: target.path), terminal)
             if terminal { XCTAssertEqual(try Data(contentsOf: target), bytes) }
             XCTAssertFalse(frozen.isEmpty); await cold.close()
+        }
+    }
+
+    private var phoneRestarts = false
+    private func update() throws { if phoneRestarts { try layout.restartPhone(root) } else { root = try layout.move(root) } }
+    func testInterruptedCleanupFinishesAtTheNextStartAfterThePhoneRestarted() async throws {
+        phoneRestarts = true; defer { phoneRestarts = false }
+        try await testInterruptedCleanupFinishesAtTheNextStartAfterTheAppFolderMoved()
+        try await testInterruptedCleanupKeepsAReplacedFileAfterTheAppFolderMoved()
+    }
+    func testInterruptedCleanupFinishesAtTheNextStartAfterTheAppFolderMoved() async throws {
+        let base = root!; defer { root = base; layout = .library }
+        for selected in [AppFolderLayout.production, .library] {
+            for boundary in ["afterIntent", "beforeRetirement", "afterRetirement", "beforeTerminal", "afterTerminal", "beforeClear"] {
+                layout = selected; root = try layout.install(in: base); try await seed()
+                let value = core(faults: intentFault(boundary)); _ = try await value.start()
+                let before = try rows(), input = try request()
+                await assertFailure { try await value.retireAttachmentCleanup(input) }; await value.close()
+                try update(); let other = managed.appendingPathComponent("other-file.txt"); try bytes.write(to: other)
+                let cold = core(); _ = try await cold.start()
+                XCTAssertEqual(try rows(), before, boundary); XCTAssertFalse(FileManager.default.fileExists(atPath: journal.path), boundary)
+                XCTAssertFalse(FileManager.default.fileExists(atPath: target.path), boundary); XCTAssertEqual(try Data(contentsOf: other), bytes); await cold.close()
+            }
+        }
+    }
+    func testInterruptedCleanupKeepsAReplacedFileAfterTheAppFolderMoved() async throws {
+        let base = root!; defer { root = base; layout = .library }
+        for selected in [AppFolderLayout.production, .library] {
+            layout = selected; root = try layout.install(in: base); try await seed()
+            let value = core(faults: intentFault()); _ = try await value.start(); let input = try request()
+            await assertFailure { try await value.retireAttachmentCleanup(input) }; await value.close()
+            try update(); let replacement = Data("Replacement".utf8)
+            try FileManager.default.removeItem(at: target); try replacement.write(to: target)
+            let cold = core(); _ = try await cold.start(); await cold.close()
+            XCTAssertEqual(try Data(contentsOf: target), replacement); XCTAssertFalse(FileManager.default.fileExists(atPath: journal.path))
         }
     }
 
@@ -535,6 +577,42 @@ final class NativeAttachmentCleanupOwnedTests: XCTestCase {
             XCTAssertEqual(counter.submitted, 0, "RN already-processed tombstone cannot grant fresh native proof")
             XCTAssertEqual(try Data(contentsOf: target), bytes); XCTAssertEqual(try rows(), before)
             XCTAssertFalse(FileManager.default.fileExists(atPath: journal.path)); XCTAssertEqual(try markers().count, 0); await value.close()
+        }
+    }
+
+    func testSharedIDRetiresOnlyWhenEveryOtherCopyIsOnAPurgedParent() async throws {
+        let base = root!; defer { root = base }
+        for shape in ["purgedTask", "trashedTask", "trashedTaskRemovedCopy", "secondRemovedProjectCopy"] {
+            try enterCase(shape, below: base); try await seed()
+            let sql = try SQLiteBridge(url: database)
+            let taskCopy = attachment(deleted: shape == "trashedTaskRemovedCopy")
+            if shape == "purgedTask" {
+                _ = try sql.execute("UPDATE tasks SET attachments=?,deletedAt=?,purgedAt=? WHERE id=?", parametersJSON: json([try json([taskCopy]), at, at, taskID]))
+            } else {
+                _ = try sql.execute("UPDATE tasks SET attachments=?,deletedAt=? WHERE id=?", parametersJSON: json([try json([taskCopy]), at, taskID]))
+            }
+            var projectCopy = attachment(); projectCopy["localStatus"] = "missing"
+            for index in 0..<(shape == "secondRemovedProjectCopy" ? 2 : 1) {
+                _ = try sql.execute("INSERT INTO projects(id,title,status,color,attachments,createdAt,updatedAt,rev,revBy) VALUES (?,?,'active','#123456',?,?,?,1,'fixture')",
+                    parametersJSON: json([UUID().uuidString.lowercased(), "Synthetic project \(index)", try json([projectCopy]), at, at]))
+            }
+            if shape == "secondRemovedProjectCopy" {
+                _ = try sql.execute("UPDATE tasks SET purgedAt=? WHERE id=?", parametersJSON: json([at, taskID]))
+            }
+            sql.close()
+            let value = core(); _ = try await value.start(); let before = try rows(), input = try request()
+            let removed = shape == "purgedTask"
+            try assertReply(await value.retireAttachmentCleanup(input), request: input, outcome: removed ? "removed" : "retained")
+            XCTAssertEqual(FileManager.default.fileExists(atPath: target.path), !removed, shape)
+            XCTAssertEqual(try rows(), before, shape); XCTAssertFalse(FileManager.default.fileExists(atPath: journal.path), shape)
+            await value.close()
+            let shared = try sharedMarkers()
+            XCTAssertEqual(shared.count, removed ? 1 : 0, shape)
+            if removed {
+                XCTAssertEqual(shared.first?["context"] as? [String: String], ["releaseCheck": "v1.4.1/ios-shared-attachment-retired", "outcome": "removed"])
+                let log = try String(contentsOf: root.appendingPathComponent("logs/mindwtr.log"), encoding: .utf8)
+                for secret in [taskID, attachmentID, target.absoluteString, "Private synthetic cleanup title"] { XCTAssertFalse(log.contains(secret), shape) }
+            }
         }
     }
 

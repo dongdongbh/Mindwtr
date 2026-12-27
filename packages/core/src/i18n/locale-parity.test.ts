@@ -163,9 +163,9 @@ describe('locale parity', () => {
             'settings.pomodoroCompletionAlert': 'Alert when timer ends',
             'settings.pomodoroCompletionAlertDesc': 'Notify me when a focus session or break ends.',
             'settings.pomodoroAlertPermissionTitle': 'Android permission needed for on-time alerts',
-            'settings.pomodoroAlertPermissionDesc': 'This alert is on, but Android may delay it. Allow Mindwtr in Android’s “Alarms & reminders” settings to improve timing.',
+            'settings.pomodoroAlertPermissionDesc': 'Android may delay this alert. For better timing, allow Mindwtr in Android’s “Alarms & reminders” settings.',
             'settings.pomodoroAlertPermissionAction': 'Open Android settings',
-            'settings.exactAlarmsDesc': 'Android may delay reminders because Mindwtr does not have permission to schedule exact alarms.',
+            'settings.exactAlarmsDesc': 'Android may delay reminders until you allow exact alarms for Mindwtr.',
         });
     });
 

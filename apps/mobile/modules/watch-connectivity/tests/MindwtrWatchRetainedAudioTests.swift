@@ -170,6 +170,39 @@ final class MindwtrWatchRetainedAudioTests: XCTestCase {
         XCTAssertEqual(try JSONDecoder().decode(MindwtrWatchAudioAdmission.self, from: Data(contentsOf: admissionURL)), admission)
     }
 
+    func testRecordFromBeforeARestartFollowsOnlyTheNewDeviceNumber() throws {
+        let current = try marker()
+        var saved = try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(current)) as? [String: Any])
+        for name in ["source", "receipt", "wave"] {
+            var proof = try XCTUnwrap(saved[name] as? [String: Any])
+            var generation = try XCTUnwrap(proof["generation"] as? [String: Any])
+            proof["directoryDevice"] = -7; generation["device"] = -7
+            proof["generation"] = generation; saved[name] = proof
+        }
+        let cold = try JSONDecoder().decode(MindwtrWatchAudioCleanup.self, from: JSONSerialization.data(withJSONObject: saved))
+        XCTAssertThrowsError(try cold.retire(pendingDirectory: queue, audioDirectory: audio))
+        XCTAssertEqual(cold.onDevice(of: current.source), current)
+
+        try FileManager.default.moveItem(at: wave, to: root.appendingPathComponent("old-wave"))
+        try waveBytes().write(to: wave)
+        XCTAssertThrowsError(try cold.onDevice(of: current.source).retire(pendingDirectory: queue, audioDirectory: audio))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: source.path))
+        try cold.onDevice(of: current.source).source.validate(directory: queue, name: id + ".json", maximumBytes: 32 * 1024)
+    }
+
+    func testChangeTimeWrittenLateDoesNotBlockTheCleanup() throws {
+        let cleanup = try marker()
+        for url in [source, wave] {
+            var info = stat()
+            XCTAssertEqual(lstat(url.path, &info), 0)
+            XCTAssertEqual(chmod(url.path, info.st_mode & 0o7777), 0)
+        }
+        XCTAssertEqual(try marker(), cleanup)
+        try cleanup.retire(pendingDirectory: queue, audioDirectory: audio)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: source.path))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: wave.path))
+    }
+
     func testColdAdmissionConfirmationAllowsMissingOriginalWAVAndIsIdempotent() throws {
         let original = try marker()
         let admission = MindwtrWatchAudioAdmission(id: id, source: original.source, receipt: original.receipt,

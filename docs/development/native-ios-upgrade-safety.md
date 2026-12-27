@@ -114,3 +114,29 @@ Settings Manage Person Delete follow-up (2026-09-30, Task93): pure cold validati
 Settings Manage Person Edit follow-up (2026-09-30, Task94): shared RN metadata and rename policies compose into one atomic native write, preventing a partial metadata save before a rename conflict. The prepared journal pins the complete source, selected collision and matching saved Task rows, final effects and both operation timestamps. Preparation and commit read saved rows so display-only normalization, such as clearing legacy terminal focus order, cannot invalidate cold recovery or become an unintended write. Adapter and in-memory changes during these reads reject the operation; durable comparisons preserve unrelated saved rows. Pure cold validation runs before SQLite opens; stale scopes fail closed. Terminal acknowledgment cleanup preserves later changes, and no-journal probing reports an unknown outcome rather than inferring completed request history. No schema or production identity change is introduced. Runtime evidence is recorded in the parity ledger; production replacement remains a separate gate.
 
 Settings Manage Context/Tag follow-up (2026-09-30, Task96): prepared rename/delete freezes the matching complete saved Task/Project rows and their exact effects. Pure validation reconstructs the shared RN policy before SQLite opens; changed relevant rows refuse recovery, while unrelated later edits survive. Failed retries retain the original UUID and timestamp; exact applied effects are recognized without sweeping newly matching rows. Saved terminal focus and archived Project fields remain intact while returned state uses normal display rules. The existing producer-captured write boundary prevents claiming unrelated failed writes. No schema or production identity change is introduced. Runtime evidence is recorded in the parity ledger; production replacement remains a separate gate.
+
+## Unfinished saves from the last release
+
+The iOS app writes a journal before each save. After an update, the new app must accept a journal that the old app wrote. If a start check refuses it, the app does not start.
+
+Before each release, replay the journals of the last release on the new code:
+
+```sh
+bun scripts/replay-saved-journals.mjs v1.4.0 --work /home/you/scratch/journals-v1.4.0
+```
+
+The script takes about 13 minutes. It does this:
+
+1. It unpacks the release tag into the work folder.
+2. It runs the core and host tests of that release and records every journal that they make.
+3. It gives each journal to every start check of the release and of this tree.
+4. It prints how many journals each start check accepted in the release. A `0` means that no test makes that journal. Add a core test for it, and pass that file with `--also` for a release that does not have it.
+5. It lists each journal that the release accepts and this tree refuses, and ends with exit code 1.
+
+`--replay-only` repeats steps 3 to 5 with the recorded journals. The recorder changes the source of the release copy, so three tests in `mobile-sync-write-gate.test.ts`, which read that source, fail there. The script reports this as `FAILED` for the core tests; `release-tests.log` in the work folder has the details.
+
+When a journal is refused, accept the old result in the check (`packages/core/src/saved-journal-match.ts`) and add the journal to the fixed set, which runs in the normal tests: `saved-journals-v1.4.0.fixtures.json` and `saved-journals-v1.4.0-rules.fixtures.json`.
+
+A Pomodoro save compares the whole row of the linked task, and only at the save. When a release adds a task column, let `columnsOfSavedTaskRow` in `packages/core/src/native-request-receipts.ts` accept the shorter row of the last release.
+
+The script does not replay the save itself, or a value that no test of the release uses. When a rule for a saved value changes, add a journal with that value to the fixed set.

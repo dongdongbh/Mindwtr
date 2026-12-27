@@ -89,7 +89,7 @@ type TaskViewDeps = {
 
     isReadOnly: (task: Task) => boolean;
 
-    readDraft: (value: unknown) => TaskDraft | null;
+    readDraft: (value: unknown, source?: Task) => TaskDraft | null;
 };
 
 const CHECKLIST_LIMIT = 1_000;
@@ -172,7 +172,7 @@ export function createTaskViewMethods(deps: TaskViewDeps) {
             || typeof input.taskRevision !== 'string' || !input.taskRevision || input.taskRevision.length > 200) {
             return fail('INVALID_INPUT', 'A bounded task, revision, draft, and checklist are required');
         }
-        const draft = deps.readDraft(input.draft);
+        const draft = deps.readDraft(input.draft, useTaskStore.getState()._tasksById.get(input.id));
         const checklist = readChecklist(input.checklist, true);
         if (!draft || !checklist) return fail('INVALID_INPUT', 'A whole draft and checklist are required');
         const task = useTaskStore.getState()._tasksById.get(input.id);
@@ -226,7 +226,7 @@ export function createTaskViewMethods(deps: TaskViewDeps) {
             if (!ready.ok) return ready;
             if (!isRecord(input) || !isNativeJsonWithinBytes(input)) return fail('INVALID_INPUT', 'A bounded task view request is required');
             const window = { offset: input.offset ?? 0, limit: input.limit ?? NATIVE_HOST_MAX_WINDOW, revision: input.revision };
-            const draftInput = input.draft === undefined ? undefined : deps.readDraft(input.draft);
+            const draftInput = input.draft === undefined ? undefined : deps.readDraft(input.draft, useTaskStore.getState()._tasksById.get(input.id));
             const checklistInput = input.checklist === undefined ? undefined : readChecklist(input.checklist, true);
             const attachmentsInput = input.attachments === undefined ? undefined : readNativeAttachments(input.attachments);
             if (!isPaging(window) || draftInput === null || checklistInput === null || attachmentsInput === null) {
@@ -429,7 +429,7 @@ export function createTaskViewMethods(deps: TaskViewDeps) {
             const ready = deps.readiness();
             if (!ready.ok) return ready;
             if (!isRecord(input) || !isNativeJsonWithinBytes(input)) return fail('INVALID_INPUT', 'A bounded checklist edit is required');
-            const draft = deps.readDraft(input.draft);
+            const draft = deps.readDraft(input.draft, useTaskStore.getState()._tasksById.get(input.id));
             const checklist = readChecklist(input.checklist, true);
             const edit = checklist && input.edit !== undefined ? readEdit(input.edit, checklist.length) : undefined;
             if (!draft || !checklist || edit === null) {

@@ -39,6 +39,7 @@ type SyncStatusSectionProps = Pick<
     | 'snapshots'
     | 'isLoadingSnapshots'
     | 'isRestoringSnapshot'
+    | 'describeSnapshotRestore'
     | 'onRestoreSnapshot'
 >;
 
@@ -53,6 +54,7 @@ export function SyncStatusSection({
     lastSyncHistory,
     lastSyncStats,
     lastSyncStatus,
+    describeSnapshotRestore,
     onRestoreSnapshot,
     onSyncNow,
     onUpdateSyncPreferences,
@@ -150,16 +152,17 @@ export function SyncStatusSection({
         if (![year, month, date, hour, minute, second].every(Number.isFinite)) return fileName;
         const utc = new Date(Date.UTC(year, month - 1, date, hour, minute, second));
         if (Number.isNaN(utc.getTime())) return fileName;
-        return utc.toLocaleString();
+        return safeFormatDate(utc, 'PPpp', fileName);
     };
     const [syncOptionsOpen, setSyncOptionsOpen] = useState(false);
     const [syncHistoryOpen, setSyncHistoryOpen] = useState(false);
     const [snapshotsOpen, setSnapshotsOpen] = useState(false);
     const { requestConfirmation, confirmModal } = useConfirmDialog();
     const handleRestoreSnapshot = async (snapshot: string) => {
+        const syncEffect = await describeSnapshotRestore(snapshot);
         const confirmed = await requestConfirmation({
             title: t.recoverySnapshotsConfirmTitle,
-            description: t.recoverySnapshotsConfirm.replace('{snapshot}', snapshot),
+            description: `${t.recoverySnapshotsConfirm.replace('{snapshot}', snapshot)}${syncEffect}`,
             confirmLabel: t.recoverySnapshotsRestore,
             destructive: true,
             cancelLabel: t.recoverySnapshotsConfirmCancel,

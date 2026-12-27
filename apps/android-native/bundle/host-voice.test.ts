@@ -19,7 +19,7 @@ const deferred = <T,>() => {
 };
 
 const harness = (overrides: Partial<NativeVoiceBindings> = {}, setup: {
-    settings?: AppSettings; key?: string; transcript?: string | Promise<string>; tags?: string[]; projectTitle?: string; save?: 'fails' | 'refused-before-landing' | 'refused';
+    settings?: AppSettings; key?: string; transcript?: string | Promise<string>; tags?: string[]; projectTitle?: string; dueDate?: string; save?: 'fails' | 'refused-before-landing' | 'refused';
 
     gate?: Promise<void>;
 } = {}) => {
@@ -69,7 +69,7 @@ const harness = (overrides: Partial<NativeVoiceBindings> = {}, setup: {
         },
         submit: async (input) => {
             submitted.push(input);
-            const task = { id: input.captureId, title: input.text.trim() || input.fallbackTitle, status: 'inbox', tags: ['#synced'], contexts: [],
+            const task = { id: input.captureId, title: input.text.trim() || input.fallbackTitle, status: input.options.status ?? 'inbox', tags: ['#synced'], contexts: [],
                 attachments: input.attachments, createdAt: '', updatedAt: '' } as unknown as Task;
 
             if (setup.save === 'refused-before-landing') return { ok: false, error: { code: 'ACTION_FAILED', message: 'Write failed' } };
@@ -90,7 +90,7 @@ const harness = (overrides: Partial<NativeVoiceBindings> = {}, setup: {
 
         sandbox: () => false,
         fetcher: (async () => new Response(JSON.stringify({
-            candidates: [{ content: { parts: [{ text: JSON.stringify({ transcript: await transcript, title: (await transcript) || null, tags: setup.tags ?? null, projectTitle: setup.projectTitle ?? null }) }] } }],
+            candidates: [{ content: { parts: [{ text: JSON.stringify({ transcript: await transcript, title: (await transcript) || null, tags: setup.tags ?? null, projectTitle: setup.projectTitle ?? null, dueDate: setup.dueDate ?? null }) }] } }],
         }), { status: 200, headers: { 'content-type': 'application/json' } })) as unknown as typeof fetch,
         ...overrides,
     });
@@ -181,6 +181,22 @@ describe('native voice capture', () => {
         expect(h.lines.map((line) => `${line.kind}:${line.outcome}`)).toEqual(['capture:saved', 'transcribe:applied']);
     });
 
+
+    it.each([
+        ['makes a default Someday a Next action', '', 'someday', undefined, 'next'],
+        ['keeps a typed Someday', 'Paint /someday', 'someday', undefined, 'someday'],
+        ['keeps a status changed while the transcription ran', '', 'someday', 'waiting', 'waiting'],
+        ['keeps a Someday picked while the transcription ran', '', 'next', 'someday', 'someday'],
+    ] as const)('a spoken due date in a project task %s', async (_label, text, status, changedTo, expected) => {
+        const late = deferred<string>();
+        const h = harness({}, { transcript: late.promise, dueDate: '2027-03-01' });
+        const session = await record(h);
+        await h.voice.stop({ session, save: true, text, options: { ...OPTIONS, projectId: 'p', status } });
+        if (changedTo) h.state.tasks = h.state.tasks.map((task) => ({ ...task, status: changedTo }));
+        late.resolve('Buy milk');
+        await h.voice.settled();
+        expect(h.state.tasks[0]).toMatchObject({ status: expected, dueDate: '2027-03-01' });
+    });
 
     it('keeps a title typed after the save when the transcript arrives later', async () => {
         const late = deferred<string>();

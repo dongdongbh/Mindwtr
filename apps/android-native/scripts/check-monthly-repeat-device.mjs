@@ -3,7 +3,7 @@ import { createHash, randomInt } from 'node:crypto';
 import { mkdirSync, readFileSync, rmSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { button, check, chipOn, connect, evidenced, fail, hasText, inboxCount, inEditor, inList, isOn, Stopped, tagged, withDescription } from './device.mjs';
+import { button, check, chipOn, connect, evidenced, fail, hasText, inboxCount, inEditor, inList, inSchedule, isOn, Stopped, tagged, withDescription } from './device.mjs';
 
 const [serial, apkArg] = process.argv.slice(2);
 if (!serial) {
@@ -70,18 +70,17 @@ const openEditor = async (title) => {
     const nodes = await device.reveal(title, 400);
     return tapExpecting(inList(nodes, title) ?? fail(`row ${title} is not in the Inbox`), inEditor, `the editor for ${title}`);
 };
-const findDescribed = async (nodes, description) => {
-    const search = async (current) => {
-        for (let step = 0; step < 8 && !visible(withDescription(current, description)); step += 1) current = await device.swipe(current, 'down');
-        return current;
-    };
-    nodes = await search(nodes);
-    if (!visible(withDescription(nodes, description))) {
-        await tap(await device.revealNode((current) => visible(withDescription(current, en['taskEdit.scheduling'])), 'the Scheduling header'));
-        await sleep(600);
-        nodes = await search(await screen());
-    }
-    return [nodes, visible(withDescription(nodes, description)) ?? fail(`no control announced "${description}" in the editor`)];
+const openRepeat = async () => {
+    const nodes = await device.openScheduleRow('recurrence', (current) => Boolean(visible(withDescription(current, monthly))));
+    return [nodes, visible(withDescription(nodes, monthly))];
+};
+const completeFromStatusMenu = async () => {
+    await device.chooseStatus(en['status.done'], en['taskEdit.statusLabel']);
+    await saveEditor();
+};
+const completeFromCircle = async () => {
+    const circle = tagged(await device.toTop(), 'task-preview-mark-done') ?? fail('no completion circle before the title');
+    await tapExpecting(circle, (current) => !inEditor(current), 'the circle to complete the task and close the editor');
 };
 const saveEditor = async () => {
     const nodes = await waitFor('Save enabled', (current) => button(current, en['common.save'])?.enabled === 'true', 10_000);
@@ -109,7 +108,7 @@ const chooseNth = async (ordinal, weekday, label, rotateFirst = false) => {
         await rotate(0);
         nodes = await waitFor('the dialog after rotating back', (current) => dialogOpen(current) && shows(current, label), 15_000);
     }
-    await tapExpecting(visible(tagged(nodes, 'monthly-custom-save')) ?? fail('no Save in the dialog'), (current) => !dialogOpen(current) && inEditor(current), 'the dialog to close');
+    await tapExpecting(visible(tagged(nodes, 'monthly-custom-save')) ?? fail('no Save in the dialog'), (current) => !dialogOpen(current) && inSchedule(current), 'the dialog to close in the scheduling sheet');
 };
 
 const originalAccelerometer = sh('settings get system accelerometer_rotation');
@@ -130,9 +129,9 @@ const restore = async () => {
 };
 
 const cases = [
-    { name: '(a)', title: `67${run}`, due: '2027-02-09', ordinal: '2', weekday: 'TU', rule: 'FREQ=MONTHLY;BYDAY=2TU', next: '2027-03-09',
+    { name: '(a)', title: `67${run}`, due: '2027-02-09', ordinal: '2', weekday: 'TU', rule: 'FREQ=MONTHLY;BYDAY=2TU', next: '2027-03-09', complete: completeFromCircle,
         label: en['recurrence.onNthWeekday'].replace('{ordinal}', en['recurrence.ordinal.second']).replace('{weekday}', 'Tuesday') },
-    { name: '(b)', title: `68${run}`, due: '2027-01-29', ordinal: '-1', weekday: 'WEEKDAY', rule: 'FREQ=MONTHLY;BYDAY=FR,MO,TH,TU,WE;BYSETPOS=-1', next: '2027-02-26',
+    { name: '(b)', title: `68${run}`, due: '2027-01-29', ordinal: '-1', weekday: 'WEEKDAY', rule: 'FREQ=MONTHLY;BYDAY=FR,MO,TH,TU,WE;BYSETPOS=-1', next: '2027-02-26', complete: completeFromStatusMenu,
         label: en['recurrence.onNthWeekday'].replace('{ordinal}', en['recurrence.ordinal.last']).replace('{weekday}', en['recurrence.weekdayMonFri']), rotate: true },
 ];
 
@@ -158,14 +157,16 @@ try {
     for (const entry of cases) {
         let nodes = await openEditor(entry.title);
         let chip;
-        [nodes, chip] = await findDescribed(nodes, monthly);
+        [nodes, chip] = await openRepeat();
         nodes = await tapExpecting(chip, (current) => chipOn(current, monthly) && Boolean(visible(withDescription(current, en['recurrence.custom']))), 'Monthly on');
         nodes = await tapExpecting(visible(withDescription(nodes, en['recurrence.custom'])), dialogOpen, 'the custom monthly dialog');
         check(shows(nodes, en['recurrence.customTitle']) && shows(nodes, en['recurrence.onLabel']),
             `${entry.name} Custom opens RN's dialog, "${en['recurrence.customTitle']}" with "${en['recurrence.onLabel']}"`);
         await chooseNth(entry.ordinal, entry.weekday, entry.label, entry.rotate);
         nodes = await screen();
-        check(chipOn(nodes, en['recurrence.custom']), `${entry.name} Save marks Custom in the editor`);
+        check(chipOn(nodes, en['recurrence.custom']), `${entry.name} Save marks Custom in the scheduling sheet`);
+        nodes = await device.closeSchedule();
+        check(tagged(nodes, 'task-chip-recurrence')?.['content-desc']?.startsWith(`${en['taskEdit.recurrenceLabel']}, `), `${entry.name} the task screen shows a Repeat chip: ${tagged(nodes, 'task-chip-recurrence')?.['content-desc']}`);
         await saveEditor();
         const [saved] = await storedUntil(entry.title, (rows) => rows[0]?.recurrence?.rrule?.startsWith(entry.rule), `${entry.name} the rule saved`);
         check(saved.recurrence.rule === 'monthly' && saved.recurrence.strategy === 'strict'
@@ -173,9 +174,7 @@ try {
             `${entry.name} stored the rule RN stores: ${JSON.stringify(saved.recurrence)}`);
 
         nodes = await openEditor(entry.title);
-        [nodes, chip] = await findDescribed(nodes, statusDone);
-        await tapExpecting(chip, (current) => chipOn(current, statusDone), 'Status Done');
-        await saveEditor();
+        await entry.complete();
         const rows = await storedUntil(entry.title, (current) => current.length === 2, `${entry.name} the next occurrence`);
         const next = rows.find((row) => row.id !== saved.id);
         const original = rows.find((row) => row.id === saved.id);

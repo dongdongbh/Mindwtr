@@ -1,5 +1,6 @@
 package tech.dongdongbh.mindwtr.pilot
 
+import androidx.compose.ui.semantics.selected
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -15,6 +16,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -25,6 +27,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
@@ -204,7 +207,7 @@ fun SearchScreen(model: InboxViewModel, state: SearchState) = with(model) {
         if (view != null && view.chips.isNotEmpty()) {
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                for ((label, cleared) in view.chips) FilterChip(label, label, true, true) { setSearchFilters(cleared) }
+                for ((label, cleared) in view.chips) FilterChip(label, label, true, Role.Button) { setSearchFilters(cleared) }
             }
         }
         val searching = trimmed.isNotEmpty() || view?.hasActiveFilters == true
@@ -255,7 +258,7 @@ fun SearchScreen(model: InboxViewModel, state: SearchState) = with(model) {
                             task.cancelled -> Icon(Lucide.XCircle, null, tint = c.secondaryText, modifier = Modifier.size(24.dp))
                             else -> Icon(Lucide.CheckCircle, null, tint = c.tint, modifier = Modifier.size(24.dp))
                         }
-                    }) {
+                    }, shown = showsBeside(task.id)) {
 
                         leave()
                         when {
@@ -268,6 +271,7 @@ fun SearchScreen(model: InboxViewModel, state: SearchState) = with(model) {
             }
         }
     }
+    Box(Modifier.fillMaxSize()) { ToastCard(model, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().imePadding().padding(bottom = 16.dp)) }
     if (state.filtersOpen && view != null) FilterSheet(model, state, view)
     state.saveName?.let { SaveSearchDialog(model, state, it) }
 }
@@ -294,11 +298,12 @@ private fun PlainField(value: String, onChange: (String) -> Unit, placeholder: S
 
 @Composable
 private fun ResultRow(segments: List<Pair<String, Boolean>>, title: String, subtitle: String, date: String?, dateColor: Color?, enabled: Boolean,
-                      opens: Boolean, leading: @Composable () -> Unit, onClick: () -> Unit) {
+                      opens: Boolean, leading: @Composable () -> Unit, shown: Boolean = false, onClick: () -> Unit) {
     val c = LocalTheme.current.colors
     val shape = RoundedCornerShape(8.dp)
-    Row(Modifier.fillMaxWidth().clip(shape).background(c.cardBg).rnBorder(1.dp, c.border, shape)
-        .then(if (opens) Modifier.clickable(enabled = enabled, onClick = onClick) else Modifier)
+    Row(Modifier.fillMaxWidth().clip(shape).background(c.cardBg).then(if (shown) Modifier.background(LocalTheme.current.tintWash).semantics { selected = true } else Modifier)
+        .rnBorder(1.dp, if (shown) c.tint else c.border, shape)
+        .then(if (opens) Modifier.listRow(enabled).clickable(enabled = enabled, onClick = onClick) else Modifier)
         .padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         leading()
         Column(Modifier.weight(1f)) {
@@ -316,11 +321,16 @@ private fun ResultRow(segments: List<Pair<String, Boolean>>, title: String, subt
 
 
 @Composable
-private fun FilterChip(label: String, description: String, selected: Boolean, enabled: Boolean, onClick: () -> Unit) {
+private fun FilterChip(label: String, description: String, selected: Boolean, role: Role, onClick: () -> Unit) {
     val c = LocalTheme.current.colors
     val shape = RoundedCornerShape(16.dp)
+    val press = when (role) {
+        Role.Checkbox -> Modifier.toggleable(value = selected, role = role) { onClick() }
+        Role.RadioButton -> Modifier.selectable(selected = selected, role = role, onClick = onClick)
+        else -> Modifier.clickable(role = role, onClick = onClick)
+    }
     Box(Modifier.clip(shape).background(if (selected) c.tint else c.filterBg).rnBorder(1.dp, c.border, shape)
-        .semantics { contentDescription = description }.selectable(selected = selected, enabled = enabled, role = Role.Tab, onClick = onClick)
+        .semantics { contentDescription = description }.then(press)
         .padding(horizontal = 10.dp, vertical = 6.dp)) {
         Text(label, style = rnText(12, 600), color = if (selected) c.onTint else c.text)
     }
@@ -338,9 +348,9 @@ private fun FilterSheet(model: InboxViewModel, state: SearchState, view: SearchV
     val filters = state.filters ?: view.defaultFilters
     val set = { next: JSONObject -> setSearchFilters(next) }
     BackHandler { showSearchFilters(false) }
-    Box(Modifier.fillMaxSize().background(theme.pickerScrim).pointerInput(Unit) { detectTapGestures { showSearchFilters(false) } }) {
+    Box(Modifier.fillMaxSize().paneScrim(theme.pickerScrim).pointerInput(Unit) { detectTapGestures { showSearchFilters(false) } }) {
         val shape = RoundedCornerShape(16.dp)
-        Column(Modifier.align(Alignment.BottomCenter).imePadding().padding(12.dp).fillMaxWidth()
+        Column(Modifier.align(sheetAlignment()).paneImePadding().padding(12.dp).fillMaxWidth()
             .heightIn(max = (LocalConfiguration.current.screenHeightDp * 0.82f).dp).clip(shape).background(c.cardBg).rnBorder(1.dp, c.border, shape)
             .pointerInput(Unit) { detectTapGestures { } }.padding(12.dp)) {
             Row(Modifier.fillMaxWidth().padding(bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -364,7 +374,7 @@ private fun FilterSheet(model: InboxViewModel, state: SearchState, view: SearchV
                 chips(due) {
                     for (option in choice("due")) {
                         val value = option.getString("value")
-                        FilterChip(option.getString("label"), "$due: ${option.getString("label")}", filters.getString("duePreset") == value, true) { set(filters.withValue("duePreset", value)) }
+                        FilterChip(option.getString("label"), "$due: ${option.getString("label")}", filters.getString("duePreset") == value, Role.RadioButton) { set(filters.withValue("duePreset", value)) }
                     }
                 }
                 val location = options.getJSONObject("location")
@@ -376,21 +386,21 @@ private fun FilterSheet(model: InboxViewModel, state: SearchState, view: SearchV
                 val tokens = sections.getString("tokens")
                 chips(tokens) {
                     for (token in options.texts("tokens")) {
-                        FilterChip(token, "$tokens: $token", token in filters.texts("selectedTokens"), true) { set(filters.toggled("selectedTokens", token)) }
+                        FilterChip(token, "$tokens: $token", token in filters.texts("selectedTokens"), Role.Checkbox) { set(filters.toggled("selectedTokens", token)) }
                     }
                 }
                 val include = options.getJSONObject("include")
                 chips(include.getString("label")) {
                     for ((name, field) in listOf("completed" to "includeCompleted", "reference" to "includeReference", "hideFutureTasks" to "hideFutureTasks")) {
                         val on = filters.getBoolean(field)
-                        FilterChip(include.getString(name), "${include.getString("label")}: ${include.getString(name)}", on, true) { set(filters.withValue(field, !on)) }
+                        FilterChip(include.getString(name), "${include.getString("label")}: ${include.getString(name)}", on, Role.Checkbox) { set(filters.withValue(field, !on)) }
                     }
                 }
                 val status = sections.getString("status")
                 chips(status) {
                     for (option in choice("statuses")) {
                         val value = option.getString("value")
-                        FilterChip(option.getString("label"), "$status: ${option.getString("label")}", value in filters.texts("selectedStatuses"), true) {
+                        FilterChip(option.getString("label"), "$status: ${option.getString("label")}", value in filters.texts("selectedStatuses"), Role.Checkbox) {
                             set(filters.toggled("selectedStatuses", value))
                         }
                     }
@@ -399,7 +409,7 @@ private fun FilterSheet(model: InboxViewModel, state: SearchState, view: SearchV
                     chips(section) {
                         for (option in choice(list)) {
                             val value = option.getString("value")
-                            FilterChip(option.getString("label"), "$section: ${option.getString("label")}", filters.getString(field) == value, true) { set(filters.withValue(field, value)) }
+                            FilterChip(option.getString("label"), "$section: ${option.getString("label")}", filters.getString(field) == value, Role.RadioButton) { set(filters.withValue(field, value)) }
                         }
                     }
                 }
@@ -416,7 +426,7 @@ private fun SaveSearchDialog(model: InboxViewModel, state: SearchState, name: St
 
     val owed = failedAction != null || state.submitted != null
     BackHandler(enabled = !owed) { if (!busy) showSaveSearch(null) }
-    Box(Modifier.fillMaxSize().background(theme.menuScrim).pointerInput(Unit) { detectTapGestures { } }.padding(24.dp), contentAlignment = Alignment.Center) {
+    Box(Modifier.fillMaxSize().paneScrim(theme.menuScrim).pointerInput(Unit) { detectTapGestures { } }.dialogFrame().padding(24.dp), contentAlignment = Alignment.Center) {
         val shape = RoundedCornerShape(12.dp)
         Column(Modifier.widthIn(max = 520.dp).fillMaxWidth().clip(shape).background(c.cardBg).rnBorder(1.dp, c.border, shape).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)) {

@@ -1,5 +1,6 @@
 package tech.dongdongbh.mindwtr.pilot
 
+import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -21,9 +22,25 @@ class StartOrderTest {
         assertEquals(listOf("drain", "owe SAVE_FAILED", "retry"), events)
     }
 
-    @Test fun aDrainThatLeftItemsQueuedHoldsTheRestBackToo() {
-        assertEquals(false, run(StartOrder.Drain.Failed("ACTION_FAILED: 1 queued item(s) left for a later drain")))
-        assertEquals(listOf("drain", "owe ACTION_FAILED", "retry"), events)
+    @Test fun aDrainThatLeftItemsQueuedStartsSyncAndKeepsTheScreens() {
+        val left = "ACTION_FAILED: 1 queued item(s) left for a later drain"
+        assertEquals(true, run(StartOrder.ingestFailed(left, StartOrder.Drain.Done)))
+        assertEquals(listOf("drain", "sync"), events)
+        assertEquals(StartOrder.Drain.Unswept, StartOrder.ingestFailed(left, StartOrder.Drain.Unswept))
+    }
+
+    @Test fun capturesSavedNextToAStuckOneAreOwedToTheUpload() {
+        val owed = mutableListOf<Int>()
+        assertEquals(StartOrder.Ingest(saved = 2, left = 1), StartOrder.ingested(JSONObject().put("ingested", 2).put("left", 1), owed::add))
+        assertEquals(StartOrder.Ingest(saved = 0, left = 1), StartOrder.ingested(JSONObject().put("ingested", 0).put("left", 1), owed::add))
+        assertEquals(StartOrder.Ingest(saved = 1, left = 0), StartOrder.ingested(JSONObject().put("ingested", 1).put("left", 0), owed::add))
+        assertEquals(listOf(2, 0, 1), owed)
+    }
+
+    @Test fun anOwedOrUnreadyIngestStillHoldsTheRestBack() {
+        val owed = "SAVE_FAILED: 1 queued item(s) stored but not yet saved, recorded or removed"
+        assertEquals(StartOrder.Drain.Failed(owed), StartOrder.ingestFailed(owed, StartOrder.Drain.Done))
+        assertEquals(StartOrder.Drain.Failed("Core ingest timed out"), StartOrder.ingestFailed("Core ingest timed out", StartOrder.Drain.Done))
     }
 
     @Test fun aStorageOrTimeoutFailureHoldsTheRestBackToo() {

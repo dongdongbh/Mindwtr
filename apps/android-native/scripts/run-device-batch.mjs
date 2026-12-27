@@ -25,7 +25,7 @@ const BENCHMARK_APK = 'play/benchmark/app-play-benchmark.apk';
 const ORDER = ['check-projects-device', 'check-bgsync-device', 'check-encryption-device', 'check-widgets-device',
     'check-project-details-device', 'capture-parity-screens', 'check-startup-device', 'check-lifecycle-device',
     'check-editor-device', 'check-search-device', 'check-process-inbox-device', 'check-capture-device',
-    'check-capture-modal-device', 'check-entry-points-device', 'check-share-files-device', 'check-journal-device', 'check-menu-device',
+    'check-capture-modal-device', 'check-owed-draft-device', 'check-entry-points-device', 'check-share-files-device', 'check-journal-device', 'check-menu-device',
     'check-review-device', 'check-calendar-board-device', 'check-calendar-push-device', 'check-toolbars-device', 'check-settings-editor-device',
     'check-sweep-saved-device', 'check-review-organize-device', 'check-app-lock-device', 'check-net-device',
     'check-intl-device', 'check-sync-device', 'check-language-device', 'check-focus-device', 'check-log-device',
@@ -80,7 +80,7 @@ export function withAdbPort(env) {
     env.ANDROID_ADB_SERVER_PORT ||= ADB_PORT;
     return env;
 }
-export const setenvArgs = (env) => ['PATH', 'JAVA_HOME', 'HOME', 'ANDROID_ADB_SERVER_PORT', 'PARITY_ONLY', 'MINDWTR_UPGRADE_ONLY', 'DROPBOX_APP_KEY'].filter((k) => env[k]).map((k) => `--setenv=${k}=${env[k]}`);
+export const setenvArgs = (env) => ['PATH', 'JAVA_HOME', 'HOME', 'ANDROID_ADB_SERVER_PORT', 'PARITY_ONLY', 'MINDWTR_UPGRADE_ONLY', 'DROPBOX_APP_KEY', 'MINDWTR_WHISPER_WAV'].filter((k) => env[k]).map((k) => `--setenv=${k}=${env[k]}`);
 
 
 export function unreachable(result, port, total) {

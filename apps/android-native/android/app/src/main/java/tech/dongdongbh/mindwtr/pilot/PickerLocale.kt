@@ -10,7 +10,6 @@ import android.view.ContextThemeWrapper
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import org.json.JSONObject
 import tech.dongdongbh.mindwtr.pilot.core.CoreHost
 import java.util.Locale
 
@@ -18,10 +17,15 @@ import java.util.Locale
 object AppClock {
     var is24Hour by mutableStateOf<Boolean?>(null)
         private set
+    internal var jalali by mutableStateOf<JalaliNames?>(null)
+        private set
 
     fun load(runtime: CoreHost) {
-        runCatching { runtime.clockFormat() }
-            .onSuccess { reply: JSONObject -> is24Hour = reply.opt("is24Hour") as? Boolean }
+        runCatching { runtime.clockFormat().let { reply -> reply to JalaliNames.of(reply.optJSONObject("jalali")) } }
+            .onSuccess { (reply, names) ->
+                is24Hour = reply.opt("is24Hour") as? Boolean
+                jalali = names
+            }
             .onFailure { Log.w(CoreHost.TAG, "Native Android clock format not read ${failureForLog(it)}") }
     }
 }

@@ -5,10 +5,11 @@ import kotlin.math.floor
 
 const val BOARD_COLUMN_MIN_WIDTH = 260f
 const val BOARD_COLUMN_GAP = 16f
+const val BOARD_SIDE_BY_SIDE_MIN_WIDTH = 600f
 
 
 fun boardSideBySide(pane: WindowFrame, fontScale: Float): Boolean =
-    pane.width >= EXPANDED_CONTENT_MIN_WIDTH * fontScale.coerceIn(1f, 1.35f) && pane.height >= EXPANDED_NAV_MIN_USABLE_HEIGHT
+    pane.width >= BOARD_SIDE_BY_SIDE_MIN_WIDTH * fontScale.coerceIn(1f, 1.35f) && pane.height >= EXPANDED_NAV_MIN_USABLE_HEIGHT
 
 const val BOARD_COLUMN_FIT_WIDTH = BOARD_COLUMN_MIN_WIDTH * 0.9f
 fun boardColumnWidth(available: Float, count: Int): Float {

@@ -230,11 +230,11 @@ final class NativePomodoroSettingsHostTests: XCTestCase {
         await failure { _ = try await self.call(core, "pomodoroTasks", input) }
     }
 
-    func testHubPreservesFourWitnessesAndAddsPomodoro() async throws {
+    func testHubPreservesFiveWitnessesAndAddsPomodoro() async throws {
         try await seed(); let core = host(); _ = try await core.start()
         let options = try await call(core, "gtdWorkflowOptions")
         let expected = try XCTUnwrap(options["expected"] as? [String: Any])
-        XCTAssertEqual(Set(expected.keys), Set(["defaultScheduleTime", "focusTaskLimit", "focusIncludeStartDates", "defaultProjectFlowMode", "pomodoro", "matrix"]))
+        XCTAssertEqual(Set(expected.keys), Set(["defaultScheduleTime", "focusTaskLimit", "focusIncludeStartDates", "defaultProjectFlowMode", "defaultProjectTaskStatus", "pomodoro", "matrix"]))
         XCTAssertEqual((expected["pomodoro"] as? [String: Any])?["value"] as? Bool, true)
     }
 

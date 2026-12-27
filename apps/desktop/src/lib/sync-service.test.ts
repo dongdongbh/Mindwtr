@@ -498,6 +498,7 @@ describe('sync-service test utils', () => {
                 events.push('resolution:read-local');
                 return currentData;
             }
+            if (command === 'is_database_damaged') return false;
             if (command === 'write_sync_file') {
                 expect(args?.leaseToken).toBe('lease-token');
                 events.push('resolution:write-sync-file');
@@ -592,6 +593,7 @@ describe('SyncService testability hooks', () => {
             const method = init?.method ?? 'GET';
             const headers = new Headers(init?.headers);
             methods.push(method);
+            if (method === 'HEAD' && url.endsWith('/data.json.enc')) return new Response(null, { status: 404 });
             if (!url.includes('.mindwtr-etag-probe-')) {
                 if (method !== 'GET') throw new Error(`unexpected document ${method}`);
                 if (documentBody === null) return new Response(null, { status: 404 });
@@ -698,7 +700,7 @@ describe('SyncService testability hooks', () => {
 
             (SyncService as any).finalizeAttachmentWarningState({ hadAttachmentWarning: true }, { success: true });
             expect(showToast).toHaveBeenCalledWith(
-                'Attachment sync is still failing. Files will retry in the background.',
+                'Attachments still do not sync. Mindwtr will try again by itself.',
                 'error',
                 6000,
             );
@@ -3264,6 +3266,34 @@ describe('SyncService testability hooks', () => {
         expect(cleanupError).toEqual(new Error('stop after queue proof'));
     });
 
+    it.each([
+        ['iCloud', 'cloudkit', undefined],
+        ['WebDAV', 'webdav', undefined],
+        ['File Sync', 'file', undefined],
+        ['Dropbox', 'cloud', 'dropbox'],
+        ['a self-hosted server', 'cloud', 'selfhosted'],
+    ])('runs manual cleanup for %s as a full sync, so no file goes before the merge', async (_name, backend, provider) => {
+        __syncServiceTestUtils.setDependenciesForTests({
+            isTauriRuntime: () => true,
+            invoke: vi.fn(async (command: string) => {
+                if (command === 'get_sync_backend') return backend;
+                if (command === 'get_sync_cloud_provider') return provider;
+                throw new Error(`unexpected command: ${command}`);
+            }) as unknown as <T>(command: string, args?: Record<string, unknown>) => Promise<T>,
+        });
+        const performSync = vi.spyOn(SyncService, 'performSync').mockResolvedValue({ success: true, attachmentCleanup: {} });
+
+        try {
+            await SyncService.cleanupAttachmentsNow();
+            expect(performSync).toHaveBeenCalledTimes(1);
+            expect(performSync).toHaveBeenCalledWith({
+                manual: true, ignorePendingRemoteWriteBackoff: true, runAttachmentCleanupNow: true,
+            });
+        } finally {
+            performSync.mockRestore();
+        }
+    });
+
     it('holds the store write gate through manual cleanup\'s save and publication, then refreshes after it', async () => {
         const events: string[] = [];
         const data = { tasks: [], projects: [], sections: [], areas: [], people: [], settings: {} } satisfies AppData;
@@ -3271,9 +3301,7 @@ describe('SyncService testability hooks', () => {
         const canonical = { ...data, settings: { deviceId: 'canonical-device' } } satisfies AppData;
         let command: Promise<unknown> | null = null;
         const invoke = vi.fn(async (command_: string) => {
-            if (command_ === 'get_sync_backend') return 'file';
-            if (command_ === 'acquire_file_sync_lease') return 'cleanup-lease';
-            if (command_ === 'release_file_sync_lease') return undefined;
+            if (command_ === 'get_sync_backend') return 'off';
             if (command_ === 'get_data') return data;
             if (command_ === 'save_data') {
                 events.push('save');
@@ -3311,9 +3339,7 @@ describe('SyncService testability hooks', () => {
         let releaseCommand!: () => void;
         const commandHeld = new Promise<void>((resolve) => { releaseCommand = resolve; });
         const invoke = vi.fn(async (command_: string) => {
-            if (command_ === 'get_sync_backend') return 'file';
-            if (command_ === 'acquire_file_sync_lease') return 'cleanup-lease';
-            if (command_ === 'release_file_sync_lease') return undefined;
+            if (command_ === 'get_sync_backend') return 'off';
             if (command_ === 'get_data') { events.push('read'); return data; }
             if (command_ === 'save_data') { events.push('save'); return data; }
             if (command_ === 'cleanup_attachment_temp_files') return undefined;
@@ -3362,7 +3388,7 @@ describe('SyncService testability hooks', () => {
             password: 'secret',
         });
 
-        expect(fetchSpy).toHaveBeenCalledTimes(10);
+        expect(fetchSpy).toHaveBeenCalledTimes(11);
         const firstCall = fetchSpy.mock.calls[0];
         expect(firstCall).toBeDefined();
         if (!firstCall) {
@@ -3378,13 +3404,13 @@ describe('SyncService testability hooks', () => {
             getTauriFetch: async () => fetchSpy as unknown as typeof fetch,
         });
 
-        await SyncService.testWebDavConnection({
+        await expect(SyncService.testWebDavConnection({
             url: 'https://example.com/remote.php/dav/files/user/mindwtr',
             username: 'alice',
             password: 'secret',
-        });
+        })).resolves.toEqual({ locationIsEmpty: true });
 
-        expect(methods).toEqual(['GET']);
+        expect(methods).toEqual(['GET', 'HEAD']);
         expect(localStorage.getItem(WEBDAV_CAPABILITY_PROOF_STORAGE_KEY)).toBeNull();
     });
 
@@ -3392,7 +3418,7 @@ describe('SyncService testability hooks', () => {
         ['missing', undefined],
         ['weak', 'W/"v1"'],
     ] as const)('accepts legacy plaintext WebDAV setup when data.json has a %s ETag', async (_case, etag) => {
-        const fetchSpy = vi.fn(async () => new Response('{}', {
+        const fetchSpy = vi.fn(async () => new Response('{"tasks":[{"id":"one"}]}', {
             status: 200,
             headers: etag ? { etag } : undefined,
         }));
@@ -3404,7 +3430,7 @@ describe('SyncService testability hooks', () => {
             url: 'https://example.com/remote.php/dav/files/user/mindwtr',
             username: 'alice',
             password: 'secret',
-        })).resolves.toBeUndefined();
+        })).resolves.toEqual({ locationIsEmpty: false });
         expect(fetchSpy).toHaveBeenCalledOnce();
         expect(localStorage.getItem(WEBDAV_CAPABILITY_PROOF_STORAGE_KEY)).toBeNull();
     });
@@ -3783,6 +3809,8 @@ describe('SyncService testability hooks', () => {
         const invoke = vi.fn(async (command: string, args?: Record<string, unknown>) => {
             if (command === 'get_sync_backend') return 'file';
             if (command === 'save_data') return undefined;
+            if (command === 'get_data') return { tasks: [], projects: [], sections: [], areas: [], settings: {} };
+            if (command === 'is_database_damaged') return false;
             if (command === 'acquire_file_sync_lease') return 'lease-token';
             if (command === 'release_file_sync_lease') {
                 expect(args?.token).toBe('lease-token');
@@ -3826,6 +3854,63 @@ describe('SyncService testability hooks', () => {
         getMonotonicNowSpy.mockRestore();
     });
 
+
+    it.each([
+        { reason: 'save-failed', fails: 'flush' },
+        { reason: 'read-failed', fails: 'get_data' },
+        { reason: 'read-failed', fails: 'is_database_damaged' },
+        { reason: 'database-damaged', fails: 'none' },
+    ])('refuses Keep local and leaves the sync file alone when the saved tasks are not safe to use ($reason, $fails)', async ({ reason, fails }) => {
+        const commands: string[] = [];
+        const logInfo = vi.fn(async () => null);
+        const performSync = vi.spyOn(SyncService, 'performSync').mockResolvedValue({ success: true });
+        const answer = (command: string, reply: unknown) => {
+            if (command === fails) throw new Error('file is not a database');
+            return reply;
+        };
+        __syncServiceTestUtils.setDependenciesForTests({
+            flushPendingSave: vi.fn(async () => { answer('flush', undefined); }),
+            getExternalCalendars: vi.fn(async () => []),
+            getStoreState: () => ({
+                lastDataChangeAt: 1,
+                setError: vi.fn(),
+                settings: {},
+                _allTasks: [{ id: 'new-task', title: 'New', status: 'inbox', tags: [], contexts: [], createdAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-01-01T00:00:00.000Z' }],
+                _allProjects: [],
+                _allSections: [],
+                _allAreas: [],
+                _allPeople: [],
+            }) as any,
+            invoke: (async (command: string) => {
+                commands.push(command);
+                if (command === 'get_sync_backend') return 'file';
+                if (command === 'acquire_file_sync_lease') return 'lease-token';
+                if (command === 'get_data') return answer(command, { tasks: [], projects: [], sections: [], areas: [], settings: {} });
+                if (command === 'is_database_damaged') return answer(command, reason === 'database-damaged');
+                return undefined;
+            }) as unknown as <T>(command: string, args?: Record<string, unknown>) => Promise<T>,
+            isTauriRuntime: () => true,
+            logInfo,
+        });
+        setPendingExternalSyncChangeForTests();
+
+        const result = await SyncService.resolveExternalSyncChange('keep-local');
+
+        expect(commands).not.toContain('write_sync_file');
+        expect(performSync).not.toHaveBeenCalled();
+        expect(result).toEqual({
+            success: false,
+            error: 'Keep local refused',
+            localDataUnsafe: true,
+        });
+        expect((SyncService as any).pendingExternalSyncChange).toMatchObject({ incomingHash: 'incoming-hash' });
+        expect(commands).toContain('release_file_sync_lease');
+        expect(logInfo).toHaveBeenCalledWith('Keep local refused', {
+            scope: 'sync',
+            extra: { releaseCheck: 'v1.4.1/desktop-keep-local-refused', reason },
+            force: true,
+        });
+    });
 
     it('retries a transient Dropbox request failure before giving up', async () => {
         const operation = vi.fn()

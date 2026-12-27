@@ -310,6 +310,24 @@ describe('actual private iOS Calendar push host facade', () => {
         expect(f.privateCalls.some((call) => call.op === 'ackMapping')).toBe(false); expect(f.sql).toEqual([]);
     });
 
+    it.each(['cancelled', 'generation'])('updates a task again in the next run after a %s run left its acknowledgement unread', async (kind) => {
+        const f = fixture(); await f.boot(); const held = f.hold('ackMapping');
+        const writes = () => f.privateCalls.filter((call) => call.op === 'write').map((call) => [call.request.op, call.taskId]);
+        const ticket = f.state.MindwtrHost.iosCalendarPushRun('{"ids":null}');
+        await f.spin(() => f.privateCalls.some((call) => call.op === 'ackMapping'));
+        if (kind === 'cancelled') f.state.MindwtrHost.cancel(ticket);
+        else { await f.state.fixture.state().updateTask('task-é', { title: 'PRIVATE changed' }); await f.state.fixture.flush(); f.sql.length = 0; }
+        held.release(); expect(await f.poll(ticket)).toMatchObject({ ok: false }); f.state.__resumeHostCalls();
+        expect(writes()).toEqual([['createEvent', 'task-é']]);
+        expect(f.logText()).not.toContain('ios-calendar-push-stale-operation');
+        expect(await f.call('iosCalendarPushRun', { ids: null })).toEqual({ ok: true, value: null });
+        expect(writes()).toEqual([['createEvent', 'task-é'], ['updateEvent', 'task-é']]);
+        expect(f.privateCalls.filter((call) => call.op === 'ackMapping').map((call) => call.operationId.at(-1))).toEqual(['1', '2']);
+        await f.state.fixture.flush();
+        expect(f.logText().match(/ios-calendar-push-stale-operation/g)).toHaveLength(1);
+        expect(f.logText()).not.toContain('PRIVATE'); expect(f.sql).toEqual([]);
+    });
+
     it('uses only private channel abort, drops late answers and preserves native error rejection', async () => {
         const f = fixture(); await f.boot(); const held = f.hold('readState');
         const ticket = f.state.MindwtrHost.iosCalendarPushStart(); f.state.MindwtrHost.cancel(ticket);

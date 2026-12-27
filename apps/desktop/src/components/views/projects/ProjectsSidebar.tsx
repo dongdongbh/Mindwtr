@@ -6,7 +6,7 @@ import { isImeComposing } from '../../../lib/ime';
 import { FocusStarIcon } from '../../FocusStarIcon';
 import { SortableProjectRow } from './SortableRows';
 import { LIST_END_GAP } from '../list/list-toolbar';
-import { einkSafeColor, formatI18nTemplate, useTaskStore, isFocusedProjectMissingNextAction, tFallback, type Area, type Project, type ProjectTaskSummary } from '@mindwtr/core';
+import { getOpenTasksInProjectPageOrder, type Task, einkSafeColor, formatI18nTemplate, useTaskStore, isFocusedProjectMissingNextAction, tFallback, type Area, type Project, type ProjectTaskSummary } from '@mindwtr/core';
 import { queueKeyboardMove, type KeyboardMove, type ReorderDirection } from '../../../lib/keyboard-reorder';
 import { ProjectAreaDropZone } from './project-area-dnd';
 import { useMenuKeyboard } from '../../../hooks/use-menu-keyboard';
@@ -108,6 +108,7 @@ interface ProjectsSidebarProps {
     navigationVisible?: boolean;
     onRequestNavigationVisible?: () => void;
     getProjectColor: (project: Project) => string;
+    tasksByProjectId?: Map<string, Task[]>;
     projectTaskSummaryById: Map<string, ProjectTaskSummary>;
     projects: Project[];
     focusedProjectCount: number;
@@ -154,6 +155,7 @@ export function ProjectsSidebar({
     navigationVisible = true,
     onRequestNavigationVisible,
     getProjectColor,
+    tasksByProjectId,
     projectTaskSummaryById,
     projects,
     focusedProjectCount,
@@ -164,7 +166,21 @@ export function ProjectsSidebar({
     onToggleCollapsed,
     onMoveProject,
 }: ProjectsSidebarProps) {
-    const theme = useTaskStore((state) => state.settings.theme);
+    const settings = useTaskStore((state) => state.settings);
+    const theme = settings.theme;
+    const sectionsById = useTaskStore((state) => state._sectionsById);
+    const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
+    const listedTasksByProjectId = useMemo(() => new Map(
+        groupedActiveProjects.flatMap(([, areaProjects]) => areaProjects)
+            .filter((project) => expanded.has(project.id))
+            .map((project) => [project.id, getOpenTasksInProjectPageOrder({
+                project, projectTasks: tasksByProjectId?.get(project.id) ?? [], sectionsById, settings,
+            })]),
+    ), [expanded, groupedActiveProjects, sectionsById, settings, tasksByProjectId]);
+    const expandable = useMemo(() => groupedActiveProjects.flatMap(([, projects]) =>
+        projects.filter(({ id }) => projectTaskSummaryById.get(id)?.activeTaskCount).map(({ id }) => id)
+    ), [groupedActiveProjects, projectTaskSummaryById]);
+    const allExpanded = expandable.every((id) => expanded.has(id));
     const focusedCount = focusedProjectCount;
     const [contextMenu, setContextMenu] = useState<{ projectId: string; x: number; y: number } | null>(null);
     const contextMenuRef = useRef<HTMLDivElement | null>(null);
@@ -381,6 +397,13 @@ export function ProjectsSidebar({
         }, 0);
     }, []);
 
+    const openContextMenu = useCallback((event: React.MouseEvent<HTMLDivElement>, projectId: string) => {
+        event.preventDefault();
+        event.stopPropagation();
+        contextMenuReturnFocusRef.current = projectRowRefs.current.get(projectId) ?? null;
+        setContextMenu({ projectId, x: event.clientX, y: event.clientY });
+    }, []);
+
     const closeContextMenu = useCallback(() => {
         setContextMenu(null);
         const returnFocus = contextMenuReturnFocusRef.current;
@@ -430,6 +453,8 @@ export function ProjectsSidebar({
 
     const handleProjectClick = useCallback((event: React.MouseEvent<HTMLDivElement>, projectId: string) => {
         if (shouldIgnoreProjectSelection(event.target)) return;
+        const row = projectRowRefs.current.get(projectId);
+        if (row && !row.contains(event.target as Node)) row.focus({ preventScroll: true });
         if (pendingProjectSelectionRef.current?.projectId === projectId) return;
         activateProject(projectId);
     }, [activateProject, shouldIgnoreProjectSelection]);
@@ -447,6 +472,7 @@ export function ProjectsSidebar({
         if (!contextMenu) return;
         const handlePointer = (event: Event) => {
             if (contextMenuRef.current && contextMenuRef.current.contains(event.target as Node)) return;
+            contextMenuReturnFocusRef.current = null;
             closeContextMenu();
         };
         window.addEventListener('mousedown', handlePointer);
@@ -653,8 +679,14 @@ export function ProjectsSidebar({
 
             <div className="space-y-3 overflow-y-auto flex-1">
                 {groupedActiveProjects.length > 0 && (
-                    <div className="pt-2 text-xs font-medium text-muted-foreground uppercase tracking-wide">
+                    <div className="flex items-center justify-between gap-2 pt-2 text-xs font-medium text-muted-foreground uppercase tracking-wide">
                         {t('projects.activeSection')}
+                        {tasksByProjectId && expandable.length > 0 && (
+                            <button type="button" className="normal-case hover:underline"
+                                onClick={() => setExpanded(new Set(allExpanded ? [] : expandable))}>
+                                {t(allExpanded ? 'review.collapseEverything' : 'review.expandEverything')}
+                            </button>
+                        )}
                     </div>
                 )}
                 {groupedActiveProjects.length > 0 && (
@@ -695,78 +727,108 @@ export function ProjectsSidebar({
                                                     {({ handle, isDragging, isTaskOver }) => (
                                                 <div
                                                     className={cn(
-                                                        "group rounded-lg cursor-pointer transition-colors text-sm outline-none focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:ring-offset-1 focus-visible:ring-offset-background",
+                                                        "group rounded-lg cursor-pointer transition-colors text-sm",
                                                         selectedProjectId === project.id
                                                             ? "bg-primary/10 text-primary"
                                                             : "hover:bg-muted/40 text-foreground",
                                                         isDragging && "opacity-70",
                                                         isTaskOver && "ring-2 ring-primary/50 bg-primary/5",
                                                     )}
-                                                    role="button"
-                                                    tabIndex={0}
-                                                    data-project-navigation-item
-                                                    data-project-id={project.id}
-                                                    aria-pressed={selectedProjectId === project.id}
-                                                    ref={(row) => setProjectRowRef(project.id, row)}
-                                                    onFocus={(event) => handleProjectFocus(event, project.id)}
-                                                    onBlur={handleProjectBlur}
                                                     onMouseDown={(event) => handleProjectMouseDown(event, project.id)}
                                                     onClick={(event) => handleProjectClick(event, project.id)}
-                                                    onKeyDown={(event) => handleProjectKeyDown(event, project.id)}
-                                                    onContextMenu={(event) => {
-                                                        event.preventDefault();
-                                                        contextMenuReturnFocusRef.current = event.currentTarget;
-                                                        setContextMenu({
-                                                                    projectId: project.id,
-                                                                    x: event.clientX,
-                                                                    y: event.clientY,
-                                                                });
-                                                            }}
-                                                        >
-                                                    <div className="flex items-center gap-2 px-2 py-2">
-                                                                <div data-project-leading-icon className="relative flex h-8 w-8 flex-none items-center justify-center">
-                                                                    <Folder
-                                                                        className="h-4 w-4 transition-opacity group-hover:opacity-0 group-focus-within:opacity-0 [@media(hover:none)]:opacity-0"
-                                                                        style={{ color: einkSafeColor(getProjectColor(project), theme) }}
-                                                                    />
-                                                                    <span className="absolute inset-0 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 focus-within:opacity-100 [@media(hover:none)]:opacity-100">
-                                                                        {handle}
+                                                    onContextMenu={(event) => openContextMenu(event, project.id)}
+                                                >
+                                                    <div
+                                                        className="rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:ring-offset-1 focus-visible:ring-offset-background"
+                                                        role="button"
+                                                        tabIndex={0}
+                                                        data-project-navigation-item
+                                                        data-project-id={project.id}
+                                                        aria-pressed={selectedProjectId === project.id}
+                                                        ref={(row) => setProjectRowRef(project.id, row)}
+                                                        onFocus={(event) => handleProjectFocus(event, project.id)}
+                                                        onBlur={handleProjectBlur}
+                                                        onKeyDown={(event) => handleProjectKeyDown(event, project.id)}
+                                                    >
+                                                        <div className="flex items-center gap-2 px-2 py-2">
+                                                                    <div data-project-leading-icon className="relative flex h-8 w-8 flex-none items-center justify-center">
+                                                                        <Folder
+                                                                            className="h-4 w-4 transition-opacity group-hover:opacity-0 group-focus-within:opacity-0 [@media(hover:none)]:opacity-0"
+                                                                            style={{ color: einkSafeColor(getProjectColor(project), theme) }}
+                                                                        />
+                                                                        <span className="absolute inset-0 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 focus-within:opacity-100 [@media(hover:none)]:opacity-100">
+                                                                            {handle}
+                                                                        </span>
+                                                                    </div>
+                                                                    <span className="flex-1 truncate font-medium" title={project.title}>
+                                                                        {project.title}
+                                                                        {isTaskOver && <span className="ml-2 text-xs text-primary">{t('task.moveTo')}</span>}
                                                                     </span>
-                                                                </div>
-                                                                <span className="flex-1 truncate font-medium" title={project.title}>
-                                                                    {project.title}
-                                                                    {isTaskOver && <span className="ml-2 text-xs text-primary">{t('task.moveTo')}</span>}
-                                                                </span>
-                                                                <button
-                                                                    data-project-selection-ignore="true"
-                                                                    onClick={(event) => {
-                                                                        event.stopPropagation();
-                                                                        toggleProjectFocus(project.id);
-                                                                    }}
-                                                                    className={cn(
-                                                                        "inline-flex h-8 w-8 flex-none items-center justify-center rounded-md text-sm transition-[color,opacity] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
-                                                                        project.isFocused ? "text-warning" : "text-muted-foreground hover:text-warning",
-                                                                        !project.isFocused && "opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 [@media(hover:none)]:opacity-100",
-                                                                        !project.isFocused && focusedCount >= 5 && "opacity-30 cursor-not-allowed",
+                                                                    <button
+                                                                        data-project-selection-ignore="true"
+                                                                        onClick={(event) => {
+                                                                            event.stopPropagation();
+                                                                            toggleProjectFocus(project.id);
+                                                                        }}
+                                                                        className={cn(
+                                                                            "inline-flex h-8 w-8 flex-none items-center justify-center rounded-md text-sm transition-[color,opacity] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
+                                                                            project.isFocused ? "text-warning" : "text-muted-foreground hover:text-warning",
+                                                                            !project.isFocused && "opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 [@media(hover:none)]:opacity-100",
+                                                                            !project.isFocused && focusedCount >= 5 && "opacity-30 cursor-not-allowed",
+                                                                        )}
+                                                                        title={project.isFocused ? removeFromFocusLabel : focusedCount >= 5 ? maxFocusedProjectsLabel : addToFocusLabel}
+                                                                        aria-label={project.isFocused ? removeFromFocusLabel : addToFocusLabel}
+                                                                    >
+                                                                        <FocusStarIcon className="h-4 w-4" filled={project.isFocused} />
+                                                                    </button>
+                                                                    {activeTaskCount > 0 && tasksByProjectId ? (
+                                                                        <button type="button" data-project-selection-ignore="true"
+                                                                            aria-label={project.title + ' (' + activeTaskCount + ')'}
+                                                                            aria-expanded={expanded.has(project.id)}
+                                                                            className="flex items-center gap-1 rounded bg-muted/60 px-1.5 py-1 text-xs hover:bg-muted"
+                                                                            onClick={(event) => {
+                                                                                event.stopPropagation();
+                                                                                setExpanded((current) => {
+                                                                                    const next = new Set(current);
+                                                                                    if (next.has(project.id)) next.delete(project.id);
+                                                                                    else next.add(project.id);
+                                                                                    return next;
+                                                                                });
+                                                                            }}>
+                                                                            {activeTaskCount}
+                                                                            {expanded.has(project.id) ? <ChevronDown size={12} /> : <ChevronRight size={12} />}
+                                                                        </button>
+                                                                    ) : (
+                                                                        <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-muted/60 text-center">{activeTaskCount}</span>
                                                                     )}
-                                                                    title={project.isFocused ? removeFromFocusLabel : focusedCount >= 5 ? maxFocusedProjectsLabel : addToFocusLabel}
-                                                                    aria-label={project.isFocused ? removeFromFocusLabel : addToFocusLabel}
-                                                                >
-                                                                    <FocusStarIcon className="h-4 w-4" filled={project.isFocused} />
-                                                                </button>
-                                                                <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-muted/60 text-muted-foreground min-w-5 text-center">
-                                                                    {activeTaskCount}
+                                                                </div>
+                                                        {showFocusedWarning && (
+                                                        <div className="px-2 pb-2 pl-12">
+                                                                <span className="text-xs text-warning flex items-center gap-1">
+                                                                    <AlertTriangle className="w-3 h-3" />
+                                                                    {t('projects.noNextAction')}
                                                                 </span>
-                                                            </div>
-                                                            {showFocusedWarning && (
-                                                            <div className="px-2 pb-2 pl-12">
-                                                                    <span className="text-xs text-warning flex items-center gap-1">
-                                                                        <AlertTriangle className="w-3 h-3" />
-                                                                        {t('projects.noNextAction')}
-                                                                    </span>
-                                                            </div>
-                                                            )}
                                                         </div>
+                                                        )}
+                                                    </div>
+                                                    {expanded.has(project.id) && tasksByProjectId && (
+                                                        <ul className="space-y-1 pb-2 pl-12 pr-2 text-xs text-muted-foreground">
+                                                            {listedTasksByProjectId.get(project.id)?.map((task) => (
+                                                                <li key={task.id}>
+                                                                    <button type="button" data-project-selection-ignore="true"
+                                                                        className="w-full break-words rounded px-1 text-left hover:bg-muted hover:text-foreground"
+                                                                        onClick={(event) => {
+                                                                            event.stopPropagation();
+                                                                            activateProject(project.id);
+                                                                            useTaskStore.getState().setHighlightTask(task.id);
+                                                                        }}>
+                                                                        {task.title}
+                                                                    </button>
+                                                                </li>
+                                                            ))}
+                                                        </ul>
+                                                    )}
+                                                </div>
                                                     )}
                                                 </SortableProjectRow>
                                             );
@@ -841,14 +903,7 @@ export function ProjectsSidebar({
                                                                     onMouseDown={(event) => handleProjectMouseDown(event, project.id)}
                                                                     onClick={(event) => handleProjectClick(event, project.id)}
                                                                     onKeyDown={(event) => handleProjectKeyDown(event, project.id)}
-                                                                    onContextMenu={(event) => {
-                                                                        event.preventDefault();
-                                                                        setContextMenu({
-                                                                            projectId: project.id,
-                                                                            x: event.clientX,
-                                                                                y: event.clientY,
-                                                                            });
-                                                                        }}
+                                                                    onContextMenu={(event) => openContextMenu(event, project.id)}
                                                                     >
                                                                         <div className="flex items-center gap-2 px-2 py-2">
                                                                             <div data-project-leading-icon className="relative flex h-8 w-8 flex-none items-center justify-center">
@@ -943,14 +998,7 @@ export function ProjectsSidebar({
                                                                             onMouseDown={(event) => handleProjectMouseDown(event, project.id)}
                                                                             onClick={(event) => handleProjectClick(event, project.id)}
                                                                             onKeyDown={(event) => handleProjectKeyDown(event, project.id)}
-                                                                            onContextMenu={(event) => {
-                                                                                event.preventDefault();
-                                                                                setContextMenu({
-                                                                                    projectId: project.id,
-                                                                                    x: event.clientX,
-                                                                                    y: event.clientY,
-                                                                                });
-                                                                            }}
+                                                                            onContextMenu={(event) => openContextMenu(event, project.id)}
                                                                         >
                                                                             <div className="flex items-center gap-2 px-2 py-2">
                                                                                 <div data-project-leading-icon className="relative flex h-8 w-8 flex-none items-center justify-center">

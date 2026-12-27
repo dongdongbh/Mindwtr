@@ -2,6 +2,7 @@ import type { NativeHostResult } from './native-host-contract';
 import { detach, exact, record } from './native-host-contract-project-shared';
 import { isNativeJsonWithinBytes } from './native-host-contract-task-view';
 import { taskEditValuesEqual } from './json-value-equality';
+import { savedSettingsMatch } from './store-helpers';
 import { createNativeRequestReceipts, NativeReceiptSqliteAdapter } from './native-request-receipts';
 import { getPersistenceStatus, getStorageAdapter, useTaskStore } from './store';
 import { DEFAULT_REASONING_EFFORT } from './ai/catalog';
@@ -56,7 +57,7 @@ export function createNativeAIReasoningEffortMethods(deps: { readiness: () => Na
             if (!witness) return fail('INVALID_INPUT', 'Saved AI reasoning effort controls are malformed');
             if (witness.providerPresent && witness.provider !== 'openai' && witness.provider !== 'openai-compatible')
                 return fail('ACTION_FAILED', 'Reasoning effort is available for OpenAI and OpenAI-compatible only');
-            if (!taskEditValuesEqual(baseline.settings, state.settings)) throw new Error('STALE_REVISION');
+            if (!savedSettingsMatch(baseline.settings, state.settings)) throw new Error('STALE_REVISION');
             frozen = JSON.parse(JSON.stringify(references));
             fullReadStarted = true;
             const snapshot = await adapter.getData({ rawTasks: true }); ready();

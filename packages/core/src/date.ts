@@ -205,7 +205,20 @@ const isPersianLocaleTag = (value?: string | null): boolean => {
 
 const formatStoredDate = (date: Date): string => format(date, 'yyyy-MM-dd');
 
-const hasLocalizedDateToken = (formatStr: string): boolean => /(^|[^'])P{1,4}/.test(formatStr);
+const MONTH_THEN_DAY = /(^|[^M])(MMMM?) d(?!\w)/g;
+
+const hasLocalizedDateToken = (formatStr: string): boolean => (
+    /(^|[^'])P{1,4}/.test(formatStr) || formatStr.search(MONTH_THEN_DAY) !== -1
+);
+
+const monthDayPattern = (locale: Locale, monthToken: string): string => {
+    const medium = locale.formatLong.date({ width: 'medium' });
+    const pattern = medium.includes('MMM') ? medium : locale.formatLong.date({ width: 'long' });
+    const withoutYear = pattern.startsWith('y')
+        ? pattern.replace(/^[^M]+/, '')
+        : pattern.match(/^(?:M+ do?|d.*?M+)/)?.[0];
+    return withoutYear ? withoutYear.replace(/MMMM?/, monthToken) : `${monthToken} d`;
+};
 
 const normalizeLanguage = (language?: string | null): Language => {
     const normalized = normalizeLocaleTag(language);
@@ -257,12 +270,14 @@ const resolveLocaleFromSystem = (systemLocale?: string | null, fallback: Languag
 };
 
 const normalizeLocalizedFormatTokens = (formatStr: string, formatting: ResolvedDateFormatting): string => {
-    let result = formatStr;
+    let result = formatStr.replace(MONTH_THEN_DAY, (_match, before: string, monthToken: string) => (
+        before + monthDayPattern(formatting.calendarSystem === 'jalali' ? jalaliFaIR : formatting.locale, monthToken)
+    ));
     const resolvedDateToken = formatting.dateFormat === 'ymd' ? 'yyyy-MM-dd' : null;
     const resolvedTimeToken = formatting.timeFormat === '24h'
         ? 'HH:mm'
         : formatting.timeFormat === '12h'
-            ? 'hh:mm a'
+            ? 'h:mm a'
             : null;
 
     if (resolvedDateToken || resolvedTimeToken) {
@@ -413,8 +428,8 @@ export function normalizeClockTimeInput(value?: string | null): string | null {
     let hours: number;
     let minutes: number;
 
-    if (/^\d{1,2}:\d{2}$/.test(compact)) {
-        const [h, m] = compact.split(':');
+    if (/^\d{1,2}[:.]\d{2}$/.test(compact)) {
+        const [h, m] = compact.split(/[:.]/);
         hours = Number(h);
         minutes = Number(m);
     } else if (/^\d{3,4}$/.test(compact)) {

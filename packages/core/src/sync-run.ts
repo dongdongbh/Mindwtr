@@ -7,6 +7,8 @@ import {
     SyncFileLockBusyError,
     SyncFileLockUnavailableError,
 } from './sync-service-utils';
+import { isSmallerThanCloudKitLibrary, measureCloudKitLibrary, parseCloudKitLibrarySize } from './cloudkit-library-size';
+import { findUncheckedLibraryReasonPass, rememberCheckedLibraryPass } from './sync-checked-library';
 import type { FastSyncState } from './sync-fast-sync';
 import { keepRemoteAIProviderForm } from './ai-openai-compatible';
 import { toOlderPeerRemoteForm, type OlderPeerRemoteForm } from './sync-older-peer-fields';
@@ -41,7 +43,6 @@ import { purgeExpiredTombstones } from './sync-tombstones';
 import {
     assertNoPendingAttachmentContentReplacements,
     assertNoPendingAttachmentUploads,
-    computeSyncChangeFingerprint,
     computeSyncChangeFingerprintPass,
     findPendingAttachmentUploads,
     hasPendingSyncSideEffects,
@@ -55,6 +56,7 @@ import {
     remoteSyncDocumentStableJsonPass,
     toRemoteSyncDocument,
 } from './sync-document';
+import { isSyncLocationEmpty } from './sync-location-data';
 import { buildHttpRemoteFileFingerprint } from './webdav';
 import type { RemoteJsonWriteResult } from './webdav';
 import type { CloudJsonWriteResult } from './cloud';
@@ -68,7 +70,7 @@ import { runSyncStoreSave } from './store-write-gate';
 import type { SqliteReadToken } from './sqlite-adapter';
 import { buildMergeSummaryLog, buildPendingAttachmentUploadLogExtra } from './sync-log-utils';
 import { CLOCK_SKEW_THRESHOLD_MS } from './sync-types';
-import { appendSyncHistory, mergeAppData, performSyncCycle } from './sync';
+import { appendSyncHistory, mergeAppData, mergeAppDataWithStatsPass, performSyncCycle } from './sync';
 import { restoreDeviceLocalSettings } from './sync-merge-settings';
 import { hasUncompactedPurgedTombstones } from './tombstone-compaction';
 import {
@@ -127,7 +129,9 @@ type SharedSyncRunState = {
     publishedStep: string | null;
 
     requeueReason: string | null;
+    attachmentCleanup: SyncRunResult['attachmentCleanup'];
     remoteDataForCompare: AppData | null;
+    remoteHadNoData: boolean;
 
 
     remoteLegacyAttachmentsChanged: boolean;
@@ -140,8 +144,11 @@ type SharedSyncRunState = {
 
 
     localOnlyUploadFingerprint: string | null;
+    libraryMustReadServer: boolean;
     lastRemoteWriteFingerprint: string | null;
     lastRemoteWriteMergedServerData: boolean;
+    remoteHasUnreadChanges: boolean;
+    uploadedLocalData: AppData | null;
     webdavRemoteCorrupted: boolean;
     hadAttachmentWarning: boolean;
     fileAttachmentUploadBlocked: 'too-large' | null;
@@ -662,13 +669,18 @@ class SharedSyncRunMachine {
         publishedSwaps: [],
         publishedStep: null,
         requeueReason: null,
+        attachmentCleanup: undefined,
         remoteDataForCompare: null,
+        remoteHadNoData: false,
         remoteLegacyAttachmentsChanged: false,
         readCheckRemoteData: undefined,
         conditionalRemoteCandidate: null,
         localOnlyUploadFingerprint: null,
+        libraryMustReadServer: false,
         lastRemoteWriteFingerprint: null,
         lastRemoteWriteMergedServerData: false,
+        remoteHasUnreadChanges: false,
+        uploadedLocalData: null,
         webdavRemoteCorrupted: false,
         hadAttachmentWarning: false,
         fileAttachmentUploadBlocked: null,
@@ -762,13 +774,14 @@ class SharedSyncRunMachine {
         }
         let skipResult: SyncRunResult | null = null;
         let localOnlyUpload = false;
-        if (!this.options.activationProbe) {
+        const mustReachMerge = this.options.activationProbe || this.options.runAttachmentCleanupNow;
+        if (!mustReachMerge) {
             skipResult = await this.trySkipUnchangedFastSync();
             if (!skipResult) {
                 localOnlyUpload = await this.tryArmLocalOnlyUploadFastPath();
             }
         }
-        if (!this.options.activationProbe && !skipResult && !localOnlyUpload && this.policy.enableReadCheckSkip) {
+        if (!mustReachMerge && !skipResult && !localOnlyUpload && !this.state.libraryMustReadServer && this.policy.enableReadCheckSkip) {
             skipResult = await this.trySkipUnchangedReadSync();
         }
         let result = skipResult;
@@ -1021,19 +1034,15 @@ class SharedSyncRunMachine {
         if (this.state.preSyncedLocalData) {
             const preSynced = this.state.preSyncedLocalData;
             const reconcileStart = Date.now();
-            const aligned = computeSyncChangeFingerprint(preSynced) === computeSyncChangeFingerprint(inMemorySnapshot)
+            const aligned = await this.changeFingerprint(preSynced) === await this.changeFingerprint(inMemorySnapshot)
                 && computeAttachmentIdentityDigest(preSynced) === computeAttachmentIdentityDigest(inMemorySnapshot);
 
 
             baseData = restoreDeviceLocalSettings(
-                aligned ? preSynced : mergeAppData(preSynced, inMemorySnapshot),
+                aligned ? preSynced : await this.mergeLocalCopies(preSynced, inMemorySnapshot),
                 inMemorySnapshot,
             );
-            this.notifier.logInfo('Sync local reconcile', {
-                reconcile: aligned ? 'aligned-skip-presynced' : 'merged-presynced',
-                durationMs: String(Date.now() - reconcileStart),
-                tasks: String(baseData.tasks.length),
-            });
+            this.logLocalReconcile(aligned ? 'aligned-skip-presynced' : 'merged-presynced', reconcileStart, baseData);
         } else {
 
             if (this.slicedCycle) await this.store.flushPendingSave();
@@ -1042,23 +1051,15 @@ class SharedSyncRunMachine {
                 : this.storage.readPersistedLocal()));
             if (this.slicedCycle) this.state.localReadToken = this.storage.readTokenOf?.(persisted);
             const reconcileStart = Date.now();
-            const slicer = this.slicer;
-            const aligned = slicer
-                ? await runSliced('sync:reconcileCheck', computeSyncChangeFingerprintPass(persisted), slicer)
-                    === await runSliced('sync:reconcileCheck', computeSyncChangeFingerprintPass(inMemorySnapshot), slicer)
-                : traceSection('sync:reconcileCheck', () => computeSyncChangeFingerprint(persisted) === computeSyncChangeFingerprint(inMemorySnapshot));
-            const reconciled = aligned ? persisted : traceSection('sync:reconcileMerge', () => mergeAppData(persisted, inMemorySnapshot));
+            const aligned = await this.changeFingerprint(persisted) === await this.changeFingerprint(inMemorySnapshot);
+            const reconciled = aligned ? persisted : await this.mergeLocalCopies(persisted, inMemorySnapshot);
             baseData = restoreDeviceLocalSettings(reconciled, inMemorySnapshot);
 
 
             matchesDisk = aligned && baseData === reconciled;
 
 
-            this.notifier.logInfo('Sync local reconcile', {
-                reconcile: aligned ? 'aligned-skip' : 'merged',
-                durationMs: String(Date.now() - reconcileStart),
-                tasks: String(baseData.tasks.length),
-            });
+            this.logLocalReconcile(aligned ? 'aligned-skip' : 'merged', reconcileStart, baseData);
         }
         const data = this.options.activationProbe
             ? baseData
@@ -1076,6 +1077,24 @@ class SharedSyncRunMachine {
         return data;
     }
 
+
+    private changeFingerprint(data: AppData): Promise<string> {
+        return runSliced('sync:reconcileCheck', computeSyncChangeFingerprintPass(data), this.slicer);
+    }
+
+    private async mergeLocalCopies(base: AppData, inMemory: AppData): Promise<AppData> {
+        return (await runSliced('sync:reconcileMerge', mergeAppDataWithStatsPass(base, inMemory), this.slicer)).data;
+    }
+
+    private logLocalReconcile(reconcile: string, startedAt: number, data: AppData): void {
+        const merged = reconcile.startsWith('merged');
+        this.notifier.logInfo('Sync local reconcile', {
+            reconcile,
+            durationMs: String(Date.now() - startedAt),
+            tasks: String(data.tasks.length),
+            ...(merged && this.slicer ? { sliced: 'true', releaseCheck: 'v1.4.1/sliced-reconcile-merge' } : {}),
+        });
+    }
 
     private async persistLocalDataWithTracking(data: AppData | (() => AppData)): Promise<AppData> {
         if (this.slicedCycle && !this.state.localReadToken) {
@@ -1222,6 +1241,36 @@ class SharedSyncRunMachine {
         });
     }
 
+    private async readAllCloudKitRecordsWhenLibraryIsSmaller(): Promise<void> {
+        const store = this.storage.cloudKitLibrarySize;
+        const localData = this.state.localDataCache?.data;
+        if (this.backend !== 'cloudkit' || this.options.activationProbe || !store || !localData) return;
+        const known = parseCloudKitLibrarySize(await store.load());
+        if (!known) return;
+        const isSmaller = isSmallerThanCloudKitLibrary(localData, known);
+        const readsAll = isSmaller && !known.stillSmallerAfterFullRead;
+        if (readsAll) await store.forgetReadPosition();
+        if (isSmaller !== known.stillSmallerAfterFullRead) {
+            await store.save(JSON.stringify({ ...known, stillSmallerAfterFullRead: isSmaller }));
+        }
+        if (!readsAll) return;
+        this.notifier.logInfo('Sync reads all iCloud records; this device holds fewer or older rows than after its last sync', {
+            releaseCheck: 'v1.4.1/cloudkit-smaller-library-reads-all',
+            backend: this.backend,
+        });
+    }
+
+    private async rememberCloudKitLibrarySize(data: AppData): Promise<void> {
+        const store = this.storage.cloudKitLibrarySize;
+        if (this.backend !== 'cloudkit' || !store) return;
+        const saved = await store.load();
+        const measured = measureCloudKitLibrary(data);
+        const stillSmallerAfterFullRead = parseCloudKitLibrarySize(saved)?.stillSmallerAfterFullRead === true
+            && isSmallerThanCloudKitLibrary(await this.storage.readPersistedLocal(), measured);
+        const size = JSON.stringify({ ...measured, stillSmallerAfterFullRead });
+        if (size !== saved) await store.save(size);
+    }
+
     private async readRemoteForCycle(requireMutationFence = false): Promise<AppData | null> {
         if (requireMutationFence) {
             await this.ensureRemoteMutationFence();
@@ -1266,7 +1315,15 @@ class SharedSyncRunMachine {
                 });
                 raw = conditional.data;
             } else {
+                await this.readAllCloudKitRecordsWhenLibraryIsSmaller();
                 raw = await this.requireIo().readRemote();
+                if (this.requireIo().isRemoteFileUnreadable?.() && isSyncLocationEmpty(this.state.localDataCache?.data)) {
+                    this.notifier.logInfo('Sync left an unreadable sync file unchanged; this device holds no rows', {
+                        releaseCheck: 'v1.4.1/file-sync-unreadable-file-kept',
+                        backend: this.backend,
+                    });
+                    throw new Error('File Sync stopped: the sync file is damaged and this device holds no items; nothing was written');
+                }
             }
 
 
@@ -1277,6 +1334,7 @@ class SharedSyncRunMachine {
                 throw new Error(`Invalid remote sync payload: ${parsed.errors.slice(0, 3).join('; ')}`);
             }
             const data = parsed?.data ?? null;
+            this.state.remoteHadNoData = isSyncLocationEmpty(data);
             if (this.backend === 'webdav') {
                 this.state.webdavRemoteCorrupted = false;
             }
@@ -1284,6 +1342,13 @@ class SharedSyncRunMachine {
             return data;
         } catch (error) {
             if (this.backend === 'webdav' && isWebdavInvalidJsonError(error)) {
+                if (isSyncLocationEmpty(this.state.localDataCache?.data)) {
+                    this.notifier.logInfo('Sync left an unreadable WebDAV file unchanged; this device holds no rows', {
+                        releaseCheck: 'v1.4.1/webdav-unreadable-file-kept',
+                        backend: this.backend,
+                    });
+                    throw error;
+                }
                 this.state.webdavRemoteCorrupted = true;
                 this.state.remoteDataForCompare = null;
                 this.state.remoteLegacyAttachmentsChanged = false;
@@ -1367,6 +1432,7 @@ class SharedSyncRunMachine {
         const state = this.state;
         state.lastRemoteWriteFingerprint = null;
         state.lastRemoteWriteMergedServerData = false;
+        state.remoteHasUnreadChanges = false;
         const pending = findPendingAttachmentUploads(data);
         if (this.backend === 'cloudkit') {
 
@@ -1445,6 +1511,7 @@ class SharedSyncRunMachine {
         const serverMergedRemoteData = Boolean(outcome && outcome.serverMergedRemoteData === true);
         state.lastRemoteWriteFingerprint = fingerprint;
         state.lastRemoteWriteMergedServerData = serverMergedRemoteData;
+        state.remoteHasUnreadChanges = serverMergedRemoteData || Boolean(outcome && outcome.remoteHasUnreadChanges);
         this.logWithheldSettingsStamps(data.settings, serverMergedRemoteData ? 'remote-written-server-contribution' : 'remote-written');
         if (serverMergedRemoteData) {
             state.remoteDataForCompare = null;
@@ -1539,7 +1606,7 @@ class SharedSyncRunMachine {
             localFingerprint,
             remoteFingerprint,
             checkedAt: this.nowIso(),
-        });
+        }, localData);
         await this.persistUnchangedSyncStatus();
         this.publishIdleCycleSnapshot(localData, localFingerprint);
         this.notifier.logInfo('Sync fast check found no changes', { backend: this.backend });
@@ -1547,6 +1614,30 @@ class SharedSyncRunMachine {
         return { success: true, skipped: 'unchanged' };
     }
 
+
+    private async mustReadServerBeforeUpload(cached: FastSyncState | null, localData: AppData): Promise<boolean> {
+        const reason = cached
+            ? await runSliced('sync:checkLibrary', findUncheckedLibraryReasonPass(cached, localData), this.slicer)
+            : 'not-checked-since-start';
+        if (!reason) return false;
+        this.state.libraryMustReadServer = true;
+        this.notifier.logInfo('Sync reads the server before it uploads', {
+            releaseCheck: 'v1.4.1/sync-shortcut-needs-check',
+            backend: this.backend,
+            reason,
+        });
+        return true;
+    }
+
+    private async readLocalDataForMerge(): Promise<AppData> {
+        const checkedData = this.state.localDataCache?.data;
+        const localData = await this.readLocalDataForSyncCycle();
+        if (this.state.localOnlyUploadFingerprint && localData !== checkedData
+            && await this.mustReadServerBeforeUpload(await this.readFastSyncState(this.state.fastSyncScope!), localData)) {
+            this.state.localOnlyUploadFingerprint = null;
+        }
+        return localData;
+    }
 
     private async tryArmLocalOnlyUploadFastPath(): Promise<boolean> {
 
@@ -1587,6 +1678,7 @@ class SharedSyncRunMachine {
             return false;
         }
         if (!remoteFingerprint || remoteFingerprint !== cached.remoteFingerprint) return false;
+        if (await this.mustReadServerBeforeUpload(cached, localData)) return false;
         if (!io.adoptRemoteFingerprintForWrite(remoteFingerprint)) return false;
 
 
@@ -1648,6 +1740,7 @@ class SharedSyncRunMachine {
                 backend: this.backend,
             });
         }
+        await this.rememberCloudKitLibrarySize(localData);
         await this.persistUnchangedSyncStatus();
         if (this.canPublishIdleCycleSnapshot()) {
             const scope = this.state.fastSyncScope;
@@ -1679,6 +1772,8 @@ class SharedSyncRunMachine {
         if (this.state.lastRemoteWriteMergedServerData) return false;
 
         let remoteFingerprint = this.io?.getCachedRemoteFingerprint?.() ?? null;
+        const isSelfHostedVersionBeforeRead = remoteFingerprint !== null
+            && this.backend === 'cloud' && this.state.cloudProvider === 'selfhosted';
         if (!remoteFingerprint && this.state.lastRemoteWriteFingerprint) {
             remoteFingerprint = this.state.lastRemoteWriteFingerprint;
         }
@@ -1697,10 +1792,29 @@ class SharedSyncRunMachine {
             localFingerprint: await this.localDocumentFingerprint(data),
             remoteFingerprint,
             checkedAt: this.nowIso(),
-        });
+        }, data);
+        if (isSelfHostedVersionBeforeRead) {
+            this.notifier.logInfo('Sync saved the server version from before its read', {
+                releaseCheck: 'v1.4.1/self-hosted-version-before-read',
+                backend: this.backend,
+            });
+        }
         return true;
     }
 
+
+    private async savedRowsDifferFromUpload(saved: AppData): Promise<boolean> {
+        const uploaded = this.state.uploadedLocalData;
+        if (!uploaded || uploaded === saved) return false;
+        const uploadedRows = await runSliced('sync:uploadCheck', computeSyncChangeFingerprintPass(uploaded), this.slicer);
+        const savedRows = await runSliced('sync:uploadCheck', computeSyncChangeFingerprintPass(saved), this.slicer);
+        if (uploadedRows === savedRows) return false;
+        this.notifier.logInfo('Sync kept the fast check off; the save after upload changed rows', {
+            releaseCheck: 'v1.4.1/post-upload-save-changed',
+            backend: this.backend,
+        });
+        return true;
+    }
 
     private async readFastSyncState(scope: string): Promise<FastSyncState | null> {
         const cached = this.state.fastSyncStateCache;
@@ -1710,7 +1824,8 @@ class SharedSyncRunMachine {
         return value;
     }
 
-    private async writeFastSyncState(state: FastSyncState): Promise<void> {
+    private async writeFastSyncState(state: FastSyncState, data: AppData): Promise<void> {
+        await runSliced('sync:rememberLibrary', rememberCheckedLibraryPass(state, data), this.slicer);
         this.state.fastSyncStateCache = { scope: state.scope, value: state };
         await this.storage.writeFastSyncState(state);
     }
@@ -2196,7 +2311,7 @@ class SharedSyncRunMachine {
     private buildSyncCycleIO(keptAttachmentIds?: ReadonlySet<string>): SyncCycleIO {
         return {
             readLocal: async () => {
-                const localData = await this.readLocalDataForSyncCycle();
+                const localData = await this.readLocalDataForMerge();
 
 
                 const data = this.options.activationProbe
@@ -2244,6 +2359,7 @@ class SharedSyncRunMachine {
                 this.notifier.tracePayload?.('write-remote', data, { backend: this.backend });
                 this.ensureLocalSnapshotFresh(data);
                 await this.writeRemoteForCycle(data);
+                this.state.uploadedLocalData = data;
             },
             preferIncomingAttachmentCloudKeys:
                 this.options.ignorePendingRemoteWriteBackoff === true,
@@ -2314,10 +2430,10 @@ class SharedSyncRunMachine {
 
         if (this.options.activationProbe) {
             await this.recordAcceptedMissingAttachments();
-            return { success: true, stats };
+            return { success: true, stats, ...(this.state.remoteHadNoData ? { remoteHadNoData: true } : {}) };
         }
 
-        let canRecordFastSyncState = true;
+        let canRecordFastSyncState = !(await this.savedRowsDifferFromUpload(mergedData));
         const markFastSyncStateUnsafe = () => {
             canRecordFastSyncState = false;
         };
@@ -2329,16 +2445,24 @@ class SharedSyncRunMachine {
 
         await this.hooks.cleanupAttachmentTempFiles?.(mergedData);
 
-        if (this.policy.attachmentPhasesEnabled
+        const attachmentCleanupIsDue = this.policy.attachmentPhasesEnabled
             && this.hooks.runAttachmentCleanup
             && (
-                shouldRunAttachmentCleanup(mergedData.settings.attachments?.lastCleanupAt, this.cleanupIntervalMs)
+                this.options.runAttachmentCleanupNow
+                || shouldRunAttachmentCleanup(mergedData.settings.attachments?.lastCleanupAt, this.cleanupIntervalMs)
 
 
                 || hasFreshAttachmentCleanupWork(mergedData)
-            )) {
+            );
+        if (attachmentCleanupIsDue && this.state.remoteHasUnreadChanges) {
+            this.notifier.logInfo('Sync left the attachment cleanup for the next sync', {
+                releaseCheck: 'v1.4.1/attachment-cleanup-waits-for-merge',
+                backend: this.backend,
+                askedNow: String(this.options.runAttachmentCleanupNow === true),
+            });
+        } else if (attachmentCleanupIsDue) {
             await this.ensureRemoteMutationFence();
-            const cleanupResult = await this.hooks.runAttachmentCleanup(mergedData, {
+            const cleanupResult = await this.hooks.runAttachmentCleanup!(mergedData, {
                 setStep: (step) => this.setStep(step),
                 ensureLocalSnapshotFresh: (expectedData) => this.ensureLocalSnapshotFresh(expectedData),
                 ensureNetworkStillAvailable: () => this.ensureNetwork(),
@@ -2357,6 +2481,9 @@ class SharedSyncRunMachine {
                 }
                 await this.persistLocalDataWithTracking(mergedData);
             }
+            if (this.options.runAttachmentCleanupNow) {
+                this.state.attachmentCleanup = { remoteDeleteError: cleanupResult?.remoteDeleteError };
+            }
         }
 
         if (canRecordFastSyncState) {
@@ -2368,6 +2495,7 @@ class SharedSyncRunMachine {
         this.ensureLocalSnapshotFresh(mergedData);
         await this.assertRemoteMutationFenceHeld();
         const localWriteSkipped = syncResult.localWriteSkipped && !this.state.wroteLocal ? true : undefined;
+        await this.rememberCloudKitLibrarySize(mergedData);
         await this.hooks.finalizeSuccess(mergedData, {
             status: syncResult.status,
             wroteLocal: this.state.wroteLocal,
@@ -2385,6 +2513,7 @@ class SharedSyncRunMachine {
                 fileAttachmentUploadBlocked: this.state.fileAttachmentUploadBlocked ?? undefined,
                 error: mergedData.settings.lastSyncError,
                 localWriteSkipped,
+                attachmentCleanup: this.state.attachmentCleanup,
                 stats,
             };
         }
@@ -2393,6 +2522,7 @@ class SharedSyncRunMachine {
             attachmentWriteDeferred: attachmentWriteDeferred || undefined,
             fileAttachmentUploadBlocked: this.state.fileAttachmentUploadBlocked ?? undefined,
             localWriteSkipped,
+            attachmentCleanup: this.state.attachmentCleanup,
             stats,
         };
     }
@@ -2465,7 +2595,7 @@ class SharedSyncRunMachine {
                     wroteLocal: String(this.state.wroteLocal),
                 },
             });
-            return { success: true, skipped: 'requeued' };
+            return { success: true, skipped: 'requeued', attachmentCleanup: this.state.attachmentCleanup };
         }
 
         const afterResult = await this.hooks.handleRunErrorAfterRequeue?.(error, errorContext);

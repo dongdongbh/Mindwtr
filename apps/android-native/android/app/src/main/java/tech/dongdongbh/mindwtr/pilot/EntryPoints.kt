@@ -171,7 +171,7 @@ class EntryRouter(private val shell: InboxViewModel, dir: File, private val stag
 
 
     val workOpen: Boolean get() = with(shell) {
-        !editorClean || processing?.hidden == false || capture != null || captureModal.open != null
+        editorHoldsEntries || processing?.hidden == false || capture != null || captureModal.open != null
             || menu.dialog != null || menu.focusControls.dialog != null || menu.calendar.composer != null || search?.saveName != null
             || menu.screen == MenuScreen.MindSweep
 
@@ -237,7 +237,7 @@ class EntryRouter(private val shell: InboxViewModel, dir: File, private val stag
         when (val outcome = lifecycle.failed(entry, message)) {
             is EntryLifecycle.Failure.Retry -> threads.later(outcome.delayMs) { pump() }
             is EntryLifecycle.Failure.Refused -> {
-                shell.showToast(null, outcome.notice, "warning")
+                shell.showToast(null, shell.userMessage(outcome.error), "warning")
                 lifecycle.dismissed(entry)
                 stager.discard(entry.id)
             }
@@ -263,6 +263,9 @@ class EntryRouter(private val shell: InboxViewModel, dir: File, private val stag
         if (!ready || locked || (workOpen && reply.optJSONObject("contextAutomation") == null)) {
             lifecycle.deferred(entry)
             return
+        }
+        if (!shell.editorClean && reply.optJSONObject("contextAutomation") == null) return shell.paneSettle.request(SettleGoal.Close, { lifecycle.deferred(entry) }) {
+            opened(entry, reply, view)
         }
         open(reply, view, runCatching { JSONObject(entry.input).optString("url").ifEmpty { null } }.getOrNull())
         lifecycle.opened(entry)

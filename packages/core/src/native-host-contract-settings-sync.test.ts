@@ -40,7 +40,7 @@ const device = vi.hoisted(() => ({
     calls: [] as unknown[][],
 
     logged: [] as string[],
-    encryption: { state: 'off' as string, unavailable: false, pending: false, incomplete: null as string | null, partly: false },
+    encryption: { state: 'off' as string, unavailable: false, pending: false, incomplete: null as string | null, partly: false, confirmedFormatVersion: undefined as number | undefined },
 }));
 
 
@@ -96,7 +96,7 @@ type Device = {
     dropboxConnected?: boolean;
     unlockOnly?: boolean;
     mode?: NativeSyncSettingsHost['encryption']['mode'];
-    encryption?: { state?: SyncEncryptionState; unavailable?: boolean; pending?: boolean; incomplete?: string | null; partly?: boolean };
+    encryption?: { state?: SyncEncryptionState; unavailable?: boolean; pending?: boolean; incomplete?: string | null; partly?: boolean; confirmedFormatVersion?: number };
     queues?: Record<string, unknown[]>;
 };
 type Scenario = { name: string; settings: string; data?: 'none' | 'titles'; device: Device; actions: [string, ...unknown[]][] };
@@ -179,7 +179,7 @@ function createDevice(input: Device): { state: DeviceState; host: NativeSyncSett
         log: [],
         failKeys: new Set(),
     };
-    device.encryption = { state: 'off', unavailable: false, pending: false, incomplete: null, partly: false };
+    device.encryption = { state: 'off', unavailable: false, pending: false, incomplete: null, partly: false, confirmedFormatVersion: undefined };
     const apply = (patch: Device) => {
         if (patch.os !== undefined) state.os = patch.os;
         if (patch.foss !== undefined) state.foss = patch.foss;
@@ -265,6 +265,7 @@ function createDevice(input: Device): { state: DeviceState; host: NativeSyncSett
                 return {
                     state: device.encryption.state as SyncEncryptionState, incompleteTransition: device.encryption.incomplete as never,
                     ...(device.encryption.partly ? { partlyEncrypted: true } : {}),
+                    ...(device.encryption.confirmedFormatVersion ? { confirmedFormatVersion: device.encryption.confirmedFormatVersion } : {}),
                 };
             },
             getIncompleteTransition: async () => device.encryption.incomplete as never,
@@ -1616,6 +1617,18 @@ describe.each([
         expect(actions(contract)).toEqual([{ type: 'open', flow: 'change' }, { type: 'open', flow: 'disable' }, { type: 'open', flow: 'upgrade' }]);
     });
 
+    it('offers upgrade only until this device confirms the current format, and again after sync meets an old-format file (#1673)', async () => {
+        const unknown = await start({ ...selected, encryption: { state: 'enabled' } });
+        expect(actions(unknown.contract)).toContainEqual({ type: 'open', flow: 'upgrade' });
+
+        const { contract } = await start({ ...selected, encryption: { state: 'enabled', confirmedFormatVersion: 2 } });
+        expect(actions(contract)).toEqual([{ type: 'open', flow: 'change' }, { type: 'open', flow: 'disable' }]);
+        expect(await act(contract, { type: 'open', flow: 'upgrade' })).toMatchObject({ ok: false, error: { code: 'ACTION_FAILED' } });
+
+        useTaskStore.setState((state) => ({ settings: { ...state.settings, lastSyncError: 'SYNC_ENCRYPTION_LEGACY: upgrade sync encryption from a trusted local library' } }));
+        expect(actions(contract)).toContainEqual({ type: 'open', flow: 'upgrade' });
+    });
+
     it.each(['change', 'disable'] as const)('refuses a changed actual saved configuration before %s', async (flow) => {
         const { dev, contract } = await start({ ...selected, encryption: { state: 'enabled' } });
         value(await act(contract, { type: 'open', flow }));
@@ -2789,7 +2802,7 @@ describe('native host contract: Settings › Sync verification pass', () => {
             queues: { probe: [{ error: 'login abc refused (abcdef is fine)' }] },
         });
         const tested = value(await contract.testSyncConnection({ webdav: { ...webdavFields, url: 'https://dav.example.com' } }));
-        expect(tested.toasts.map((toast) => toast.message)).toEqual(['login [redacted] refused (abcdef is fine)']);
+        expect(tested.toasts.map((toast) => toast.message)).toEqual(['Review Settings → Sync and try again.\nlogin [redacted] refused (abcdef is fine)']);
     });
 
     it('5: tells two passphrases apart even where a 32-bit fingerprint collides', async () => {
@@ -2839,7 +2852,7 @@ describe('native host contract: Settings › Sync redaction set', () => {
             queues: { probe: [{ error: 'login alice/draft-pw refused' }] },
         });
         const tested = value(await contract.testSyncConnection({ webdav: { ...webdavFields, url: 'https://alice:draft-pw@dav.example.com' } }));
-        expect(tested.toasts.map((toast) => toast.message)).toEqual(['login alice/[redacted] refused']);
+        expect(tested.toasts.map((toast) => toast.message)).toEqual(['Review Settings → Sync and try again.\nlogin alice/[redacted] refused']);
     });
 });
 
@@ -2860,6 +2873,13 @@ describe('native host contract: Settings › Sync on the native host (S3)', () =
         const menu = value(contract.getSettingsMenu());
         expect(menu.groups.flat().find((row) => row.id === 'sync')?.enabled).toBe(true);
     });
+
+    it.each([['android', false, 'WebDAV, Dropbox'], ['android', true, 'WebDAV'], ['ios', false, 'WebDAV, Dropbox, iCloud']] as const)(
+        'names the sync methods of a build on %s (FOSS %s) in the Settings menu', async (os, foss, description) => {
+            const { contract } = await start({ os, foss });
+            const menu = value(contract.getSettingsMenu());
+            expect(menu.groups.flat().find((row) => row.id === 'sync')?.description).toBe(description);
+        });
 
     it('keeps every screen command out of the journal and durable receipts', () => {
         for (const name of NATIVE_SYNC_SETTINGS_UNJOURNALED_COMMANDS) expect(NATIVE_UNJOURNALED_COMMANDS.has(name)).toBe(true);

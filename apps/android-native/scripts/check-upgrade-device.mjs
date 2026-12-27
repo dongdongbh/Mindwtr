@@ -9,6 +9,8 @@ import { serveWebdav, startCloud, webdavDocument } from './sync-harness.mjs';
 import { remoteArtifacts } from './encryption-harness.mjs';
 import { serveDropbox } from './dropbox-harness.mjs';
 import { PUBLISHED, REFRESHED, WIDGET_PREFS, WIDGET_LIST_PREFS, widgetSelections, corePublication, count, firstDifference, isRnPayloadPrefsWrite, publicationContext, widgetPrefs } from './widget-payload.mjs';
+import { isPlannedPreferences } from './upgrade-preferences.mjs';
+import { sameUpgradedSettings, undoPlannedLoadMigrations } from './upgrade-settings.mjs';
 
 const SCENARIOS = ['1', '4', '2', '4b', '2b', '3', '3b', '5', '5b', '6', '6b', '7', '8', '9', '9b', '9c', '10', '11', '12', '13', '14', '15', '16', '17', '18', '19', '20', '21'];
 const RN_SOURCES = ['1.3.2', '1.3.9'];
@@ -216,7 +218,8 @@ const checkOwedUploads = (label, after) => {
 const differences = (before, after, { changedOk = () => false, newOk = () => false } = {}) => [
     ...[...before].filter(([path, hash]) => !isPlatformState(path) && !isLog(path) && !changedOk(path) && after.get(path) !== hash)
         .map(([path]) => `${after.has(path) ? 'changed' : 'removed'} ${path}`),
-    ...[...after.keys()].filter((path) => !before.has(path) && !isPlatformState(path) && !isLog(path) && !newOk(path) && path !== LEDGER && path !== OWED_UPLOADS).map((path) => `new ${path}`),
+    ...[...after.keys()].filter((path) => !before.has(path) && !isPlatformState(path) && !isLog(path) && !newOk(path) && path !== LEDGER && path !== OWED_UPLOADS
+        && !isPlannedPreferences(path, (file) => runAs(`cat ${file}`))).map((path) => `new ${path}`),
 ];
 const isDatabase = (path) => /^files\/SQLite\/mindwtr\.db(-wal|-shm)?$/.test(path);
 
@@ -293,7 +296,7 @@ const sameCell = (table, name, before, after) => {
         const parse = (literal) => JSON.parse(literal.slice(1, -1).replaceAll("''", "'"));
         const [a, b] = [parse(before), parse(after)];
         for (const doc of [a, b]) if (Array.isArray(doc.savedFilters) && doc.savedFilters.length === 0) delete doc.savedFilters;
-        return isDeepStrictEqual(a, b);
+        return sameUpgradedSettings(a, b);
     } catch {
         return false;
     }
@@ -395,6 +398,7 @@ const importMismatch = (db, state, backupFile) => execFileSync('bun', ['-e', `
     import { readFileSync } from 'node:fs';
     import { SqliteAdapter } from '${coreSrc}/sqlite-adapter.ts';
     import { legacyImportMismatch, planLegacyJsonImport } from '${coreSrc}/legacy-json-import.ts';
+    import { undoPlannedLoadMigrations } from '${import.meta.dirname}/upgrade-settings.mjs';
     const db = new Database(process.env.CHECK_DB);
     const client = {
         run: async (sql, params = []) => { db.query(sql).run(...params); },
@@ -414,6 +418,7 @@ const importMismatch = (db, state, backupFile) => execFileSync('bun', ['-e', `
         ? Boolean(stored) && typeof stored === 'object' && Object.keys(planned).every((key) => kept(planned[key], stored[key]))
         : JSON.stringify(planned) === JSON.stringify(stored));
     if (plan.merged) {
+        saved.settings = undoPlannedLoadMigrations(plan.merged.settings, saved.settings);
         delete saved.settings.migrations;
         delete plan.merged.settings.migrations;
         if (kept(plan.merged.settings, saved.settings)) saved.settings = plan.merged.settings;
@@ -554,6 +559,7 @@ const scenarioUpgrade = async () => {
     for (const title of expected) check(hasText(nodes, title), `(1) native Inbox shows RN task ${title}`);
     check(!hasText(nodes, t.done), '(1) the completed RN task is not in the native Inbox');
     check(nativeGuardLog().includes(`${GUARD} outcome=clear`), '(1) guard logged outcome=clear');
+    check(nativeGuardLog().includes('databaseCheck=copy'), '(1) the first native start checks a copy of the RN database');
     await type(t.native);
     await tap(button(await screen(), 'Save'));
     nodes = await waitFor('the native capture', (current) => header(current) === expected.length + 1 && draftText(current) === '');
@@ -1630,7 +1636,8 @@ const scenarioRichLibrary = async () => {
                 (table, name, before, after) => before === after || sameJson(table, name, before, after));
             check(changes.length === 0, `(16 ${label}) all ${rowCount(pre.rows) - 1} pre-upgrade rows of every core table but settings keep every pre-upgrade value `
                 + `(a JSON cell may only change its key order)${shortList(changes)}`);
-            const settingsChanged = [...new Set([...Object.keys(preSettings), ...Object.keys(now)])].filter((key) => !isDeepStrictEqual(preSettings[key], now[key]));
+            const kept = undoPlannedLoadMigrations(preSettings, now);
+            const settingsChanged = [...new Set([...Object.keys(preSettings), ...Object.keys(kept)])].filter((key) => !isDeepStrictEqual(preSettings[key], kept[key]));
             check(settingsChanged.every((key) => SYNC_STATUS_KEY.test(key)), `(16 ${label}) the settings row keeps every setting; only sync status changed${shortList(settingsChanged)}`);
             check(isDeepStrictEqual(pendingWrite(now), pendingWrite(preSettings)) && now.diagnostics?.loggingEnabled === true && now.syncPreferences?.savedFilters === true,
                 `(16 ${label}) the pending sync write, the diagnostics switch and the saved-filter sync choice are kept`);
@@ -1801,6 +1808,7 @@ const scenarioKilledStart = async () => {
     device.launch(NATIVE_ACTIVITY);
     const nodes = await nativeScreen();
     check(!unavailable(nodes), `(17) the start after ${attempts.length} interruptions succeeded ${unavailable(nodes) ?? ''}`);
+    check(nativeGuardLog().includes('databaseCheck=native'), `(17) once the native checkpoint exists, the guard skips the database copy: ${nativeGuardLog()}`);
     check(header(nodes) === expected.length, `(17) native Inbox counts RN's ${expected.length - 3} Inbox tasks, the imported one and both queued captures`);
     await sleep(3_000);
     await stopApp();
@@ -2026,9 +2034,9 @@ const scenarioInstallJournal = async () => {
     const at = new Date().toISOString();
     const attachments = [
         { id: ids.replaced, kind: 'file', title: 'kept.txt', uri: `file:///data/user/0/${PKG}/files/attachments/${ids.replaced}.txt`, mimeType: 'text/plain',
-            size: original.length, cloudKey: `attachments/${ids.replaced}.txt`, fileHash: sha(original), createdAt: at, updatedAt: at },
+            size: original.length, createdAt: at, updatedAt: at, cloudKey: `attachments/${ids.replaced}.txt`, fileHash: sha(original) },
         { id: ids.downloading, kind: 'file', title: 'pending.txt', uri: '', mimeType: 'text/plain', size: download.length,
-            cloudKey: `attachments/${ids.downloading}.txt`, fileHash: sha(download), createdAt: at, updatedAt: at },
+            createdAt: at, updatedAt: at, cloudKey: `attachments/${ids.downloading}.txt`, fileHash: sha(download) },
     ];
     const db = pullDatabase('20-attach');
     execFileSync('bun', ['-e', `

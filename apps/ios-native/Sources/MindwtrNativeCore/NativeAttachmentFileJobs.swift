@@ -69,6 +69,34 @@ enum NativeAttachmentDraftFileRequest: Sendable {
     case retireBaseline(attachmentID: String, proof: NativeAttachmentFiles.BaselineAttachmentProof)
     case retirePrivateStage(stage: NativeAttachmentFiles.ReservedAttachmentStageProof, targetURI: String, operationID: String)
 
+    func mappingURIs(_ map: (String) -> String) -> Self {
+        func mapped(_ stage: NativeAttachmentFiles.ReservedAttachmentStageProof) -> NativeAttachmentFiles.ReservedAttachmentStageProof {
+            .init(stageURI: map(stage.stageURI), stagedIdentity: stage.stagedIdentity,
+                  directoryIdentity: stage.directoryIdentity, privateDirectoryIdentity: stage.privateDirectoryIdentity)
+        }
+        switch self {
+        case .ensureManagedDirectory, .ensureManagedDirectoryProof: return self
+        case .snapshotSource(let sourceURI): return .snapshotSource(sourceURI: map(sourceURI))
+        case .snapshotBaseline(let attachmentID, let targetURI):
+            return .snapshotBaseline(attachmentID: attachmentID, targetURI: map(targetURI))
+        case .prepareStage(let targetURI, let operationID): return .prepareStage(targetURI: map(targetURI), operationID: operationID)
+        case .fillStage(let source, let stage):
+            return .fillStage(source: .init(sourceURI: map(source.sourceURI), sha256: source.sha256, size: source.size, identity: source.identity,
+                cacheRootIdentity: source.cacheRootIdentity, parentIdentity: source.parentIdentity), stage: mapped(stage))
+        case .observeFilledStage(let stage, let sha256, let size): return .observeFilledStage(stage: mapped(stage), sha256: sha256, size: size)
+        case .publishStage(let stage, let targetURI, let sha256):
+            return .publishStage(stage: mapped(stage), targetURI: map(targetURI), sha256: sha256)
+        case .verifyPublication(let targetURI, let stage, let sha256, let size):
+            return .verifyPublication(targetURI: map(targetURI), stage: mapped(stage), sha256: sha256, size: size)
+        case .retirePublished(let targetURI, let proof): return .retirePublished(targetURI: map(targetURI), proof: proof)
+        case .retireBaseline(let attachmentID, let proof):
+            return .retireBaseline(attachmentID: attachmentID, proof: .init(targetURI: map(proof.targetURI), sha256: proof.sha256,
+                size: proof.size, identity: proof.identity, directoryIdentity: proof.directoryIdentity))
+        case .retirePrivateStage(let stage, let targetURI, let operationID):
+            return .retirePrivateStage(stage: mapped(stage), targetURI: map(targetURI), operationID: operationID)
+        }
+    }
+
     fileprivate var isInstaller: Bool {
         switch self {
         case .prepareStage, .publishStage, .retirePrivateStage: return true

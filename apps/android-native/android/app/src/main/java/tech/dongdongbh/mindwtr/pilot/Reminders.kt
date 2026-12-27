@@ -139,7 +139,7 @@ internal class ReminderLedger(private val read: () -> Map<Int, String>, private 
     fun record(cancelled: List<Int>, armed: List<Pair<Int, Long>>) {
         val held = read()
         val changes = cancelled.filter { it in held }.associateWith { null as String? } +
-            armed.filter { (id, at) -> held[id] != "armed:$at" }.associate { (id, at) -> id to "armed:$at" }
+            armed.filter { (id, at) -> held[id] != "armed:$at" && held[id] != "fired:$at" }.associate { (id, at) -> id to "armed:$at" }
 
         if (changes.isNotEmpty()) check(write(changes)) { "The reminder ledger was not written" }
     }
@@ -147,8 +147,7 @@ internal class ReminderLedger(private val read: () -> Map<Int, String>, private 
 
     fun deliver(id: Int, fireAtMs: Long, repeat: String, nowMs: Long): Boolean {
         if (read()[id] != "armed:$fireAtMs") return false
-        if (repeat != "once") return true
-        if (nowMs - fireAtMs > ONE_SHOT_LATE_LIMIT_MS) return false
+        if (repeat == "once" && nowMs - fireAtMs > ONE_SHOT_LATE_LIMIT_MS) return false
 
         write(mapOf(id to "fired:$fireAtMs"))
         return true

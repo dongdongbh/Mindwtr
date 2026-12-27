@@ -564,6 +564,7 @@ describe('ProjectWorkspace Select mode', () => {
                 projectId: project.id,
                 status: 'next',
             },
+            statusIsProjectDefault: true,
         });
         expect(useUiStore.getState().editingTaskId).toBeNull();
         window.removeEventListener('mindwtr:quick-add', quickAddListener);
@@ -583,8 +584,25 @@ describe('ProjectWorkspace Select mode', () => {
                 projectId: project.id,
                 status: 'next',
             },
+            statusIsProjectDefault: true,
         });
         window.removeEventListener('mindwtr:quick-add', quickAddListener);
+    });
+
+    it('opens quick add with the status chosen for new project tasks', () => {
+        const quickAddListener = vi.fn();
+        window.addEventListener('mindwtr:quick-add', quickAddListener);
+        useTaskStore.setState((state) => ({ settings: { ...state.settings, gtd: { defaultProjectTaskStatus: 'someday' } } }));
+        const { getByRole } = renderWorkspace();
+
+        fireEvent.click(getByRole('button', { name: 'Add task' }));
+
+        expect((quickAddListener.mock.calls[0]?.[0] as CustomEvent).detail).toEqual({
+            initialProps: { projectId: project.id, status: 'someday' },
+            statusIsProjectDefault: true,
+        });
+        window.removeEventListener('mindwtr:quick-add', quickAddListener);
+        useTaskStore.setState((state) => ({ settings: { ...state.settings, gtd: {} } }));
     });
 
     it('opens global quick add with section defaults from section add buttons', () => {
@@ -604,6 +622,7 @@ describe('ProjectWorkspace Select mode', () => {
                 sectionId: projectSection.id,
                 status: 'next',
             },
+            statusIsProjectDefault: true,
         });
         window.removeEventListener('mindwtr:quick-add', quickAddListener);
     });
@@ -1205,6 +1224,7 @@ describe('ProjectWorkspace in Focus mode', () => {
             expect(quickAddListener).toHaveBeenCalledTimes(1);
             expect((quickAddListener.mock.calls[0]?.[0] as CustomEvent).detail).toEqual({
                 initialProps: { projectId: project.id, status: 'next' },
+                statusIsProjectDefault: true,
             });
         } finally {
             window.removeEventListener('mindwtr:quick-add', quickAddListener);
@@ -1372,7 +1392,7 @@ describe('ProjectWorkspace inline insert (#1683)', () => {
     });
 
     afterEach(() => {
-        useTaskStore.setState({ addTask: originalAddTask } as never);
+        useTaskStore.setState((state) => ({ addTask: originalAddTask, settings: { ...state.settings, gtd: {} } }));
     });
 
     it('o opens a title field below the selected task; Enter saves it there and opens the next field below it', async () => {
@@ -1387,6 +1407,21 @@ describe('ProjectWorkspace inline insert (#1683)', () => {
         expect(addTask.mock.calls[0]?.[1]).toMatchObject({ projectId: project.id, sectionId: projectSection.id, contexts: ['@desk'] });
         await waitFor(() => expect(reorderProjectTasks).toHaveBeenCalledWith(project.id, ['a1', 'new-1', 'a2'], projectSection.id, 'new-1'));
         await waitFor(() => expect((screen.getByRole('combobox', { name: 'New task below' }) as HTMLInputElement).value).toBe(''));
+    });
+
+    it.each([
+        ['Paint fence', 'someday'],
+        ['Paint fence /next', 'next'],
+        ['Paint fence /waiting', 'waiting'],
+        ['Paint fence /due:2027-03-01', 'next'],
+    ])('saves the inline task "%s" as %s when new project tasks start as Someday', async (text, status) => {
+        useTaskStore.setState((state) => ({ settings: { ...state.settings, gtd: { defaultProjectTaskStatus: 'someday' } } }));
+        const { container, addTask } = renderInsert();
+        fireEvent.keyDown(window, { key: 'o' });
+        typeAndSubmit(text);
+        await waitFor(() => expect(addTask).toHaveBeenCalledTimes(1));
+        expect(addTask.mock.calls[0]?.[1]).toMatchObject({ projectId: project.id, sectionId: projectSection.id, status });
+        await waitFor(() => expect(rowOrder(container)).toEqual(['a1', 'a2', 'new-1', 'insert', 'b1']));
     });
 
     it('Shift+O opens the field above the selected task', () => {

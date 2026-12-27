@@ -1,5 +1,12 @@
 # Performance and stability handoff
 
+## Native Android sync reconcile merge in slices, December 22
+
+[Evidence](sync-reconcile-merge-slices-2026-12-22.md): `1cc38e15e` runs the sync's local reconcile merge in slices (#853).
+Host A/B on the real Android bundle at 5k tasks: the longest merge block fell from 600-665 ms to 12-17 ms, and a
+command sent at merge start waited 40-127 ms instead of 644-964 ms. **Not measured on the S23.** `sync:readPersisted`
+(about 150 ms) and the upload serialize stay unsliced; the report says why.
+
 ## Desktop loop stopped at practical closure, December 12
 
 Two fixes landed at 10k tasks on the Linux lab host: the startup data read (`e833de7da`, warm readiness 1069 → 701.5 ms)

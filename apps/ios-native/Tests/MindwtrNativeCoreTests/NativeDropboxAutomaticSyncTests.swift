@@ -49,7 +49,7 @@ final class NativeDropboxAutomaticSyncTests: XCTestCase {
         XCTAssertEqual(saved["kind"] as? String, "saved")
     }
 
-    func testStoredDropboxSyncsAutomaticallyOnStartupAndSkipsALeaveWithoutItsForegroundOwner() async throws {
+    func testStoredDropboxSyncsAutomaticallyOnStartupAndOnLeaveButNotWithoutADropboxOwner() async throws {
         try FileManager.default.createDirectory(at: manifest.deletingLastPathComponent(), withIntermediateDirectories: true)
         try Data(json(["@mindwtr_sync_backend": "cloud", "@mindwtr_cloud_provider": "dropbox",
             "@mindwtr_dropbox_tokens": try json(["accessToken": "expired-synthetic", "refreshToken": "controlled-refresh", "expiresAt": 0])]).utf8).write(to: manifest)
@@ -81,13 +81,18 @@ final class NativeDropboxAutomaticSyncTests: XCTestCase {
         store.setCurrent(false)
         let uploads = store.observed.uploads
         let leave = try object(await host.foregroundSync(command: "syncLeave", requestJSON: "{}"))
-        XCTAssertEqual(leave["ok"] as? Bool, false, "A leave without the Dropbox foreground owner is a quiet refusal, never a host failure")
+        XCTAssertEqual(leave["ok"] as? Bool, false, "A leave without a Dropbox owner is a quiet refusal, never a host failure")
         XCTAssertEqual(store.observed.uploads, uploads)
         store.setCurrent(true)
         try await Task.sleep(nanoseconds: 6_000_000_000)
+        let owned = try object(await host.foregroundSync(command: "syncLeave", requestJSON: "{}"))
+        XCTAssertEqual((owned["value"] as? [String: Any])?["success"] as? Bool, true, "The app owns Dropbox when you leave it, so the change goes out")
+        XCTAssertTrue(store.text("/data.json")?.contains("Synthetic Dropbox leave row") == true)
+        try await capture(host, "Synthetic Dropbox change row")
+        try await Task.sleep(nanoseconds: 6_000_000_000)
         let change = try object(await host.foregroundSync(command: "syncChange", requestJSON: "{}"))
         XCTAssertEqual(try json(change), try json(["ok": true, "value": ["success": true, "skipped": false]]))
-        XCTAssertTrue(store.text("/data.json")?.contains("Synthetic Dropbox leave row") == true)
+        XCTAssertTrue(store.text("/data.json")?.contains("Synthetic Dropbox change row") == true)
         XCTAssertEqual(store.observed.unexpected, [])
         let log = try String(contentsOf: root.appendingPathComponent("logs/mindwtr.log"), encoding: .utf8)
         XCTAssertTrue(log.contains("v1.4.0/ios-dropbox-auto-sync"))

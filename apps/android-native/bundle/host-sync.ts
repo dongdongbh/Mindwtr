@@ -50,6 +50,7 @@ import {
     sanitizeLogMessage,
     setSha256HexProvider,
     shouldScheduleMobileBackgroundSync,
+    syncResultsStoppedByDatabaseChange,
     syncResultUploadedChangeAt,
     themeDescriptor,
     useTaskStore,
@@ -612,7 +613,7 @@ export const createNativeSync = (bindings: NativeSyncBindings, fileEncryptionSta
             pendingRemoteWriteAt: settings.pendingRemoteWriteAt,
             lastSyncStatus: settings.lastSyncStatus,
             lastSyncAt: settings.lastSyncAt,
-            localChangePending: localChangePending || (platform === 'ios' && hasPendingLocalChange()),
+            localChangePending: localChangePending || (platform === 'ios' && localChangeMayWait()),
         });
     };
     const badgeView = () => {
@@ -657,8 +658,31 @@ export const createNativeSync = (bindings: NativeSyncBindings, fileEncryptionSta
     let iosAutomaticFrame: AutomaticFrame | null = null;
     let iosUploadedChangeAt = useTaskStore.getState().lastDataChangeAt;
     const hasPendingLocalChange = () => useTaskStore.getState().lastDataChangeAt !== iosUploadedChangeAt;
-    let iosChangeSeenAt = iosUploadedChangeAt;
+    let iosChangeSeenAt: number | null = iosUploadedChangeAt;
     let iosChangeDueAt: number | null = null;
+    let iosUploadConfirmed = false;
+    let iosStoppedSyncOwed = false;
+    const localChangeMayWait = () => iosStoppedSyncOwed || hasPendingLocalChange();
+    const confirmIosUpload = (answer: object): boolean => {
+        const uploadedChangeAt = syncResultUploadedChangeAt.get(answer);
+        if (uploadedChangeAt === undefined) {
+            iosChangeSeenAt = null;
+            return false;
+        }
+        iosUploadedChangeAt = uploadedChangeAt;
+        iosUploadConfirmed = true;
+        iosStoppedSyncOwed = false;
+        return true;
+    };
+    const planIosSyncAfterStop = async (answer: object) => {
+        if (!syncResultsStoppedByDatabaseChange.has(answer) || (iosUploadConfirmed && !hasPendingLocalChange())) return;
+        iosStoppedSyncOwed = true;
+        iosChangeSeenAt = null;
+        try {
+            await logLine('info', 'Native iOS sync runs again soon because the library changed during the cycle', { scope: 'native-ios', force: true,
+                extra: { releaseCheck: 'v1.4.1/ios-followup-after-stopped-sync', outcome: 'scheduled' } });
+        } catch { }
+    };
     let iosRetriedRemoteWriteAt: string | undefined;
     const iosRemoteWriteRetryDueAt = (): number | null => {
         const retryAt = useTaskStore.getState().settings.pendingRemoteWriteRetryAt;
@@ -714,9 +738,10 @@ export const createNativeSync = (bindings: NativeSyncBindings, fileEncryptionSta
             && (options.configOverride?.backend ?? await keyValue.get(SYNC_BACKEND_KEY)) === 'file') {
             const answer = await bindings.performFileSync(syncPathOverride, options);
             if (answer.success && (!answer.skipped || answer.skipped === 'unchanged') && !options.activationProbe) {
-                iosUploadedChangeAt = syncResultUploadedChangeAt.get(answer) ?? useTaskStore.getState().lastDataChangeAt;
+                confirmIosUpload(answer);
                 if (options.manual) iosAutomaticController?.notifyExternalSyncSuccess();
             }
+            if (!options.activationProbe) await planIosSyncAfterStop(answer);
             return answer;
         }
         const iosBackend = platform === 'ios' ? await readIosForegroundBackend(options.configOverride) : null;
@@ -742,12 +767,15 @@ export const createNativeSync = (bindings: NativeSyncBindings, fileEncryptionSta
             }
             succeeded = answer.success;
             requeued = answer.skipped === 'requeued';
+            if (platform === 'ios' && !options.activationProbe && !bindings.fileSync) await planIosSyncAfterStop(answer);
             if (platform === 'ios' && answer.success && (!answer.skipped || answer.skipped === 'unchanged')
                 && !options.activationProbe) {
-                iosUploadedChangeAt = syncResultUploadedChangeAt.get(answer) ?? useTaskStore.getState().lastDataChangeAt;
+                const finished = confirmIosUpload(answer);
                 if (hasPendingLocalChange()) try {
-                    await logLine('info', 'Native iOS sync kept an edit made during the cycle pending', { scope: 'native-ios', force: true,
+                    if (finished) await logLine('info', 'Native iOS sync kept an edit made during the cycle pending', { scope: 'native-ios', force: true,
                         extra: { releaseCheck: 'v1.3.9/sync-uploaded-mark', outcome: 'kept-pending' } });
+                    else if (iosBackend !== 'off') await logLine('info', 'Native iOS cancelled sync left an edit waiting for upload', { scope: 'native-ios', force: true,
+                        extra: { releaseCheck: 'v1.4.1/ios-cancelled-sync-keeps-edit', outcome: 'kept-pending' } });
                 } catch { }
             }
             if (dropbox && iosBackend === 'cloud' && answer.success && !answer.skipped
@@ -900,13 +928,13 @@ export const createNativeSync = (bindings: NativeSyncBindings, fileEncryptionSta
     };
 
 
-    const syncChangeObservation = () => ({ pending: hasPendingLocalChange() });
+    const syncChangeObservation = () => ({ pending: localChangeMayWait() });
 
     const syncChangeSchedule = (eligible: boolean, backend?: 'file'): { delayMs: number | null } => {
         const changeAt = useTaskStore.getState().lastDataChangeAt;
         const nowMs = Date.now();
         const blocked = fatalCleanupError !== null || !eligible;
-        if (blocked || !hasPendingLocalChange()) {
+        if (blocked || !localChangeMayWait()) {
             iosChangeSeenAt = changeAt;
             iosChangeDueAt = null;
         } else if (changeAt !== iosChangeSeenAt) {

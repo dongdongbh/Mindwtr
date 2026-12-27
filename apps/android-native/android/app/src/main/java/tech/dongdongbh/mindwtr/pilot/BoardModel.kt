@@ -191,14 +191,11 @@ class BoardModel(private val menu: MenuModel, private val saved: SavedStateHandl
 
 
     fun move(taskId: String, taskRevision: String, status: String, afterId: String?, sameColumn: Boolean) {
+        if (!sameColumn && status == "done") return shell.complete(taskId, taskRevision, askNext = true)
         val action = JSONObject().put("type", "moveCard").put("taskId", taskId).put("status", status).put("filters", filters).put("taskRevision", taskRevision)
         if (sameColumn) action.put("afterId", afterId ?: JSONObject.NULL)
         menu.command("boardAction", JSONObject().put("action", action))
     }
-
-
-    fun trash(taskId: String, taskRevision: String) =
-        menu.command("boardAction", JSONObject().put("action", JSONObject().put("type", "trashTask").put("taskId", taskId).put("taskRevision", taskRevision)))
 
 
     fun duplicate(taskId: String) = menu.create(FailedAction("boardCreate", UUID.randomUUID().toString(),
@@ -207,7 +204,7 @@ class BoardModel(private val menu: MenuModel, private val saved: SavedStateHandl
 
     fun done(action: FailedAction, reply: JSONObject) {
         if (action.kind != "boardCreate") return
-
+        if (shell.paneSettle.goesOn) return
         reply.optJSONObject("open")?.let { open -> menu.whenIdle { shell.openEditor(open.getString("taskId"), "task") } }
     }
 }

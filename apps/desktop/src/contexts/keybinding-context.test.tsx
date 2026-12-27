@@ -297,6 +297,9 @@ const ProjectAndTaskScopes = ({
                     Project 1
                     <button type="button" data-project-selection-ignore="true">Drag</button>
                 </div>
+                <ul>
+                    <li><button type="button" data-project-selection-ignore="true">Listed task</button></li>
+                </ul>
             </div>
             <button type="button" data-sidebar-section-toggle>More</button>
             </nav>
@@ -1298,13 +1301,16 @@ describe('KeybindingProvider (vim)', () => {
             </LanguageProvider>
         );
 
-        const dragHandle = document.querySelector('[data-project-selection-ignore="true"]') as HTMLButtonElement;
-        dragHandle.focus();
-        ['ArrowDown', 'j', ' ', 'e'].forEach((key) => fireEvent.keyDown(dragHandle, { key }));
+        const controls = document.querySelectorAll<HTMLElement>('[data-project-selection-ignore="true"]');
+        expect(controls).toHaveLength(2);
+        for (const control of controls) {
+            control.focus();
+            ['ArrowDown', 'j', ' ', 'e'].forEach((key) => fireEvent.keyDown(control, { key }));
 
-        expect(projectSpies.selectNext).not.toHaveBeenCalled();
-        expect(taskSpies.editSelected).not.toHaveBeenCalled();
-        expect(document.activeElement).toBe(dragHandle);
+            expect(projectSpies.selectNext).not.toHaveBeenCalled();
+            expect(taskSpies.editSelected).not.toHaveBeenCalled();
+            expect(document.activeElement).toBe(control);
+        }
     });
 
     it('ArrowRight focuses the selected task title, not the list container (#890)', () => {
@@ -1832,6 +1838,67 @@ describe('KeybindingProvider (standard)', () => {
         fireEvent.keyDown(window, { key: 'n' });
 
         expect(onNavigate).toHaveBeenCalledWith('next');
+    });
+
+    describe.each(['vim', 'standard', 'emacs'] as const)('Today\'s Focus key in %s mode', (style) => {
+        const renderScopes = (currentView: string) => {
+            const taskSpies = createTaskActionSpies();
+            useTaskStore.setState((state) => ({ ...state, settings: { ...state.settings, keybindingStyle: style } }));
+            render(
+                <LanguageProvider>
+                    <KeybindingProvider currentView={currentView} onNavigate={vi.fn()}>
+                        <ProjectAndTaskScopes projectSpies={createProjectScopeSpies()} taskSpies={taskSpies} />
+                        <input aria-label="notes" />
+                    </KeybindingProvider>
+                </LanguageProvider>
+            );
+            (document.activeElement as HTMLElement | null)?.blur?.();
+            return taskSpies;
+        };
+
+        it('toggles the selected task with S', () => {
+            const taskSpies = renderScopes('inbox');
+
+            fireEvent.keyDown(window, { key: 'S', code: 'KeyS', shiftKey: true });
+
+            expect(taskSpies.toggleFocusSelected).toHaveBeenCalledTimes(1);
+            expect(taskSpies.setStatusSelected).not.toHaveBeenCalled();
+        });
+
+        it('keeps S for typing and for a started key sequence', () => {
+            const taskSpies = renderScopes('inbox');
+
+            fireEvent.keyDown(document.querySelector('input[aria-label="notes"]') as HTMLElement, { key: 'S', code: 'KeyS', shiftKey: true });
+            fireEvent.keyDown(window, { key: 's', code: 'KeyS' });
+            fireEvent.keyDown(window, { key: 'S', code: 'KeyS', shiftKey: true });
+            fireEvent.keyDown(window, { key: 's', code: 'KeyS' });
+            fireEvent.keyDown(window, { key: 'n', code: 'KeyN' });
+
+            expect(taskSpies.toggleFocusSelected).not.toHaveBeenCalled();
+            expect(taskSpies.setStatusSelected).toHaveBeenCalledTimes(1);
+            expect(taskSpies.setStatusSelected).toHaveBeenCalledWith('next');
+        });
+
+        it('works again after an abandoned key sequence', () => {
+            const taskSpies = renderScopes('inbox');
+            const now = vi.spyOn(Date, 'now').mockReturnValue(1_000);
+
+            fireEvent.keyDown(window, { key: 'g', code: 'KeyG' });
+            now.mockReturnValue(1_701);
+            fireEvent.keyDown(window, { key: 'S', code: 'KeyS', shiftKey: true });
+            now.mockRestore();
+
+            expect(taskSpies.toggleFocusSelected).toHaveBeenCalledTimes(1);
+        });
+
+        it('leaves the task alone while a project is focused', () => {
+            const taskSpies = renderScopes('projects');
+
+            (document.querySelector('[data-project-id="project-1"]') as HTMLElement).focus();
+            fireEvent.keyDown(window, { key: 'S', code: 'KeyS', shiftKey: true });
+
+            expect(taskSpies.toggleFocusSelected).not.toHaveBeenCalled();
+        });
     });
 
     it('moves a focused project with standard keys without invoking task actions', () => {

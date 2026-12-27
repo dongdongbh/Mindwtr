@@ -18,6 +18,8 @@ describe('import diagnostics', () => {
         ['2 dates could not be mapped', 'settings.importDiagnostics.unmappedDate'],
         ['3 statuses could not be mapped', 'settings.importDiagnostics.unmappedStatus'],
         ['4 duplicate CSV IDs were skipped', 'settings.importDiagnostics.duplicateIdentity'],
+        ['1 previously imported task was moved to match its CSV container.', 'settings.importDiagnostics.adjustedRecords'],
+        ['2 previously imported tasks were moved to match their CSV containers.', 'settings.importDiagnostics.adjustedRecords'],
         ['5 previously imported tasks were skipped', 'settings.importDiagnostics.skippedExistingRecords'],
         ['6 non-CSV archive entries were skipped', 'settings.importDiagnostics.skippedArchiveEntries'],
         ['7 files could not be parsed', 'settings.importDiagnostics.invalidArchiveEntries'],

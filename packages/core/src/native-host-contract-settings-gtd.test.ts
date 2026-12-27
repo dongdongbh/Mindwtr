@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { buildGtdSettingsModel, type GtdSettingsEdit, type GtdSettingsOption, type GtdSettingsToggle } from './gtd-settings-model';
+import { buildGtdSettingsModel, TASK_EDITOR_HEADER_FIELDS, type GtdSettingsEdit, type GtdSettingsOption, type GtdSettingsToggle } from './gtd-settings-model';
 import { getTranslator } from './i18n';
 import { loadTranslations } from './i18n/i18n-loader';
 import { createNativeHostContract, type NativeHostResult } from './native-host-contract';
@@ -468,6 +468,24 @@ describe('native host contract: Settings › GTD', () => {
         expect(menu.advanced.rows.filter((row) => row.enabled).map((row) => row.id)).toEqual(['ai', 'calendar']);
     });
 
+    it('pins Status, Project and Area to the header on request, so the groups and their moves skip them', async () => {
+        freezeClock();
+        await seed('base');
+        const host = await openHost();
+        const pinned = value(host.getGtdSettings({ pinHeaderFields: true })).taskEditor;
+        expect(pinned.headerFields?.map((row) => [row.id, row.status]))
+            .toEqual(pinned.headerFields?.map((row) => [row.id, row.visible ? 'In header' : 'Hidden']));
+        expect(pinned.headerFields?.map((row) => row.id)).toEqual(['status', 'project', 'area']);
+        const rows = pinned.groups.flatMap((group) => group.fields);
+        expect(rows.filter((row) => TASK_EDITOR_HEADER_FIELDS.includes(row.id))).toEqual([]);
+        for (const group of pinned.groups) expect(group.count).toBe(group.fields.length);
+        const moved = rows.find((row) => row.id === 'description')?.sheet.order.moveDown.edit;
+        expect(moved).toMatchObject({ type: 'taskEditorOrder' });
+        expect((moved as { value: string[] }).value.slice(0, 6)).toEqual(['section', 'status', 'project', 'area', 'description', 'dueDate']);
+        expect('headerFields' in value(host.getGtdSettings({})).taskEditor).toBe(false);
+        expect(host.getGtdSettings({ pinHeaderFields: 'yes' } as never)).toMatchObject({ ok: false, error: { code: 'INVALID_INPUT' } });
+    });
+
     it('changes the revision with the settings and the language', async () => {
         freezeClock();
         await seed('base');
@@ -495,6 +513,21 @@ describe('native host contract: Settings › GTD', () => {
         expect(after.gtd).toEqual({ ...before.gtd, inboxProcessing: { ...before.gtd!.inboxProcessing, scheduleEnabled: false } });
         expect({ ...after, gtd: before.gtd, syncPreferencesUpdatedAt: before.syncPreferencesUpdatedAt }).toEqual(before);
         expect(writes).toHaveLength(1);
+    });
+
+    it('offers Next and Someday for new project tasks and stores each choice as a value', async () => {
+        await seed({});
+        const host = await openHost();
+        const row = () => value(host.getGtdSettings({})).hub.defaultProjectTaskStatus;
+        const chosen = () => row().options.filter((option) => option.selected).map((option) => option.value);
+        expect(row().label).toBe('New project tasks start as');
+        expect(row().options.map((option) => [option.value, option.label])).toEqual([['next', 'Next'], ['someday', 'Someday']]);
+        expect(chosen()).toEqual(['next']);
+        for (const choice of ['someday', 'next'] as const) {
+            value(await host.setGtdSetting({ requestId: generateUUID(), edit: row().options.find((option) => option.value === choice)!.edit }));
+            expect(useTaskStore.getState().settings.gtd?.defaultProjectTaskStatus).toBe(choice);
+            expect(chosen()).toEqual([choice]);
+        }
     });
 
     it('writes nothing again for a value already stored, even after a restart', async () => {
@@ -623,6 +656,8 @@ describe('native host contract: Settings › GTD', () => {
             { type: 'defaultScheduleTime', value: 'noon' },
             { type: 'focusTaskLimit', value: 4 },
             { type: 'defaultProjectFlowMode', value: 'serial' },
+            { type: 'defaultProjectTaskStatus', value: 'waiting' },
+            { type: 'defaultProjectTaskStatus', value: 'someday', extra: 1 },
             { type: 'autoArchiveDays', value: 10 },
             { type: 'captureMethod', value: 'video' },
             { type: 'defaultArea', value: 'a-gone' },

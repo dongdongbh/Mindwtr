@@ -169,13 +169,12 @@ export const readNativeTaskDraftSaveRequest = (input: unknown, validateField: (f
     for (const field of fields as SaveField[]) {
         const next = value.patch[field];
         const base = value.base[field];
-        if ((RECURRENCE as readonly string[]).includes(field)
+        if (field !== 'recurrenceRRule' && (RECURRENCE as readonly string[]).includes(field)
             ? !validateField(field, base)
             : field === 'focusedToday' ? typeof base !== 'boolean'
-            : field === 'completedAt' ? !validateField(field, base)
             : field === 'timeSpentMinutes' || REMINDER_LEAD_FIELDS.includes(field) ? !(base === null || validateField(field, base))
             : field === 'relativeStartOffset' ? !(base === null || record(base)) : typeof base !== 'string') return null;
-        if (!validateField(field, next === null && NATIVE_NULLABLE_DRAFT_FIELDS.includes(field) ? undefined : next)) return null;
+        if (!taskEditValuesEqual(base, next) && !validateField(field, next === null && NATIVE_NULLABLE_DRAFT_FIELDS.includes(field) ? undefined : next)) return null;
     }
     return { ...value, ...(attachments ? { attachments } : {}) } as unknown as NativeTaskDraftSaveRequest;
 };

@@ -61,6 +61,41 @@
      "task editor: in German",
      "task editor: an unreadable open mode"
     ]
+   },
+   {
+    "base": "ad010254a",
+    "command": "cd apps/mobile && MINDWTR_DUMP_GTD_SETTINGS=<file> TZ=UTC bunx vitest run components/settings/gtd-settings-screen.parity.test.tsx, with German Review as Durchsicht, Shown and Hidden as Angezeigt and Ausgeblendet, and the German task editor strings filled; only the observations below were replaced, and every other observation matched the frozen one",
+    "observations": [
+     "hub: in German",
+     "task editor: in German"
+    ]
+   },
+   {
+    "base": "367d9ed9f",
+    "command": "cd apps/mobile && MINDWTR_DUMP_GTD_SETTINGS=<file> TZ=UTC bunx vitest run components/settings/gtd-settings-screen.parity.test.tsx, with shorter texts in Settings (all languages); only the texts changed, and every other observation matched the frozen one",
+    "observations": [
+     "hub: defaults",
+     "hub: stored values",
+     "hub: in German",
+     "pomodoro: off",
+     "pomodoro: on",
+     "pomodoro: stored values",
+     "pomodoro: exact alarms denied",
+     "capture: defaults",
+     "capture: stored values",
+     "capture: a deleted default area",
+     "capture: the active area",
+     "capture: in German",
+     "review: defaults",
+     "review: stored values",
+     "archive: defaults",
+     "archive: stored values",
+     "archive: a value no option has",
+     "task editor: defaults",
+     "task editor: a custom layout",
+     "task editor: in German",
+     "task editor: an unreadable open mode"
+    ]
    }
   ],
   "projected": "2026-10-01: New Focus toggle label, description, and default-on switch were inserted into hub observations from the current shared GTD model and RN row; test execution was not requested."
@@ -798,13 +833,13 @@
    {
     "texts": [
      "GTD",
-     "Mindwtr works out of the box. Tune these defaults only when you want a different GTD flow.",
+     "The defaults work well. Change them only if you want a different GTD flow.",
      "Features",
      "Optional signals you can turn on when needed.",
      "Pomodoro timer",
      "Enable the optional Pomodoro panel in Focus view.",
      "Default schedule time",
-     "Optional. Pre-fills manual Start, Due, and Review time fields after you choose a date. Leave blank for date-only.",
+     "Filled in when you pick a date. Leave blank for no time.",
      "Today's focus limit",
      "Maximum tasks you can star for today's focus.",
      "1",
@@ -812,15 +847,15 @@
      "5",
      "10",
      "Include tasks starting today in Today",
-     "Start dates still control availability. When off, available tasks appear in Next Actions unless due, overdue, or manually focused.",
+     "When off, these tasks appear in Next Actions, unless they are due today, overdue or starred.",
      "Default project flow",
-     "Applies only when creating new projects. Existing projects keep their current flow.",
+     "For new projects. Projects you already have do not change.",
      "Parallel",
      "Sequential",
      "Auto-archive done tasks",
-     "Move completed tasks to Archived after the selected number of days.",
+     "Moves done tasks to Archived after this many days.",
      "Task editor layout",
-     "Choose which fields appear when editing a task, including Priority and Time estimate.",
+     "Choose which fields you see when you edit a task.",
      "Capture defaults",
      "Choose whether quick capture starts with text or audio.",
      "Review steps",
@@ -860,12 +895,12 @@
       false
      ],
      [
-      "Auto-archive done tasks|Move completed tasks to Archived after the selected number of days.",
+      "Auto-archive done tasks|Moves done tasks to Archived after this many days.",
       false,
       false
      ],
      [
-      "Task editor layout|Choose which fields appear when editing a task, including Priority and Time estimate.",
+      "Task editor layout|Choose which fields you see when you edit a task.",
       false,
       false
      ],
@@ -914,7 +949,7 @@
    {
     "texts": [
      "GTD",
-     "Mindwtr works out of the box. Tune these defaults only when you want a different GTD flow.",
+     "The defaults work well. Change them only if you want a different GTD flow.",
      "Features",
      "Optional signals you can turn on when needed.",
      "Pomodoro timer",
@@ -922,7 +957,7 @@
      "Pomodoro settings",
      "Custom preset, task linking, and auto-start behavior.",
      "Default schedule time",
-     "Optional. Pre-fills manual Start, Due, and Review time fields after you choose a date. Leave blank for date-only.",
+     "Filled in when you pick a date. Leave blank for no time.",
      "Today's focus limit",
      "Maximum tasks you can star for today's focus.",
      "1",
@@ -930,15 +965,15 @@
      "5",
      "10",
      "Include tasks starting today in Today",
-     "Start dates still control availability. When off, available tasks appear in Next Actions unless due, overdue, or manually focused.",
+     "When off, these tasks appear in Next Actions, unless they are due today, overdue or starred.",
      "Default project flow",
-     "Applies only when creating new projects. Existing projects keep their current flow.",
+     "For new projects. Projects you already have do not change.",
      "Parallel",
      "Sequential",
      "Auto-archive done tasks",
-     "Move completed tasks to Archived after the selected number of days.",
+     "Moves done tasks to Archived after this many days.",
      "Task editor layout",
-     "Choose which fields appear when editing a task, including Priority and Time estimate.",
+     "Choose which fields you see when you edit a task.",
      "Capture defaults",
      "Choose whether quick capture starts with text or audio.",
      "Review steps",
@@ -983,12 +1018,12 @@
       false
      ],
      [
-      "Auto-archive done tasks|Move completed tasks to Archived after the selected number of days.",
+      "Auto-archive done tasks|Moves done tasks to Archived after this many days.",
       false,
       false
      ],
      [
-      "Task editor layout|Choose which fields appear when editing a task, including Priority and Time estimate.",
+      "Task editor layout|Choose which fields you see when you edit a task.",
       false,
       false
      ],
@@ -1046,7 +1081,7 @@
    {
     "texts": [
      "GTD",
-     "Mindwtr works out of the box. Tune these defaults only when you want a different GTD flow.",
+     "The defaults work well. Change them only if you want a different GTD flow.",
      "Features",
      "Optional signals you can turn on when needed.",
      "Pomodoro timer",
@@ -1054,7 +1089,7 @@
      "Pomodoro settings",
      "Custom preset, task linking, and auto-start behavior.",
      "Default schedule time",
-     "Optional. Pre-fills manual Start, Due, and Review time fields after you choose a date. Leave blank for date-only.",
+     "Filled in when you pick a date. Leave blank for no time.",
      "Today's focus limit",
      "Maximum tasks you can star for today's focus.",
      "1",
@@ -1062,15 +1097,15 @@
      "5",
      "10",
      "Include tasks starting today in Today",
-     "Start dates still control availability. When off, available tasks appear in Next Actions unless due, overdue, or manually focused.",
+     "When off, these tasks appear in Next Actions, unless they are due today, overdue or starred.",
      "Default project flow",
-     "Applies only when creating new projects. Existing projects keep their current flow.",
+     "For new projects. Projects you already have do not change.",
      "Parallel",
      "Sequential",
      "Auto-archive done tasks",
-     "Move completed tasks to Archived after the selected number of days.",
+     "Moves done tasks to Archived after this many days.",
      "Task editor layout",
-     "Choose which fields appear when editing a task, including Priority and Time estimate.",
+     "Choose which fields you see when you edit a task.",
      "Capture defaults",
      "Choose whether quick capture starts with text or audio.",
      "Review steps",
@@ -1115,12 +1150,12 @@
       false
      ],
      [
-      "Auto-archive done tasks|Move completed tasks to Archived after the selected number of days.",
+      "Auto-archive done tasks|Moves done tasks to Archived after this many days.",
       false,
       false
      ],
      [
-      "Task editor layout|Choose which fields appear when editing a task, including Priority and Time estimate.",
+      "Task editor layout|Choose which fields you see when you edit a task.",
       false,
       false
      ],
@@ -1171,7 +1206,7 @@
    {
     "texts": [
      "GTD",
-     "Mindwtr works out of the box. Tune these defaults only when you want a different GTD flow.",
+     "The defaults work well. Change them only if you want a different GTD flow.",
      "Features",
      "Optional signals you can turn on when needed.",
      "Pomodoro timer",
@@ -1179,7 +1214,7 @@
      "Pomodoro settings",
      "Custom preset, task linking, and auto-start behavior.",
      "Default schedule time",
-     "Optional. Pre-fills manual Start, Due, and Review time fields after you choose a date. Leave blank for date-only.",
+     "Filled in when you pick a date. Leave blank for no time.",
      "Today's focus limit",
      "Maximum tasks you can star for today's focus.",
      "1",
@@ -1187,15 +1222,15 @@
      "5",
      "10",
      "Include tasks starting today in Today",
-     "Start dates still control availability. When off, available tasks appear in Next Actions unless due, overdue, or manually focused.",
+     "When off, these tasks appear in Next Actions, unless they are due today, overdue or starred.",
      "Default project flow",
-     "Applies only when creating new projects. Existing projects keep their current flow.",
+     "For new projects. Projects you already have do not change.",
      "Parallel",
      "Sequential",
      "Auto-archive done tasks",
-     "Move completed tasks to Archived after the selected number of days.",
+     "Moves done tasks to Archived after this many days.",
      "Task editor layout",
-     "Choose which fields appear when editing a task, including Priority and Time estimate.",
+     "Choose which fields you see when you edit a task.",
      "Capture defaults",
      "Choose whether quick capture starts with text or audio.",
      "Review steps",
@@ -1240,12 +1275,12 @@
       false
      ],
      [
-      "Auto-archive done tasks|Move completed tasks to Archived after the selected number of days.",
+      "Auto-archive done tasks|Moves done tasks to Archived after this many days.",
       false,
       false
      ],
      [
-      "Task editor layout|Choose which fields appear when editing a task, including Priority and Time estimate.",
+      "Task editor layout|Choose which fields you see when you edit a task.",
       false,
       false
      ],
@@ -1315,7 +1350,7 @@
    {
     "texts": [
      "GTD",
-     "Mindwtr works out of the box. Tune these defaults only when you want a different GTD flow.",
+     "The defaults work well. Change them only if you want a different GTD flow.",
      "Features",
      "Optional signals you can turn on when needed.",
      "Pomodoro timer",
@@ -1323,7 +1358,7 @@
      "Pomodoro settings",
      "Custom preset, task linking, and auto-start behavior.",
      "Default schedule time",
-     "Optional. Pre-fills manual Start, Due, and Review time fields after you choose a date. Leave blank for date-only.",
+     "Filled in when you pick a date. Leave blank for no time.",
      "Today's focus limit",
      "Maximum tasks you can star for today's focus.",
      "1",
@@ -1331,15 +1366,15 @@
      "5",
      "10",
      "Include tasks starting today in Today",
-     "Start dates still control availability. When off, available tasks appear in Next Actions unless due, overdue, or manually focused.",
+     "When off, these tasks appear in Next Actions, unless they are due today, overdue or starred.",
      "Default project flow",
-     "Applies only when creating new projects. Existing projects keep their current flow.",
+     "For new projects. Projects you already have do not change.",
      "Parallel",
      "Sequential",
      "Auto-archive done tasks",
-     "Move completed tasks to Archived after the selected number of days.",
+     "Moves done tasks to Archived after this many days.",
      "Task editor layout",
-     "Choose which fields appear when editing a task, including Priority and Time estimate.",
+     "Choose which fields you see when you edit a task.",
      "Capture defaults",
      "Choose whether quick capture starts with text or audio.",
      "Review steps",
@@ -1384,12 +1419,12 @@
       false
      ],
      [
-      "Auto-archive done tasks|Move completed tasks to Archived after the selected number of days.",
+      "Auto-archive done tasks|Moves done tasks to Archived after this many days.",
       false,
       false
      ],
      [
-      "Task editor layout|Choose which fields appear when editing a task, including Priority and Time estimate.",
+      "Task editor layout|Choose which fields you see when you edit a task.",
       false,
       false
      ],
@@ -1438,7 +1473,7 @@
    {
     "texts": [
      "GTD",
-     "Mindwtr works out of the box. Tune these defaults only when you want a different GTD flow.",
+     "The defaults work well. Change them only if you want a different GTD flow.",
      "Features",
      "Optional signals you can turn on when needed.",
      "Pomodoro timer",
@@ -1446,7 +1481,7 @@
      "Pomodoro settings",
      "Custom preset, task linking, and auto-start behavior.",
      "Default schedule time",
-     "Optional. Pre-fills manual Start, Due, and Review time fields after you choose a date. Leave blank for date-only.",
+     "Filled in when you pick a date. Leave blank for no time.",
      "Today's focus limit",
      "Maximum tasks you can star for today's focus.",
      "1",
@@ -1454,15 +1489,15 @@
      "5",
      "10",
      "Include tasks starting today in Today",
-     "Start dates still control availability. When off, available tasks appear in Next Actions unless due, overdue, or manually focused.",
+     "When off, these tasks appear in Next Actions, unless they are due today, overdue or starred.",
      "Default project flow",
-     "Applies only when creating new projects. Existing projects keep their current flow.",
+     "For new projects. Projects you already have do not change.",
      "Parallel",
      "Sequential",
      "Auto-archive done tasks",
-     "Move completed tasks to Archived after the selected number of days.",
+     "Moves done tasks to Archived after this many days.",
      "Task editor layout",
-     "Choose which fields appear when editing a task, including Priority and Time estimate.",
+     "Choose which fields you see when you edit a task.",
      "Capture defaults",
      "Choose whether quick capture starts with text or audio.",
      "Review steps",
@@ -1507,12 +1542,12 @@
       false
      ],
      [
-      "Auto-archive done tasks|Move completed tasks to Archived after the selected number of days.",
+      "Auto-archive done tasks|Moves done tasks to Archived after this many days.",
       false,
       false
      ],
      [
-      "Task editor layout|Choose which fields appear when editing a task, including Priority and Time estimate.",
+      "Task editor layout|Choose which fields you see when you edit a task.",
       false,
       false
      ],
@@ -1583,7 +1618,7 @@
    {
     "texts": [
      "GTD",
-     "Mindwtr works out of the box. Tune these defaults only when you want a different GTD flow.",
+     "The defaults work well. Change them only if you want a different GTD flow.",
      "Features",
      "Optional signals you can turn on when needed.",
      "Pomodoro timer",
@@ -1591,7 +1626,7 @@
      "Pomodoro settings",
      "Custom preset, task linking, and auto-start behavior.",
      "Default schedule time",
-     "Optional. Pre-fills manual Start, Due, and Review time fields after you choose a date. Leave blank for date-only.",
+     "Filled in when you pick a date. Leave blank for no time.",
      "Today's focus limit",
      "Maximum tasks you can star for today's focus.",
      "1",
@@ -1599,15 +1634,15 @@
      "5",
      "10",
      "Include tasks starting today in Today",
-     "Start dates still control availability. When off, available tasks appear in Next Actions unless due, overdue, or manually focused.",
+     "When off, these tasks appear in Next Actions, unless they are due today, overdue or starred.",
      "Default project flow",
-     "Applies only when creating new projects. Existing projects keep their current flow.",
+     "For new projects. Projects you already have do not change.",
      "Parallel",
      "Sequential",
      "Auto-archive done tasks",
-     "Move completed tasks to Archived after the selected number of days.",
+     "Moves done tasks to Archived after this many days.",
      "Task editor layout",
-     "Choose which fields appear when editing a task, including Priority and Time estimate.",
+     "Choose which fields you see when you edit a task.",
      "Capture defaults",
      "Choose whether quick capture starts with text or audio.",
      "Review steps",
@@ -1652,12 +1687,12 @@
       false
      ],
      [
-      "Auto-archive done tasks|Move completed tasks to Archived after the selected number of days.",
+      "Auto-archive done tasks|Moves done tasks to Archived after this many days.",
       false,
       false
      ],
      [
-      "Task editor layout|Choose which fields appear when editing a task, including Priority and Time estimate.",
+      "Task editor layout|Choose which fields you see when you edit a task.",
       false,
       false
      ],
@@ -1706,7 +1741,7 @@
    {
     "texts": [
      "GTD",
-     "Mindwtr works out of the box. Tune these defaults only when you want a different GTD flow.",
+     "The defaults work well. Change them only if you want a different GTD flow.",
      "Features",
      "Optional signals you can turn on when needed.",
      "Pomodoro timer",
@@ -1714,7 +1749,7 @@
      "Pomodoro settings",
      "Custom preset, task linking, and auto-start behavior.",
      "Default schedule time",
-     "Optional. Pre-fills manual Start, Due, and Review time fields after you choose a date. Leave blank for date-only.",
+     "Filled in when you pick a date. Leave blank for no time.",
      "Today's focus limit",
      "Maximum tasks you can star for today's focus.",
      "1",
@@ -1722,15 +1757,15 @@
      "5",
      "10",
      "Include tasks starting today in Today",
-     "Start dates still control availability. When off, available tasks appear in Next Actions unless due, overdue, or manually focused.",
+     "When off, these tasks appear in Next Actions, unless they are due today, overdue or starred.",
      "Default project flow",
-     "Applies only when creating new projects. Existing projects keep their current flow.",
+     "For new projects. Projects you already have do not change.",
      "Parallel",
      "Sequential",
      "Auto-archive done tasks",
-     "Move completed tasks to Archived after the selected number of days.",
+     "Moves done tasks to Archived after this many days.",
      "Task editor layout",
-     "Choose which fields appear when editing a task, including Priority and Time estimate.",
+     "Choose which fields you see when you edit a task.",
      "Capture defaults",
      "Choose whether quick capture starts with text or audio.",
      "Review steps",
@@ -1775,12 +1810,12 @@
       false
      ],
      [
-      "Auto-archive done tasks|Move completed tasks to Archived after the selected number of days.",
+      "Auto-archive done tasks|Moves done tasks to Archived after this many days.",
       false,
       false
      ],
      [
-      "Task editor layout|Choose which fields appear when editing a task, including Priority and Time estimate.",
+      "Task editor layout|Choose which fields you see when you edit a task.",
       false,
       false
      ],
@@ -1829,7 +1864,7 @@
    {
     "texts": [
      "GTD",
-     "Mindwtr works out of the box. Tune these defaults only when you want a different GTD flow.",
+     "The defaults work well. Change them only if you want a different GTD flow.",
      "Features",
      "Optional signals you can turn on when needed.",
      "Pomodoro timer",
@@ -1837,7 +1872,7 @@
      "Pomodoro settings",
      "Custom preset, task linking, and auto-start behavior.",
      "Default schedule time",
-     "Optional. Pre-fills manual Start, Due, and Review time fields after you choose a date. Leave blank for date-only.",
+     "Filled in when you pick a date. Leave blank for no time.",
      "Today's focus limit",
      "Maximum tasks you can star for today's focus.",
      "1",
@@ -1845,15 +1880,15 @@
      "5",
      "10",
      "Include tasks starting today in Today",
-     "Start dates still control availability. When off, available tasks appear in Next Actions unless due, overdue, or manually focused.",
+     "When off, these tasks appear in Next Actions, unless they are due today, overdue or starred.",
      "Default project flow",
-     "Applies only when creating new projects. Existing projects keep their current flow.",
+     "For new projects. Projects you already have do not change.",
      "Parallel",
      "Sequential",
      "Auto-archive done tasks",
-     "Move completed tasks to Archived after the selected number of days.",
+     "Moves done tasks to Archived after this many days.",
      "Task editor layout",
-     "Choose which fields appear when editing a task, including Priority and Time estimate.",
+     "Choose which fields you see when you edit a task.",
      "Capture defaults",
      "Choose whether quick capture starts with text or audio.",
      "Review steps",
@@ -1898,12 +1933,12 @@
       false
      ],
      [
-      "Auto-archive done tasks|Move completed tasks to Archived after the selected number of days.",
+      "Auto-archive done tasks|Moves done tasks to Archived after this many days.",
       false,
       false
      ],
      [
-      "Task editor layout|Choose which fields appear when editing a task, including Priority and Time estimate.",
+      "Task editor layout|Choose which fields you see when you edit a task.",
       false,
       false
      ],
@@ -1975,7 +2010,7 @@
    {
     "texts": [
      "GTD",
-     "Mindwtr works out of the box. Tune these defaults only when you want a different GTD flow.",
+     "The defaults work well. Change them only if you want a different GTD flow.",
      "Features",
      "Optional signals you can turn on when needed.",
      "Pomodoro timer",
@@ -1983,7 +2018,7 @@
      "Pomodoro settings",
      "Custom preset, task linking, and auto-start behavior.",
      "Default schedule time",
-     "Optional. Pre-fills manual Start, Due, and Review time fields after you choose a date. Leave blank for date-only.",
+     "Filled in when you pick a date. Leave blank for no time.",
      "Today's focus limit",
      "Maximum tasks you can star for today's focus.",
      "1",
@@ -1991,15 +2026,15 @@
      "5",
      "10",
      "Include tasks starting today in Today",
-     "Start dates still control availability. When off, available tasks appear in Next Actions unless due, overdue, or manually focused.",
+     "When off, these tasks appear in Next Actions, unless they are due today, overdue or starred.",
      "Default project flow",
-     "Applies only when creating new projects. Existing projects keep their current flow.",
+     "For new projects. Projects you already have do not change.",
      "Parallel",
      "Sequential",
      "Auto-archive done tasks",
-     "Move completed tasks to Archived after the selected number of days.",
+     "Moves done tasks to Archived after this many days.",
      "Task editor layout",
-     "Choose which fields appear when editing a task, including Priority and Time estimate.",
+     "Choose which fields you see when you edit a task.",
      "Capture defaults",
      "Choose whether quick capture starts with text or audio.",
      "Review steps",
@@ -2044,12 +2079,12 @@
       false
      ],
      [
-      "Auto-archive done tasks|Move completed tasks to Archived after the selected number of days.",
+      "Auto-archive done tasks|Moves done tasks to Archived after this many days.",
       false,
       false
      ],
      [
-      "Task editor layout|Choose which fields appear when editing a task, including Priority and Time estimate.",
+      "Task editor layout|Choose which fields you see when you edit a task.",
       false,
       false
      ],
@@ -2098,7 +2133,7 @@
    {
     "texts": [
      "GTD",
-     "Mindwtr works out of the box. Tune these defaults only when you want a different GTD flow.",
+     "The defaults work well. Change them only if you want a different GTD flow.",
      "Features",
      "Optional signals you can turn on when needed.",
      "Pomodoro timer",
@@ -2106,7 +2141,7 @@
      "Pomodoro settings",
      "Custom preset, task linking, and auto-start behavior.",
      "Default schedule time",
-     "Optional. Pre-fills manual Start, Due, and Review time fields after you choose a date. Leave blank for date-only.",
+     "Filled in when you pick a date. Leave blank for no time.",
      "Today's focus limit",
      "Maximum tasks you can star for today's focus.",
      "1",
@@ -2114,15 +2149,15 @@
      "5",
      "10",
      "Include tasks starting today in Today",
-     "Start dates still control availability. When off, available tasks appear in Next Actions unless due, overdue, or manually focused.",
+     "When off, these tasks appear in Next Actions, unless they are due today, overdue or starred.",
      "Default project flow",
-     "Applies only when creating new projects. Existing projects keep their current flow.",
+     "For new projects. Projects you already have do not change.",
      "Parallel",
      "Sequential",
      "Auto-archive done tasks",
-     "Move completed tasks to Archived after the selected number of days.",
+     "Moves done tasks to Archived after this many days.",
      "Task editor layout",
-     "Choose which fields appear when editing a task, including Priority and Time estimate.",
+     "Choose which fields you see when you edit a task.",
      "Capture defaults",
      "Choose whether quick capture starts with text or audio.",
      "Review steps",
@@ -2167,12 +2202,12 @@
       false
      ],
      [
-      "Auto-archive done tasks|Move completed tasks to Archived after the selected number of days.",
+      "Auto-archive done tasks|Moves done tasks to Archived after this many days.",
       false,
       false
      ],
      [
-      "Task editor layout|Choose which fields appear when editing a task, including Priority and Time estimate.",
+      "Task editor layout|Choose which fields you see when you edit a task.",
       false,
       false
      ],
@@ -2221,7 +2256,7 @@
    {
     "texts": [
      "GTD",
-     "Mindwtr works out of the box. Tune these defaults only when you want a different GTD flow.",
+     "The defaults work well. Change them only if you want a different GTD flow.",
      "Features",
      "Optional signals you can turn on when needed.",
      "Pomodoro timer",
@@ -2229,7 +2264,7 @@
      "Pomodoro settings",
      "Custom preset, task linking, and auto-start behavior.",
      "Default schedule time",
-     "Optional. Pre-fills manual Start, Due, and Review time fields after you choose a date. Leave blank for date-only.",
+     "Filled in when you pick a date. Leave blank for no time.",
      "Today's focus limit",
      "Maximum tasks you can star for today's focus.",
      "1",
@@ -2237,15 +2272,15 @@
      "5",
      "10",
      "Include tasks starting today in Today",
-     "Start dates still control availability. When off, available tasks appear in Next Actions unless due, overdue, or manually focused.",
+     "When off, these tasks appear in Next Actions, unless they are due today, overdue or starred.",
      "Default project flow",
-     "Applies only when creating new projects. Existing projects keep their current flow.",
+     "For new projects. Projects you already have do not change.",
      "Parallel",
      "Sequential",
      "Auto-archive done tasks",
-     "Move completed tasks to Archived after the selected number of days.",
+     "Moves done tasks to Archived after this many days.",
      "Task editor layout",
-     "Choose which fields appear when editing a task, including Priority and Time estimate.",
+     "Choose which fields you see when you edit a task.",
      "Capture defaults",
      "Choose whether quick capture starts with text or audio.",
      "Review steps",
@@ -2290,12 +2325,12 @@
       false
      ],
      [
-      "Auto-archive done tasks|Move completed tasks to Archived after the selected number of days.",
+      "Auto-archive done tasks|Moves done tasks to Archived after this many days.",
       false,
       false
      ],
      [
-      "Task editor layout|Choose which fields appear when editing a task, including Priority and Time estimate.",
+      "Task editor layout|Choose which fields you see when you edit a task.",
       false,
       false
      ],
@@ -2350,7 +2385,7 @@
    {
     "texts": [
      "GTD",
-     "Mindwtr works out of the box. Tune these defaults only when you want a different GTD flow.",
+     "The defaults work well. Change them only if you want a different GTD flow.",
      "Features",
      "Optional signals you can turn on when needed.",
      "Pomodoro timer",
@@ -2358,7 +2393,7 @@
      "Pomodoro settings",
      "Custom preset, task linking, and auto-start behavior.",
      "Default schedule time",
-     "Optional. Pre-fills manual Start, Due, and Review time fields after you choose a date. Leave blank for date-only.",
+     "Filled in when you pick a date. Leave blank for no time.",
      "Today's focus limit",
      "Maximum tasks you can star for today's focus.",
      "1",
@@ -2366,15 +2401,15 @@
      "5",
      "10",
      "Include tasks starting today in Today",
-     "Start dates still control availability. When off, available tasks appear in Next Actions unless due, overdue, or manually focused.",
+     "When off, these tasks appear in Next Actions, unless they are due today, overdue or starred.",
      "Default project flow",
-     "Applies only when creating new projects. Existing projects keep their current flow.",
+     "For new projects. Projects you already have do not change.",
      "Parallel",
      "Sequential",
      "Auto-archive done tasks",
-     "Move completed tasks to Archived after the selected number of days.",
+     "Moves done tasks to Archived after this many days.",
      "Task editor layout",
-     "Choose which fields appear when editing a task, including Priority and Time estimate.",
+     "Choose which fields you see when you edit a task.",
      "Capture defaults",
      "Choose whether quick capture starts with text or audio.",
      "Review steps",
@@ -2419,12 +2454,12 @@
       false
      ],
      [
-      "Auto-archive done tasks|Move completed tasks to Archived after the selected number of days.",
+      "Auto-archive done tasks|Moves done tasks to Archived after this many days.",
       false,
       false
      ],
      [
-      "Task editor layout|Choose which fields appear when editing a task, including Priority and Time estimate.",
+      "Task editor layout|Choose which fields you see when you edit a task.",
       false,
       false
      ],
@@ -2473,7 +2508,7 @@
    {
     "texts": [
      "GTD",
-     "Mindwtr works out of the box. Tune these defaults only when you want a different GTD flow.",
+     "The defaults work well. Change them only if you want a different GTD flow.",
      "Features",
      "Optional signals you can turn on when needed.",
      "Pomodoro timer",
@@ -2481,7 +2516,7 @@
      "Pomodoro settings",
      "Custom preset, task linking, and auto-start behavior.",
      "Default schedule time",
-     "Optional. Pre-fills manual Start, Due, and Review time fields after you choose a date. Leave blank for date-only.",
+     "Filled in when you pick a date. Leave blank for no time.",
      "Today's focus limit",
      "Maximum tasks you can star for today's focus.",
      "1",
@@ -2489,15 +2524,15 @@
      "5",
      "10",
      "Include tasks starting today in Today",
-     "Start dates still control availability. When off, available tasks appear in Next Actions unless due, overdue, or manually focused.",
+     "When off, these tasks appear in Next Actions, unless they are due today, overdue or starred.",
      "Default project flow",
-     "Applies only when creating new projects. Existing projects keep their current flow.",
+     "For new projects. Projects you already have do not change.",
      "Parallel",
      "Sequential",
      "Auto-archive done tasks",
-     "Move completed tasks to Archived after the selected number of days.",
+     "Moves done tasks to Archived after this many days.",
      "Task editor layout",
-     "Choose which fields appear when editing a task, including Priority and Time estimate.",
+     "Choose which fields you see when you edit a task.",
      "Capture defaults",
      "Choose whether quick capture starts with text or audio.",
      "Review steps",
@@ -2542,12 +2577,12 @@
       false
      ],
      [
-      "Auto-archive done tasks|Move completed tasks to Archived after the selected number of days.",
+      "Auto-archive done tasks|Moves done tasks to Archived after this many days.",
       false,
       false
      ],
      [
-      "Task editor layout|Choose which fields appear when editing a task, including Priority and Time estimate.",
+      "Task editor layout|Choose which fields you see when you edit a task.",
       false,
       false
      ],
@@ -2619,7 +2654,7 @@
    {
     "texts": [
      "GTD",
-     "Mindwtr works out of the box. Tune these defaults only when you want a different GTD flow.",
+     "The defaults work well. Change them only if you want a different GTD flow.",
      "Features",
      "Optional signals you can turn on when needed.",
      "Pomodoro timer",
@@ -2627,7 +2662,7 @@
      "Pomodoro settings",
      "Custom preset, task linking, and auto-start behavior.",
      "Default schedule time",
-     "Optional. Pre-fills manual Start, Due, and Review time fields after you choose a date. Leave blank for date-only.",
+     "Filled in when you pick a date. Leave blank for no time.",
      "Today's focus limit",
      "Maximum tasks you can star for today's focus.",
      "1",
@@ -2635,15 +2670,15 @@
      "5",
      "10",
      "Include tasks starting today in Today",
-     "Start dates still control availability. When off, available tasks appear in Next Actions unless due, overdue, or manually focused.",
+     "When off, these tasks appear in Next Actions, unless they are due today, overdue or starred.",
      "Default project flow",
-     "Applies only when creating new projects. Existing projects keep their current flow.",
+     "For new projects. Projects you already have do not change.",
      "Parallel",
      "Sequential",
      "Auto-archive done tasks",
-     "Move completed tasks to Archived after the selected number of days.",
+     "Moves done tasks to Archived after this many days.",
      "Task editor layout",
-     "Choose which fields appear when editing a task, including Priority and Time estimate.",
+     "Choose which fields you see when you edit a task.",
      "Capture defaults",
      "Choose whether quick capture starts with text or audio.",
      "Review steps",
@@ -2688,12 +2723,12 @@
       false
      ],
      [
-      "Auto-archive done tasks|Move completed tasks to Archived after the selected number of days.",
+      "Auto-archive done tasks|Moves done tasks to Archived after this many days.",
       false,
       false
      ],
      [
-      "Task editor layout|Choose which fields appear when editing a task, including Priority and Time estimate.",
+      "Task editor layout|Choose which fields you see when you edit a task.",
       false,
       false
      ],
@@ -2744,7 +2779,7 @@
    {
     "texts": [
      "GTD",
-     "Mindwtr works out of the box. Tune these defaults only when you want a different GTD flow.",
+     "The defaults work well. Change them only if you want a different GTD flow.",
      "Features",
      "Optional signals you can turn on when needed.",
      "Pomodoro timer",
@@ -2752,7 +2787,7 @@
      "Pomodoro settings",
      "Custom preset, task linking, and auto-start behavior.",
      "Default schedule time",
-     "Optional. Pre-fills manual Start, Due, and Review time fields after you choose a date. Leave blank for date-only.",
+     "Filled in when you pick a date. Leave blank for no time.",
      "Today's focus limit",
      "Maximum tasks you can star for today's focus.",
      "1",
@@ -2760,15 +2795,15 @@
      "5",
      "10",
      "Include tasks starting today in Today",
-     "Start dates still control availability. When off, available tasks appear in Next Actions unless due, overdue, or manually focused.",
+     "When off, these tasks appear in Next Actions, unless they are due today, overdue or starred.",
      "Default project flow",
-     "Applies only when creating new projects. Existing projects keep their current flow.",
+     "For new projects. Projects you already have do not change.",
      "Parallel",
      "Sequential",
      "Auto-archive done tasks",
-     "Move completed tasks to Archived after the selected number of days.",
+     "Moves done tasks to Archived after this many days.",
      "Task editor layout",
-     "Choose which fields appear when editing a task, including Priority and Time estimate.",
+     "Choose which fields you see when you edit a task.",
      "Capture defaults",
      "Choose whether quick capture starts with text or audio.",
      "Review steps",
@@ -2813,12 +2848,12 @@
       false
      ],
      [
-      "Auto-archive done tasks|Move completed tasks to Archived after the selected number of days.",
+      "Auto-archive done tasks|Moves done tasks to Archived after this many days.",
       false,
       false
      ],
      [
-      "Task editor layout|Choose which fields appear when editing a task, including Priority and Time estimate.",
+      "Task editor layout|Choose which fields you see when you edit a task.",
       false,
       false
      ],
@@ -2869,7 +2904,7 @@
    {
     "texts": [
      "GTD",
-     "Mindwtr works out of the box. Tune these defaults only when you want a different GTD flow.",
+     "The defaults work well. Change them only if you want a different GTD flow.",
      "Features",
      "Optional signals you can turn on when needed.",
      "Pomodoro timer",
@@ -2877,7 +2912,7 @@
      "Pomodoro settings",
      "Custom preset, task linking, and auto-start behavior.",
      "Default schedule time",
-     "Optional. Pre-fills manual Start, Due, and Review time fields after you choose a date. Leave blank for date-only.",
+     "Filled in when you pick a date. Leave blank for no time.",
      "Today's focus limit",
      "Maximum tasks you can star for today's focus.",
      "1",
@@ -2885,15 +2920,15 @@
      "5",
      "10",
      "Include tasks starting today in Today",
-     "Start dates still control availability. When off, available tasks appear in Next Actions unless due, overdue, or manually focused.",
+     "When off, these tasks appear in Next Actions, unless they are due today, overdue or starred.",
      "Default project flow",
-     "Applies only when creating new projects. Existing projects keep their current flow.",
+     "For new projects. Projects you already have do not change.",
      "Parallel",
      "Sequential",
      "Auto-archive done tasks",
-     "Move completed tasks to Archived after the selected number of days.",
+     "Moves done tasks to Archived after this many days.",
      "Task editor layout",
-     "Choose which fields appear when editing a task, including Priority and Time estimate.",
+     "Choose which fields you see when you edit a task.",
      "Capture defaults",
      "Choose whether quick capture starts with text or audio.",
      "Review steps",
@@ -2938,12 +2973,12 @@
       false
      ],
      [
-      "Auto-archive done tasks|Move completed tasks to Archived after the selected number of days.",
+      "Auto-archive done tasks|Moves done tasks to Archived after this many days.",
       false,
       false
      ],
      [
-      "Task editor layout|Choose which fields appear when editing a task, including Priority and Time estimate.",
+      "Task editor layout|Choose which fields you see when you edit a task.",
       false,
       false
      ],
@@ -2994,7 +3029,7 @@
    {
     "texts": [
      "GTD",
-     "Mindwtr works out of the box. Tune these defaults only when you want a different GTD flow.",
+     "The defaults work well. Change them only if you want a different GTD flow.",
      "Features",
      "Optional signals you can turn on when needed.",
      "Pomodoro timer",
@@ -3002,7 +3037,7 @@
      "Pomodoro settings",
      "Custom preset, task linking, and auto-start behavior.",
      "Default schedule time",
-     "Optional. Pre-fills manual Start, Due, and Review time fields after you choose a date. Leave blank for date-only.",
+     "Filled in when you pick a date. Leave blank for no time.",
      "Today's focus limit",
      "Maximum tasks you can star for today's focus.",
      "1",
@@ -3010,15 +3045,15 @@
      "5",
      "10",
      "Include tasks starting today in Today",
-     "Start dates still control availability. When off, available tasks appear in Next Actions unless due, overdue, or manually focused.",
+     "When off, these tasks appear in Next Actions, unless they are due today, overdue or starred.",
      "Default project flow",
-     "Applies only when creating new projects. Existing projects keep their current flow.",
+     "For new projects. Projects you already have do not change.",
      "Parallel",
      "Sequential",
      "Auto-archive done tasks",
-     "Move completed tasks to Archived after the selected number of days.",
+     "Moves done tasks to Archived after this many days.",
      "Task editor layout",
-     "Choose which fields appear when editing a task, including Priority and Time estimate.",
+     "Choose which fields you see when you edit a task.",
      "Capture defaults",
      "Choose whether quick capture starts with text or audio.",
      "Review steps",
@@ -3063,12 +3098,12 @@
       false
      ],
      [
-      "Auto-archive done tasks|Move completed tasks to Archived after the selected number of days.",
+      "Auto-archive done tasks|Moves done tasks to Archived after this many days.",
       false,
       false
      ],
      [
-      "Task editor layout|Choose which fields appear when editing a task, including Priority and Time estimate.",
+      "Task editor layout|Choose which fields you see when you edit a task.",
       false,
       false
      ],
@@ -3119,7 +3154,7 @@
    {
     "texts": [
      "GTD",
-     "Mindwtr works out of the box. Tune these defaults only when you want a different GTD flow.",
+     "The defaults work well. Change them only if you want a different GTD flow.",
      "Features",
      "Optional signals you can turn on when needed.",
      "Pomodoro timer",
@@ -3127,7 +3162,7 @@
      "Pomodoro settings",
      "Custom preset, task linking, and auto-start behavior.",
      "Default schedule time",
-     "Optional. Pre-fills manual Start, Due, and Review time fields after you choose a date. Leave blank for date-only.",
+     "Filled in when you pick a date. Leave blank for no time.",
      "Today's focus limit",
      "Maximum tasks you can star for today's focus.",
      "1",
@@ -3135,15 +3170,15 @@
      "5",
      "10",
      "Include tasks starting today in Today",
-     "Start dates still control availability. When off, available tasks appear in Next Actions unless due, overdue, or manually focused.",
+     "When off, these tasks appear in Next Actions, unless they are due today, overdue or starred.",
      "Default project flow",
-     "Applies only when creating new projects. Existing projects keep their current flow.",
+     "For new projects. Projects you already have do not change.",
      "Parallel",
      "Sequential",
      "Auto-archive done tasks",
-     "Move completed tasks to Archived after the selected number of days.",
+     "Moves done tasks to Archived after this many days.",
      "Task editor layout",
-     "Choose which fields appear when editing a task, including Priority and Time estimate.",
+     "Choose which fields you see when you edit a task.",
      "Capture defaults",
      "Choose whether quick capture starts with text or audio.",
      "Review steps",
@@ -3188,12 +3223,12 @@
       false
      ],
      [
-      "Auto-archive done tasks|Move completed tasks to Archived after the selected number of days.",
+      "Auto-archive done tasks|Moves done tasks to Archived after this many days.",
       false,
       false
      ],
      [
-      "Task editor layout|Choose which fields appear when editing a task, including Priority and Time estimate.",
+      "Task editor layout|Choose which fields you see when you edit a task.",
       false,
       false
      ],
@@ -3244,13 +3279,13 @@
    {
     "texts": [
      "GTD",
-     "Mindwtr works out of the box. Tune these defaults only when you want a different GTD flow.",
+     "The defaults work well. Change them only if you want a different GTD flow.",
      "Features",
      "Optional signals you can turn on when needed.",
      "Pomodoro timer",
      "Enable the optional Pomodoro panel in Focus view.",
      "Default schedule time",
-     "Optional. Pre-fills manual Start, Due, and Review time fields after you choose a date. Leave blank for date-only.",
+     "Filled in when you pick a date. Leave blank for no time.",
      "Today's focus limit",
      "Maximum tasks you can star for today's focus.",
      "1",
@@ -3258,15 +3293,15 @@
      "5",
      "10",
      "Include tasks starting today in Today",
-     "Start dates still control availability. When off, available tasks appear in Next Actions unless due, overdue, or manually focused.",
+     "When off, these tasks appear in Next Actions, unless they are due today, overdue or starred.",
      "Default project flow",
-     "Applies only when creating new projects. Existing projects keep their current flow.",
+     "For new projects. Projects you already have do not change.",
      "Parallel",
      "Sequential",
      "Auto-archive done tasks",
-     "Move completed tasks to Archived after the selected number of days.",
+     "Moves done tasks to Archived after this many days.",
      "Task editor layout",
-     "Choose which fields appear when editing a task, including Priority and Time estimate.",
+     "Choose which fields you see when you edit a task.",
      "Capture defaults",
      "Choose whether quick capture starts with text or audio.",
      "Review steps",
@@ -3306,12 +3341,12 @@
       false
      ],
      [
-      "Auto-archive done tasks|Move completed tasks to Archived after the selected number of days.",
+      "Auto-archive done tasks|Moves done tasks to Archived after this many days.",
       false,
       false
      ],
      [
-      "Task editor layout|Choose which fields appear when editing a task, including Priority and Time estimate.",
+      "Task editor layout|Choose which fields you see when you edit a task.",
       false,
       false
      ],
@@ -3371,7 +3406,7 @@
    {
     "texts": [
      "GTD",
-     "Mindwtr works out of the box. Tune these defaults only when you want a different GTD flow.",
+     "The defaults work well. Change them only if you want a different GTD flow.",
      "Features",
      "Optional signals you can turn on when needed.",
      "Pomodoro timer",
@@ -3379,7 +3414,7 @@
      "Pomodoro settings",
      "Custom preset, task linking, and auto-start behavior.",
      "Default schedule time",
-     "Optional. Pre-fills manual Start, Due, and Review time fields after you choose a date. Leave blank for date-only.",
+     "Filled in when you pick a date. Leave blank for no time.",
      "Today's focus limit",
      "Maximum tasks you can star for today's focus.",
      "1",
@@ -3387,15 +3422,15 @@
      "5",
      "10",
      "Include tasks starting today in Today",
-     "Start dates still control availability. When off, available tasks appear in Next Actions unless due, overdue, or manually focused.",
+     "When off, these tasks appear in Next Actions, unless they are due today, overdue or starred.",
      "Default project flow",
-     "Applies only when creating new projects. Existing projects keep their current flow.",
+     "For new projects. Projects you already have do not change.",
      "Parallel",
      "Sequential",
      "Auto-archive done tasks",
-     "Move completed tasks to Archived after the selected number of days.",
+     "Moves done tasks to Archived after this many days.",
      "Task editor layout",
-     "Choose which fields appear when editing a task, including Priority and Time estimate.",
+     "Choose which fields you see when you edit a task.",
      "Capture defaults",
      "Choose whether quick capture starts with text or audio.",
      "Review steps",
@@ -3440,12 +3475,12 @@
       false
      ],
      [
-      "Auto-archive done tasks|Move completed tasks to Archived after the selected number of days.",
+      "Auto-archive done tasks|Moves done tasks to Archived after this many days.",
       false,
       false
      ],
      [
-      "Task editor layout|Choose which fields appear when editing a task, including Priority and Time estimate.",
+      "Task editor layout|Choose which fields you see when you edit a task.",
       false,
       false
      ],
@@ -3494,7 +3529,7 @@
    {
     "texts": [
      "GTD",
-     "Mindwtr works out of the box. Tune these defaults only when you want a different GTD flow.",
+     "The defaults work well. Change them only if you want a different GTD flow.",
      "Features",
      "Optional signals you can turn on when needed.",
      "Pomodoro timer",
@@ -3502,7 +3537,7 @@
      "Pomodoro settings",
      "Custom preset, task linking, and auto-start behavior.",
      "Default schedule time",
-     "Optional. Pre-fills manual Start, Due, and Review time fields after you choose a date. Leave blank for date-only.",
+     "Filled in when you pick a date. Leave blank for no time.",
      "Today's focus limit",
      "Maximum tasks you can star for today's focus.",
      "1",
@@ -3510,15 +3545,15 @@
      "5",
      "10",
      "Include tasks starting today in Today",
-     "Start dates still control availability. When off, available tasks appear in Next Actions unless due, overdue, or manually focused.",
+     "When off, these tasks appear in Next Actions, unless they are due today, overdue or starred.",
      "Default project flow",
-     "Applies only when creating new projects. Existing projects keep their current flow.",
+     "For new projects. Projects you already have do not change.",
      "Parallel",
      "Sequential",
      "Auto-archive done tasks",
-     "Move completed tasks to Archived after the selected number of days.",
+     "Moves done tasks to Archived after this many days.",
      "Task editor layout",
-     "Choose which fields appear when editing a task, including Priority and Time estimate.",
+     "Choose which fields you see when you edit a task.",
      "Capture defaults",
      "Choose whether quick capture starts with text or audio.",
      "Review steps",
@@ -3563,12 +3598,12 @@
       false
      ],
      [
-      "Auto-archive done tasks|Move completed tasks to Archived after the selected number of days.",
+      "Auto-archive done tasks|Moves done tasks to Archived after this many days.",
       false,
       false
      ],
      [
-      "Task editor layout|Choose which fields appear when editing a task, including Priority and Time estimate.",
+      "Task editor layout|Choose which fields you see when you edit a task.",
       false,
       false
      ],
@@ -3667,7 +3702,7 @@
    {
     "texts": [
      "GTD",
-     "Mindwtr works out of the box. Tune these defaults only when you want a different GTD flow.",
+     "The defaults work well. Change them only if you want a different GTD flow.",
      "Features",
      "Optional signals you can turn on when needed.",
      "Pomodoro timer",
@@ -3675,7 +3710,7 @@
      "Pomodoro settings",
      "Custom preset, task linking, and auto-start behavior.",
      "Default schedule time",
-     "Optional. Pre-fills manual Start, Due, and Review time fields after you choose a date. Leave blank for date-only.",
+     "Filled in when you pick a date. Leave blank for no time.",
      "Today's focus limit",
      "Maximum tasks you can star for today's focus.",
      "1",
@@ -3683,15 +3718,15 @@
      "5",
      "10",
      "Include tasks starting today in Today",
-     "Start dates still control availability. When off, available tasks appear in Next Actions unless due, overdue, or manually focused.",
+     "When off, these tasks appear in Next Actions, unless they are due today, overdue or starred.",
      "Default project flow",
-     "Applies only when creating new projects. Existing projects keep their current flow.",
+     "For new projects. Projects you already have do not change.",
      "Parallel",
      "Sequential",
      "Auto-archive done tasks",
-     "Move completed tasks to Archived after the selected number of days.",
+     "Moves done tasks to Archived after this many days.",
      "Task editor layout",
-     "Choose which fields appear when editing a task, including Priority and Time estimate.",
+     "Choose which fields you see when you edit a task.",
      "Capture defaults",
      "Choose whether quick capture starts with text or audio.",
      "Review steps",
@@ -3736,12 +3771,12 @@
       false
      ],
      [
-      "Auto-archive done tasks|Move completed tasks to Archived after the selected number of days.",
+      "Auto-archive done tasks|Moves done tasks to Archived after this many days.",
       false,
       false
      ],
      [
-      "Task editor layout|Choose which fields appear when editing a task, including Priority and Time estimate.",
+      "Task editor layout|Choose which fields you see when you edit a task.",
       false,
       false
      ],
@@ -3842,33 +3877,33 @@
    {
     "texts": [
      "GTD",
-     "GTD‑Arbeitablauf‑Standards anpassen.",
+     "Die Vorgaben passen meist. Ändere sie nur für einen anderen GTD-Ablauf.",
      "Funktionen",
      "Optionale Benachrichtigungen, die Du bei Bedarf aktivieren kannst.",
      "Pomodoro-Timer",
      "Den optionalen Pomodoro-Timer in der Fokus-Ansicht aktivieren.",
      "Standard-Planungszeit",
-     "Optional. Füllt die manuellen Felder für Beginn, Fällig und Revision vor, nachdem Du ein Datum gewählt hast. Leer lassen für reine Datumsangaben.",
+     "Wird ausgefüllt, wenn du ein Datum wählst. Leer lassen, um keine Uhrzeit zu setzen.",
      "Heutiges Fokus-Limit",
      "Maximale Anzahl an Aufgaben, die Du für den heutigen Fokus mit einem Stern markieren kannst.",
      "1",
      "3",
      "5",
      "10",
-     "Include tasks starting today in Today",
-     "Start dates still control availability. When off, available tasks appear in Next Actions unless due, overdue, or manually focused.",
+     "Heute beginnende Aufgaben in „Heute“ einbeziehen",
+     "Wenn aus, erscheinen diese Aufgaben in Nächste Aktionen, außer sie sind heute fällig, überfällig oder mit Stern markiert.",
      "Standard-Projektablauf",
-     "Gilt nur beim Erstellen neuer Projekte. Vorhandene Projekte behalten ihren aktuellen Ablauf.",
+     "Für neue Projekte. Bereits vorhandene Projekte ändern sich nicht.",
      "Parallel",
      "Sequenziell",
      "Erledigte Aufgaben automatisch archivieren",
-     "Erledigte Aufgaben nach X Tagen ins Archiv verschieben.",
+     "Verschiebt Erledigtes nach so vielen Tagen zu „Archiviert“.",
      "Layout des Aufgaben-Editors",
-     "Wähle, welche Felder standardmäßig angezeigt werden.",
+     "Wähle, welche Felder du beim Bearbeiten siehst.",
      "Erfassungs-Standardwerte",
      "Auswählen ob die Schnelleingabe mit Text oder Audio beginnen soll.",
-     "Revisionsschritte",
-     "Wähle, welche optionalen Schritte in der täglichen und wöchentlichen Revision erscheinen.",
+     "Schritte der Durchsicht",
+     "Wähle, welche optionalen Schritte in der Tages- und Wochendurchsicht erscheinen.",
      "Eingang verarbeiten",
      "Passe den Eingangs-Arbeitsablauf an die Art und Weise an, wie Du Aufgaben bearbeiten möchtest."
     ],
@@ -3904,12 +3939,12 @@
       false
      ],
      [
-      "Erledigte Aufgaben automatisch archivieren|Erledigte Aufgaben nach X Tagen ins Archiv verschieben.",
+      "Erledigte Aufgaben automatisch archivieren|Verschiebt Erledigtes nach so vielen Tagen zu „Archiviert“.",
       false,
       false
      ],
      [
-      "Layout des Aufgaben-Editors|Wähle, welche Felder standardmäßig angezeigt werden.",
+      "Layout des Aufgaben-Editors|Wähle, welche Felder du beim Bearbeiten siehst.",
       false,
       false
      ],
@@ -3919,7 +3954,7 @@
       false
      ],
      [
-      "Revisionsschritte|Wähle, welche optionalen Schritte in der täglichen und wöchentlichen Revision erscheinen.",
+      "Schritte der Durchsicht|Wähle, welche optionalen Schritte in der Tages- und Wochendurchsicht erscheinen.",
       false,
       false
      ],
@@ -3936,7 +3971,7 @@
       false
      ],
      [
-      "Include tasks starting today in Today",
+      "Heute beginnende Aufgaben in „Heute“ einbeziehen",
       true,
       false
      ]
@@ -3984,15 +4019,15 @@
      "Pomodoro settings",
      "Enable the optional Pomodoro panel in Focus view.",
      "Custom preset",
-     "Add one extra focus/break preset. Matching a built-in preset keeps the built-in chips only.",
+     "Adds your own focus and break length, if it differs from the built-in ones.",
      "Focus minutes",
      "Break minutes",
      "Link timer to task",
      "Show the Timer task picker and Task done action in Focus.",
      "Auto-start breaks",
-     "Start the break timer automatically when a focus session ends.",
+     "When a focus session ends, the break starts by itself.",
      "Auto-start focus",
-     "Start the next focus session automatically when a break ends.",
+     "When a break ends, the next focus session starts by itself.",
      "Alert when timer ends",
      "Notify me when a focus session or break ends."
     ],
@@ -4054,15 +4089,15 @@
      "Pomodoro settings",
      "Enable the optional Pomodoro panel in Focus view.",
      "Custom preset",
-     "Add one extra focus/break preset. Matching a built-in preset keeps the built-in chips only.",
+     "Adds your own focus and break length, if it differs from the built-in ones.",
      "Focus minutes",
      "Break minutes",
      "Link timer to task",
      "Show the Timer task picker and Task done action in Focus.",
      "Auto-start breaks",
-     "Start the break timer automatically when a focus session ends.",
+     "When a focus session ends, the break starts by itself.",
      "Auto-start focus",
-     "Start the next focus session automatically when a break ends.",
+     "When a break ends, the next focus session starts by itself.",
      "Alert when timer ends",
      "Notify me when a focus session or break ends."
     ],
@@ -4113,15 +4148,15 @@
      "Pomodoro settings",
      "Enable the optional Pomodoro panel in Focus view.",
      "Custom preset",
-     "Add one extra focus/break preset. Matching a built-in preset keeps the built-in chips only.",
+     "Adds your own focus and break length, if it differs from the built-in ones.",
      "Focus minutes",
      "Break minutes",
      "Link timer to task",
      "Show the Timer task picker and Task done action in Focus.",
      "Auto-start breaks",
-     "Start the break timer automatically when a focus session ends.",
+     "When a focus session ends, the break starts by itself.",
      "Auto-start focus",
-     "Start the next focus session automatically when a break ends.",
+     "When a break ends, the next focus session starts by itself.",
      "Alert when timer ends",
      "Notify me when a focus session or break ends."
     ],
@@ -4172,15 +4207,15 @@
      "Pomodoro settings",
      "Enable the optional Pomodoro panel in Focus view.",
      "Custom preset",
-     "Add one extra focus/break preset. Matching a built-in preset keeps the built-in chips only.",
+     "Adds your own focus and break length, if it differs from the built-in ones.",
      "Focus minutes",
      "Break minutes",
      "Link timer to task",
      "Show the Timer task picker and Task done action in Focus.",
      "Auto-start breaks",
-     "Start the break timer automatically when a focus session ends.",
+     "When a focus session ends, the break starts by itself.",
      "Auto-start focus",
-     "Start the next focus session automatically when a break ends.",
+     "When a break ends, the next focus session starts by itself.",
      "Alert when timer ends",
      "Notify me when a focus session or break ends."
     ],
@@ -4257,15 +4292,15 @@
      "Pomodoro settings",
      "Enable the optional Pomodoro panel in Focus view.",
      "Custom preset",
-     "Add one extra focus/break preset. Matching a built-in preset keeps the built-in chips only.",
+     "Adds your own focus and break length, if it differs from the built-in ones.",
      "Focus minutes",
      "Break minutes",
      "Link timer to task",
      "Show the Timer task picker and Task done action in Focus.",
      "Auto-start breaks",
-     "Start the break timer automatically when a focus session ends.",
+     "When a focus session ends, the break starts by itself.",
      "Auto-start focus",
-     "Start the next focus session automatically when a break ends.",
+     "When a break ends, the next focus session starts by itself.",
      "Alert when timer ends",
      "Notify me when a focus session or break ends."
     ],
@@ -4316,15 +4351,15 @@
      "Pomodoro settings",
      "Enable the optional Pomodoro panel in Focus view.",
      "Custom preset",
-     "Add one extra focus/break preset. Matching a built-in preset keeps the built-in chips only.",
+     "Adds your own focus and break length, if it differs from the built-in ones.",
      "Focus minutes",
      "Break minutes",
      "Link timer to task",
      "Show the Timer task picker and Task done action in Focus.",
      "Auto-start breaks",
-     "Start the break timer automatically when a focus session ends.",
+     "When a focus session ends, the break starts by itself.",
      "Auto-start focus",
-     "Start the next focus session automatically when a break ends.",
+     "When a break ends, the next focus session starts by itself.",
      "Alert when timer ends",
      "Notify me when a focus session or break ends."
     ],
@@ -4375,15 +4410,15 @@
      "Pomodoro settings",
      "Enable the optional Pomodoro panel in Focus view.",
      "Custom preset",
-     "Add one extra focus/break preset. Matching a built-in preset keeps the built-in chips only.",
+     "Adds your own focus and break length, if it differs from the built-in ones.",
      "Focus minutes",
      "Break minutes",
      "Link timer to task",
      "Show the Timer task picker and Task done action in Focus.",
      "Auto-start breaks",
-     "Start the break timer automatically when a focus session ends.",
+     "When a focus session ends, the break starts by itself.",
      "Auto-start focus",
-     "Start the next focus session automatically when a break ends.",
+     "When a break ends, the next focus session starts by itself.",
      "Alert when timer ends",
      "Notify me when a focus session or break ends."
     ],
@@ -4434,15 +4469,15 @@
      "Pomodoro settings",
      "Enable the optional Pomodoro panel in Focus view.",
      "Custom preset",
-     "Add one extra focus/break preset. Matching a built-in preset keeps the built-in chips only.",
+     "Adds your own focus and break length, if it differs from the built-in ones.",
      "Focus minutes",
      "Break minutes",
      "Link timer to task",
      "Show the Timer task picker and Task done action in Focus.",
      "Auto-start breaks",
-     "Start the break timer automatically when a focus session ends.",
+     "When a focus session ends, the break starts by itself.",
      "Auto-start focus",
-     "Start the next focus session automatically when a break ends.",
+     "When a break ends, the next focus session starts by itself.",
      "Alert when timer ends",
      "Notify me when a focus session or break ends."
     ],
@@ -4519,15 +4554,15 @@
      "Pomodoro settings",
      "Enable the optional Pomodoro panel in Focus view.",
      "Custom preset",
-     "Add one extra focus/break preset. Matching a built-in preset keeps the built-in chips only.",
+     "Adds your own focus and break length, if it differs from the built-in ones.",
      "Focus minutes",
      "Break minutes",
      "Link timer to task",
      "Show the Timer task picker and Task done action in Focus.",
      "Auto-start breaks",
-     "Start the break timer automatically when a focus session ends.",
+     "When a focus session ends, the break starts by itself.",
      "Auto-start focus",
-     "Start the next focus session automatically when a break ends.",
+     "When a break ends, the next focus session starts by itself.",
      "Alert when timer ends",
      "Notify me when a focus session or break ends."
     ],
@@ -4578,15 +4613,15 @@
      "Pomodoro settings",
      "Enable the optional Pomodoro panel in Focus view.",
      "Custom preset",
-     "Add one extra focus/break preset. Matching a built-in preset keeps the built-in chips only.",
+     "Adds your own focus and break length, if it differs from the built-in ones.",
      "Focus minutes",
      "Break minutes",
      "Link timer to task",
      "Show the Timer task picker and Task done action in Focus.",
      "Auto-start breaks",
-     "Start the break timer automatically when a focus session ends.",
+     "When a focus session ends, the break starts by itself.",
      "Auto-start focus",
-     "Start the next focus session automatically when a break ends.",
+     "When a break ends, the next focus session starts by itself.",
      "Alert when timer ends",
      "Notify me when a focus session or break ends."
     ],
@@ -4663,15 +4698,15 @@
      "Pomodoro settings",
      "Enable the optional Pomodoro panel in Focus view.",
      "Custom preset",
-     "Add one extra focus/break preset. Matching a built-in preset keeps the built-in chips only.",
+     "Adds your own focus and break length, if it differs from the built-in ones.",
      "Focus minutes",
      "Break minutes",
      "Link timer to task",
      "Show the Timer task picker and Task done action in Focus.",
      "Auto-start breaks",
-     "Start the break timer automatically when a focus session ends.",
+     "When a focus session ends, the break starts by itself.",
      "Auto-start focus",
-     "Start the next focus session automatically when a break ends.",
+     "When a break ends, the next focus session starts by itself.",
      "Alert when timer ends",
      "Notify me when a focus session or break ends."
     ],
@@ -4749,15 +4784,15 @@
      "Pomodoro settings",
      "Enable the optional Pomodoro panel in Focus view.",
      "Custom preset",
-     "Add one extra focus/break preset. Matching a built-in preset keeps the built-in chips only.",
+     "Adds your own focus and break length, if it differs from the built-in ones.",
      "Focus minutes",
      "Break minutes",
      "Link timer to task",
      "Show the Timer task picker and Task done action in Focus.",
      "Auto-start breaks",
-     "Start the break timer automatically when a focus session ends.",
+     "When a focus session ends, the break starts by itself.",
      "Auto-start focus",
-     "Start the next focus session automatically when a break ends.",
+     "When a break ends, the next focus session starts by itself.",
      "Alert when timer ends",
      "Notify me when a focus session or break ends."
     ],
@@ -4842,15 +4877,15 @@
      "Pomodoro settings",
      "Enable the optional Pomodoro panel in Focus view.",
      "Custom preset",
-     "Add one extra focus/break preset. Matching a built-in preset keeps the built-in chips only.",
+     "Adds your own focus and break length, if it differs from the built-in ones.",
      "Focus minutes",
      "Break minutes",
      "Link timer to task",
      "Show the Timer task picker and Task done action in Focus.",
      "Auto-start breaks",
-     "Start the break timer automatically when a focus session ends.",
+     "When a focus session ends, the break starts by itself.",
      "Auto-start focus",
-     "Start the next focus session automatically when a break ends.",
+     "When a break ends, the next focus session starts by itself.",
      "Alert when timer ends",
      "Notify me when a focus session or break ends."
     ],
@@ -4930,15 +4965,15 @@
      "Pomodoro settings",
      "Enable the optional Pomodoro panel in Focus view.",
      "Custom preset",
-     "Add one extra focus/break preset. Matching a built-in preset keeps the built-in chips only.",
+     "Adds your own focus and break length, if it differs from the built-in ones.",
      "Focus minutes",
      "Break minutes",
      "Link timer to task",
      "Show the Timer task picker and Task done action in Focus.",
      "Auto-start breaks",
-     "Start the break timer automatically when a focus session ends.",
+     "When a focus session ends, the break starts by itself.",
      "Auto-start focus",
-     "Start the next focus session automatically when a break ends.",
+     "When a break ends, the next focus session starts by itself.",
      "Alert when timer ends",
      "Notify me when a focus session or break ends."
     ],
@@ -5018,15 +5053,15 @@
      "Pomodoro settings",
      "Enable the optional Pomodoro panel in Focus view.",
      "Custom preset",
-     "Add one extra focus/break preset. Matching a built-in preset keeps the built-in chips only.",
+     "Adds your own focus and break length, if it differs from the built-in ones.",
      "Focus minutes",
      "Break minutes",
      "Link timer to task",
      "Show the Timer task picker and Task done action in Focus.",
      "Auto-start breaks",
-     "Start the break timer automatically when a focus session ends.",
+     "When a focus session ends, the break starts by itself.",
      "Auto-start focus",
-     "Start the next focus session automatically when a break ends.",
+     "When a break ends, the next focus session starts by itself.",
      "Alert when timer ends",
      "Notify me when a focus session or break ends."
     ],
@@ -5109,15 +5144,15 @@
      "Pomodoro settings",
      "Enable the optional Pomodoro panel in Focus view.",
      "Custom preset",
-     "Add one extra focus/break preset. Matching a built-in preset keeps the built-in chips only.",
+     "Adds your own focus and break length, if it differs from the built-in ones.",
      "Focus minutes",
      "Break minutes",
      "Link timer to task",
      "Show the Timer task picker and Task done action in Focus.",
      "Auto-start breaks",
-     "Start the break timer automatically when a focus session ends.",
+     "When a focus session ends, the break starts by itself.",
      "Auto-start focus",
-     "Start the next focus session automatically when a break ends.",
+     "When a break ends, the next focus session starts by itself.",
      "Alert when timer ends",
      "Notify me when a focus session or break ends."
     ],
@@ -5168,15 +5203,15 @@
      "Pomodoro settings",
      "Enable the optional Pomodoro panel in Focus view.",
      "Custom preset",
-     "Add one extra focus/break preset. Matching a built-in preset keeps the built-in chips only.",
+     "Adds your own focus and break length, if it differs from the built-in ones.",
      "Focus minutes",
      "Break minutes",
      "Link timer to task",
      "Show the Timer task picker and Task done action in Focus.",
      "Auto-start breaks",
-     "Start the break timer automatically when a focus session ends.",
+     "When a focus session ends, the break starts by itself.",
      "Auto-start focus",
-     "Start the next focus session automatically when a break ends.",
+     "When a break ends, the next focus session starts by itself.",
      "Alert when timer ends",
      "Notify me when a focus session or break ends."
     ],
@@ -5229,19 +5264,19 @@
      "Pomodoro settings",
      "Enable the optional Pomodoro panel in Focus view.",
      "Custom preset",
-     "Add one extra focus/break preset. Matching a built-in preset keeps the built-in chips only.",
+     "Adds your own focus and break length, if it differs from the built-in ones.",
      "Focus minutes",
      "Break minutes",
      "Link timer to task",
      "Show the Timer task picker and Task done action in Focus.",
      "Auto-start breaks",
-     "Start the break timer automatically when a focus session ends.",
+     "When a focus session ends, the break starts by itself.",
      "Auto-start focus",
-     "Start the next focus session automatically when a break ends.",
+     "When a break ends, the next focus session starts by itself.",
      "Alert when timer ends",
      "Notify me when a focus session or break ends.",
      "Android permission needed for on-time alerts",
-     "This alert is on, but Android may delay it. Allow Mindwtr in Android’s “Alarms & reminders” settings to improve timing.",
+     "Android may delay this alert. For better timing, allow Mindwtr in Android’s “Alarms & reminders” settings.",
      "Open Android settings"
     ],
     "controls": [
@@ -5297,15 +5332,15 @@
      "Pomodoro settings",
      "Enable the optional Pomodoro panel in Focus view.",
      "Custom preset",
-     "Add one extra focus/break preset. Matching a built-in preset keeps the built-in chips only.",
+     "Adds your own focus and break length, if it differs from the built-in ones.",
      "Focus minutes",
      "Break minutes",
      "Link timer to task",
      "Show the Timer task picker and Task done action in Focus.",
      "Auto-start breaks",
-     "Start the break timer automatically when a focus session ends.",
+     "When a focus session ends, the break starts by itself.",
      "Auto-start focus",
-     "Start the next focus session automatically when a break ends.",
+     "When a break ends, the next focus session starts by itself.",
      "Alert when timer ends",
      "Notify me when a focus session or break ends."
     ],
@@ -5379,19 +5414,19 @@
      "Pomodoro settings",
      "Enable the optional Pomodoro panel in Focus view.",
      "Custom preset",
-     "Add one extra focus/break preset. Matching a built-in preset keeps the built-in chips only.",
+     "Adds your own focus and break length, if it differs from the built-in ones.",
      "Focus minutes",
      "Break minutes",
      "Link timer to task",
      "Show the Timer task picker and Task done action in Focus.",
      "Auto-start breaks",
-     "Start the break timer automatically when a focus session ends.",
+     "When a focus session ends, the break starts by itself.",
      "Auto-start focus",
-     "Start the next focus session automatically when a break ends.",
+     "When a break ends, the next focus session starts by itself.",
      "Alert when timer ends",
      "Notify me when a focus session or break ends.",
      "Android permission needed for on-time alerts",
-     "This alert is on, but Android may delay it. Allow Mindwtr in Android’s “Alarms & reminders” settings to improve timing.",
+     "Android may delay this alert. For better timing, allow Mindwtr in Android’s “Alarms & reminders” settings.",
      "Open Android settings"
     ],
     "controls": [
@@ -5476,14 +5511,14 @@
      "Text",
      "Audio",
      "Default area for new tasks",
-     "Applies to new tasks, including Inbox captures. You can still change or clear the area per task.",
+     "For new tasks, including Inbox captures. You can still change it on each task.",
      "No area",
      "Clean up quick add text",
-     "Remove dates written in plain words from the title after applying them. Commands you type, like /next or @errands, always leave the title whether this is on or off.",
+     "Removes date words from the title after use. Commands like /next or @errands are always removed.",
      "Detect natural-language dates",
-     "Recognize phrases like \"next week\" or \"tomorrow\" in quick add and apply them as a date. Off keeps the phrase as literal title text; explicit syntax like /due: still works.",
+     "Turns \"next week\" or \"tomorrow\" in quick add into a date. Commands like /due: always work.",
      "Editor typing help",
-     "Auto-pair brackets, continue lists, link pasted URLs, and suggest references while editing descriptions. Off makes them plain-text fields with nothing inserted."
+     "Closes brackets, continues lists, links pasted URLs and suggests references while you edit descriptions."
     ],
     "controls": [
      [
@@ -5536,14 +5571,14 @@
      "Text",
      "Audio",
      "Default area for new tasks",
-     "Applies to new tasks, including Inbox captures. You can still change or clear the area per task.",
+     "For new tasks, including Inbox captures. You can still change it on each task.",
      "No area",
      "Clean up quick add text",
-     "Remove dates written in plain words from the title after applying them. Commands you type, like /next or @errands, always leave the title whether this is on or off.",
+     "Removes date words from the title after use. Commands like /next or @errands are always removed.",
      "Detect natural-language dates",
-     "Recognize phrases like \"next week\" or \"tomorrow\" in quick add and apply them as a date. Off keeps the phrase as literal title text; explicit syntax like /due: still works.",
+     "Turns \"next week\" or \"tomorrow\" in quick add into a date. Commands like /due: always work.",
      "Editor typing help",
-     "Auto-pair brackets, continue lists, link pasted URLs, and suggest references while editing descriptions. Off makes them plain-text fields with nothing inserted."
+     "Closes brackets, continues lists, links pasted URLs and suggests references while you edit descriptions."
     ],
     "controls": [
      [
@@ -5633,14 +5668,14 @@
      "Text",
      "Audio",
      "Default area for new tasks",
-     "Applies to new tasks, including Inbox captures. You can still change or clear the area per task.",
+     "For new tasks, including Inbox captures. You can still change it on each task.",
      "Work",
      "Clean up quick add text",
-     "Remove dates written in plain words from the title after applying them. Commands you type, like /next or @errands, always leave the title whether this is on or off.",
+     "Removes date words from the title after use. Commands like /next or @errands are always removed.",
      "Detect natural-language dates",
-     "Recognize phrases like \"next week\" or \"tomorrow\" in quick add and apply them as a date. Off keeps the phrase as literal title text; explicit syntax like /due: still works.",
+     "Turns \"next week\" or \"tomorrow\" in quick add into a date. Commands like /due: always work.",
      "Editor typing help",
-     "Auto-pair brackets, continue lists, link pasted URLs, and suggest references while editing descriptions. Off makes them plain-text fields with nothing inserted."
+     "Closes brackets, continues lists, links pasted URLs and suggests references while you edit descriptions."
     ],
     "controls": [
      [
@@ -5715,14 +5750,14 @@
      "Text",
      "Audio",
      "Default area for new tasks",
-     "Applies to new tasks, including Inbox captures. You can still change or clear the area per task.",
+     "For new tasks, including Inbox captures. You can still change it on each task.",
      "Work",
      "Clean up quick add text",
-     "Remove dates written in plain words from the title after applying them. Commands you type, like /next or @errands, always leave the title whether this is on or off.",
+     "Removes date words from the title after use. Commands like /next or @errands are always removed.",
      "Detect natural-language dates",
-     "Recognize phrases like \"next week\" or \"tomorrow\" in quick add and apply them as a date. Off keeps the phrase as literal title text; explicit syntax like /due: still works.",
+     "Turns \"next week\" or \"tomorrow\" in quick add into a date. Commands like /due: always work.",
      "Editor typing help",
-     "Auto-pair brackets, continue lists, link pasted URLs, and suggest references while editing descriptions. Off makes them plain-text fields with nothing inserted."
+     "Closes brackets, continues lists, links pasted URLs and suggests references while you edit descriptions."
     ],
     "controls": [
      [
@@ -5812,14 +5847,14 @@
      "Text",
      "Audio",
      "Default area for new tasks",
-     "Applies to new tasks, including Inbox captures. You can still change or clear the area per task.",
+     "For new tasks, including Inbox captures. You can still change it on each task.",
      "Current area filter",
      "Clean up quick add text",
-     "Remove dates written in plain words from the title after applying them. Commands you type, like /next or @errands, always leave the title whether this is on or off.",
+     "Removes date words from the title after use. Commands like /next or @errands are always removed.",
      "Detect natural-language dates",
-     "Recognize phrases like \"next week\" or \"tomorrow\" in quick add and apply them as a date. Off keeps the phrase as literal title text; explicit syntax like /due: still works.",
+     "Turns \"next week\" or \"tomorrow\" in quick add into a date. Commands like /due: always work.",
      "Editor typing help",
-     "Auto-pair brackets, continue lists, link pasted URLs, and suggest references while editing descriptions. Off makes them plain-text fields with nothing inserted."
+     "Closes brackets, continues lists, links pasted URLs and suggests references while you edit descriptions."
     ],
     "controls": [
      [
@@ -5894,14 +5929,14 @@
      "Text",
      "Audio",
      "Default area for new tasks",
-     "Applies to new tasks, including Inbox captures. You can still change or clear the area per task.",
+     "For new tasks, including Inbox captures. You can still change it on each task.",
      "Current area filter",
      "Clean up quick add text",
-     "Remove dates written in plain words from the title after applying them. Commands you type, like /next or @errands, always leave the title whether this is on or off.",
+     "Removes date words from the title after use. Commands like /next or @errands are always removed.",
      "Detect natural-language dates",
-     "Recognize phrases like \"next week\" or \"tomorrow\" in quick add and apply them as a date. Off keeps the phrase as literal title text; explicit syntax like /due: still works.",
+     "Turns \"next week\" or \"tomorrow\" in quick add into a date. Commands like /due: always work.",
      "Editor typing help",
-     "Auto-pair brackets, continue lists, link pasted URLs, and suggest references while editing descriptions. Off makes them plain-text fields with nothing inserted."
+     "Closes brackets, continues lists, links pasted URLs and suggests references while you edit descriptions."
     ],
     "controls": [
      [
@@ -5991,14 +6026,14 @@
      "Text",
      "Audio",
      "Default area for new tasks",
-     "Applies to new tasks, including Inbox captures. You can still change or clear the area per task.",
+     "For new tasks, including Inbox captures. You can still change it on each task.",
      "Current area filter",
      "Clean up quick add text",
-     "Remove dates written in plain words from the title after applying them. Commands you type, like /next or @errands, always leave the title whether this is on or off.",
+     "Removes date words from the title after use. Commands like /next or @errands are always removed.",
      "Detect natural-language dates",
-     "Recognize phrases like \"next week\" or \"tomorrow\" in quick add and apply them as a date. Off keeps the phrase as literal title text; explicit syntax like /due: still works.",
+     "Turns \"next week\" or \"tomorrow\" in quick add into a date. Commands like /due: always work.",
      "Editor typing help",
-     "Auto-pair brackets, continue lists, link pasted URLs, and suggest references while editing descriptions. Off makes them plain-text fields with nothing inserted."
+     "Closes brackets, continues lists, links pasted URLs and suggests references while you edit descriptions."
     ],
     "controls": [
      [
@@ -6051,14 +6086,14 @@
      "Text",
      "Audio",
      "Default area for new tasks",
-     "Applies to new tasks, including Inbox captures. You can still change or clear the area per task.",
+     "For new tasks, including Inbox captures. You can still change it on each task.",
      "Current area filter",
      "Clean up quick add text",
-     "Remove dates written in plain words from the title after applying them. Commands you type, like /next or @errands, always leave the title whether this is on or off.",
+     "Removes date words from the title after use. Commands like /next or @errands are always removed.",
      "Detect natural-language dates",
-     "Recognize phrases like \"next week\" or \"tomorrow\" in quick add and apply them as a date. Off keeps the phrase as literal title text; explicit syntax like /due: still works.",
+     "Turns \"next week\" or \"tomorrow\" in quick add into a date. Commands like /due: always work.",
      "Editor typing help",
-     "Auto-pair brackets, continue lists, link pasted URLs, and suggest references while editing descriptions. Off makes them plain-text fields with nothing inserted."
+     "Closes brackets, continues lists, links pasted URLs and suggests references while you edit descriptions."
     ],
     "controls": [
      [
@@ -6148,14 +6183,14 @@
      "Text",
      "Audio",
      "Default area for new tasks",
-     "Applies to new tasks, including Inbox captures. You can still change or clear the area per task.",
+     "For new tasks, including Inbox captures. You can still change it on each task.",
      "No area",
      "Clean up quick add text",
-     "Remove dates written in plain words from the title after applying them. Commands you type, like /next or @errands, always leave the title whether this is on or off.",
+     "Removes date words from the title after use. Commands like /next or @errands are always removed.",
      "Detect natural-language dates",
-     "Recognize phrases like \"next week\" or \"tomorrow\" in quick add and apply them as a date. Off keeps the phrase as literal title text; explicit syntax like /due: still works.",
+     "Turns \"next week\" or \"tomorrow\" in quick add into a date. Commands like /due: always work.",
      "Editor typing help",
-     "Auto-pair brackets, continue lists, link pasted URLs, and suggest references while editing descriptions. Off makes them plain-text fields with nothing inserted."
+     "Closes brackets, continues lists, links pasted URLs and suggests references while you edit descriptions."
     ],
     "controls": [
      [
@@ -6230,14 +6265,14 @@
      "Text",
      "Audio",
      "Default area for new tasks",
-     "Applies to new tasks, including Inbox captures. You can still change or clear the area per task.",
+     "For new tasks, including Inbox captures. You can still change it on each task.",
      "No area",
      "Clean up quick add text",
-     "Remove dates written in plain words from the title after applying them. Commands you type, like /next or @errands, always leave the title whether this is on or off.",
+     "Removes date words from the title after use. Commands like /next or @errands are always removed.",
      "Detect natural-language dates",
-     "Recognize phrases like \"next week\" or \"tomorrow\" in quick add and apply them as a date. Off keeps the phrase as literal title text; explicit syntax like /due: still works.",
+     "Turns \"next week\" or \"tomorrow\" in quick add into a date. Commands like /due: always work.",
      "Editor typing help",
-     "Auto-pair brackets, continue lists, link pasted URLs, and suggest references while editing descriptions. Off makes them plain-text fields with nothing inserted."
+     "Closes brackets, continues lists, links pasted URLs and suggests references while you edit descriptions."
     ],
     "controls": [
      [
@@ -6327,14 +6362,14 @@
      "Text",
      "Audio",
      "Default area for new tasks",
-     "Applies to new tasks, including Inbox captures. You can still change or clear the area per task.",
+     "For new tasks, including Inbox captures. You can still change it on each task.",
      "No area",
      "Clean up quick add text",
-     "Remove dates written in plain words from the title after applying them. Commands you type, like /next or @errands, always leave the title whether this is on or off.",
+     "Removes date words from the title after use. Commands like /next or @errands are always removed.",
      "Detect natural-language dates",
-     "Recognize phrases like \"next week\" or \"tomorrow\" in quick add and apply them as a date. Off keeps the phrase as literal title text; explicit syntax like /due: still works.",
+     "Turns \"next week\" or \"tomorrow\" in quick add into a date. Commands like /due: always work.",
      "Editor typing help",
-     "Auto-pair brackets, continue lists, link pasted URLs, and suggest references while editing descriptions. Off makes them plain-text fields with nothing inserted."
+     "Closes brackets, continues lists, links pasted URLs and suggests references while you edit descriptions."
     ],
     "controls": [
      [
@@ -6387,16 +6422,16 @@
      "Text",
      "Audio",
      "Default area for new tasks",
-     "Applies to new tasks, including Inbox captures. You can still change or clear the area per task.",
+     "For new tasks, including Inbox captures. You can still change it on each task.",
      "No area",
      "Save audio attachments",
      "Keep the audio file attached after transcription.",
      "Clean up quick add text",
-     "Remove dates written in plain words from the title after applying them. Commands you type, like /next or @errands, always leave the title whether this is on or off.",
+     "Removes date words from the title after use. Commands like /next or @errands are always removed.",
      "Detect natural-language dates",
-     "Recognize phrases like \"next week\" or \"tomorrow\" in quick add and apply them as a date. Off keeps the phrase as literal title text; explicit syntax like /due: still works.",
+     "Turns \"next week\" or \"tomorrow\" in quick add into a date. Commands like /due: always work.",
      "Editor typing help",
-     "Auto-pair brackets, continue lists, link pasted URLs, and suggest references while editing descriptions. Off makes them plain-text fields with nothing inserted."
+     "Closes brackets, continues lists, links pasted URLs and suggests references while you edit descriptions."
     ],
     "controls": [
      [
@@ -6477,16 +6512,16 @@
      "Text",
      "Audio",
      "Default area for new tasks",
-     "Applies to new tasks, including Inbox captures. You can still change or clear the area per task.",
+     "For new tasks, including Inbox captures. You can still change it on each task.",
      "No area",
      "Save audio attachments",
      "Keep the audio file attached after transcription.",
      "Clean up quick add text",
-     "Remove dates written in plain words from the title after applying them. Commands you type, like /next or @errands, always leave the title whether this is on or off.",
+     "Removes date words from the title after use. Commands like /next or @errands are always removed.",
      "Detect natural-language dates",
-     "Recognize phrases like \"next week\" or \"tomorrow\" in quick add and apply them as a date. Off keeps the phrase as literal title text; explicit syntax like /due: still works.",
+     "Turns \"next week\" or \"tomorrow\" in quick add into a date. Commands like /due: always work.",
      "Editor typing help",
-     "Auto-pair brackets, continue lists, link pasted URLs, and suggest references while editing descriptions. Off makes them plain-text fields with nothing inserted."
+     "Closes brackets, continues lists, links pasted URLs and suggests references while you edit descriptions."
     ],
     "controls": [
      [
@@ -6568,16 +6603,16 @@
      "Text",
      "Audio",
      "Default area for new tasks",
-     "Applies to new tasks, including Inbox captures. You can still change or clear the area per task.",
+     "For new tasks, including Inbox captures. You can still change it on each task.",
      "No area",
      "Save audio attachments",
      "Keep the audio file attached after transcription.",
      "Clean up quick add text",
-     "Remove dates written in plain words from the title after applying them. Commands you type, like /next or @errands, always leave the title whether this is on or off.",
+     "Removes date words from the title after use. Commands like /next or @errands are always removed.",
      "Detect natural-language dates",
-     "Recognize phrases like \"next week\" or \"tomorrow\" in quick add and apply them as a date. Off keeps the phrase as literal title text; explicit syntax like /due: still works.",
+     "Turns \"next week\" or \"tomorrow\" in quick add into a date. Commands like /due: always work.",
      "Editor typing help",
-     "Auto-pair brackets, continue lists, link pasted URLs, and suggest references while editing descriptions. Off makes them plain-text fields with nothing inserted."
+     "Closes brackets, continues lists, links pasted URLs and suggests references while you edit descriptions."
     ],
     "controls": [
      [
@@ -6635,14 +6670,14 @@
      "Text",
      "Audio",
      "Default area for new tasks",
-     "Applies to new tasks, including Inbox captures. You can still change or clear the area per task.",
+     "For new tasks, including Inbox captures. You can still change it on each task.",
      "No area",
      "Clean up quick add text",
-     "Remove dates written in plain words from the title after applying them. Commands you type, like /next or @errands, always leave the title whether this is on or off.",
+     "Removes date words from the title after use. Commands like /next or @errands are always removed.",
      "Detect natural-language dates",
-     "Recognize phrases like \"next week\" or \"tomorrow\" in quick add and apply them as a date. Off keeps the phrase as literal title text; explicit syntax like /due: still works.",
+     "Turns \"next week\" or \"tomorrow\" in quick add into a date. Commands like /due: always work.",
      "Editor typing help",
-     "Auto-pair brackets, continue lists, link pasted URLs, and suggest references while editing descriptions. Off makes them plain-text fields with nothing inserted."
+     "Closes brackets, continues lists, links pasted URLs and suggests references while you edit descriptions."
     ],
     "controls": [
      [
@@ -6719,14 +6754,14 @@
      "Text",
      "Audio",
      "Default area for new tasks",
-     "Applies to new tasks, including Inbox captures. You can still change or clear the area per task.",
+     "For new tasks, including Inbox captures. You can still change it on each task.",
      "No area",
      "Clean up quick add text",
-     "Remove dates written in plain words from the title after applying them. Commands you type, like /next or @errands, always leave the title whether this is on or off.",
+     "Removes date words from the title after use. Commands like /next or @errands are always removed.",
      "Detect natural-language dates",
-     "Recognize phrases like \"next week\" or \"tomorrow\" in quick add and apply them as a date. Off keeps the phrase as literal title text; explicit syntax like /due: still works.",
+     "Turns \"next week\" or \"tomorrow\" in quick add into a date. Commands like /due: always work.",
      "Editor typing help",
-     "Auto-pair brackets, continue lists, link pasted URLs, and suggest references while editing descriptions. Off makes them plain-text fields with nothing inserted."
+     "Closes brackets, continues lists, links pasted URLs and suggests references while you edit descriptions."
     ],
     "controls": [
      [
@@ -6786,14 +6821,14 @@
      "Text",
      "Audio",
      "Default area for new tasks",
-     "Applies to new tasks, including Inbox captures. You can still change or clear the area per task.",
+     "For new tasks, including Inbox captures. You can still change it on each task.",
      "No area",
      "Clean up quick add text",
-     "Remove dates written in plain words from the title after applying them. Commands you type, like /next or @errands, always leave the title whether this is on or off.",
+     "Removes date words from the title after use. Commands like /next or @errands are always removed.",
      "Detect natural-language dates",
-     "Recognize phrases like \"next week\" or \"tomorrow\" in quick add and apply them as a date. Off keeps the phrase as literal title text; explicit syntax like /due: still works.",
+     "Turns \"next week\" or \"tomorrow\" in quick add into a date. Commands like /due: always work.",
      "Editor typing help",
-     "Auto-pair brackets, continue lists, link pasted URLs, and suggest references while editing descriptions. Off makes them plain-text fields with nothing inserted."
+     "Closes brackets, continues lists, links pasted URLs and suggests references while you edit descriptions."
     ],
     "controls": [
      [
@@ -6871,14 +6906,14 @@
      "Text",
      "Audio",
      "Default area for new tasks",
-     "Applies to new tasks, including Inbox captures. You can still change or clear the area per task.",
+     "For new tasks, including Inbox captures. You can still change it on each task.",
      "No area",
      "Clean up quick add text",
-     "Remove dates written in plain words from the title after applying them. Commands you type, like /next or @errands, always leave the title whether this is on or off.",
+     "Removes date words from the title after use. Commands like /next or @errands are always removed.",
      "Detect natural-language dates",
-     "Recognize phrases like \"next week\" or \"tomorrow\" in quick add and apply them as a date. Off keeps the phrase as literal title text; explicit syntax like /due: still works.",
+     "Turns \"next week\" or \"tomorrow\" in quick add into a date. Commands like /due: always work.",
      "Editor typing help",
-     "Auto-pair brackets, continue lists, link pasted URLs, and suggest references while editing descriptions. Off makes them plain-text fields with nothing inserted."
+     "Closes brackets, continues lists, links pasted URLs and suggests references while you edit descriptions."
     ],
     "controls": [
      [
@@ -6940,16 +6975,16 @@
      "Text",
      "Audio",
      "Default area for new tasks",
-     "Applies to new tasks, including Inbox captures. You can still change or clear the area per task.",
+     "For new tasks, including Inbox captures. You can still change it on each task.",
      "Work",
      "Save audio attachments",
      "Keep the audio file attached after transcription.",
      "Clean up quick add text",
-     "Remove dates written in plain words from the title after applying them. Commands you type, like /next or @errands, always leave the title whether this is on or off.",
+     "Removes date words from the title after use. Commands like /next or @errands are always removed.",
      "Detect natural-language dates",
-     "Recognize phrases like \"next week\" or \"tomorrow\" in quick add and apply them as a date. Off keeps the phrase as literal title text; explicit syntax like /due: still works.",
+     "Turns \"next week\" or \"tomorrow\" in quick add into a date. Commands like /due: always work.",
      "Editor typing help",
-     "Auto-pair brackets, continue lists, link pasted URLs, and suggest references while editing descriptions. Off makes them plain-text fields with nothing inserted."
+     "Closes brackets, continues lists, links pasted URLs and suggests references while you edit descriptions."
     ],
     "controls": [
      [
@@ -7007,16 +7042,16 @@
      "Text",
      "Audio",
      "Default area for new tasks",
-     "Applies to new tasks, including Inbox captures. You can still change or clear the area per task.",
+     "For new tasks, including Inbox captures. You can still change it on each task.",
      "Work",
      "Save audio attachments",
      "Keep the audio file attached after transcription.",
      "Clean up quick add text",
-     "Remove dates written in plain words from the title after applying them. Commands you type, like /next or @errands, always leave the title whether this is on or off.",
+     "Removes date words from the title after use. Commands like /next or @errands are always removed.",
      "Detect natural-language dates",
-     "Recognize phrases like \"next week\" or \"tomorrow\" in quick add and apply them as a date. Off keeps the phrase as literal title text; explicit syntax like /due: still works.",
+     "Turns \"next week\" or \"tomorrow\" in quick add into a date. Commands like /due: always work.",
      "Editor typing help",
-     "Auto-pair brackets, continue lists, link pasted URLs, and suggest references while editing descriptions. Off makes them plain-text fields with nothing inserted."
+     "Closes brackets, continues lists, links pasted URLs and suggests references while you edit descriptions."
     ],
     "controls": [
      [
@@ -7111,16 +7146,16 @@
      "Text",
      "Audio",
      "Default area for new tasks",
-     "Applies to new tasks, including Inbox captures. You can still change or clear the area per task.",
+     "For new tasks, including Inbox captures. You can still change it on each task.",
      "Errands",
      "Save audio attachments",
      "Keep the audio file attached after transcription.",
      "Clean up quick add text",
-     "Remove dates written in plain words from the title after applying them. Commands you type, like /next or @errands, always leave the title whether this is on or off.",
+     "Removes date words from the title after use. Commands like /next or @errands are always removed.",
      "Detect natural-language dates",
-     "Recognize phrases like \"next week\" or \"tomorrow\" in quick add and apply them as a date. Off keeps the phrase as literal title text; explicit syntax like /due: still works.",
+     "Turns \"next week\" or \"tomorrow\" in quick add into a date. Commands like /due: always work.",
      "Editor typing help",
-     "Auto-pair brackets, continue lists, link pasted URLs, and suggest references while editing descriptions. Off makes them plain-text fields with nothing inserted."
+     "Closes brackets, continues lists, links pasted URLs and suggests references while you edit descriptions."
     ],
     "controls": [
      [
@@ -7230,14 +7265,14 @@
      "Text",
      "Audio",
      "Default area for new tasks",
-     "Applies to new tasks, including Inbox captures. You can still change or clear the area per task.",
+     "For new tasks, including Inbox captures. You can still change it on each task.",
      "No area",
      "Clean up quick add text",
-     "Remove dates written in plain words from the title after applying them. Commands you type, like /next or @errands, always leave the title whether this is on or off.",
+     "Removes date words from the title after use. Commands like /next or @errands are always removed.",
      "Detect natural-language dates",
-     "Recognize phrases like \"next week\" or \"tomorrow\" in quick add and apply them as a date. Off keeps the phrase as literal title text; explicit syntax like /due: still works.",
+     "Turns \"next week\" or \"tomorrow\" in quick add into a date. Commands like /due: always work.",
      "Editor typing help",
-     "Auto-pair brackets, continue lists, link pasted URLs, and suggest references while editing descriptions. Off makes them plain-text fields with nothing inserted."
+     "Closes brackets, continues lists, links pasted URLs and suggests references while you edit descriptions."
     ],
     "controls": [
      [
@@ -7290,14 +7325,14 @@
      "Text",
      "Audio",
      "Default area for new tasks",
-     "Applies to new tasks, including Inbox captures. You can still change or clear the area per task.",
+     "For new tasks, including Inbox captures. You can still change it on each task.",
      "No area",
      "Clean up quick add text",
-     "Remove dates written in plain words from the title after applying them. Commands you type, like /next or @errands, always leave the title whether this is on or off.",
+     "Removes date words from the title after use. Commands like /next or @errands are always removed.",
      "Detect natural-language dates",
-     "Recognize phrases like \"next week\" or \"tomorrow\" in quick add and apply them as a date. Off keeps the phrase as literal title text; explicit syntax like /due: still works.",
+     "Turns \"next week\" or \"tomorrow\" in quick add into a date. Commands like /due: always work.",
      "Editor typing help",
-     "Auto-pair brackets, continue lists, link pasted URLs, and suggest references while editing descriptions. Off makes them plain-text fields with nothing inserted."
+     "Closes brackets, continues lists, links pasted URLs and suggests references while you edit descriptions."
     ],
     "controls": [
      [
@@ -7389,14 +7424,14 @@
      "Text",
      "Audio",
      "Default area for new tasks",
-     "Applies to new tasks, including Inbox captures. You can still change or clear the area per task.",
+     "For new tasks, including Inbox captures. You can still change it on each task.",
      "Current area filter",
      "Clean up quick add text",
-     "Remove dates written in plain words from the title after applying them. Commands you type, like /next or @errands, always leave the title whether this is on or off.",
+     "Removes date words from the title after use. Commands like /next or @errands are always removed.",
      "Detect natural-language dates",
-     "Recognize phrases like \"next week\" or \"tomorrow\" in quick add and apply them as a date. Off keeps the phrase as literal title text; explicit syntax like /due: still works.",
+     "Turns \"next week\" or \"tomorrow\" in quick add into a date. Commands like /due: always work.",
      "Editor typing help",
-     "Auto-pair brackets, continue lists, link pasted URLs, and suggest references while editing descriptions. Off makes them plain-text fields with nothing inserted."
+     "Closes brackets, continues lists, links pasted URLs and suggests references while you edit descriptions."
     ],
     "controls": [
      [
@@ -7451,16 +7486,16 @@
      "Texteingabe",
      "Audioaufnahme",
      "Standardbereich für neue Aufgaben",
-     "Gilt für neue Aufgaben, einschließlich Eingang-Erfassungen. Du kannst den Bereich pro Aufgabe ändern oder entfernen.",
+     "Für neue Aufgaben, auch Erfassungen im Eingang. Du kannst ihn bei jeder Aufgabe ändern.",
      "Work",
      "Audioanhänge speichern",
      "Audio-Datei nach der Transkription beibehalten.",
      "Schnell-hinzufügen-Text bereinigen",
-     "Entfernt ausgeschriebene Datumsangaben nach dem Anwenden aus dem Titel. Eingegebene Befehle wie /next oder @besorgungen verschwinden immer aus dem Titel, egal wie das hier steht.",
+     "Entfernt Datumsangaben in Worten nach dem Anwenden aus dem Titel. Befehle wie /next oder @errands werden immer entfernt.",
      "Daten in natürlicher Sprache erkennen",
-     "Erkennt Formulierungen wie „nächste Woche“ oder „morgen“ bei der Schnelleingabe und wendet sie als Datum an. Aus lässt die Formulierung als reinen Titeltext stehen; explizite Syntax wie /due: funktioniert weiterhin.",
+     "Wandelt „nächste Woche“ oder „morgen“ bei der Schnelleingabe in ein Datum um. Befehle wie /due: funktionieren immer.",
      "Schreibhilfe im Editor",
-     "Klammern automatisch paaren, Listen fortsetzen, eingefügte URLs verlinken und beim Bearbeiten von Beschreibungen Referenzen vorschlagen. Aus macht daraus reine Textfelder ohne Einfügungen."
+     "Schließt Klammern, setzt Listen fort, verlinkt eingefügte URLs und schlägt beim Bearbeiten von Beschreibungen Referenzen vor."
     ],
     "controls": [
      [
@@ -7518,16 +7553,16 @@
      "Texteingabe",
      "Audioaufnahme",
      "Standardbereich für neue Aufgaben",
-     "Gilt für neue Aufgaben, einschließlich Eingang-Erfassungen. Du kannst den Bereich pro Aufgabe ändern oder entfernen.",
+     "Für neue Aufgaben, auch Erfassungen im Eingang. Du kannst ihn bei jeder Aufgabe ändern.",
      "Work",
      "Audioanhänge speichern",
      "Audio-Datei nach der Transkription beibehalten.",
      "Schnell-hinzufügen-Text bereinigen",
-     "Entfernt ausgeschriebene Datumsangaben nach dem Anwenden aus dem Titel. Eingegebene Befehle wie /next oder @besorgungen verschwinden immer aus dem Titel, egal wie das hier steht.",
+     "Entfernt Datumsangaben in Worten nach dem Anwenden aus dem Titel. Befehle wie /next oder @errands werden immer entfernt.",
      "Daten in natürlicher Sprache erkennen",
-     "Erkennt Formulierungen wie „nächste Woche“ oder „morgen“ bei der Schnelleingabe und wendet sie als Datum an. Aus lässt die Formulierung als reinen Titeltext stehen; explizite Syntax wie /due: funktioniert weiterhin.",
+     "Wandelt „nächste Woche“ oder „morgen“ bei der Schnelleingabe in ein Datum um. Befehle wie /due: funktionieren immer.",
      "Schreibhilfe im Editor",
-     "Klammern automatisch paaren, Listen fortsetzen, eingefügte URLs verlinken und beim Bearbeiten von Beschreibungen Referenzen vorschlagen. Aus macht daraus reine Textfelder ohne Einfügungen."
+     "Schließt Klammern, setzt Listen fort, verlinkt eingefügte URLs und schlägt beim Bearbeiten von Beschreibungen Referenzen vor."
     ],
     "controls": [
      [
@@ -7626,7 +7661,7 @@
      "Weekly review flow",
      "Configure which steps appear in weekly review.",
      "Include Contexts step",
-     "Show a dedicated contexts review step between Waiting For and Projects."
+     "Adds a step for contexts between Waiting For and Projects."
     ],
     "controls": [],
     "switches": [
@@ -7660,7 +7695,7 @@
      "Weekly review flow",
      "Configure which steps appear in weekly review.",
      "Include Contexts step",
-     "Show a dedicated contexts review step between Waiting For and Projects."
+     "Adds a step for contexts between Waiting For and Projects."
     ],
     "controls": [],
     "switches": [
@@ -7717,7 +7752,7 @@
      "Weekly review flow",
      "Configure which steps appear in weekly review.",
      "Include Contexts step",
-     "Show a dedicated contexts review step between Waiting For and Projects."
+     "Adds a step for contexts between Waiting For and Projects."
     ],
     "controls": [],
     "switches": [
@@ -7777,7 +7812,7 @@
      "Weekly review flow",
      "Configure which steps appear in weekly review.",
      "Include Contexts step",
-     "Show a dedicated contexts review step between Waiting For and Projects."
+     "Adds a step for contexts between Waiting For and Projects."
     ],
     "controls": [],
     "switches": [
@@ -7839,7 +7874,7 @@
      "Weekly review flow",
      "Configure which steps appear in weekly review.",
      "Include Contexts step",
-     "Show a dedicated contexts review step between Waiting For and Projects."
+     "Adds a step for contexts between Waiting For and Projects."
     ],
     "controls": [],
     "switches": [
@@ -7873,7 +7908,7 @@
      "Weekly review flow",
      "Configure which steps appear in weekly review.",
      "Include Contexts step",
-     "Show a dedicated contexts review step between Waiting For and Projects."
+     "Adds a step for contexts between Waiting For and Projects."
     ],
     "controls": [],
     "switches": [
@@ -8383,7 +8418,7 @@
    {
     "texts": [
      "Auto-archive done tasks",
-     "Move completed tasks to Archived after the selected number of days.",
+     "Moves done tasks to Archived after this many days.",
      "Never (keep in Done)",
      "1 day",
      "3 days",
@@ -8441,7 +8476,7 @@
    {
     "texts": [
      "Auto-archive done tasks",
-     "Move completed tasks to Archived after the selected number of days.",
+     "Moves done tasks to Archived after this many days.",
      "Never (keep in Done)",
      "1 day",
      "3 days",
@@ -8520,7 +8555,7 @@
    {
     "texts": [
      "Auto-archive done tasks",
-     "Move completed tasks to Archived after the selected number of days.",
+     "Moves done tasks to Archived after this many days.",
      "Never (keep in Done)",
      "1 day",
      "3 days",
@@ -8578,7 +8613,7 @@
    {
     "texts": [
      "Auto-archive done tasks",
-     "Move completed tasks to Archived after the selected number of days.",
+     "Moves done tasks to Archived after this many days.",
      "Never (keep in Done)",
      "1 day",
      "3 days",
@@ -8659,7 +8694,7 @@
    {
     "texts": [
      "Auto-archive done tasks",
-     "Move completed tasks to Archived after the selected number of days.",
+     "Moves done tasks to Archived after this many days.",
      "Never (keep in Done)",
      "1 day",
      "3 days",
@@ -8719,7 +8754,7 @@
    {
     "texts": [
      "Auto-archive done tasks",
-     "Move completed tasks to Archived after the selected number of days.",
+     "Moves done tasks to Archived after this many days.",
      "Never (keep in Done)",
      "1 day",
      "3 days",
@@ -8777,7 +8812,7 @@
    {
     "texts": [
      "Auto-archive done tasks",
-     "Move completed tasks to Archived after the selected number of days.",
+     "Moves done tasks to Archived after this many days.",
      "Never (keep in Done)",
      "1 day",
      "3 days",
@@ -8858,7 +8893,7 @@
    {
     "texts": [
      "Task editor layout",
-     "Choose which fields appear when editing a task, including Priority and Time estimate.",
+     "Choose which fields you see when you edit a task.",
      "Choose a preset, then open a section to fine-tune fields.",
      "Open tasks in",
      "Choose the tab used for normal task taps on this device.",
@@ -9032,7 +9067,7 @@
    {
     "texts": [
      "Task editor layout",
-     "Choose which fields appear when editing a task, including Priority and Time estimate.",
+     "Choose which fields you see when you edit a task.",
      "Choose a preset, then open a section to fine-tune fields.",
      "Open tasks in",
      "Choose the tab used for normal task taps on this device.",
@@ -9212,7 +9247,7 @@
    {
     "texts": [
      "Task editor layout",
-     "Choose which fields appear when editing a task, including Priority and Time estimate.",
+     "Choose which fields you see when you edit a task.",
      "Choose a preset, then open a section to fine-tune fields.",
      "Open tasks in",
      "Choose the tab used for normal task taps on this device.",
@@ -9435,7 +9470,7 @@
    {
     "texts": [
      "Task editor layout",
-     "Choose which fields appear when editing a task, including Priority and Time estimate.",
+     "Choose which fields you see when you edit a task.",
      "Choose a preset, then open a section to fine-tune fields.",
      "Open tasks in",
      "Choose the tab used for normal task taps on this device.",
@@ -9609,7 +9644,7 @@
    {
     "texts": [
      "Task editor layout",
-     "Choose which fields appear when editing a task, including Priority and Time estimate.",
+     "Choose which fields you see when you edit a task.",
      "Choose a preset, then open a section to fine-tune fields.",
      "Open tasks in",
      "Choose the tab used for normal task taps on this device.",
@@ -9932,7 +9967,7 @@
    {
     "texts": [
      "Task editor layout",
-     "Choose which fields appear when editing a task, including Priority and Time estimate.",
+     "Choose which fields you see when you edit a task.",
      "Choose a preset, then open a section to fine-tune fields.",
      "Open tasks in",
      "Choose the tab used for normal task taps on this device.",
@@ -10147,7 +10182,7 @@
    {
     "texts": [
      "Task editor layout",
-     "Choose which fields appear when editing a task, including Priority and Time estimate.",
+     "Choose which fields you see when you edit a task.",
      "Choose a preset, then open a section to fine-tune fields.",
      "Open tasks in",
      "Choose the tab used for normal task taps on this device.",
@@ -10365,7 +10400,7 @@
    {
     "texts": [
      "Task editor layout",
-     "Choose which fields appear when editing a task, including Priority and Time estimate.",
+     "Choose which fields you see when you edit a task.",
      "Choose a preset, then open a section to fine-tune fields.",
      "Open tasks in",
      "Choose the tab used for normal task taps on this device.",
@@ -10642,7 +10677,7 @@
    {
     "texts": [
      "Task editor layout",
-     "Choose which fields appear when editing a task, including Priority and Time estimate.",
+     "Choose which fields you see when you edit a task.",
      "Choose a preset, then open a section to fine-tune fields.",
      "Open tasks in",
      "Choose the tab used for normal task taps on this device.",
@@ -10961,7 +10996,7 @@
    {
     "texts": [
      "Task editor layout",
-     "Choose which fields appear when editing a task, including Priority and Time estimate.",
+     "Choose which fields you see when you edit a task.",
      "Choose a preset, then open a section to fine-tune fields.",
      "Open tasks in",
      "Choose the tab used for normal task taps on this device.",
@@ -11279,7 +11314,7 @@
    {
     "texts": [
      "Task editor layout",
-     "Choose which fields appear when editing a task, including Priority and Time estimate.",
+     "Choose which fields you see when you edit a task.",
      "Choose a preset, then open a section to fine-tune fields.",
      "Open tasks in",
      "Choose the tab used for normal task taps on this device.",
@@ -11600,7 +11635,7 @@
    {
     "texts": [
      "Task editor layout",
-     "Choose which fields appear when editing a task, including Priority and Time estimate.",
+     "Choose which fields you see when you edit a task.",
      "Choose a preset, then open a section to fine-tune fields.",
      "Open tasks in",
      "Choose the tab used for normal task taps on this device.",
@@ -11923,7 +11958,7 @@
    {
     "texts": [
      "Task editor layout",
-     "Choose which fields appear when editing a task, including Priority and Time estimate.",
+     "Choose which fields you see when you edit a task.",
      "Choose a preset, then open a section to fine-tune fields.",
      "Open tasks in",
      "Choose the tab used for normal task taps on this device.",
@@ -12142,7 +12177,7 @@
    {
     "texts": [
      "Task editor layout",
-     "Choose which fields appear when editing a task, including Priority and Time estimate.",
+     "Choose which fields you see when you edit a task.",
      "Choose a preset, then open a section to fine-tune fields.",
      "Open tasks in",
      "Choose the tab used for normal task taps on this device.",
@@ -12428,7 +12463,7 @@
    {
     "texts": [
      "Task editor layout",
-     "Choose which fields appear when editing a task, including Priority and Time estimate.",
+     "Choose which fields you see when you edit a task.",
      "Choose a preset, then open a section to fine-tune fields.",
      "Open tasks in",
      "Choose the tab used for normal task taps on this device.",
@@ -12762,7 +12797,7 @@
    {
     "texts": [
      "Task editor layout",
-     "Choose which fields appear when editing a task, including Priority and Time estimate.",
+     "Choose which fields you see when you edit a task.",
      "Choose a preset, then open a section to fine-tune fields.",
      "Open tasks in",
      "Choose the tab used for normal task taps on this device.",
@@ -13097,7 +13132,7 @@
    {
     "texts": [
      "Task editor layout",
-     "Choose which fields appear when editing a task, including Priority and Time estimate.",
+     "Choose which fields you see when you edit a task.",
      "Choose a preset, then open a section to fine-tune fields.",
      "Open tasks in",
      "Choose the tab used for normal task taps on this device.",
@@ -13376,7 +13411,7 @@
    {
     "texts": [
      "Task editor layout",
-     "Choose which fields appear when editing a task, including Priority and Time estimate.",
+     "Choose which fields you see when you edit a task.",
      "Choose a preset, then open a section to fine-tune fields.",
      "Open tasks in",
      "Choose the tab used for normal task taps on this device.",
@@ -13596,7 +13631,7 @@
    {
     "texts": [
      "Task editor layout",
-     "Choose which fields appear when editing a task, including Priority and Time estimate.",
+     "Choose which fields you see when you edit a task.",
      "Choose a preset, then open a section to fine-tune fields.",
      "Open tasks in",
      "Choose the tab used for normal task taps on this device.",
@@ -13772,7 +13807,7 @@
    {
     "texts": [
      "Task editor layout",
-     "Choose which fields appear when editing a task, including Priority and Time estimate.",
+     "Choose which fields you see when you edit a task.",
      "Choose a preset, then open a section to fine-tune fields.",
      "Open tasks in",
      "Choose the tab used for normal task taps on this device.",
@@ -14046,7 +14081,7 @@
    {
     "texts": [
      "Task editor layout",
-     "Choose which fields appear when editing a task, including Priority and Time estimate.",
+     "Choose which fields you see when you edit a task.",
      "Choose a preset, then open a section to fine-tune fields.",
      "Open tasks in",
      "Choose the tab used for normal task taps on this device.",
@@ -14379,7 +14414,7 @@
    {
     "texts": [
      "Task editor layout",
-     "Choose which fields appear when editing a task, including Priority and Time estimate.",
+     "Choose which fields you see when you edit a task.",
      "Choose a preset, then open a section to fine-tune fields.",
      "Open tasks in",
      "Choose the tab used for normal task taps on this device.",
@@ -14745,7 +14780,7 @@
    {
     "texts": [
      "Task editor layout",
-     "Choose which fields appear when editing a task, including Priority and Time estimate.",
+     "Choose which fields you see when you edit a task.",
      "Choose a preset, then open a section to fine-tune fields.",
      "Open tasks in",
      "Choose the tab used for normal task taps on this device.",
@@ -15007,7 +15042,7 @@
    {
     "texts": [
      "Task editor layout",
-     "Choose which fields appear when editing a task, including Priority and Time estimate.",
+     "Choose which fields you see when you edit a task.",
      "Choose a preset, then open a section to fine-tune fields.",
      "Open tasks in",
      "Choose the tab used for normal task taps on this device.",
@@ -15336,7 +15371,7 @@
    {
     "texts": [
      "Task editor layout",
-     "Choose which fields appear when editing a task, including Priority and Time estimate.",
+     "Choose which fields you see when you edit a task.",
      "Choose a preset, then open a section to fine-tune fields.",
      "Open tasks in",
      "Choose the tab used for normal task taps on this device.",
@@ -15712,7 +15747,7 @@
    {
     "texts": [
      "Task editor layout",
-     "Choose which fields appear when editing a task, including Priority and Time estimate.",
+     "Choose which fields you see when you edit a task.",
      "Choose a preset, then open a section to fine-tune fields.",
      "Open tasks in",
      "Choose the tab used for normal task taps on this device.",
@@ -15962,7 +15997,7 @@
    {
     "texts": [
      "Task editor layout",
-     "Choose which fields appear when editing a task, including Priority and Time estimate.",
+     "Choose which fields you see when you edit a task.",
      "Choose a preset, then open a section to fine-tune fields.",
      "Open tasks in",
      "Choose the tab used for normal task taps on this device.",
@@ -16179,7 +16214,7 @@
    {
     "texts": [
      "Layout des Aufgaben-Editors",
-     "Wähle, welche Felder standardmäßig angezeigt werden.",
+     "Wähle, welche Felder du beim Bearbeiten siehst.",
      "Wähle eine Voreinstellung und öffne dann einen Abschnitt, um Felder feinabzustimmen.",
      "Aufgaben öffnen in",
      "Wähle den Tab, der beim normalen Antippen einer Aufgabe auf diesem Gerät verwendet wird.",
@@ -16193,19 +16228,19 @@
      "Einfach",
      "7",
      "Beschreibung",
-     "Gezeigt",
+     "Angezeigt",
      "Status",
-     "Gezeigt",
+     "Angezeigt",
      "Projekt",
-     "Gezeigt",
+     "Angezeigt",
      "Bereich",
-     "Gezeigt",
+     "Angezeigt",
      "Projektabschnitt",
-     "Versteckt",
+     "Ausgeblendet",
      "Fälligkeitsdatum",
-     "Gezeigt",
+     "Angezeigt",
      "Kontexte",
-     "Gezeigt",
+     "Angezeigt",
      "Terminplanung",
      "3",
      "Organisation",
@@ -16256,7 +16291,7 @@
       false
      ],
      [
-      "Beschreibung|Gezeigt",
+      "Beschreibung|Angezeigt",
       false,
       false
      ],
@@ -16266,7 +16301,7 @@
       false
      ],
      [
-      "Status|Gezeigt",
+      "Status|Angezeigt",
       false,
       false
      ],
@@ -16276,7 +16311,7 @@
       false
      ],
      [
-      "Projekt|Gezeigt",
+      "Projekt|Angezeigt",
       false,
       false
      ],
@@ -16286,7 +16321,7 @@
       false
      ],
      [
-      "Bereich|Gezeigt",
+      "Bereich|Angezeigt",
       false,
       false
      ],
@@ -16296,7 +16331,7 @@
       false
      ],
      [
-      "Projektabschnitt|Versteckt",
+      "Projektabschnitt|Ausgeblendet",
       false,
       false
      ],
@@ -16306,7 +16341,7 @@
       false
      ],
      [
-      "Fälligkeitsdatum|Gezeigt",
+      "Fälligkeitsdatum|Angezeigt",
       false,
       false
      ],
@@ -16316,7 +16351,7 @@
       false
      ],
      [
-      "Kontexte|Gezeigt",
+      "Kontexte|Angezeigt",
       false,
       false
      ],
@@ -16353,7 +16388,7 @@
    {
     "texts": [
      "Layout des Aufgaben-Editors",
-     "Wähle, welche Felder standardmäßig angezeigt werden.",
+     "Wähle, welche Felder du beim Bearbeiten siehst.",
      "Wähle eine Voreinstellung und öffne dann einen Abschnitt, um Felder feinabzustimmen.",
      "Aufgaben öffnen in",
      "Wähle den Tab, der beim normalen Antippen einer Aufgabe auf diesem Gerät verwendet wird.",
@@ -16367,19 +16402,19 @@
      "Einfach",
      "7",
      "Beschreibung",
-     "Gezeigt",
+     "Angezeigt",
      "Status",
-     "Gezeigt",
+     "Angezeigt",
      "Projekt",
-     "Gezeigt",
+     "Angezeigt",
      "Bereich",
-     "Gezeigt",
+     "Angezeigt",
      "Projektabschnitt",
-     "Versteckt",
+     "Ausgeblendet",
      "Fälligkeitsdatum",
-     "Gezeigt",
+     "Angezeigt",
      "Kontexte",
-     "Gezeigt",
+     "Angezeigt",
      "Terminplanung",
      "3",
      "Organisation",
@@ -16430,7 +16465,7 @@
       false
      ],
      [
-      "Beschreibung|Gezeigt",
+      "Beschreibung|Angezeigt",
       false,
       false
      ],
@@ -16440,7 +16475,7 @@
       false
      ],
      [
-      "Status|Gezeigt",
+      "Status|Angezeigt",
       false,
       false
      ],
@@ -16450,7 +16485,7 @@
       false
      ],
      [
-      "Projekt|Gezeigt",
+      "Projekt|Angezeigt",
       false,
       false
      ],
@@ -16460,7 +16495,7 @@
       false
      ],
      [
-      "Bereich|Gezeigt",
+      "Bereich|Angezeigt",
       false,
       false
      ],
@@ -16470,7 +16505,7 @@
       false
      ],
      [
-      "Projektabschnitt|Versteckt",
+      "Projektabschnitt|Ausgeblendet",
       false,
       false
      ],
@@ -16480,7 +16515,7 @@
       false
      ],
      [
-      "Fälligkeitsdatum|Gezeigt",
+      "Fälligkeitsdatum|Angezeigt",
       false,
       false
      ],
@@ -16490,7 +16525,7 @@
       false
      ],
      [
-      "Kontexte|Gezeigt",
+      "Kontexte|Angezeigt",
       false,
       false
      ],
@@ -16531,7 +16566,7 @@
       "Reihenfolge innerhalb des Abschnitts",
       "Nach oben verschieben",
       "Nach unten verschieben",
-      "Erledigt"
+      "Fertig"
      ],
      "controls": [
       [
@@ -16565,7 +16600,7 @@
        false
       ],
       [
-       "Erledigt",
+       "Fertig",
        false,
        false
       ]
@@ -16588,7 +16623,7 @@
    {
     "texts": [
      "Task editor layout",
-     "Choose which fields appear when editing a task, including Priority and Time estimate.",
+     "Choose which fields you see when you edit a task.",
      "Choose a preset, then open a section to fine-tune fields.",
      "Open tasks in",
      "Choose the tab used for normal task taps on this device.",

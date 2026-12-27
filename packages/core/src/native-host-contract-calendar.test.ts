@@ -325,6 +325,60 @@ describe('native host contract: Calendar', () => {
         expect(getCalendarSchedulableTasks(visible).length).toBeGreaterThan(0);
     });
 
+    it('loads more Schedule days by block only when asked, and opens a task from a later block', async () => {
+        freezeClock();
+        const tasks = Array.from({ length: 60 }, (_, index) => {
+            const date = new Date(2026, 9, 28 + index);
+            const day = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+            return { id: `day-${index}`, title: `Day ${index}`, status: 'next' as const, contexts: [], tags: [], createdAt: fixture.now, updatedAt: fixture.now, startTime: day };
+        });
+        const weekly = { id: 'weekly', title: 'Weekly', status: 'next' as const, contexts: [], tags: [], createdAt: fixture.now, updatedAt: fixture.now,
+            dueDate: '2026-10-28', recurrence: { rule: 'weekly' as const, strategy: 'strict' as const }, showFutureRecurrence: true };
+        const { host } = await openHost(scenario('schedule'), undefined, { ...fixture, tasks: [...tasks, weekly], projects: [], areas: [] });
+        const input = { state: { viewMode: 'schedule' as const, selectedDate: '2026-10-28', visibleMonth: '2026-10-28' },
+            calendar: { status: 'ready' as const, calendars: [], events: [] }, ...page };
+
+        const legacy = value(host.getCalendarView(input));
+        expect(Object.keys(legacy.content).sort()).toEqual(['empty', 'mode', 'planning']);
+        expect(days(legacy)).toHaveLength(18);
+
+        const first = value(host.getCalendarView({ ...input, scheduleBlocks: 1 }));
+        expect(first.content).toMatchObject({ mode: 'schedule', nextScheduleBlocks: 2 });
+        expect(first.items).toEqual(legacy.items);
+        expect(first.range).toEqual(legacy.range);
+        expect(first.revision).not.toBe(legacy.revision);
+
+        const second = value(host.getCalendarView({ ...input, scheduleBlocks: 2 }));
+        expect(days(second)).toHaveLength(36);
+        expect(days(second).slice(0, 18)).toEqual(days(first));
+        expect(days(second).at(-1)?.key).toBe('2026-12-02');
+        expect(second.range.start).toBe(first.range.start);
+        expect(new Date(second.range.end).getTime()).toBeGreaterThan(new Date(first.range.end).getTime());
+        expect(second.revision).not.toBe(first.revision);
+        expect(host.getCalendarView({ ...input, scheduleBlocks: 1, offset: 1, limit: 1, revision: second.revision }))
+            .toMatchObject({ ok: false, error: { code: 'STALE_REVISION' } });
+
+        const lastPage = value(host.getCalendarView({ ...input, scheduleBlocks: 8 }));
+        const last = { ...lastPage, items: [...lastPage.items] };
+        while (last.items.length < last.total) {
+            last.items.push(...value(host.getCalendarView({ ...input, scheduleBlocks: 8, offset: last.items.length, revision: lastPage.revision })).items);
+        }
+        expect(days(last).length).toBeGreaterThan(60);
+        expect(last.content).toMatchObject({ mode: 'schedule', nextScheduleBlocks: null });
+        const projected = items(last, 'list').find((item) => item.projected && item.taskId !== null && days(last).some((day) => day.key > '2027-01-01'
+            && last.items.some((entry) => entry.type === 'item' && entry.dayKey === day.key && entry.item.id === item.id)));
+        const late = { taskId: projected!.taskId!, state: input.state, calendar: input.calendar };
+        expect(host.getCalendarItemSheet(late)).toMatchObject({ ok: false, error: { code: 'TASK_NOT_FOUND' } });
+        expect(value(host.getCalendarItemSheet({ ...late, scheduleBlocks: 8 }))).toMatchObject({ kind: 'projected' });
+        for (const scheduleBlocks of [0, 9, 1.5, '2', null]) {
+            expect(host.getCalendarView({ ...input, scheduleBlocks } as never)).toMatchObject({ ok: false, error: { code: 'INVALID_INPUT' } });
+            expect(host.getCalendarItemSheet({ ...late, scheduleBlocks } as never)).toMatchObject({ ok: false, error: { code: 'INVALID_INPUT' } });
+        }
+        const weekView = value(host.getCalendarView({ ...input, state: { ...input.state, viewMode: 'week' }, scheduleBlocks: 3 }));
+        expect(weekView.range).toEqual(value(host.getCalendarView({ ...input, state: { ...input.state, viewMode: 'week' } })).range);
+        expect(weekView.content).not.toHaveProperty('nextScheduleBlocks');
+    });
+
     it('opens in the saved mode on today and fetches the view\'s range', async () => {
         freezeClock();
         const { host } = await openHost(scenario('week'));

@@ -131,7 +131,7 @@ describe('native host contract: completion-time picker', () => {
 
     it.each([
         ['24h', true, '2026-09-20 17:05'],
-        ['12h', false, '2026-09-20 05:05 PM'],
+        ['12h', false, '2026-09-20 5:05 PM'],
         ['system', null, '2026-09-20 5:05 PM'],
     ] as const)('formats the date summary and sends the %s clock preference to Android', async (timeFormat, is24Hour, label) => {
         const host = await openHost({ settings: { dateFormat: 'ymd', timeFormat }, tasks: [task('a', 'next')] });

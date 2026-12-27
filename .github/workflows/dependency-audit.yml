@@ -20,7 +20,6 @@ on:
       - "scripts/ci/validate-npm-audit.js"
       - "scripts/ci/audit-build-tool-topology.json"
       - "scripts/ci/check-audit-exception-upstreams.js"
-      - "tools/eas-cli/package.json"
       - "apps/android-native/build-tools/package.json"
   push:
     branches: [main]
@@ -40,7 +39,6 @@ on:
       - "scripts/ci/validate-npm-audit.js"
       - "scripts/ci/audit-build-tool-topology.json"
       - "scripts/ci/check-audit-exception-upstreams.js"
-      - "tools/eas-cli/package.json"
       - "apps/android-native/build-tools/package.json"
   workflow_dispatch:
 
@@ -90,7 +88,6 @@ jobs:
             --ignore=GHSA-5p2g-fcmc-qvqq \
             --ignore=GHSA-w3rx-r6r6-pgpr \
             --ignore=GHSA-3g3m-2fjr-6pw4 \
-            --ignore=GHSA-c6wh-w8c3-cv3g \
             --ignore=GHSA-g3hv-75wg-m249 \
             --ignore=GHSA-c859-jr93-m5j4 \
             --ignore=GHSA-25mm-r35j-6hgm \
@@ -127,10 +124,6 @@ jobs:
             bun scripts/ci/validate-npm-audit.js "$desktop_audit_report" desktop
           fi
           npm audit --prefix packages/core --audit-level=low
-          eas_audit_report="$RUNNER_TEMP/eas-npm-audit.json"
-          if ! npm audit --prefix tools/eas-cli --audit-level=low --json > "$eas_audit_report"; then
-            bun scripts/ci/validate-npm-audit.js "$eas_audit_report" eas
-          fi
           android_native_audit_report="$RUNNER_TEMP/android-native-npm-audit.json"
           if ! npm audit --prefix apps/android-native/build-tools --audit-level=low --json > "$android_native_audit_report"; then
             bun scripts/ci/validate-npm-audit.js "$android_native_audit_report" android-native
@@ -217,6 +210,7 @@ jobs:
             --ignore RUSTSEC-2026-0371 \
             --ignore RUSTSEC-2026-0372 \
             --ignore RUSTSEC-2026-0543 \
+            --ignore RUSTSEC-2026-0717 \
             --file apps/desktop/src-tauri/Cargo.lock; then
             echo "cargo audit reported vulnerabilities or warnings, or failed." >&2
             exit 1

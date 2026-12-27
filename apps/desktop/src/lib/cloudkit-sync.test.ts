@@ -12,6 +12,7 @@ vi.mock("./app-log", () => ({ logInfo, logWarn, logError }));
 
 import {
   clearCloudKitWriteBaseline,
+  cloudKitLibrarySizeStore,
   CloudKitAttachmentNotFoundError,
   commitCloudKitChangeToken,
   ensureCloudKitReady,
@@ -381,6 +382,17 @@ describe("desktop CloudKit transport", () => {
     expect(localStorage.getItem(CHANGE_TOKEN_KEY)).toBe("token-2");
   });
 
+  it("reads every record again after the read position was forgotten, then goes on from the new one", async () => {
+    localStorage.setItem(CHANGE_TOKEN_KEY, "token-current");
+    installFullFetchMock("token-after-reread");
+    await cloudKitLibrarySizeStore.forgetReadPosition();
+
+    expect((await readRemoteCloudKit())?.tasks.map((task) => task.id)).toEqual(["task-1"]);
+    commitCloudKitChangeToken();
+
+    expect(localStorage.getItem(CHANGE_TOKEN_KEY)).toBe("token-after-reread");
+  });
+
   it("reads every record once after the upgrade even when the saved token is already past them", async () => {
     localStorage.removeItem(TOKEN_RESET_KEY);
     localStorage.setItem(CHANGE_TOKEN_KEY, "token-past-missed-records");
@@ -446,7 +458,7 @@ describe("desktop CloudKit transport", () => {
     }, []);
 
     await readRemoteCloudKit();
-    await writeRemoteCloudKit(documentWith([writtenTask]));
+    expect(await writeRemoteCloudKit(documentWith([writtenTask]))).toEqual({ remoteHasUnreadChanges: true });
     expect(localStorage.getItem(CHANGE_TOKEN_KEY)).not.toBe("token-3");
     commitCloudKitChangeToken();
 
@@ -573,8 +585,9 @@ describe("desktop CloudKit transport", () => {
     };
     const syncWith = async (data: AppData) => {
       await readRemoteCloudKit();
-      await writeRemoteCloudKit(data);
+      const outcome = await writeRemoteCloudKit(data);
       commitCloudKitChangeToken();
+      return outcome;
     };
     const savedRows = () => invoke.mock.calls
       .filter(([command]) => command === "cloudkit_save_records")
@@ -686,11 +699,11 @@ describe("desktop CloudKit transport", () => {
     it("sends a conflicted record again on the next write", async () => {
       const data = library([row("task-1"), row("task-2")]);
       conflictIDs = ["task-1"];
-      await syncWith(data);
+      expect(await syncWith(data)).toEqual({ remoteHasUnreadChanges: true });
       conflictIDs = [];
       invoke.mockClear();
 
-      await syncWith(data);
+      expect(await syncWith(data)).toEqual({ remoteHasUnreadChanges: false });
 
       expect(savedRows()).toEqual([{ recordType: RECORD_TYPES.task, ids: ["task-1"] }]);
     });

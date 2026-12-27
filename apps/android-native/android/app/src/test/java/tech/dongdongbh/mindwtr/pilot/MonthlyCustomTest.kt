@@ -55,7 +55,7 @@ class MonthlyCustomTest {
     }
 
     @Test fun closingCustomDialogReturnsToRecurrenceSheetWhenOpenedFromSheet() {
-        assertEquals("sheet:recurrence", pickerAfterMonthlyCustom("sheet:recurrence"))
+        assertEquals("schedule:recurrence", pickerAfterMonthlyCustom("schedule:recurrence"))
         assertEquals(null, pickerAfterMonthlyCustom(null))
     }
 }

@@ -111,6 +111,37 @@ describe('useCalendarMonthNavigation', () => {
         });
     }
 
+    it('shows more schedule days by block up to the bound and starts over on Today, a step or a mode change', () => {
+        const { result } = renderNavigation();
+        act(() => result.current.handleViewModeChange('schedule'));
+        const lastDay = () => dayKey(result.current.scheduleDays[result.current.scheduleDays.length - 1]);
+
+        expect(result.current.scheduleDays).toHaveLength(61);
+        expect(lastDay()).toBe('2026-06-02');
+        expect(result.current.nextScheduleBlocks).toBe(2);
+
+        act(() => result.current.showMoreScheduleDays());
+        expect(result.current.scheduleDays).toHaveLength(122);
+        expect(lastDay()).toBe('2026-08-02');
+        expect(dayKey(result.current.visibleRange.end)).toBe('2026-08-02');
+
+        act(() => result.current.handleToday());
+        expect(result.current.scheduleDays).toHaveLength(61);
+
+        act(() => result.current.showMoreScheduleDays());
+        act(() => result.current.handleNextMonth());
+        expect(result.current.scheduleDays).toHaveLength(61);
+
+        act(() => result.current.showMoreScheduleDays());
+        act(() => result.current.handleViewModeChange('week'));
+        act(() => result.current.handleViewModeChange('schedule'));
+        expect(result.current.scheduleDays).toHaveLength(61);
+
+        for (let press = 0; press < 10; press += 1) act(() => result.current.showMoreScheduleDays());
+        expect(result.current.scheduleDays).toHaveLength(61 * 8);
+        expect(result.current.nextScheduleBlocks).toBeNull();
+    });
+
     it('opens the day view for a date and reports the navigation', () => {
         const { result, onNavigate } = renderNavigation();
 

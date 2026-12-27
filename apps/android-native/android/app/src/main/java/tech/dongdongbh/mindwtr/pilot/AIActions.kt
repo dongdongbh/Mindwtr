@@ -212,7 +212,7 @@ class AIActionsModel(private val shell: InboxViewModel) {
                 reply.optJSONArray("suggestions")?.let { list -> next = next.copy(suggestions = List(list.length()) { list.getJSONObject(it) }) }
                 reply.optJSONArray("selectedIds")?.let { ids -> next = next.copy(selected = List(ids.length()) { ids.getString(it) }.toSet()) }
                 review = next
-            }.onFailure { if (it !is CancellationException) review = review.copy(error = it.message.orEmpty().substringAfter(": ")) }
+            }.onFailure { if (it !is CancellationException) review = review.copy(error = shell.userMessage(it)) }
         }
     }
 
@@ -265,7 +265,7 @@ class AIActionsModel(private val shell: InboxViewModel) {
             result.onSuccess { if (fits()) show(it, apply) }.onFailure { failure ->
                 if (failure is CancellationException) return@onFailure
                 Log.w(CoreHost.TAG, "AI request failed request=$name code=${failure.message?.substringBefore(':')}")
-                shell.showToast(null, failure.message.orEmpty().substringAfter(": "), "error")
+                shell.showToast(null, shell.userMessage(failure), "error")
             }
         }
     }
@@ -276,7 +276,6 @@ class AIActionsModel(private val shell: InboxViewModel) {
             "alert" -> alert = reply.getString("title") to reply.getString("message")
             "toast" -> reply.getJSONObject("toast").let { toast ->
                 shell.showToast(toast, toast.getJSONObject("action").getString("label")) {
-                    shell.closeProcessing()
                     shell.menu.openAISettings()
                 }
             }
@@ -342,7 +341,7 @@ fun AIResponseDialog(model: InboxViewModel, answer: AIAnswer) {
     val theme = LocalTheme.current
     val c = theme.colors
     val ai = model.ai
-    MindwtrDialog(onDismissRequest = { ai.dismiss() }) {
+    PlacedDialog(onDismissRequest = { ai.dismiss() }) {
         val shape = RoundedCornerShape(16.dp)
         Column(Modifier.fillMaxWidth().clip(shape).background(c.cardBg).rnBorder(1.dp, c.border, shape).padding(20.dp).semantics { testTagsAsResourceId = true }.testTag("ai-answer"),
             verticalArrangement = Arrangement.spacedBy(12.dp)) {

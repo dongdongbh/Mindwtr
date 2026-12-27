@@ -52,14 +52,14 @@ class TaskEditorMainFieldsTest {
 
     @Test fun aRestoredDraftKeepsItsSplitAndOldTabStateStillOpens() {
         val editor = TaskEditor.open(opened, moreOpen = false).viewed(model(listOf("description", "status", "tags", "checklist")), emptyMap())
-        val restored = TaskEditor.restore(opened, editor.state())
+        val restored = TaskEditor.restore(opened, editor.state()).editor
         assertEquals(editor.main, restored.main)
         assertFalse(restored.moreOpen)
 
         val oldForm = editor.state().apply { remove("main"); remove("moreOpen"); put("tab", "task") }
-        assertEquals(setOf("description", "status", "checklist"), TaskEditor.restore(opened, oldForm).main)
-        assertTrue(TaskEditor.restore(opened, oldForm).moreOpen)
-        assertFalse(TaskEditor.restore(opened, oldForm.put("tab", "view")).moreOpen)
+        assertEquals(setOf("description", "status", "checklist"), TaskEditor.restore(opened, oldForm).editor.main)
+        assertTrue(TaskEditor.restore(opened, oldForm).editor.moreOpen)
+        assertFalse(TaskEditor.restore(opened, oldForm.put("tab", "view")).editor.moreOpen)
     }
 
     @Test fun aModelWithoutTheSplitShowsEveryFieldOnTheMainScreen() {

@@ -3,6 +3,7 @@
 
 import {
     CLOUDKIT_ATTACHMENT_RECORD_TYPE,
+    CLOUDKIT_LIBRARY_SIZE_STORAGE_KEY,
     CLOUDKIT_WRITE_BASELINE_STORAGE_KEY,
     describeCloudKitWritePlan,
     fitCloudKitWriteBaseline,
@@ -18,6 +19,7 @@ import {
     serializeCloudKitWriteBaseline,
     trimCloudKitWriteBaseline,
     type AppData,
+    type CloudKitLibrarySizeStore,
     type CloudKitWriteBaseline,
     type CloudKitWriteBaselineFit,
 } from '@mindwtr/core';
@@ -203,6 +205,12 @@ export const clearCloudKitWriteBaseline = (): void => {
     localStorage.removeItem(CLOUDKIT_WRITE_BASELINE_STORAGE_KEY);
 };
 
+export const cloudKitLibrarySizeStore: CloudKitLibrarySizeStore = {
+    load: async () => localStorage.getItem(CLOUDKIT_LIBRARY_SIZE_STORAGE_KEY),
+    save: async (size) => localStorage.setItem(CLOUDKIT_LIBRARY_SIZE_STORAGE_KEY, size),
+    forgetReadPosition: async () => localStorage.removeItem(CLOUDKIT_CHANGE_TOKEN_KEY),
+};
+
 let uncommittedChangeToken: string | undefined;
 let uncommittedTokenReset = false;
 let uncommittedReadReturnedRecords = false;
@@ -306,8 +314,8 @@ const saveRecordsOfType = async (
         assumeNew,
     });
 
-export const writeRemoteCloudKit = async (data: AppData): Promise<void> => {
-    if (!isCloudKitAvailable()) return;
+export const writeRemoteCloudKit = async (data: AppData): Promise<{ remoteHasUnreadChanges: boolean }> => {
+    if (!isCloudKitAvailable()) return { remoteHasUnreadChanges: false };
 
     try {
         const allTasks = Array.isArray(data.tasks) ? data.tasks : [];
@@ -327,7 +335,7 @@ export const writeRemoteCloudKit = async (data: AppData): Promise<void> => {
             force: true,
             extra: { releaseCheck: 'v1.4.0/cloudkit-changed-rows-write', ...describeCloudKitWritePlan(plan) },
         });
-        if (isCloudKitWritePlanEmpty(plan)) return;
+        if (isCloudKitWritePlanEmpty(plan)) return { remoteHasUnreadChanges: false };
 
         const typesFoundEmpty = new Set(remoteEmptyRecordTypes);
         remoteEmptyRecordTypes.clear();
@@ -357,6 +365,7 @@ export const writeRemoteCloudKit = async (data: AppData): Promise<void> => {
         }
 
         const allConflicts = saveResults.flatMap((r) => r.conflictIDs ?? []);
+        let remoteHasUnreadChanges = allConflicts.length > 0;
         const savedCount = saveResults.reduce((sum, r) => sum + (r.savedCount ?? 0), 0);
         if (savedCount > 0) {
             void logInfo('CloudKit records saved in small batches', {
@@ -385,6 +394,7 @@ export const writeRemoteCloudKit = async (data: AppData): Promise<void> => {
                 })) {
                     uncommittedChangeToken = changeResult.changeToken;
                 } else {
+                    remoteHasUnreadChanges = true;
                     void logInfo('CloudKit kept unread changes from another device for the next sync', {
                         scope: 'cloudkit',
                         force: true,
@@ -398,6 +408,7 @@ export const writeRemoteCloudKit = async (data: AppData): Promise<void> => {
             scope: 'cloudkit',
             extra: { conflicts: String(allConflicts.length), releaseCheck: 'v1.3.3/cloudkit-large-library-write' },
         });
+        return { remoteHasUnreadChanges };
     } catch (error) {
         void logError(error instanceof Error ? error : new Error(String(error)), {
             scope: 'cloudkit',

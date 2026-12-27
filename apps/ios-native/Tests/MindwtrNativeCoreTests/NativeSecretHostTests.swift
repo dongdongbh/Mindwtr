@@ -348,3 +348,96 @@ final class NativeSecretHostTests: XCTestCase {
     }
 
 }
+
+private final class SecretUpdateLog: @unchecked Sendable {
+    struct Entry { let operation: String, accessibility: String?, carriesValue: Bool }
+    private let lock = NSLock()
+    private var entries: [Entry] = []
+    var all: [Entry] { lock.lock(); defer { lock.unlock() }; return entries }
+    func add(_ operation: String, _ changes: [String: Any]) {
+        lock.lock(); defer { lock.unlock() }
+        entries.append(Entry(operation: operation, accessibility: changes[kSecAttrAccessible as String] as? String,
+            carriesValue: changes[kSecValueData as String] != nil))
+    }
+}
+
+final class NativeDropboxTokenAccessTests: XCTestCase {
+    private var root: URL!, bundle: URL!
+
+    override func setUpWithError() throws {
+        guard let source = ProcessInfo.processInfo.environment["MINDWTR_CORE_BUNDLE"] ?? Bundle.main.url(forResource: "core-host", withExtension: "js")?.path else {
+            throw XCTSkip("Build core-host.js and set MINDWTR_CORE_BUNDLE")
+        }
+        bundle = URL(fileURLWithPath: source)
+        let fixture = FileManager.default.temporaryDirectory.appendingPathComponent("dropbox-tokens-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: fixture, withIntermediateDirectories: true)
+        root = fixture.resolvingSymlinksInPath()
+    }
+
+    override func tearDownWithError() throws { if let root { try FileManager.default.removeItem(at: root) } }
+
+    private func host(_ expression: String, faults: HostIOFaults) throws -> CoreHost {
+        let probe = root.appendingPathComponent("probe.js")
+        try (String(contentsOf: bundle, encoding: .utf8) + """
+        ;(() => {
+          const oldPoll=MindwtrHost.poll;let reply=null;
+          MindwtrHost.menuRead=()=>{(async()=>{\(expression)})().then(
+            value=>{reply=JSON.stringify({ok:true,value});},()=>{reply=JSON.stringify({ok:false,error:'Secure storage probe failed'});});return '1000000001';};
+          MindwtrHost.poll=id=>id==='1000000001'?reply:oldPoll(id);
+        })();
+        """).write(to: probe, atomically: true, encoding: .utf8)
+        let value = CoreHost(databaseURL: root.appendingPathComponent("core.sqlite"), bundleURL: probe, faults: faults)
+        addTeardownBlock { await value.close() }
+        return value
+    }
+
+    private func probe(_ host: CoreHost) async throws -> [String: Any] {
+        let reply = try await host.call("menuRead", argumentsJSON: "[\"dataSettings\",\"{}\"]")
+        return try XCTUnwrap(NativeJSON.jsonObject(with: Data(reply.utf8)) as? [String: Any])
+    }
+
+    private func dropboxTokenFaults(_ updates: @escaping (String, [String: Any]) -> Void) -> HostIOFaults {
+        let value = HostIOFaults()
+        value.secretService = "mindwtr.native-keychain.fixture." + UUID().uuidString.lowercased()
+        value.secretUpdate = updates
+        return value
+    }
+
+    func testSavingDropboxTokensOverAnOlderItemAlsoChangesWhenTheyCanBeRead() async throws {
+        let updates = SecretUpdateLog(), faults = dropboxTokenFaults { updates.add($0, $1) }
+        faults.secretStatus = { operation, _ in operation == "set" ? errSecDuplicateItem : errSecSuccess }
+        let host = try self.host("await __mindwtrSecrets.setSecret('mindwtr_dropbox_tokens','synthetic','after-first-unlock');return {saved:true};", faults: faults)
+        _ = try await host.start()
+        let result = try await probe(host)
+        XCTAssertEqual(result["saved"] as? Bool, true)
+        XCTAssertEqual(updates.all.map(\.operation), ["update"])
+        XCTAssertEqual(updates.all.first?.accessibility, kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly as String)
+        XCTAssertEqual(updates.all.first?.carriesValue, true)
+    }
+
+    func testReadingDropboxTokensFromAnOlderVersionChangesWhenTheyCanBeReadOnce() async throws {
+        let updates = SecretUpdateLog(), faults = dropboxTokenFaults { updates.add($0, $1) }
+        faults.secretData = { account, _ in account == "mindwtr_dropbox_tokens" ? Data("synthetic".utf8) : Data("other".utf8) }
+        faults.secretStatus = { operation, _ in operation == "accessibility" ? errSecSuccess : nil }
+        let host = try self.host("const s=__mindwtrSecrets;await s.getSecret('other');return {first:await s.getSecret('mindwtr_dropbox_tokens'),second:await s.getSecret('mindwtr_dropbox_tokens')};", faults: faults)
+        _ = try await host.start()
+        let result = try await probe(host)
+        XCTAssertEqual(result["first"] as? String, "synthetic")
+        XCTAssertEqual(result["second"] as? String, "synthetic")
+        XCTAssertEqual(updates.all.map(\.operation), ["accessibility"])
+        XCTAssertEqual(updates.all.first?.accessibility, kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly as String)
+        XCTAssertEqual(updates.all.first?.carriesValue, false)
+    }
+
+    func testDropboxTokensStayReadableWhenTheReadRuleCannotBeChanged() async throws {
+        let updates = SecretUpdateLog(), faults = dropboxTokenFaults { updates.add($0, $1) }
+        faults.secretData = { _, _ in Data("synthetic".utf8) }
+        faults.secretStatus = { operation, _ in operation == "accessibility" ? errSecInteractionNotAllowed : nil }
+        let host = try self.host("const s=__mindwtrSecrets;return {first:await s.getSecret('mindwtr_dropbox_tokens'),second:await s.getSecret('mindwtr_dropbox_tokens')};", faults: faults)
+        _ = try await host.start()
+        let result = try await probe(host)
+        XCTAssertEqual(result["first"] as? String, "synthetic")
+        XCTAssertEqual(result["second"] as? String, "synthetic")
+        XCTAssertEqual(updates.all.map(\.operation), ["accessibility", "accessibility"])
+    }
+}

@@ -269,15 +269,36 @@ const withLabel = <Id extends string>(row: Omit<SettingsMenuRow<Id>, 'accessibil
 
 const withoutGmailCaptureLabels = (t: Translate): Translate => (key) => (key.startsWith('settings.gmailCapture') ? key : t(key));
 
+export type SettingsMenuSyncPlatform = { os: 'android' | 'ios'; isFossBuild: boolean };
+
+const unavailableSyncMethods = (platform: SettingsMenuSyncPlatform | undefined): string[] => [
+    ...(platform && platform.os !== 'ios' ? ['iCloud'] : []),
+    ...(platform?.isFossBuild ? ['Dropbox'] : []),
+];
+
+const withoutSyncMethods = (description: string, methods: readonly string[]): string =>
+    methods.reduce((text, method) => text.replace(new RegExp(`[\\s,،、・و]+${method}`, 'u'), ''), description);
+
+const withoutSyncMethodLabels = (t: Translate, methods: readonly string[]): Translate => (key) => {
+    const value = t(key);
+    return methods.some((method) => value.includes(method)) ? key : value;
+};
+
 export function buildSettingsMenu(input: {
     t: Translate;
     query: string;
     sync?: { color?: string; accessibilityLabel?: string; icon?: SettingsSyncBadgeIcon };
     updateAvailable: boolean;
     gmailCaptureSearchable?: boolean;
+    syncPlatform?: SettingsMenuSyncPlatform;
 }): SettingsMenuModel {
     const { t, query, sync, updateAvailable } = input;
+    const missingSyncMethods = unavailableSyncMethods(input.syncPlatform);
     const searchT = input.gmailCaptureSearchable === false ? withoutGmailCaptureLabels(t) : t;
+    const syncSearchT = withoutSyncMethodLabels(searchT, missingSyncMethods);
+    const searchLabels = (id: SettingsMenuRowId) => (id === 'sync' ? syncSearchT : searchT);
+    const describe = (row: RowDefinition<SettingsMenuRowId>) =>
+        (row.id === 'sync' ? withoutSyncMethods(t(row.descriptionKey), missingSyncMethods) : t(row.descriptionKey));
     const indicators: Partial<Record<SettingsMenuRowId, Pick<SettingsMenuRow, 'showIndicator' | 'indicatorColor' | 'indicatorAccessibilityLabel' | 'indicatorIcon'>>> = {
         sync: { showIndicator: Boolean(sync?.color), indicatorColor: sync?.color, indicatorAccessibilityLabel: sync?.accessibilityLabel,
             ...(sync?.icon ? { indicatorIcon: sync.icon } : {}) },
@@ -285,12 +306,12 @@ export function buildSettingsMenu(input: {
     };
     const groups = SETTINGS_MENU_GROUPS
         .map((group) => group
-            .map((row) => ({ id: row.id, title: t(row.titleKey), description: t(row.descriptionKey), icon: row.icon, ...indicators[row.id] }))
-            .filter((row) => settingsMenuMatchesQuery(buildSettingsMenuSearchText(row.id, row.title, row.description, searchT), query))
+            .map((row) => ({ id: row.id, title: t(row.titleKey), description: describe(row), icon: row.icon, ...indicators[row.id] }))
+            .filter((row) => settingsMenuMatchesQuery(buildSettingsMenuSearchText(row.id, row.title, row.description, searchLabels(row.id)), query))
 
 
             .map((row) => {
-                const match = findSettingsMenuMatch(row.id, row.title, searchT, query);
+                const match = findSettingsMenuMatch(row.id, row.title, searchLabels(row.id), query);
                 return withLabel(match ? { ...row, description: `${match.title} · ${match.path}` } : row);
             }))
         .filter((group) => group.length > 0);

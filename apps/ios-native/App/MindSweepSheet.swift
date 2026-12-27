@@ -1,8 +1,10 @@
+import MindwtrNativeCore
 import SwiftUI
 
 struct MindSweepSheet: View {
     let model: CoreModel
     let palette: AppPalette
+    @Environment(\.windowLayout) private var windowLayout
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @FocusState private var inputFocused: Bool
 
@@ -49,7 +51,7 @@ struct MindSweepSheet: View {
         }
         .background(palette.bg.ignoresSafeArea())
         .accessibilityElement(children: .contain)
-        .accessibilityAddTraits(.isModal)
+        .accessibilityAddTraits(windowLayout.opensTaskInSheet ? .isModal : [])
         .accessibilityAction(.escape) { model.closeMindSweep() }
     }
 
@@ -117,7 +119,7 @@ struct MindSweepSheet: View {
                 VStack(alignment: .leading, spacing: 6) {
                     Text(labels.text("groupCaptured")).rnFont(13, .semibold).foregroundStyle(palette.secondary)
                     ForEach(captured.indices, id: \.self) { index in
-                        Text("• " + captured[index]).rnFont(14).lineLimit(1)
+                        Text("• " + captured[index]).rnFont(14).lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
                             .accessibilityIdentifier("mind-sweep-captured-" + group.text("id") + "-" + String(index))
                     }
                 }
@@ -209,5 +211,6 @@ struct MindSweepSheet: View {
         }
         .buttonStyle(.plain).disabled(!enabled)
         .accessibilityIdentifier(id)
+        .frame(maxWidth: fillWidth && !windowLayout.opensTaskInSheet ? NativeWindowLayout.buttonWidth : nil)
     }
 }

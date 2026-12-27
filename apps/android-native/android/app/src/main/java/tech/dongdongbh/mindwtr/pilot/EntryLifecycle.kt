@@ -9,7 +9,7 @@ class EntryLifecycle(private val queue: EntryQueue, private val now: () -> Long)
 
         data class Retry(val delayMs: Long) : Failure
 
-        data class Refused(val notice: String) : Failure
+        data class Refused(val error: String) : Failure
     }
 
 
@@ -51,7 +51,7 @@ class EntryLifecycle(private val queue: EntryQueue, private val now: () -> Long)
 
 
     fun failed(entry: EntryQueue.Entry, message: String?): Failure {
-        if (!entryRetryable(message)) return Failure.Refused(message.orEmpty().substringAfter(": "))
+        if (!entryRetryable(message)) return Failure.Refused(message.orEmpty())
 
         if (reading == entry.id) reading = null
         failures += 1

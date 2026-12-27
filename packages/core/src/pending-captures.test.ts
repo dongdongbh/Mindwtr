@@ -586,36 +586,58 @@ describe('admitted capture destinations', () => {
         expect(saved().projects.map(row => row.id)).toEqual([project!.id]);
     });
 
-    it.each(['text', 'audio'] as const)('retains a %s capture with a deleted target and cleans already-created retries', async kind => {
+    it.each(['text', 'audio'] as const)('files a %s capture with a deleted target without it, once', async kind => {
         await openStore([]);
         const queue = fakeQueue({ [`${AUDIO_ID}.json`]: { kind, id: AUDIO_ID, source: 'android-quick-capture', title: 'Capture',
             destination: { kind: 'project', id: 'deleted' }, ...(kind === 'audio' ? { audioPath: `file:///owned/${AUDIO_ID}.wav` } : {}) } });
         const audio = { resolvePath: (capture: { audioPath: string }) => capture.audioPath,
             transcribe: vi.fn(async () => 'Transcript'), delete: vi.fn(async () => undefined) };
         const deps = storeDeps(queue.port, { audio });
-        expect(await drainPendingCaptureQueue(deps)).toBe(0);
-        expect(queue.stored.size).toBe(1);
-        expect(saved().tasks).toEqual([]);
-        expect(audio.transcribe).not.toHaveBeenCalled();
-        expect(audio.delete).not.toHaveBeenCalled();
-        expect(deps.log.warn).toHaveBeenCalledWith('Capture destination retained for review', expect.objectContaining({
-            extra: expect.objectContaining({ releaseCheck: 'v1.3.9/android-capture-destination', outcome: 'destination-unavailable' }) }));
-        await useTaskStore.getState().addTask('Already saved', {}, { captureId: AUDIO_ID });
-        expect(await drainPendingCaptureQueue(storeDeps(queue.port, { audio }))).toBe(1);
+        expect(await drainPendingCaptureQueue(deps)).toBe(1);
         expect(queue.stored.size).toBe(0);
+        expect(saved().tasks).toHaveLength(1);
+        expect(saved().tasks[0]).toMatchObject({ id: AUDIO_ID, status: 'inbox' });
+        expect(saved().tasks[0].projectId).toBeUndefined();
+        expect(deps.log.warn).toHaveBeenCalledWith('Capture filed without its destination', expect.objectContaining({
+            extra: { releaseCheck: 'v1.4.1/widget-capture-unfiled', kind, outcome: 'destination-unavailable' } }));
+        expect(await drainPendingCaptureQueue(storeDeps(queue.port, { audio }))).toBe(0);
         expect(saved().tasks).toHaveLength(1);
     });
 
-    it('retains malformed snapshots and freezes the area for an explicit new-project intent', async () => {
+    it.each([['text', 'area'], ['audio', 'area'], ['text', 'section'], ['audio', 'section']] as const)(
+        'files a %s capture whose date command is rejected into its %s, keeping the typed text, status and note', async (kind, target) => {
+            await openStore([]);
+            const area = await useTaskStore.getState().addArea('Home');
+            const project = await useTaskStore.getState().addProject('Launch', '#123456');
+            const section = await useTaskStore.getState().addSection(project!.id, 'Planning');
+            const destination = target === 'area' ? { kind: 'area', id: area!.id } : { kind: 'project', id: project!.id, sectionId: section!.id };
+            const typed = 'Call the bank /due: tomorrow 22h';
+            const queue = fakeQueue({ [`${AUDIO_ID}.json`]: { kind, id: AUDIO_ID, source: 'android-quick-capture', destination,
+                status: 'next', note: 'Ask about fees', ...(kind === 'audio' ? { audioPath: `file:///owned/${AUDIO_ID}.wav` } : { title: typed }) } });
+            const audio = { resolvePath: (capture: { audioPath: string }) => capture.audioPath,
+                transcribe: vi.fn(async () => typed), delete: vi.fn(async () => undefined) };
+            const deps = storeDeps(queue.port, { audio, getSections: () => useTaskStore.getState().sections });
+            expect(await drainPendingCaptureQueue(deps)).toBe(1);
+            expect(queue.stored.size).toBe(0);
+            const filed = saved().tasks.find(row => row.id === AUDIO_ID)!;
+            expect(filed).toMatchObject({ title: typed, status: 'next', description: 'Ask about fees',
+                ...(target === 'area' ? { areaId: area!.id } : { projectId: project!.id, sectionId: section!.id }) });
+            expect(filed.dueDate).toBeUndefined();
+            expect(deps.log.warn).toHaveBeenCalledWith('Capture filed in its destination with a rejected date', expect.objectContaining({
+                extra: { releaseCheck: 'v1.4.1/widget-capture-unfiled', kind, outcome: 'date-rejected', destination: destination.kind } }));
+        });
+
+    it('files a malformed snapshot without it and freezes the area for an explicit new-project intent', async () => {
         await openStore([]);
         const area = await useTaskStore.getState().addArea('Original');
         const queue = fakeQueue({ [`${CAPTURE_ID}.json`]: { kind: 'text', id: CAPTURE_ID, title: 'Capture',
             destination: { kind: 'none', id: 'invalid' } }, [`${AUDIO_ID}.json`]: { kind: 'text', id: AUDIO_ID, title: 'Capture +Ignored',
             destination: { kind: 'area', id: area!.id }, projectToCreate: { title: 'Intended' } } });
-        expect(await drainPendingCaptureQueue(storeDeps(queue.port))).toBe(1);
-        expect(queue.stored.size).toBe(1);
+        expect(await drainPendingCaptureQueue(storeDeps(queue.port))).toBe(2);
+        expect(queue.stored.size).toBe(0);
         expect(saved().projects).toHaveLength(1);
         expect(saved().projects[0]).toMatchObject({ title: 'Intended', areaId: area!.id });
-        expect(saved().tasks[0].projectId).toBe(saved().projects[0].id);
+        expect(saved().tasks.find(row => row.id === AUDIO_ID)?.projectId).toBe(saved().projects[0].id);
+        expect(saved().tasks.find(row => row.id === CAPTURE_ID)).toMatchObject({ title: 'Capture', status: 'inbox' });
     });
 });

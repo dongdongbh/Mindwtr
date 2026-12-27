@@ -33,7 +33,7 @@ const work = resolve(app, 'android/build/project-details-check');
 const coreSrc = resolve(app, '../../packages/core/src');
 const { en } = await import(resolve(coreSrc, 'i18n/locales/en.ts'));
 const run = '535353535353';
-const names = { area: `PDArea${run}`, project: `PD${run}`, renamed: `PDR${run}`, backTitle: `PDB${run}`, killTitle: `PDK${run}`, killNotes: `Kill notes ${run}`, task: `55${run}`, first: `S1${run}`, second: `S2${run}`,
+const names = { area: `PDArea${run}`, project: `PD${run}`, renamed: `PDR${run}`, backTitle: `PDB${run}`, killTitle: `PDK${run}`, killNotes: `Kill notes ${run}`, leftTitle: `PDL${run}`, leftNotes: `Left notes ${run}`, returnNotes: `Return notes ${run}`, task: `55${run}`, first: `S1${run}`, second: `S2${run}`,
     edited: `S3${run}`, sectionTask: `PDSection${run}`, tag: `pd${run}`, replayTag: `pdr${run}`, notes: `Notes ${run}`, link: `https://example.com/pd/${run}` };
 
 const device = connect({ serial, pkg: PKG, uiFile: UI_FILE, adb: adbBin });
@@ -94,7 +94,7 @@ const core = (db, mode) => JSON.parse(execFileSync('bun', ['-e', `
             await store().updateSettings({ appearance: { mobileQuickAccessView: 'projects' } });
             await flushPendingSave();
         }
-        const found = live(store()._allProjects).filter((project) => [names.project, names.renamed, names.backTitle, names.killTitle].includes(project.title));
+        const found = live(store()._allProjects).filter((project) => [names.project, names.renamed, names.backTitle, names.killTitle, names.leftTitle].includes(project.title));
         if (found.length > 1) throw new Error('the fixture project title is not unique');
         let area = live(store()._allAreas).find((item) => item.name === names.area);
         if (!area) area = await store().addArea(names.area);
@@ -600,6 +600,43 @@ try {
     await tap(tagged(nodes, sectionHeading) ?? fail('no heading on the folded section'));
     await waitFor('the expanded section task', (current) => hasText(current, names.sectionTask));
     check(true, '(p) collapsing keeps Add Task available and expanding restores the task');
+
+
+    await openDetails();
+    for (const [name, tag, text, value] of [['notes', 'project-notes-input', names.leftNotes, (current) => current.supportNotes],
+        ['title', 'project-title-input', names.leftTitle, (current) => current.title]]) {
+        if (tag === 'project-notes-input') await tap(tagged(await revealTag('project-notes-toggle'), 'project-notes-toggle'));
+        before = stored('before');
+        await typeText(tagged(await revealIn((current) => Boolean(tagged(current, tag)), tag), tag), text);
+        await waitFor(`the typed ${name}`, (current) => tagged(current, tag)?.text === text, 10_000);
+        check(value(stored()) !== text, `(q) the ${name} is not stored while the cursor is in it`);
+        const left = pid();
+        sh('input keyevent KEYCODE_HOME');
+        await waitFor('the home screen', () => front().includes(`${home}/`), 10_000);
+        for (let i = 0; i < 60 && pid() === left; i += 1) { sh(`am kill ${PKG}`); await sleep(500); }
+        check(pid() !== left, `(q) Android ended the app after Home over the typed ${name}`);
+        launch();
+        await openFixture(name === 'title' ? text : names.renamed);
+        row = await expectWrite(`(q) the ${name} typed before Home`, before, (current) => value(current) === text);
+    }
+    {
+        await openDetails(names.leftTitle);
+        nodes = await screen();
+        if (!tagged(nodes, 'project-notes-input')) await tap(tagged(await revealTag('project-notes-toggle'), 'project-notes-toggle'));
+        before = stored('before');
+        const running = pid();
+        await typeText(tagged(await revealTag('project-notes-input'), 'project-notes-input'), names.returnNotes);
+        sh('input keyevent KEYCODE_HOME');
+        await waitFor('the home screen', () => front().includes(`${home}/`), 10_000);
+        row = await expectWrite('(q) the notes typed before Home, with the app still running', before, (current) => current.supportNotes === names.returnNotes);
+        launch();
+        await waitFor('the notes field after the return', (current) => tagged(current, 'project-notes-input')?.text === names.returnNotes, 15_000);
+        await hideKeyboard();
+        await tap(button(await screen(), 'Back') ?? fail('no Back in the project header'));
+        await waitFor('the Projects list', (current) => !inProject(current), 15_000);
+        await sleep(2500);
+        check(pid() === running && stored().rev === row.rev, '(q) back in the app, leaving the field and the project stores nothing again');
+    }
     console.log('Project details device check passed');
 } catch (error) {
     evidenced(error);

@@ -193,6 +193,7 @@ const syncProps: Parameters<typeof SettingsSyncPage>[0] = {
         stateUnavailable: false,
         incompleteTransitionKind: null,
         partlyEncrypted: false,
+        confirmedFormatVersion: null,
         supported: true,
         pendingFirstSync: false,
         busy: false,
@@ -238,6 +239,7 @@ const syncProps: Parameters<typeof SettingsSyncPage>[0] = {
     snapshots: [],
     isLoadingSnapshots: false,
     isRestoringSnapshot: false,
+    describeSnapshotRestore: async () => '',
     onRestoreSnapshot: noop,
 };
 

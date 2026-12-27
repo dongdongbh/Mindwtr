@@ -215,7 +215,7 @@ try {
         const night = /Night mode: yes|mComputedNightMode=true/.test(sh('cmd uimode night') + sh('dumpsys uimode'));
         check(context.scheme === (night ? 'dark' : 'light'), `(2) the publication's colour scheme is the phone's (${context.scheme})`);
         const phoneLocale = sh('getprop persist.sys.locale') || sh('settings get system system_locales').split(',')[0];
-        check(!phoneLocale || context.locale === phoneLocale, `(2) the publication's locale is the phone's (${context.locale}, phone ${phoneLocale || 'not set'})`);
+        check(!phoneLocale || context.locale.replace(/-u-hc-h(?:12|23)$/, '') === phoneLocale, `(2) the publication's locale is the phone's (${context.locale}, phone ${phoneLocale || 'not set'})`);
     }
 
 

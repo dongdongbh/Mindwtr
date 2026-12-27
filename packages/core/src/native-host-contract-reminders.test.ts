@@ -126,6 +126,164 @@ describe('native host contract: reminders', () => {
             .toEqual(tasks.map((entry) => [entry.startTime, entry.dueDate, entry.reviewAt]));
     });
 
+    describe('iOS reminders whose time names no time zone', () => {
+        const NEW_YORK = 'America/New_York', LONDON = 'Europe/London';
+        const settings = { dateOnlyDueReminderTime: '09:00', dateOnlyStartReminderTime: '08:15' };
+        const local = (day: number, hour: number, minute = 0) => ({ month: 9, day, hour, minute, second: 0 });
+        const planIn = async (host: Host, zone: string, previous?: { alarms: string; state: string }, extra: object = {}) => {
+            vi.stubEnv('TZ', zone);
+            return value(await host.planReminderAlarms({ storedAlarms: previous?.alarms ?? null, storedState: previous?.state ?? null, permissionGranted: true, ...extra }));
+        };
+        const calendars = (plan: { schedule: { key: string; calendar?: unknown }[] }) => Object.fromEntries(plan.schedule.map((alarm) => [alarm.key, alarm.calendar]));
+        afterEach(() => { vi.unstubAllEnvs(); });
+
+        it('gives the local date and time only when the saved time has no zone', async () => {
+            freezeClock();
+            await seed(settings, [
+                task({ id: 'due', dueDate: '2026-09-29', repeatReminderMinutes: 60 }),
+                task({ id: 'ahead', dueDate: '2026-09-29', dueReminderLeadMinutes: 1440, reminderPolicy: 'due' }),
+                task({ id: 'start', startTime: '2026-09-30' }),
+                task({ id: 'review', reviewAt: '2026-09-29T16:30' }),
+                task({ id: 'default-time', dueDate: '2026-09-29T07:45' }),
+                task({ id: 'fixed', dueDate: '2026-09-29T13:00:00.000Z' }),
+                task({ id: 'offset', reviewAt: '2026-09-29T13:00:00-04:00' }),
+            ]);
+            const host = await openHost('ios');
+            await useTaskStore.getState().addProject('Plan', '#111111', { reviewAt: '2026-09-29T10:00' });
+            const projectId = useTaskStore.getState().projects[0].id;
+            const plan = await planIn(host, NEW_YORK), found = calendars(plan);
+            expect(found).toEqual({
+                'task:due': local(29, 9), 'task:due:r1': local(29, 10), 'task:due:r2': local(29, 11),
+                [plan.schedule.find((alarm) => alarm.key.startsWith('task:ahead'))!.key]: local(28, 9),
+                'task:start': local(30, 8, 15), 'task:review': local(29, 16, 30), 'task:default-time': local(29, 7, 45),
+                [`project:${projectId}`]: local(29, 10), 'task:fixed': undefined, 'task:offset': undefined,
+            });
+            expect(plan.schedule.every((alarm) => alarm.repeat === 'once')).toBe(true);
+        });
+
+        it('keeps the notification after a flight when it came at the new local time', async () => {
+            freezeClock();
+            await seed(settings, [task({ id: 'due', dueDate: '2026-09-29' })]);
+            const host = await openHost('ios'), first = await planIn(host, NEW_YORK), [alarm] = first.schedule;
+            expect(alarm).toMatchObject({ fireAtMs: Date.parse('2026-09-29T13:00:00Z'), calendar: local(29, 9) });
+            vi.setSystemTime(new Date('2026-09-28T20:00:00Z'));
+            const landed = await planIn(host, LONDON, first);
+            expect(landed.schedule).toMatchObject([{ id: alarm.id, fireAtMs: Date.parse('2026-09-29T08:00:00Z'), calendar: local(29, 9) }]);
+            vi.setSystemTime(new Date('2026-09-29T09:00:00Z'));
+            const opened = await planIn(host, LONDON, first, { remake: [alarm.key], fired: [alarm.id], shown: [alarm.id] });
+            expect(opened.schedule).toEqual([]);
+            expect(opened.cancel).toEqual([{ key: alarm.key, id: alarm.id, reason: 'expired' }]);
+            expect(JSON.parse(opened.state)).toMatchObject({ [alarm.key]: { kind: 'delivered', id: alarm.id } });
+        });
+
+        it.each([
+            ['before the due date', ':a1440:', 28, { dueDate: '2026-09-29', dueReminderLeadMinutes: 1440 }, { dueReminderLeadMinutes: 60 }, { dueDate: '2026-10-05' }],
+            ['before the start', ':sa60:', 29, { startTime: '2026-09-29', startReminderLeadMinutes: 60 }, { startReminderLeadMinutes: 30 }, { startTime: '2026-10-05' }],
+        ])('keeps the notification of an early reminder %s after a flight, and removes it when the task changed', async (_, kind, day, reminder, otherLead, otherDate) => {
+            const change = async (updates: Partial<Task> | null) => {
+                freezeClock();
+                await seed(settings, [task({ id: 'early', ...reminder })]);
+                const host = await openHost('ios'), first = await planIn(host, NEW_YORK);
+                const alarm = first.schedule.find((entry) => entry.key.includes(kind))!;
+                expect(alarm.calendar).toMatchObject({ month: 9, day });
+                vi.setSystemTime(new Date(`2026-09-${day}T10:00:00Z`));
+                if (updates) await useTaskStore.getState().updateTask('early', updates);
+                const opened = await planIn(host, LONDON, first, { remake: [alarm.key], fired: [alarm.id], shown: [alarm.id] });
+                return opened.cancel.find((entry) => entry.key === alarm.key)?.reason;
+            };
+            expect(await change(null)).toBe('expired');
+            expect(await change(otherLead)).toBe('withdrawn');
+            expect(await change(otherDate)).toBe('withdrawn');
+        });
+
+        it('makes an alarm from an older version again, once', async () => {
+            freezeClock();
+            await seed(settings, [task({ id: 'due', dueDate: '2026-09-29' }), task({ id: 'fixed', dueDate: '2026-09-29T13:00:00.000Z' })]);
+            const host = await openHost('ios'), first = await planIn(host, NEW_YORK);
+            const older = JSON.parse(first.alarms);
+            for (const entry of Object.values(older) as { signature: string }[]) {
+                const signed = JSON.parse(entry.signature.slice('native:'.length));
+                delete signed.data.localTime;
+                entry.signature = `native:${JSON.stringify(signed)}`;
+            }
+            const updated = await planIn(host, NEW_YORK, { alarms: JSON.stringify(older), state: first.state });
+            expect(calendars(updated)).toEqual({ 'task:due': local(29, 9) });
+            expect((await planIn(host, NEW_YORK, updated)).schedule).toEqual([]);
+        });
+
+        const withoutLocalTimes = (alarms: string) => JSON.stringify(Object.fromEntries(Object.entries(JSON.parse(alarms) as Record<string, { signature: string }>).map(([key, entry]) => {
+            const signed = JSON.parse(entry.signature.slice('native:'.length));
+            delete signed.data.localTime;
+            return [key, { ...entry, signature: `native:${JSON.stringify(signed)}` }];
+        })));
+
+        it('moves a reminder in the hour that the clock change skips to the time the phone shows then', async () => {
+            vi.useFakeTimers({ toFake: ['Date'], now: new Date('2027-03-13T12:00:00Z') });
+            await seed({ dateOnlyDueReminderTime: '02:30' }, [task({ id: 'due', dueDate: '2027-03-14' }), task({ id: 'review', reviewAt: '2027-03-14T02:10' })]);
+            const plan = await planIn(await openHost('ios'), NEW_YORK);
+            expect(Object.fromEntries(plan.schedule.map((alarm) => [alarm.key, [new Date(alarm.fireAtMs).toISOString(), alarm.calendar]]))).toEqual({
+                'task:due': ['2027-03-14T07:30:00.000Z', { month: 3, day: 14, hour: 3, minute: 30, second: 0 }],
+                'task:review': ['2027-03-14T07:10:00.000Z', { month: 3, day: 14, hour: 3, minute: 10, second: 0 }],
+            });
+        });
+
+        it('gives 29 February and a day more than a year away the right date', async () => {
+            vi.useFakeTimers({ toFake: ['Date'], now: new Date('2027-01-10T12:00:00Z') });
+            await seed(settings, [task({ id: 'leap', dueDate: '2028-02-29' }), task({ id: 'later', dueDate: '2028-06-01' })]);
+            const plan = await planIn(await openHost('ios'), NEW_YORK);
+            expect(Object.fromEntries(plan.schedule.map((alarm) => [alarm.key, [new Date(alarm.fireAtMs).toISOString(), alarm.calendar]]))).toEqual({
+                'task:leap': ['2028-02-29T14:00:00.000Z', { month: 2, day: 29, hour: 9, minute: 0, second: 0 }],
+                'task:later': ['2028-06-01T13:00:00.000Z', { month: 6, day: 1, hour: 9, minute: 0, second: 0 }],
+            });
+        });
+
+        it('leaves every reminder of an older version exactly once after the update, also when iOS has no free place', async () => {
+            freezeClock();
+            await seed({ ...settings, dailyDigestMorningEnabled: true, weeklyReviewEnabled: true }, [
+                ...Array.from({ length: 70 }, (_, index) => task({ id: `day-${String(index).padStart(2, '0')}`, dueDate: `2026-10-${String(1 + index % 28).padStart(2, '0')}` })),
+                task({ id: 'fixed', dueDate: '2026-09-29T13:00:00.000Z' }), task({ id: 'repeat', dueDate: '2026-09-29', repeatReminderMinutes: 60 }),
+            ]);
+            const host = await openHost('ios'), first = await planIn(host, NEW_YORK);
+            const onPhone = new Map(first.schedule.map((alarm) => [alarm.id, { key: alarm.key, fireAtMs: alarm.fireAtMs, calendar: undefined as unknown }]));
+            const before = [...onPhone.values()].map(({ key, fireAtMs }) => `${key}@${fireAtMs}`).sort();
+            const updated = await planIn(host, NEW_YORK, { alarms: withoutLocalTimes(first.alarms), state: first.state });
+            for (const { id } of updated.cancel) onPhone.delete(id);
+            for (const { id, key, fireAtMs, calendar } of updated.schedule) onPhone.set(id, { key, fireAtMs, calendar });
+            expect([...onPhone.values()].map(({ key, fireAtMs }) => `${key}@${fireAtMs}`).sort()).toEqual(before);
+            expect(new Set([...onPhone.values()].map(({ key }) => key)).size).toBe(onPhone.size);
+            expect([...onPhone.values()].filter(({ key }) => /^task:(day|repeat)/.test(key)).every(({ calendar }) => calendar)).toBe(true);
+            expect(updated.schedule.map(({ key }) => key)).not.toContain('task:fixed');
+            const settled = await planIn(host, NEW_YORK, updated);
+            expect([settled.schedule, settled.cancel]).toEqual([[], []]);
+        });
+
+        it('keeps the stored signatures of Android as they were', async () => {
+            freezeClock();
+            await seed(settings, [task({ id: 'due', dueDate: '2026-09-29', repeatReminderMinutes: 60 }), task({ id: 'review', reviewAt: '2026-09-29T16:30' })]);
+            const stored = JSON.parse((await planIn(await openHost('android'), NEW_YORK)).alarms) as Record<string, { signature: string }>;
+            expect(Object.fromEntries(Object.entries(stored).map(([key, entry]) => [key, entry.signature]))).toMatchInlineSnapshot(`
+              {
+                "task:due": "native:{"title":"Task due","message":"Due date reminders","fireAt":"2026-09-29T13:00:00.000Z","repeatInterval":"once","hasSnoozeAction":true,"hasCompleteAction":true,"data":{"kind":"task-reminder","taskId":"due","dateOnly":"true","dateOnlyKind":"due"}}",
+                "task:due:r1": "native:{"title":"Task due","message":"Due date reminders","fireAt":"2026-09-29T14:00:00.000Z","repeatInterval":"once","hasSnoozeAction":true,"hasCompleteAction":true,"data":{"kind":"task-reminder","taskId":"due","dateOnly":"true","dateOnlyKind":"due"}}",
+                "task:due:r2": "native:{"title":"Task due","message":"Due date reminders","fireAt":"2026-09-29T15:00:00.000Z","repeatInterval":"once","hasSnoozeAction":true,"hasCompleteAction":true,"data":{"kind":"task-reminder","taskId":"due","dateOnly":"true","dateOnlyKind":"due"}}",
+                "task:review": "native:{"title":"Task review","message":"Review date reminders","fireAt":"2026-09-29T20:30:00.000Z","repeatInterval":"once","hasSnoozeAction":true,"data":{"kind":"task-review","taskId":"review"}}",
+              }
+            `);
+        });
+
+        it('keeps a fixed moment for the second pass through a repeated clock hour, for Snooze and on Android', async () => {
+            vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-10-31T12:00:00Z') });
+            await seed({ dateOnlyDueReminderTime: '00:30' }, [task({ id: 'due', dueDate: '2026-11-01', repeatReminderMinutes: 60 })]);
+            const host = await openHost('ios');
+            expect(calendars(await planIn(host, NEW_YORK))).toEqual({
+                'task:due': { ...local(1, 0, 30), month: 11 }, 'task:due:r1': { ...local(1, 1, 30), month: 11 }, 'task:due:r2': undefined,
+            });
+            expect(value(await host.snoozeReminder(snoozeRequest(newRequestId())))).not.toHaveProperty('calendar');
+            const android = await planIn(await openHost('android'), NEW_YORK);
+            expect(android.schedule.every((alarm) => !alarm.calendar && !(alarm.details.data as object).hasOwnProperty('localTime'))).toBe(true);
+        });
+    });
+
     it.each(['android', 'ios'] as const)('gives advance alerts durable identities, replaces deadlines and supports Done/Snooze (%s)', async (platform) => {
         freezeClock();
         await seed({}, [task({ id: 'advance', dueDate: '2026-09-28T12:00:00Z', dueReminderLeadMinutes: 60, repeatReminderMinutes: 30 })]);
@@ -571,6 +729,136 @@ describe('native host contract: reminders', () => {
         const held = (key: string) => first.schedule.find((alarm) => alarm.key === key)!.id;
         expect(later.cancel).toEqual(expect.arrayContaining([{ key: 'task:t-rent', id: held('task:t-rent'), reason: 'expired' }]));
         expect(later.cancel.every((entry) => entry.reason === 'expired')).toBe(true);
+    });
+
+    it('keeps an Android alarm that has not fired past its time, remakes it at its time after a restart, and expires it once it fired', async () => {
+        freezeClock();
+        await seed();
+        const host = await openHost('android');
+        const first = value(await host.planReminderAlarms({ storedAlarms: null, permissionGranted: true, fired: [], shown: [] }));
+        const rent = first.schedule.find((alarm) => alarm.key === 'task:t-rent')!;
+        const heldRent = JSON.parse(first.alarms)['task:t-rent'];
+
+        vi.setSystemTime(new Date('2026-09-28T11:00:05.000Z'));
+        const waiting = value(await host.planReminderAlarms({ storedAlarms: first.alarms, storedState: first.state, permissionGranted: true, fired: [], shown: [] }));
+        expect(waiting.cancel.filter((entry) => entry.key === rent.key)).toEqual([]);
+        expect(waiting.schedule.filter((alarm) => alarm.key === rent.key)).toEqual([]);
+        expect(JSON.parse(waiting.alarms)[rent.key]).toEqual(heldRent);
+        expect(waiting.topUpDelayMs).toBeGreaterThan(5_000);
+
+        const restart = value(await host.planReminderAlarms({ storedAlarms: waiting.alarms, storedState: waiting.state, permissionGranted: true, remake: 'all', fired: [], shown: [] }));
+        expect(restart.cancel.filter((entry) => entry.key === rent.key)).toEqual([]);
+        expect(restart.schedule.filter((alarm) => alarm.key === rent.key)).toEqual([rent]);
+        expect(JSON.parse(restart.alarms)[rent.key]).toEqual(heldRent);
+        expect(JSON.parse(restart.writeAhead!)[rent.key]).toMatchObject({ id: rent.id, pending: true });
+
+        vi.setSystemTime(new Date('2026-09-28T11:09:00.000Z'));
+        const delivered = value(await host.planReminderAlarms({ storedAlarms: restart.alarms, storedState: restart.state, permissionGranted: true, fired: [rent.id], shown: [rent.id] }));
+        expect(delivered.cancel).toContainEqual({ key: rent.key, id: rent.id, reason: 'expired' });
+        expect(delivered.schedule.filter((alarm) => alarm.key === rent.key)).toEqual([]);
+        expect(JSON.parse(delivered.state)[rent.key]).toMatchObject({ kind: 'delivered', id: rent.id, firedAtMs: rent.fireAtMs });
+
+        await useTaskStore.getState().updateTask('t-rent', { status: 'done' });
+        await flushPendingSave();
+        const done = value(await host.planReminderAlarms({ storedAlarms: waiting.alarms, storedState: waiting.state, permissionGranted: true, remake: 'all', fired: [], shown: [] }));
+        expect(done.cancel).toContainEqual({ key: rent.key, id: rent.id, reason: 'withdrawn' });
+        expect(done.schedule.filter((alarm) => alarm.key === rent.key)).toEqual([]);
+        expect(JSON.parse(done.alarms)[rent.key]).toBeUndefined();
+    });
+
+    it('delivers a past Android digest and weekly review whose late alarm a restart dropped once, then moves them to their next time', async () => {
+        freezeClock();
+        await seed({ ...SETTINGS, dailyDigestMorningTime: '10:30', weeklyReviewDay: 1, weeklyReviewTime: '10:30' }, []);
+        const host = await openHost('android');
+        const dueAtMs = Date.parse('2026-09-28T10:30:00.000Z');
+        const day = 24 * 60 * 60 * 1000;
+        const ledger = { fired: [] as number[], shown: [] as number[] };
+        const first = value(await host.planReminderAlarms({ storedAlarms: null, permissionGranted: true, ...ledger }));
+        const repeating = first.schedule.filter((alarm) => alarm.key.startsWith('digest:'));
+        expect(repeating.map((alarm) => [alarm.key, alarm.fireAtMs])).toEqual([['digest:morning', dueAtMs], ['digest:weekly-review', dueAtMs]]);
+        const next = { 'digest:morning': dueAtMs + day, 'digest:weekly-review': dueAtMs + 7 * day } as Record<string, number>;
+
+        vi.setSystemTime(new Date(dueAtMs + 10 * 60 * 1000));
+        const plain = value(await host.planReminderAlarms({ storedAlarms: first.alarms, storedState: first.state, permissionGranted: true, ...ledger }));
+        expect(plain.schedule).toEqual([]);
+        expect(plain.cancel).toEqual([]);
+
+        const restart = value(await host.planReminderAlarms({ storedAlarms: plain.alarms, storedState: plain.state, permissionGranted: true, remake: 'all', ...ledger }));
+        expect(restart.schedule.filter((alarm) => alarm.key.startsWith('digest:'))).toEqual(repeating);
+        const again = value(await host.planReminderAlarms({ storedAlarms: restart.alarms, storedState: restart.state, permissionGranted: true, remake: 'all', ...ledger }));
+        expect(again.schedule.filter((alarm) => alarm.key.startsWith('digest:'))).toEqual(repeating);
+        const yesterdayInTray = value(await host.planReminderAlarms({ storedAlarms: plain.alarms, storedState: plain.state, permissionGranted: true, remake: 'all',
+            fired: [], shown: repeating.map((alarm) => alarm.id) }));
+        expect(yesterdayInTray.schedule.filter((alarm) => alarm.key.startsWith('digest:'))).toEqual(repeating);
+        expect(JSON.parse(yesterdayInTray.writeAhead!)['digest:morning']).toMatchObject({ fireAtMs: dueAtMs, pending: true });
+
+        const morning = repeating[0];
+        const firedWhileStopped = value(await host.planReminderAlarms({ storedAlarms: again.alarms, storedState: again.state, permissionGranted: true,
+            remake: 'all', fired: [morning.id], shown: [] }));
+        expect(firedWhileStopped.schedule.filter((alarm) => alarm.key.startsWith('digest:')).map((alarm) => [alarm.key, alarm.fireAtMs]))
+            .toEqual([['digest:morning', next['digest:morning']], ['digest:weekly-review', dueAtMs]]);
+        const delivered = value(await host.planReminderAlarms({ storedAlarms: again.alarms, storedState: again.state, permissionGranted: true,
+            remake: ['digest:morning'], fired: [morning.id], shown: [] }));
+        expect(delivered.schedule.map((alarm) => [alarm.key, alarm.fireAtMs])).toEqual([['digest:morning', next['digest:morning']]]);
+        const later = value(await host.planReminderAlarms({ storedAlarms: delivered.alarms, storedState: delivered.state, permissionGranted: true, remake: 'all', ...ledger }));
+        expect(later.schedule.filter((alarm) => alarm.key.startsWith('digest:')).map((alarm) => [alarm.key, alarm.fireAtMs]))
+            .toEqual([['digest:morning', next['digest:morning']], ['digest:weekly-review', dueAtMs]]);
+
+        vi.setSystemTime(new Date(dueAtMs + day + 1_000));
+        const stale = value(await host.planReminderAlarms({ storedAlarms: restart.alarms, storedState: restart.state, permissionGranted: true, remake: 'all', ...ledger }));
+        expect(stale.schedule.filter((alarm) => alarm.key === 'digest:weekly-review').map((alarm) => alarm.fireAtMs)).toEqual([next['digest:weekly-review']]);
+
+        vi.setSystemTime(new Date(dueAtMs + 10 * 60 * 1000));
+        await useTaskStore.getState().updateSettings({ dailyDigestMorningTime: '10:35' });
+        const moved = value(await host.planReminderAlarms({ storedAlarms: restart.alarms, storedState: restart.state, permissionGranted: true, remake: 'all', ...ledger }));
+        expect(moved.schedule.find((alarm) => alarm.key === 'digest:morning')).toMatchObject({ fireAtMs: Date.parse('2026-09-29T10:35:00.000Z'), replacing: 'expired' });
+        await useTaskStore.getState().updateSettings({ dailyDigestMorningEnabled: false, weeklyReviewEnabled: false });
+        const off = value(await host.planReminderAlarms({ storedAlarms: restart.alarms, storedState: restart.state, permissionGranted: true, remake: 'all', ...ledger }));
+        expect(off.schedule).toEqual([]);
+        expect(off.cancel).toEqual(repeating.map((alarm) => ({ key: alarm.key, id: alarm.id, reason: 'withdrawn' })));
+    });
+
+    it('makes no Android digest that was turned on after its time today', async () => {
+        freezeClock();
+        vi.setSystemTime(new Date('2026-09-28T10:40:00.000Z'));
+        await seed({ ...SETTINGS, dailyDigestMorningTime: '10:30' }, []);
+        const host = await openHost('android');
+        const first = value(await host.planReminderAlarms({ storedAlarms: null, permissionGranted: true, fired: [], shown: [] }));
+        const restart = value(await host.planReminderAlarms({ storedAlarms: first.alarms, storedState: first.state, permissionGranted: true, remake: 'all', fired: [], shown: [] }));
+        for (const plan of [first, restart]) {
+            expect(plan.schedule.find((alarm) => alarm.key === 'digest:morning')?.fireAtMs).toBe(Date.parse('2026-09-29T10:30:00.000Z'));
+        }
+    });
+
+    it('moves a past iOS digest to its next time at a restart and holds no delivery time for it', async () => {
+        freezeClock();
+        await seed({ ...SETTINGS, dailyDigestMorningTime: '10:30' }, []);
+        const host = await openHost('ios');
+        const dueAtMs = Date.parse('2026-09-28T10:30:00.000Z');
+        const first = value(await host.planReminderAlarms({ storedAlarms: null, permissionGranted: true, fired: [], shown: [] }));
+        const morning = first.schedule.find((alarm) => alarm.key === 'digest:morning')!;
+        expect(morning.fireAtMs).toBe(dueAtMs);
+        vi.setSystemTime(new Date(dueAtMs + 10 * 60 * 1000));
+        const restart = value(await host.planReminderAlarms({ storedAlarms: first.alarms, storedState: first.state, permissionGranted: true, remake: 'all', fired: [], shown: [] }));
+        expect(restart.schedule.find((alarm) => alarm.key === 'digest:morning')).toEqual({ ...morning, fireAtMs: dueAtMs + 24 * 60 * 60 * 1000, replacing: 'expired' });
+        expect(JSON.parse(restart.alarms)['digest:morning']).toEqual({ id: morning.id, signature: JSON.parse(first.alarms)['digest:morning'].signature });
+    });
+
+    it('expires an Android alarm that never fired a day after its time, and an iOS one at once', async () => {
+        freezeClock();
+        await seed();
+        for (const platform of ['android', 'ios'] as const) {
+            vi.setSystemTime(new Date(NOW));
+            const host = await openHost(platform);
+            const first = value(await host.planReminderAlarms({ storedAlarms: null, permissionGranted: true, fired: [], shown: [] }));
+            const rent = first.schedule.find((alarm) => alarm.key === 'task:t-rent')!;
+            vi.setSystemTime(new Date(platform === 'android' ? '2026-09-29T11:00:01.000Z' : '2026-09-28T11:00:05.000Z'));
+            for (const remake of [{}, { remake: 'all' as const }]) {
+                const later = value(await host.planReminderAlarms({ storedAlarms: first.alarms, storedState: first.state, permissionGranted: true, fired: [], shown: [], ...remake }));
+                expect(later.cancel).toContainEqual({ key: rent.key, id: rent.id, reason: 'expired' });
+                expect(later.schedule.filter((alarm) => alarm.key === rent.key)).toEqual([]);
+            }
+        }
     });
 
     it('remembers a reminder that fired after its alarm expires, and withdraws what it delivered when its task is done later', async () => {

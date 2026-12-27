@@ -260,8 +260,7 @@ struct BoardScreen: View {
     let palette: AppPalette
     @FocusState private var searchFocused: Bool
     @Environment(\.scenePhase) private var scenePhase
-    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
-    @Environment(\.verticalSizeClass) private var verticalSizeClass
+    @Environment(\.windowLayout) private var windowLayout
     @State private var trackingAnchor = false
     @State private var drag = BoardDragState()
     @State private var dragMeasurements = BoardDragMeasurements()
@@ -273,10 +272,7 @@ struct BoardScreen: View {
     @State private var edgeScrollToken: UUID?
     private static let dragType = "tech.dongdongbh.mindwtr.board-order-drag"
     private var bar: CoreObject { model.boardView.object("bar") }
-    private var columnsSideBySide: Bool {
-        NativeBoardDragGeometry.columnsSideBySide(horizontalRegular: horizontalSizeClass == .regular,
-                                                  verticalRegular: verticalSizeClass == .regular)
-    }
+    private var columnsSideBySide: Bool { !windowLayout.compact }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -310,7 +306,7 @@ struct BoardScreen: View {
                     .refreshable { endInput(); await model.pullToRefresh() }
                     .onPreferenceChange(BoardRowFrames.self) { frames in
                         guard trackingAnchor, model.boardCurrent, !model.busy, !model.boardFiltersPresented,
-                              !model.taskPresented, !model.areaPickerPresented else { return }
+                              !model.taskCoversList, !model.areaPickerPresented else { return }
 
 
                         if let first = frames.filter({ $0.value.minY >= 0 }).min(by: { $0.value.minY < $1.value.minY }) {
@@ -588,8 +584,9 @@ struct BoardScreen: View {
         let moveTo = model.boardView.object("cardActions").object("moveTo")
         let complete = model.boardView.object("cardActions").object("complete")
         let filters = model.boardView.object("filters")
-        let orderActions = model.boardOrderActions(item, column: column, filters: filters)
-        let available = model.boardDragAvailable(item, column: column, filters: filters)
+        let revision = model.boardView.text("revision")
+        let orderActions = model.boardOrderActions(item, column: column, filters: filters, revision: revision)
+        let available = model.boardDragAvailable(item, column: column, filters: filters, revision: revision)
         let actionCard = SwipeActionCard(
             palette: palette, enabled: model.boardActionsEnabled, busy: model.busy, swipes: !columnsSideBySide, menu: false,
             id: "board-task-" + id,
@@ -604,9 +601,9 @@ struct BoardScreen: View {
             complete: { endInput(); Task { await model.completeBoardCard(item) } },
             orderActions: orderActions,
             order: { direction in
-                endInput(); Task { await model.orderBoardCard(item, column: column, filters: filters, direction: direction) }
+                endInput(); Task { await model.orderBoardCard(item, column: column, filters: filters, revision: revision, direction: direction) }
             },
-            lift: available ? { makeDragProvider(item: item, column: column, filters: filters) } : nil,
+            lift: available ? { makeDragProvider(item: item, column: column, filters: filters, revision: revision) } : nil,
             content: VStack(alignment: .leading, spacing: 8) {
                 Text(row.text("title")).rnFont(14, .medium).lineLimit(2)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -623,10 +620,13 @@ struct BoardScreen: View {
                 }
             }
             .padding(12).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+            .modifier(OpenTaskFill(model: model, palette: palette, id: id, radius: 8))
             .background(palette.row, in: RoundedRectangle(cornerRadius: 8))
             .overlay(RoundedRectangle(cornerRadius: 8).stroke(palette.border, lineWidth: 1)).contentShape(Rectangle())
         )
         return actionCard
+            .modifier(OpenTaskTrait(model: model, id: id))
+            .modifier(OpenTaskMark(model: model, palette: palette, id: id, radius: 8) { endInput(); Task { await model.openTask(id) } })
             .frame(maxWidth: .infinity)
             .accessibilityElement(children: .contain)
             .id("board-task-" + id).background(anchor("board-task-" + id))
@@ -639,7 +639,7 @@ struct BoardScreen: View {
             }
     }
 
-    private func makeDragProvider(item: CoreObject, column: CoreObject, filters: CoreObject) -> NSItemProvider {
+    private func makeDragProvider(item: CoreObject, column: CoreObject, filters: CoreObject, revision: String) -> NSItemProvider {
 
         guard drag.claim == nil else { return NSItemProvider() }
         func refuse(_ reason: String) -> NSItemProvider {
@@ -650,7 +650,7 @@ struct BoardScreen: View {
             return NSItemProvider()
         }
         guard scenePhase == .active else { return refuse("scene") }
-        guard let candidate = model.captureBoardDrag(item, column: column, filters: filters)
+        guard let candidate = model.captureBoardDrag(item, column: column, filters: filters, revision: revision)
         else { return refuse("admission") }
         guard let geometry = dragMeasurements.geometry(for: candidate)
         else { return refuse("geometry-missing") }
@@ -675,7 +675,7 @@ struct BoardScreen: View {
     private var dragInvalidation: BoardDragInvalidation {
         BoardDragInvalidation(viewRevision: model.boardViewRevision, blocked: [
             !model.boardCurrent, model.boardLoading, model.busy, model.retryNeeded, !model.ready,
-            model.selectedSurface != .board, model.taskPresented, model.areaPickerPresented,
+            model.selectedSurface != .board, model.taskCoversList, model.areaPickerPresented,
             model.boardFiltersPresented, model.morePresented, model.capturePresented,
         ])
     }
@@ -1027,6 +1027,7 @@ private struct CardHold<Items: View>: ViewModifier {
 struct BoardFiltersSheet: View {
     let model: CoreModel
     let palette: AppPalette
+    @Environment(\.windowLayout) private var windowLayout
     @State private var picker = ""
     @State private var dueExpanded = false
     @State private var datesExpanded = false
@@ -1036,7 +1037,7 @@ struct BoardFiltersSheet: View {
 
     var body: some View {
         GeometryReader { geometry in
-            ZStack(alignment: .bottom) {
+            ZStack(alignment: windowLayout.panelAlignment) {
                 Button { dismiss() } label: { Color.black.opacity(0.35).contentShape(Rectangle()) }
                     .buttonStyle(.plain).ignoresSafeArea().accessibilityLabel(model.label("common.close"))
                     .accessibilityIdentifier("board-filter-dismiss")
@@ -1071,7 +1072,7 @@ struct BoardFiltersSheet: View {
                         }
                     }
                 }
-                .padding(16).frame(maxWidth: 860, maxHeight: geometry.size.height * 0.82)
+                .padding(16).frame(maxWidth: windowLayout.panelWidth, maxHeight: geometry.size.height * 0.82)
                 .background(palette.card, in: RoundedRectangle(cornerRadius: 24))
                 .overlay(RoundedRectangle(cornerRadius: 24).stroke(palette.border, lineWidth: 1))
             }

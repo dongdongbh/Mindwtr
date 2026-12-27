@@ -715,7 +715,7 @@ describe('useSyncSettingsTransportActions', () => {
 
         expect(mocked.showSettingsErrorToast).toHaveBeenCalledWith(
             'settings.syncMobile.connectionFailed',
-            'Error: WebDAV GET failed: invalid JSON (Unexpected token <)',
+            'Retry sync later.',
             5200,
         );
         expect(mocked.showToast).not.toHaveBeenCalledWith(expect.objectContaining({ tone: 'success' }));

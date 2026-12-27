@@ -1,10 +1,12 @@
 import { act, fireEvent, render, waitFor } from '@testing-library/react';
-import { beforeEach, describe, it, expect, vi } from 'vitest';
+import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
 import { configureDateFormatting, getDateFormattingConfig, useTaskStore } from '@mindwtr/core';
 import App from './App';
+import { resetAppLockStoreForTests } from './lib/app-lock';
 import { registerTaskEditExitRequest } from './components/Task/task-edit-session';
 import { LanguageProvider } from './contexts/language-context';
 import { dispatchDesktopOnboardingEvent } from './lib/desktop-onboarding-events';
+import { SyncService, __syncServiceTestUtils } from './lib/sync-service';
 import { loadWindowsRegionalDate } from './lib/system-locale';
 import * as tauriInvoke from './lib/tauri-invoke';
 import { useUiStore } from './store/ui-store';
@@ -143,6 +145,49 @@ describe('App', () => {
         }
     });
 
+    it.each([false, true])('answers a tray or menu Quit and keeps unsaved edits, app locked: %s', async (locked) => {
+        const runtimeSpy = vi.spyOn(runtime, 'isTauriRuntime').mockReturnValue(true);
+        let requestQuit: ((id: number) => unknown) | undefined;
+        const eventSpy = vi.spyOn(tauriEvent, 'listen').mockImplementation(async (name, handler) => {
+            if (name === 'quit-requested') {
+                requestQuit = (id) => handler({ event: name, id: 1, payload: id as never });
+            }
+            return () => {};
+        });
+        const commands: Array<[string, unknown]> = [];
+        const names = () => commands.map(([command]) => command);
+        tauriInvoke.setNativeInvokeTransport(async (command, args) => {
+            commands.push([command, args]);
+            if (command === 'list_system_fonts') return [] as never;
+            return undefined as never;
+        });
+        resetAppLockStoreForTests({ enabled: locked, locked });
+        let pendingExit: (() => void) | null = null;
+        const release = registerTaskEditExitRequest((action) => {
+            pendingExit = action;
+        });
+        const { unmount } = renderWithProviders(<App />);
+        try {
+            await waitFor(() => expect(requestQuit).toBeDefined());
+            act(() => {
+                void requestQuit?.(7);
+            });
+            await waitFor(() => expect(names()).toContain('show_main_window'));
+            expect(commands).toContainEqual(['acknowledge_quit_request', { id: 7 }]);
+            expect(names()).not.toContain('quit_app');
+
+            act(() => pendingExit?.());
+            await waitFor(() => expect(names()).toContain('quit_app'));
+        } finally {
+            release();
+            unmount();
+            resetAppLockStoreForTests();
+            tauriInvoke.setNativeInvokeTransport(null);
+            eventSpy.mockRestore();
+            runtimeSpy.mockRestore();
+        }
+    });
+
     it('prefers the view in the URL over the restored last view (#931)', async () => {
         window.localStorage.setItem('mindwtr-last-view', JSON.stringify({ view: 'projects', at: Date.now() }));
         window.history.replaceState(null, '', '?view=settings');
@@ -228,6 +273,103 @@ describe('App', () => {
         expect(useUiStore.getState().projectView.selectedProjectId).toBe(
             useTaskStore.getState().projects.find((project) => project.title === 'Getting Started')?.id
         );
+    });
+
+    describe('at the start of the desktop app', () => {
+        const { fetchData } = useTaskStore.getState();
+        const startWith = (load: () => Promise<void>, databaseDamaged: boolean, syncBackend = 'off') => {
+            vi.stubEnv('MODE', 'production');
+            vi.stubEnv('VITEST', '');
+            vi.stubEnv('NODE_ENV', 'production');
+            vi.spyOn(runtime, 'isTauriRuntime').mockReturnValue(true);
+            const invoke = vi.spyOn(tauriInvoke, 'invokeNative').mockImplementation(async (command: string) => {
+                if (command === 'get_sync_backend') return syncBackend as never;
+                if (command === 'acquire_file_sync_lease') return 'lease-token' as never;
+                if (command === 'get_data') return { tasks: [], projects: [], sections: [], areas: [], settings: {} } as never;
+                return (command === 'is_database_damaged' ? databaseDamaged : undefined) as never;
+            });
+            __syncServiceTestUtils.setDependenciesForTests({ invoke: tauriInvoke.invokeNative, isTauriRuntime: () => true });
+            useTaskStore.setState({ fetchData: load });
+            return { ...renderWithProviders(<App />), invoke };
+        };
+
+        afterEach(async () => {
+            __syncServiceTestUtils.resetDependenciesForTests();
+            await SyncService.resetForTests();
+            vi.unstubAllEnvs();
+            vi.restoreAllMocks();
+            useTaskStore.setState({ fetchData });
+        });
+
+        it('welcomes a new user', async () => {
+            const { findByRole } = startWith(async () => undefined, false);
+            expect(await findByRole('dialog', { name: /welcome to mindwtr/i })).toBeInTheDocument();
+        });
+
+        it('shows the damaged database message without the Welcome window over it', async () => {
+            const { findByText, queryByRole } = startWith(async () => undefined, true);
+            expect(await findByText(/could not read your tasks/i)).toBeInTheDocument();
+            await act(async () => { await new Promise((resolve) => setTimeout(resolve, 50)); });
+            expect(queryByRole('dialog', { name: /welcome to mindwtr/i })).toBeNull();
+        });
+
+        it('says in the language of the app that Keep local did not change the sync file', async () => {
+            window.localStorage.setItem('mindwtr-language', 'de');
+            vi.spyOn(SyncService, 'performSync').mockResolvedValue({ success: true });
+            const { findByRole, findByText, invoke } = startWith(async () => undefined, true, 'file');
+            await findByText(/konnte deine Aufgaben nicht lesen/, {}, { timeout: 10_000 });
+            act(() => {
+                (SyncService as any).setPendingExternalSyncChange({
+                    path: '/tmp/data.json', localHash: 'local', incomingHash: 'incoming',
+                    onlyHere: { tasks: 0, projects: 0 }, onlyInFile: { tasks: 0, projects: 0 },
+                });
+            });
+
+            fireEvent.click(await findByRole('button', { name: 'Lokale behalten' }));
+
+            expect(await findByText(/Die Sync-Datei wurde nicht geändert/)).toBeInTheDocument();
+            expect(invoke).not.toHaveBeenCalledWith('write_sync_file', expect.anything());
+            expect(await findByRole('button', { name: 'Lokale behalten' })).toBeEnabled();
+        }, 20_000);
+
+        it('says what each answer to a changed sync file does, with the number of items it removes', async () => {
+            const { findByRole, findByText, getByRole } = startWith(async () => undefined, true, 'file');
+            await findByText(/could not read your tasks/i);
+            const ask = (onlyHere: number, onlyInFile: number) => act(() => {
+                (SyncService as any).setPendingExternalSyncChange({
+                    incomingHash: `${onlyHere}-${onlyInFile}`,
+                    onlyHere: { tasks: onlyHere, projects: 0 },
+                    onlyInFile: { tasks: onlyInFile, projects: 1 },
+                });
+            });
+            const useExternal = 'This computer gets the data from the sync file. You lose the changes you made here since the last sync.';
+            const keepLocal = 'The sync file gets the data from this computer. It loses the changes from your other devices until those devices sync again.';
+
+            ask(0, 2);
+            expect(await findByRole('button', { name: 'Keep local' })).toHaveAccessibleDescription(
+                `${keepLocal} 2 task(s) and 1 project(s) that are only in the file are removed from it. They come back only if another device still has them.`,
+            );
+            expect(getByRole('button', { name: 'Use external' })).toHaveAccessibleDescription(useExternal);
+            expect(getByRole('button', { name: 'Merge' })).toHaveAccessibleDescription(
+                'Both sides are combined. If an item changed on both sides, the newer change is kept.',
+            );
+            expect(getByRole('button', { name: 'Merge' })).toHaveClass('bg-primary');
+            expect(getByRole('button', { name: 'Keep local' })).not.toHaveClass('bg-primary');
+
+            ask(3, 2);
+            expect(getByRole('button', { name: 'Use external' })).toHaveAccessibleDescription(
+                `${useExternal} 3 task(s) and 0 project(s) that are only on this computer are deleted.`,
+            );
+        }, 20_000);
+
+        it('does not welcome the user when the tasks could not be loaded', async () => {
+            const { invoke, queryByRole } = startWith(async () => {
+                useTaskStore.setState({ error: 'Failed to load data: database is locked' });
+            }, false);
+            await waitFor(() => expect(invoke).toHaveBeenCalledWith('is_database_damaged'));
+            await act(async () => { await new Promise((resolve) => setTimeout(resolve, 50)); });
+            expect(queryByRole('dialog', { name: /welcome to mindwtr/i })).toBeNull();
+        });
     });
 
     it('does not mark onboarding dismissed when routing to sync setup', async () => {

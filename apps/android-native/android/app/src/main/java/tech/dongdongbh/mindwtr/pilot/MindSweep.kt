@@ -302,7 +302,7 @@ private fun SweepButton(label: String, tag: String, filled: Boolean, enabled: Bo
     val theme = LocalTheme.current
     val c = theme.colors
     val shape = RoundedCornerShape(10.dp)
-    Box(Modifier.fade(if (enabled) 1f else 0.5f).then(if (wide) Modifier.padding(top = 16.dp).fillMaxWidth() else Modifier).heightIn(min = 44.dp).clip(shape)
+    Box(Modifier.fade(if (enabled) 1f else 0.5f).then(if (wide) Modifier.padding(top = 16.dp).wideButton() else Modifier).heightIn(min = 44.dp).clip(shape)
         .then(if (filled) Modifier.background(theme.filledBg) else Modifier.rnBorder(1.dp, c.border, shape))
         .clearAndSetSemantics { contentDescription = label; role = Role.Button; testTag = tag; if (enabled) onClick { action(); true } else disabled() }
         .clickable(enabled = enabled, onClick = action)

@@ -159,6 +159,7 @@ object Lucide {
 
     val PlusPlain = lucide("PlusPlain", "M5 12h14", "M12 5v14")
 
+    val PanelLeft = lucide("PanelLeft", "M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z", "M9 3v18")
     val Menu = lucide("Menu", "M4 5h16", "M4 12h16", "M4 19h16")
 
     val ClipboardCheck = lucide("ClipboardCheck", "M9 2h6a1 1 0 0 1 1 1v2a1 1 0 0 1-1 1H9a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1z",

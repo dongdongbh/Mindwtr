@@ -10,6 +10,8 @@ if (start < 0 || end < 0) throw new Error('NativeMarkdownLinkURL source boundary
 const originals = [
     'upnote://x-callback-url/openNote?noteId=Note%2FCase%2520&new_window=true',
     'obsidian://open?vault=Obsidian%20Vault&file=Folder%2FNote%2520&heading=Section%20One',
+    'message://%3C4tpDMR89@mail.example%3E',
+    'x-devonthink-item://7AECE09A-FCC7-4193-BE9E-2D7461715306',
 ];
 const swift = `import Foundation
 typealias CoreObject = [String: Any]
@@ -28,10 +30,10 @@ for original in ${JSON.stringify(originals)} {
 for href in ["https://example.org", "http://example.org", "mailto:a@example.org", "tel:123"] {
     precondition(NativeMarkdownLinkURL.externalURL(href) != nil)
 }
-for href in ["javascript:alert(1)", "file:///secret", "data:text/plain,x", "custom://open", "obsidian:opaque", "upnote:opaque", "obsidian://open?vault=Unencoded Space"] {
+for href in ["javascript:alert(1)", "file:///secret", "data:text/plain,x", "custom://open", "obsidian:opaque", "upnote:opaque", "message:opaque", "x-devonthink-item:opaque", "obsidian://open?vault=Unencoded Space"] {
     precondition(NativeMarkdownLinkURL.externalURL(href) == nil)
 }
-print("Native note app URL policy: 2 exact encoded URIs, original lookups, 4 ordinary and 7 blocked schemes passed")
+print("Native note app URL policy: 4 exact encoded URIs, original lookups, 4 ordinary and 9 blocked schemes passed")
 `;
 const folder = resolve(app, '../../.orchestrator/tasks/native/swift-check');
 mkdirSync(folder, { recursive: true });

@@ -4,6 +4,7 @@ import { serializeMindwtrCsv } from './mindwtr-csv-export';
 import { MINDWTR_CSV_COLUMNS, MINDWTR_CSV_KNOWN_COLUMNS } from './mindwtr-csv-columns';
 import { applyMindwtrCsvImport, parseMindwtrCsvImportSource } from './mindwtr-csv-import';
 import { normalizeContextName } from './import-source-reader';
+import { createNextRecurringTask } from './recurrence';
 import type { AppData, Project, Recurrence, Section, Task } from './types';
 
 const task = (overrides: Partial<Task> = {}): Task => ({
@@ -415,6 +416,45 @@ describe('serializeMindwtrCsv', () => {
 
         expect(reimport(csv).tasks[0].recurrence).toEqual({ rule: 'weekly', rrule: 'FREQ=WEEKLY' });
     });
+
+    const nextDueDates = (recurrence: Task['recurrence']): string[] => {
+        const dates: string[] = [];
+        let current = task({ recurrence, dueDate: '2026-12-31' });
+        for (let index = 0; index < 12; index += 1) {
+            const next = createNextRecurringTask(current, `${current.dueDate}T12:00:00`, 'next');
+            if (!next?.dueDate) break;
+            dates.push(next.dueDate);
+            current = next;
+        }
+        return dates;
+    };
+
+    const WEEKDAYS = 'BYDAY=FR,MO,TH,TU,WE';
+
+    const MONTHLY_POSITION_RULES: Array<{ name: string; rrule: string; nextDate: string }> = [
+        { name: 'last weekday', rrule: `FREQ=MONTHLY;${WEEKDAYS};BYSETPOS=-1`, nextDate: '2027-01-29' },
+        { name: 'first weekday', rrule: `FREQ=MONTHLY;${WEEKDAYS};BYSETPOS=1`, nextDate: '2027-01-01' },
+        { name: 'second weekday', rrule: `FREQ=MONTHLY;${WEEKDAYS};BYSETPOS=2`, nextDate: '2027-01-04' },
+        { name: 'third weekday', rrule: `FREQ=MONTHLY;${WEEKDAYS};BYSETPOS=3`, nextDate: '2027-01-05' },
+        { name: 'fourth weekday', rrule: `FREQ=MONTHLY;${WEEKDAYS};BYSETPOS=4`, nextDate: '2027-01-06' },
+        { name: 'last named day', rrule: 'FREQ=MONTHLY;BYDAY=-1FR', nextDate: '2027-01-29' },
+        { name: 'last named day by position', rrule: 'FREQ=MONTHLY;BYDAY=FR;BYSETPOS=-1', nextDate: '2027-01-29' },
+        { name: 'last weekday in chosen months', rrule: `FREQ=MONTHLY;BYMONTH=3,6;${WEEKDAYS};BYSETPOS=-1`, nextDate: '2027-03-31' },
+        { name: 'last weekday of every second month', rrule: `FREQ=MONTHLY;INTERVAL=2;${WEEKDAYS};BYSETPOS=-1`, nextDate: '2027-02-26' },
+        { name: 'last of several month days', rrule: 'FREQ=MONTHLY;BYMONTHDAY=10,20;BYSETPOS=-1', nextDate: '2027-01-20' },
+        { name: 'last weekday with an end count', rrule: `FREQ=MONTHLY;${WEEKDAYS};BYSETPOS=-1;COUNT=4`, nextDate: '2027-01-29' },
+    ];
+
+    it.each(MONTHLY_POSITION_RULES.flatMap((rule) => (['strict', 'fluid'] as const).map((strategy) => ({ ...rule, strategy }))))(
+        'keeps the next dates of a $strategy repeat through a file: $name',
+        ({ rrule, nextDate, strategy }) => {
+            const recurrence: Recurrence = { rule: 'monthly', strategy, rrule };
+            const imported = reimport(serializeMindwtrCsv(appData({ tasks: [task({ recurrence })] }))).tasks[0].recurrence;
+
+            expect(nextDueDates(imported)[0]).toBe(nextDate);
+            expect(nextDueDates(imported)).toEqual(nextDueDates(recurrence));
+        },
+    );
 });
 
 

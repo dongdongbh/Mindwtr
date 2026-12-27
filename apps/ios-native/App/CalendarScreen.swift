@@ -1,3 +1,4 @@
+import MindwtrNativeCore
 import SwiftUI
 
 struct CalendarScreen: View {
@@ -5,6 +6,7 @@ struct CalendarScreen: View {
     let palette: AppPalette
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var allDayExpanded = false
+    @State private var allDayListHeight = CGFloat.infinity
     @State private var weekOffset: CGFloat = 0
     @State private var measuredWeekdays = CalendarWeekdayMeasurements()
 
@@ -322,7 +324,7 @@ struct CalendarScreen: View {
             TextField(text.text("schedulePlaceholder"), text: Binding(get: { model.calendarQuery }, set: model.setCalendarQuery))
                 .rnFont(14).textInputAutocapitalization(.never).autocorrectionDisabled().focused($queryFocused)
                 .accessibilityLabel(text.text("schedulePlaceholder")).accessibilityIdentifier("calendar-query")
-                .disabled(model.retryNeeded || model.taskPresented || model.calendarItemPresented)
+                .disabled(model.retryNeeded || model.taskCoversList || model.calendarItemPresented)
             if !model.calendarQuery.isEmpty {
                 Button { model.setCalendarQuery("") } label: {
                     AppIcon(name: "x", size: 16).frame(width: 44, height: 44).contentShape(Rectangle())
@@ -356,8 +358,9 @@ struct CalendarScreen: View {
                                 CalendarItemButton(item: shown[index].object("item"), model: model, palette: palette)
                             }
                         }
+                        .onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { allDayListHeight = $0 }
                     }
-                    .frame(maxHeight: allDayListCap).accessibilityIdentifier("calendar-all-day-items")
+                    .frame(maxHeight: min(allDayListCap, allDayListHeight)).accessibilityIdentifier("calendar-all-day-items")
                     if !content.text("allDayMore").isEmpty {
                         Button { allDayExpanded.toggle() } label: {
                             Text(allDayExpanded ? text.text("allDayLess") : content.text("allDayMore"))
@@ -735,6 +738,7 @@ private struct CalendarEntryList<LeadingContent: View>: View {
                     ForEach(entries.indices, id: \.self) { index in
                         let entry = entries[index]
                         let id = calendarEntryID(entry)
+                        if index == moreDaysIndex { moreDaysButton }
                         Group {
                             if entry.text("type") == "day" {
                                 Text(entry.text("title")).rnFont(14, .bold).foregroundStyle(palette.secondary)
@@ -754,6 +758,7 @@ private struct CalendarEntryList<LeadingContent: View>: View {
                             Color.clear.preference(key: CalendarEntryOffsets.self, value: [id: geometry.frame(in: .named(prefix)).minY])
                         })
                     }
+                    if moreDaysIndex == entries.count { moreDaysButton }
                     if model.calendarView.objects("items").count < model.calendarView.number("total") {
                         CalendarAction(title: model.label("common.more"), enabled: model.calendarActionsEnabled, palette: palette, id: "calendar-more") {
                             Task { await model.loadMoreCalendar() }
@@ -782,6 +787,18 @@ private struct CalendarEntryList<LeadingContent: View>: View {
                    let first = positions.filter({ $0.value >= 0 }).min(by: { $0.value < $1.value }) { model.calendarScrollAnchor = first.key }
             }
             .refreshable { await model.pullToRefresh() }
+        }
+    }
+
+    private var moreDaysIndex: Int? {
+        let view = model.calendarView
+        guard view.object("content").number("nextScheduleBlocks") > 0, view.objects("items").count == view.number("total") else { return nil }
+        return entries.firstIndex { $0.text("type") == "task" } ?? entries.count
+    }
+
+    private var moreDaysButton: some View {
+        CalendarAction(title: model.calendarView.object("text").text("weekDensityMore"), enabled: model.calendarActionsEnabled, palette: palette, id: "calendar-more-days") {
+            Task { await model.showMoreCalendarDays() }
         }
     }
 
@@ -865,18 +882,25 @@ private struct CalendarItemLabel: View {
         default: return palette.text
         }
     }
+    private func color(_ ink: NativeCalendarItemInk) -> Color {
+        switch ink {
+        case .onAccent: return palette.onTint
+        case .tone(let name): return tone(name)
+        }
+    }
     private var fill: Color {
-        if timed && !item.flag("projected") && tones.text("fill") == "tint" { return palette.tint }
+        if NativeCalendarItemInk.fillsWithAccent(tones: tones, timed: timed, projected: item.flag("projected")) { return palette.tint }
         if tones.text("fill") == "input" { return palette.filter }
         return tones.text("fill").isEmpty ? .clear : tone(tones.text("fill")).opacity(palette.dark ? 0.2 : 0.12)
     }
     var body: some View {
         VStack(alignment: .leading, spacing: compact ? 1 : 5) {
             Text(item.text("title")).rnFont(compact ? 10 : 14, .semibold)
-                .foregroundStyle(tones.text("text").isEmpty && timed ? palette.onTint : tone(tones.text("text")))
+                .foregroundStyle(color(.title(tones: tones, timed: timed, projected: item.flag("projected"))))
                 .strikethrough(tones.flag("struck")).lineLimit(compact ? 1 : 3)
             if !compact && !item.text("detail").isEmpty {
-                Text(item.text("detail")).rnFont(11).foregroundStyle(timed && !item.flag("projected") ? palette.onTint.opacity(0.85) : palette.secondary)
+                Text(item.text("detail")).rnFont(11)
+                    .foregroundStyle(color(.detail(tones: tones, timed: timed, projected: item.flag("projected"))))
             }
         }
         .frame(maxWidth: .infinity, maxHeight: timed ? .infinity : nil, alignment: .topLeading)
@@ -1027,6 +1051,7 @@ struct CalendarItemSheet: View {
 struct CalendarComposerSheet: View {
     let model: CoreModel
     let palette: AppPalette
+    @Environment(\.windowLayout) private var windowLayout
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     private enum TimeField: Hashable { case start, end }
     @FocusState private var focusedTime: TimeField?
@@ -1039,7 +1064,7 @@ struct CalendarComposerSheet: View {
 
     var body: some View {
         GeometryReader { geometry in
-            ZStack(alignment: .bottom) {
+            ZStack(alignment: windowLayout.panelAlignment) {
                 Button { close() } label: { Color.black.opacity(0.35).contentShape(Rectangle()) }
                     .buttonStyle(.plain).ignoresSafeArea().disabled(model.busy || model.retryNeeded)
                     .accessibilityLabel(model.label("common.close"))
@@ -1192,9 +1217,10 @@ struct CalendarComposerSheet: View {
                     .padding(20).frame(maxWidth: .infinity, alignment: .leading)
                 }
                 .frame(maxWidth: 520, maxHeight: geometry.size.height * 0.82, alignment: .bottom)
-                .background(palette.card, in: UnevenRoundedRectangle(topLeadingRadius: 16, topTrailingRadius: 16))
+                .background(palette.card, in: UnevenRoundedRectangle(topLeadingRadius: 16, bottomLeadingRadius: windowLayout.compact ? 0 : 16,
+                                                                     bottomTrailingRadius: windowLayout.compact ? 0 : 16, topTrailingRadius: 16))
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: windowLayout.panelAlignment)
             .accessibilityElement(children: .contain).accessibilityAddTraits(.isModal)
             .accessibilityAction(.escape) { close() }
         }

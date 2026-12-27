@@ -7,6 +7,7 @@ import { logInfo } from './logger';
 import { formatI18nTemplate } from './i18n';
 import { getLocalizedMonthLabel } from './recurrence-constants';
 import { isTaskActionable } from './task-status';
+import { acceptOlderSavedJournal } from './saved-journal-match';
 import type { Recurrence, RecurrenceByDay, RecurrenceRule, RecurrenceStrategy, RecurrenceWeekday, Task, TaskStatus, ChecklistItem, Attachment } from './types';
 
 export const RECURRENCE_RULES: RecurrenceRule[] = ['daily', 'weekly', 'monthly', 'yearly'];
@@ -468,6 +469,20 @@ export function editRRuleString(
     return opaqueTokens.length > 0 ? `${edited};${opaqueTokens.join(';')}` : edited;
 }
 
+
+export function recurrenceToRRule(value: Task['recurrence']): string {
+    const recurrence = normalizeRecurrenceForLoad(value);
+    if (!recurrence) return '';
+    const stored = parseRRuleString(recurrence.rrule ?? '');
+    return buildRRuleString(recurrence.rule, recurrence.byDay, stored.interval, {
+        byMonthDay: recurrence.byMonthDay,
+        byMonth: stored.byMonth,
+        bySetPos: stored.bySetPos,
+        weekStart: recurrence.weekStart,
+        count: recurrence.count,
+        until: recurrence.until,
+    });
+}
 
 export function getRecurrenceRRuleValue(value: Task['recurrence']): string {
     if (!value || typeof value === 'string' || !value.rule) return '';
@@ -2123,6 +2138,14 @@ export function projectNextRecurringTask(
 }
 
 
+const wasProjectedWithoutMonths = (task: Task, projection: RecurrenceProjection): boolean => Boolean(
+    getRecurrenceByMonth(task.recurrence) && projection.rruleText && !rruleTokens(projection.rruleText).BYMONTH
+) && acceptOlderSavedJournal();
+
+const withoutMonths = (task: Task): Task => typeof task.recurrence === 'object' && task.recurrence.rrule
+    ? { ...task, recurrence: { ...task.recurrence, rrule: task.recurrence.rrule.split(';').filter((part) => !/^BYMONTH=/i.test(part)).join(';') } }
+    : task;
+
 export function matchesAdvanceOneCalendarProjection(
     task: Task,
     completedAtIso: string,
@@ -2150,7 +2173,8 @@ export function matchesAdvanceOneCalendarProjection(
         reviewAt: localDay(task.reviewAt) };
     const candidateDays = { startTime: localDay(projection.candidate.startTime),
         dueDate: localDay(projection.candidate.dueDate), reviewAt: localDay(projection.candidate.reviewAt) };
-    const calendarTask: Task = { ...task, ...sourceDays, relativeStartOffset: undefined };
+    const ruleTask = wasProjectedWithoutMonths(task, projection) ? withoutMonths(task) : task;
+    const calendarTask: Task = { ...ruleTask, ...sourceDays, relativeStartOffset: undefined };
     const expected = projectNextRecurringTask(calendarTask, completedAtIso, true);
     return Boolean(expected && (['startTime', 'dueDate', 'reviewAt'] as const).every((field) =>
         field === 'startTime' && task.relativeStartOffset
@@ -2179,7 +2203,7 @@ export function buildNextRecurringTask(
     const byDay = getRecurrenceByDay(task.recurrence);
     const byMonthDay = getRecurrenceByMonthDay(task.recurrence);
     const bySetPos = getRecurrenceBySetPos(task.recurrence);
-    const byMonth = getRecurrenceByMonth(task.recurrence);
+    const byMonth = wasProjectedWithoutMonths(task, projection) ? undefined : getRecurrenceByMonth(task.recurrence);
     const interval = getRecurrenceInterval(task.recurrence);
     const weekStart = getRecurrenceWeekStart(task.recurrence);
     const count = getRecurrenceCountValue(task.recurrence);

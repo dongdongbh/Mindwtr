@@ -53,6 +53,8 @@ export type SyncRunResult = {
 
     fileAttachmentUploadBlocked?: 'too-large';
 
+    attachmentCleanup?: { remoteDeleteError?: string };
+
 
     remoteFenceDeferred?: 'busy' | 'cleanup';
 
@@ -68,6 +70,8 @@ export type SyncRunResult = {
 
 
     activationMissingAttachments?: ActivationMissingAttachment[];
+
+    remoteHadNoData?: true;
 };
 
 export type ActivationMissingAttachment = {
@@ -85,6 +89,7 @@ export type SyncRemoteWriteOutcome = {
 
 
     serverMergedRemoteData?: boolean;
+    remoteHasUnreadChanges?: boolean;
 } | void;
 
 
@@ -117,6 +122,7 @@ export interface SyncBackendIO {
 
 
     requiresRemoteRepair?(): boolean;
+    isRemoteFileUnreadable?(): boolean;
 
 
     readRemoteFingerprint?(): Promise<string | null>;
@@ -137,6 +143,12 @@ export type SyncStatusUpdates = Partial<Pick<AppSettings,
     'lastSyncAt' | 'lastSyncStatus' | 'lastSyncError' | 'lastSyncStats' | 'lastSyncHistory'
 >>;
 
+
+export type CloudKitLibrarySizeStore = {
+    load(): Promise<string | null>;
+    save(size: string): Promise<void>;
+    forgetReadPosition(): Promise<void>;
+};
 
 export interface SyncRunStorage {
 
@@ -168,6 +180,8 @@ export interface SyncRunStorage {
 
     readUnreachableAttachments?(): Promise<string | null>;
     writeUnreachableAttachments?(raw: string): Promise<void>;
+
+    cloudKitLibrarySize?: CloudKitLibrarySizeStore;
 
     injectExternalCalendars(data: AppData): Promise<AppData>;
 
@@ -365,7 +379,7 @@ export interface SyncRunPlatformHooks {
     runAttachmentCleanup?(
         data: AppData,
         context: SyncRunAttachmentCleanupContext,
-    ): Promise<{ data: AppData; invalidateFastSyncState: boolean } | null>;
+    ): Promise<{ data: AppData; invalidateFastSyncState: boolean; remoteDeleteError?: string } | null>;
 
     formatErrorMessage(error: unknown, backend: SyncBackend): string;
 
@@ -416,6 +430,8 @@ export type SyncRunOptions = {
 
 
     ignorePendingRemoteWriteBackoff?: boolean;
+
+    runAttachmentCleanupNow?: boolean;
 
 
     acceptMissingAttachmentIds?: readonly string[];

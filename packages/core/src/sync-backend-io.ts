@@ -2,7 +2,7 @@ import { isDropboxUnauthorizedError, DropboxConflictError } from './dropbox';
 import { traceSection } from './perf-trace';
 import { normalizeCloudUrl, normalizeWebdavUrl } from './sync-helpers';
 import { normalizeRemoteWriteResult } from './sync-run';
-import { SyncRemoteWriteConflict, type SyncBackendIO, type SyncEncryptionPosture, type SyncRunAttachmentHelpers } from './sync-run-ports';
+import { SyncRemoteWriteConflict, type SyncBackendIO, type SyncEncryptionPosture, type SyncRemoteWriteOutcome, type SyncRunAttachmentHelpers } from './sync-run-ports';
 import {
     SyncEncryptionRemotePlaintextError,
     SyncEncryptionRemoteVersionUnavailableError,
@@ -68,6 +68,7 @@ export type FileSyncReadResult = {
     fingerprint: string;
     source?: string;
     needsRepair?: boolean;
+    unreadable?: boolean;
 };
 
 
@@ -94,7 +95,7 @@ export type SyncTransport = {
     fileRead(): Promise<AppData | FileSyncReadResult | null | undefined>;
     fileWrite(sanitized: AppData, expectedFingerprint?: string): Promise<void>;
     cloudKitRead(): Promise<AppData | null | undefined>;
-    cloudKitWrite(sanitized: AppData): Promise<void>;
+    cloudKitWrite(sanitized: AppData): Promise<SyncRemoteWriteOutcome>;
 
     resolveDropboxToken(forceRefresh: boolean): Promise<string>;
     dropboxDownload(token: string): Promise<DropboxDownloadResult>;
@@ -140,9 +141,11 @@ export function createSyncBackendIO(
 ): SyncBackendIO {
     let fileRemoteFingerprint: string | null = null;
     let fileRemoteNeedsRepair = false;
+    let fileRemoteUnreadable = false;
     let webdavDocumentVersion: WebDavDocumentVersion | null = null;
     let webdavDocumentSnapshot: string | null = null;
     let webdavReadFingerprint: string | null = null;
+    let selfHostedFingerprint: string | null | undefined;
     const snapshotWebdavRead = (remote: WebdavSyncDocumentRead): string => JSON.stringify({
         exists: remote.exists,
         data: remote.data,
@@ -249,6 +252,14 @@ export function createSyncBackendIO(
         }
     };
 
+    const askSelfHostedFingerprintBeforeRead = async (): Promise<string | null> => {
+        if (selfHostedFingerprint === undefined) {
+            const metadata = await transport.cloudHead();
+            selfHostedFingerprint = metadata?.exists ? metadata.fingerprint : null;
+        }
+        return selfHostedFingerprint;
+    };
+
     const applyWebdavReadResult = (remote: WebdavSyncDocumentRead): void => {
         webdavDocumentVersion = { exists: remote.exists, strongEtag: remote.strongEtag };
         const readEtag = remote.exists ? normalizeStrongWebdavEtag(remote.strongEtag) : null;
@@ -295,6 +306,9 @@ export function createSyncBackendIO(
                     throw new Error('Self-hosted URL not configured');
                 }
                 ctx.syncUrl = normalizeCloudUrl(ctx.cloud.url);
+                await askSelfHostedFingerprintBeforeRead().catch(() => {
+                    selfHostedFingerprint = null;
+                });
                 return transport.cloudGet();
             }
             if (!ctx.dropboxAppKey) {
@@ -309,10 +323,12 @@ export function createSyncBackendIO(
         if (remote && isFileSyncReadResult(remote)) {
             fileRemoteFingerprint = remote.fingerprint;
             fileRemoteNeedsRepair = remote.needsRepair === true;
+            fileRemoteUnreadable = remote.unreadable === true;
             return remote.data;
         }
         fileRemoteFingerprint = null;
         fileRemoteNeedsRepair = false;
+        fileRemoteUnreadable = false;
         return remote;
     };
 
@@ -333,6 +349,7 @@ export function createSyncBackendIO(
         getSyncUrl: () => ctx.syncUrl,
         getCachedRemoteFingerprint: () => {
             if (ctx.backend === 'webdav') return webdavReadFingerprint;
+            if (ctx.backend === 'cloud' && ctx.cloudProvider === 'selfhosted') return selfHostedFingerprint ?? null;
             return ctx.backend === 'cloud' && ctx.cloudProvider === 'dropbox' && ctx.dropboxRev
                 ? buildDropboxRevFingerprint(ctx.dropboxRev)
                 : null;
@@ -403,8 +420,7 @@ export function createSyncBackendIO(
         },
         writeRemote: async (sanitized, assertRemoteMutationFenceHeld) => {
             if (ctx.backend === 'cloudkit') {
-                await transport.cloudKitWrite(sanitized);
-                return;
+                return transport.cloudKitWrite(sanitized);
             }
             if (ctx.backend === 'webdav') {
                 webdavReadFingerprint = null;
@@ -472,6 +488,7 @@ export function createSyncBackendIO(
                     if (ctx.cloud?.url) {
                         ctx.syncUrl = normalizeCloudUrl(ctx.cloud.url);
                     }
+                    selfHostedFingerprint = null;
                     const result = await transport.cloudPut(sanitized);
                     return normalizeRemoteWriteResult('cloud', result);
                 }
@@ -501,6 +518,7 @@ export function createSyncBackendIO(
             fileRemoteNeedsRepair = false;
         },
         requiresRemoteRepair: () => ctx.backend === 'file' && fileRemoteNeedsRepair,
+        isRemoteFileUnreadable: () => ctx.backend === 'file' && fileRemoteUnreadable,
         readRemoteFingerprint: async () => {
             if (ctx.backend === 'webdav') {
                 if (!ctx.webdav?.url) return null;
@@ -512,9 +530,7 @@ export function createSyncBackendIO(
             if (ctx.backend === 'cloud' && ctx.cloudProvider === 'selfhosted') {
                 if (!ctx.cloud?.url) return null;
                 ctx.syncUrl = normalizeCloudUrl(ctx.cloud.url);
-                const metadata = await transport.cloudHead();
-                if (!metadata?.exists) return null;
-                return metadata.fingerprint;
+                return askSelfHostedFingerprintBeforeRead();
             }
             if (ctx.backend === 'cloud' && ctx.cloudProvider === 'dropbox') {
                 const metadata = await runDropboxWithAuthRetry((token) => transport.dropboxMetadata(token));

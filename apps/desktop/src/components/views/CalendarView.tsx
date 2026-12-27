@@ -105,6 +105,8 @@ export function CalendarView() {
         openTaskFromCalendar,
         resolveText,
         scheduleDays,
+        nextScheduleBlocks,
+        showMoreScheduleDays,
         selectCalendarDate,
         selectedDate,
         setTimelineDayCount,
@@ -1105,6 +1107,18 @@ export function CalendarView() {
                                 );
                             })}
                         </div>
+                        {nextScheduleBlocks !== null && (
+                            <div className="border-t border-border px-4 py-3">
+                                <button
+                                    type="button"
+                                    onClick={showMoreScheduleDays}
+                                    className="inline-flex h-8 items-center gap-1 rounded-md px-3 text-sm font-medium text-primary hover:bg-primary/10 focus:outline-none focus:ring-2 focus:ring-primary/40"
+                                >
+                                    <Plus className="h-4 w-4" aria-hidden="true" />
+                                    {resolveText('calendar.mobile.showMoreDays', 'Show more days')}
+                                </button>
+                            </div>
+                        )}
                     </div>
                 )}
 

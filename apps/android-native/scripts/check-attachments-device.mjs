@@ -268,7 +268,10 @@ const pickNewestPhoto = async () => {
     const photo = nodes.filter((node) => /^(Photo|Image)\b/i.test(node['content-desc'] ?? ''))
         .sort((a, b) => box(a)[1] - box(b)[1] || box(a)[0] - box(b)[0])[0];
     if (!photo) return fail('the photo picker shows no photo');
-    return tapAny(photo);
+    await tapAny(photo);
+    if (!otherAppFront()) return;
+    const done = (await anyScreen()).find((node) => node.text === 'Done' || node['content-desc'] === 'Done');
+    if (done) await tapAny(done);
 };
 
 let dav = null;
@@ -347,7 +350,15 @@ try {
     await until('the app back with the PDF row', async () => front().includes(`${PKG}/`) && rowTitles(await screen()).includes(names.pdf), 30_000, 1_000);
     check(true, `(2) Add file picked ${names.pdf} in the system's document picker; the editor lists it`);
     await revealAttachments();
-    await tap(tagged(await screen(), 'attachment-add-photo') ?? fail('no Add photo'));
+    const photoChoice = (current) => Boolean(tagged(current, 'attachment-take-photo') && tagged(current, 'attachment-choose-photo') && tagged(current, 'attachment-photo-cancel'));
+    let choice = await tapExpecting(tagged(await screen(), 'attachment-add-photo') ?? fail('no Add photo'), photoChoice, 'the photo source question');
+    check(tagged(choice, 'attachment-take-photo')['content-desc'] === en['attachments.takePhoto'] && tagged(choice, 'attachment-choose-photo')['content-desc'] === en['attachments.chooseFromLibrary'],
+        `(2) Add photo asks "${en['attachments.takePhoto']}" or "${en['attachments.chooseFromLibrary']}", with Cancel`);
+    await tapExpecting(tagged(choice, 'attachment-photo-cancel'), (current) => !photoChoice(current) && inEditor(current), 'Cancel to close the question');
+    await revealAttachments();
+    check(JSON.stringify(rowTitles(await screen())) === JSON.stringify([names.pdf]), '(2) Cancel added nothing: the editor still lists only the PDF');
+    choice = await tapExpecting(tagged(await screen(), 'attachment-add-photo') ?? fail('no Add photo'), photoChoice, 'the photo source question');
+    await tap(tagged(choice, 'attachment-choose-photo'));
     await pickNewestPhoto();
     await until('the app back with a photo row', async () => front().includes(`${PKG}/`) && rowTitles(await screen()).length >= 2, 30_000, 1_000);
     const photoRow = rowTitles(await screen()).find((title) => title !== names.pdf);

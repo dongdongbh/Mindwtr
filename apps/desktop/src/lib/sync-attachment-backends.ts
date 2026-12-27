@@ -8,13 +8,11 @@ import {
     isNeverUploadedAttachmentRefusedHere,
     type UploadFailureOutcome,
     type Attachment,
-    type AttachmentSettings,
     type SyncRunAttachmentHelpers,
     MAX_DOWNLOAD_BYTES,
     MAX_FILE_SYNC_BUFFERED_PLAINTEXT_BYTES,
     ResponseTooLargeError,
     applyAttachmentPatches,
-    withAttachmentSettingsPatch,
     createWebdavDownloadBackoff,
     buildCloudKitAttachmentKey,
     buildFileSyncGenerationCloudKey,
@@ -86,7 +84,6 @@ import {
     uploadDropboxFileVersioned,
 } from './dropbox-sync';
 import {
-    deleteCloudKitAttachmentAssets,
     fetchCloudKitAttachmentAsset,
     isCloudKitAttachmentNotFoundError,
     saveCloudKitAttachmentAsset,
@@ -476,6 +473,17 @@ const recordAttachmentUploadFailure = (
     return failure;
 };
 
+const recordUploadValidationFailure = (
+    deps: Pick<AttachmentBackendDeps, 'logSyncWarning'>,
+    helpers: { activationProbe?: boolean } | undefined,
+    attachment: Attachment,
+    reason: string | undefined,
+    progressBytes?: number,
+): boolean => (
+    helpers?.activationProbe !== true
+    && recordAttachmentUploadFailure(deps, attachment, reason, progressBytes).mutated
+);
+
 const getWebdavAttachmentRateLimitRemainingMs = (): number => Math.max(0, webdavAttachmentRateLimitedUntil - Date.now());
 
 const markWebdavAttachmentRateLimited = (
@@ -591,29 +599,6 @@ const applyCloudKitAttachmentMetadata = (
     return mutated;
 };
 
-
-const flushPendingCloudKitAttachmentDeletes = async (
-    appData: AppData,
-): Promise<AttachmentSettings | undefined> => {
-    const attachmentSettings = appData.settings.attachments;
-    const pendingDeletes = attachmentSettings?.pendingRemoteDeletes ?? [];
-    if (!attachmentSettings || pendingDeletes.length === 0) return undefined;
-
-    const remaining = [];
-    const recordNames: string[] = [];
-    for (const pending of pendingDeletes) {
-        const recordName = parseCloudKitAttachmentKey(pending.cloudKey);
-        if (recordName) {
-            recordNames.push(recordName);
-        } else {
-            remaining.push(pending);
-        }
-    }
-    if (recordNames.length === 0) return undefined;
-
-    await deleteCloudKitAttachmentAssets(recordNames);
-    return { ...attachmentSettings, pendingRemoteDeletes: remaining };
-};
 
 export async function syncWebdavAttachments(
     appData: AppData,
@@ -865,7 +850,7 @@ export async function syncWebdavAttachments(
             const fileData = snapshot.bytes;
             const validation = await validateAttachmentForUpload(attachment, fileData.length);
             if (!validation.valid) {
-                return recordAttachmentUploadFailure(deps, attachment, validation.error, fileData.length).mutated;
+                return recordUploadValidationFailure(deps, helpers, attachment, validation.error, fileData.length);
             }
             attachmentUploadFailures.succeeded(attachment.id);
             reportProgress(attachment.id, 'upload', 0, fileData.length, 'active');
@@ -1117,7 +1102,7 @@ export async function syncCloudAttachments(
             const fileData = snapshot.bytes;
             const validation = await validateAttachmentForUpload(attachment, fileData.length);
             if (!validation.valid) {
-                return recordAttachmentUploadFailure(deps, attachment, validation.error, fileData.length).mutated;
+                return recordUploadValidationFailure(deps, helpers, attachment, validation.error, fileData.length);
             }
             reportProgress(attachment.id, 'upload', 0, fileData.length, 'active');
             try {
@@ -1363,7 +1348,7 @@ export async function syncDropboxAttachments(
             const fileData = snapshot.bytes;
             const validation = await validateAttachmentForUpload(attachment, fileData.length);
             if (!validation.valid) {
-                return recordAttachmentUploadFailure(deps, attachment, validation.error, fileData.length).mutated;
+                return recordUploadValidationFailure(deps, helpers, attachment, validation.error, fileData.length);
             }
             attachmentUploadFailures.succeeded(attachment.id);
             reportProgress(attachment.id, 'upload', 0, fileData.length, 'active');
@@ -1496,7 +1481,6 @@ export async function syncCloudKitAttachments(
     const managedAttachmentsDir = await getManagedPath(ATTACHMENTS_DIR_NAME);
     const attachmentsById = collectAttachmentsById(appData);
     const ownerByAttachmentId = collectCloudKitAttachmentOwners(appData);
-    const settingsPatch = await flushPendingCloudKitAttachmentDeletes(appData);
 
     const { readLocalFile, localFilePresence, statLocalFile } = createLocalAttachmentFs(
         (message, error) => logAttachmentWarning(deps, message, error),
@@ -1549,7 +1533,7 @@ export async function syncCloudKitAttachments(
             const fileData = snapshot.bytes;
             const validation = await validateAttachmentForUpload(attachment, fileData.length);
             if (!validation.valid) {
-                return recordAttachmentUploadFailure(deps, attachment, validation.error, fileData.length).mutated;
+                return recordUploadValidationFailure(deps, helpers, attachment, validation.error, fileData.length);
             }
 
             attachmentUploadFailures.succeeded(attachment.id);
@@ -1656,7 +1640,7 @@ export async function syncCloudKitAttachments(
         markAttachmentPresenceReconciled(deps.presenceScope, deps.logSyncWarning);
     }
 
-    const nextData = withAttachmentSettingsPatch(applyAttachmentPatches(appData, patches), settingsPatch);
+    const nextData = applyAttachmentPatches(appData, patches);
     const didMutate = nextData !== appData;
     deps.logSyncInfo('CloudKit attachment sync done', {
         mutated: didMutate ? 'true' : 'false',
@@ -2058,7 +2042,7 @@ export async function syncFileAttachments(
                 FILE_BACKEND_VALIDATION_CONFIG,
             );
             if (!validation.valid) {
-                return recordAttachmentUploadFailure(deps, attachment, validation.error).mutated;
+                return recordUploadValidationFailure(deps, helpers, attachment, validation.error);
             }
             attachmentUploadFailures.succeeded(attachment.id);
 

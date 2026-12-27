@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { LocalSyncAbort, type AppData } from '@mindwtr/core';
 
 import * as AttachmentSyncUtils from './attachment-sync-utils';
+import * as CloudKitSync from './cloudkit-sync';
 import * as FileSystem from './file-system';
 import { runMobileAttachmentCleanup } from './sync-attachment-cleanup';
 
@@ -141,6 +142,24 @@ describe('runMobileAttachmentCleanup', () => {
 
     expect(deleteAsync).not.toHaveBeenCalled();
     expect(result.appData.settings.attachments?.pendingRemoteDeletes).toBeUndefined();
+  });
+
+  it('deletes an unused iCloud file and keeps the one a live task uses', async () => {
+    const deleteAssets = vi.spyOn(CloudKitSync, 'deleteCloudKitAttachmentAssets').mockResolvedValue(undefined);
+    const data = buildData();
+    data.tasks[1].attachments![0].cloudKey = 'cloudkit:used';
+    data.settings = {
+      attachments: { pendingRemoteDeletes: [{ cloudKey: 'cloudkit:unused' }, { cloudKey: 'cloudkit:used' }] },
+    };
+    data.tasks = [data.tasks[1]];
+
+    const result = await runMobileAttachmentCleanup({ ...buildCleanupOptions(data), backend: 'cloudkit' });
+
+    expect(deleteAssets.mock.calls.map(([names]) => names)).toEqual([['unused']]);
+    expect(result.appData.settings.attachments?.pendingRemoteDeletes).toBeUndefined();
+    expect(result.appData.tasks[0].attachments).toEqual([
+      expect.objectContaining({ id: 'live-attachment', cloudKey: 'cloudkit:used' }),
+    ]);
   });
 
   it('aborts before a remote delete when the snapshot becomes stale after target selection', async () => {

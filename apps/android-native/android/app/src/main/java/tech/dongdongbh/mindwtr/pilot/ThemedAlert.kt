@@ -57,7 +57,7 @@ fun ThemedAlert(title: String, message: String?, buttons: List<AlertButton>, onD
         val window = (LocalView.current.parent as? DialogWindowProvider)?.window
         SideEffect { window?.setDimAmount(0f) }
         Box(Modifier.fillMaxSize().background(theme.alertScrim).clickable(role = Role.Button) { onDismiss() }.semantics { contentDescription = title; testTagsAsResourceId = true }
-            .padding(24.dp), contentAlignment = Alignment.Center) {
+            .dialogFrame().padding(24.dp), contentAlignment = Alignment.Center) {
             val shape = RoundedCornerShape(18.dp)
             Column(Modifier.fillMaxWidth().shadow(14.dp, shape).clip(shape).background(c.cardBg).rnBorder(1.dp, c.border, shape)
                 .pointerInput(Unit) { detectTapGestures { } }.testTag("themed-alert").padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {

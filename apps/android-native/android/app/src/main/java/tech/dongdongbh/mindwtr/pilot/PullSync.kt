@@ -39,5 +39,5 @@ fun PullToRead(modifier: Modifier, read: (done: () -> Unit) -> Unit, content: @C
 }
 
 
-internal fun pullSyncFailure(title: String, failure: Throwable): JSONObject = JSONObject().put("indicator", "error").put("toast",
-    JSONObject().put("title", title).put("message", failure.message?.takeIf { it.isNotBlank() } ?: title).put("tone", "error").put("durationMs", 5200))
+internal fun pullSyncFailure(title: String, failure: Throwable, shown: (String) -> String): JSONObject = JSONObject().put("indicator", "error").put("toast",
+    JSONObject().put("title", title).put("message", failure.message?.takeIf { it.isNotBlank() }?.let(shown) ?: title).put("tone", "error").put("durationMs", 5200))

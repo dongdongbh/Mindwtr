@@ -122,6 +122,7 @@ const parseLocalState = (raw: string | null): SyncEncryptionLocalState | null =>
             discoveredScope: typeof parsed.discoveredScope === 'string' ? parsed.discoveredScope : undefined,
             incompleteTransition,
             ...(typeof parsed.partlyEncryptedScope === 'string' ? { partlyEncryptedScope: parsed.partlyEncryptedScope } : {}),
+            ...(Number.isInteger(parsed.confirmedFormatVersion) ? { confirmedFormatVersion: parsed.confirmedFormatVersion } : {}),
         };
     } catch (error) {
         if (error instanceof SyncEncryptionStateUnavailableError) throw error;
@@ -458,6 +459,9 @@ export const createSyncEncryptionStateStore = ({
                 state: plaintextElsewhere ? 'enabled' : state.state,
                 kdfParams: state.discoveredParams,
                 incompleteTransition: state.incompleteTransition,
+                ...(state.confirmedFormatVersion && await syncEncryptionKeyCache.getKey().then(Boolean, () => false)
+                    ? { confirmedFormatVersion: state.confirmedFormatVersion }
+                    : {}),
             };
         },
         getIncompleteSyncEncryptionTransition: async () =>

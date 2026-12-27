@@ -5,7 +5,6 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import android.util.Log
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -16,7 +15,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -49,7 +47,6 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
 import org.json.JSONArray
 import org.json.JSONObject
-import tech.dongdongbh.mindwtr.pilot.core.CoreHost
 import java.util.UUID
 
 
@@ -58,23 +55,31 @@ internal val RECURRENCE_FIELDS = setOf("recurrence", "preserveChecklistOnRepeat"
 
 val EDITOR_MENU_KINDS = setOf("taskEditorAction")
 
+internal const val COMPLETE_AFTER_SAVE = "complete"
+internal const val DUPLICATE_AFTER_SAVE = "duplicate"
+
 
 internal enum class EditorMenuAction(val danger: Boolean = false) {
-    Checklist, CopyLink, CopyId, Share, Duplicate, Promote, ConvertToAction, ConvertToSection, Skip, Cancel(danger = true), Delete(danger = true)
+    Checklist, LayoutHelp, CopyLink, CopyId, Share, Duplicate, Promote, ConvertToAction, ConvertToSection, Skip, Cancel(danger = true), Delete(danger = true)
 }
 
 
 internal fun editorMenuActions(readOnly: Boolean, reference: Boolean, hasProject: Boolean, canSkip: Boolean, canCancel: Boolean,
                                checklist: Boolean = false): List<EditorMenuAction> =
-    listOfNotNull(EditorMenuAction.Checklist.takeIf { checklist && !readOnly }, EditorMenuAction.CopyLink, EditorMenuAction.CopyId) + if (readOnly) emptyList() else listOfNotNull(
+    listOf(EditorMenuAction.CopyLink, EditorMenuAction.CopyId) + if (readOnly) emptyList() else listOfNotNull(
         EditorMenuAction.Share, EditorMenuAction.Duplicate, EditorMenuAction.Promote,
         EditorMenuAction.ConvertToAction.takeIf { reference }, EditorMenuAction.ConvertToSection.takeIf { hasProject },
-        EditorMenuAction.Skip.takeIf { canSkip }, EditorMenuAction.Cancel.takeIf { canCancel }, EditorMenuAction.Delete,
+        EditorMenuAction.Checklist.takeIf { checklist }, EditorMenuAction.LayoutHelp, EditorMenuAction.Skip.takeIf { canSkip },
+        EditorMenuAction.Cancel.takeIf { canCancel },
+        EditorMenuAction.Delete,
     )
 
 
-internal fun runSavedAction(whenIdle: (() -> Unit) -> Unit, readRevision: ((String) -> Unit) -> Unit, send: (String) -> Unit) =
-    whenIdle { readRevision { revision -> whenIdle { send(revision) } } }
+internal fun runSavedAction(whenIdle: (() -> Unit) -> Unit, readRevision: ((String?) -> Unit) -> Unit, send: (String) -> Unit, ran: () -> Unit) =
+    whenIdle { readRevision { revision -> whenIdle { revision?.let(send); ran() } } }
+
+
+data class SavedAction(val kind: String, val title: String?)
 
 
 class EditorMenuModel(private val shell: InboxViewModel) {
@@ -87,20 +92,21 @@ class EditorMenuModel(private val shell: InboxViewModel) {
 
     var expandBlocked by mutableStateOf<String?>(null)
 
-    private val expandedFrom = mutableMapOf<String, String?>()
+    var layoutHelp by mutableStateOf(false)
 
-    private var afterSave: Triple<String, String, String?>? = null
+    private val expandedFrom = mutableMapOf<String, String?>()
 
     internal fun choose(action: EditorMenuAction, context: Context) {
         open = false
         val editor = shell.editor ?: return
         when (action) {
             EditorMenuAction.Checklist -> shell.revealChecklist()
+            EditorMenuAction.LayoutHelp -> layoutHelp = true
             EditorMenuAction.CopyLink -> shell.copyTaskReference(context, editor.id, link = true)
             EditorMenuAction.CopyId -> shell.copyTaskReference(context, editor.id, link = false)
             EditorMenuAction.Share -> share(context, editor)
 
-            EditorMenuAction.Duplicate -> { shell.closeEditor(); shell.menu.board.duplicate(editor.id) }
+            EditorMenuAction.Duplicate -> afterSaving(editor, DUPLICATE_AFTER_SAVE, null)
 
             EditorMenuAction.Promote ->
                 if (JSONArray(editor.checklistNow).length() > 0) openPromote(editor) else promote(editor.text("title"))
@@ -108,8 +114,8 @@ class EditorMenuModel(private val shell: InboxViewModel) {
             EditorMenuAction.ConvertToAction -> shell.editFields(mapOf("status" to "next"))
             EditorMenuAction.ConvertToSection -> afterSaving(editor, "convertToSection", null)
 
-            EditorMenuAction.Skip -> send(editor.id, editor.model.taskRevision, JSONObject().put("kind", "skip").put("save", save(editor)))
-            EditorMenuAction.Cancel -> send(editor.id, editor.model.taskRevision, JSONObject().put("kind", "cancel").put("save", save(editor)))
+            EditorMenuAction.Skip -> sendWithDraft(editor.session, "skip")
+            EditorMenuAction.Cancel -> sendWithDraft(editor.session, "cancel")
 
             EditorMenuAction.Delete -> send(editor.id, editor.model.taskRevision, JSONObject().put("kind", "delete"))
         }
@@ -118,6 +124,7 @@ class EditorMenuModel(private val shell: InboxViewModel) {
 
     internal fun label(action: EditorMenuAction, editor: TaskEditor): String = when (action) {
         EditorMenuAction.Checklist -> t("task.addChecklistItem")
+        EditorMenuAction.LayoutHelp -> t("taskEdit.editorLayoutHelpLabel")
         EditorMenuAction.CopyLink -> t("task.copyTaskLink")
         EditorMenuAction.CopyId -> t("task.copyTaskId")
         EditorMenuAction.Share -> t("common.share")
@@ -154,36 +161,48 @@ class EditorMenuModel(private val shell: InboxViewModel) {
         open = false
         promoteTitle = null
         expand = false
-        afterSave = null
+        layoutHelp = false
     }
 
+
+    fun completeAfterSave(editor: TaskEditor) = afterSaving(editor, COMPLETE_AFTER_SAVE, null)
 
     private fun afterSaving(editor: TaskEditor, kind: String, title: String?) {
-        val input = JSONObject().put("kind", kind).apply { title?.let { put("title", it) } }
-        if (!editor.dirty && !shell.editsPending) return send(editor.id, editor.model.taskRevision, input)
-        afterSave = Triple(editor.id, kind, title)
-        shell.saveEditor()
+        if (!editor.dirty && !shell.editsPending) return dispatch(editor.id, editor.model.taskRevision, kind, title)
+        shell.saveEditorThen(SavedAction(kind, title))
+    }
+
+    private fun dispatch(taskId: String, taskRevision: String, kind: String, title: String?) = when (kind) {
+        COMPLETE_AFTER_SAVE -> {
+            if (shell.editor?.id == taskId) shell.closeEditor()
+            shell.complete(taskId, taskRevision, askNext = true)
+        }
+        DUPLICATE_AFTER_SAVE -> {
+            if (shell.editor?.id == taskId) shell.closeEditor()
+            shell.menu.board.duplicate(taskId)
+        }
+        else -> send(taskId, taskRevision, JSONObject().put("kind", kind).apply { title?.let { put("title", it) } })
     }
 
 
-    fun saved(id: String) {
-        val (owner, kind, title) = afterSave ?: return
-        afterSave = null
-        if (owner != id) return
-        runSavedAction(shell.menu::whenIdle,
-            readRevision = { use -> shell.perform { runtime ->
-                val revision = runtime.taskView(JSONObject().put("id", id).put("offset", 0).put("limit", 1).toString()).getString("taskRevision")
-                shell.ui { use(revision) }
-            } },
-            send = { revision ->
-                Log.i(CoreHost.TAG, "Native Android action ran after save releaseCheck=v1.4.1/android-after-save-action action=$kind")
-                send(id, revision, JSONObject().put("kind", kind).apply { title?.let { put("title", it) } })
-            })
+    fun saved(id: String, action: SavedAction, ran: () -> Unit) = runSavedAction(shell.menu::whenIdle,
+        readRevision = { use ->
+            var revision: String? = null
+            if (!shell.tryPerform(finished = { use(revision) }) { runtime -> revision = shell.taskRevision(runtime, id) }) use(null)
+        },
+        send = { revision ->
+            shell.logLine("Native Android action ran after save releaseCheck=v1.4.1/android-after-save-action", "action" to action.kind)
+            dispatch(id, revision, action.kind, action.title)
+        }, ran)
+
+    private fun sendWithDraft(session: String, kind: String) {
+        if (shell.failedAction != null) return
+        shell.submitChecklistAdd()
+        shell.whenEdited(session) { editor -> send(editor.id, editor.model.taskRevision, JSONObject().put("kind", kind).put("save", editorActionSave(editor))) }
     }
 
-    private fun save(editor: TaskEditor) = editorActionSave(editor)
-
-    fun deleteRow(taskId: String, taskRevision: String) = send(taskId, taskRevision, JSONObject().put("kind", "delete"))
+    fun deleteRow(taskId: String, taskRevision: String): Unit =
+        shell.settleOpenTask(taskId, SettleGoal.Act) { send(taskId, taskRevision, JSONObject().put("kind", "delete")) }
 
     private fun send(taskId: String, taskRevision: String, kind: JSONObject) {
         val requestId = UUID.randomUUID().toString()
@@ -207,9 +226,7 @@ class EditorMenuModel(private val shell: InboxViewModel) {
             "promote" -> {
                 shell.showToast(t("common.success"), t(if (reply.optBoolean("reused")) "task.promoteToProjectMoved" else "task.promoteToProjectCreated"), "success")
                 shell.closeEditor()
-
-                val projectId = reply.getString("projectId")
-                shell.menu.whenIdle { shell.menu.openProjects(projectId) }
+                openProjectUnlessTheUserGoesOn(reply)
             }
 
             "expandChecklist" -> {
@@ -221,8 +238,7 @@ class EditorMenuModel(private val shell: InboxViewModel) {
                 shell.showToast(t("common.success"), t("task.promoteToProjectCreated"), "success", t("common.undo"), 5200) {
                     send(taskId, revision, JSONObject().put("kind", "expandChecklistUndo").put("expandRequestId", input.getString("requestId")))
                 }
-                val projectId = reply.getString("projectId")
-                shell.menu.whenIdle { shell.menu.openProjects(projectId) }
+                openProjectUnlessTheUserGoesOn(reply)
             }
 
 
@@ -253,6 +269,11 @@ class EditorMenuModel(private val shell: InboxViewModel) {
         }
     }
 
+
+    private fun openProjectUnlessTheUserGoesOn(reply: JSONObject) {
+        val projectId = reply.getString("projectId")
+        if (!shell.paneSettle.goesOn) shell.menu.whenIdle { shell.menu.openProjects(projectId) }
+    }
 
     private fun share(context: Context, editor: TaskEditor) = shell.perform { runtime ->
         val input = JSONObject().put("id", editor.id).put("taskRevision", editor.model.taskRevision)
@@ -294,7 +315,7 @@ fun EditorMoreButton(model: InboxViewModel, editor: TaskEditor) = with(model) {
 private fun MenuOverlay(dismiss: () -> Unit, content: @Composable () -> Unit) {
     MindwtrDialog(onDismissRequest = dismiss, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         (LocalView.current.parent as? DialogWindowProvider)?.window?.setDimAmount(0f)
-        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.4f)).clickable(onClick = dismiss).imePadding()
+        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.4f)).clickable(onClick = dismiss).paneImePadding()
             .semantics { testTagsAsResourceId = true }, contentAlignment = Alignment.Center) { content() }
     }
 }

@@ -11,12 +11,15 @@ import {
     MAX_DOWNLOAD_BYTES,
     MAX_SYNC_DOCUMENT_BYTES,
     readDecodedResponseText,
+    fileStartRange,
+    readProvenFileStart,
     readResponseBody,
     readResponseText,
     SYNC_LOCAL_INSECURE_URL_OPTIONS,
     toUint8Array,
 } from './http-utils';
 import { WebdavOriginRejectedError } from './sync-service-utils';
+import { isSyncLocationEmpty } from './sync-location-data';
 import { logInfo, logWarn } from './logger';
 import { traceSection } from './perf-trace';
 import {
@@ -33,6 +36,7 @@ export interface WebDavOptions {
 
 
     maxBytes?: number;
+    startBytes?: number;
     username?: string;
     password?: string;
     headers?: Record<string, string>;
@@ -976,9 +980,12 @@ export async function webdavGetFileVersionedWithServerTime(
 ): Promise<{ bytes: Uint8Array | null; version: string | null; serverNowMs: number | null }> {
     assertWebdavUrl(url, options);
     const fetcher = options.fetcher ?? fetch;
+    const { startBytes } = options;
     return await fetchWithTimeoutAndConsume(
         url,
-        buildReadRequestInit(options, 'GET'),
+        buildReadRequestInit(startBytes === undefined ? options : {
+            ...options, headers: { ...options.headers, ...fileStartRange(startBytes) },
+        }, 'GET'),
         options.timeoutMs ?? DEFAULT_TIMEOUT_MS,
         fetcher,
         WEBDAV_TIMEOUT_ERROR,
@@ -986,6 +993,9 @@ export async function webdavGetFileVersionedWithServerTime(
             const parsedServerNow = Date.parse(res.headers.get('date') ?? '');
             const serverNowMs = Number.isFinite(parsedServerNow) ? parsedServerNow : null;
             if (res.status === 404) return { bytes: null, version: null, serverNowMs };
+            if (startBytes !== undefined && (res.ok || res.status === 416)) {
+                return { bytes: await readProvenFileStart(res, startBytes, signal), version: null, serverNowMs };
+            }
             if (!res.ok) {
                 if (res.status === 401) {
                     const failure = await readResponseText(res, MAX_ERROR_BODY_BYTES, signal)
@@ -1185,25 +1195,33 @@ export type WebdavSyncCompatibilityPolicy = {
 
 export async function probeWebdavSyncCompatibility(
     documentUrl: string,
-    options: WebDavOptions = {},
+    { onEmptyLocation, ...options }: WebDavOptions & { onEmptyLocation?: () => void } = {},
     policy: WebdavSyncCompatibilityPolicy = {},
 ): Promise<WebdavSyncCompatibility> {
     const documentOptions = {
         ...options,
         maxBytes: options.maxBytes ?? MAX_SYNC_DOCUMENT_BYTES,
     };
+    const reportEmptyLocation = async (): Promise<void> => {
+        if (!onEmptyLocation) return;
+        const mayHoldEncryptedLibrary = await webdavFileExists(syncEncryptedArtifactName(documentUrl), options).catch(() => true);
+        if (!mayHoldEncryptedLibrary) onEmptyLocation();
+    };
     const current = await webdavGetFileVersioned(documentUrl, documentOptions);
     if (current.bytes === null) {
+        await reportEmptyLocation();
         if (!policy.requireStrongEtag) return 'legacy-plaintext';
         await assertWebdavConditionalWriteSupport(documentUrl, documentOptions);
         return 'strong-etag';
     }
     if (await removeAccidentalWebdavProbeResidue(documentUrl, current, documentOptions)) {
+        await reportEmptyLocation();
         if (!policy.requireStrongEtag) return 'legacy-plaintext';
         await assertWebdavConditionalWriteSupport(documentUrl, documentOptions);
         return 'strong-etag';
     }
-    parseOptionalWebdavJson(new TextDecoder().decode(current.bytes));
+    const document = parseOptionalWebdavJson(new TextDecoder().decode(current.bytes));
+    if (isSyncLocationEmpty(document)) await reportEmptyLocation();
     if (!current.version) {
         if (policy.requireStrongEtag) {
             throw new SyncEncryptionRemoteVersionUnavailableError('WebDAV data.json');

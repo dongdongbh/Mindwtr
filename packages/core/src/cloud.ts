@@ -17,6 +17,7 @@ import {
     toUint8Array,
 } from './http-utils';
 import { getCloudBaseUrl } from './attachment-paths';
+import { readCloudRefusalReason } from './cloud-refusal';
 import { logWarn } from './logger';
 import type { ClockSkewWarning, MergeStats } from './sync-types';
 import { buildHttpRemoteFileFingerprint, type RemoteFileMetadata, type RemoteJsonWriteResult } from './webdav';
@@ -114,14 +115,18 @@ export const isBlockedAttachmentContentRefusal = (error: unknown): boolean => {
     }
 };
 
-const cloudHttpError = (label: string, res: Response): CloudHttpError => {
-    const hint = res.status === 405 ? ' — this URL may not be a Mindwtr sync server (check host and port)' : '';
-    return new CloudHttpError(`${label} failed (${res.status}): ${res.statusText}${hint}`, res.status);
+const cloudHttpError = (label: string, res: Response, responseBody = ''): CloudHttpError => {
+    const hint = res.status === 405 ? 'this URL may not be a Mindwtr sync server (check host and port)' : readCloudRefusalReason(responseBody);
+    return new CloudHttpError(`${label} failed (${res.status}): ${res.statusText}${hint ? ` — ${hint}` : ''}`, res.status);
 };
+
+const readErrorBody = (res: Response, signal?: AbortSignal): Promise<string> => (
+    readResponseText(res, MAX_ERROR_BODY_BYTES, signal).catch(() => '')
+);
 
 
 const cloudDataTooLargeError = async (res: Response, bodyBytes: number, signal?: AbortSignal): Promise<CloudHttpError> => {
-    const text = await readResponseText(res, MAX_ERROR_BODY_BYTES, signal).catch(() => '');
+    const text = await readErrorBody(res, signal);
     let limitBytes: number | undefined;
     try {
         const parsed = JSON.parse(text) as { limitBytes?: unknown };
@@ -228,7 +233,7 @@ export async function cloudGetJsonWithMetadata<T>(
                     },
                 };
             }
-            if (!res.ok) throw cloudHttpError('Cloud GET', res);
+            if (!res.ok) throw cloudHttpError('Cloud GET', res, await readErrorBody(res, signal));
 
             const text = await readResponseText(res, options.maxBytes ?? MAX_SYNC_DOCUMENT_BYTES, signal);
             try {
@@ -283,7 +288,7 @@ export async function cloudRequestJson<T>(
 
             const text = res.ok
                 ? await readResponseText(res, MAX_SYNC_DOCUMENT_BYTES, signal)
-                : await readResponseText(res, MAX_ERROR_BODY_BYTES, signal).catch(() => '');
+                : await readErrorBody(res, signal);
             if (!res.ok) {
                 let serverMessage = '';
                 try {
@@ -376,7 +381,7 @@ export async function cloudPutJson(
             if (res.status === 413) {
                 throw await cloudDataTooLargeError(res, new TextEncoder().encode(payload).byteLength, signal);
             }
-            if (!res.ok) throw cloudHttpError('Cloud PUT', res);
+            if (!res.ok) throw cloudHttpError('Cloud PUT', res, await readErrorBody(res, signal));
             const metadata = metadataFromHeaders(res.headers);
             const body = await parseCloudJsonWriteBody(res, signal);
             return {
@@ -423,13 +428,9 @@ export async function cloudPutFile(
         CLOUD_TIMEOUT_ERROR,
         async (res, signal) => {
             if (!res.ok) {
-                const error = cloudHttpError('Cloud File PUT', res);
-
-
-                if (res.status === 400) {
-                    error.refusalText = await readResponseText(res, MAX_ERROR_BODY_BYTES, signal)
-                        .catch(() => '');
-                }
+                const responseBody = await readErrorBody(res, signal);
+                const error = cloudHttpError('Cloud File PUT', res, responseBody);
+                if (res.status === 400) error.refusalText = responseBody;
                 throw error;
             }
             await discardResponseBody(res, signal);
@@ -454,7 +455,7 @@ export async function cloudGetFile(
         fetcher,
         CLOUD_TIMEOUT_ERROR,
         async (res, signal) => {
-            if (!res.ok) throw cloudHttpError('Cloud File GET', res);
+            if (!res.ok) throw cloudHttpError('Cloud File GET', res, await readErrorBody(res, signal));
             return await readResponseBody(res, options.onProgress, options.maxBytes ?? MAX_DOWNLOAD_BYTES, signal);
         },
     );
@@ -513,7 +514,7 @@ export async function cloudDeleteFile(
         fetcher,
         CLOUD_TIMEOUT_ERROR,
         async (res, signal) => {
-            if (!res.ok && res.status !== 404) throw cloudHttpError('Cloud DELETE', res);
+            if (!res.ok && res.status !== 404) throw cloudHttpError('Cloud DELETE', res, await readErrorBody(res, signal));
             await discardResponseBody(res, signal);
         },
     );

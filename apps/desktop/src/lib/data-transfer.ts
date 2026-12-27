@@ -225,7 +225,7 @@ export const exportDesktopBackup = async (data: AppData): Promise<boolean> => {
         },
     });
     try {
-        await flushPendingSave();
+        await flushPendingSave().catch((error) => logError(error, { scope: 'transfer', step: 'saveBeforeBackupExport' }));
         const completed = await downloadTextFile(createBackupFileName(), serializeBackupData(data));
         if (!completed) return false;
         void logInfo('Backup export complete', {

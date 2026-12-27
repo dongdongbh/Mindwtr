@@ -144,7 +144,6 @@ export function KeybindingHelpModal({
         { keys: 'Shift+Enter', labelKey: 'keybindings.list.edit' },
         { keys: 'e', labelKey: 'keybindings.list.toggleDone' },
         { keys: 'x', labelKey: 'keybindings.list.select', fallbackLabel: 'Select / deselect task' },
-        { keys: 'S', labelKey: 'agenda.addToFocus', fallbackLabel: "Add to today's focus" },
         { keys: 'F2', labelKey: 'task.renameTitle', fallbackLabel: 'Rename task' },
         { keys: '#', labelKey: 'keybindings.list.delete' },
         { keys: 'z', labelKey: 'keybindings.undo', fallbackLabel: 'Undo last complete/delete' },
@@ -223,6 +222,7 @@ export function KeybindingHelpModal({
     const listItems: HelpItem[] = [
         { keys: `${primary}+C`, labelKey: 'keybindings.list.copyTitle' },
         { keys: `${primary}+Click / Shift+Click`, labelKey: 'keybindings.list.select' },
+        { keys: 'S', labelKey: 'agenda.addToFocus', fallbackLabel: "Add to today's focus" },
         { keys: 'Shift+↑ / Shift+↓', labelKey: 'keybindings.list.extendSelection', fallbackLabel: 'Extend selection' },
         { keys: `${primary}+A`, labelKey: 'keybindings.list.selectAll', fallbackLabel: 'Select all tasks' },
         ...(style === 'vim' ? [{ keys: 'V', labelKey: 'keybindings.list.visualSelect', fallbackLabel: 'Line selection; j / k / gg / G extend it' }] : []),

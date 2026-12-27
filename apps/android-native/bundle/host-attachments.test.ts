@@ -29,7 +29,7 @@ const dataWith = (uri: string): AppData => ({
     projects: [], sections: [], areas: [], settings: {},
 });
 
-const fixture = (retireLocalAttachment?: NativeAttachmentBindings['retireLocalAttachment']) => {
+const fixture = (retireLocalAttachment?: NativeAttachmentBindings['retireLocalAttachment'], cloudKit?: NativeAttachmentBindings['cloudKit']) => {
     const memory = createMemoryFileSystem();
     const calls: string[] = [];
     const channels: NativeFileChannels = {
@@ -50,7 +50,7 @@ const fixture = (retireLocalAttachment?: NativeAttachmentBindings['retireLocalAt
         installer: async () => { throw new Error('Unexpected installer operation'); },
         deleteNow: (uri) => { calls.push('deleteNow'); memory.files.delete(uri); },
     };
-    const bindings = { ...createNativeLocalAttachmentConfiguration(), ...(retireLocalAttachment ? { retireLocalAttachment } : {}) };
+    const bindings = { ...createNativeLocalAttachmentConfiguration(), ...(retireLocalAttachment ? { retireLocalAttachment } : {}), ...(cloudKit ? { cloudKit } : {}) };
     const native = createNativeAttachments(bindings, channels);
     const options = (appData: AppData): MobileSyncAttachmentCleanupOptions => ({
         appData, backend: 'off', webdavConfig: null, cloudConfig: null, cloudProvider: 'selfhosted',
@@ -138,6 +138,19 @@ describe('native selected attachment cleanup binding', () => {
         expect(options.logSyncInfo).toHaveBeenCalledWith('Attachment cleanup freshness guarded', {
             releaseCheck: 'v1.3.5/native-cleanup-freshness', outcome: 'removed',
         });
+    });
+
+    it('deletes a file no row uses through the bound iCloud transport during cleanup', async () => {
+        const requests: NativeCloudKitTransportRequest[] = [];
+        const assets = createNativeCloudKitAssets(async (request) => { requests.push(request); return 'null'; });
+        const { native, options: makeOptions } = fixture(undefined, assets);
+        const options = makeOptions({ ...dataWith(''), settings: { attachments: { pendingRemoteDeletes: [{ cloudKey: 'cloudkit:gone' }] } } });
+        options.backend = 'cloudkit';
+
+        const result = await native.syncPort.runCleanup(options);
+
+        expect(requests).toEqual([{ op: 'deleteRecords', recordType: 'MindwtrAttachment', recordIDs: ['gone'] }]);
+        expect(result.appData.settings.attachments?.pendingRemoteDeletes).toBeUndefined();
     });
 
     it('does not redirect editor contractHost deletion to the selected cleanup callback', async () => {

@@ -121,6 +121,68 @@ final class NativeReminderRequestTests: XCTestCase {
         XCTAssertEqual(try XCTUnwrap(components.calendar?.date(from: components)), Date(timeIntervalSince1970: fireAtMs / 1_000))
     }
 
+    private func localAlarm(daysAhead: Int) throws -> (input: [String: Any], date: Date) {
+        var gregorian = Calendar(identifier: .gregorian); gregorian.timeZone = .current
+        let day = try XCTUnwrap(gregorian.date(byAdding: .day, value: daysAhead, to: Date()))
+        let date = try XCTUnwrap(gregorian.date(bySettingHour: 12, minute: 15, second: 0, of: day))
+        let parts = gregorian.dateComponents([.month, .day], from: date)
+        var input = alarm(); input["fireAtMs"] = date.timeIntervalSince1970 * 1_000
+        input["calendar"] = ["month": try XCTUnwrap(parts.month), "day": try XCTUnwrap(parts.day), "hour": 12, "minute": 15, "second": 0]
+        return (input, date)
+    }
+
+    func testLocalOneShotFollowsThePhoneInsteadOfAFixedMoment() throws {
+        let (input, date) = try localAlarm(daysAhead: 30)
+        let trigger = try XCTUnwrap(try NativeReminderRequest.make(alarm: input, namespace: namespace).trigger as? UNCalendarNotificationTrigger)
+        XCTAssertFalse(trigger.repeats)
+        XCTAssertEqual(trigger.nextTriggerDate(), date)
+        XCTAssertNil(trigger.dateComponents.timeZone); XCTAssertNil(trigger.dateComponents.calendar)
+        XCTAssertNil(trigger.dateComponents.year); XCTAssertNil(trigger.dateComponents.era)
+        XCTAssertEqual(trigger.dateComponents.hour, 12); XCTAssertEqual(trigger.dateComponents.minute, 15)
+    }
+
+    func testLocalOneShotThatWouldFireAtAnotherMomentStaysFixed() throws {
+        let faraway = try localAlarm(daysAhead: 400)
+        var disagreeing = try localAlarm(daysAhead: 30)
+        disagreeing.date.addTimeInterval(3_600); disagreeing.input["fireAtMs"] = disagreeing.date.timeIntervalSince1970 * 1_000
+        for (input, date) in [faraway, disagreeing] {
+            let trigger = try XCTUnwrap(try NativeReminderRequest.make(alarm: input, namespace: namespace).trigger as? UNCalendarNotificationTrigger)
+            XCTAssertEqual(trigger.nextTriggerDate(), date)
+            XCTAssertEqual(trigger.dateComponents.timeZone?.secondsFromGMT(), 0)
+        }
+    }
+
+    func testLocalOneShotNearAClockChangeOnALeapDayOrFarAwayFiresAtThePlannedMoment() throws {
+        var gregorian = Calendar(identifier: .gregorian); gregorian.timeZone = .current
+        var moments: [Date] = [], change = Date()
+        for _ in 0..<2 {
+            change = try XCTUnwrap(TimeZone.current.nextDaylightSavingTimeTransition(after: change), "Run this in a time zone with clock changes")
+            moments += [-5_400, -1_800, 0, 1_800, 5_400].map { change.addingTimeInterval($0) }
+        }
+        let leapDay = try XCTUnwrap(gregorian.nextDate(after: Date(), matching: DateComponents(month: 2, day: 29, hour: 9), matchingPolicy: .strict))
+        moments += [leapDay, try XCTUnwrap(gregorian.date(byAdding: .day, value: 500, to: leapDay))]
+        for date in moments {
+            let parts = gregorian.dateComponents([.month, .day, .hour, .minute, .second], from: date)
+            var input = alarm(); input["fireAtMs"] = date.timeIntervalSince1970 * 1_000
+            input["calendar"] = ["month": parts.month!, "day": parts.day!, "hour": parts.hour!, "minute": parts.minute!, "second": parts.second!]
+            let trigger = try XCTUnwrap(try NativeReminderRequest.make(alarm: input, namespace: namespace).trigger as? UNCalendarNotificationTrigger)
+            XCTAssertEqual(trigger.nextTriggerDate(), date)
+            XCTAssertFalse(trigger.repeats)
+        }
+    }
+
+    func testLocalOneShotRequiresTheExactShapeAndIsNeverUsedForSnooze() throws {
+        let (input, _) = try localAlarm(daysAhead: 30)
+        let slot = try XCTUnwrap(input["calendar"] as? [String: Int])
+        for (field, value) in [("month", 0), ("month", 13), ("day", 32), ("hour", 24), ("minute", 60), ("second", 60), ("year", 2026)] {
+            var invalid = input; var changed = slot; changed[field] = value; invalid["calendar"] = changed; assertInvalid(invalid)
+        }
+        var missing = input; missing["calendar"] = slot.filter { $0.key != "second" }; assertInvalid(missing)
+        var snooze = input; snooze["key"] = snoozeKey; snooze["id"] = 1_073_741_824; assertInvalid(snooze)
+        snooze["calendar"] = nil
+        XCTAssertNoThrow(try NativeReminderRequest.make(alarm: snooze, namespace: namespace))
+    }
+
     func testElapsedOneShotIsNotShiftedToNow() throws {
         var input = alarm(); input["fireAtMs"] = -123_456_789
         let trigger = try XCTUnwrap(try NativeReminderRequest.make(alarm: input, namespace: namespace).trigger as? UNCalendarNotificationTrigger)

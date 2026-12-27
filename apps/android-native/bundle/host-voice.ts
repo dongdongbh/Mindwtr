@@ -7,6 +7,7 @@ import {
     discardEmptySpeechTask,
     dispatchSpeechCapture,
     getAudioMimeType,
+    isQuickCaptureSomedayProjectDefault,
     isQuickCaptureSpeechReady,
     isSandboxMode,
     logInfo,
@@ -246,7 +247,7 @@ export function createNativeVoice(bindings: NativeVoiceBindings) {
         }
     };
 
-    const transcribe = (taskId: string, titleAtSave: string | undefined, recording: string, attachment: Attachment | null, cleanupSource: boolean,
+    const transcribe = (taskId: string, atSave: { titleAtSave: string | undefined; somedayIsProjectDefault: boolean }, recording: string, attachment: Attachment | null, cleanupSource: boolean,
         runtime: ResolvedSpeechToTextRuntimeSettings, apiKey: string, settings: AppSettings, mimeType: string, preserveDestination: boolean) => {
         const run = (async () => {
             const transcriptionUri = attachment?.uri ?? recording;
@@ -255,7 +256,7 @@ export function createNativeVoice(bindings: NativeVoiceBindings) {
                     transcribeLocal: () => bindings.transcribeLocal(transcriptionUri, runtime),
                     ...(bindings.fetcher ? { fetcher: bindings.fetcher } : {}) };
                 const result = await dispatchSpeechCapture(speechConfigFor(runtime, apiKey, settings, now()), runtime.isFossBuild, ports);
-                const applied = await applySpeechResult(taskId, result, bindings.store, { titleAtSave, preserveDestination });
+                const applied = await applySpeechResult(taskId, result, bindings.store, { ...atSave, preserveDestination });
                 if (preserveDestination && applied === 'applied') logInfo('Native audio destination preserved', { scope: 'capture', force: true,
                     context: { releaseCheck: 'v1.3.9/native-capture-destination', kind: 'audio-transcript', outcome: 'preserved' } });
                 if (applied === 'empty') {
@@ -363,8 +364,10 @@ export function createNativeVoice(bindings: NativeVoiceBindings) {
             }
             const cleanupSource = !attachment || attachment.uri !== stopped.uri;
 
-            const titleAtSave = bindings.store.getState().tasks.find((task) => task.id === taskId)?.title;
-            if (canTranscribe) transcribe(taskId, titleAtSave, stopped.uri, attachment, cleanupSource, runtime, apiKey, settings, mimeType, Boolean(options?.audioDestination));
+            const savedTask = bindings.store.getState().tasks.find((task) => task.id === taskId);
+            const atSave = { titleAtSave: savedTask?.title,
+                somedayIsProjectDefault: isQuickCaptureSomedayProjectDefault(input.text ?? '', options!, savedTask?.status) };
+            if (canTranscribe) transcribe(taskId, atSave, stopped.uri, attachment, cleanupSource, runtime, apiKey, settings, mimeType, Boolean(options?.audioDestination));
             else if (cleanupSource) deleteQuietly(stopped.uri);
             return { status: 'saved', taskId, ...nextOf(saved) };
         } catch {

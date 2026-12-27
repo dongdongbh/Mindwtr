@@ -67,6 +67,7 @@ type NativeStatus = {
     kdfParams?: NativeKdfParams;
     hasKey: boolean;
     incompleteTransition?: SyncEncryptionTransitionKind;
+    confirmedFormatVersion?: number;
 
 
     saltPrefix?: string;
@@ -162,6 +163,7 @@ export async function getSyncEncryptionStatus(): Promise<SyncEncryptionStatus> {
         state: status.state,
         kdfParams: status.kdfParams,
         incompleteTransition: status.incompleteTransition,
+        ...(status.confirmedFormatVersion ? { confirmedFormatVersion: status.confirmedFormatVersion } : {}),
     };
 }
 
@@ -230,6 +232,7 @@ const persistNativeEnabledMaterial = async (
         key: bytesToBase64(key),
         salt: state.discoveredSalt,
         kdfParams: state.discoveredParams,
+        confirmedFormatVersion: state.confirmedFormatVersion ?? null,
     });
 };
 
@@ -243,6 +246,7 @@ const restoreNativeTransitionSnapshot = async (
             state: 'enabled',
             discoveredSalt: bytesToHex(previousMaterial.salt),
             discoveredParams: previousMaterial.params,
+            confirmedFormatVersion: previousState?.confirmedFormatVersion,
         });
         if (previousState?.state === 'remote-plaintext') {
             await invokeNative('mark_sync_encryption_remote_plaintext');
@@ -381,6 +385,7 @@ const statusToLocalState = (status: SyncEncryptionStatus): SyncEncryptionLocalSt
             state: status.state,
             discoveredParams: status.kdfParams,
             incompleteTransition: status.incompleteTransition,
+            ...(status.confirmedFormatVersion ? { confirmedFormatVersion: status.confirmedFormatVersion } : {}),
         };
 
 

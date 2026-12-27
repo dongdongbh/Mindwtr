@@ -54,7 +54,7 @@ export const batchUpdateTasksFromLatest = (
 });
 
 
-const mergeTokenList = (base: readonly string[] = [], draft: readonly string[] = [], latest: readonly string[] = []): string[] => {
+export const mergeTokenList = (base: readonly string[] = [], draft: readonly string[] = [], latest: readonly string[] = []): string[] => {
     const removed = new Set(base.filter((token) => !draft.includes(token)));
     const kept = latest.filter((token) => !removed.has(token));
     return [...kept, ...draft.filter((token) => !base.includes(token) && !kept.includes(token))];
@@ -94,6 +94,13 @@ const logSyncedChangeKept = (entity: 'task' | 'project', fields: string[]): void
     } catch {                                               }
 };
 
+const isEmptyValue = (value: unknown): boolean => value == null || value === ''
+    || (typeof value === 'object' && Object.keys(value).length === 0);
+
+const sameSavedValue = (left: unknown, right: unknown): boolean => (
+    (isEmptyValue(left) && isEmptyValue(right)) || taskEditValuesEqual(left, right)
+);
+
 const TASK_LIST_FIELDS = new Set<keyof Task>(['tags', 'contexts', 'checklist', 'attachments']);
 
 
@@ -107,8 +114,8 @@ const mergeTaskDraft = (
     const keptLists: string[] = [];
     for (const key of Object.keys(updates) as Array<keyof Task>) {
         const value = updates[key];
-        const syncedChange = !taskEditValuesEqual(latest[key], base[key]);
-        if (taskEditValuesEqual(value, base[key])) {
+        const syncedChange = !sameSavedValue(latest[key], base[key]);
+        if (sameSavedValue(value, base[key])) {
             if (options.keepUntouched && !syncedChange) merged[key] = value;
             continue;
         }
@@ -125,6 +132,10 @@ const mergeTaskDraft = (
     }
 
 
+    const pickedSection = merged.sectionId && !sameSavedValue(merged.sectionId, base.sectionId);
+    if (pickedSection && !('projectId' in merged) && !sameSavedValue(latest.projectId, base.projectId)) {
+        merged.projectId = base.projectId;
+    }
     if (updates.relativeStartOffset && ('startTime' in merged || 'dueDate' in merged)) {
         merged.relativeStartOffset = updates.relativeStartOffset;
     }
@@ -177,7 +188,7 @@ export const updateProjectFromDraft = (id: string, base: Project, updates: Parti
         let keptTags = false;
         for (const key of Object.keys(updates) as Array<keyof Project>) {
             const value = updates[key];
-            if (taskEditValuesEqual(value, base[key])) continue;
+            if (sameSavedValue(value, base[key])) continue;
             const synced = key === 'tagIds' && !taskEditValuesEqual(latest.tagIds, base.tagIds);
             (merged as Record<string, unknown>)[key] = synced
                 ? mergeTokenList(base.tagIds, value as string[] | undefined, latest.tagIds)

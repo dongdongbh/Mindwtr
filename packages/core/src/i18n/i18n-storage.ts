@@ -11,7 +11,7 @@ type KeyValueStorageAsync = {
     setItem: (key: string, value: string) => Promise<void>;
 };
 
-const WELL_SUPPORTED_DEFAULT_LANGUAGES = new Set<Language>(['en', 'zh', 'zh-Hant', 'es', 'ja', 'ko', 'uk']);
+const WELL_SUPPORTED_DEFAULT_LANGUAGES = new Set<Language>(['en', 'zh', 'zh-Hant', 'es', 'it', 'ja', 'ko', 'uk']);
 
 
 export function resolveLanguageFromLocale(locale: string | null | undefined, fallback: Language = 'en'): Language {

@@ -135,7 +135,7 @@ export const appLockWitness = (settings: AppSettings): AppLockWitness | null => 
 };
 
 export type GtdWorkflowDirectType = 'defaultScheduleTime' | 'focusTaskLimit' | 'focusIncludeStartDates'
-    | 'defaultProjectFlowMode' | 'autoArchiveDays';
+    | 'defaultProjectFlowMode' | 'defaultProjectTaskStatus' | 'autoArchiveDays';
 export type GtdWorkflowReviewType = 'dailyReviewFocusStep' | 'weeklyReviewContextStep';
 export type GtdWorkflowInboxType = 'inboxTwoMinute' | 'inboxProjectFirst' | 'inboxContextStep' | 'inboxSchedule';
 export type GtdWorkflowCaptureParseType = 'quickAddAutoClean' | 'naturalLanguageDates';

@@ -76,6 +76,16 @@ describe('self-hosted browser connection test diagnostic', () => {
         expect(logInfo).not.toHaveBeenCalled();
     });
 
+    it.each([
+        ['{"tasks":[],"projects":[],"sections":[],"areas":[],"people":[],"settings":{}}', true],
+        ['{"tasks":[{"id":"one"}]}', false],
+    ])('says whether the account holds data: %s', async (body, locationIsEmpty) => {
+        const { fetcher } = setupConnectionTest();
+        fetcher.mockResolvedValueOnce(new Response(body));
+        await expect(SyncService.testCloudConnection({ url: 'http://192.168.1.50:8787', allowInsecureHttp: true }))
+            .resolves.toEqual({ locationIsEmpty });
+    });
+
     it('does not log success when the server refuses the connection test', async () => {
         const { fetcher, logInfo, logWarn } = setupConnectionTest();
         fetcher.mockResolvedValueOnce(new Response(null, { status: 401 }));

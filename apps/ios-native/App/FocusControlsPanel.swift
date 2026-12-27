@@ -5,7 +5,9 @@ import UIKit
 struct FocusControlsPanel: View {
     let model: CoreModel
     let palette: AppPalette
+    @Environment(\.windowLayout) private var windowLayout
     @State private var expanded: Set<String> = []
+    @State private var contentHeight = CGFloat.infinity
     @FocusState private var focusedField: String?
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     private var controls: CoreObject { model.focus.object("controls") }
@@ -20,7 +22,7 @@ struct FocusControlsPanel: View {
 
     var body: some View {
         GeometryReader { geometry in
-            ZStack(alignment: .bottom) {
+            ZStack(alignment: windowLayout.panelAlignment) {
                 Button { close() } label: { Color.black.opacity(0.35).contentShape(Rectangle()) }
                     .buttonStyle(.plain).ignoresSafeArea().accessibilityLabel(model.label("common.close"))
                     .accessibilityIdentifier("focus-controls-dismiss")
@@ -36,7 +38,9 @@ struct FocusControlsPanel: View {
                                 failure
                             }
                             .padding(.bottom, 12)
+                            .onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { contentHeight = $0 }
                         }
+                        .frame(maxHeight: contentHeight)
                         .scrollDismissesKeyboard(.interactively)
                         .accessibilityIdentifier("focus-controls-scroll")
                     }
@@ -50,9 +54,10 @@ struct FocusControlsPanel: View {
                         .accessibilityIdentifier("focus-controls-close")
                     }
                 }
-                .padding(16).frame(maxWidth: 860, maxHeight: geometry.size.height * 0.82)
+                .padding(16).frame(maxWidth: windowLayout.panelWidth)
                 .background(palette.card, in: RoundedRectangle(cornerRadius: 24))
                 .overlay(RoundedRectangle(cornerRadius: 24).stroke(palette.border, lineWidth: 1))
+                .frame(maxHeight: geometry.size.height * 0.82, alignment: windowLayout.panelAlignment)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .accessibilityElement(children: .contain).accessibilityAddTraits(.isModal)

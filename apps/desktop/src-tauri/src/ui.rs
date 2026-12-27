@@ -1,4 +1,5 @@
 use crate::*;
+use std::sync::atomic::AtomicU64;
 
 #[cfg(target_os = "windows")]
 use windows_sys::Win32::{
@@ -392,6 +393,59 @@ pub(crate) fn acknowledge_close_request(
         "Close trace: acknowledge_close_request command invoked",
     );
     state.0.store(true, Ordering::SeqCst);
+}
+
+const QUIT_ANSWER_TIMEOUT: Duration = Duration::from_secs(5);
+
+#[derive(Default)]
+pub(crate) struct QuitRequests {
+    latest: AtomicU64,
+    answered: AtomicU64,
+}
+
+impl QuitRequests {
+    fn begin(&self) -> u64 {
+        self.latest.fetch_add(1, Ordering::SeqCst) + 1
+    }
+
+    fn answer(&self, id: u64) {
+        self.answered.fetch_max(id, Ordering::SeqCst);
+    }
+
+    fn is_answered(&self, id: u64) -> bool {
+        self.answered.load(Ordering::SeqCst) >= id
+    }
+}
+
+pub(crate) fn request_quit<R: tauri::Runtime>(app: &tauri::AppHandle<R>) {
+    let id = app.state::<QuitRequests>().begin();
+    if let Err(error) = app.emit_to("main", "quit-requested", id) {
+        log::warn!("Could not ask the page before quitting: {error}");
+        app.exit(0);
+        return;
+    }
+    let handle = app.clone();
+    std::thread::spawn(move || {
+        std::thread::sleep(QUIT_ANSWER_TIMEOUT);
+        if handle.state::<QuitRequests>().is_answered(id) {
+            return;
+        }
+        log::info!(
+            "Quit request not answered by the page, exiting \
+             extra.releaseCheck=v1.4.1/desktop-quit-asks-page"
+        );
+        handle.exit(0);
+    });
+}
+
+#[tauri::command]
+pub(crate) fn acknowledge_quit_request(state: tauri::State<'_, QuitRequests>, id: u64) {
+    state.answer(id);
+}
+
+#[tauri::command]
+pub(crate) fn show_main_window(app: tauri::AppHandle) {
+    show_main(&app);
 }
 
 fn is_function_key_code(code: tauri_plugin_global_shortcut::Code) -> bool {
@@ -1177,6 +1231,44 @@ pub(crate) fn show_macos_widget_quick_add_window(app: &tauri::AppHandle) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_quit_request_counts_as_answered_only_by_its_own_or_a_later_answer() {
+        let requests = QuitRequests::default();
+        let first = requests.begin();
+        assert!(!requests.is_answered(first));
+        requests.answer(first);
+
+        let second = requests.begin();
+        assert!(requests.is_answered(first));
+        assert!(!requests.is_answered(second));
+
+        requests.answer(second);
+        assert!(requests.is_answered(first) && requests.is_answered(second));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_quit_request_asks_the_page_and_does_not_exit_first() {
+        use tauri::Listener;
+
+        let app = tauri::test::mock_builder()
+            .manage(QuitRequests::default())
+            .build(tauri::test::mock_context(tauri::test::noop_assets()))
+            .expect("mock app");
+        let (asked, received) = std::sync::mpsc::channel();
+        let page = app.handle().clone();
+        app.listen_any("quit-requested", move |event| {
+            let id: u64 = serde_json::from_str(event.payload()).expect("request id");
+            page.state::<QuitRequests>().answer(id);
+            asked.send(id).expect("record request");
+        });
+
+        request_quit(app.handle());
+
+        assert_eq!(received.try_recv(), Ok(1));
+        assert!(app.state::<QuitRequests>().is_answered(1));
+    }
 
     #[test]
     fn macos_hides_title_bar_contents_instead_of_removing_decorations() {

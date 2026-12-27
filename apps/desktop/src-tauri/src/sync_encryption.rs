@@ -195,6 +195,8 @@ pub(crate) struct SyncEncryptionLocalState {
     pub fallback_key: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub incomplete_transition: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub confirmed_format_version: Option<u8>,
 }
 
 pub(crate) const STATE_OFF: &str = "off";
@@ -492,6 +494,7 @@ fn store_cached_key(app: &tauri::AppHandle, key: &[u8; KEY_LEN]) -> Result<Optio
         Ok(()) => Ok(None),
         Err(error) => {
             log::warn!("Sync encryption key kept in the local config directory: {error}");
+            crate::config::emit_keyring_fallback_warning(app, "Sync encryption key");
             Ok(Some(encoded))
         }
     }
@@ -542,6 +545,7 @@ pub(crate) fn is_encryption_enabled(app: &tauri::AppHandle) -> Result<bool, Stri
 pub(crate) fn persist_enabled_material(
     app: &tauri::AppHandle,
     material: &SyncKeyMaterial,
+    confirmed_format_version: Option<u8>,
 ) -> Result<(), String> {
     let fallback_key = store_cached_key(app, &material.key)?;
     write_local_state(
@@ -554,6 +558,7 @@ pub(crate) fn persist_enabled_material(
             discovered_scope: None,
             fallback_key,
             incomplete_transition: None,
+            confirmed_format_version,
         }),
     )
 }
@@ -628,12 +633,13 @@ where
 pub(crate) fn persist_enabled_material_with_fence(
     app: &tauri::AppHandle,
     material: &SyncKeyMaterial,
+    confirmed_format_version: Option<u8>,
     validate: impl FnMut() -> Result<(), String>,
 ) -> Result<(), String> {
     let snapshot = capture_sync_encryption_material_snapshot(app)?;
     commit_encryption_material_with_fence(
         validate,
-        || persist_enabled_material(app, material),
+        || persist_enabled_material(app, material, confirmed_format_version),
         || restore_sync_encryption_material_snapshot(app, &snapshot),
     )
 }
@@ -660,6 +666,7 @@ pub(crate) fn mark_remote_encrypted_no_key(
             discovered_scope: scope.map(str::to_string),
             fallback_key: None,
             incomplete_transition: None,
+            confirmed_format_version: None,
         }),
     )
 }
@@ -753,6 +760,8 @@ pub(crate) struct SyncEncryptionStatus {
     pub has_key: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub incomplete_transition: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub confirmed_format_version: Option<u8>,
 
     #[serde(skip_serializing_if = "Option::is_none")]
     pub salt_prefix: Option<String>,
@@ -801,6 +810,7 @@ pub(crate) fn get_sync_encryption_status(
             kdf_params: None,
             has_key: false,
             incomplete_transition: None,
+            confirmed_format_version: None,
             salt_prefix: None,
             discovered_scope_label: None,
         });
@@ -827,6 +837,7 @@ fn sync_encryption_status_payload(
         kdf_params: state.kdf_params,
         has_key,
         incomplete_transition: state.incomplete_transition,
+        confirmed_format_version: state.confirmed_format_version.filter(|_| has_key),
     }
 }
 
@@ -843,9 +854,10 @@ pub(crate) fn set_sync_encryption_key_material(
     key: String,
     salt: String,
     kdf_params: KdfParamsPayload,
+    confirmed_format_version: Option<u8>,
 ) -> Result<(), String> {
     let material = parse_key_material_payload(&key, &salt, kdf_params)?;
-    persist_enabled_material(&app, &material)
+    persist_enabled_material(&app, &material, confirmed_format_version)
 }
 
 #[tauri::command(async)]
@@ -855,10 +867,12 @@ pub(crate) fn clear_sync_encryption_key_material(app: tauri::AppHandle) -> Resul
 
 #[tauri::command(async)]
 pub(crate) fn derive_sync_encryption_key(
+    app: tauri::AppHandle,
     passphrase: String,
     salt: Option<String>,
     kdf_params: Option<KdfParamsPayload>,
 ) -> Result<SyncEncryptionKeyMaterialPayload, String> {
+    crate::config::require_answering_password_store(&app)?;
     let salt_bytes = match salt {
         Some(hex) => {
             let raw = hex_to_bytes(&hex).ok_or_else(|| "Sync encryption salt must be hex".to_string())?;
@@ -1050,6 +1064,7 @@ mod tests {
             discovered_scope: scope.map(str::to_string),
             fallback_key: None,
             incomplete_transition: None,
+            confirmed_format_version: None,
         };
         let here = r#"["file","/sync"]"#;
         let elsewhere = r#"["cloud","dropbox"]"#;
@@ -1083,6 +1098,7 @@ mod tests {
             discovered_scope: None,
             fallback_key: None,
             incomplete_transition: None,
+            confirmed_format_version: Some(2),
         };
         write_state_file(&path, Some(&state)).expect("write state");
         assert_eq!(read_state_file(&path).expect("read state"), Some(state));
@@ -1464,6 +1480,7 @@ mod tests {
                 discovered_scope: Some(r#"["cloud","dropbox"]"#.to_string()),
                 fallback_key: None,
                 incomplete_transition: None,
+                confirmed_format_version: None,
             }),
         )
         .unwrap();
@@ -1491,6 +1508,7 @@ mod tests {
                 ),
                 fallback_key: None,
                 incomplete_transition: None,
+                confirmed_format_version: None,
             },
             false,
         );
@@ -1500,6 +1518,35 @@ mod tests {
         assert!(!json.contains("alice"), "{json}");
         assert!(!json.contains(salt.as_str()), "{json}");
         assert!(json.contains(r#""saltPrefix":"07070707""#), "{json}");
+    }
+
+    #[test]
+    fn the_status_reports_a_confirmed_format_only_when_recorded_and_the_key_is_present() {
+        let enabled = |confirmed_format_version| SyncEncryptionLocalState {
+            state: STATE_ENABLED.to_string(),
+            salt: Some("07".repeat(16)),
+            kdf_params: Some(SYNC_CRYPTO_DEFAULT_KDF_PARAMS.into()),
+            discovered_scope: None,
+            fallback_key: None,
+            incomplete_transition: None,
+            confirmed_format_version,
+        };
+        let confirmed =
+            serde_json::to_string(&sync_encryption_status_payload(enabled(Some(2)), true)).unwrap();
+        assert!(
+            confirmed.contains(r#""confirmedFormatVersion":2"#),
+            "{confirmed}"
+        );
+        let unknown =
+            serde_json::to_string(&sync_encryption_status_payload(enabled(None), true)).unwrap();
+        assert!(!unknown.contains("confirmedFormatVersion"), "{unknown}");
+        let key_lost =
+            serde_json::to_string(&sync_encryption_status_payload(enabled(Some(2)), false))
+                .unwrap();
+        assert!(!key_lost.contains("confirmedFormatVersion"), "{key_lost}");
+        let older_file: SyncEncryptionLocalState =
+            serde_json::from_str(r#"{"state":"enabled","salt":"00"}"#).unwrap();
+        assert_eq!(older_file.confirmed_format_version, None);
     }
 
     #[test]

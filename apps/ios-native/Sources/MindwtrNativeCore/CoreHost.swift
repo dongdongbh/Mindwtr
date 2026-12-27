@@ -3,6 +3,7 @@ import CryptoKit
 import JavaScriptCore
 import Security
 import Darwin
+import AttachmentFileInstallerEngine
 import MindwtrWatchPayloadValidation
 
 #if DEBUG
@@ -189,10 +190,16 @@ public enum NativeAISummaryCheckpointPhase: String, Sendable, Hashable { case ba
 #endif
 
 
+public extension Error {
+    var coreUserText: String? { (self as? HostFailure)?.userText ?? (self as? CoreHostRejection)?.userText }
+}
+
 public struct CoreHostRejection: LocalizedError, Sendable {
     public let message: String
+    public let userText: String?
     public var errorDescription: String? { message }
-    public init(message: String) { self.message = message }
+    public init(message: String) { self.message = message; userText = nil }
+    init(_ error: Error) { message = error.localizedDescription; userText = error.coreUserText }
 }
 
 
@@ -978,6 +985,8 @@ public final class CoreHost: @unchecked Sendable {
     public func setSyncProgressHandler(_ handler: NativeSyncProgressRelay.Handler?) { engine.syncProgress.set(handler) }
     private let whisperJobs = NativeWhisperInferenceJobs()
     public let workspaceMode: NativeWorkspaceMode
+    public var captureDraft: CaptureDraftFile { engine.captureDraft }
+    public var inboxDraft: InboxDraftFile { engine.inboxDraft }
     private enum Admission { case open, retiring, retired, unavailable }
     private let admissionLock = NSLock()
     private var admission = Admission.open
@@ -1104,10 +1113,11 @@ public final class CoreHost: @unchecked Sendable {
                             deviceStorage: (containerURL: URL, bundleIdentifier: String), isolatedTestID: UUID,
                             workspaceMode: NativeWorkspaceMode = .personal, cloudKitAccountFixture: String? = nil,
                             dropboxServerFixture: Bool = false, dropboxServerSeed: [String: Data] = [:], dropboxServerLatency: TimeInterval = 0,
-                            dropboxServerRefusesEncryptedUploads: Bool = false, dropboxServerOffline: Bool = false,
+                            dropboxServerRefusesEncryptedUploads: Bool = false, dropboxServerOffline: Bool = false, refusedReminderAdds: Int = 0,
                             dropboxAuthorization: NativeDropboxAuthorizationBinding? = nil) {
         let faults = HostIOFaults()
         faults.secretService = "mindwtr.native-keychain.fixture." + isolatedTestID.uuidString.lowercased()
+        if refusedReminderAdds > 0 { faults.reminderPort = NativeSimulatorReminderPort(refusals: refusedReminderAdds) }
         #if targetEnvironment(simulator)
         if let account = cloudKitAccountFixture, ["available", "noAccount"].contains(account) {
             let fixture = NativeCloudKitFixture(account: account)
@@ -2025,6 +2035,23 @@ public final class CoreHost: @unchecked Sendable {
 
 
     public func foregroundSync(command: String, requestJSON: String) async throws -> String {
+        try await afterSettingsSave { try await self.foregroundSyncOnce(command: command, requestJSON: requestJSON) }
+    }
+
+    public func syncTurnOpen() async -> Bool {
+        (try? await performOnce(reminderOwned: true, appleRemindersOwned: true) { $0.activeSyncTurn != nil }) ?? false
+    }
+
+    private func afterSettingsSave(_ start: () async throws -> String) async throws -> String {
+        while true {
+            do { return try await start() }
+            catch let refusal as CoreHostRejection where refusal.message == "NOT_READY: Sync is busy (settings-saving)" {
+                try await Task.sleep(nanoseconds: 50_000_000)
+            }
+        }
+    }
+
+    private func foregroundSyncOnce(command: String, requestJSON: String) async throws -> String {
         try beginOuterAdmission()
         defer { finishOuterAdmission() }
         let id = UUID(), token = NativeAttachmentCancellation()
@@ -2321,6 +2348,12 @@ public final class CoreHost: @unchecked Sendable {
     }
 
     public func foregroundDirectorySyncSettings(command: String, requestJSON: String, pickedBookmark: Data? = nil) async throws -> String {
+        try await afterSettingsSave {
+            try await self.foregroundDirectorySyncSettingsOnce(command: command, requestJSON: requestJSON, pickedBookmark: pickedBookmark)
+        }
+    }
+
+    private func foregroundDirectorySyncSettingsOnce(command: String, requestJSON: String, pickedBookmark: Data?) async throws -> String {
         try beginOuterAdmission()
         defer { finishOuterAdmission() }
         let id = UUID(), token = NativeAttachmentCancellation()
@@ -2854,6 +2887,16 @@ public final class CoreHost: @unchecked Sendable {
         }, onCancel: { token.cancel() })
     }
 
+    private func stopSyncForAttachmentDraft() async throws {
+        let limit = ProcessInfo.processInfo.systemUptime + 5
+        while try await performOnce(reminderOwned: true, appleRemindersOwned: true, { $0.stopSyncAsBusy("attachment-drafts") }) {
+            guard ProcessInfo.processInfo.systemUptime < limit else {
+                throw CoreHostRejection(message: "NOT_READY: Sync is busy (attachment-wait)")
+            }
+            try await Task.sleep(nanoseconds: 50_000_000)
+        }
+    }
+
     public func beginAttachmentDraftV3(expectedSession: String, expectedGeneration: Int) async throws -> String {
         try beginOuterAdmission()
         defer { finishOuterAdmission() }
@@ -2862,7 +2905,8 @@ public final class CoreHost: @unchecked Sendable {
         defer { localAttachmentRequests.remove(id) }
         if Task.isCancelled { token.cancel() }
         return try await withTaskCancellationHandler(operation: {
-            try await perform { try $0.beginAttachmentDraftV3(expectedSession: expectedSession,
+            try await stopSyncForAttachmentDraft()
+            return try await perform { try $0.beginAttachmentDraftV3(expectedSession: expectedSession,
                 expectedGeneration: expectedGeneration, cancellation: token) }
         }, onCancel: { token.cancel() })
     }
@@ -2874,7 +2918,8 @@ public final class CoreHost: @unchecked Sendable {
         defer { localAttachmentRequests.remove(id) }
         if Task.isCancelled { token.cancel() }
         return try await withTaskCancellationHandler(operation: {
-            try await perform { try $0.beginAttachmentDraftV4(expectedSession: expectedSession,
+            try await stopSyncForAttachmentDraft()
+            return try await perform { try $0.beginAttachmentDraftV4(expectedSession: expectedSession,
                 expectedGeneration: expectedGeneration, cancellation: token) }
         }, onCancel: { token.cancel() })
     }
@@ -3464,15 +3509,15 @@ public final class CoreHost: @unchecked Sendable {
         }
     }
 
-    public func reconcilePomodoroAlarms() async throws -> String {
+    public func reconcilePomodoroAlarms(requestingPermission: Bool = true) async throws -> String {
         try beginOuterAdmission()
         defer { finishOuterAdmission() }
-        let result = try await reconcileOwnedPomodoroAlarms()
+        let result = try await reconcileOwnedPomodoroAlarms(requestingPermission: requestingPermission)
         _ = try? await perform { $0.logPomodoroAlarmReadReuse() }
         return result
     }
 
-    private func reconcileOwnedPomodoroAlarms() async throws -> String {
+    private func reconcileOwnedPomodoroAlarms(requestingPermission: Bool) async throws -> String {
         let cancellation = NativeAttachmentCancellation(), request = UUID()
         localAttachmentRequests.register(cancellation, id: request)
         defer { localAttachmentRequests.remove(request) }
@@ -3483,7 +3528,7 @@ public final class CoreHost: @unchecked Sendable {
         defer { reminderEffects.finish(owner) }
         return try await withTaskCancellationHandler {
             do {
-                let result = try await runPomodoroAlarmReconciliation(owner: owner, cancellation: cancellation)
+                let result = try await runPomodoroAlarmReconciliation(owner: owner, cancellation: cancellation, requestingPermission: requestingPermission)
                 _ = try await perform(reminderOwned: true) { $0.finishPomodoroAlarmReconciliation(owner) }
                 return result
             } catch {
@@ -3545,10 +3590,10 @@ public final class CoreHost: @unchecked Sendable {
     #endif
 
     #if DEBUG && (targetEnvironment(simulator) || NATIVE_DEVICE_TEST)
-    public func configureIsolatedPomodoroAlarmFixture(holdFirstAdd: Bool = false, denied: Bool = false, seedOwned: Bool = false) async throws {
+    public func configureIsolatedPomodoroAlarmFixture(holdFirstAdd: Bool = false, refusedAdds: Int = 0, denied: Bool = false, seedOwned: Bool = false) async throws {
         try beginOuterAdmission()
         defer { finishOuterAdmission() }
-        return try await perform { try $0.configureIsolatedPomodoroAlarmFixture(holdFirstAdd: holdFirstAdd, denied: denied, seedOwned: seedOwned) }
+        return try await perform { try $0.configureIsolatedPomodoroAlarmFixture(holdFirstAdd: holdFirstAdd, refusedAdds: refusedAdds, denied: denied, seedOwned: seedOwned) }
     }
     public func readIsolatedPomodoroAlarmFixture() async throws -> String {
         try beginOuterAdmission()
@@ -3564,7 +3609,8 @@ public final class CoreHost: @unchecked Sendable {
     }
     #endif
 
-    private func runPomodoroAlarmReconciliation(owner: UUID, cancellation: NativeAttachmentCancellation) async throws -> String {
+    private func runPomodoroAlarmReconciliation(owner: UUID, cancellation: NativeAttachmentCancellation,
+                                                requestingPermission: Bool) async throws -> String {
         let admission = try await perform(reminderOwned: true) { try $0.beginPomodoroAlarmReconciliation(owner, cancellation: cancellation) }
         let port = admission.port, namespace = admission.namespace
         func current() async throws {
@@ -3586,6 +3632,7 @@ public final class CoreHost: @unchecked Sendable {
                 pending: pending, delivered: delivered)
         }
         if permission.canAskAgain, plan.schedule != nil {
+            guard requestingPermission else { return #"{"outcome":"uncertain"}"# }
             let authorization = try notificationAuthorization.begin()
             do {
                 try await current()
@@ -3735,12 +3782,16 @@ public final class CoreHost: @unchecked Sendable {
             guard await reminderEffects.reserveOrdinary(cancellation: cancellation) else { throw CancellationError() }
             return try await withCheckedThrowingContinuation { continuation in
                 queue.async { [engine, reminderEffects] in
-                    let finish: (Result<String, Error>) -> Void = { result in
-                        reminderEffects.finishOrdinary()
+                    var admitted = true
+                    let releaseAdmission = {
+                        if admitted { admitted = false; reminderEffects.finishOrdinary() }
                         if !engine.hasAppleRemindersAccess {
                             engine.reminderPostOperation()
                             engine.searchPostOperation()
                         }
+                    }
+                    let finish: (Result<String, Error>) -> Void = { result in
+                        releaseAdmission()
                         continuation.resume(with: result)
                     }
                     do {
@@ -3751,12 +3802,39 @@ public final class CoreHost: @unchecked Sendable {
                         return
                     }
                     start(engine, finish)
+                    if admitted { releaseAdmission() }
                 }
             }
         }, onCancel: { cancellation.cancel() })
     }
 
     private func perform<T: Sendable>(reminderOwned: Bool = false, appleRemindersOwned: Bool = false, interleavedWrite: Bool? = nil,
+        _ work: @escaping @Sendable (Engine) throws -> T) async throws -> T {
+        var waitedForSync = false
+        while true {
+            let result: Result<T, Error>
+            do {
+                result = .success(try await performOnce(reminderOwned: reminderOwned, appleRemindersOwned: appleRemindersOwned,
+                    interleavedWrite: interleavedWrite, work))
+            } catch is SettingsWaitForSync {
+                waitedForSync = true
+                try await Task.sleep(nanoseconds: 100_000_000)
+                continue
+            } catch { result = .failure(error) }
+            if waitedForSync {
+                _ = try? await performOnce { [self] in
+                    try $0.call("logLine", argumentsJSON: json(["Native iOS settings waited for sync", #"{"releaseCheck":"v1.4.1/ios-settings-wait-for-sync"}"#]))
+                }
+            }
+            return try result.get()
+        }
+    }
+
+    private func json(_ value: Any) throws -> String {
+        String(decoding: try JSONSerialization.data(withJSONObject: value), as: UTF8.self)
+    }
+
+    private func performOnce<T: Sendable>(reminderOwned: Bool = false, appleRemindersOwned: Bool = false, interleavedWrite: Bool? = nil,
         _ work: @escaping @Sendable (Engine) throws -> T) async throws -> T {
         let cancellation = reminderOwned ? nil : NativeAttachmentCancellation(), request = UUID()
         if let cancellation { localAttachmentRequests.register(cancellation, id: request) }
@@ -3804,6 +3882,8 @@ private struct PendingCommand: Codable {
     var voiceFiles: NativeVoiceFileSettlement? = nil
 }
 
+private struct SettingsWaitForSync: Error {}
+
 private enum TerminalResult: Codable {
     case success(String)
     case rejected(String)
@@ -3830,12 +3910,15 @@ private final class Engine: @unchecked Sendable {
         let cancellation: NativeAttachmentCancellation
         let directoryFileSync: Bool
         var cancelRequested = false
+        var stoppedAsBusy: String?
         var scopeLive = true
         var httpJobIDs: Set<String> = []
         var attachmentJobIDs: Set<String> = []
         var reads = 0
         var writes = 0
         var maxWaitMs = 0
+        var reminderCheckOwed = false
+        var loggedAlarms: Set<String> = []
         var onCancel: (() throws -> Void)?
         var onSuccess: ((JSContext, JSValue) throws -> Void)?
         var onTeardown: (() -> Void)?
@@ -3941,6 +4024,7 @@ private final class Engine: @unchecked Sendable {
         var journal: MixedSaveFileBinding?
         var acknowledged: ProjectAddState?
         var unacknowledged = false
+        var movedFolder: MovedDraftFolder?
         var managedDirectoryIdentity: String?
         var receipt: NativeAttachmentFiles.ProviderCacheCopyReceipt?
         init(runtime: JSContext, jobs: NativeAttachmentFileJobs, generation: UInt64, started: Bool, activation: Bool,
@@ -3990,6 +4074,7 @@ private final class Engine: @unchecked Sendable {
         var journal: MixedSaveFileBinding?
         var acknowledged: ProjectDownloadState?
         var unacknowledged = false
+        var movedFolder: MovedDraftFolder?
         var managedDirectoryIdentity: String?
         var receipt: NativeAttachmentFiles.ProviderCacheCopyReceipt?
         var source: NativeAttachmentFiles.CacheSourceProof?
@@ -4205,6 +4290,7 @@ private final class Engine: @unchecked Sendable {
     private static let ownedSaveMethod = "attachmentOwnedSaveCommit"
     private static let mixedSaveMethod = "attachmentFileEditSaveCommit"
     private static let ownedSaveMaximumBytes = 8 * 1024 * 1024
+    private static let inboxPreparedMaximumBytes = 16 * 1024 * 1024
     private static let ownedSaveRejectionBytes = 64 * 1024
     private static let ownedSaveFailure = HostFailure("SAVE_FAILED: Owned attachment Save could not be confirmed; retry the exact pending change")
     private struct OwnedSaveJournal {
@@ -4286,6 +4372,8 @@ private final class Engine: @unchecked Sendable {
     private var backupReplayReadOnly = false
     private var calendarPushDatabaseBinding: OwnedDiscardIdentity?
     private let journalURL: URL
+    let captureDraft: CaptureDraftFile
+    let inboxDraft: InboxDraftFile
     private let editorDrafts: EditorDraftStore
     private var legacyStorage: LegacyRNStorage?
     private let rnAdoptionContainerURL: URL?
@@ -4347,6 +4435,7 @@ private final class Engine: @unchecked Sendable {
         var final: [String?] = []
         var plan: NativeReminderEffects.Plan?
         var topUpAtMs: Double?
+        var holdsEngine = true, confirmed = false
         init(id: UUID, generation: UInt64, runtime: JSContext, storage: NativeDeviceKV, dataVersion: Int64,
              namespace: String, port: any NativeReminderPort, cancellation: NativeAttachmentCancellation) {
             self.id = id; self.generation = generation; self.runtime = runtime; self.storage = storage
@@ -4368,6 +4457,7 @@ private final class Engine: @unchecked Sendable {
         var cancellation: NativeAttachmentCancellation
         var expected: String?
         var mutation: (before: String?, after: String)?
+        var holdsEngine = true, confirmed = false
         init(id: UUID, runtime: JSContext, storage: NativeDeviceKV, generation: UInt64, dataVersion: Int64,
              namespace: String, libraryID: String, scope: String, expected: String?, cancellation: NativeAttachmentCancellation) {
             self.id = id; self.runtime = runtime; self.storage = storage; self.generation = generation
@@ -4981,6 +5071,8 @@ private final class Engine: @unchecked Sendable {
         self.deviceStorageLocation = deviceStorage
         journalURL = databaseURL.appendingPathExtension("pending.json")
         editorDrafts = EditorDraftStore(databaseURL: databaseURL)
+        captureDraft = CaptureDraftFile(databaseURL: databaseURL)
+        inboxDraft = InboxDraftFile(databaseURL: databaseURL)
     }
 
     private func loadPendingJournal(checkingEditorSnapshot: Bool = true) throws -> PendingCommand? {
@@ -5683,6 +5775,7 @@ private final class Engine: @unchecked Sendable {
                 #endif
                 try verifyRNAdoptionDirectories()
                 NSLog("Native iOS RN candidate storage admitted releaseCheck=v1.3.9/ios-rn-candidate-storage outcome=ready")
+                if let command = pending, command.method == Self.projectDownloadMethod { _ = try captureProjectDownloadTurn(command: command) }
             }
             started = true
             emitCleanupAcknowledgement()
@@ -5753,7 +5846,7 @@ private final class Engine: @unchecked Sendable {
         if let command = pending, command.method == Self.mixedSaveMethod { _ = try validateMixedSave(command) }
         if let command = pending, command.method == Self.projectDownloadMethod {
             let state = try projectDownloadJournal(command)
-            _ = try captureProjectDownloadTurn(command: command)
+            if deviceStorage != nil { _ = try captureProjectDownloadTurn(command: command) }
             _ = try invoke("projectFileAvailabilityWriteValidate", arguments: [state.envelopeJSON, Self.projectDownloadBackend(state.config)])
             try requireProjectDownloadTurn()
         }
@@ -6308,6 +6401,10 @@ private final class Engine: @unchecked Sendable {
             guard started, !closed, context != nil else { throw NativeCalendarWriteError.unavailable }
             return try invoke("iosCalendarPushStop", arguments: [], localCancellation: cancellation)
         }
+        if activeSyncTurn != nil, operation == .start || operation == .run {
+            throw CoreHostRejection(message: "NOT_READY: Sync is busy (invoking)")
+        }
+        if operation == .setting { try requireNoSyncForSettings() }
         try requireCalendarAdmission()
         if let retained = retainedCalendarPushTurn {
             try requireCalendarPushSettlement(retained)
@@ -6946,15 +7043,31 @@ private final class Engine: @unchecked Sendable {
         let rearmed = plan.schedule.filter { $0.armedSnoozeDeadline != nil }.count
         _ = try? reminderInvoke("iosReminderAcknowledged", [turn.session, plan.mode, plan.schedule.count, plan.cancel.count, collapsed, rearmed, retiredDeliveredRN], cancellation: turn.cancellation)
         try checkReminderReconciliation(id)
+        turn.confirmed = true
         return try Self.ownedJSON(["mode": plan.mode, "scheduled": plan.schedule.count, "cancelled": plan.cancel.count,
             "topUpAtMs": turn.topUpAtMs.map { $0 as Any } ?? NSNull()])
     }
     func finishReminderReconciliation(_ id: UUID) {
         guard let turn = reminderEffectsTurn, turn.id == id else { return }
-        if turn.storage.hasPendingReminderMutation { return }
+        if turn.storage.hasPendingReminderMutation {
+            turn.holdsEngine = false
+            _ = stopSyncAsBusy("reminder-save")
+            scheduleSyncPump(immediate: true)
+            return
+        }
         reminderEffectsTurn = nil
         _ = try? reminderInvoke("iosReminderEnd", [turn.session])
+        if turn.confirmed { logAlarmsDuringSync("reminders") }
         scheduleAttachmentIdle(immediate: true)
+    }
+    private var alarmTurnHoldsEngine: Bool {
+        reminderEffectsTurn?.holdsEngine == true || pomodoroAlarmTurn?.holdsEngine == true
+    }
+    private func logAlarmsDuringSync(_ alarms: String) {
+        guard let turn = activeSyncTurn, turn.loggedAlarms.insert(alarms).inserted else { return }
+        if let context = try? Self.ownedJSON(["releaseCheck": "v1.4.1/ios-alarms-during-sync", "alarms": alarms]) {
+            _ = try? invoke("logLine", arguments: ["Native iOS alarms checked during sync", context])
+        }
     }
 
     private func requirePomodoroAlarmAuthority(_ turn: PomodoroAlarmTurn) throws {
@@ -6964,7 +7077,7 @@ private final class Engine: @unchecked Sendable {
               Self.ownedEqual(try calendarPushLibraryID(), turn.libraryID) else { throw NativePomodoroAlarmEffects.unavailable }
     }
     #if DEBUG && (targetEnvironment(simulator) || NATIVE_DEVICE_TEST)
-    func configureIsolatedPomodoroAlarmFixture(holdFirstAdd: Bool, denied: Bool, seedOwned: Bool) throws {
+    func configureIsolatedPomodoroAlarmFixture(holdFirstAdd: Bool, refusedAdds: Int, denied: Bool, seedOwned: Bool) throws {
         let directory = databaseURL.deletingLastPathComponent(), identifier = directory.lastPathComponent
         guard !started, !closed, !invoking, pending == nil, let faults, faults.pomodoroAlarmPort == nil,
               databaseURL.lastPathComponent == "mindwtr.sqlite", directory.deletingLastPathComponent().lastPathComponent == "NativeUITests",
@@ -6974,7 +7087,7 @@ private final class Engine: @unchecked Sendable {
               try mixedSaveFileBinding(journalURL, maximumBytes: Self.ownedSaveMaximumBytes) == nil else {
             throw HostFailure("Isolated Pomodoro alarm fixture is unavailable")
         }
-        faults.pomodoroAlarmPort = NativeSimulatorPomodoroAlarmPort(holdFirstAdd: holdFirstAdd, denied: denied, seedOwned: seedOwned)
+        faults.pomodoroAlarmPort = NativeSimulatorPomodoroAlarmPort(holdFirstAdd: holdFirstAdd, refusedAdds: refusedAdds, denied: denied, seedOwned: seedOwned)
     }
     func isolatedPomodoroAlarmFixture() throws -> NativeSimulatorPomodoroAlarmPort {
         guard let fixture = faults?.pomodoroAlarmPort as? NativeSimulatorPomodoroAlarmPort else {
@@ -7152,13 +7265,20 @@ private final class Engine: @unchecked Sendable {
         guard let turn = pomodoroAlarmTurn else { throw NativePomodoroAlarmEffects.unavailable }
         _ = try reminderInvoke("iosPomodoroAlarmAcknowledged", [turn.session, outcome], cancellation: turn.cancellation)
         try checkPomodoroAlarmReconciliation(id)
+        turn.confirmed = true
         return try Self.ownedJSON(["outcome": outcome])
     }
     func finishPomodoroAlarmReconciliation(_ id: UUID) {
         guard let turn = pomodoroAlarmTurn, turn.id == id else { return }
-        if turn.storage.hasPendingPomodoroAlarmMutation { return }
+        if turn.storage.hasPendingPomodoroAlarmMutation {
+            turn.holdsEngine = false
+            _ = stopSyncAsBusy("pomodoro-save")
+            scheduleSyncPump(immediate: true)
+            return
+        }
         pomodoroAlarmTurn = nil
         _ = try? reminderInvoke("iosPomodoroAlarmEnd", [turn.session])
+        if turn.confirmed { logAlarmsDuringSync("pomodoro") }
         if !pomodoroAlarmReuseLogged, turn.storage.reusedSnapshotReads > 0 { pomodoroAlarmReuseLogged = true; pomodoroAlarmReuseLogOwed = true }
         scheduleAttachmentIdle(immediate: true)
     }
@@ -7348,7 +7468,7 @@ private final class Engine: @unchecked Sendable {
         try requireNoAttachmentDraft()
         let request: [String: Any]
         do { request = try reminderSnoozeRequest(requestJSON) }
-        catch { if pending != nil { throw error }; throw CoreHostRejection(message: error.localizedDescription) }
+        catch { if pending != nil { throw error }; throw CoreHostRejection(error) }
         if let command = pending {
             let args = try reminderSnoozeJournalArguments(command)
             guard let raw = args.first as? String, Self.ownedEqual(raw, requestJSON) else {
@@ -7361,21 +7481,21 @@ private final class Engine: @unchecked Sendable {
         let saved: String?
         do { saved = try savedReminderSnooze(requestJSON) }
         catch let failure as HostFailure where failure.message.hasPrefix("STALE_REVISION:") { saved = nil }
-        catch let failure as HostFailure where failure.message.hasPrefix("INVALID_INPUT:") { throw CoreHostRejection(message: failure.message) }
+        catch let failure as HostFailure where failure.message.hasPrefix("INVALID_INPUT:") { throw CoreHostRejection(failure) }
         let values = try storage.multiGet(Self.reminderMapNames).map(\.1)
         guard let id = request["requestId"] as? String else { throw Self.reminderSnoozeInvalid }
         let state: [String: Any]
         do {
             _ = try reminderSnoozeMap(values[0].map { $0 as Any } ?? NSNull())
             state = try reminderSnoozeState(values[1])
-        } catch { throw CoreHostRejection(message: error.localizedDescription) }
+        } catch { throw CoreHostRejection(error) }
         if let saved {
             guard state["snooze:" + id] != nil else { throw CoreHostRejection(message: "STALE_REVISION: Reminder Snooze was already consumed or withdrawn") }
             do {
                 let expected = try invoke("reminderSnoozeValidate", arguments: [requestJSON, values[0].map { $0 as Any } ?? NSNull(),
                     values[1].map { $0 as Any } ?? NSNull(), values[1].map { $0 as Any } ?? NSNull()])
                 guard Self.equalJSON(try NativeJSON.jsonObject(with: Data(saved.utf8)), try NativeJSON.jsonObject(with: Data(expected.utf8))) else { throw Self.reminderSnoozeInvalid }
-            } catch { throw CoreHostRejection(message: error.localizedDescription) }
+            } catch { throw CoreHostRejection(error) }
             return saved
         }
         guard state["snooze:" + id] == nil else { throw CoreHostRejection(message: "STALE_REVISION: Reminder Snooze already has native ownership") }
@@ -7399,7 +7519,7 @@ private final class Engine: @unchecked Sendable {
             _ = try frozenReminderSnooze(command)
             try cancellation.check()
             guard deviceStorage === storage, generation == attachmentGeneration else { throw Self.reminderSnoozeInvalid }
-        } catch { throw CoreHostRejection(message: error.localizedDescription) }
+        } catch { throw CoreHostRejection(error) }
         ordinaryMutationDepth += 1; defer { ordinaryMutationDepth -= 1 }
         pending = command
         try persist(command)
@@ -7452,7 +7572,7 @@ private final class Engine: @unchecked Sendable {
             _ = try reminderCompletionRequest(requestJSON)
             return try savedReminderCompletion(requestJSON)
         } catch let failure as HostFailure where failure.message.hasPrefix("INVALID_INPUT:") || failure.message.hasPrefix("STALE_REVISION:") {
-            throw CoreHostRejection(message: failure.message)
+            throw CoreHostRejection(failure)
         }
     }
     func completeReminderTask(requestJSON: String) throws -> String {
@@ -7462,7 +7582,7 @@ private final class Engine: @unchecked Sendable {
         try requireNoAttachmentDraft()
         let request: [String: Any]
         do { request = try reminderCompletionRequest(requestJSON) }
-        catch { if pending != nil { throw error }; throw CoreHostRejection(message: error.localizedDescription) }
+        catch { if pending != nil { throw error }; throw CoreHostRejection(error) }
         if let command = pending {
             guard command.method == "reminderCompletionCommit" else { throw HostFailure("SAVE_FAILED: Previous changes require their exact retry") }
             let args = try reminderCompletionJournalArguments(command)
@@ -7474,7 +7594,7 @@ private final class Engine: @unchecked Sendable {
         }
         do { return try savedReminderCompletion(requestJSON) }
         catch let failure as HostFailure where failure.message.hasPrefix("STALE_REVISION:") { }
-        catch let failure as HostFailure where failure.message.hasPrefix("INVALID_INPUT:") { throw CoreHostRejection(message: failure.message) }
+        catch let failure as HostFailure where failure.message.hasPrefix("INVALID_INPUT:") { throw CoreHostRejection(failure) }
         let args = String(decoding: try JSONSerialization.data(withJSONObject: [requestJSON]), as: UTF8.self)
         return try call("reminderCompletionCommit", argumentsJSON: args, editorAttempt: nil, reminderCompletionOwned: true)
     }
@@ -7578,6 +7698,7 @@ private final class Engine: @unchecked Sendable {
         return envelope
     }
     private func withDeviceCalendarSettingOwner<T>(_ work: () throws -> T) throws -> T {
+        try requireNoSyncForSettings()
         guard deviceCalendarSettingTurn == nil, started, !closed, !localRequests.isClosing, lockFD >= 0,
               !recoveryActivationPending || pending?.method == "deviceCalendarSettingCommit",
               retainedOrdinaryTurn == nil, projectFileAddTurn == nil, projectDownloadTurn == nil,
@@ -7607,7 +7728,7 @@ private final class Engine: @unchecked Sendable {
     func setDeviceCalendarSetting(requestJSON: String) throws -> String {
         let request: [String: Any]
         do { request = try Self.deviceCalendarSettingRequest(requestJSON) }
-        catch { if pending != nil { throw error }; throw CoreHostRejection(message: error.localizedDescription) }
+        catch { if pending != nil { throw error }; throw CoreHostRejection(error) }
         if let pending {
             guard pending.method == "deviceCalendarSettingCommit", let raw = try journalArguments(pending).first as? String,
                   Self.equalJSON(try Self.deviceCalendarSettingEnvelope(raw)["request"], request) else {
@@ -7630,7 +7751,7 @@ private final class Engine: @unchecked Sendable {
             try Self.deviceCalendarSettingResult(Self.deviceCalendarSettingObject(value, maximum: 1024), changed: true)
             return value
         } catch let error as HostFailure where error.message.hasPrefix("STALE_REVISION:") || error.message.hasPrefix("INVALID_INPUT:") {
-            throw CoreHostRejection(message: error.message)
+            throw CoreHostRejection(error)
         }
     }
     private func deviceCalendarSettingJournalRequest(_ command: PendingCommand) throws -> String {
@@ -7776,6 +7897,7 @@ private final class Engine: @unchecked Sendable {
         return envelope
     }
     private func withCalendarSubscriptionSettingOwner<T>(operation: CalendarSubscriptionOperation = .metadata, _ work: () throws -> T) throws -> T {
+        try requireNoSyncForSettings()
         guard calendarSubscriptionSettingTurn == nil, deviceCalendarSettingTurn == nil, calendarAccessTurn == nil,
               started, !closed, !localRequests.isClosing, lockFD >= 0,
               !recoveryActivationPending || pending?.method == operation.commitMethod,
@@ -7866,7 +7988,7 @@ private final class Engine: @unchecked Sendable {
     func setCalendarSubscriptionSetting(requestJSON: String) throws -> String {
         let request: [String: Any]
         do { request = try Self.calendarSubscriptionSettingRequest(requestJSON) }
-        catch { if pending != nil { throw error }; throw CoreHostRejection(message: error.localizedDescription) }
+        catch { if pending != nil { throw error }; throw CoreHostRejection(error) }
         if let command = pending {
             guard command.method == "calendarSubscriptionSettingCommit", let raw = try journalArguments(command).first as? String,
                   Self.equalJSON(try Self.calendarSubscriptionSettingEnvelope(raw)["request"], request) else {
@@ -7894,13 +8016,13 @@ private final class Engine: @unchecked Sendable {
                 return value
             }
         } catch let error as HostFailure where error.message.hasPrefix("STALE_REVISION:") || error.message.hasPrefix("INVALID_INPUT:") {
-            throw CoreHostRejection(message: error.message)
+            throw CoreHostRejection(error)
         }
     }
     func addCalendarSubscription(requestJSON: String) throws -> String {
         let request: [String: Any]
         do { request = try Self.calendarSubscriptionAddRequest(requestJSON) }
-        catch { if pending != nil { throw error }; throw CoreHostRejection(message: error.localizedDescription) }
+        catch { if pending != nil { throw error }; throw CoreHostRejection(error) }
         if let command = pending {
             guard command.method == "calendarSubscriptionAddCommit", let raw = try journalArguments(command).first as? String,
                   Self.equalJSON(try Self.calendarSubscriptionSettingEnvelope(raw, operation: .add)["request"], request) else {
@@ -7928,7 +8050,7 @@ private final class Engine: @unchecked Sendable {
                 return value
             }
         } catch let error as HostFailure where error.message.hasPrefix("STALE_REVISION:") || error.message.hasPrefix("INVALID_INPUT:") {
-            throw CoreHostRejection(message: error.message)
+            throw CoreHostRejection(error)
         }
     }
     private static func calendarFileAddRequest(_ raw: String) throws -> [String: Any] {
@@ -8070,7 +8192,7 @@ private final class Engine: @unchecked Sendable {
             return value
         } catch let error as HostFailure {
             if error.message.hasPrefix("STALE_REVISION:") || error.message.hasPrefix("INVALID_INPUT:") {
-                throw CoreHostRejection(message: error.message)
+                throw CoreHostRejection(error)
             }
             throw error
         }
@@ -8082,7 +8204,7 @@ private final class Engine: @unchecked Sendable {
         try requireNoAttachmentDraft(); try denyCleanupOwner()
         let request: [String: Any]
         do { request = try validateNotificationSettingRequest(requestJSON) }
-        catch { if pending != nil { throw error }; throw CoreHostRejection(message: error.localizedDescription) }
+        catch { if pending != nil { throw error }; throw CoreHostRejection(error) }
         let retry = pending != nil
         if let pending {
             guard pending.method == "notificationSettingCommit", let raw = try journalArguments(pending).first as? String,
@@ -8095,7 +8217,7 @@ private final class Engine: @unchecked Sendable {
                 return .init(replay: replay, requiresAuthorization: false, retryPending: false,
                     request: { }, read: { await NativeNotificationPermission.read() })
             } catch let error as HostFailure where error.message.hasPrefix("STALE_REVISION:") { }
-            catch let error as HostFailure where error.message.hasPrefix("INVALID_INPUT:") { throw CoreHostRejection(message: error.message) }
+            catch let error as HostFailure where error.message.hasPrefix("INVALID_INPUT:") { throw CoreHostRejection(error) }
             let raw = try readNotificationSettingsOptions()
             guard let options = try NativeJSON.jsonObject(with: Data(raw.utf8)) as? [String: Any],
                   let expected = options["expected"] as? [String: Any], let edit = request["edit"] as? [String: Any],
@@ -8266,6 +8388,7 @@ private final class Engine: @unchecked Sendable {
     }
     func beginAIModelDiscovery(_ id: UUID, request: NativeModelDiscoveryRequest,
                                cancellation: NativeAttachmentCancellation) throws -> NativeHTTPJobs {
+        try requireNoSyncForSettings()
         guard aiConfigurationTurn == nil, aiConfigurationConsentRetry == nil else { throw Self.aiModelDiscoveryUnavailable }
         try requireCalendarAdmission(); try cancellation.check()
         let session: AIConfigurationSession, voiceBinding: VoiceBinding?
@@ -8414,6 +8537,7 @@ private final class Engine: @unchecked Sendable {
     }
     func aiTextSensitive(session id: UUID, op: String, value: String?, attempt: UUID? = nil, expected: [String: Any], version: Int = 1,
         cancellation: NativeAttachmentCancellation) throws -> String {
+        try requireNoSyncForSettings()
         let extraBody = op == "read-extra-body" || op == "save-extra-body"
         guard aiConfigurationConsentRetry == nil else { throw HostFailure("NOT_READY: AI consent recording requires its selected retry") }
         let session = try requireAIConfigurationSession(id)
@@ -8527,6 +8651,7 @@ private final class Engine: @unchecked Sendable {
         return request
     }
     private func makeAITextConfigurationTurn(_ id: UUID, requestJSON: String?, cancellation: NativeAttachmentCancellation, retry: Bool, version: Int = 1) throws {
+        try requireNoSyncForSettings()
         guard taskAITurn == nil else { throw NativeTaskAIJSON.unavailable }
         guard !aiTextConfigurationRetired, aiConfigurationTurn == nil, aiReadmittedSettingTurn == nil, aiTextConfigurationTurn == nil, started, !closed, !recoveryActivationPending, lockFD >= 0,
               let runtime = context, let storage = deviceStorage, let connection = database, let library = calendarPushDatabaseBinding,
@@ -8622,10 +8747,11 @@ private final class Engine: @unchecked Sendable {
             let value = try invoke("iosAITextConfigurationRetryOutcome", arguments: [requestJSON])
             try validateAITextConfigurationResult(value, request: request, changed: true); return value
         } catch let error as HostFailure where error.message.hasPrefix("STALE_REVISION:") || error.message.hasPrefix("INVALID_INPUT:") {
-            throw CoreHostRejection(message: error.message)
+            throw CoreHostRejection(error)
         }
     }
     func beginAITextConfiguration(_ id: UUID, requestJSON: String, cancellation: NativeAttachmentCancellation) throws -> (replay: String?, retry: Bool) {
+        try requireNoSyncForSettings()
         guard aiConfigurationConsentRetry == nil || pending != nil else {
             throw CoreHostRejection(message: "NOT_READY: AI consent recording requires its selected retry")
         }
@@ -8646,7 +8772,7 @@ private final class Engine: @unchecked Sendable {
                 let replay = try invoke(Self.aiTextConfigurationMethod("RetryOutcome", version: version), arguments: [requestJSON])
                 try validateAITextConfigurationResult(replay, request: request, changed: true); return (replay, false)
             } catch let error as HostFailure where error.message.hasPrefix("STALE_REVISION:") { }
-            catch let error as HostFailure where error.message.hasPrefix("INVALID_INPUT:") { throw CoreHostRejection(message: error.message) }
+            catch let error as HostFailure where error.message.hasPrefix("INVALID_INPUT:") { throw CoreHostRejection(error) }
         }
         if cancellation.isCancelled {
             if pending != nil { throw HostFailure("AI text configuration save still requires exact retry") }
@@ -8659,7 +8785,7 @@ private final class Engine: @unchecked Sendable {
         guard let turn = aiTextConfigurationTurn, turn.id == id else { throw HostFailure("AI text configuration owner is unavailable") }
         aiTextConfigurationOwnerAccess = true; defer { aiTextConfigurationOwnerAccess = false }
         do { try requireAITextConfigurationTurn() }
-        catch { if turn.retry { throw HostFailure("AI text configuration save still requires exact retry") }; throw CoreHostRejection(message: error.localizedDescription) }
+        catch { if turn.retry { throw HostFailure("AI text configuration save still requires exact retry") }; throw CoreHostRejection(error) }
         if turn.retry {
             guard let terminal = try resolvePending() else { throw HostFailure("AI text configuration save still requires exact retry") }
             return try terminal.value()
@@ -8776,6 +8902,7 @@ private final class Engine: @unchecked Sendable {
     }
     private func makeAIReadmittedSettingTurn(_ setting: NativeAIReadmittedSetting, _ id: UUID, requestJSON: String?,
                                              cancellation: NativeAttachmentCancellation, retry: Bool) throws {
+        try requireNoSyncForSettings()
         guard taskAITurn == nil else { throw NativeTaskAIJSON.unavailable }
         guard aiTextConfigurationTurn == nil, aiConfigurationTurn == nil, !aiReadmittedSettingRetired.contains(setting), aiReadmittedSettingTurn == nil, started, !closed, !recoveryActivationPending, lockFD >= 0,
               let runtime = context, let connection = database, let library = calendarPushDatabaseBinding,
@@ -8846,11 +8973,12 @@ private final class Engine: @unchecked Sendable {
             let value = try invoke(setting.rawValue + "RetryOutcome", arguments: [requestJSON])
             try Self.validateAIReadmittedSettingResult(setting, value, request: request, changed: true); return value
         } catch let error as HostFailure where error.message.hasPrefix("STALE_REVISION:") || error.message.hasPrefix("INVALID_INPUT:") {
-            throw CoreHostRejection(message: error.message)
+            throw CoreHostRejection(error)
         }
     }
     func beginAIReadmittedSetting(_ setting: NativeAIReadmittedSetting, _ id: UUID, requestJSON: String,
                                   cancellation: NativeAttachmentCancellation) throws -> (replay: String?, retry: Bool) {
+        try requireNoSyncForSettings()
         guard aiTextConfigurationTurn == nil, aiConfigurationTurn == nil, aiReadmittedSettingTurn == nil, started, !closed, !recoveryActivationPending, lockFD >= 0 else {
             throw CoreHostRejection(message: "NOT_READY: " + setting.subject + " edit is unavailable")
         }
@@ -8867,7 +8995,7 @@ private final class Engine: @unchecked Sendable {
                 let replay = try invoke(setting.rawValue + "RetryOutcome", arguments: [requestJSON])
                 try Self.validateAIReadmittedSettingResult(setting, replay, request: request, changed: true); return (replay, false)
             } catch let error as HostFailure where error.message.hasPrefix("STALE_REVISION:") { }
-            catch let error as HostFailure where error.message.hasPrefix("INVALID_INPUT:") { throw CoreHostRejection(message: error.message) }
+            catch let error as HostFailure where error.message.hasPrefix("INVALID_INPUT:") { throw CoreHostRejection(error) }
         }
         if cancellation.isCancelled {
             if pending != nil { throw HostFailure(setting.subject + " save still requires exact retry") }
@@ -8880,7 +9008,7 @@ private final class Engine: @unchecked Sendable {
         guard let turn = aiReadmittedSettingTurn, turn.setting == setting, turn.id == id else { throw HostFailure(setting.subject + " owner is unavailable") }
         aiReadmittedSettingOwnerAccess.insert(setting); defer { aiReadmittedSettingOwnerAccess.remove(setting) }
         do { try requireAIReadmittedSettingTurn(setting) }
-        catch { if turn.retry { throw HostFailure(setting.subject + " save still requires exact retry") }; throw CoreHostRejection(message: error.localizedDescription) }
+        catch { if turn.retry { throw HostFailure(setting.subject + " save still requires exact retry") }; throw CoreHostRejection(error) }
         if turn.retry {
             guard let terminal = try resolvePending() else { throw HostFailure(setting.subject + " save still requires exact retry") }
             return try terminal.value()
@@ -9449,7 +9577,8 @@ private final class Engine: @unchecked Sendable {
                   attachment["size"] as? Int64 == file.source.size, file.source.size > 0, file.source.size <= 4 * 1024 * 1024,
                   let id = request["requestId"] as? String, UUID(uuidString: id)?.uuidString.lowercased() == id,
                   file.operationID.utf8.count == 32, file.operationID.utf8.allSatisfy({ (48...57).contains($0) || (97...102).contains($0) }),
-                  file.targetURI == URL(string: try projectManagedURI())?.appendingPathComponent(id + ".m4a").absoluteString else { throw NativeVoiceJSON.invalid }
+                  file.targetURI == URL(string: file.targetURI)?.deletingLastPathComponent().appendingPathComponent(id + ".m4a").absoluteString else { throw NativeVoiceJSON.invalid }
+            _ = try movedVoiceFolder(file)
         } else if action == .capture { guard request["attachment"] is NSNull else { throw NativeVoiceJSON.invalid } }
         return args[0]
     }
@@ -9556,20 +9685,41 @@ private final class Engine: @unchecked Sendable {
             voiceWarmEnvelope = (action.commit, envelope)
         }
         if var file = command.voiceFiles {
-            let port = try newVoiceFiles()
+            let port = try newVoiceFiles(), folder = try movedVoiceFolder(file)
             if file.stage == nil {
                 file.operationID = UUID().uuidString.lowercased().replacingOccurrences(of: "-", with: "")
                 command.voiceFiles = file; pending = command; try persist(command)
-                file.stage = try port.reserve(file)
+                file.stage = try port.reserve(file.located(in: folder))
                 command.voiceFiles = file; pending = command; try persist(command)
             }
-            try port.publish(file)
+            do { try port.publish(file.located(in: folder)) }
+            catch NativeAttachmentFilesError.missing where recoveryActivationPending && port.recordingIsGone(file.located(in: folder)) {
+                port.retireStage(file.located(in: folder))
+                let textOnly = try voiceCommandWithoutRecording(command)
+                pending = textOnly; try persist(textOnly)
+                let value = try executeVoice(textOnly, binding: binding, cancellation: cancellation)
+                _ = try? invoke("logLine", arguments: ["Native iOS voice recording missing at start",
+                                                       #"{"releaseCheck":"v1.4.1/ios-voice-recording-missing","outcome":"saved-without-audio"}"#])
+                return value
+            }
             try requireVoiceBinding(binding, cancellation: cancellation)
-            try port.verify(file)
+            try port.verify(file.located(in: folder))
         }
         try persist(command)
         let value = try invokeVoice(action.commit, [envelope], binding: binding, cancellation: cancellation)
         return try finishVoice(command, value: value, binding: binding)
+    }
+    private func voiceCommandWithoutRecording(_ command: PendingCommand) throws -> PendingCommand {
+        let envelope = try NativeVoiceJSON.object(voiceJournalEnvelope(command), maximum: 4 * 1024 * 1024)
+        guard var request = envelope["request"] as? [String: Any], var prepared = envelope["prepared"] as? [String: Any],
+              let capture = prepared["capture"] as? [String: Any], let task = capture["task"] as? [String: Any] else { throw NativeVoiceJSON.invalid }
+        request["attachment"] = NSNull()
+        prepared["request"] = request
+        prepared["task"] = task
+        let textOnly = PendingCommand(version: command.version, method: command.method,
+            argumentsJSON: try Self.ownedJSON([NativeVoiceJSON.encode(["request": request, "prepared": prepared])]))
+        _ = try voiceJournalEnvelope(textOnly)
+        return textOnly
     }
     private func finishVoice(_ command: PendingCommand, value: String, binding: VoiceBinding) throws -> String {
         guard let action = VoiceAction(commit: command.method) else { throw NativeVoiceJSON.invalid }
@@ -9579,8 +9729,10 @@ private final class Engine: @unchecked Sendable {
         try validateVoiceResult(action, proven, request: request)
         guard Self.equalJSON(try NativeJSON.jsonObject(with: Data(value.utf8)), try NativeJSON.jsonObject(with: Data(proven.utf8))) else { throw HostFailure("SAVE_FAILED: Native voice outcome cannot be verified") }
         var terminal = command; terminal.terminal = .success(value); pending = terminal; try persist(terminal)
-        if let file = command.voiceFiles { (try? newVoiceFiles())?.retireStage(file) }
+        if let file = command.voiceFiles { (try? newVoiceFiles())?.retireStage(file.located(in: try movedVoiceFolder(file))) }
         try clearPending(); voiceWarmEnvelope = nil
+        logMovedStep(command.voiceFiles.flatMap { try? movedVoiceFolder($0) })
+        if let file = command.voiceFiles { logStepAfterRestart("voice", [file.source.identity, file.stage?.directoryIdentity]) }
         acknowledgeVoice(action == .settings ? "settings" : action == .capture ? "capture" : "speech", action == .result ? ((try NativeVoiceJSON.object(value, maximum: 2 * 1024 * 1024)["outcome"] as? String) ?? "failed") : "saved", binding: binding)
         return value
     }
@@ -9882,7 +10034,7 @@ private final class Engine: @unchecked Sendable {
             widgetCompletionLease = lease; defer { widgetCompletionLease = nil }
             return try call("widgetCompletionSubmit", argumentsJSON: Self.ownedJSON([raw]), editorAttempt: nil)
         } catch {
-            if pending == nil { throw CoreHostRejection(message: error.localizedDescription) }; throw error
+            if pending == nil { throw CoreHostRejection(error) }; throw error
         }
     }
     private func prepareWidgetCompletionCommand(_ args: [Any]) throws -> CallPreparationResult {
@@ -9903,7 +10055,7 @@ private final class Engine: @unchecked Sendable {
             let plan = try NativeWidgetCompletionJSON.encoded(prepared); _ = try NativeWidgetCompletionJSON.plan(plan)
             _ = try invoke("iosWidgetCompletionValidate", arguments: [plan])
             return .command(PendingCommand(version: 2, method: "iosWidgetCompletionCommit", argumentsJSON: try Self.ownedJSON([plan])))
-        } catch { throw CoreHostRejection(message: error.localizedDescription) }
+        } catch { throw CoreHostRejection(error) }
     }
 
     private var shareCaptureLease: NativeTaskAIEditorLease?
@@ -9923,7 +10075,7 @@ private final class Engine: @unchecked Sendable {
             shareCaptureLease = lease; defer { shareCaptureLease = nil }
             return try call("shareCaptureSubmit", argumentsJSON: Self.ownedJSON([raw]), editorAttempt: nil)
         } catch {
-            if pending == nil { throw CoreHostRejection(message: error.localizedDescription) }; throw error
+            if pending == nil { throw CoreHostRejection(error) }; throw error
         }
     }
     func ingestWatchBatch(_ batch: NativeWatchBatch, lease: NativeTaskAIEditorLease) throws -> String {
@@ -10199,7 +10351,7 @@ private final class Engine: @unchecked Sendable {
                 return .command(PendingCommand(version: 2, method: "iosShareCaptureCommit", argumentsJSON: try Self.ownedJSON([plan])))
             default: throw NativeShareError.invalidInput
             }
-        } catch { throw CoreHostRejection(message: error.localizedDescription) }
+        } catch { throw CoreHostRejection(error) }
     }
     func applyReviewAISuggestions(_ raw: String, lease: NativeTaskAIEditorLease) throws -> String {
         let request = try NativeReviewAIJSON.apply(raw)
@@ -10226,7 +10378,7 @@ private final class Engine: @unchecked Sendable {
             reviewAIApplyLease = lease; defer { reviewAIApplyLease = nil }
             return try call("reviewAISuggestionsWrite", argumentsJSON: Self.ownedJSON([raw]), editorAttempt: nil)
         } catch {
-            if pending == nil { throw CoreHostRejection(message: error.localizedDescription) }
+            if pending == nil { throw CoreHostRejection(error) }
             throw error
         }
     }
@@ -11753,14 +11905,8 @@ private final class Engine: @unchecked Sendable {
             result.append(buffer.prefix(count))
         }
         var after = stat(), named = stat()
-        func same(_ lhs: stat, _ rhs: stat) -> Bool {
-            lhs.st_dev == rhs.st_dev && lhs.st_ino == rhs.st_ino && lhs.st_mode == rhs.st_mode
-                && lhs.st_nlink == rhs.st_nlink && lhs.st_size == rhs.st_size
-                && lhs.st_mtimespec.tv_sec == rhs.st_mtimespec.tv_sec && lhs.st_mtimespec.tv_nsec == rhs.st_mtimespec.tv_nsec
-                && lhs.st_ctimespec.tv_sec == rhs.st_ctimespec.tv_sec && lhs.st_ctimespec.tv_nsec == rhs.st_ctimespec.tv_nsec
-        }
         guard result.count == Int(before.st_size), fstat(fd, &after) == 0, lstat(target.path, &named) == 0,
-              same(before, after), same(after, named) else { throw failure }
+              UnchangedFileMark(before) == UnchangedFileMark(after), UnchangedFileMark(after) == UnchangedFileMark(named) else { throw failure }
         return result
     }
     private func ownedEncoded<T: Encodable>(_ value: T) throws -> Data {
@@ -11849,6 +11995,17 @@ private final class Engine: @unchecked Sendable {
     }
 
 
+    private func draftManagedURI(_ record: NativeAttachmentDraftStore.VersionedRecord) throws -> String {
+        let current = try mixedSaveManagedURI()
+        guard let recorded = NativeAttachmentDraftCoordinator.recordedManagedURI(record) else { return current }
+        return try Self.mixedSaveRelocation(original: recorded, current: current).originalManagedURI
+    }
+    private func logMovedDraft(_ record: NativeAttachmentDraftStore.VersionedRecord, outcome: String) {
+        logStepAfterRestart("draft", NativeAttachmentDraftCoordinator.recordedIdentities(record))
+        guard let recorded = NativeAttachmentDraftCoordinator.recordedManagedURI(record),
+              let current = try? mixedSaveManagedURI(), !Self.ownedEqual(recorded, current) else { return }
+        _ = try? invoke("attachmentDraftAcknowledged", arguments: ["draft-folder-moved", outcome])
+    }
     private static func mixedSaveCanonicalPath(_ uri: String, directory: Bool) throws -> String {
         guard !uri.isEmpty, uri.utf8.count <= 16 * 1024 else { throw ownedSaveFailure }
         let path = try NativeAttachmentFiles.filePath(uri)
@@ -11874,18 +12031,8 @@ private final class Engine: @unchecked Sendable {
             return .init(originalManagedURI: original, currentManagedURI: current, containerComponentIndex: nil)
         }
         let old = oldPath.split(separator: "/").map(String.init), fresh = newPath.split(separator: "/").map(String.init)
-        func containerUUID(_ text: String) -> Bool {
-            text.utf8.count == 36 && UUID(uuidString: text)?.uuidString.lowercased() == text.lowercased()
-        }
-        let positions = fresh.indices.filter { index in
-            index >= 2 && ownedEqual(fresh[index], "Library") && ownedEqual(fresh[index - 2], "Application")
-                && containerUUID(fresh[index - 1])
-        }
-        guard positions.count == 1, let library = positions.first, old.count == fresh.count,
-              containerUUID(old[library - 1]), zip(old.indices, old).allSatisfy({ pair in
-                  pair.0 == library - 1 || ownedEqual(pair.1, fresh[pair.0])
-              }) else { throw ownedSaveFailure }
-        return .init(originalManagedURI: original, currentManagedURI: current, containerComponentIndex: library - 1)
+        guard let container = NativeAttachmentFiles.movedAppContainerIndex(old, fresh) else { throw ownedSaveFailure }
+        return .init(originalManagedURI: original, currentManagedURI: current, containerComponentIndex: container)
     }
     private func requireMixedSaveRelocation(_ relocation: MixedSaveRelocation) throws {
         let actual = try Self.mixedSaveRelocation(original: relocation.originalManagedURI, current: mixedSaveManagedURI())
@@ -11897,6 +12044,7 @@ private final class Engine: @unchecked Sendable {
                                      candidate: NativeAttachmentDraftCoordinator.MixedSaveCandidate) throws -> String? {
         guard let relocation = captured.relocation else { return nil }
         try requireMixedSaveRelocation(relocation)
+        guard let record = captured.binding?.record, NativeAttachmentDraftCoordinator.recordedManagedURI(record) == nil else { return nil }
         guard case .baseline(let observation) = candidate.authority else { throw Self.ownedSaveFailure }
 
         guard observation.proof != nil else { return nil }
@@ -11991,18 +12139,15 @@ private final class Engine: @unchecked Sendable {
             if let binding {
                 let managedURI = try mixedSaveManagedURI()
                 if !Self.ownedEqual(frozenManagedURI, managedURI) {
-                    guard selection.isComplete, settlement != nil, !history.isEmpty, stages.isEmpty,
-                          history.allSatisfy({ $0["kind"] as? String == "remove" }), authorities.allSatisfy({ authority in
-                              if case .baseline = authority { return true }; return false
-                          }) else { throw Self.ownedSaveFailure }
                     relocation = try Self.mixedSaveRelocation(original: frozenManagedURI, current: managedURI)
                 }
                 switch binding.record {
                 case .availability(let record):
-                    guard selection == .completeAvailability, relocation == nil,
+                    guard selection == .completeAvailability,
                           Self.ownedEqual(try NativeAttachmentDraftStore.availabilityFingerprint(record), fingerprint),
                           Self.ownedEqual(record.session.checkpoint, snapshot),
-                          Self.equalJSON(try NativeJSON.jsonObject(with: Data(NativeAttachmentDraftCoordinator.availabilitySaveLineageJSON(record, managedDirectoryURI: managedURI).utf8)), owned),
+                          Self.equalJSON(try NativeJSON.jsonObject(with: Data(NativeAttachmentDraftCoordinator.availabilitySaveLineageJSON(record,
+                            managedDirectoryURI: relocation?.originalManagedURI ?? managedURI).utf8)), owned),
                           record.operations.compactMap({ op in if case .owned = op.resource { return op.requestId }; return nil }) == stages else { throw Self.ownedSaveFailure }
                 case .mixed(let record):
                     guard selection != .completeAvailability,
@@ -12292,6 +12437,7 @@ private final class Engine: @unchecked Sendable {
             let turn = MixedSaveTurn(generation: attachmentGeneration, runtime: runtime, jobs: jobs, record: prepared.binding,
                 editor: try mixedSaveFileBinding(editorDrafts.url, maximumBytes: 3_000_000))
             turn.validated = try mixedSaveJournal(command, checkingNative: false)
+            _ = try draftManagedURI(prepared.binding.record)
             try requireUnjournaledMixedSave(prepared, turn: turn, attempt: nil, cancellation: cancellation)
             try editorDrafts.freezeOwnedSaveMatching(expected: prepared.snapshot, attempt: attempt)
             turn.editor = try mixedSaveFileBinding(editorDrafts.url, maximumBytes: 3_000_000)
@@ -12591,7 +12737,10 @@ private final class Engine: @unchecked Sendable {
             }
 
             _ = try requireMixedSaveAuthority(command, turn: turn, cancellation: cancellation, editorAbsent: true)
-            if let relocation = captured.relocation, relocation.containerComponentIndex != nil {
+            if let record = turn.record?.record, NativeAttachmentDraftCoordinator.recordedManagedURI(record) != nil {
+                logMovedDraft(record, outcome: "saved")
+                _ = try requireMixedSaveAuthority(command, turn: turn, cancellation: cancellation, editorAbsent: true)
+            } else if let relocation = captured.relocation, relocation.containerComponentIndex != nil {
                 try requireMixedSaveRelocation(relocation)
                 _ = try? invoke("attachmentDraftAcknowledged", arguments: ["container-relocation", "confirmed"])
                 _ = try requireMixedSaveAuthority(command, turn: turn, cancellation: cancellation, editorAbsent: true)
@@ -13286,6 +13435,10 @@ private final class Engine: @unchecked Sendable {
                     try requireUnjournaledDiscard(command, turn: turn, cancellation: cancellation)
                 }
             }
+            try requireUnchangedDiscardFiles((turn.availabilityPlan ?? []).compactMap { op in
+                guard case .owned = op.resource else { return nil }
+                return try NativeAttachmentDraftCoordinator.availabilityOwnedOperation(op)
+            }, command: command, turn: turn, coordinator: coordinator, cancellation: cancellation)
             #if DEBUG
             try attachmentDraftHooks?.boundary?(.beforeDiscardFinishJournal)
             #endif
@@ -13297,6 +13450,17 @@ private final class Engine: @unchecked Sendable {
             _ = try requireMixedDiscardAuthority(command, turn: turn, cancellation: cancellation)
             return try executeAvailabilityDiscard(command, turn: turn, cancellation: cancellation).value()
         } catch { throw Self.ownedDiscardFailure }
+    }
+
+    private func requireUnchangedDiscardFiles(_ operations: [NativeAttachmentDraftStore.Operation], command: PendingCommand,
+                                              turn: OwnedDiscardTurn, coordinator: NativeAttachmentDraftCoordinator,
+                                              cancellation: NativeAttachmentCancellation) throws {
+        for op in operations where op.published == nil { try coordinator.requireUnchangedDiscardedStage(op) }
+        for op in operations where try coordinator.discardedFileIsPresent(op) {
+            _ = try durableAttachmentReferenceRetirement(targetURI: op.targetURI, cancellation: cancellation, retainDurableReference: true,
+                requireOwner: { try self.requireUnjournaledDiscard(command, turn: turn, cancellation: cancellation) },
+                retire: { try coordinator.requireUnchangedDiscardedFile(op, cancellation: cancellation); return "unchanged" })
+        }
     }
 
     private func requireMixedDiscardEvidence(_ command: PendingCommand, turn: OwnedDiscardTurn,
@@ -13418,6 +13582,7 @@ private final class Engine: @unchecked Sendable {
                     try requireUnjournaledDiscard(command, turn: turn, cancellation: cancellation)
                 }
             }
+            try requireUnchangedDiscardFiles(turn.mixedPlan ?? [], command: command, turn: turn, coordinator: coordinator, cancellation: cancellation)
             #if DEBUG
             try attachmentDraftHooks?.boundary?(.beforeDiscardFinishJournal)
             #endif
@@ -13503,6 +13668,7 @@ private final class Engine: @unchecked Sendable {
                 }
             }
             try cancellation.check()
+            try requireUnchangedDiscardFiles(record.operations, command: command, turn: turn, coordinator: coordinator, cancellation: cancellation)
             #if DEBUG
             try attachmentDraftHooks?.boundary?(.beforeDiscardFinishJournal)
             #endif
@@ -13812,7 +13978,15 @@ private final class Engine: @unchecked Sendable {
               try mixedSaveFileBinding(journalURL, maximumBytes: Self.ownedSaveMaximumBytes) == nil else { throw Self.ownedDiscardFailure }
         pending = nil
         _ = try? invoke("attachmentDraftAcknowledged", arguments: [captured.version == 7 ? "availability-discard" : "discard-mixed", captured.version == 7 ? "settled" : "confirmed"])
+        if let record = turn.mixedBinding?.record { logMovedDraft(record, outcome: "discarded") }
+        releaseProviderCopy(discardedSession: captured.session)
         return terminal
+    }
+    private func releaseProviderCopy(discardedSession: String) {
+        guard let copy = providerCopy, let receipt = copy.receipt, Self.ownedEqual(copy.session, discardedSession) else { return }
+        _ = try? copy.jobs.retireProviderSource(receipt, requireOwner: { try requireProviderOwner(copy) })
+        providerCopy = nil
+        _ = try? invoke("attachmentDraftAcknowledged", arguments: ["discarded-file-copy", "confirmed"])
     }
 
     private func finishOwnedDiscardTerminal(_ command: PendingCommand, turn: OwnedDiscardTurn,
@@ -13852,6 +14026,7 @@ private final class Engine: @unchecked Sendable {
               try ownedDiscardJournal(command).record == nil, try ownedJournalIsAbsent() else { throw Self.ownedDiscardFailure }
         pending = nil
         _ = try? invoke("attachmentDraftAcknowledged", arguments: [captured.version == 3 ? "discard-unstarted" : "discard-finish", "confirmed"])
+        if let record = captured.record { logMovedDraft(.legacy(record), outcome: "discarded") }
         return terminal
     }
 
@@ -13920,7 +14095,8 @@ private final class Engine: @unchecked Sendable {
                       current.attempt.map({ Self.ownedEqual($0, attempt) }) == true else { throw Self.ownedSaveFailure }
             }
             try requireExactOwner()
-            let lineage = try NativeAttachmentDraftCoordinator.availabilitySaveLineageJSON(record, managedDirectoryURI: mixedSaveManagedURI())
+            let lineage = try NativeAttachmentDraftCoordinator.availabilitySaveLineageJSON(record,
+                managedDirectoryURI: draftManagedURI(binding.record))
             _ = try invoke("attachmentDraftValidateLineageV5", arguments: [lineage]); try requireExactOwner()
             try editorDrafts.preflightOwnedSave(expected: snapshot, attempt: attempt)
             try editorDrafts.thawOwnedSaveMatching(expected: snapshot, attempt: attempt)
@@ -13944,7 +14120,7 @@ private final class Engine: @unchecked Sendable {
             if (try? Self.completeOriginalRequest(attempt)) != nil { selection = record.version == 4 ? .completeHash : .complete }
             else { _ = try Self.ownedOriginalRequest(attempt); selection = .legacy }
             let lineage = try NativeAttachmentDraftCoordinator.mixedSaveLineageJSON(record,
-                managedDirectoryURI: mixedSaveManagedURI(), selection: selection)
+                managedDirectoryURI: draftManagedURI(binding.record), selection: selection)
             _ = try invoke(record.version == 4 ? "attachmentDraftValidateLineageV4" : "attachmentDraftValidateLineageV3", arguments: [lineage])
             try editorDrafts.preflightOwnedSave(expected: snapshot, attempt: attempt)
             try requireExactOwner()
@@ -14418,7 +14594,7 @@ private final class Engine: @unchecked Sendable {
                 "INVALID_INPUT: OmniFocus source exceeds 16 MiB", "INVALID_INPUT: OmniFocus import result exceeds 64 KiB",
                 "INVALID_INPUT: Backup source exceeds 128 MiB", "INVALID_INPUT: Recovery snapshot exceeds 128 MiB",
                 "INVALID_INPUT: Prepared backup plan exceeds 512 MiB", "INVALID_INPUT: Recovery snapshot is not a valid backup"
-            ].contains(failure.message) { throw CoreHostRejection(message: failure.message) }
+            ].contains(failure.message) { throw CoreHostRejection(failure) }
             throw CoreHostRejection(message: "INVALID_INPUT: Backup merge could not be prepared")
         }
 
@@ -14449,7 +14625,7 @@ private final class Engine: @unchecked Sendable {
     func backupSnapshotRestoreModel(_ encoded: String) throws -> String {
         try backupAdmission()
         let reference = try backupSnapshotReference(encoded)
-        return try invoke("backupSnapshotRestoreModel", arguments: [reference.name])
+        return try invoke("backupSnapshotRestoreModel", arguments: [reference.name, "undo", (try? backupOperationFiles.readSnapshot(reference)) ?? ""])
     }
 
     func backupDocumentResultModel(_ encoded: String) throws -> String {
@@ -14479,7 +14655,7 @@ private final class Engine: @unchecked Sendable {
                 "INVALID_INPUT: OmniFocus source exceeds 16 MiB", "INVALID_INPUT: OmniFocus import result exceeds 64 KiB",
                 "INVALID_INPUT: Backup source exceeds 128 MiB", "INVALID_INPUT: Recovery snapshot exceeds 128 MiB",
                 "INVALID_INPUT: Prepared backup plan exceeds 512 MiB", "INVALID_INPUT: Recovery snapshot is not a valid backup"
-            ].contains(failure.message) { throw CoreHostRejection(message: failure.message) }
+            ].contains(failure.message) { throw CoreHostRejection(failure) }
             throw CoreHostRejection(message: "INVALID_INPUT: Recovery snapshot could not be prepared")
         }
         return try commitBackupOperation(operation)
@@ -14594,7 +14770,7 @@ private final class Engine: @unchecked Sendable {
         }
         let epoch: Int64
         do { epoch = try captureLinesDataVersion() }
-        catch { throw CoreHostRejection(message: error.localizedDescription) }
+        catch { throw CoreHostRejection(error) }
         func current() throws {
             var now = stat()
             guard started, !closed, lockFD >= 0, context === runtime, attachmentGeneration == generation,
@@ -14624,7 +14800,7 @@ private final class Engine: @unchecked Sendable {
             let name = try backupOperationFiles.nextSnapshotName(at: Date())
             reference = try backupOperationFiles.prepare(id: id, planJSON: planJSON,
                 newSnapshot: (name: name, content: recoveryJSON), existingSnapshot: nil)
-        } catch { throw CoreHostRejection(message: error.localizedDescription) }
+        } catch { throw CoreHostRejection(error) }
 
         do {
             command = PendingCommand(version: 2, method: "captureLinesCommit", argumentsJSON: try backupJSON([backupEncoded(reference)]))
@@ -14635,7 +14811,7 @@ private final class Engine: @unchecked Sendable {
             if let turn = retainedOrdinaryTurn { _ = try ordinaryJournalArguments(command); turn.command = command }
         } catch {
             try? backupOperationFiles.discard(reference, provenRejected: true)
-            throw CoreHostRejection(message: error.localizedDescription)
+            throw CoreHostRejection(error)
         }
         pending = command
         try persist(command)
@@ -14802,7 +14978,7 @@ private final class Engine: @unchecked Sendable {
                 guard let values = try NativeJSON.jsonObject(with: Data(argumentsJSON.utf8)) as? [String],
                       values.count == 1 else { throw Self.pomodoroFailure }
                 freshPomodoroRequest = try capturePomodoroRequest(Self.pomodoroRequest(values[0]))
-            } catch { throw CoreHostRejection(message: error.localizedDescription) }
+            } catch { throw CoreHostRejection(error) }
         } else { freshPomodoroRequest = nil }
         let mutation = registered?.journaled == true
         if method == "gettingStarted" {
@@ -14950,29 +15126,29 @@ private final class Engine: @unchecked Sendable {
             }
         }
         catch {
-            if (method == "captureLinesSubmit" || Self.checklistMovePrefix(method) != nil), pending == nil { throw CoreHostRejection(message: error.localizedDescription) }
+            if (method == "captureLinesSubmit" || Self.checklistMovePrefix(method) != nil), pending == nil { throw CoreHostRejection(error) }
             if (Self.conversionPrefix(method) != nil || ["taskPromoteOptions", "projectToSectionOptions", "sectionMoveToProjectOptions"].contains(method)), pending == nil {
-                throw CoreHostRejection(message: error.localizedDescription)
+                throw CoreHostRejection(error)
             }
             if (Self.historyTaskWritePrefix(method) != nil || ["referenceTasksRemoveTagWrite", "referenceTasksRemoveTagRetryOutcome", "referenceTasksAddTagWrite", "inboxTasksAddTagWrite", "projectTasksAddTagWrite", "inboxTasksRemoveTagWrite", "projectTasksRemoveTagWrite", "inboxTasksOrganizeWrite", "projectTasksOrganizeWrite", "inboxOrganizeDestinationCreateWrite", "projectOrganizeDestinationCreateWrite", "referenceTasksAddTagRetryOutcome", "inboxTasksAddTagRetryOutcome", "projectTasksAddTagRetryOutcome", "inboxTasksRemoveTagRetryOutcome", "projectTasksRemoveTagRetryOutcome", "inboxTasksOrganizeRetryOutcome", "projectTasksOrganizeRetryOutcome", "inboxOrganizeDestinationCreateRetryOutcome", "projectOrganizeDestinationCreateRetryOutcome", "referenceTasksMoveWrite", "referenceTasksMoveRetryOutcome", "referenceTasksMoveNotice", "inboxTasksMoveWrite", "projectTasksMoveWrite", "inboxTasksMoveRetryOutcome", "projectTasksMoveRetryOutcome", "inboxTasksMoveNotice", "projectTasksMoveNotice"].contains(method)), pending == nil {
-                throw CoreHostRejection(message: error.localizedDescription)
+                throw CoreHostRejection(error)
             }
             if ["archivedTaskRestoreWrite", "archivedTaskRestoreRetryOutcome", "archivedTasksRestoreWrite", "archivedTasksRestoreRetryOutcome", "trashItemsRestoreWrite", "trashItemsPurgeWrite", "trashItemsRestoreRetryOutcome", "trashItemsPurgeRetryOutcome", "archivedTasksDeleteWrite", "archivedTasksDeleteRetryOutcome", "archivedTasksDeleteUndoWrite", "projectTasksDeleteWrite", "projectTasksDeleteUndoWrite", "archivedTasksDeleteUndoRetryOutcome", "projectTasksDeleteRetryOutcome", "projectTasksDeleteUndoRetryOutcome", "reviewTaskWrite", "taskCancellationUndo", "taskCompletion", "taskCompletionUndo", "taskCompletionRetryOutcome", "taskCompletionUndoRetryOutcome", "inboxUndo", "inboxUndoRetryOutcome", "taskDelete", "taskDeleteReceiptOutcome", "taskDeleteUndo", "taskDeleteUndoReceiptOutcome", "taskPromote", "trashTaskRestoreWrite", "trashTaskRestoreRetryOutcome", "trashProjectRestoreWrite", "trashProjectRestoreRetryOutcome", "projectDeleteWrite", "projectDeleteRetryOutcome", "projectDeleteReceiptOutcome", "projectDeleteUndo", "projectDeleteUndoRetryOutcome", "projectDuplicateWrite", "projectDuplicateRetryOutcome", "projectLifecycleWrite", "projectLifecycleRetryOutcome"].contains(method), pending == nil {
-                throw CoreHostRejection(message: error.localizedDescription)
+                throw CoreHostRejection(error)
             }
             if ["unassignedAreaColorOptions", "unassignedAreaColorWrite", "unassignedAreaColorRetryOutcome"].contains(method), pending == nil {
-                throw CoreHostRejection(message: error.localizedDescription)
+                throw CoreHostRejection(error)
             }
             if ["somedaySectionOrderOptions", "somedaySectionOrderWrite", "somedaySectionOrderRetryOutcome"].contains(method), pending == nil {
-                throw CoreHostRejection(message: error.localizedDescription)
+                throw CoreHostRejection(error)
             }
             if Self.somedayMovePublicMethods.contains(method), pending == nil {
-                throw CoreHostRejection(message: error.localizedDescription)
+                throw CoreHostRejection(error)
             }
             if ["gtdArchiveOptions", "gtdTaskEditorFieldOptions", "archiveRetentionOptions", "archiveRetentionReview", "captureCopilotEdit", "captureCopilotSubmit"].contains(method), pending == nil {
-                throw CoreHostRejection(message: error.localizedDescription)
+                throw CoreHostRejection(error)
             }
-            if ["mindSweepAdd", "weeklyReviewProjectTaskWrite", "inboxCommit", "inboxSkip", "inboxUndo", "checklistSave", "checklistReset", "projectCreate", "projectCreateRetryOutcome", "projectSectionOptions", "projectSectionCreate", "projectSectionCreateRetryOutcome", "projectSectionRenameOptions", "projectSectionRename", "projectSectionRenameRetryOutcome", "projectSectionDeleteOptions", "projectSectionDelete", "projectSectionDeleteRetryOutcome", "projectSectionOrderOptions", "projectSectionOrder", "projectSectionOrderRetryOutcome", "projectMoveWrite", "projectMoveRetryOutcome", "notificationSetting", "deviceCalendarSetting", "appLockOptions", "appLock", "appLockRetryOutcome", "gtdWorkflowOptions", "gtdPomodoroOptions", "gtdReviewOptions", "gtdInboxOptions", "gtdCaptureAreaOptions", "gtdCaptureParseOptions", "gtdCaptureAudioOptions", "gtdTaskEditorOpenOptions", "gtdTaskEditorPresetOptions", "gtdTaskEditorFieldOptions", "gtdWorkflowDraft", "gtdWorkflow", "gtdWorkflowRetryOutcome", "generalPreferenceOptions", "manageTaxonomyOptions", "managePersonEditOptions", "generalPreference", "manageTaxonomy", "managePersonEdit", "generalPreferenceRetryOutcome", "manageTaxonomyRetryOutcome", "managePersonEditRetryOutcome", "managePersonDeleteOptions", "managePersonDelete", "managePersonDeleteRetryOutcome", "managePersonCreateResolve", "managePersonCreate", "managePersonCreateRetryOutcome", "areaCreateResolve", "areaCreate", "manageAreaCreate", "areaCreateRetryOutcome", "areaColor", "areaColorRetryOutcome", "areaRename", "areaRenameRetryOutcome", "manageAreaEdit", "manageAreaEditRetryOutcome", "areaOrder", "areaOrderRetryOutcome", "areaDelete", "areaDeleteRetryOutcome", "manageAreaDelete", "manageAreaDeleteRetryOutcome", "focusGroupOptions", "focusGroupWrite", "focusGroupRetryOutcome", "focusSortOptions", "focusSortWrite", "focusSortRetryOutcome", "taskListSortOptions", "taskListSortWrite", "taskListSortRetryOutcome", "somedaySectionCreateOptions", "somedaySectionCreateWrite", "somedaySectionCreateRetryOutcome", "somedaySectionRenameOptions", "somedaySectionRenameWrite", "somedaySectionRenameRetryOutcome", "somedayProjectSectionMoveWrite", "somedayProjectSectionMoveRetryOutcome", "somedaySectionDeleteOptions", "somedaySectionDeleteWrite", "somedaySectionDeleteRetryOutcome", "somedaySectionTaskOptions", "somedaySectionTaskPrepare", "somedaySectionTaskCommit", "somedaySectionTaskRetryOutcome", "projectFocusOptions", "projectFocusWrite", "projectFocusRetryOutcome", "taskFocusOptions", "taskFocusWrite", "taskFocusRetryOutcome", "focusOrderOptions", "focusOrderWrite", "focusOrderRetryOutcome", "focusSavedFilterOptions", "savedSearchOptions", "focusSavedFilterWrite", "savedSearchWrite", "focusSavedFilterRetryOutcome", "savedSearchRetryOutcome", "projectRenameOptions", "projectRenameWrite", "projectRenameRetryOutcome", "projectFlowOptions", "projectFlowModeOptions", "projectSectionFlowOptions", "projectFlowWrite", "projectFlowRetryOutcome", "projectTaskSortOptions", "projectTaskSortWrite", "projectTaskSortRetryOutcome", "projectTaskOrderWrite", "projectTaskOrderRetryOutcome", "projectNotesEditOptions", "projectNotesReferenceTarget", "projectNotesDraftDirection", "projectNotesWrite", "projectNotesWriteRetryOutcome", "projectTagsEditOptions", "projectTagsWrite", "projectTagsWriteRetryOutcome", "projectAttachmentEditOptions", "projectAttachmentWrite", "projectFileRemoveWrite", "projectAttachmentWriteRetryOutcome", "projectFileRemoveWriteRetryOutcome", "projectStatusOptions", "projectStatusWrite", "projectStatusRetryOutcome", "projectDateOptions", "projectDateWrite", "projectDateRetryOutcome", "projectAreaOptions", "projectAreaWrite", "projectAreaRetryOutcome", "projectCalendarReferenceOptions", "projectCalendarReferenceWrite", "projectCalendarReferenceRetryOutcome"].contains(method), pending == nil { throw CoreHostRejection(message: error.localizedDescription) }
+            if ["mindSweepAdd", "weeklyReviewProjectTaskWrite", "inboxCommit", "inboxSkip", "inboxUndo", "checklistSave", "checklistReset", "projectCreate", "projectCreateRetryOutcome", "projectSectionOptions", "projectSectionCreate", "projectSectionCreateRetryOutcome", "projectSectionRenameOptions", "projectSectionRename", "projectSectionRenameRetryOutcome", "projectSectionDeleteOptions", "projectSectionDelete", "projectSectionDeleteRetryOutcome", "projectSectionOrderOptions", "projectSectionOrder", "projectSectionOrderRetryOutcome", "projectMoveWrite", "projectMoveRetryOutcome", "notificationSetting", "deviceCalendarSetting", "appLockOptions", "appLock", "appLockRetryOutcome", "gtdWorkflowOptions", "gtdPomodoroOptions", "gtdReviewOptions", "gtdInboxOptions", "gtdCaptureAreaOptions", "gtdCaptureParseOptions", "gtdCaptureAudioOptions", "gtdTaskEditorOpenOptions", "gtdTaskEditorPresetOptions", "gtdTaskEditorFieldOptions", "gtdWorkflowDraft", "gtdWorkflow", "gtdWorkflowRetryOutcome", "generalPreferenceOptions", "manageTaxonomyOptions", "managePersonEditOptions", "generalPreference", "manageTaxonomy", "managePersonEdit", "generalPreferenceRetryOutcome", "manageTaxonomyRetryOutcome", "managePersonEditRetryOutcome", "managePersonDeleteOptions", "managePersonDelete", "managePersonDeleteRetryOutcome", "managePersonCreateResolve", "managePersonCreate", "managePersonCreateRetryOutcome", "areaCreateResolve", "areaCreate", "manageAreaCreate", "areaCreateRetryOutcome", "areaColor", "areaColorRetryOutcome", "areaRename", "areaRenameRetryOutcome", "manageAreaEdit", "manageAreaEditRetryOutcome", "areaOrder", "areaOrderRetryOutcome", "areaDelete", "areaDeleteRetryOutcome", "manageAreaDelete", "manageAreaDeleteRetryOutcome", "focusGroupOptions", "focusGroupWrite", "focusGroupRetryOutcome", "focusSortOptions", "focusSortWrite", "focusSortRetryOutcome", "taskListSortOptions", "taskListSortWrite", "taskListSortRetryOutcome", "somedaySectionCreateOptions", "somedaySectionCreateWrite", "somedaySectionCreateRetryOutcome", "somedaySectionRenameOptions", "somedaySectionRenameWrite", "somedaySectionRenameRetryOutcome", "somedayProjectSectionMoveWrite", "somedayProjectSectionMoveRetryOutcome", "somedaySectionDeleteOptions", "somedaySectionDeleteWrite", "somedaySectionDeleteRetryOutcome", "somedaySectionTaskOptions", "somedaySectionTaskPrepare", "somedaySectionTaskCommit", "somedaySectionTaskRetryOutcome", "projectFocusOptions", "projectFocusWrite", "projectFocusRetryOutcome", "taskFocusOptions", "taskFocusWrite", "taskFocusRetryOutcome", "focusOrderOptions", "focusOrderWrite", "focusOrderRetryOutcome", "focusSavedFilterOptions", "savedSearchOptions", "focusSavedFilterWrite", "savedSearchWrite", "focusSavedFilterRetryOutcome", "savedSearchRetryOutcome", "projectRenameOptions", "projectRenameWrite", "projectRenameRetryOutcome", "projectFlowOptions", "projectFlowModeOptions", "projectSectionFlowOptions", "projectFlowWrite", "projectFlowRetryOutcome", "projectTaskSortOptions", "projectTaskSortWrite", "projectTaskSortRetryOutcome", "projectTaskOrderWrite", "projectTaskOrderRetryOutcome", "projectNotesEditOptions", "projectNotesReferenceTarget", "projectNotesDraftDirection", "projectNotesWrite", "projectNotesWriteRetryOutcome", "projectTagsEditOptions", "projectTagsWrite", "projectTagsWriteRetryOutcome", "projectAttachmentEditOptions", "projectAttachmentWrite", "projectFileRemoveWrite", "projectAttachmentWriteRetryOutcome", "projectFileRemoveWriteRetryOutcome", "projectStatusOptions", "projectStatusWrite", "projectStatusRetryOutcome", "projectDateOptions", "projectDateWrite", "projectDateRetryOutcome", "projectAreaOptions", "projectAreaWrite", "projectAreaRetryOutcome", "projectCalendarReferenceOptions", "projectCalendarReferenceWrite", "projectCalendarReferenceRetryOutcome"].contains(method), pending == nil { throw CoreHostRejection(error) }
             throw error
         }
         if pomodoroOwned {
@@ -15018,7 +15194,7 @@ private final class Engine: @unchecked Sendable {
                     let result = try invoke(method, arguments: [expanded])
                     guard result.utf8.count <= 2_100_000 else { throw HostFailure("INVALID_INPUT: Next action options are too large") }
                     return result
-                } catch { throw CoreHostRejection(message: error.localizedDescription) }
+                } catch { throw CoreHostRejection(error) }
             }
             if let prefix = Self.conversionPrefix(method), method == prefix + "RetryOutcome" {
                 throw CoreHostRejection(message: "STALE_REVISION: Conversion has no pending journal")
@@ -15107,7 +15283,7 @@ private final class Engine: @unchecked Sendable {
                     return value
                 } catch let failure as HostFailure {
                     guard failure.message.hasPrefix("STALE_REVISION:") || failure.message.hasPrefix("INVALID_INPUT:") else { throw failure }
-                    throw CoreHostRejection(message: failure.message)
+                    throw CoreHostRejection(failure)
                 }
             }
             if ["focusGroupRetryOutcome", "focusSortRetryOutcome", "taskListSortRetryOutcome", "unassignedAreaColorRetryOutcome", "somedaySectionCreateRetryOutcome", "somedaySectionRenameRetryOutcome", "somedayProjectSectionMoveRetryOutcome", "somedaySectionDeleteRetryOutcome", "somedaySectionOrderRetryOutcome", "somedaySectionTaskRetryOutcome", "projectCreateRetryOutcome", "projectSectionCreateRetryOutcome", "projectSectionRenameRetryOutcome", "projectSectionDeleteRetryOutcome", "projectSectionOrderRetryOutcome", "projectMoveRetryOutcome", "appLockRetryOutcome", "gtdWorkflowRetryOutcome", "generalPreferenceRetryOutcome", "manageTaxonomyRetryOutcome", "managePersonEditRetryOutcome", "managePersonDeleteRetryOutcome", "managePersonCreateRetryOutcome", "areaCreateRetryOutcome", "areaColorRetryOutcome", "areaRenameRetryOutcome", "manageAreaEditRetryOutcome", "areaOrderRetryOutcome", "areaDeleteRetryOutcome", "manageAreaDeleteRetryOutcome", "projectFocusRetryOutcome", "taskFocusRetryOutcome", "focusOrderRetryOutcome", "focusSavedFilterRetryOutcome", "savedSearchRetryOutcome", "projectRenameRetryOutcome", "projectFlowRetryOutcome", "projectTaskSortRetryOutcome", "projectTaskOrderRetryOutcome", "projectNotesWriteRetryOutcome", "projectTagsWriteRetryOutcome", "projectAttachmentWriteRetryOutcome", "projectFileRemoveWriteRetryOutcome", "projectStatusRetryOutcome", "projectDateRetryOutcome", "projectAreaRetryOutcome", "projectCalendarReferenceRetryOutcome"].contains(method) {
@@ -15186,7 +15362,7 @@ private final class Engine: @unchecked Sendable {
                 }
                 catch let failure as HostFailure {
                     guard failure.message.hasPrefix("STALE_REVISION:") || failure.message.hasPrefix("INVALID_INPUT:") else { throw failure }
-                    throw CoreHostRejection(message: failure.message)
+                    throw CoreHostRejection(failure)
                 }
             }
             let value: String
@@ -15209,7 +15385,7 @@ private final class Engine: @unchecked Sendable {
                         throw HostFailure("Attachment draft command failed")
                     }
                     guard ["gtdTaskEditorPresetOptions", "gtdTaskEditorFieldOptions"].contains(method), failure.message.hasPrefix("INVALID_INPUT:") else { throw failure }
-                    throw CoreHostRejection(message: failure.message)
+                    throw CoreHostRejection(failure)
                 }
             }
             if ["inboxStart", "inboxEnd"].contains(method) { confirmedInboxDecisionEnvelope = nil }
@@ -15322,7 +15498,7 @@ private final class Engine: @unchecked Sendable {
                       let expected = options["expected"] as? [String: Any],
                       Self.validGtdWorkflowExpected(expected, type: "taskEditorFieldVisible"),
                       let editor = options["taskEditor"] as? [String: Any],
-                      Set(editor.keys) == Set(["title", "description", "groups", "initiallyExpanded", "expandedResetKey"]),
+                      Set(editor.keys) == Set(["title", "description", "groups", "headerFields", "initiallyExpanded", "expandedResetKey"]),
                       editor["title"] is String, editor["description"] is String,
                       let initiallyExpanded = editor["initiallyExpanded"] as? [String: Any],
                       Set(initiallyExpanded.keys) == sections,
@@ -15346,11 +15522,19 @@ private final class Engine: @unchecked Sendable {
                 }
                 let groupIDs = groups.compactMap { $0["id"] as? String }
                 guard groupIDs.count == groups.count, Set(groupIDs).count == groups.count,
-                      Set(groupIDs).isSubset(of: sections), groupIDs.contains("basic") else {
+                      Set(groupIDs).isSubset(of: sections),
+                      let headerRows = editor["headerFields"] as? [[String: Any]],
+                      headerRows.compactMap({ $0["id"] as? String }) == ["status", "project", "area"] else {
                     throw HostFailure("Malformed Task Editor field options")
                 }
                 var seen = Set<String>()
-                guard groups.allSatisfy({ group in
+                guard headerRows.allSatisfy({ row in
+                    guard Set(row.keys) == Set(["id", "label", "visible", "status", "visibility"]),
+                          let field = row["id"] as? String, seen.insert(field).inserted,
+                          row["label"] is String, Self.isBoolean(row["visible"]), row["status"] is String,
+                          Self.validTaskEditorVisibility(row["visibility"], field: field, visible: row["visible"]) else { return false }
+                    return true
+                }), groups.allSatisfy({ group in
                     guard Set(group.keys) == Set(["id", "title", "count", "fields"]),
                           let section = group["id"] as? String, group["title"] is String,
                           let rows = group["fields"] as? [[String: Any]], !rows.isEmpty,
@@ -15360,13 +15544,7 @@ private final class Engine: @unchecked Sendable {
                               let field = row["id"] as? String, Self.taskEditorFields.contains(field),
                               seen.insert(field).inserted,
                               row["label"] is String, Self.isBoolean(row["visible"]), row["status"] is String,
-                              let visibility = row["visibility"] as? [String: Any],
-                              Set(visibility.keys) == Set(["accessibilityLabel", "edit"]),
-                              visibility["accessibilityLabel"] is String,
-                              Self.validGtdWorkflowEdit(visibility["edit"]),
-                              let edit = visibility["edit"] as? [String: Any],
-                              edit["type"] as? String == "taskEditorFieldVisible", edit["field"] as? String == field,
-                              edit["value"] as? Bool == !(row["visible"] as? Bool ?? false),
+                              Self.validTaskEditorVisibility(row["visibility"], field: field, visible: row["visible"]),
                               Self.validTaskEditorFieldSheet(row["sheet"], row: row, groupID: section, groupTitle: group["title"] as? String ?? "") else { return false }
                         return true
                     }
@@ -15490,7 +15668,7 @@ private final class Engine: @unchecked Sendable {
             if ["gtdWorkflowOptions", "gtdReviewOptions", "gtdInboxOptions"].contains(method) {
                 let reviewing = method == "gtdReviewOptions", inboxing = method == "gtdInboxOptions"
                 let contentKey = inboxing ? "inbox" : reviewing ? "review" : "hub"
-                let fields = inboxing ? ["inboxTwoMinute", "inboxProjectFirst", "inboxContextStep", "inboxSchedule"] : reviewing ? ["dailyReviewFocusStep", "weeklyReviewContextStep"] : ["defaultScheduleTime", "focusTaskLimit", "focusIncludeStartDates", "defaultProjectFlowMode", "pomodoro", "matrix"]
+                let fields = inboxing ? ["inboxTwoMinute", "inboxProjectFirst", "inboxContextStep", "inboxSchedule"] : reviewing ? ["dailyReviewFocusStep", "weeklyReviewContextStep"] : ["defaultScheduleTime", "focusTaskLimit", "focusIncludeStartDates", "defaultProjectFlowMode", "defaultProjectTaskStatus", "pomodoro", "matrix"]
                 guard value.utf8.count <= 65_536,
                       let options = try NativeJSON.jsonObject(with: Data(value.utf8)) as? [String: Any],
                       Set(options.keys) == Set([contentKey, "expected"]),
@@ -15672,19 +15850,19 @@ private final class Engine: @unchecked Sendable {
         if method == "focusGroupWrite" {
             do { _ = try invoke("focusGroupValidate", arguments: args) }
             catch let failure as HostFailure where failure.message.hasPrefix("INVALID_INPUT:") {
-                throw CoreHostRejection(message: failure.message)
+                throw CoreHostRejection(failure)
             }
         }
         if method == "focusSortWrite" {
             do { _ = try invoke("focusSortValidate", arguments: args) }
             catch let failure as HostFailure where failure.message.hasPrefix("INVALID_INPUT:") {
-                throw CoreHostRejection(message: failure.message)
+                throw CoreHostRejection(failure)
             }
         }
         if method == "taskListSortWrite" {
             do { _ = try invoke("taskListSortValidate", arguments: args) }
             catch let failure as HostFailure where failure.message.hasPrefix("INVALID_INPUT:") {
-                throw CoreHostRejection(message: failure.message)
+                throw CoreHostRejection(failure)
             }
         }
         if method == "unassignedAreaColorWrite" {
@@ -15697,13 +15875,13 @@ private final class Engine: @unchecked Sendable {
                     return value
                 }
             } catch let failure as HostFailure where failure.message.hasPrefix("INVALID_INPUT:") || failure.message.hasPrefix("STALE_REVISION:") {
-                throw CoreHostRejection(message: failure.message)
+                throw CoreHostRejection(failure)
             }
         }
         if method == "somedaySectionCreateWrite" {
             do { _ = try invoke("somedaySectionCreateValidate", arguments: args) }
             catch let failure as HostFailure where failure.message.hasPrefix("INVALID_INPUT:") {
-                throw CoreHostRejection(message: failure.message)
+                throw CoreHostRejection(failure)
             }
         }
         if method == "somedayProjectSectionMoveWrite" {
@@ -15717,7 +15895,7 @@ private final class Engine: @unchecked Sendable {
                     return probed
                 }
             } catch let failure as HostFailure where failure.message.hasPrefix("INVALID_INPUT:") || failure.message.hasPrefix("STALE_REVISION:") {
-                throw CoreHostRejection(message: failure.message)
+                throw CoreHostRejection(failure)
             }
         }
         if method == "somedaySectionRenameWrite" {
@@ -15731,7 +15909,7 @@ private final class Engine: @unchecked Sendable {
                     return probed
                 }
             } catch let failure as HostFailure where failure.message.hasPrefix("INVALID_INPUT:") || failure.message.hasPrefix("STALE_REVISION:") {
-                throw CoreHostRejection(message: failure.message)
+                throw CoreHostRejection(failure)
             }
         }
         if method == "somedaySectionDeleteWrite" {
@@ -15739,7 +15917,7 @@ private final class Engine: @unchecked Sendable {
                 let expected = try invoke("somedaySectionDeleteValidate", arguments: args)
                 try validateSomedaySectionDeleteAcknowledgment(arguments: args, value: expected)
             } catch let failure as HostFailure where failure.message.hasPrefix("INVALID_INPUT:") || failure.message.hasPrefix("STALE_REVISION:") {
-                throw CoreHostRejection(message: failure.message)
+                throw CoreHostRejection(failure)
             }
         }
         if method == "somedaySectionOrderWrite" {
@@ -15747,7 +15925,7 @@ private final class Engine: @unchecked Sendable {
                 let expected = try invoke("somedaySectionOrderValidate", arguments: args)
                 try validateSomedaySectionOrderAcknowledgment(arguments: args, value: expected)
             } catch let failure as HostFailure where failure.message.hasPrefix("INVALID_INPUT:") || failure.message.hasPrefix("STALE_REVISION:") {
-                throw CoreHostRejection(message: failure.message)
+                throw CoreHostRejection(failure)
             }
         }
         if method == "somedaySectionTaskCommit" {
@@ -15760,7 +15938,7 @@ private final class Engine: @unchecked Sendable {
             }
             do { _ = try invoke("somedaySectionTaskValidate", arguments: args) }
             catch let failure as HostFailure where failure.message.hasPrefix("INVALID_INPUT:") {
-                throw CoreHostRejection(message: failure.message)
+                throw CoreHostRejection(failure)
             }
             preparedSomedaySectionTaskEnvelope = nil
         }
@@ -15905,7 +16083,7 @@ private final class Engine: @unchecked Sendable {
                 try Self.watchPomodoroPlanMatches(source, planJSON: planJSON)
                 command = PendingCommand(version: 2, method: Self.pomodoroMethod, argumentsJSON: try Self.ownedJSON([planJSON]))
                 _ = try invoke("pomodoroTransitionValidate", arguments: pomodoroJournalArguments(command))
-            } catch { throw CoreHostRejection(message: error.localizedDescription) }
+            } catch { throw CoreHostRejection(error) }
         } else if method == "pomodoroTransitionWrite" {
             try allowRetainedOrdinaryPreparation()
             do {
@@ -15921,7 +16099,7 @@ private final class Engine: @unchecked Sendable {
                       Self.equalJSON(try Self.pomodoroObject(planJSON, maximum: 2_000_000)["request"], request) else { throw Self.pomodoroFailure }
                 command = PendingCommand(version: 2, method: Self.pomodoroMethod, argumentsJSON: try Self.ownedJSON([planJSON]))
                 _ = try invoke("pomodoroTransitionValidate", arguments: pomodoroJournalArguments(command))
-            } catch { throw CoreHostRejection(message: error.localizedDescription) }
+            } catch { throw CoreHostRejection(error) }
         } else if ["somedaySectionMoveWrite", "somedaySectionMoveUndo", "somedaySectionBulkMoveWrite", "somedaySectionBulkMoveUndo"].contains(method) {
             try allowRetainedOrdinaryPreparation()
             do {
@@ -15929,7 +16107,7 @@ private final class Engine: @unchecked Sendable {
                 case .noop(let value): return .result(value)
                 case .command(let prepared): command = prepared
                 }
-            } catch { throw CoreHostRejection(message: error.localizedDescription) }
+            } catch { throw CoreHostRejection(error) }
         } else if method == "projectFocusWrite" {
             try allowRetainedOrdinaryPreparation()
             do {
@@ -15970,7 +16148,7 @@ private final class Engine: @unchecked Sendable {
                 command = PendingCommand(version: 2, method: "projectFocusCommit", argumentsJSON: encoded)
                 _ = try journalArguments(command)
                 _ = try invoke("projectFocusValidate", arguments: journalArguments(command))
-            } catch { throw CoreHostRejection(message: error.localizedDescription) }
+            } catch { throw CoreHostRejection(error) }
         } else if method == "taskFocusWrite" {
             try allowRetainedOrdinaryPreparation()
             do {
@@ -16012,7 +16190,7 @@ private final class Engine: @unchecked Sendable {
                 command = PendingCommand(version: 2, method: "taskFocusCommit", argumentsJSON: encoded)
                 _ = try journalArguments(command)
                 _ = try invoke("taskFocusValidate", arguments: journalArguments(command))
-            } catch { throw CoreHostRejection(message: error.localizedDescription) }
+            } catch { throw CoreHostRejection(error) }
         } else if method == "focusOrderWrite" {
             do {
                 let value = try invoke("focusOrderPrepare", arguments: args)
@@ -16044,7 +16222,7 @@ private final class Engine: @unchecked Sendable {
                 command = PendingCommand(version: 2, method: "focusOrderCommit", argumentsJSON: encoded)
                 _ = try journalArguments(command)
                 _ = try invoke("focusOrderValidate", arguments: journalArguments(command))
-            } catch { throw CoreHostRejection(message: error.localizedDescription) }
+            } catch { throw CoreHostRejection(error) }
         } else if method == "focusSavedFilterWrite" {
             do {
                 let value = try invoke("focusSavedFilterPrepare", arguments: args)
@@ -16076,7 +16254,7 @@ private final class Engine: @unchecked Sendable {
                 command = PendingCommand(version: 2, method: "focusSavedFilterCommit", argumentsJSON: encoded)
                 _ = try journalArguments(command)
                 _ = try invoke("focusSavedFilterValidate", arguments: journalArguments(command))
-            } catch { throw CoreHostRejection(message: error.localizedDescription) }
+            } catch { throw CoreHostRejection(error) }
         } else if method == "savedSearchWrite" {
             do {
                 let value = try invoke("savedSearchPrepare", arguments: args)
@@ -16108,7 +16286,7 @@ private final class Engine: @unchecked Sendable {
                 command = PendingCommand(version: 2, method: "savedSearchCommit", argumentsJSON: encoded)
                 _ = try journalArguments(command)
                 _ = try invoke("savedSearchValidate", arguments: journalArguments(command))
-            } catch { throw CoreHostRejection(message: error.localizedDescription) }
+            } catch { throw CoreHostRejection(error) }
         } else { return nil }
         return .command(command)
     }
@@ -16157,7 +16335,7 @@ private final class Engine: @unchecked Sendable {
                 command = PendingCommand(version: 2, method: "projectRenameCommit", argumentsJSON: encoded)
                 _ = try journalArguments(command)
                 _ = try invoke("projectRenameValidate", arguments: journalArguments(command))
-            } catch { throw CoreHostRejection(message: error.localizedDescription) }
+            } catch { throw CoreHostRejection(error) }
         } else if method == "projectFlowWrite" {
             try allowRetainedOrdinaryPreparation()
             do {
@@ -16197,7 +16375,7 @@ private final class Engine: @unchecked Sendable {
                 command = PendingCommand(version: 2, method: "projectFlowCommit", argumentsJSON: encoded)
                 _ = try journalArguments(command)
                 _ = try invoke("projectFlowValidate", arguments: journalArguments(command))
-            } catch { throw CoreHostRejection(message: error.localizedDescription) }
+            } catch { throw CoreHostRejection(error) }
         } else if method == "projectTaskSortWrite" {
             try allowRetainedOrdinaryPreparation()
             do {
@@ -16235,7 +16413,7 @@ private final class Engine: @unchecked Sendable {
                 guard encoded.utf8.count <= 12_000_000 else { throw HostFailure("INVALID_INPUT: Prepared Project task sort journal is too large") }
                 command = PendingCommand(version: 2, method: "projectTaskSortCommit", argumentsJSON: encoded)
                 _ = try invoke("projectTaskSortValidate", arguments: journalArguments(command))
-            } catch { throw CoreHostRejection(message: error.localizedDescription) }
+            } catch { throw CoreHostRejection(error) }
         } else if method == "projectTaskOrderWrite" {
             try allowRetainedOrdinaryPreparation()
             do {
@@ -16269,7 +16447,7 @@ private final class Engine: @unchecked Sendable {
                 command = PendingCommand(version: 2, method: "projectTaskOrderCommit", argumentsJSON: encoded)
                 _ = try journalArguments(command)
                 _ = try invoke("projectTaskOrderValidate", arguments: journalArguments(command))
-            } catch { throw CoreHostRejection(message: error.localizedDescription) }
+            } catch { throw CoreHostRejection(error) }
         } else if method == "projectNotesWrite" {
             try allowRetainedOrdinaryPreparation()
             do {
@@ -16311,7 +16489,7 @@ private final class Engine: @unchecked Sendable {
                 command = PendingCommand(version: 2, method: "projectNotesWriteCommit", argumentsJSON: encoded)
                 _ = try journalArguments(command)
                 _ = try invoke("projectNotesWriteValidate", arguments: journalArguments(command))
-            } catch { throw CoreHostRejection(message: error.localizedDescription) }
+            } catch { throw CoreHostRejection(error) }
         } else if method == "projectTagsWrite" {
             try allowRetainedOrdinaryPreparation()
             do {
@@ -16352,7 +16530,7 @@ private final class Engine: @unchecked Sendable {
                 command = PendingCommand(version: 2, method: "projectTagsWriteCommit", argumentsJSON: encoded)
                 _ = try journalArguments(command)
                 _ = try invoke("projectTagsWriteValidate", arguments: journalArguments(command))
-            } catch { throw CoreHostRejection(message: error.localizedDescription) }
+            } catch { throw CoreHostRejection(error) }
         } else if ["projectAttachmentWrite", "projectFileRemoveWrite"].contains(method) {
             let fileRemove = method == "projectFileRemoveWrite"
             let prefix = fileRemove ? "projectFileRemoveWrite" : "projectAttachmentWrite"
@@ -16394,7 +16572,7 @@ private final class Engine: @unchecked Sendable {
                 command = PendingCommand(version: 2, method: prefix + "Commit", argumentsJSON: encoded)
                 _ = try journalArguments(command)
                 _ = try invoke(prefix + "Validate", arguments: journalArguments(command))
-            } catch { throw CoreHostRejection(message: error.localizedDescription) }
+            } catch { throw CoreHostRejection(error) }
         } else if method == "projectStatusWrite" {
             try allowRetainedOrdinaryPreparation()
             do {
@@ -16439,7 +16617,7 @@ private final class Engine: @unchecked Sendable {
                 command = PendingCommand(version: 2, method: "projectStatusCommit", argumentsJSON: encoded)
                 _ = try journalArguments(command)
                 _ = try invoke("projectStatusValidate", arguments: journalArguments(command))
-            } catch { throw CoreHostRejection(message: error.localizedDescription) }
+            } catch { throw CoreHostRejection(error) }
         } else if method == "projectDateWrite" {
             try allowRetainedOrdinaryPreparation()
             do {
@@ -16482,7 +16660,7 @@ private final class Engine: @unchecked Sendable {
                 command = PendingCommand(version: 2, method: "projectDateCommit", argumentsJSON: encoded)
                 _ = try journalArguments(command)
                 _ = try invoke("projectDateValidate", arguments: journalArguments(command))
-            } catch { throw CoreHostRejection(message: error.localizedDescription) }
+            } catch { throw CoreHostRejection(error) }
         } else if method == "projectCalendarReferenceWrite" {
             try allowRetainedOrdinaryPreparation()
             do {
@@ -16521,7 +16699,7 @@ private final class Engine: @unchecked Sendable {
                 command = PendingCommand(version: 2, method: "projectCalendarReferenceCommit", argumentsJSON: encoded)
                 _ = try journalArguments(command)
                 _ = try invoke("projectCalendarReferenceValidate", arguments: journalArguments(command))
-            } catch { throw CoreHostRejection(message: error.localizedDescription) }
+            } catch { throw CoreHostRejection(error) }
         } else if method == "projectAreaWrite" {
             try allowRetainedOrdinaryPreparation()
             do {
@@ -16566,7 +16744,7 @@ private final class Engine: @unchecked Sendable {
                 command = PendingCommand(version: 2, method: "projectAreaCommit", argumentsJSON: encoded)
                 _ = try journalArguments(command)
                 _ = try invoke("projectAreaValidate", arguments: journalArguments(command))
-            } catch { throw CoreHostRejection(message: error.localizedDescription) }
+            } catch { throw CoreHostRejection(error) }
         } else { return nil }
         return .command(command)
     }
@@ -16602,7 +16780,7 @@ private final class Engine: @unchecked Sendable {
                 guard encoded.utf8.count <= 18_192 else { throw HostFailure("INVALID_INPUT: Prepared App lock write journal is too large") }
                 command = PendingCommand(version: 2, method: "appLockCommit", argumentsJSON: encoded)
                 _ = try invoke("appLockValidate", arguments: journalArguments(command))
-            } catch { throw CoreHostRejection(message: error.localizedDescription) }
+            } catch { throw CoreHostRejection(error) }
         } else if method == "gtdWorkflow" {
             do {
                 let value = try invoke("gtdWorkflowPrepare", arguments: args)
@@ -16634,7 +16812,7 @@ private final class Engine: @unchecked Sendable {
                 guard encoded.utf8.count <= (archive ? 12_000_000 : 18_192) else { throw HostFailure("INVALID_INPUT: Prepared GTD workflow write journal is too large") }
                 command = PendingCommand(version: 2, method: "gtdWorkflowCommit", argumentsJSON: encoded)
                 _ = try invoke("gtdWorkflowValidate", arguments: journalArguments(command))
-            } catch { throw CoreHostRejection(message: error.localizedDescription) }
+            } catch { throw CoreHostRejection(error) }
         } else if method == "notificationSetting" {
             do {
                 let value = try invoke("notificationSettingPrepare", arguments: args)
@@ -16665,7 +16843,7 @@ private final class Engine: @unchecked Sendable {
                 guard encoded.utf8.count <= 18_192 else { throw HostFailure("INVALID_INPUT: Prepared Notification setting write journal is too large") }
                 command = PendingCommand(version: 2, method: "notificationSettingCommit", argumentsJSON: encoded)
                 _ = try invoke("notificationSettingValidate", arguments: journalArguments(command))
-            } catch { throw CoreHostRejection(message: error.localizedDescription) }
+            } catch { throw CoreHostRejection(error) }
         } else if ["iosAITextConfiguration", "iosAITextConfigurationV2"].contains(method) {
             do {
                 let version = method == "iosAITextConfigurationV2" ? 2 : 1
@@ -16711,7 +16889,7 @@ private final class Engine: @unchecked Sendable {
                 }
                 command = PendingCommand(version: 2, method: Self.aiTextConfigurationMethod("Commit", version: version), argumentsJSON: encoded)
                 _ = try invoke(Self.aiTextConfigurationMethod("Validate", version: Self.aiTextConfigurationVersion(command)), arguments: journalArguments(command))
-            } catch { throw CoreHostRejection(message: error.localizedDescription) }
+            } catch { throw CoreHostRejection(error) }
         } else if let setting = NativeAIReadmittedSetting(rawValue: method) {
             do {
                 let value = try invokeAIReadmittedSettingRead(setting, setting.rawValue + "Prepare", arguments: args)
@@ -16742,7 +16920,7 @@ private final class Engine: @unchecked Sendable {
                 guard encoded.utf8.count <= 18_192 else { throw HostFailure("INVALID_INPUT: Prepared " + setting.subject + " write journal is too large") }
                 command = PendingCommand(version: 2, method: setting.commitMethod, argumentsJSON: encoded)
                 _ = try invoke(setting.rawValue + "Validate", arguments: journalArguments(command))
-            } catch { throw CoreHostRejection(message: error.localizedDescription) }
+            } catch { throw CoreHostRejection(error) }
         } else if let operation = CalendarSubscriptionOperation(rawValue: method) {
             do {
                 let raw = try invoke(operation.rawValue + "Prepare", arguments: args)
@@ -16763,7 +16941,7 @@ private final class Engine: @unchecked Sendable {
                 command = PendingCommand(version: 2, method: operation.commitMethod, argumentsJSON: try Self.ownedJSON([envelope]))
                 calendarSubscriptionSettingTurn?.envelopeJSON = envelope
                 _ = try invoke(operation.rawValue + "Validate", arguments: journalArguments(command))
-            } catch { throw CoreHostRejection(message: error.localizedDescription) }
+            } catch { throw CoreHostRejection(error) }
         } else if method == "deviceCalendarSetting" {
             do {
                 let value = try invoke("deviceCalendarSettingPrepare", arguments: args)
@@ -16787,7 +16965,7 @@ private final class Engine: @unchecked Sendable {
                 let commit = try Self.ownedJSON(["request": request, "prepared": prepared])
                 command = PendingCommand(version: 2, method: "deviceCalendarSettingCommit", argumentsJSON: try Self.ownedJSON([commit]))
                 _ = try invoke("deviceCalendarSettingValidate", arguments: journalArguments(command))
-            } catch { throw CoreHostRejection(message: error.localizedDescription) }
+            } catch { throw CoreHostRejection(error) }
         } else { return nil }
         return .command(command)
     }
@@ -16823,7 +17001,7 @@ private final class Engine: @unchecked Sendable {
                 guard encoded.utf8.count <= 18_192 else { throw HostFailure("INVALID_INPUT: Prepared General preference write journal is too large") }
                 command = PendingCommand(version: 2, method: "generalPreferenceCommit", argumentsJSON: encoded)
                 _ = try invoke("generalPreferenceValidate", arguments: journalArguments(command))
-            } catch { throw CoreHostRejection(message: error.localizedDescription) }
+            } catch { throw CoreHostRejection(error) }
         } else if method == "manageTaxonomy" {
             do {
                 let value = try invoke("manageTaxonomyPrepare", arguments: args)
@@ -16851,7 +17029,7 @@ private final class Engine: @unchecked Sendable {
                 guard encoded.utf8.count <= 12_000_000 else { throw HostFailure("INVALID_INPUT: Prepared taxonomy write journal is too large") }
                 command = PendingCommand(version: 2, method: "manageTaxonomyCommit", argumentsJSON: encoded)
                 _ = try invoke("manageTaxonomyValidate", arguments: journalArguments(command))
-            } catch { throw CoreHostRejection(message: error.localizedDescription) }
+            } catch { throw CoreHostRejection(error) }
         } else if method == "managePersonEdit" {
             do {
                 let value = try invoke("managePersonEditPrepare", arguments: args)
@@ -16880,7 +17058,7 @@ private final class Engine: @unchecked Sendable {
                 guard encoded.utf8.count <= 12_000_000 else { throw HostFailure("INVALID_INPUT: Prepared Person edit journal is too large") }
                 command = PendingCommand(version: 2, method: "managePersonEditCommit", argumentsJSON: encoded)
                 _ = try invoke("managePersonEditValidate", arguments: journalArguments(command))
-            } catch { throw CoreHostRejection(message: error.localizedDescription) }
+            } catch { throw CoreHostRejection(error) }
         } else if method == "managePersonDelete" {
             do {
                 let value = try invoke("managePersonDeletePrepare", arguments: args)
@@ -16899,7 +17077,7 @@ private final class Engine: @unchecked Sendable {
                 guard encoded.utf8.count <= 12_000_000 else { throw HostFailure("INVALID_INPUT: Prepared Person deletion journal is too large") }
                 command = PendingCommand(version: 2, method: "managePersonDeleteCommit", argumentsJSON: encoded)
                 _ = try invoke("managePersonDeleteValidate", arguments: journalArguments(command))
-            } catch { throw CoreHostRejection(message: error.localizedDescription) }
+            } catch { throw CoreHostRejection(error) }
         } else if method == "areaDelete" || method == "manageAreaDelete" {
             try allowRetainedOrdinaryPreparation()
             do {
@@ -16921,7 +17099,7 @@ private final class Engine: @unchecked Sendable {
                 command = PendingCommand(version: 2, method: method == "manageAreaDelete" ? "manageAreaDeleteCommit" : "areaDeleteCommit", argumentsJSON: encoded)
                 _ = try journalArguments(command)
                 _ = try invoke("areaDeleteValidate", arguments: journalArguments(command))
-            } catch { throw CoreHostRejection(message: error.localizedDescription) }
+            } catch { throw CoreHostRejection(error) }
         } else if method == "areaOrder" {
             try allowRetainedOrdinaryPreparation()
             do {
@@ -16958,7 +17136,7 @@ private final class Engine: @unchecked Sendable {
                 command = PendingCommand(version: 2, method: "areaOrderCommit", argumentsJSON: encoded)
                 _ = try journalArguments(command)
                 _ = try invoke("areaOrderValidate", arguments: journalArguments(command))
-            } catch { throw CoreHostRejection(message: error.localizedDescription) }
+            } catch { throw CoreHostRejection(error) }
         } else if method == "areaColor" {
             try allowRetainedOrdinaryPreparation()
             do {
@@ -16980,7 +17158,7 @@ private final class Engine: @unchecked Sendable {
                 command = PendingCommand(version: 2, method: "areaColorCommit", argumentsJSON: encoded)
                 _ = try journalArguments(command)
                 _ = try invoke("areaColorValidate", arguments: journalArguments(command))
-            } catch { throw CoreHostRejection(message: error.localizedDescription) }
+            } catch { throw CoreHostRejection(error) }
         } else if method == "areaRename" || method == "manageAreaEdit" {
             try allowRetainedOrdinaryPreparation()
             do {
@@ -17013,7 +17191,7 @@ private final class Engine: @unchecked Sendable {
                 command = PendingCommand(version: 2, method: method == "manageAreaEdit" ? "manageAreaEditCommit" : "areaRenameCommit", argumentsJSON: encoded)
                 _ = try journalArguments(command)
                 _ = try invoke("areaRenameValidate", arguments: journalArguments(command))
-            } catch { throw CoreHostRejection(message: error.localizedDescription) }
+            } catch { throw CoreHostRejection(error) }
         } else if method == "managePersonCreate" {
             do {
                 let value = try invoke("managePersonCreatePrepare", arguments: args)
@@ -17040,7 +17218,7 @@ private final class Engine: @unchecked Sendable {
                 guard encoded.utf8.count <= 12_000_000 else { throw HostFailure("INVALID_INPUT: Prepared Person journal is too large") }
                 command = PendingCommand(version: 2, method: "managePersonCreateCommit", argumentsJSON: encoded)
                 _ = try invoke("managePersonCreateValidate", arguments: journalArguments(command))
-            } catch { throw CoreHostRejection(message: error.localizedDescription) }
+            } catch { throw CoreHostRejection(error) }
         } else if method == "areaCreate" || method == "manageAreaCreate" {
             try allowRetainedOrdinaryPreparation()
             do {
@@ -17077,7 +17255,7 @@ private final class Engine: @unchecked Sendable {
                 command = PendingCommand(version: 2, method: method == "manageAreaCreate" ? "manageAreaCreateCommit" : "areaCreateCommit", argumentsJSON: encoded)
                 _ = try journalArguments(command)
                 _ = try invoke("areaCreateValidate", arguments: journalArguments(command))
-            } catch { throw CoreHostRejection(message: error.localizedDescription) }
+            } catch { throw CoreHostRejection(error) }
         } else if method == "projectSectionCreate" {
             try allowRetainedOrdinaryPreparation()
             do {
@@ -17102,7 +17280,7 @@ private final class Engine: @unchecked Sendable {
                 command = PendingCommand(version: 2, method: "projectSectionCreateCommit", argumentsJSON: encoded)
                 _ = try journalArguments(command)
                 _ = try invoke("projectSectionCreateValidate", arguments: journalArguments(command))
-            } catch { throw CoreHostRejection(message: error.localizedDescription) }
+            } catch { throw CoreHostRejection(error) }
         } else if method == "projectSectionRename" {
             try allowRetainedOrdinaryPreparation()
             do {
@@ -17137,7 +17315,7 @@ private final class Engine: @unchecked Sendable {
                 command = PendingCommand(version: 2, method: "projectSectionRenameCommit", argumentsJSON: encoded)
                 _ = try journalArguments(command)
                 _ = try invoke("projectSectionRenameValidate", arguments: journalArguments(command))
-            } catch { throw CoreHostRejection(message: error.localizedDescription) }
+            } catch { throw CoreHostRejection(error) }
         } else if method == "projectSectionDelete" {
             try allowRetainedOrdinaryPreparation()
             do {
@@ -17162,7 +17340,7 @@ private final class Engine: @unchecked Sendable {
                 command = PendingCommand(version: 2, method: "projectSectionDeleteCommit", argumentsJSON: encoded)
                 _ = try journalArguments(command)
                 _ = try invoke("projectSectionDeleteValidate", arguments: journalArguments(command))
-            } catch { throw CoreHostRejection(message: error.localizedDescription) }
+            } catch { throw CoreHostRejection(error) }
         } else if method == "projectSectionOrder" {
             try allowRetainedOrdinaryPreparation()
             do {
@@ -17187,7 +17365,7 @@ private final class Engine: @unchecked Sendable {
                 command = PendingCommand(version: 2, method: "projectSectionOrderCommit", argumentsJSON: encoded)
                 _ = try journalArguments(command)
                 _ = try invoke("projectSectionOrderValidate", arguments: journalArguments(command))
-            } catch { throw CoreHostRejection(message: error.localizedDescription) }
+            } catch { throw CoreHostRejection(error) }
         } else if method == "projectMoveWrite" {
             try allowRetainedOrdinaryPreparation()
             do {
@@ -17212,7 +17390,7 @@ private final class Engine: @unchecked Sendable {
                 command = PendingCommand(version: 2, method: "projectMoveCommit", argumentsJSON: encoded)
                 _ = try journalArguments(command)
                 _ = try invoke("projectMoveValidate", arguments: journalArguments(command))
-            } catch { throw CoreHostRejection(message: error.localizedDescription) }
+            } catch { throw CoreHostRejection(error) }
         } else if method == "projectCreate" {
             try allowRetainedOrdinaryPreparation()
             do {
@@ -17243,7 +17421,7 @@ private final class Engine: @unchecked Sendable {
                 command = PendingCommand(version: 2, method: "projectCreateCommit", argumentsJSON: encoded)
                 _ = try journalArguments(command)
                 _ = try invoke("projectCreateValidate", arguments: journalArguments(command))
-            } catch { throw CoreHostRejection(message: error.localizedDescription) }
+            } catch { throw CoreHostRejection(error) }
         } else { return nil }
         return .command(command)
     }
@@ -17255,19 +17433,19 @@ private final class Engine: @unchecked Sendable {
         if ["taskCompletion", "taskCompletionUndo"].contains(method) {
             try allowRetainedOrdinaryPreparation()
             do { command = try prepareTaskCompletionCommand(method, args: args) }
-            catch { throw CoreHostRejection(message: error.localizedDescription) }
+            catch { throw CoreHostRejection(error) }
         } else if method == "inboxUndo" {
             try allowRetainedOrdinaryPreparation()
             do { command = try prepareInboxUndoCommand(arguments: args) }
-            catch { throw CoreHostRejection(message: error.localizedDescription) }
+            catch { throw CoreHostRejection(error) }
         } else if ["inboxTasksMoveWrite", "projectTasksMoveWrite"].contains(method) {
             try allowRetainedOrdinaryPreparation()
             do { command = try prepareTaskListMoveCommand(arguments: args, source: method == "projectTasksMoveWrite" ? "project" : "inbox") }
-            catch { throw CoreHostRejection(message: error.localizedDescription) }
+            catch { throw CoreHostRejection(error) }
         } else if method == "referenceTasksMoveWrite" {
             try allowRetainedOrdinaryPreparation()
             do { command = try prepareReferenceTasksMoveCommand(arguments: args) }
-            catch { throw CoreHostRejection(message: error.localizedDescription) }
+            catch { throw CoreHostRejection(error) }
         } else if ["inboxTasksAddTagWrite", "projectTasksAddTagWrite"].contains(method) {
             try allowRetainedOrdinaryPreparation()
             do {
@@ -17275,7 +17453,7 @@ private final class Engine: @unchecked Sendable {
                 case .noop(let result): return .result(result)
                 case .prepared(let prepared): command = prepared
                 }
-            } catch { throw CoreHostRejection(message: error.localizedDescription) }
+            } catch { throw CoreHostRejection(error) }
         } else if ["inboxTasksRemoveTagWrite", "projectTasksRemoveTagWrite"].contains(method) {
             try allowRetainedOrdinaryPreparation()
             do {
@@ -17283,7 +17461,7 @@ private final class Engine: @unchecked Sendable {
                 case .noop(let result): return .result(result)
                 case .prepared(let prepared): command = prepared
                 }
-            } catch { throw CoreHostRejection(message: error.localizedDescription) }
+            } catch { throw CoreHostRejection(error) }
 
         } else if ["inboxTasksOrganizeWrite", "projectTasksOrganizeWrite"].contains(method) {
             try allowRetainedOrdinaryPreparation()
@@ -17292,7 +17470,7 @@ private final class Engine: @unchecked Sendable {
                 case .noop(let result): return .result(result)
                 case .prepared(let prepared): command = prepared
                 }
-            } catch { throw CoreHostRejection(message: error.localizedDescription) }
+            } catch { throw CoreHostRejection(error) }
         } else if ["inboxOrganizeDestinationCreateWrite", "projectOrganizeDestinationCreateWrite"].contains(method) {
             try allowRetainedOrdinaryPreparation()
             do {
@@ -17300,7 +17478,7 @@ private final class Engine: @unchecked Sendable {
                 case .noop(let result): return .result(result)
                 case .prepared(let prepared): command = prepared
                 }
-            } catch { throw CoreHostRejection(message: error.localizedDescription) }
+            } catch { throw CoreHostRejection(error) }
         } else if method == "referenceTasksAddTagWrite" {
             try allowRetainedOrdinaryPreparation()
             do {
@@ -17308,7 +17486,7 @@ private final class Engine: @unchecked Sendable {
                 case .noop(let result): return .result(result)
                 case .prepared(let prepared): command = prepared
                 }
-            } catch { throw CoreHostRejection(message: error.localizedDescription) }
+            } catch { throw CoreHostRejection(error) }
         } else if method == "referenceTasksRemoveTagWrite" {
             try allowRetainedOrdinaryPreparation()
             do {
@@ -17316,7 +17494,7 @@ private final class Engine: @unchecked Sendable {
                 case .noop(let result): return .result(result)
                 case .prepared(let prepared): command = prepared
                 }
-            } catch { throw CoreHostRejection(message: error.localizedDescription) }
+            } catch { throw CoreHostRejection(error) }
         } else if let prefix = Self.archivedRestorePrefix(method), method == prefix + "Write" {
             try allowRetainedOrdinaryPreparation()
             do {
@@ -17325,7 +17503,7 @@ private final class Engine: @unchecked Sendable {
                 case .prepared(let prepared): command = prepared
                 }
             }
-            catch { throw CoreHostRejection(message: error.localizedDescription) }
+            catch { throw CoreHostRejection(error) }
         } else if let prefix = Self.historyTaskWritePrefix(method), method == prefix + "Write" || ["referenceTaskBackdate", "rowTaskBackdate", "referenceTaskDestination", "rowTaskDestination", "rowTaskDates", "rowTaskFocus", "referenceProjectNextAction"].contains(method) {
             try allowRetainedOrdinaryPreparation()
             do {
@@ -17391,15 +17569,15 @@ private final class Engine: @unchecked Sendable {
                 guard encoded.utf8.count <= 12_610_000 else { throw HostFailure("INVALID_INPUT: \(action) journal is too large") }
                 command = PendingCommand(version: 2, method: prefix + "Commit", argumentsJSON: encoded)
                 _ = try invoke(prefix + "Validate", arguments: journalArguments(command))
-            } catch { throw CoreHostRejection(message: error.localizedDescription) }
+            } catch { throw CoreHostRejection(error) }
         } else if let prefix = Self.checklistMovePrefix(method), method == prefix {
             try allowRetainedOrdinaryPreparation()
             do { command = try prepareChecklistMoveCommand(prefix: prefix, arguments: args) }
-            catch { throw CoreHostRejection(message: error.localizedDescription) }
+            catch { throw CoreHostRejection(error) }
         } else if let prefix = Self.conversionPrefix(method), method == prefix + "Write" {
             try allowRetainedOrdinaryPreparation()
             do { command = try prepareConversionCommand(prefix: prefix, arguments: args) }
-            catch { throw CoreHostRejection(message: error.localizedDescription) }
+            catch { throw CoreHostRejection(error) }
         } else if let prefix = Self.taskListDeletePrefix(method), method == prefix + "Write" {
             try allowRetainedOrdinaryPreparation()
             do {
@@ -17418,7 +17596,7 @@ private final class Engine: @unchecked Sendable {
                 }
                 command = try prepareTaskListDeleteCommand(prefix: prefix, arguments: args)
             }
-            catch { throw CoreHostRejection(message: error.localizedDescription) }
+            catch { throw CoreHostRejection(error) }
         } else if method == "taskDelete" {
             try allowRetainedOrdinaryPreparation()
             do {
@@ -17443,7 +17621,7 @@ private final class Engine: @unchecked Sendable {
                 command = PendingCommand(version: 2, method: "taskDeleteCommit", argumentsJSON: encoded,
                                          editorDraft: editorAttempt)
                 _ = try invoke("taskDeleteValidate", arguments: journalArguments(command))
-            } catch { throw CoreHostRejection(message: error.localizedDescription) }
+            } catch { throw CoreHostRejection(error) }
         } else if method == "taskPromote" {
             try allowRetainedOrdinaryPreparation()
             do {
@@ -17465,7 +17643,7 @@ private final class Engine: @unchecked Sendable {
                 command = PendingCommand(version: 2, method: "taskPromoteCommit", argumentsJSON: encoded,
                                          editorDraft: editorAttempt)
                 _ = try invoke("validatePreparedTaskPromotion", arguments: journalArguments(command))
-            } catch { throw CoreHostRejection(message: error.localizedDescription) }
+            } catch { throw CoreHostRejection(error) }
         } else if method == "taskDeleteUndo" {
             try allowRetainedOrdinaryPreparation()
             do {
@@ -17490,7 +17668,7 @@ private final class Engine: @unchecked Sendable {
                 guard encoded.utf8.count <= 12_000_000 else { throw HostFailure("INVALID_INPUT: Task Delete Undo journal is too large") }
                 command = PendingCommand(version: 2, method: "taskDeleteUndoCommit", argumentsJSON: encoded)
                 _ = try invoke("taskDeleteUndoValidate", arguments: journalArguments(command))
-            } catch { throw CoreHostRejection(message: error.localizedDescription) }
+            } catch { throw CoreHostRejection(error) }
         } else if method == "trashTaskRestoreWrite" {
             try allowRetainedOrdinaryPreparation()
             do {
@@ -17511,7 +17689,7 @@ private final class Engine: @unchecked Sendable {
                 guard encoded.utf8.count <= 12_000_000 else { throw HostFailure("INVALID_INPUT: Trash Task restore journal is too large") }
                 command = PendingCommand(version: 2, method: "trashTaskRestoreCommit", argumentsJSON: encoded)
                 _ = try invoke("trashTaskRestoreValidate", arguments: journalArguments(command))
-            } catch { throw CoreHostRejection(message: error.localizedDescription) }
+            } catch { throw CoreHostRejection(error) }
         } else if method == "trashProjectRestoreWrite" {
             try allowRetainedOrdinaryPreparation()
             do {
@@ -17532,7 +17710,7 @@ private final class Engine: @unchecked Sendable {
                 guard encoded.utf8.count <= 12_000_000 else { throw HostFailure("INVALID_INPUT: Trash Project restore journal is too large") }
                 command = PendingCommand(version: 2, method: "trashProjectRestoreCommit", argumentsJSON: encoded)
                 _ = try invoke("trashProjectRestoreValidate", arguments: journalArguments(command))
-            } catch { throw CoreHostRejection(message: error.localizedDescription) }
+            } catch { throw CoreHostRejection(error) }
         } else if method == "projectDeleteWrite" || method == "projectDeleteUndo" {
             try allowRetainedOrdinaryPreparation()
             do {
@@ -17564,7 +17742,7 @@ private final class Engine: @unchecked Sendable {
                 guard encoded.utf8.count <= 12_000_000 else { throw HostFailure("INVALID_INPUT: Project Delete journal is too large") }
                 command = PendingCommand(version: 2, method: undo ? "projectDeleteUndoCommit" : "projectDeleteCommit", argumentsJSON: encoded)
                 _ = try invoke(undo ? "projectDeleteUndoValidate" : "projectDeleteValidate", arguments: journalArguments(command))
-            } catch { throw CoreHostRejection(message: error.localizedDescription) }
+            } catch { throw CoreHostRejection(error) }
         } else if method == "projectDuplicateWrite" {
             try allowRetainedOrdinaryPreparation()
             do {
@@ -17585,7 +17763,7 @@ private final class Engine: @unchecked Sendable {
                 guard encoded.utf8.count <= 12_000_000 else { throw HostFailure("INVALID_INPUT: Project Duplicate journal is too large") }
                 command = PendingCommand(version: 2, method: "projectDuplicateCommit", argumentsJSON: encoded)
                 _ = try invoke("projectDuplicateValidate", arguments: journalArguments(command))
-            } catch { throw CoreHostRejection(message: error.localizedDescription) }
+            } catch { throw CoreHostRejection(error) }
         } else if method == "projectLifecycleWrite" {
             try allowRetainedOrdinaryPreparation()
             do {
@@ -17613,7 +17791,7 @@ private final class Engine: @unchecked Sendable {
                 guard encoded.utf8.count <= 12_000_000 else { throw HostFailure("INVALID_INPUT: Project lifecycle journal is too large") }
                 command = PendingCommand(version: 2, method: "projectLifecycleCommit", argumentsJSON: encoded)
                 _ = try invoke("projectLifecycleValidate", arguments: projectLifecycleJournalArguments(command))
-            } catch { throw CoreHostRejection(message: error.localizedDescription) }
+            } catch { throw CoreHostRejection(error) }
         } else if method == "taskCancellationUndo" {
             try allowRetainedOrdinaryPreparation()
             do {
@@ -17638,7 +17816,7 @@ private final class Engine: @unchecked Sendable {
                 let encoded = String(decoding: try JSONSerialization.data(withJSONObject: [envelope]), as: UTF8.self)
                 command = PendingCommand(version: 2, method: "taskCancellationUndoCommit", argumentsJSON: encoded)
                 _ = try invoke("taskCancellationUndoValidate", arguments: journalArguments(command))
-            } catch { throw CoreHostRejection(message: error.localizedDescription) }
+            } catch { throw CoreHostRejection(error) }
         } else { return nil }
         return .command(command)
     }
@@ -17679,7 +17857,7 @@ private final class Engine: @unchecked Sendable {
                 command = PendingCommand(version: 2, method: "checklistPreparedCommit", argumentsJSON: encoded,
                                          editorDraft: editorAttempt)
                 _ = try invoke("checklistPreparedValidate", arguments: journalArguments(command))
-            } catch { throw CoreHostRejection(message: error.localizedDescription) }
+            } catch { throw CoreHostRejection(error) }
         } else if ["inboxCommit", "inboxSkip"].contains(method) {
             try allowRetainedOrdinaryPreparation()
             confirmedInboxDecisionEnvelope = nil
@@ -17706,7 +17884,7 @@ private final class Engine: @unchecked Sendable {
                 let encoded = String(decoding: try JSONSerialization.data(withJSONObject: [commit]), as: UTF8.self)
                 command = PendingCommand(version: 2, method: "inboxPreparedCommit", argumentsJSON: encoded)
                 _ = try invoke("inboxPreparedValidate", arguments: journalArguments(command))
-            } catch { throw CoreHostRejection(message: error.localizedDescription) }
+            } catch { throw CoreHostRejection(error) }
         } else if method == "mindSweepAdd" {
             try allowRetainedOrdinaryPreparation()
             do {
@@ -17723,7 +17901,7 @@ private final class Engine: @unchecked Sendable {
                 let encoded = String(decoding: try JSONSerialization.data(withJSONObject: [commit]), as: UTF8.self)
                 command = PendingCommand(version: 2, method: "mindSweepCommit", argumentsJSON: encoded)
                 _ = try invoke("mindSweepValidate", arguments: journalArguments(command))
-            } catch { throw CoreHostRejection(message: error.localizedDescription) }
+            } catch { throw CoreHostRejection(error) }
         } else if method == "weeklyReviewProjectTaskWrite" {
             try allowRetainedOrdinaryPreparation()
             do {
@@ -17740,7 +17918,7 @@ private final class Engine: @unchecked Sendable {
                 let encoded = String(decoding: try JSONSerialization.data(withJSONObject: [commit]), as: UTF8.self)
                 command = PendingCommand(version: 2, method: "weeklyReviewProjectTaskCommit", argumentsJSON: encoded)
                 _ = try invoke("weeklyReviewProjectTaskValidate", arguments: journalArguments(command))
-            } catch { throw CoreHostRejection(message: error.localizedDescription) }
+            } catch { throw CoreHostRejection(error) }
         } else if method == "calendarDelete" {
             try allowRetainedOrdinaryPreparation()
             do {
@@ -17757,7 +17935,7 @@ private final class Engine: @unchecked Sendable {
                 let encoded = String(decoding: try JSONSerialization.data(withJSONObject: [envelope]), as: UTF8.self)
                 command = PendingCommand(version: 2, method: "calendarDeleteCommit", argumentsJSON: encoded)
                 _ = try invoke("calendarDeleteValidate", arguments: journalArguments(command))
-            } catch { throw CoreHostRejection(message: error.localizedDescription) }
+            } catch { throw CoreHostRejection(error) }
         } else if method == "calendarUnschedule" {
             try allowRetainedOrdinaryPreparation()
             do {
@@ -17787,7 +17965,7 @@ private final class Engine: @unchecked Sendable {
                 let encoded = String(decoding: try JSONSerialization.data(withJSONObject: [envelope]), as: UTF8.self)
                 command = PendingCommand(version: 2, method: "calendarUnscheduleCommit", argumentsJSON: encoded)
                 _ = try invoke("calendarUnscheduleValidate", arguments: journalArguments(command))
-            } catch { throw CoreHostRejection(message: error.localizedDescription) }
+            } catch { throw CoreHostRejection(error) }
         } else if method == "calendarEventTaskCreate" {
             try allowRetainedOrdinaryPreparation()
             do {
@@ -17807,7 +17985,7 @@ private final class Engine: @unchecked Sendable {
                 let encoded = String(decoding: try JSONSerialization.data(withJSONObject: [envelope]), as: UTF8.self)
                 command = PendingCommand(version: 2, method: "calendarEventTaskCommit", argumentsJSON: encoded)
                 _ = try invoke("calendarEventTaskValidate", arguments: journalArguments(command))
-            } catch { throw CoreHostRejection(message: error.localizedDescription) }
+            } catch { throw CoreHostRejection(error) }
         } else if method == "calendarComposerSave" {
             try allowRetainedOrdinaryPreparation()
             do {
@@ -17839,7 +18017,7 @@ private final class Engine: @unchecked Sendable {
                 command = PendingCommand(version: 2, method: creating ? "calendarComposerCreateCommit" : "calendarComposerCommit", argumentsJSON: encoded)
                 _ = try journalArguments(command)
                 _ = try invoke(creating ? "calendarComposerCreateValidate" : "calendarComposerValidate", arguments: journalArguments(command))
-            } catch { throw CoreHostRejection(message: error.localizedDescription) }
+            } catch { throw CoreHostRejection(error) }
         } else if method == "boardAction" {
             try allowRetainedOrdinaryPreparation()
             do {
@@ -17866,7 +18044,7 @@ private final class Engine: @unchecked Sendable {
                 if boardOrderEnvelope(command) != nil {
                     _ = try invoke("boardValidate", arguments: journalArguments(command))
                 }
-            } catch { throw CoreHostRejection(message: error.localizedDescription) }
+            } catch { throw CoreHostRejection(error) }
         } else if method == "captureSubmit" || method == "captureCopilotSubmit" {
             try allowRetainedOrdinaryPreparation()
             do {
@@ -17879,7 +18057,7 @@ private final class Engine: @unchecked Sendable {
                 let commit = String(decoding: try JSONSerialization.data(withJSONObject: ["request": request, "prepared": prepared], options: [.sortedKeys]), as: UTF8.self)
                 let encoded = String(decoding: try JSONSerialization.data(withJSONObject: [commit]), as: UTF8.self)
                 command = PendingCommand(version: 2, method: "captureCommit", argumentsJSON: encoded)
-            } catch { throw CoreHostRejection(message: error.localizedDescription) }
+            } catch { throw CoreHostRejection(error) }
         } else if method == "reviewTaskWrite" {
             try allowRetainedOrdinaryPreparation()
             do {
@@ -17889,7 +18067,7 @@ private final class Engine: @unchecked Sendable {
                     command = prepared
                     try validateDraftAcknowledgment(command)
                 }
-            } catch { throw CoreHostRejection(message: error.localizedDescription) }
+            } catch { throw CoreHostRejection(error) }
         } else if method == "saveDraft",
                   let inputJSON = args.first as? String,
                   let input = try NativeJSON.jsonObject(with: Data(inputJSON.utf8)) as? [String: Any],
@@ -17915,7 +18093,7 @@ private final class Engine: @unchecked Sendable {
                 command = PendingCommand(version: 2, method: "draftCommit", argumentsJSON: encoded,
                                          editorDraft: editorAttempt)
                 try validateDraftAcknowledgment(command)
-            } catch { throw CoreHostRejection(message: error.localizedDescription) }
+            } catch { throw CoreHostRejection(error) }
         } else { return nil }
         return .command(command)
     }
@@ -19675,6 +19853,7 @@ private final class Engine: @unchecked Sendable {
             faults?.commandDiagnostic?("focusSortSaved")
 #endif
             NSLog("Native iOS Focus sort saved releaseCheck=v1.4.1/native-focus-sort outcome=confirmed")
+            _ = try? invoke("logLine", arguments: ["Native iOS Focus sort saved", #"{"releaseCheck":"v1.4.1/native-focus-sort","outcome":"confirmed"}"#])
         }
         if command.method == "taskListSortWrite", case .success = terminal {
 #if DEBUG
@@ -20066,6 +20245,17 @@ private final class Engine: @unchecked Sendable {
 
     private static let taskEditorFields: Set<String> = Set(["status", "project", "area", "contexts", "dueDate", "section", "startTime", "reviewAt", "recurrence", "tags", "description", "attachments", "checklist", "priority", "energyLevel", "timeEstimate", "assignedTo", "location"])
 
+    private static func validTaskEditorVisibility(_ value: Any?, field: String, visible: Any?) -> Bool {
+        guard let visibility = value as? [String: Any],
+              Set(visibility.keys) == Set(["accessibilityLabel", "edit"]),
+              visibility["accessibilityLabel"] is String,
+              validGtdWorkflowEdit(visibility["edit"]),
+              let edit = visibility["edit"] as? [String: Any],
+              edit["type"] as? String == "taskEditorFieldVisible", edit["field"] as? String == field,
+              edit["value"] as? Bool == !(visible as? Bool ?? false) else { return false }
+        return true
+    }
+
     private static func validTaskEditorFieldSheet(_ value: Any?, row: [String: Any], groupID: String, groupTitle: String) -> Bool {
         guard let field = row["id"] as? String,
               let sheet = value as? [String: Any],
@@ -20173,6 +20363,7 @@ private final class Engine: @unchecked Sendable {
         case "pomodoroDurations": return validGtdPomodoroDurations(edit["value"], canonical: true)
         case "autoArchiveDays": return [0, 1, 3, 7, 14, 30, 60].contains { isInteger(edit["value"], equalTo: $0) }
         case "defaultProjectFlowMode": return ["parallel", "sequential"].contains(edit["value"] as? String ?? "")
+        case "defaultProjectTaskStatus": return ["next", "someday"].contains(edit["value"] as? String ?? "")
         case "dailyReviewFocusStep", "weeklyReviewContextStep", "inboxTwoMinute", "inboxProjectFirst", "inboxContextStep", "inboxSchedule", "quickAddAutoClean", "naturalLanguageDates", "saveAudioAttachments": return isBoolean(edit["value"])
         default: return false
         }
@@ -22047,7 +22238,7 @@ private final class Engine: @unchecked Sendable {
         do { value = try invoke("taskChecklistMoveOptions", arguments: args) }
         catch let failure as HostFailure {
             guard ["INVALID_INPUT:", "STALE_REVISION:", "TASK_NOT_FOUND:"].contains(where: { failure.message.hasPrefix($0) }) else { throw failure }
-            throw CoreHostRejection(message: failure.message)
+            throw CoreHostRejection(failure)
         }
         guard value.utf8.count <= 2_100_000, try NativeJSON.hasUniqueObjectKeys(value),
               Self.referenceTasksMoveJSONIsLossless(try NativeJSON.jsonObject(with: Data(value.utf8))),
@@ -23031,6 +23222,10 @@ private final class Engine: @unchecked Sendable {
         return ["namespace": location.bundleIdentifier, "device": String(identity.st_dev), "inode": String(identity.st_ino)]
     }
 
+    private static func appleReminderStorageIdentity(_ binding: [String: Any]) -> String {
+        "\(binding["device"] as? String ?? ""):\(binding["inode"] as? String ?? "")"
+    }
+
     private func appleRemindersRead(_ request: [String: Any], cancellation: NativeAttachmentCancellation, drainAccepted: Bool = false) throws -> Any {
         try cancellation.check()
         guard !localRequests.isClosing else { throw CancellationError() }
@@ -23302,7 +23497,10 @@ private final class Engine: @unchecked Sendable {
               Self.isInteger(reference["byteCount"]), let count = reference["byteCount"] as? Int,
               (1...8 * 1024 * 1024).contains(count),
               let storage = frame["storage"] as? [String: Any], Set(storage.keys) == Set(["namespace", "device", "inode"]),
-              Self.equalJSON(storage, try appleReminderStorageBinding()) else { throw Self.appleReminderFailure }
+              case let binding = try appleReminderStorageBinding(), Self.equalJSON(storage["namespace"], binding["namespace"]),
+              matchesSavedFileIdentity(Self.appleReminderStorageIdentity(binding), saved: Self.appleReminderStorageIdentity(storage)) else {
+            throw Self.appleReminderFailure
+        }
         if !(frame["registry"] is NSNull) {
             guard let registry = frame["registry"] as? [String: Any],
                   Set(registry.keys) == Set(["phase", "expectedRaw", "nextRaw"]),
@@ -23474,9 +23672,10 @@ private final class Engine: @unchecked Sendable {
               let library = calendarPushDatabaseBinding, try Self.bindingIdentity(databaseURL) == library else { throw Self.appleReminderFailure }
         var command = original
         var item = try validateAppleReminderItem(command)
+        let binding = try appleReminderStorageBinding()
         func current() throws {
             guard started, !closed, lockFD >= 0, context === runtime, deviceStorage === storage, database === connection,
-                  try Self.bindingIdentity(databaseURL) == library, Self.equalJSON(try appleReminderStorageBinding(), item.frame["storage"]),
+                  try Self.bindingIdentity(databaseURL) == library, Self.equalJSON(try appleReminderStorageBinding(), binding),
                   let saved = pending, try ownedEncoded(saved) == ownedEncoded(command) else { throw Self.appleReminderFailure }
             try requireAppleReminderJournal()
             if let disk = try loadPendingJournal(checkingEditorSnapshot: false) {
@@ -23564,6 +23763,7 @@ private final class Engine: @unchecked Sendable {
         try clearPending()
         try? backupOperationFiles.discard(item.reference, provenRejected: false)
         if item.registry?["phase"] as? String == "published" { _ = try? invoke("appleReminderItemAcknowledged", arguments: []) }
+        logStepAfterRestart("reminders", [(item.frame["storage"] as? [String: Any]).map(Self.appleReminderStorageIdentity)])
         return terminal
     }
 
@@ -26584,9 +26784,9 @@ private final class Engine: @unchecked Sendable {
             return args
         }
         if command.method == "inboxPreparedCommit" {
-            guard command.argumentsJSON.utf8.count <= 12_000_000,
+            guard command.argumentsJSON.utf8.count <= 6 * Self.inboxPreparedMaximumBytes,
                   let args = try NativeJSON.jsonObject(with: Data(command.argumentsJSON.utf8)) as? [String], args.count == 1,
-                  args[0].utf8.count <= 2_000_000,
+                  args[0].utf8.count <= Self.inboxPreparedMaximumBytes,
                   let input = try NativeJSON.jsonObject(with: Data(args[0].utf8)) as? [String: Any],
                   Set(input.keys) == Set(["request", "prepared"]), let request = input["request"] as? [String: Any],
                   let prepared = input["prepared"] as? [String: Any], Self.isInteger(prepared["version"], equalTo: 1),
@@ -27128,6 +27328,8 @@ private final class Engine: @unchecked Sendable {
             valid = Self.equalJSON(context, ["releaseCheck": "v1.4.1/ios-watch-minute-refresh-off", "outcome": "off"])
         case "Native iOS Watch minute refresh back on for a Watch app":
             valid = Self.equalJSON(context, ["releaseCheck": "v1.4.1/ios-watch-minute-refresh-on", "outcome": "on"])
+        case "Native iOS Watch recording saved after an iPhone restart":
+            valid = Self.equalJSON(context, ["releaseCheck": "v1.4.1/ios-watch-audio-restart", "outcome": "saved"])
         case "Native iOS Pomodoro alarm check skipped with the running timer unchanged":
             valid = Self.equalJSON(context, ["releaseCheck": "v1.4.1/ios-pomodoro-alarm-running-skip", "outcome": "skipped"])
         case "Native iOS owed task view read loaded":
@@ -27205,6 +27407,8 @@ private final class Engine: @unchecked Sendable {
                 && context["releaseCheck"] as? String == "v1.3.5/ios-bulk-ui"
                 && ["capture", "restore", "purge"].contains(context["operation"] as? String ?? "")
                 && context["outcome"] as? String == "confirmed"
+        case "Native iOS file cleanup of a discarded draft ran at the start":
+            valid = ["finished", "waiting"].contains { Self.equalJSON(context, ["releaseCheck": "v1.4.1/ios-start-finishes-discard", "outcome": $0]) }
         case "Native iOS retained editor draft protected from late close":
             valid = Self.equalJSON(context, ["releaseCheck": "v1.3.5/ios-editor-retained-close", "outcome": "ignored"])
         case "Native iOS reminder lifecycle reconciled":
@@ -27319,15 +27523,30 @@ private final class Engine: @unchecked Sendable {
         case "Native iOS background sync hold ended":
             valid = Self.clientDiagnostic(context, "v1.3.9/ios-background-sync-hold", tokens: ["outcome", "heldMs"])
         case "Native iOS background sync ended":
-            valid = Self.clientDiagnostic(context, "v1.3.9/ios-background-sync", tokens: ["outcome", "backend", "detail", "reminders", "durationMs"])
+            valid = Self.clientDiagnostic(context, context["backend"] as? String == "dropbox" ? "v1.4.1/ios-dropbox-background-sync" : "v1.3.9/ios-background-sync",
+                tokens: ["outcome", "backend", "detail", "reminders", "durationMs"])
         case "Native iOS sync cancelled without a restart":
             valid = Self.clientDiagnostic(context, "v1.3.9/ios-sync-clean-cancel", tokens: ["operation"])
         case "Native iOS stale sync finished its operation":
             valid = Self.clientDiagnostic(context, "v1.3.10/ios-stale-sync-finish", tokens: ["operation"])
         case "Native iOS tap during sync":
             valid = Self.clientDiagnostic(context, "v1.4.1/ios-tap-during-sync", tokens: ["outcome"])
+        case "Native iOS open task settled":
+            valid = Self.clientDiagnostic(context, "v1.4.1/ios-open-task-settle", tokens: ["outcome"])
+        case "Native iOS sync released the app on return":
+            valid = Self.clientDiagnostic(context, "v1.4.1/ios-return-releases-sync-busy", tokens: ["operation"])
         case "Native iOS Reminders import waited for sync":
             valid = Self.clientDiagnostic(context, "v1.4.1/ios-reminders-import-after-sync")
+        case "Native iOS calendar push waited for sync":
+            valid = Self.clientDiagnostic(context, "v1.4.1/ios-calendar-push-after-sync")
+        case "Native iOS alarms checked after leaving":
+            valid = Self.clientDiagnostic(context, "v1.4.1/ios-reminder-check-on-leave", fixed: ["outcome": "confirmed"], tokens: ["alarms"])
+        case "Native iOS refused alarms confirmed by a later try":
+            valid = Self.clientDiagnostic(context, "v1.4.1/ios-reminder-retry", tokens: ["attempt", "alarms"])
+        case "Native iOS typed text kept on leave":
+            valid = Self.clientDiagnostic(context, "v1.4.1/ios-typed-text-on-leave", tokens: ["kind", "outcome"])
+        case "Native iOS settings waited for sync":
+            valid = Self.clientDiagnostic(context, "v1.4.1/ios-settings-wait-for-sync")
         case "Native iOS unlocked screen read before startup sync":
             valid = Self.clientDiagnostic(context, "v1.4.1/ios-unlock-read-before-sync", tokens: ["outcome"])
         case "Native iOS Sync action refused":
@@ -29770,7 +29989,7 @@ private final class Engine: @unchecked Sendable {
             }
         }
         if method == "menuRead" {
-            guard let name = args[0] as? String, ["more", "savedSearch", "widgetList", "projects", "projectDetailView", "projectTaskOrderView", "projectDetailFilterView", "projectDetailFilterOptions", "waiting", "someday", "reference", "history", "done", "bulk", "archive", "archiveTokens", "inboxTokens", "trash", "contexts", "focus", "focusSection", "focusControls", "collection", "reviewOverview", "reviewProjectCompletionOptions", "dailyReview", "weeklyReview", "weeklyReviewList", "calendar", "calendarItem", "calendarPreferences", "board", "boardList", "settingsMenu", "dataSettings", "dataBackup", "dataCsvExport", "dataTaskNotesExport", "generalSettings", "manageSettings", "manageAreas", "managePeople", "manageContexts", "manageTags", "managePersonCreateCheck", "manageTaxonomyCheck", "managePersonEditCheck", "somedaySections", "markdownToolbarActions", "markdownToolbarApply", "markdownTextChange", "markdownReferences", "htmlPaste", "projectRepeatOptions", "linkTitleTarget", "syncBadge", "moveDialog", "focusRowMenus", "captureOneTask"].contains(name),
+            guard let name = args[0] as? String, ["more", "savedSearch", "widgetList", "projects", "projectOpenTasks", "projectDetailView", "projectTaskOrderView", "projectDetailFilterView", "projectDetailFilterOptions", "waiting", "someday", "reference", "history", "done", "bulk", "archive", "archiveTokens", "inboxTokens", "trash", "contexts", "focus", "focusSection", "focusControls", "collection", "reviewOverview", "reviewProjectCompletionOptions", "dailyReview", "weeklyReview", "weeklyReviewList", "calendar", "calendarItem", "calendarPreferences", "board", "boardList", "settingsMenu", "dataSettings", "dataBackup", "dataCsvExport", "dataTaskNotesExport", "generalSettings", "manageSettings", "manageAreas", "managePeople", "manageContexts", "manageTags", "managePersonCreateCheck", "manageTaxonomyCheck", "managePersonEditCheck", "somedaySections", "markdownToolbarActions", "markdownToolbarApply", "markdownTextChange", "markdownReferences", "htmlPaste", "projectRepeatOptions", "linkTitleTarget", "syncBadge", "moveDialog", "focusRowMenus", "captureOneTask"].contains(name),
                   let json = args[1] as? String else {
                 throw HostFailure("Unsupported native menu read or JSON object input")
             }
@@ -30016,6 +30235,12 @@ private final class Engine: @unchecked Sendable {
                     throw HostFailure("Unsupported native Projects tag filter")
                 }
             }
+            if name == "projectOpenTasks" {
+                guard Set(input.keys) == ["projectIds"], let ids = input["projectIds"] as? [String], ids.count <= 1_000,
+                      ids.allSatisfy({ !$0.isEmpty && $0.utf16.count <= 500 }) else {
+                    throw HostFailure("Unsupported native project open tasks input")
+                }
+            }
             if name == "projectDetailView" {
                 let required: Set<String> = ["projectId", "offset", "limit", "showCompleted", "completedCollapsed"]
                 guard json.utf8.count <= 1_048_576,
@@ -30144,12 +30369,17 @@ private final class Engine: @unchecked Sendable {
                 }
             }
             let calendarFields: [String: Set<String>] = [
-                "calendar": ["state", "scheduleQuery", "offset", "limit", "revision", "calendar", "includeAllDayLanes"],
-                "calendarItem": ["taskId", "state", "calendar"],
+                "calendar": ["state", "scheduleQuery", "scheduleBlocks", "offset", "limit", "revision", "calendar", "includeAllDayLanes"],
+                "calendarItem": ["taskId", "state", "scheduleBlocks", "calendar"],
                 "calendarPreferences": [],
             ]
             if name == "calendar", let flag = input["includeAllDayLanes"], !Self.isBoolean(flag) {
                 throw HostFailure("INVALID_INPUT: Calendar all-day lanes requires a boolean")
+            }
+            if ["calendar", "calendarItem"].contains(name), let blocks = input["scheduleBlocks"] {
+                guard Self.isInteger(blocks), let count = blocks as? NSNumber, (1.0...8.0).contains(count.doubleValue) else {
+                    throw HostFailure("INVALID_INPUT: Calendar schedule blocks must be a whole number from 1 to 8")
+                }
             }
             if name == "calendarItem", input["event"] != nil {
                 guard json.utf8.count <= 2_000_000, (try? NativeJSON.hasUniqueObjectKeys(json)) == true,
@@ -30591,8 +30821,9 @@ private final class Engine: @unchecked Sendable {
                 let outcome: String
                 if retained { outcome = "retained" }
                 else {
-                    let value = try self.cleanupFile(.retireBaseline(attachmentID: request.attachmentID, proof: captured.proof),
-                        turn: turn, cancellation: cancellation, ownedProof: captured.proof)
+                    let proof = try self.movedCleanupProof(captured.proof)
+                    let value = try self.cleanupFile(.retireBaseline(attachmentID: request.attachmentID, proof: proof),
+                        turn: turn, cancellation: cancellation, ownedProof: proof)
                     guard Set(value.keys) == Set(["status"]), let status = value["status"] as? String,
                           ["removed", "absent", "generationChanged", "unsafeEntry"].contains(status) else { throw Self.cleanupFailure }
                     outcome = ["removed", "absent"].contains(status) ? status : "retained"
@@ -30852,7 +31083,8 @@ private final class Engine: @unchecked Sendable {
 
     func backgroundSyncBackend() throws -> String? {
         let stored = try requireDeviceStorageAdmission().multiGet(["@mindwtr_sync_backend", "@mindwtr_cloud_provider"])
-        return NativeBackgroundSync.backend(stored: stored[0].1, cloudProvider: stored[1].1, cloudKitAvailable: cloudKitAvailable)
+        return NativeBackgroundSync.backend(stored: stored[0].1, cloudProvider: stored[1].1, cloudKitAvailable: cloudKitAvailable,
+                                            dropboxAvailable: dropboxAuthorization != nil)
     }
 
     func cloudKitAccountProbe() throws -> @Sendable () async throws -> String {
@@ -31025,8 +31257,14 @@ private final class Engine: @unchecked Sendable {
         }
     }
 
+    private func requireNoSyncForSettings() throws {
+        if activeSyncTurn != nil { throw SettingsWaitForSync() }
+    }
+
     private func foregroundSyncBusyReason() throws -> String? {
         if activeSyncTurn != nil || invoking { return "invoking" }
+        if aiTextConfigurationTurn != nil || aiReadmittedSettingTurn != nil { return "settings-saving" }
+        if !turnAdmission.active.isDisjoint(with: .deviceStorageExclusive) { return "settings" }
         if foregroundCleanupCancellation != nil || foregroundCleanupActive { return "cleanup" }
         if pending != nil { return "pending" }
         if projectFileAddTurn != nil || projectDownloadTurn != nil { return "project-file" }
@@ -31499,9 +31737,18 @@ private final class Engine: @unchecked Sendable {
         queue.asyncAfter(deadline: .now() + clampedSeconds, execute: item)
     }
 
+    func stopSyncAsBusy(_ reason: String) -> Bool {
+        guard let turn = activeSyncTurn else { return false }
+        if NativeSyncTurnCancellation.commands.contains(turn.command) {
+            turn.stoppedAsBusy = reason
+            turn.cancellation.cancel()
+        }
+        return true
+    }
+
     private func cancelActiveSyncTurn(id: UUID) {
         dispatchPrecondition(condition: .onQueue(queue))
-        guard let turn = activeSyncTurn, turn.id == id, !turn.cancelRequested else { return }
+        guard let turn = activeSyncTurn, turn.id == id, !turn.cancelRequested, !alarmTurnHoldsEngine else { return }
         turn.cancelRequested = true
         do {
             try turn.onCancel?()
@@ -31536,6 +31783,7 @@ private final class Engine: @unchecked Sendable {
             finishSyncTurn(turn, result: .failure(CancellationError()), outcomeOverride: "cancelled")
             return
         }
+        guard !alarmTurnHoldsEngine else { return }
         if turn.cancellation.isCancelled && !turn.cancelRequested {
             cancelActiveSyncTurn(id: turn.id)
             guard activeSyncTurn?.id == turn.id else { return }
@@ -31594,7 +31842,7 @@ private final class Engine: @unchecked Sendable {
                     return
                 }
                 if !ok {
-                    let failure = HostFailure(envelope["error"] as? String ?? "Core command failed")
+                    let failure = HostFailure(reply: envelope)
                     let mapped = turn.onError?(failure, false) ?? failure
                     finishSyncTurn(turn, result: .failure(mapped))
                     return
@@ -31642,6 +31890,11 @@ private final class Engine: @unchecked Sendable {
         }
         let completion = turn.finish
         turn.finish = nil
+        var result = result
+        if let reason = turn.stoppedAsBusy, case .failure(let failure) = result, failure is CancellationError {
+            result = .failure(CoreHostRejection(message: "NOT_READY: Sync is busy (\(reason))"))
+        }
+        if turn.reminderCheckOwed { reminderAdmissions.oweReadyWake() }
         scheduleAttachmentIdle(immediate: true)
         completion?(result)
     }
@@ -31881,6 +32134,35 @@ private final class Engine: @unchecked Sendable {
         let path = try NativeAttachmentFiles.filePath(databaseURL.deletingLastPathComponent().absoluteString)
         return URL(fileURLWithPath: path, isDirectory: true).appendingPathComponent("attachment-files/documents/attachments", isDirectory: true).absoluteString
     }
+    private func movedFolder(_ recordedManagedURI: String) throws -> MovedDraftFolder? {
+        let current = try projectManagedURI()
+        _ = try Self.mixedSaveRelocation(original: recordedManagedURI, current: current)
+        return MovedDraftFolder(recordedURI: recordedManagedURI, currentURI: current)
+    }
+    private func movedProjectFolder(_ envelopeJSON: String) throws -> MovedDraftFolder? {
+        guard let request = try Self.projectObject(envelopeJSON)["request"] as? [String: Any],
+              let recorded = request["managedDirectoryURI"] as? String else { throw Self.projectFileAddFailure }
+        return try movedFolder(recorded)
+    }
+    private func movedVoiceFolder(_ file: NativeVoiceFileSettlement) throws -> MovedDraftFolder? {
+        guard let folder = URL(string: file.targetURI)?.deletingLastPathComponent().absoluteString else { throw NativeVoiceJSON.invalid }
+        return try movedFolder(folder)
+    }
+    private func logMovedStep(_ folder: MovedDraftFolder?) {
+        guard folder != nil else { return }
+        _ = try? invoke("attachmentDraftAcknowledged", arguments: ["draft-folder-moved", "finished"])
+    }
+    private func logStepAfterRestart(_ step: String, _ savedIdentities: [String?]) {
+        var info = stat()
+        guard lstat(databaseURL.path, &info) == 0,
+              savedIdentities.contains(where: { $0.map { !$0.hasPrefix("\(UInt64(info.st_dev)):") } ?? false }) else { return }
+        _ = try? invoke("attachmentDraftAcknowledged", arguments: ["file-step-after-restart", step])
+    }
+    private func movedCleanupProof(_ proof: NativeAttachmentFiles.BaselineAttachmentProof) throws -> NativeAttachmentFiles.BaselineAttachmentProof {
+        guard let folder = URL(string: proof.targetURI)?.deletingLastPathComponent().absoluteString,
+              let target = MovedDraftFolder(recordedURI: folder, currentURI: try projectManagedURI())?.current(proof.targetURI) else { return proof }
+        return .init(targetURI: target, sha256: proof.sha256, size: proof.size, identity: proof.identity, directoryIdentity: proof.directoryIdentity)
+    }
     private func projectCacheURI() throws -> String {
         if let container = rnAdoptionContainerURL, attachmentJobs == nil {
             return container.appendingPathComponent("Library/Caches", isDirectory: true).absoluteString
@@ -31911,8 +32193,17 @@ private final class Engine: @unchecked Sendable {
               actual.st_mode & mode_t(S_IFMT) == mode_t(S_IFDIR) else { throw Self.projectFileAddFailure }
         return "\(UInt64(actual.st_dev)):\(UInt64(actual.st_ino))"
     }
+    private static func sameSavedFolder(_ current: String?, saved: String?) -> Bool {
+        guard let current, let saved else { return current == nil && saved == nil }
+        return matchesSavedFileIdentity(current, saved: saved)
+    }
     #if DEBUG
-    private static let isolatedCommitFailureMethods = NativeStartupRecovery.methods.union(somedayMoveCommits).union(["draftCommit", "capturePicker"])
+    private static let isolatedDiscardStops: [String: AttachmentDraftBoundary] = [
+        "attachmentDiscardDecided": .afterDiscardDecision, "attachmentDiscardEditorRemoved": .afterDetach,
+        "attachmentDiscardDetached": .beforeDiscardFinishJournal,
+    ]
+    private static let isolatedCommitFailureMethods = NativeStartupRecovery.methods.union(somedayMoveCommits).union(["draftCommit", "capturePicker", ownedDiscardMethod])
+        .union(isolatedDiscardStops.keys)
         .union(HostMethod.registry.filter { $0.value.journaled }.keys.map { $0 + "Commit" })
 
     func configureIsolatedCommitFailure(methods: Set<String>, count: Int) throws {
@@ -31925,6 +32216,23 @@ private final class Engine: @unchecked Sendable {
             throw HostFailure("Isolated commit failure fixture is unavailable")
         }
         var remaining = count, failingInvocation: Int?
+        if methods.contains(Self.ownedDiscardMethod) {
+            faults.journalRemove = { [weak self] in
+                guard self?.pending?.method == Self.ownedDiscardMethod, remaining > 0 else { return }
+                remaining -= 1
+                throw HostFailure("Isolated file cleanup interrupted")
+            }
+        }
+        let discardStops = methods.compactMap { Self.isolatedDiscardStops[$0] }
+        if !discardStops.isEmpty {
+            let hooks = AttachmentDraftHostHooks()
+            hooks.boundary = { point in
+                guard remaining > 0, discardStops.contains(point) else { return }
+                remaining -= 1
+                throw HostFailure("Isolated draft discard interrupted")
+            }
+            attachmentDraftHooks = hooks
+        }
         faults.beforeSQL = { [weak self] sql in
             guard sql == "COMMIT", let self, let method = self.pending?.method, methods.contains(method) else { return }
             if failingInvocation != self.invocationSerial {
@@ -32530,7 +32838,7 @@ private final class Engine: @unchecked Sendable {
               let original = preflight["attachmentJSON"] as? String,
               let selected = try NativeJSON.jsonObject(with: Data(original.utf8)) as? [String: Any],
               selected["id"] as? String == attachment, selected["kind"] as? String == "file", selected["deletedAt"] == nil,
-              let target = preflight["targetURI"] as? String, taskDownloadManagedPath(target, root: try projectManagedURI()),
+              let target = preflight["targetURI"] as? String,
               state.columns.count >= Self.projectLegacyColumnCount, Set(state.columns).count == state.columns.count,
               Set(before.keys) == Set(state.columns).union(["_rowid"]), Self.isInteger(before["_rowid"]), before["id"] as? String == project,
               before["deletedAt"] is NSNull, before["purgedAt"] is NSNull,
@@ -32540,7 +32848,8 @@ private final class Engine: @unchecked Sendable {
               Set(envelope.keys) == Set(["request", "prepared"]), let enriched = envelope["request"] as? [String: Any],
               enriched["version"] as? Int == 1, enriched["requestId"] as? String == state.requestId,
               enriched["projectId"] as? String == project, enriched["attachmentId"] as? String == attachment,
-              enriched["revision"] as? String == revision, enriched["managedDirectoryURI"] as? String == (try projectManagedURI()),
+              enriched["revision"] as? String == revision, let managed = enriched["managedDirectoryURI"] as? String,
+              taskDownloadManagedPath(target, root: managed),
               let prepared = envelope["prepared"] as? [String: Any], prepared["attachmentJSON"] as? String == original,
               prepared["targetURI"] as? String == target,
               let effect = prepared["effect"] as? [String: Any], effect["projectId"] as? String == project,
@@ -32551,6 +32860,7 @@ private final class Engine: @unchecked Sendable {
               state.config.count == Self.taskDownloadConfigKeys.count,
               Self.taskDownloadSelfHosted(Array(zip(Self.taskDownloadConfigKeys, state.config))) || Self.taskDownloadDropbox(Array(zip(Self.taskDownloadConfigKeys, state.config))) || state.config[0] == "webdav",
               Self.taskDownloadDropbox(Array(zip(Self.taskDownloadConfigKeys, state.config))) || state.config[state.config[0] == "webdav" ? 1 : 5]?.isEmpty == false else { throw Self.projectDownloadFailure }
+        let cache = try projectCacheURI(), recordedCache = try movedFolder(managed)?.recorded(cache) ?? cache
         let rank = ProjectDownloadPhase.allCases.firstIndex(of: state.phase)!
         let result = try Self.ownedJSON(prepared["result"] as Any)
         if metadataOnly {
@@ -32574,12 +32884,12 @@ private final class Engine: @unchecked Sendable {
                   source.sha256.utf8.allSatisfy({ (48...57).contains($0) || (97...102).contains($0) }),
                   [source.identity, source.cacheRootIdentity, source.parentIdentity].allSatisfy(Self.projectToken) else { throw Self.projectDownloadFailure }
             guard let sourceURL = URL(string: source.sourceURI),
-                  Self.ownedEqual(sourceURL.deletingLastPathComponent().absoluteString, try projectCacheURI()),
+                  Self.ownedEqual(sourceURL.deletingLastPathComponent().absoluteString, recordedCache),
                   Self.ownedDiscardUUID(sourceURL.lastPathComponent) != nil else { throw Self.projectDownloadFailure }
             if let directory = state.managedDirectoryIdentity { guard Self.projectToken(directory) else { throw Self.projectDownloadFailure } }
             if let stage = state.stage {
                 guard state.reservationStarted, state.managedDirectoryIdentity == stage.directoryIdentity,
-                      stage.uri == (try projectManagedURI()) + ".mindwtr-install-" + state.requestId.replacingOccurrences(of: "-", with: "") + ".candidate/stage",
+                      stage.uri == managed + ".mindwtr-install-" + state.requestId.replacingOccurrences(of: "-", with: "") + ".candidate/stage",
                       [stage.identity, stage.directoryIdentity, stage.privateDirectoryIdentity].allSatisfy(Self.projectToken) else { throw Self.projectDownloadFailure }
             }
             if let filled = state.filled {
@@ -32642,7 +32952,9 @@ private final class Engine: @unchecked Sendable {
             started: started, activation: recoveryActivationPending, command: command, journal: binding)
         if let command {
             let state = try projectDownloadJournal(command)
-            turn.acknowledged = state; turn.managedDirectoryIdentity = state.version == 2 ? try projectManagedIdentity() : state.managedDirectoryIdentity
+            turn.acknowledged = state; turn.managedDirectoryIdentity = try projectManagedIdentity()
+            guard state.version == 2 || Self.sameSavedFolder(turn.managedDirectoryIdentity, saved: state.managedDirectoryIdentity) else { throw Self.projectDownloadFailure }
+            turn.movedFolder = try movedProjectFolder(state.envelopeJSON)
             try configureProjectDownloadWitness(state, turn: turn)
         } else { turn.managedDirectoryIdentity = try projectManagedIdentity() }
         projectDownloadTurn = turn
@@ -32761,7 +33073,7 @@ private final class Engine: @unchecked Sendable {
                   !prior.targetRetired || state.targetRetired, !prior.stageRetired || state.stageRetired, !prior.sourceRetired || state.sourceRetired,
                   prior.stage == nil || prior.stage == state.stage, prior.filled == nil || prior.filled == state.filled,
                   prior.published == nil || prior.published == state.published,
-                  prior.managedDirectoryIdentity == nil || prior.managedDirectoryIdentity == state.managedDirectoryIdentity else { throw Self.projectDownloadFailure }
+                  prior.managedDirectoryIdentity == nil || Self.sameSavedFolder(state.managedDirectoryIdentity, saved: prior.managedDirectoryIdentity) else { throw Self.projectDownloadFailure }
             let before = ProjectDownloadPhase.allCases.firstIndex(of: prior.phase)!, after = ProjectDownloadPhase.allCases.firstIndex(of: state.phase)!
             guard after == before || after == before + 1 || state.version == 2 && prior.phase == .intent && state.phase == .domainSaved
                 || state.abandoned && state.phase == .settled else { throw Self.projectDownloadFailure }
@@ -32791,7 +33103,8 @@ private final class Engine: @unchecked Sendable {
     private func projectDownloadFile(_ request: NativeAttachmentDraftFileRequest, turn: ProjectDownloadTurn,
                                      cancellation: NativeAttachmentCancellation) throws -> [String: Any] {
         try requireProjectDownloadTurn(strict: false)
-        let id = try turn.jobs.submitDraft(request)
+        let located = turn.movedFolder?.locating(request)
+        let id = try turn.jobs.submitDraft(located?.request ?? request)
         while true {
             let raw = turn.jobs.takeDraft(id)
             if !raw.isEmpty {
@@ -32804,7 +33117,7 @@ private final class Engine: @unchecked Sendable {
                     turn.managedDirectoryIdentity = identity
                 }
                 try requireProjectDownloadTurn(strict: false)
-                return value
+                return located?.recordedReply(value) ?? value
             }
             if cancellation.isCancelled { turn.jobs.abort(id) }
             Thread.sleep(forTimeInterval: 0.001)
@@ -33071,7 +33384,7 @@ private final class Engine: @unchecked Sendable {
             if publication == nil {
                 try requireProjectDownloadTurn(strict: true)
                 let observedSource = try projectDownloadFile(.snapshotSource(sourceURI: source.sourceURI), turn: turn, cancellation: cancellation)
-                guard try JSONDecoder().decode(ProjectSource.self, from: Data(Self.ownedJSON(observedSource).utf8)) == source else { throw Self.projectDownloadFailure }
+                guard try JSONDecoder().decode(ProjectSource.self, from: Data(Self.ownedJSON(observedSource).utf8)).matches(saved: source) else { throw Self.projectDownloadFailure }
                 _ = try projectDownloadFile(.observeFilledStage(stage: projectStage(state.stage!), sha256: source.sha256, size: source.size), turn: turn, cancellation: cancellation)
                 try projectDownloadBoundary(.beforePublication); try requireProjectDownloadTurn(strict: true)
                 _ = try? projectDownloadFile(.publishStage(stage: projectStage(state.stage!), targetURI: target, sha256: source.sha256), turn: turn, cancellation: cancellation)
@@ -33187,7 +33500,7 @@ private final class Engine: @unchecked Sendable {
         if !state.sourceRetired {
             try projectDownloadBoundary(.beforeSourceCleanup)
             turn.jobs.drain()
-            _ = try turn.jobs.retireAdoptedProjectDownloadSource(projectSource(source), requireOwner: { try self.requireProjectDownloadTurn(strict: false) })
+            _ = try turn.jobs.retireAdoptedProjectDownloadSource(projectSource(source, in: turn.movedFolder), requireOwner: { try self.requireProjectDownloadTurn(strict: false) })
             state.sourceRetired = true; turn.receipt = nil
             try writeProjectDownloadState(state, turn: turn); try projectDownloadBoundary(.afterSourceCleanup)
         }
@@ -33212,6 +33525,8 @@ private final class Engine: @unchecked Sendable {
         let outcome = state.abandoned ? "abandoned" : state.version == 2 ? "unrecoverable" : effect["outcome"] as? String == "noop" ? "noop" : "saved"
         _ = try? invoke("attachmentDraftAcknowledged", arguments: [state.config[0] == "webdav" ? "webdav-project-download" : Self.projectDownloadBackend(state.config) == "dropbox" ? "dropbox-project-download" : "selfhosted-project-download", outcome])
         try requireProjectDownloadTurn(strict: false)
+        logMovedStep(turn.movedFolder)
+        logStepAfterRestart("project", [state.source?.identity])
         projectDownloadAcknowledgedTurn = turn
         projectDownloadTurn = nil
         return state.abandoned ? "{\"abandoned\":true}" : try Self.ownedJSON((Self.projectObject(state.envelopeJSON)["prepared"] as! [String: Any])["result"]!)
@@ -33241,13 +33556,13 @@ private final class Engine: @unchecked Sendable {
               let prepared = envelope["prepared"] as? [String: Any],
               enriched["requestId"] as? String == id, enriched["projectId"] as? String == project,
               Self.ownedEqual(try Self.ownedJSON(enriched["expected"] as Any), try Self.ownedJSON(request["expected"] as Any)),
-              enriched["managedDirectoryURI"] as? String == (try projectManagedURI()),
+              let managed = enriched["managedDirectoryURI"] as? String,
               let picked = enriched["picked"] as? [String: Any], picked["uri"] as? String == state.source.sourceURI,
               Self.isInteger(enriched["measuredSize"]) && (enriched["measuredSize"] as? NSNumber)?.int64Value == state.source.size,
               prepared["version"] as? Int == (state.version == 2 ? 4 : 3), prepared["kind"] as? String == "project-file-add",
               let target = prepared["targetURI"] as? String,
               target.utf8.count <= 16 * 1024, let targetURL = URL(string: target),
-              Self.ownedEqual(targetURL.deletingLastPathComponent().absoluteString, try projectManagedURI()),
+              Self.ownedEqual(targetURL.deletingLastPathComponent().absoluteString, managed),
               !targetURL.lastPathComponent.hasPrefix("."), !targetURL.lastPathComponent.isEmpty,
               let result = prepared["result"] as? [String: Any], Set(result.keys) == Set(["id", "attachmentIds"]),
               result["id"] as? String == project, result["attachmentIds"] as? [String] == [id],
@@ -33264,14 +33579,15 @@ private final class Engine: @unchecked Sendable {
         } else {
             guard Set(enriched.keys) == Set(["requestId", "projectId", "expected", "picked", "measuredSize", "managedDirectoryURI"]) else { throw Self.projectFileAddFailure }
         }
+        let cache = try projectCacheURI(), recordedCache = try movedFolder(managed)?.recorded(cache) ?? cache
         guard let sourceURL = URL(string: state.source.sourceURI),
-              Self.ownedEqual(sourceURL.deletingLastPathComponent().absoluteString, try projectCacheURI()),
+              Self.ownedEqual(sourceURL.deletingLastPathComponent().absoluteString, recordedCache),
               Self.ownedDiscardUUID(sourceURL.lastPathComponent) != nil else { throw Self.projectFileAddFailure }
         let rank = ProjectAddPhase.allCases.firstIndex(of: state.phase)!
         if let directory = state.managedDirectoryIdentity { guard Self.projectToken(directory) else { throw Self.projectFileAddFailure } }
         if let stage = state.stage {
             guard state.reservationStarted, state.managedDirectoryIdentity == stage.directoryIdentity,
-                  stage.uri == (try projectManagedURI()) + ".mindwtr-install-" + id.replacingOccurrences(of: "-", with: "") + ".candidate/stage",
+                  stage.uri == managed + ".mindwtr-install-" + id.replacingOccurrences(of: "-", with: "") + ".candidate/stage",
                   [stage.identity, stage.directoryIdentity, stage.privateDirectoryIdentity].allSatisfy(Self.projectToken) else { throw Self.projectFileAddFailure }
         }
         if let filled = state.filled {
@@ -33363,9 +33679,10 @@ private final class Engine: @unchecked Sendable {
         let turn = ProjectAddTurn(runtime: runtime, jobs: jobs, generation: attachmentGeneration, started: started,
                                   activation: recoveryActivationPending, command: command, journal: binding)
         if let command {
-            turn.acknowledged = try projectFileAddJournal(command)
-            turn.managedDirectoryIdentity = turn.acknowledged?.managedDirectoryIdentity
-            guard try projectManagedIdentity() == turn.managedDirectoryIdentity else { throw Self.projectFileAddFailure }
+            let state = try projectFileAddJournal(command)
+            turn.acknowledged = state; turn.movedFolder = try movedProjectFolder(state.envelopeJSON)
+            turn.managedDirectoryIdentity = try projectManagedIdentity()
+            guard Self.sameSavedFolder(turn.managedDirectoryIdentity, saved: state.managedDirectoryIdentity) else { throw Self.projectFileAddFailure }
         } else { turn.managedDirectoryIdentity = try projectManagedIdentity() }
         projectFileAddTurn = turn
         try requireProjectFileAddTurn()
@@ -33393,7 +33710,7 @@ private final class Engine: @unchecked Sendable {
                   !prior.targetRetired || state.targetRetired, !prior.stageRetired || state.stageRetired,
                   prior.stage == nil || prior.stage == state.stage, prior.filled == nil || prior.filled == state.filled,
                   prior.published == nil || prior.published == state.published,
-                  prior.managedDirectoryIdentity == nil || prior.managedDirectoryIdentity == state.managedDirectoryIdentity else { throw Self.projectFileAddFailure }
+                  prior.managedDirectoryIdentity == nil || Self.sameSavedFolder(state.managedDirectoryIdentity, saved: prior.managedDirectoryIdentity) else { throw Self.projectFileAddFailure }
             let before = ProjectAddPhase.allCases.firstIndex(of: prior.phase)!, after = ProjectAddPhase.allCases.firstIndex(of: state.phase)!
             guard after == before || after == before + 1 || state.abandoned && state.phase == .settled else { throw Self.projectFileAddFailure }
         }
@@ -33429,7 +33746,8 @@ private final class Engine: @unchecked Sendable {
         if !ignoringCancellation { try cancellation.check() }
         let createsManaged: Bool
         if case .ensureManagedDirectoryProof = request { createsManaged = true } else { createsManaged = false }
-        let id = try turn.jobs.submitDraft(request)
+        let located = turn.movedFolder?.locating(request)
+        let id = try turn.jobs.submitDraft(located?.request ?? request)
         while true {
             let raw = turn.jobs.takeDraft(id)
             if !raw.isEmpty {
@@ -33445,14 +33763,14 @@ private final class Engine: @unchecked Sendable {
                 try requireProjectFileAddTurn()
         try requireProjectDownloadTurn()
                 if !ignoringCancellation { try cancellation.check() }
-                return value
+                return located?.recordedReply(value) ?? value
             }
             if !ignoringCancellation && cancellation.isCancelled { turn.jobs.abort(id) }
             Thread.sleep(forTimeInterval: 0.001)
         }
     }
-    private func projectSource(_ proof: ProjectSource) -> NativeAttachmentFiles.CacheSourceProof {
-        .init(sourceURI: proof.sourceURI, sha256: proof.sha256, size: proof.size, identity: proof.identity,
+    private func projectSource(_ proof: ProjectSource, in folder: MovedDraftFolder? = nil) -> NativeAttachmentFiles.CacheSourceProof {
+        .init(sourceURI: folder?.current(proof.sourceURI) ?? proof.sourceURI, sha256: proof.sha256, size: proof.size, identity: proof.identity,
               cacheRootIdentity: proof.cacheRootIdentity, parentIdentity: proof.parentIdentity)
     }
     private func projectStage(_ proof: ProjectStage) -> NativeAttachmentFiles.ReservedAttachmentStageProof {
@@ -33563,7 +33881,7 @@ private final class Engine: @unchecked Sendable {
             var value = try? projectFile(.verifyPublication(targetURI: target, stage: projectStage(state.stage!), sha256: state.source.sha256, size: state.source.size), turn: turn, cancellation: cancellation, ignoringCancellation: true)
             if value == nil {
                 let current = try projectFile(.snapshotSource(sourceURI: state.source.sourceURI), turn: turn, cancellation: cancellation)
-                guard try JSONDecoder().decode(ProjectSource.self, from: Data(Self.ownedJSON(current).utf8)) == state.source else { throw Self.projectFileAddFailure }
+                guard try JSONDecoder().decode(ProjectSource.self, from: Data(Self.ownedJSON(current).utf8)).matches(saved: state.source) else { throw Self.projectFileAddFailure }
                 _ = try projectFile(.observeFilledStage(stage: projectStage(state.stage!), sha256: state.source.sha256, size: state.source.size), turn: turn, cancellation: cancellation)
                 try projectBoundary(.beforePublication)
                 _ = try? projectFile(.publishStage(stage: projectStage(state.stage!), targetURI: target, sha256: state.source.sha256), turn: turn, cancellation: cancellation)
@@ -33611,7 +33929,7 @@ private final class Engine: @unchecked Sendable {
                 state.published = try JSONDecoder().decode(ProjectPublished.self, from: Data(Self.ownedJSON(value).utf8))
                 try writeProjectState(state, turn: turn)
             } else {
-                guard try ownedDiscardIdentity(URL(string: target)!) == nil else { throw Self.projectFileAddFailure }
+                guard try ownedDiscardIdentity(URL(string: turn.movedFolder?.current(target) ?? target)!) == nil else { throw Self.projectFileAddFailure }
             }
         }
         if !state.targetRetired {
@@ -33619,7 +33937,7 @@ private final class Engine: @unchecked Sendable {
                 try projectBoundary(.beforeAbandonTarget)
                 _ = try projectAbandonTargetHandoff(state, turn: turn, cancellation: cancellation)
                 try projectBoundary(.afterAbandonTarget)
-            } else { guard try ownedDiscardIdentity(URL(string: target)!) == nil else { throw Self.projectFileAddFailure } }
+            } else { guard try ownedDiscardIdentity(URL(string: turn.movedFolder?.current(target) ?? target)!) == nil else { throw Self.projectFileAddFailure } }
             state.targetRetired = true; try writeProjectState(state, turn: turn)
         }
         if !state.stageRetired {
@@ -33690,7 +34008,8 @@ private final class Engine: @unchecked Sendable {
         var path = (lower.hasPrefix("file://") ? String(uri.dropFirst("file://".count)) : uri).replacingOccurrences(of: "\\", with: "/")
         path = path.removingPercentEncoding ?? path
         if path.hasPrefix("/private/var/") { path.removeFirst("/private".count) }
-        return path
+        return path.replacingOccurrences(of: "/Application/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}/", with: "/Application/",
+                                         options: [.regularExpression, .caseInsensitive])
     }
     private func durableAttachmentReferenceRetirement(targetURI: String, cancellation: NativeAttachmentCancellation,
                                                       retainDurableReference: Bool = false,
@@ -33786,6 +34105,8 @@ private final class Engine: @unchecked Sendable {
             try requireProjectFileAddTurn()
         try requireProjectDownloadTurn()
         }
+        logMovedStep(turn.movedFolder)
+        logStepAfterRestart("project", [state.source.identity])
         projectFileAddTurn = nil
         let envelope = try Self.projectObject(state.envelopeJSON), prepared = envelope["prepared"] as! [String: Any]
         return state.abandoned ? "{\"abandoned\":true}" : try Self.ownedJSON(prepared["result"]!)
@@ -34450,6 +34771,12 @@ private final class Engine: @unchecked Sendable {
         }
         var reply: JSValue? = host.invokeMethod("poll", withArguments: [id])
         try checkException()
+        if let turn = activeSyncTurn, reminderOwnerAccess, reply == nil || reply!.isNull || reply!.isUndefined {
+            _ = host.invokeMethod("abort", withArguments: [id])
+            context.exception = nil
+            turn.reminderCheckOwed = true
+            throw NativeReminderEffects.unavailable
+        }
         while true {
             if reply == nil || reply!.isNull || reply!.isUndefined {
                 if !cancelled, localCancellation?.isCancelled == true {
@@ -34503,7 +34830,7 @@ private final class Engine: @unchecked Sendable {
                     cancelledReply?(ok)
                     throw CancellationError()
                 }
-                if !ok { throw HostFailure(envelope["error"] as? String ?? "Core command failed") }
+                if !ok { throw HostFailure(reply: envelope) }
                 guard let value = envelope["value"] else { throw HostFailure("Core response has no value") }
                 try requireRetainedOrdinaryTurn(requirePreparation: true)
                 try requireProjectFileAddTurn()

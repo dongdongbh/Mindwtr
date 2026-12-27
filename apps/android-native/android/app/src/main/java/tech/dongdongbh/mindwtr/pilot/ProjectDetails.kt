@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.relocation.BringIntoViewRequester
@@ -26,7 +25,6 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import kotlinx.coroutines.delay
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.rememberScrollState
@@ -151,13 +149,15 @@ class ProjectDetailsModel(private val shell: InboxViewModel) : FilterSheetHost {
     var notesFullscreen by mutableStateOf(false)
 
     var notesDraft by mutableStateOf<String?>(null)
+        private set
 
     var titleDraft by mutableStateOf<String?>(null)
 
-    private var sentTitle: String? = null
+    private val sentTitle = SentText()
 
     private var openedTitle: String? = null
-    private var sentNotes: String? = null
+    private val sentNotes = SentText()
+    private var openedNotes: String? = null
 
     var notesView by mutableStateOf<JSONObject?>(null); private set
     var areaPicker by mutableStateOf<JSONObject?>(null); private set
@@ -381,17 +381,11 @@ class ProjectDetailsModel(private val shell: InboxViewModel) : FilterSheetHost {
     fun follow(id: String?) {
         if (id == projectId) return
 
-        projectId?.let { old ->
-
-            for ((kind, text) in editsOnLeave(titleDraft, titleBase(sentTitle, openedTitle, shell.projects?.title(old)), notesDraft,
-                sentNotes ?: raw?.let { storedNotes() })) {
-                if (kind == "projectRename") rename(text, old) else writeNotes(text, old)
-            }
-        }
+        storeTyped()
         titleDraft = null
-        sentTitle = null
+        sentTitle.clear()
         openedTitle = id?.let { shell.projects?.title(it) }
-        sentNotes = null
+        sentNotes.clear()
         replies.close()
         projectId = id
         open = false; statusMenu = false; raw = null; notesExpanded = false; notesPreview = false; notesFullscreen = false
@@ -429,8 +423,17 @@ class ProjectDetailsModel(private val shell: InboxViewModel) : FilterSheetHost {
             raw = reply
             repeatDraft?.let { (count, unit) -> if (repeatError == null && !projectRepeatDirty(count, unit, savedRepeat(reply.getJSONObject("repeat")))) repeatDraft = null }
 
-            if (notesDraft == storedNotes()) notesDraft = null
+            settleNotes()
         }
+    }
+
+    fun typeNotes(text: String) {
+        if (notesDraft == null) openedNotes = storedNotes()
+        notesDraft = text
+    }
+
+    private fun settleNotes() {
+        if (sentNotes.settles(notesDraft, storedNotes(), openedNotes)) { notesDraft = null; sentNotes.clear() }
     }
 
     fun storedNotes(): String = raw?.getJSONObject("notes")?.getJSONObject("project")?.menuText("supportNotes").orEmpty()
@@ -454,7 +457,7 @@ class ProjectDetailsModel(private val shell: InboxViewModel) : FilterSheetHost {
         val fields = projectRepeatEdit(count, unit, stored.getInt("maxCount")) ?: run { repeatError = "projects.repeatInvalidInterval"; return }
         repeatError = null; repeatMenu = false
         edit(projectId, "repeat", answer = { read() }, refused = { message ->
-            repeatError = if (message == "PROJECT_REPEAT_TASK_RECURRENCE") "projects.repeatTaskConflict" else "projects.repeatSaveFailed"
+            repeatError = if (message.substringAfter(": ") == "PROJECT_REPEAT_TASK_RECURRENCE") "projects.repeatTaskConflict" else "projects.repeatSaveFailed"
         }) { put("count", fields.get("count")).put("unit", fields.get("unit")) }
     }
 
@@ -604,21 +607,25 @@ class ProjectDetailsModel(private val shell: InboxViewModel) : FilterSheetHost {
 
 
     fun commitTitle(stored: String) {
-        titleToStore(titleDraft, titleBase(sentTitle, openedTitle, stored))?.let { titleDraft = it; rename(it) }
+        titleToStore(titleDraft, titleBase(sentTitle.text, openedTitle, stored))?.let { titleDraft = it; rename(it) }
     }
 
-    fun rename(title: String, projectId: String? = this.projectId) {
-        val text = title.trim()
-        if (text.isEmpty()) return
-        if (projectId == this.projectId) sentTitle = text
-        edit(projectId, "title") { put("title", text) }
+    fun settleTitle(stored: String) {
+        if (sentTitle.settles(titleDraft, stored, openedTitle)) { titleDraft = null; openedTitle = stored; sentTitle.clear() }
+    }
+
+    private fun rename(title: String) = send(sentTitle, title, shell.projects?.title(projectId.orEmpty()).orEmpty(), "title", "title")
+
+    private fun send(sent: SentText, text: String, stored: String, kind: String, field: String) {
+        sent.send(text, stored)
+        edit(projectId, kind, answer = { reply -> if (reply.optString("outcome") != "blocked") sent.landed(text) }, refused = { sent.refused(text) }) { put(field, text) }
     }
 
 
     fun lifecycle(action: String) {
         actionsOpen = false; actionConfirm = null
 
-        edit(projectId, "lifecycle", refused = { message -> shell.showToast(t("common.error"), if (action == "cancel") t("projects.cancelFailed") else message, "error") }) {
+        edit(projectId, "lifecycle", refused = { message -> shell.showToast(t("common.error"), if (action == "cancel") t("projects.cancelFailed") else shell.userMessage(message), "error") }) {
             put("action", action)
         }
     }
@@ -635,7 +642,7 @@ class ProjectDetailsModel(private val shell: InboxViewModel) : FilterSheetHost {
     fun completeFromReview(projectId: String) {
         dismissReviewCompletion()
         shell.menu.editOwn("weekly") { put("keepProjectsStep", true) }
-        edit(projectId, "lifecycle", refused = { message -> shell.showToast(t("common.error"), message, "error") }) { put("action", "complete") }
+        edit(projectId, "lifecycle", refused = { message -> shell.showToast(t("common.error"), shell.userMessage(message), "error") }) { put("action", "complete") }
     }
 
     fun dismissReviewCompletion() { if (shell.menu.dialog?.optString("kind") == WEEKLY_COMPLETE_DIALOG) shell.menu.keepDialog(null) }
@@ -681,10 +688,10 @@ class ProjectDetailsModel(private val shell: InboxViewModel) : FilterSheetHost {
     }
 
 
-    private fun storeTyped() {
+    fun storeTyped() {
         val id = projectId ?: return
-        for ((kind, text) in editsOnLeave(titleDraft, sentTitle ?: shell.projects?.title(id), notesDraft, sentNotes ?: raw?.let { storedNotes() })) {
-            if (kind == "projectRename") rename(text, id) else writeNotes(text, id)
+        for ((kind, text) in editsOnLeave(titleDraft, titleBase(sentTitle.text, openedTitle, shell.projects?.title(id)), notesDraft, titleBase(sentNotes.text, openedNotes, raw?.let { storedNotes() }))) {
+            if (kind == "projectRename") rename(text) else writeNotes(text)
         }
     }
 
@@ -804,14 +811,10 @@ class ProjectDetailsModel(private val shell: InboxViewModel) : FilterSheetHost {
 
     fun commitNotes() {
         val text = notesDraft ?: return
-        if (text == storedNotes()) { notesDraft = null; return }
-        writeNotes(text, projectId)
+        if (text != titleBase(sentNotes.text, openedNotes, storedNotes())) writeNotes(text) else settleNotes()
     }
 
-    private fun writeNotes(text: String, projectId: String?) {
-        if (projectId == this.projectId) sentNotes = text
-        edit(projectId, "notes") { put("text", text) }
-    }
+    private fun writeNotes(text: String) = send(sentNotes, text, storedNotes(), "notes", "text")
 
 
     fun setDate(field: String, day: String?, opened: String? = null) {
@@ -945,7 +948,7 @@ class ProjectDetailsModel(private val shell: InboxViewModel) : FilterSheetHost {
         val message = failure.message.orEmpty()
         if (message.startsWith("STALE_REVISION")) {
             answers.remove(action.id)
-            refusals.remove(action.id)?.let { refused -> shell.ui { refused(message.substringAfter(": ")) } }
+            refusals.remove(action.id)?.let { refused -> shell.ui { refused(message) } }
         }
         throw failure
     }
@@ -1485,12 +1488,12 @@ private fun NotesField(model: InboxViewModel, modifier: Modifier, shape: Rounded
     var field by remember { mutableStateOf(TextFieldValue(value, TextRange(value.length))) }
     if (field.text != value) field = TextFieldValue(value, TextRange(value.length))
     val assist = rememberMarkdownAssist(model, pairs = false, null)
-    val rewrite = { next: TextFieldValue -> field = next; notesDraft = next.text }
+    val rewrite = { next: TextFieldValue -> field = next; typeNotes(next.text) }
     MarkdownReferenceList(assist, field, focused, rewrite)
     BasicTextField(field, { typed ->
         val before = field
         field = typed
-        if (typed.text != value) notesDraft = typed.text
+        if (typed.text != value) typeNotes(typed.text)
         assist.changed(before, typed, { field }, rewrite)
     }, enabled = raw != null && !model.busy && model.failedAction == null,
         textStyle = rnText(size, 400, if (size == 16) 24 else null).copy(color = c.text), cursorBrush = SolidColor(c.tint), onTextLayout = assist.textLayout,
@@ -1514,7 +1517,7 @@ private fun NotesFullscreen(model: InboxViewModel, title: String, follow: (JSONO
     var editing by remember { mutableStateOf(true) }
     val close = { commitNotes(); notesFullscreen = false }
     MindwtrDialog(onDismissRequest = close, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
-        Column(Modifier.fillMaxSize().background(c.bg).systemBarsPadding().imePadding().semantics { testTagsAsResourceId = true }.testTag("project-notes-fullscreen")) {
+        Column(Modifier.fullscreenDialog(c.bg).semantics { testTagsAsResourceId = true }.testTag("project-notes-fullscreen")) {
             Box(Modifier.fillMaxWidth().heightIn(min = 56.dp).hairline(c.border, top = false).padding(horizontal = 16.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
                 val collapse = t("markdown.collapse")
                 Box(Modifier.align(Alignment.CenterStart).size(44.dp).clickable(role = Role.Button, onClick = close).semantics { contentDescription = collapse },
@@ -1530,7 +1533,7 @@ private fun NotesFullscreen(model: InboxViewModel, title: String, follow: (JSONO
 
             val draft = remember { MarkdownDraft(notesDraft ?: storedNotes()) }
             draft.sync(notesDraft ?: storedNotes())
-            val store = { text: String -> notesDraft = text }
+            val store = { text: String -> typeNotes(text) }
             if (editing) {
                 val shape = RoundedCornerShape(12.dp)
 
@@ -1569,8 +1572,8 @@ internal fun AreaRow(label: String, area: JSONObject?, muted: Boolean = false, e
 @Composable
 private fun Overlay(dismiss: () -> Unit, outsideCloses: Boolean, content: @Composable () -> Unit) {
     BackHandler(onBack = dismiss)
-    Box(Modifier.fillMaxSize().background(LocalTheme.current.pickerScrim).then(if (outsideCloses) Modifier.pointerInput(Unit) { detectTapGestures { dismiss() } }
-        else Modifier.pointerInput(Unit) { detectTapGestures { } }).imePadding().padding(20.dp).semantics { testTagsAsResourceId = true },
+    Box(Modifier.fillMaxSize().paneScrim(LocalTheme.current.pickerScrim).then(if (outsideCloses) Modifier.pointerInput(Unit) { detectTapGestures { dismiss() } }
+        else Modifier.pointerInput(Unit) { detectTapGestures { } }).paneImePadding().padding(20.dp).semantics { testTagsAsResourceId = true },
         contentAlignment = Alignment.Center) { content() }
 }
 
@@ -2216,7 +2219,7 @@ private fun SectionManager(model: InboxViewModel, options: JSONObject) = with(mo
 fun ProjectTitleField(model: InboxViewModel, stored: String, archived: Boolean, modifier: Modifier) = with(model.projectDetails) {
     val c = LocalTheme.current.colors
 
-    LaunchedEffect(stored, titleDraft) { if (titleDraft == stored) titleDraft = null }
+    LaunchedEffect(stored, titleDraft) { settleTitle(stored) }
     LaunchedEffect(projectId) { sawTitle(stored) }
     val text = titleDraft ?: stored
     var focused by remember { mutableStateOf(false) }
@@ -2260,6 +2263,24 @@ internal fun titleToStore(typed: String?, stored: String?): String? =
 
 
 internal fun titleBase(sent: String?, opened: String?, stored: String?): String? = sent ?: opened ?: stored
+
+
+internal class SentText {
+    var text: String? = null; private set
+    private var storedBefore: String? = null
+    private var landed = false
+
+    fun send(value: String, stored: String) { text = value; storedBefore = stored; landed = false }
+    fun landed(value: String) { if (value == text) landed = true }
+    fun refused(value: String) { if (value == text) clear() }
+    fun clear() { text = null; storedBefore = null; landed = false }
+
+    fun settles(typed: String?, stored: String, opened: String?): Boolean = when {
+        typed == null || (text != null && typed != text) -> false
+        typed == stored || (text == null && typed == opened) -> true
+        else -> landed && stored != storedBefore
+    }
+}
 
 
 internal fun editsOnLeave(title: String?, storedTitle: String?, notes: String?, storedNotes: String?): List<Pair<String, String>> = buildList {

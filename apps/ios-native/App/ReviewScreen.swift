@@ -132,28 +132,33 @@ struct ReviewStartPicker: View {
     let model: CoreModel
     let palette: AppPalette
 
+    private var options: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text(model.reviewOverview.object("startReview").text("label")).rnFont(20, .bold).accessibilityAddTraits(.isHeader)
+            let choices = model.reviewOverview.object("startReview").objects("options")
+            ForEach(choices.indices, id: \.self) { index in
+                let choice = choices[index]
+                ReviewAction(title: choice.text("label"), enabled: { !model.busy && !model.retryNeeded },
+                    palette: palette, id: "review-start-" + choice.text("id")) {
+                    Task { await model.openReviewGuide(choice.text("id")) }
+                }
+            }
+            ReviewAction(title: model.reviewOverview.object("startReview").text("cancelLabel"),
+                enabled: { !model.busy && !model.retryNeeded }, palette: palette, id: "review-start-cancel") { model.closeReviewPicker() }
+        }
+        .padding(20).frame(maxWidth: .infinity, alignment: .leading)
+    }
+
     var body: some View {
         GeometryReader { geometry in
             ZStack {
                 Color.black.opacity(0.35).ignoresSafeArea().onTapGesture { model.closeReviewPicker() }.accessibilityHidden(true)
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 14) {
-                        Text(model.reviewOverview.object("startReview").text("label")).rnFont(20, .bold).accessibilityAddTraits(.isHeader)
-                        let choices = model.reviewOverview.object("startReview").objects("options")
-                        ForEach(choices.indices, id: \.self) { index in
-                            let choice = choices[index]
-                            ReviewAction(title: choice.text("label"), enabled: { !model.busy && !model.retryNeeded },
-                                palette: palette, id: "review-start-" + choice.text("id")) {
-                                Task { await model.openReviewGuide(choice.text("id")) }
-                            }
-                        }
-                        ReviewAction(title: model.reviewOverview.object("startReview").text("cancelLabel"),
-                            enabled: { !model.busy && !model.retryNeeded }, palette: palette, id: "review-start-cancel") { model.closeReviewPicker() }
-                    }
-                    .padding(20)
+                ViewThatFits(in: .vertical) {
+                    options
+                    ScrollView { options }
                 }
-                .frame(maxWidth: 440, maxHeight: geometry.size.height * 0.7)
-                .background(palette.card, in: RoundedRectangle(cornerRadius: 16)).padding(20)
+                .background(palette.card, in: RoundedRectangle(cornerRadius: 16))
+                .frame(maxWidth: 440, maxHeight: geometry.size.height * 0.7).padding(20)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .accessibilityElement(children: .contain).accessibilityAddTraits(.isModal)
@@ -237,6 +242,7 @@ private struct ReviewScopeOption: View {
 struct ReviewGuideScreen: View {
     @Bindable var model: CoreModel
     let palette: AppPalette
+    @Environment(\.windowLayout) private var windowLayout
     private var view: CoreObject { model.reviewGuide }
     private var content: CoreObject { view.object("content") }
     private var labels: CoreObject { view.object("labels") }
@@ -344,6 +350,7 @@ struct ReviewGuideScreen: View {
                     if model.busy { ProgressView().frame(maxWidth: .infinity).padding(12) }
                 }
                 .padding(16)
+                .frame(maxWidth: windowLayout.guidedColumn).frame(maxWidth: .infinity)
             }
             .accessibilityIdentifier("review-guide-content-" + content.text("step"))
             .refreshable { await model.pullToRefresh() }
@@ -353,7 +360,7 @@ struct ReviewGuideScreen: View {
         }
         .foregroundStyle(palette.text).background(palette.bg.ignoresSafeArea())
         .edgeSwipeBack(allowed: { !model.busy && !model.retryNeeded && !model.reviewProjectTaskPresented }) { await model.closeReviewGuide() }
-        .accessibilityElement(children: .contain).accessibilityAddTraits(.isModal)
+        .accessibilityElement(children: .contain).accessibilityAddTraits(windowLayout.opensTaskInSheet ? .isModal : [])
         .accessibilityAction(.escape) { Task { await model.closeReviewGuide() } }
         .accessibilityHidden(model.reviewProjectTaskPresented)
         .overlay { if model.reviewProjectTaskPresented { projectTaskPrompt } }
@@ -868,7 +875,7 @@ struct ReviewGuideScreen: View {
                     palette: palette, id: "review-guide-next") { Task { await model.moveReview("next") } }
             }
         }
-        .padding(14).frame(maxWidth: .infinity, alignment: .trailing).background(palette.card)
+        .padding(14).frame(maxWidth: windowLayout.guidedColumn, alignment: .trailing).frame(maxWidth: .infinity).background(palette.card)
         .overlay(alignment: .top) { palette.border.frame(height: 1) }
     }
 }

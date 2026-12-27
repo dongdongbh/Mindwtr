@@ -1641,7 +1641,7 @@ it('can keep the focus star without adding a redundant focus outline', () => {
       'task.aria.changeStatusHint': 'Touchez deux fois pour ouvrir le menu des statuts',
       'status.inbox': 'Boite de reception',
       'status.next': 'Suivante',
-      'common.done': 'Terminer',
+      'status.done': 'Terminer',
     };
     storeState.projects = [{ id: 'project-1', title: 'Mindwtr' }];
 

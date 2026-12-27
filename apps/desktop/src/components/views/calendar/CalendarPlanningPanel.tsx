@@ -81,7 +81,7 @@ export function CalendarPlanningPanel({
                         {resolveText('calendar.planningTitle', 'Plan next actions')}
                     </div>
                     <p className="text-xs text-muted-foreground">
-                        {resolveText('calendar.planningHelp', 'Pick existing next actions and place them around your hard landscape.')}
+                        {resolveText('calendar.planningHelp', 'Pick next actions and place them around your events.')}
                     </p>
                     <p className={cn("text-xs font-medium", selectedDate ? "text-primary" : "text-muted-foreground")}>
                         {targetLabel}

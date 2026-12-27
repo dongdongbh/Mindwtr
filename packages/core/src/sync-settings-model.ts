@@ -2,9 +2,11 @@
 
 
 import { decodeUriSafe } from './async-utils';
+import { getCloudRefusalText } from './cloud-refusal';
 import { resolveI18nText, translateWithFallback, type I18nTemplateValues } from './i18n';
 import { sanitizeLogMessage } from './log-sanitize';
 import { classifySyncFailure } from './mobile-sync-utils';
+import { WebdavOriginRejectedError } from './sync-service-utils';
 import { isSettingsSyncGroupEnabled } from './settings-options';
 import { listMergeConflictSamples, summarizeMergeStats, type EntityConflictSample } from './sync-log-utils';
 import type { MergeStats, SyncHistoryEntry } from './sync-types';
@@ -173,6 +175,9 @@ export const getSyncBackendCurrentLabel = (syncBackend: SyncSettingsBackend, sel
 const PLAINTEXT_LOCATION_ERROR = /SyncEncryptionRemotePlaintextError|no longer encrypted|This sync location is not encrypted\./;
 
 export const getSyncFailureMessage = (error: unknown, t: Translate): string => {
+    const refusal = getCloudRefusalText(error, t);
+    if (refusal) return refusal;
+    if (error instanceof WebdavOriginRejectedError) return t('settings.syncMobile.webdavOriginRejected');
     switch (classifySyncFailure(error)) {
         case 'offline':
             return t('settings.syncFailureOffline');
@@ -219,7 +224,7 @@ export const getSyncLastErrorText = (lastSyncError: string | undefined, t: Trans
             ? t('settings.syncFileGenerationCorrupt')
             : lastSyncError === undefined ? undefined
                 : PLAINTEXT_LOCATION_ERROR.test(lastSyncError) ? t('settings.syncEncryptionChooseOnCard')
-                    : formatSyncErrorForDisplay(lastSyncError, redact)
+                    : getCloudRefusalText(lastSyncError, t) ?? formatSyncErrorForDisplay(lastSyncError, redact)
 );
 
 export type CloudKitStatusDetails = { label: string; helpText: string; syncEnabled: boolean };
@@ -359,7 +364,7 @@ export const buildSyncHistoryLines = (
     ].filter(Boolean);
     return `${formatDateTime(entry.at)} • ${statusLabel}`
         + (details.length ? ` • ${details.join(' • ')}` : '')
-        + (entry.status === 'error' && entry.error ? ` • ${formatSyncErrorForDisplay(entry.error, redact)}` : '');
+        + (entry.status === 'error' && entry.error ? ` • ${getCloudRefusalText(entry.error, t) ?? formatSyncErrorForDisplay(entry.error, redact)}` : '');
 });
 
 export const SYNC_PREFERENCE_KEYS = ['appearance', 'language', 'gtd', 'savedFilters', 'externalCalendars', 'ai'] as const;

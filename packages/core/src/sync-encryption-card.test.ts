@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { createSyncEncryptionCard, getSyncEncryptionCardMessages, isSyncEncryptionUpgradeAvailable, type SyncEncryptionCardHost } from './sync-encryption-card';
-import { SyncEncryptionBackendIncompatibleError, SyncEncryptionReconciliationRequiredError, SyncEncryptionRemoteConflictError, SyncEncryptionRemoteVersionUnavailableError, SyncEncryptionTerminalError, type SyncEncryptionTransitionKind } from './sync-encryption';
-import { SyncCryptoAuthError, SyncCryptoUnsupportedError } from './sync-crypto';
+import { SyncEncryptionBackendIncompatibleError, decryptRemoteArtifactOrThrow, SyncEncryptionReconciliationRequiredError, SyncEncryptionRemoteConflictError, SyncEncryptionRemoteVersionUnavailableError, SyncEncryptionTerminalError, type SyncEncryptionTransitionKind } from './sync-encryption';
+import { SyncCryptoAuthError, SyncCryptoUnsupportedError, deriveSyncKeyMaterial, encryptSyncArtifact } from './sync-crypto';
+import { formatSyncErrorMessage } from './sync-service-utils';
 import { SyncEncryptionCleanupDeferredError, isSyncEncryptionCleanupDeferredError } from './sync-encryption-service';
 import { SyncRemoteMutationFenceUnavailableError } from './sync-remote-fence';
 
@@ -42,6 +43,49 @@ describe('sync encryption card', () => {
     ] as const)('offers only a new or interrupted upgrade when transition is %s', (incompleteTransitionKind, expected) => {
         expect(isSyncEncryptionUpgradeAvailable({ state: 'enabled', partlyEncrypted: false, incompleteTransitionKind })).toBe(expected);
         expect(isSyncEncryptionUpgradeAvailable({ state: 'remote-encrypted-no-key', partlyEncrypted: false, incompleteTransitionKind })).toBe(expected);
+    });
+
+    it.each([
+        ['never enabled', { state: 'off' }, false],
+        ['enabled before this device confirmed the format', { state: 'enabled' }, true],
+        ['enabled on the old format', { state: 'enabled', confirmedFormatVersion: 1 }, true],
+        ['enabled on the current format after an upgrade', { state: 'enabled', confirmedFormatVersion: 2 }, false],
+        ['an interrupted upgrade on the current format', { state: 'enabled', confirmedFormatVersion: 2, incompleteTransitionKind: 'upgrade' }, true],
+        ['a locked remote with an unknown format', { state: 'remote-encrypted-no-key' }, true],
+        ['a partly encrypted remote', { state: 'enabled', partlyEncrypted: true }, false],
+        ['the current format after sync met an old-format file', { state: 'enabled', confirmedFormatVersion: 2,
+            lastSyncError: 'SYNC_ENCRYPTION_LEGACY: upgrade sync encryption from a trusted local library' }, true],
+        ['the current format after an unrelated sync error', { state: 'enabled', confirmedFormatVersion: 2, lastSyncError: 'WebDAV request timed out' }, false],
+    ] as const)('offers upgrade for %s: %s', (_label, input, expected) => {
+        expect(isSyncEncryptionUpgradeAvailable({ partlyEncrypted: false, incompleteTransitionKind: null, ...input })).toBe(expected);
+    });
+
+    it('offers upgrade again when a sync stops on an old-format library, using the text sync saves as its last error', async () => {
+        const material = await deriveSyncKeyMaterial('phrase', new Uint8Array(16).fill(5), { mKib: 8, t: 1, p: 1 });
+        const oldFormat = await encryptSyncArtifact(new TextEncoder().encode('{"tasks":[]}'), material, undefined, { kind: 'document' });
+        oldFormat[6] = 1;
+        const failure = await decryptRemoteArtifactOrThrow(oldFormat, material.key, undefined, { kind: 'document' }).then(() => null, (error: unknown) => error);
+        expect(failure).toBeInstanceOf(SyncEncryptionTerminalError);
+        for (const backend of ['webdav', 'cloud', 'file'] as const) {
+            const lastSyncError = formatSyncErrorMessage(failure, backend);
+            expect(isSyncEncryptionUpgradeAvailable({
+                state: 'enabled', partlyEncrypted: false, incompleteTransitionKind: null, confirmedFormatVersion: 2, lastSyncError,
+            })).toBe(true);
+        }
+    });
+
+    it('stops offering upgrade once the status confirms the current format', async () => {
+        let confirmedFormatVersion: number | undefined;
+        const { card, setState } = setup({
+            getStatus: async () => ({ state: 'enabled', ...(confirmedFormatVersion ? { confirmedFormatVersion } : {}) }),
+        });
+        setState('enabled');
+        await card.refresh().done;
+        expect(isSyncEncryptionUpgradeAvailable(card.getState())).toBe(true);
+        confirmedFormatVersion = 2;
+        await card.refresh().done;
+        expect(card.getState().confirmedFormatVersion).toBe(2);
+        expect(isSyncEncryptionUpgradeAvailable(card.getState())).toBe(false);
     });
 
 

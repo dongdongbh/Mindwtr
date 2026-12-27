@@ -3,7 +3,6 @@ package tech.dongdongbh.mindwtr.pilot
 import android.content.ClipData
 import android.content.ContentResolver
 import android.net.Uri
-import android.util.Log
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
@@ -17,7 +16,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
-import tech.dongdongbh.mindwtr.pilot.core.CoreHost
 import kotlin.coroutines.resume
 
 
@@ -100,7 +98,7 @@ internal class NotePaste(private val model: InboxViewModel, private val taskId: 
         val (cleaned, at) = withoutPastedImages(typed) ?: return typed
         val uris = clipboard.images
         model.attachments.addPasted(AttachmentOwner("task", taskId), uris) { ids ->
-            Log.i(CoreHost.TAG, "Native Android note images pasted releaseCheck=v1.4.1/android-note-paste-images count=${ids.size} requested=${uris.size}")
+            model.logLine("Native Android note images pasted releaseCheck=v1.4.1/android-note-paste-images", "count" to ids.size, "requested" to uris.size)
             val now = current()
             val start = if (now.text == cleaned.text) at else now.text.length
             imageInsertion(now.text, start, start, ids)?.let(apply)

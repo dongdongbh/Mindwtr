@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -54,7 +53,7 @@ fun NewAreaSheet(model: InboxViewModel, sheet: JSONObject) = with(model) {
     val draft = newAreaDraft
     val colors = sheet.optJSONArray("colors")?.let { list -> List(list.length()) { list.getString(it) } }.orEmpty()
     Box(Modifier.fillMaxSize().background(theme.pickerScrim).pointerInput(Unit) { detectTapGestures { closeNewArea() } }
-        .imePadding().padding(20.dp).semantics { testTagsAsResourceId = true }, contentAlignment = Alignment.Center) {
+        .paneImePadding().padding(20.dp).semantics { testTagsAsResourceId = true }, contentAlignment = Alignment.Center) {
         val shape = RoundedCornerShape(12.dp)
         Column(Modifier.widthIn(min = 280.dp, max = 360.dp).clip(shape).background(c.cardBg).rnBorder(1.dp, c.border, shape)
             .pointerInput(Unit) { detectTapGestures { } }.padding(16.dp).verticalScroll(rememberScrollState()).testTag("project-area-new-sheet")) {

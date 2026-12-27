@@ -104,7 +104,7 @@ class EntryLifecycleTest {
         queue.add("""{"n":2}""")
         val read = lifecycle.next(blocked = false)!!
 
-        assertEquals(EntryLifecycle.Failure.Refused("A link needs its URL and the app's scheme"),
+        assertEquals(EntryLifecycle.Failure.Refused("INVALID_INPUT: A link needs its URL and the app's scheme"),
             lifecycle.failed(read, "INVALID_INPUT: A link needs its URL and the app's scheme"))
         assertEquals(2, queue.all().size)
         assertNull(lifecycle.next(blocked = false))

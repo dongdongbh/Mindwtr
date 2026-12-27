@@ -440,8 +440,8 @@ final class NativeSelfHostedSyncTests: XCTestCase {
         }
         XCTAssertEqual(try rows(), domain); XCTAssertEqual(remote.bytes, remoteBytes); XCTAssertEqual(remote.recorded.count, priorRequests)
         let refused = try XCTUnwrap(replacement)
-        XCTAssertEqual(refused.recorded.map { $0.method }, ["GET"])
-        XCTAssertTrue(refused.recorded.allSatisfy { $0.authorized && $0.status == (status ?? 200) })
+        XCTAssertEqual(refused.recorded.map { $0.method }, ["HEAD", "GET"])
+        XCTAssertTrue(refused.recorded.allSatisfy { $0.authorized && $0.status == ($0.method == "HEAD" ? 200 : status ?? 200) })
         XCTAssertEqual(refused.bytes, try document([task("candidate400")]))
         if tooLarge {
             XCTAssertLessThanOrEqual(refused.bytes.count, 4096, "Only the advertised 4097-byte length exceeds this native cap")
@@ -455,7 +455,7 @@ final class NativeSelfHostedSyncTests: XCTestCase {
         let model = try await command(cold, "syncSettings"), panel = try XCTUnwrap(model["panel"] as? [String: Any])
         XCTAssertEqual((panel["url"] as? [String: Any])?["value"] as? String, url)
         try assertProvenConfiguration(); XCTAssertEqual(try rows(), domain)
-        XCTAssertEqual(remote.recorded.count, priorRequests); XCTAssertEqual(refused.recorded.count, 1)
+        XCTAssertEqual(remote.recorded.count, priorRequests); XCTAssertEqual(refused.recorded.count, 2)
         await cold.close()
     }
     func testAuthenticationRefusalKeepsPreviousProvenConfigurationAndEveryTypedCell() async throws { try await assertCandidateRefused(status: 401) }

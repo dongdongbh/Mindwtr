@@ -9,3 +9,17 @@ export const taskEditValuesEqual = (left: unknown, right: unknown): boolean => {
     };
     return JSON.stringify(canonical(left)) === JSON.stringify(canonical(right));
 };
+
+const REVISION_STAMP_FIELDS = new Set(['rev', 'revBy', 'createdAt', 'updatedAt']);
+
+const storedContent = (row: object): Record<string, unknown> => Object.fromEntries(
+    Object.entries(row).filter(([name, value]) => value != null && !REVISION_STAMP_FIELDS.has(name)),
+);
+
+export const isSameStoredContent = (left: object, right: object): boolean => (
+    left === right || taskEditValuesEqual(storedContent(left), storedContent(right))
+);
+
+export const areSameStoredRows = (left: readonly object[] = [], right: readonly object[] = []): boolean => (
+    left === right || (left.length === right.length && left.every((row, index) => isSameStoredContent(row, right[index])))
+);

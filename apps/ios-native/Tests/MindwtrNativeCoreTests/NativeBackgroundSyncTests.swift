@@ -36,14 +36,15 @@ final class NativeBackgroundSyncTests: XCTestCase {
     }
 
     func testBackendMatchesNativeAutomaticSyncBackends() {
-        XCTAssertEqual(NativeBackgroundSync.backend(stored: " webdav ", cloudProvider: nil, cloudKitAvailable: false), "webdav")
-        XCTAssertEqual(NativeBackgroundSync.backend(stored: "cloud", cloudProvider: nil, cloudKitAvailable: false), "selfhosted")
-        XCTAssertEqual(NativeBackgroundSync.backend(stored: "cloud", cloudProvider: " selfhosted ", cloudKitAvailable: false), "selfhosted")
-        XCTAssertNil(NativeBackgroundSync.backend(stored: "cloud", cloudProvider: "dropbox", cloudKitAvailable: true))
-        XCTAssertEqual(NativeBackgroundSync.backend(stored: " cloudkit ", cloudProvider: nil, cloudKitAvailable: true), "cloudkit")
-        XCTAssertNil(NativeBackgroundSync.backend(stored: "cloudkit", cloudProvider: nil, cloudKitAvailable: false))
+        XCTAssertEqual(NativeBackgroundSync.backend(stored: " webdav ", cloudProvider: nil, cloudKitAvailable: false, dropboxAvailable: true), "webdav")
+        XCTAssertEqual(NativeBackgroundSync.backend(stored: "cloud", cloudProvider: nil, cloudKitAvailable: false, dropboxAvailable: true), "selfhosted")
+        XCTAssertEqual(NativeBackgroundSync.backend(stored: "cloud", cloudProvider: " selfhosted ", cloudKitAvailable: false, dropboxAvailable: true), "selfhosted")
+        XCTAssertEqual(NativeBackgroundSync.backend(stored: "cloud", cloudProvider: " dropbox ", cloudKitAvailable: false, dropboxAvailable: true), "dropbox")
+        XCTAssertNil(NativeBackgroundSync.backend(stored: "cloud", cloudProvider: "dropbox", cloudKitAvailable: true, dropboxAvailable: false))
+        XCTAssertEqual(NativeBackgroundSync.backend(stored: " cloudkit ", cloudProvider: nil, cloudKitAvailable: true, dropboxAvailable: true), "cloudkit")
+        XCTAssertNil(NativeBackgroundSync.backend(stored: "cloudkit", cloudProvider: nil, cloudKitAvailable: false, dropboxAvailable: true))
         for stored in [nil, "off", "file", "dropbox"] {
-            XCTAssertNil(NativeBackgroundSync.backend(stored: stored, cloudProvider: nil, cloudKitAvailable: true))
+            XCTAssertNil(NativeBackgroundSync.backend(stored: stored, cloudProvider: nil, cloudKitAvailable: true, dropboxAvailable: true))
         }
     }
 

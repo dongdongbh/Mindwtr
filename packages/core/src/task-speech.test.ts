@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { buildTaskUpdatesFromSpeechResult } from './task-speech';
-import type { Project } from './types';
+import type { Project, Task } from './types';
 
 const noProjects = { projects: [] };
 
@@ -213,6 +213,31 @@ describe('buildTaskUpdatesFromSpeechResult', () => {
 
     it('ignores a due date it cannot read', () => {
         expect(speechPlan({ dueDate: 'not a date' }).updates.dueDate).toBeUndefined();
+    });
+});
+
+
+describe('a spoken date on a task that is Someday only by the project default', () => {
+    const updatesFor = (result: { dueDate?: string; startTime?: string }, status: Task['status'] = 'someday', somedayIsProjectDefault?: boolean) => (
+        buildTaskUpdatesFromSpeechResult({ title: 'Audio Note', tags: [], contexts: [], status }, { transcript: 'Call', title: 'Call', ...result },
+            {}, { projects: [], somedayIsProjectDefault }).updates
+    );
+
+    it.each(['dueDate', 'startTime'] as const)('makes the task a Next action for a spoken %s', (field) => {
+        expect(updatesFor({ [field]: '2027-03-01' }, 'someday', true)).toMatchObject({ status: 'next', [field]: '2027-03-01' });
+    });
+
+    it('leaves the status alone when the result adds no date', () => {
+        expect(updatesFor({}, 'someday', true)).not.toHaveProperty('status');
+        expect(updatesFor({ dueDate: 'not a date' }, 'someday', true)).not.toHaveProperty('status');
+    });
+
+    it('leaves a status alone that the user changed while the transcription ran', () => {
+        expect(updatesFor({ dueDate: '2027-03-01' }, 'waiting', true)).not.toHaveProperty('status');
+    });
+
+    it('leaves an existing Someday task alone that gets a recording in the editor', () => {
+        expect(updatesFor({ dueDate: '2027-03-01' })).not.toHaveProperty('status');
     });
 });
 

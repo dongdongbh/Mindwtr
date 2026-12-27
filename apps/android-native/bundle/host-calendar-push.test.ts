@@ -353,7 +353,7 @@ describe('Settings › Calendar on the Android host', () => {
         const view = await open(app);
         expect(view.push).not.toBeNull();
         expect(view.push!.title).toBe('Push tasks to calendar');
-        expect(view.push!.target!.delete.description).toStartWith('Remove the dedicated calendar and its pushed events');
+        expect(view.push!.target!.delete.description).toStartWith('Removes the Mindwtr calendar and all its events');
     });
 
     it('a delete the phone refuses keeps the saved ID, the chosen calendar and the rows (0c2782b76)', async () => {

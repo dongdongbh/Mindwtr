@@ -297,7 +297,13 @@ jobs:
           $bundleDir = "apps/desktop/src-tauri/target/release/bundle"
           Remove-Item -Recurse -Force "$bundleDir" -ErrorAction SilentlyContinue
           cd apps/desktop
-          bunx tauri bundle
+          foreach ($attempt in 1..3) {
+            bunx tauri bundle
+            if ($LASTEXITCODE -eq 0) { exit 0 }
+            Write-Host "::warning::Tauri bundle attempt $attempt of 3 failed."
+            Start-Sleep -Seconds 20
+          }
+          exit 1
 
       - name: Resolve current NSIS installer
         id: current-installer

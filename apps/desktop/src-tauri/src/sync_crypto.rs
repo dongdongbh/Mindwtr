@@ -11,7 +11,7 @@ pub const KEY_LEN: usize = 32;
 pub const HEADER_LEN: usize = 54;
 
 const MAGIC: &[u8; 6] = b"MWENC1";
-const FORMAT_VERSION: u8 = 0x02;
+pub(crate) const FORMAT_VERSION: u8 = 0x02;
 const KDF_ID_ARGON2ID: u8 = 0x01;
 const CIPHER_ID_AES_256_GCM: u8 = 0x01;
 

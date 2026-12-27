@@ -199,7 +199,7 @@ const openAICard = async () => {
     await tapExpecting(await reveal((next) => withPrefix(next, `${en['settings.ai']}. `), 'AI row'), (next) => Boolean(tagged(next, 'settings-ai')), 'Settings › AI', 30_000);
     nodes = await screen();
     if (!tagged(nodes, 'ai-enabled')) nodes = await tapTag('ai-assistant-card', (current) => Boolean(tagged(current, 'ai-enabled')), 'the assistant card open');
-    await reveal((current) => tagged(current, 'ai-provider-openai'), 'the provider chips');
+    await reveal((current) => tagged(current, 'ai-provider-openai-compatible'), 'the provider chips');
     return screen();
 };
 
@@ -378,8 +378,9 @@ try {
         device.launch(ACTIVITY);
         await waitFor(`the ${channel} build's Inbox`, onInbox, 60_000);
         nodes = await openAICard();
-        const gemini = Boolean(tagged(nodes, 'ai-provider-gemini'));
-        check(channel === 'FOSS' ? !gemini : gemini, `(7) the ${channel} build boots, and Settings › AI ${channel === 'FOSS' ? 'offers only the local OpenAI-compatible provider' : 'offers Gemini'}`);
+        const providers = nodes.map((node) => (node['resource-id'] ?? '').split('/').pop()).filter((tag) => tag.startsWith('ai-provider-'));
+        const gemini = providers.includes('ai-provider-gemini');
+        check(channel === 'FOSS' ? JSON.stringify(providers) === JSON.stringify(['ai-provider-openai-compatible']) : gemini, `(7) the ${channel} build boots, and Settings › AI ${channel === 'FOSS' ? 'offers only the local OpenAI-compatible provider' : 'offers Gemini'}`);
         await toTabs();
     }
     console.log('DEVICE_RESULT pass');

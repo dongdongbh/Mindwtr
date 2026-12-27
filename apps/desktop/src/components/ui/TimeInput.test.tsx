@@ -28,6 +28,9 @@ describe('TimeInput helpers', () => {
         expect(parseClockTimeDraft('1:59 p.m.', '12h')).toBe('13:59');
         expect(parseClockTimeDraft('13:59', '12h')).toBe('13:59');
         expect(parseClockTimeDraft('1:59', '12h')).toBeNull();
+        expect(parseClockTimeDraft('1.59 pm', '12h')).toBe('13:59');
+        expect(parseClockTimeDraft('13.59', '12h')).toBe('13:59');
+        expect(parseClockTimeDraft('1.59', '12h')).toBeNull();
     });
 
     it('derives system hour cycle from the device locale', () => {
@@ -47,6 +50,17 @@ describe('TimeInput helpers', () => {
 });
 
 describe('TimeInput', () => {
+    it('keeps a time typed with a dot, as with a colon', async () => {
+        const onChange = vi.fn();
+        render(<ControlledInput onChange={onChange} />);
+        const input = screen.getByRole('textbox', { name: 'Time' });
+        await userEvent.clear(input);
+        await userEvent.type(input, '14.45');
+        await userEvent.tab();
+        expect(input).toHaveValue('14:45');
+        expect(onChange).toHaveBeenLastCalledWith('14:45');
+    });
+
     function ControlledInput({
         initialValue = '09:30',
         timeFormat = '24h',

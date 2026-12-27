@@ -169,6 +169,9 @@ Before pushing, run the baseline local verification gate:
 bun run verify
 ```
 
+Both `verify` and `governance` stop at once when the running Bun has another
+major or minor version than `.bun-version`. Another patch version gives a warning.
+
 `bun run verify` chains typecheck (core, native-host, cloud, desktop, and mcp),
 lint for core, cloud, desktop, and mcp, the four workspace unit-test suites
 (core, desktop, cloud, and mcp), the Rust suite (`native:test`, a few seconds once the cargo cache is

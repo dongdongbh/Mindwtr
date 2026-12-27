@@ -508,10 +508,11 @@ try {
     const reference = await capture(names.reference);
     await openFromInbox(names.reference);
 
-    const shownChip = (await scanForm((current) => withDescription(current, `${en['taskEdit.statusLabel']}: ${en['status.reference']}`)))?.node
-        ?? fail('no Reference status chip');
-    await tapExpecting(shownChip, (current) => chipOn(current, `${en['taskEdit.statusLabel']}: ${en['status.reference']}`)
-        || !current.some((node) => (node['content-desc'] ?? '').startsWith(`${en['taskEdit.statusLabel']}: `)), 'Status Reference');
+    const statusReads = (status) => (current) => tagged(current, 'editor-row-status')?.['content-desc'] === `${en['taskEdit.statusLabel']}: ${en[`status.${status}`]}`;
+    const referenceItem = (current) => current.find((node) => node.text === en['status.reference']);
+    nodes = await tapExpecting(tagged(await screen(), 'editor-row-status') ?? fail('no Status chip in the editor header'),
+        (current) => Boolean(referenceItem(current)), 'the Status menu');
+    await tapExpecting(referenceItem(nodes), statusReads('reference'), 'Status Reference');
     await save(atInbox, 'the Reference save');
     check(taskById(reference.id).status === 'reference', '(2) the task is stored as Reference');
     nodes = await tapExpecting(withDescription(await screen(), en['search.title']) ?? fail('no Search in the Inbox header'), inSearch, 'the search screen');
@@ -527,7 +528,7 @@ try {
     };
     await openResult();
     const referenceRows = [...head, ROW.toAction, ROW.delete];
-    await choose(ROW.toAction, (current) => inEditor(current) && !menuOpen(current), '(2) Convert to action', referenceRows);
+    await choose(ROW.toAction, (current) => inEditor(current) && !menuOpen(current) && statusReads('next')(current), '(2) Convert to action', referenceRows);
     check(taskById(reference.id).status === 'reference', '(2) Convert to action changes only the draft until Save');
     await save(inSearch, 'the Convert to action save');
     row = await until('status next', () => taskById(reference.id), (item) => item.status === 'next');
@@ -545,21 +546,17 @@ try {
     const recurring = await capture(names.recurring);
     await openFromInbox(names.recurring);
 
-    const today = Number(sh('date +%d'));
-    const dueDay = today >= 28 ? 20 : today + 1;
-    let found = await scanForm((current) => current.find((node) => node['content-desc']?.startsWith(`${en['taskEdit.dueDateLabel']}: `)));
-    const dueLabel = found?.node['content-desc'] ?? fail('no Due Date field');
-    await tapExpecting(found.node, (current) => Boolean(button(current, 'OK')) && current.some((node) => node['resource-id'] === 'android:id/datePicker'), 'the date picker');
-    const dayPattern = new RegExp(`(^|\\D)${dueDay}(\\D|$)`);
-    const cell = (current) => current.find((node) => node.clickable === 'true' && dayPattern.test(`${node.text} ${node['content-desc']}`));
-    nodes = await waitFor('the day cell', (current) => Boolean(cell(current)));
-    await tapExpecting(cell(nodes), (current) => button(current, 'OK')?.enabled === 'true', 'OK enabled', 10_000);
-    await tapExpecting(button(await screen(), 'OK'), (current) => !current.some((node) => node['resource-id'] === 'android:id/datePicker')
-        && current.some((node) => node['content-desc']?.startsWith(`${en['taskEdit.dueDateLabel']}: `) && node['content-desc'] !== dueLabel), 'core\'s new due date label', 15_000);
-    const due = `${sh('date +%Y-%m')}-${String(dueDay).padStart(2, '0')}`;
+    const due = sh('date +%F').trim();
+    const scheduleRow = (current, id) => tagged(current, `schedule-row-${id}`);
+    nodes = await tapExpecting(tagged(await screen(), 'task-chip-add-schedule') ?? fail('no Scheduling chip'), (current) => Boolean(scheduleRow(current, 'dueDate')), 'the Scheduling sheet');
+    const dueToday = `${en['taskEdit.dueDateLabel']}: ${en['quickDate.today']}`;
+    nodes = await tapExpecting(scheduleRow(nodes, 'dueDate'), (current) => Boolean(withDescription(current, dueToday)), 'the Due Date row open');
+    const dueBefore = scheduleRow(nodes, 'dueDate')['content-desc'];
+    nodes = await tapExpecting(withDescription(nodes, dueToday), (current) => scheduleRow(current, 'dueDate')?.['content-desc'] !== dueBefore, 'Due Date today');
     const daily = `${en['taskEdit.recurrenceLabel']}: ${en['recurrence.daily']}`;
-    found = await formControl((current) => withDescription(current, daily), 'Recurrence Daily chip');
-    await tapExpecting(found.node, (current) => chipOn(current, daily), 'Recurrence Daily');
+    nodes = await tapExpecting(scheduleRow(nodes, 'recurrence') ?? fail('no Repeat row in the sheet'), (current) => Boolean(withDescription(current, daily)), 'the Repeat row open');
+    nodes = await tapExpecting(withDescription(nodes, daily), (current) => chipOn(current, daily), 'Repeat Daily');
+    await tapExpecting(tagged(nodes, 'editor-sheet-done') ?? fail('no Done in the sheet'), (current) => !tagged(current, 'editor-sheet-schedule') && Boolean(tagged(current, 'task-chip-recurrence')), 'the sheet to close');
     await save(atInbox, 'the recurring save');
     row = taskById(recurring.id);
     const recurrence = JSON.parse(row.recurrence ?? 'null');

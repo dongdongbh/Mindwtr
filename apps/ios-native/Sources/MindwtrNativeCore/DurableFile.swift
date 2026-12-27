@@ -209,6 +209,8 @@ final class HostIOFaults {
     var secretStatus: ((String, String) -> Int32?)?
     var secretBeforeOperation: ((String, String) -> Void)?
     var secretAfterOperation: ((String, String) -> Void)?
+    var secretData: ((String, String) -> Data?)?
+    var secretUpdate: ((String, [String: Any]) -> Void)?
     var configureSecretJobs: ((NativeSecretJobs) -> Void)?
     var appleRemindersProviderFactory: (() -> NativeAppleRemindersProvider)?
     var calendarReaderFactory: (() -> any NativeCalendarReading)?

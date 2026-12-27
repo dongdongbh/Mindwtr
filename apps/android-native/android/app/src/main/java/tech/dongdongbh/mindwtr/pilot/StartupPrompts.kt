@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -225,7 +224,7 @@ private fun PromptWindow(prompts: StartupPromptsModel, open: JSONObject) {
 
             Box(Modifier.matchParentSize().background(theme.announcementScrim).clickable(role = Role.Button, onClick = dismiss)
                 .semantics { contentDescription = announcement.getString("title") })
-            Box(Modifier.systemBarsPadding().padding(18.dp), contentAlignment = Alignment.Center) {
+            Box(Modifier.dialogSafePadding().padding(18.dp), contentAlignment = Alignment.Center) {
             val shape = RoundedCornerShape(12.dp)
             val maxHeight = (LocalConfiguration.current.screenHeightDp * 0.82f).dp
             Column(Modifier.widthIn(max = 460.dp).fillMaxWidth().heightIn(max = maxHeight).clip(shape).background(c.cardBg).rnBorder(1.dp, c.border, shape)
@@ -276,7 +275,7 @@ private fun WelcomeSheet(prompts: StartupPromptsModel, open: JSONObject) {
     val skip = { if (!prompts.seeding) prompts.close("dismiss") }
     val stackFooter = LocalDensity.current.fontScale >= 1.5f
     FullScreenDialog(skip) {
-        Box(Modifier.fillMaxSize().background(theme.onboardingScrim).systemBarsPadding().padding(horizontal = 16.dp, vertical = 20.dp), contentAlignment = Alignment.Center) {
+        Box(Modifier.fillMaxSize().background(theme.onboardingScrim).dialogSafePadding().padding(horizontal = 16.dp, vertical = 20.dp), contentAlignment = Alignment.Center) {
             val shape = RoundedCornerShape(16.dp)
             val maxHeight = (LocalConfiguration.current.screenHeightDp * 0.92f).dp
             Box(Modifier.fillMaxWidth().heightIn(max = maxHeight).clip(shape).background(c.cardBg).rnBorder(1.dp, c.border, shape).testTag("welcome-sheet")) {

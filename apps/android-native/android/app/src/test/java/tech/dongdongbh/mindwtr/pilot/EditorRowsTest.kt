@@ -29,7 +29,7 @@ class EditorRowsTest {
             .put("destination", JSONObject().put("text", "Inbox Project").put("tone", "value"))
             .put("section", JSONObject().put("text", "No section").put("tone", "placeholder"))
             .put("startTime", JSONObject().put("text", "Not set").put("tone", "placeholder"))
-            .put("dueDate", JSONObject().put("text", "Jan 2, 2020").put("tone", "danger"))
+            .put("dueDate", JSONObject().put("text", "01/02/2020").put("tone", "danger").put("chipText", "Jan 2, 2020"))
             .put("reviewAt", JSONObject().put("text", "Not set").put("tone", "placeholder"))
             .put("recurrence", JSONObject().put("text", "Weekly").put("tone", "value"))
             .put("priority", JSONObject().put("text", "High").put("tone", "value"))
@@ -40,7 +40,7 @@ class EditorRowsTest {
         val parsed = readRowValues(raw)
         assertEquals(allElevenKeys.toSet(), parsed.keys)
         assertEquals(RowValue("Waiting", "value"), parsed["status"])
-        assertEquals(RowValue("Jan 2, 2020", "danger"), parsed["dueDate"])
+        assertEquals(RowValue("01/02/2020", "danger", "Jan 2, 2020"), parsed["dueDate"])
         assertEquals(RowValue("None", "placeholder"), parsed["energyLevel"])
         assertEquals(RowValue("No section", "placeholder"), parsed["section"])
     }
@@ -108,9 +108,24 @@ class EditorRowsTest {
 
     @Test fun rowSemanticsIncludesOverdueOnlyForDangerTone() {
         assertEquals("Status, Next", rowSemantics("Status", RowValue("Next", "value"), "Overdue"))
+        assertEquals("Status: Inbox", statusRowSemantics("Status", RowValue("Inbox", "value")))
         assertEquals("Energy, None", rowSemantics("Energy", RowValue("None", "placeholder"), "Overdue"))
         assertEquals("Due, Jan 2, 2020, Overdue", rowSemantics("Due", RowValue("Jan 2, 2020", "danger"), "Overdue"))
         assertEquals("Due, Jan 2, 2020", rowSemantics("Due", RowValue("Jan 2, 2020", "danger"), ""))
+    }
+
+    @Test fun theHeaderOwnsStatusAndTheDestinationSoTheCardAndMoreFieldsNeverListThem() {
+        val statusLast = listOf("description", "dueDate", "project", "section", "priority", "checklist", "status")
+        assertEquals(listOf("description", "dueDate", "section", "priority", "checklist"), statusLast.filter { cardShowsField(it, hasProject = true) })
+        assertEquals(listOf("description", "dueDate", "priority", "checklist"), statusLast.filter { cardShowsField(it, hasProject = false) })
+        assertFalse(cardShowsField("area", hasProject = false))
+    }
+
+    @Test fun theCircleSlotIsHeldForOpenStatusesOnlyWhileTheStatusFieldShows() {
+        val fields = listOf("status", "project", "dueDate")
+        assertTrue(listOf("inbox", "next", "waiting", "someday").all { completionSlotReserved(fields, it) })
+        assertFalse(listOf("done", "archived", "reference").any { completionSlotReserved(fields, it) })
+        assertFalse(completionSlotReserved(listOf("project", "dueDate"), "next"))
     }
 
     @Test fun rowStacksAtLargeFontScaleAndCapsTabletWidth() {

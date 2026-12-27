@@ -10,6 +10,7 @@ import {
 import type { MobileSyncAttachmentCleanupOptions } from '@mindwtr/core/mobile-sync-service';
 import { getBaseSyncUrl, getCloudBaseUrl } from './attachment-sync';
 import { mobileAttachmentFileSystem } from './attachment-sync-utils';
+import { deleteCloudKitAttachmentAssets } from './cloudkit-sync';
 import { DropboxConflictError } from './dropbox-sync';
 
 
@@ -18,6 +19,7 @@ export const runMobileAttachmentCleanup = async (
 ): Promise<MobileAttachmentCleanupResult> => runCoreMobileAttachmentCleanup(options, {
   fs: mobileAttachmentFileSystem,
   isDropboxConflictError: (error) => error instanceof DropboxConflictError,
+  deleteCloudKitAttachmentAssets: (recordNames, options) => deleteCloudKitAttachmentAssets(recordNames, options),
   core: {
     getBaseSyncUrl: (url) => getBaseSyncUrl(url),
     getCloudBaseUrl: (url) => getCloudBaseUrl(url),

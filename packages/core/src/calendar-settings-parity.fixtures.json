@@ -55,6 +55,29 @@
     "observations": [
      "An Area option is a checkbox whose accessibility label is the Area name alone: ☐ Work and ☑ Home now read Work and Home as control labels, while the visible text keeps its check mark. The scenario presses Work and Home by those labels. In device calendars: turn on, grant, choose calendars and areas (steps 5 to 8) and feeds: add, test, toggle, color, areas, remove (steps 12 to 15). (#1305)"
     ]
+   },
+   {
+    "base": "367d9ed9f",
+    "command": "Edited by script: the old texts were replaced by the new ones, and the React Native and core replays pass, with shorter texts in Settings (all languages); only the texts changed, and every other observation matched the frozen one",
+    "observations": [
+     "defaults: nothing stored",
+     "push: turn on, choose targets, refresh",
+     "push: access denied",
+     "push: stored on, access revoked since",
+     "push: the managed calendar, a new color, then off",
+     "push: a local dedicated calendar and an odd stored color",
+     "push: delete the Mindwtr calendar",
+     "device calendars: turn on, grant, choose calendars and areas",
+     "device calendars: access denied",
+     "device calendars: a stored selection loses a missing calendar",
+     "device calendars: none on the device",
+     "feeds: add, test, toggle, color, areas, remove",
+     "feeds: a local file, a cancelled pick, a failed test",
+     "feeds: the synced list wins over the device copy",
+     "feeds: an empty synced list clears the device copy",
+     "feeds: stored on the device only",
+     "in Chinese: push on and a test"
+    ]
    }
   ]
  },
@@ -763,13 +786,13 @@
     "texts": [
      "External Calendar",
      "Push tasks to calendar",
-     "Scheduled tasks and tasks with due dates are added to your selected device calendar.",
+     "Adds scheduled and due tasks to the calendar you choose on this device.",
      "▸",
      "Device calendars",
-     "Read events from calendars already synced on this device (DAVx5, iCloud, Outlook, etc.).",
+     "Shows events from calendars on this device (DAVx5, iCloud, Outlook, etc.).",
      "▸",
      "ICS subscriptions",
-     "Connect external calendars (ICS subscription URLs or local .ics files).",
+     "Shows calendars from an ICS URL or a local .ics file.",
      "Calendar integration guide",
      "Name",
      "ICS URL",
@@ -779,17 +802,17 @@
     ],
     "controls": [
      [
-      "Push tasks to calendar|Scheduled tasks and tasks with due dates are added to your selected device calendar.|▸",
+      "Push tasks to calendar|Adds scheduled and due tasks to the calendar you choose on this device.|▸",
       null,
       false
      ],
      [
-      "Device calendars|Read events from calendars already synced on this device (DAVx5, iCloud, Outlook, etc.).|▸",
+      "Device calendars|Shows events from calendars on this device (DAVx5, iCloud, Outlook, etc.).|▸",
       null,
       false
      ],
      [
-      "Calendar integration guide. Setup notes for device calendars, push-to-calendar, and ICS subscriptions.",
+      "Calendar integration guide. How to set up device calendars, calendar push and ICS subscriptions.",
       null,
       false
      ],
@@ -835,13 +858,13 @@
     "texts": [
      "External Calendar",
      "Push tasks to calendar",
-     "Scheduled tasks and tasks with due dates are added to your selected device calendar.",
+     "Adds scheduled and due tasks to the calendar you choose on this device.",
      "▾",
      "Device calendars",
-     "Read events from calendars already synced on this device (DAVx5, iCloud, Outlook, etc.).",
+     "Shows events from calendars on this device (DAVx5, iCloud, Outlook, etc.).",
      "▸",
      "ICS subscriptions",
-     "Connect external calendars (ICS subscription URLs or local .ics files).",
+     "Shows calendars from an ICS URL or a local .ics file.",
      "Calendar integration guide",
      "Name",
      "ICS URL",
@@ -851,17 +874,17 @@
     ],
     "controls": [
      [
-      "Push tasks to calendar|Scheduled tasks and tasks with due dates are added to your selected device calendar.|▾",
+      "Push tasks to calendar|Adds scheduled and due tasks to the calendar you choose on this device.|▾",
       null,
       false
      ],
      [
-      "Device calendars|Read events from calendars already synced on this device (DAVx5, iCloud, Outlook, etc.).|▸",
+      "Device calendars|Shows events from calendars on this device (DAVx5, iCloud, Outlook, etc.).|▸",
       null,
       false
      ],
      [
-      "Calendar integration guide. Setup notes for device calendars, push-to-calendar, and ICS subscriptions.",
+      "Calendar integration guide. How to set up device calendars, calendar push and ICS subscriptions.",
       null,
       false
      ],
@@ -907,13 +930,13 @@
     "texts": [
      "External Calendar",
      "Push tasks to calendar",
-     "Scheduled tasks and tasks with due dates are added to your selected device calendar.",
+     "Adds scheduled and due tasks to the calendar you choose on this device.",
      "▾",
      "Device calendars",
-     "Read events from calendars already synced on this device (DAVx5, iCloud, Outlook, etc.).",
+     "Shows events from calendars on this device (DAVx5, iCloud, Outlook, etc.).",
      "▾",
      "ICS subscriptions",
-     "Connect external calendars (ICS subscription URLs or local .ics files).",
+     "Shows calendars from an ICS URL or a local .ics file.",
      "Calendar integration guide",
      "Name",
      "ICS URL",
@@ -923,17 +946,17 @@
     ],
     "controls": [
      [
-      "Push tasks to calendar|Scheduled tasks and tasks with due dates are added to your selected device calendar.|▾",
+      "Push tasks to calendar|Adds scheduled and due tasks to the calendar you choose on this device.|▾",
       null,
       false
      ],
      [
-      "Device calendars|Read events from calendars already synced on this device (DAVx5, iCloud, Outlook, etc.).|▾",
+      "Device calendars|Shows events from calendars on this device (DAVx5, iCloud, Outlook, etc.).|▾",
       null,
       false
      ],
      [
-      "Calendar integration guide. Setup notes for device calendars, push-to-calendar, and ICS subscriptions.",
+      "Calendar integration guide. How to set up device calendars, calendar push and ICS subscriptions.",
       null,
       false
      ],
@@ -979,13 +1002,13 @@
     "texts": [
      "External Calendar",
      "Push tasks to calendar",
-     "Scheduled tasks and tasks with due dates are added to your selected device calendar.",
+     "Adds scheduled and due tasks to the calendar you choose on this device.",
      "▸",
      "Device calendars",
-     "Read events from calendars already synced on this device (DAVx5, iCloud, Outlook, etc.).",
+     "Shows events from calendars on this device (DAVx5, iCloud, Outlook, etc.).",
      "▾",
      "ICS subscriptions",
-     "Connect external calendars (ICS subscription URLs or local .ics files).",
+     "Shows calendars from an ICS URL or a local .ics file.",
      "Calendar integration guide",
      "Name",
      "ICS URL",
@@ -995,17 +1018,17 @@
     ],
     "controls": [
      [
-      "Push tasks to calendar|Scheduled tasks and tasks with due dates are added to your selected device calendar.|▸",
+      "Push tasks to calendar|Adds scheduled and due tasks to the calendar you choose on this device.|▸",
       null,
       false
      ],
      [
-      "Device calendars|Read events from calendars already synced on this device (DAVx5, iCloud, Outlook, etc.).|▾",
+      "Device calendars|Shows events from calendars on this device (DAVx5, iCloud, Outlook, etc.).|▾",
       null,
       false
      ],
      [
-      "Calendar integration guide. Setup notes for device calendars, push-to-calendar, and ICS subscriptions.",
+      "Calendar integration guide. How to set up device calendars, calendar push and ICS subscriptions.",
       null,
       false
      ],
@@ -1053,13 +1076,13 @@
     "texts": [
      "External Calendar",
      "Push tasks to calendar",
-     "Scheduled tasks and tasks with due dates are added to your selected device calendar.",
+     "Adds scheduled and due tasks to the calendar you choose on this device.",
      "▸",
      "Device calendars",
-     "Read events from calendars already synced on this device (DAVx5, iCloud, Outlook, etc.).",
+     "Shows events from calendars on this device (DAVx5, iCloud, Outlook, etc.).",
      "▸",
      "ICS subscriptions",
-     "Connect external calendars (ICS subscription URLs or local .ics files).",
+     "Shows calendars from an ICS URL or a local .ics file.",
      "Calendar integration guide",
      "Name",
      "ICS URL",
@@ -1069,17 +1092,17 @@
     ],
     "controls": [
      [
-      "Push tasks to calendar|Scheduled tasks and tasks with due dates are added to your selected device calendar.|▸",
+      "Push tasks to calendar|Adds scheduled and due tasks to the calendar you choose on this device.|▸",
       null,
       false
      ],
      [
-      "Device calendars|Read events from calendars already synced on this device (DAVx5, iCloud, Outlook, etc.).|▸",
+      "Device calendars|Shows events from calendars on this device (DAVx5, iCloud, Outlook, etc.).|▸",
       null,
       false
      ],
      [
-      "Calendar integration guide. Setup notes for device calendars, push-to-calendar, and ICS subscriptions.",
+      "Calendar integration guide. How to set up device calendars, calendar push and ICS subscriptions.",
       null,
       false
      ],
@@ -1125,10 +1148,10 @@
     "texts": [
      "External Calendar",
      "Push tasks to calendar",
-     "Scheduled tasks and tasks with due dates are added to your selected device calendar.",
+     "Adds scheduled and due tasks to the calendar you choose on this device.",
      "▾",
      "Sync target",
-     "Choose an account calendar if your calendar app hides local calendars.",
+     "Choose an account calendar if your calendar app hides local ones.",
      "Mindwtr calendar",
      "Dedicated account calendar",
      "alex@gmail.com",
@@ -1136,16 +1159,16 @@
      "Phone",
      "Shared local calendar · local account",
      "Mindwtr calendar color",
-     "Applies to the Mindwtr-created calendar; shared account calendars keep their own color.",
+     "Only for the calendar Mindwtr created. Shared calendars keep their own color.",
      "Refresh calendars",
      "Reload the list after adding a calendar in Google Calendar.",
      "Delete Mindwtr calendar",
-     "Remove the dedicated calendar and its pushed events from this device.",
+     "Removes the Mindwtr calendar and all its events from this device.",
      "Device calendars",
-     "Read events from calendars already synced on this device (DAVx5, iCloud, Outlook, etc.).",
+     "Shows events from calendars on this device (DAVx5, iCloud, Outlook, etc.).",
      "▸",
      "ICS subscriptions",
-     "Connect external calendars (ICS subscription URLs or local .ics files).",
+     "Shows calendars from an ICS URL or a local .ics file.",
      "Calendar integration guide",
      "Name",
      "ICS URL",
@@ -1155,7 +1178,7 @@
     ],
     "controls": [
      [
-      "Push tasks to calendar|Scheduled tasks and tasks with due dates are added to your selected device calendar.|▾",
+      "Push tasks to calendar|Adds scheduled and due tasks to the calendar you choose on this device.|▾",
       null,
       false
      ],
@@ -1225,12 +1248,12 @@
       false
      ],
      [
-      "Device calendars|Read events from calendars already synced on this device (DAVx5, iCloud, Outlook, etc.).|▸",
+      "Device calendars|Shows events from calendars on this device (DAVx5, iCloud, Outlook, etc.).|▸",
       null,
       false
      ],
      [
-      "Calendar integration guide. Setup notes for device calendars, push-to-calendar, and ICS subscriptions.",
+      "Calendar integration guide. How to set up device calendars, calendar push and ICS subscriptions.",
       null,
       false
      ],
@@ -1298,11 +1321,11 @@
     "texts": [
      "External Calendar",
      "Push tasks to calendar",
-     "Scheduled tasks and tasks with due dates are added to your selected device calendar.",
+     "Adds scheduled and due tasks to the calendar you choose on this device.",
      "▾",
      "Sync target",
-     "Choose an account calendar if your calendar app hides local calendars.",
-     "For a separate color in Google Calendar, select a dedicated account calendar named Mindwtr. Shared calendars still use a Mindwtr title prefix.",
+     "Choose an account calendar if your calendar app hides local ones.",
+     "For a separate color, choose a Google calendar named Mindwtr. In shared calendars, event titles start with Mindwtr.",
      "Mindwtr calendar",
      "Dedicated account calendar",
      "alex@gmail.com",
@@ -1312,12 +1335,12 @@
      "Refresh calendars",
      "Reload the list after adding a calendar in Google Calendar.",
      "Delete Mindwtr calendar",
-     "Remove the dedicated calendar and its pushed events from this device.",
+     "Removes the Mindwtr calendar and all its events from this device.",
      "Device calendars",
-     "Read events from calendars already synced on this device (DAVx5, iCloud, Outlook, etc.).",
+     "Shows events from calendars on this device (DAVx5, iCloud, Outlook, etc.).",
      "▸",
      "ICS subscriptions",
-     "Connect external calendars (ICS subscription URLs or local .ics files).",
+     "Shows calendars from an ICS URL or a local .ics file.",
      "Calendar integration guide",
      "Name",
      "ICS URL",
@@ -1327,7 +1350,7 @@
     ],
     "controls": [
      [
-      "Push tasks to calendar|Scheduled tasks and tasks with due dates are added to your selected device calendar.|▾",
+      "Push tasks to calendar|Adds scheduled and due tasks to the calendar you choose on this device.|▾",
       null,
       false
      ],
@@ -1357,12 +1380,12 @@
       false
      ],
      [
-      "Device calendars|Read events from calendars already synced on this device (DAVx5, iCloud, Outlook, etc.).|▸",
+      "Device calendars|Shows events from calendars on this device (DAVx5, iCloud, Outlook, etc.).|▸",
       null,
       false
      ],
      [
-      "Calendar integration guide. Setup notes for device calendars, push-to-calendar, and ICS subscriptions.",
+      "Calendar integration guide. How to set up device calendars, calendar push and ICS subscriptions.",
       null,
       false
      ],
@@ -1419,11 +1442,11 @@
     "texts": [
      "External Calendar",
      "Push tasks to calendar",
-     "Scheduled tasks and tasks with due dates are added to your selected device calendar.",
+     "Adds scheduled and due tasks to the calendar you choose on this device.",
      "▾",
      "Sync target",
-     "Choose an account calendar if your calendar app hides local calendars.",
-     "For a separate color in Google Calendar, select a dedicated account calendar named Mindwtr. Shared calendars still use a Mindwtr title prefix.",
+     "Choose an account calendar if your calendar app hides local ones.",
+     "For a separate color, choose a Google calendar named Mindwtr. In shared calendars, event titles start with Mindwtr.",
      "Mindwtr calendar",
      "Dedicated account calendar",
      "alex@gmail.com",
@@ -1433,12 +1456,12 @@
      "Refresh calendars",
      "Reload the list after adding a calendar in Google Calendar.",
      "Delete Mindwtr calendar",
-     "Remove the dedicated calendar and its pushed events from this device.",
+     "Removes the Mindwtr calendar and all its events from this device.",
      "Device calendars",
-     "Read events from calendars already synced on this device (DAVx5, iCloud, Outlook, etc.).",
+     "Shows events from calendars on this device (DAVx5, iCloud, Outlook, etc.).",
      "▸",
      "ICS subscriptions",
-     "Connect external calendars (ICS subscription URLs or local .ics files).",
+     "Shows calendars from an ICS URL or a local .ics file.",
      "Calendar integration guide",
      "Name",
      "ICS URL",
@@ -1448,7 +1471,7 @@
     ],
     "controls": [
      [
-      "Push tasks to calendar|Scheduled tasks and tasks with due dates are added to your selected device calendar.|▾",
+      "Push tasks to calendar|Adds scheduled and due tasks to the calendar you choose on this device.|▾",
       null,
       false
      ],
@@ -1478,12 +1501,12 @@
       false
      ],
      [
-      "Device calendars|Read events from calendars already synced on this device (DAVx5, iCloud, Outlook, etc.).|▸",
+      "Device calendars|Shows events from calendars on this device (DAVx5, iCloud, Outlook, etc.).|▸",
       null,
       false
      ],
      [
-      "Calendar integration guide. Setup notes for device calendars, push-to-calendar, and ICS subscriptions.",
+      "Calendar integration guide. How to set up device calendars, calendar push and ICS subscriptions.",
       null,
       false
      ],
@@ -1533,11 +1556,11 @@
     "texts": [
      "External Calendar",
      "Push tasks to calendar",
-     "Scheduled tasks and tasks with due dates are added to your selected device calendar.",
+     "Adds scheduled and due tasks to the calendar you choose on this device.",
      "▾",
      "Sync target",
-     "Choose an account calendar if your calendar app hides local calendars.",
-     "Local calendar targets stay on this device. Use a Google account calendar target if you need Google Calendar web sync.",
+     "Choose an account calendar if your calendar app hides local ones.",
+     "Local calendars stay on this device. For Google Calendar on the web, choose a Google account calendar.",
      "Mindwtr calendar",
      "Dedicated account calendar",
      "alex@gmail.com",
@@ -1547,12 +1570,12 @@
      "Refresh calendars",
      "Reload the list after adding a calendar in Google Calendar.",
      "Delete Mindwtr calendar",
-     "Remove the dedicated calendar and its pushed events from this device.",
+     "Removes the Mindwtr calendar and all its events from this device.",
      "Device calendars",
-     "Read events from calendars already synced on this device (DAVx5, iCloud, Outlook, etc.).",
+     "Shows events from calendars on this device (DAVx5, iCloud, Outlook, etc.).",
      "▸",
      "ICS subscriptions",
-     "Connect external calendars (ICS subscription URLs or local .ics files).",
+     "Shows calendars from an ICS URL or a local .ics file.",
      "Calendar integration guide",
      "Name",
      "ICS URL",
@@ -1562,7 +1585,7 @@
     ],
     "controls": [
      [
-      "Push tasks to calendar|Scheduled tasks and tasks with due dates are added to your selected device calendar.|▾",
+      "Push tasks to calendar|Adds scheduled and due tasks to the calendar you choose on this device.|▾",
       null,
       false
      ],
@@ -1592,12 +1615,12 @@
       false
      ],
      [
-      "Device calendars|Read events from calendars already synced on this device (DAVx5, iCloud, Outlook, etc.).|▸",
+      "Device calendars|Shows events from calendars on this device (DAVx5, iCloud, Outlook, etc.).|▸",
       null,
       false
      ],
      [
-      "Calendar integration guide. Setup notes for device calendars, push-to-calendar, and ICS subscriptions.",
+      "Calendar integration guide. How to set up device calendars, calendar push and ICS subscriptions.",
       null,
       false
      ],
@@ -1654,11 +1677,11 @@
     "texts": [
      "External Calendar",
      "Push tasks to calendar",
-     "Scheduled tasks and tasks with due dates are added to your selected device calendar.",
+     "Adds scheduled and due tasks to the calendar you choose on this device.",
      "▾",
      "Sync target",
-     "Choose an account calendar if your calendar app hides local calendars.",
-     "Local calendar targets stay on this device. Use a Google account calendar target if you need Google Calendar web sync.",
+     "Choose an account calendar if your calendar app hides local ones.",
+     "Local calendars stay on this device. For Google Calendar on the web, choose a Google account calendar.",
      "alex@gmail.com",
      "Shared account calendar · alex@gmail.com",
      "Phone",
@@ -1666,12 +1689,12 @@
      "Refresh calendars",
      "Reload the list after adding a calendar in Google Calendar.",
      "Delete Mindwtr calendar",
-     "Remove the dedicated calendar and its pushed events from this device.",
+     "Removes the Mindwtr calendar and all its events from this device.",
      "Device calendars",
-     "Read events from calendars already synced on this device (DAVx5, iCloud, Outlook, etc.).",
+     "Shows events from calendars on this device (DAVx5, iCloud, Outlook, etc.).",
      "▸",
      "ICS subscriptions",
-     "Connect external calendars (ICS subscription URLs or local .ics files).",
+     "Shows calendars from an ICS URL or a local .ics file.",
      "Calendar integration guide",
      "Name",
      "ICS URL",
@@ -1681,7 +1704,7 @@
     ],
     "controls": [
      [
-      "Push tasks to calendar|Scheduled tasks and tasks with due dates are added to your selected device calendar.|▾",
+      "Push tasks to calendar|Adds scheduled and due tasks to the calendar you choose on this device.|▾",
       null,
       false
      ],
@@ -1706,12 +1729,12 @@
       false
      ],
      [
-      "Device calendars|Read events from calendars already synced on this device (DAVx5, iCloud, Outlook, etc.).|▸",
+      "Device calendars|Shows events from calendars on this device (DAVx5, iCloud, Outlook, etc.).|▸",
       null,
       false
      ],
      [
-      "Calendar integration guide. Setup notes for device calendars, push-to-calendar, and ICS subscriptions.",
+      "Calendar integration guide. How to set up device calendars, calendar push and ICS subscriptions.",
       null,
       false
      ],
@@ -1761,11 +1784,11 @@
     "texts": [
      "External Calendar",
      "Push tasks to calendar",
-     "Scheduled tasks and tasks with due dates are added to your selected device calendar.",
+     "Adds scheduled and due tasks to the calendar you choose on this device.",
      "▾",
      "Sync target",
-     "Choose an account calendar if your calendar app hides local calendars.",
-     "Local calendar targets stay on this device. Use a Google account calendar target if you need Google Calendar web sync.",
+     "Choose an account calendar if your calendar app hides local ones.",
+     "Local calendars stay on this device. For Google Calendar on the web, choose a Google account calendar.",
      "alex@gmail.com",
      "Shared account calendar · alex@gmail.com",
      "Phone",
@@ -1773,12 +1796,12 @@
      "Refresh calendars",
      "Reload the list after adding a calendar in Google Calendar.",
      "Delete Mindwtr calendar",
-     "Remove the dedicated calendar and its pushed events from this device.",
+     "Removes the Mindwtr calendar and all its events from this device.",
      "Device calendars",
-     "Read events from calendars already synced on this device (DAVx5, iCloud, Outlook, etc.).",
+     "Shows events from calendars on this device (DAVx5, iCloud, Outlook, etc.).",
      "▸",
      "ICS subscriptions",
-     "Connect external calendars (ICS subscription URLs or local .ics files).",
+     "Shows calendars from an ICS URL or a local .ics file.",
      "Calendar integration guide",
      "Name",
      "ICS URL",
@@ -1788,7 +1811,7 @@
     ],
     "controls": [
      [
-      "Push tasks to calendar|Scheduled tasks and tasks with due dates are added to your selected device calendar.|▾",
+      "Push tasks to calendar|Adds scheduled and due tasks to the calendar you choose on this device.|▾",
       null,
       false
      ],
@@ -1813,12 +1836,12 @@
       false
      ],
      [
-      "Device calendars|Read events from calendars already synced on this device (DAVx5, iCloud, Outlook, etc.).|▸",
+      "Device calendars|Shows events from calendars on this device (DAVx5, iCloud, Outlook, etc.).|▸",
       null,
       false
      ],
      [
-      "Calendar integration guide. Setup notes for device calendars, push-to-calendar, and ICS subscriptions.",
+      "Calendar integration guide. How to set up device calendars, calendar push and ICS subscriptions.",
       null,
       false
      ],
@@ -1855,7 +1878,7 @@
     "busy": 0,
     "alert": [
      "Delete Mindwtr calendar",
-     "Remove the dedicated calendar and its pushed events from this device.",
+     "Removes the Mindwtr calendar and all its events from this device.",
      [
       [
        "Cancel",
@@ -1881,13 +1904,13 @@
     "texts": [
      "External Calendar",
      "Push tasks to calendar",
-     "Scheduled tasks and tasks with due dates are added to your selected device calendar.",
+     "Adds scheduled and due tasks to the calendar you choose on this device.",
      "▾",
      "Device calendars",
-     "Read events from calendars already synced on this device (DAVx5, iCloud, Outlook, etc.).",
+     "Shows events from calendars on this device (DAVx5, iCloud, Outlook, etc.).",
      "▸",
      "ICS subscriptions",
-     "Connect external calendars (ICS subscription URLs or local .ics files).",
+     "Shows calendars from an ICS URL or a local .ics file.",
      "Calendar integration guide",
      "Name",
      "ICS URL",
@@ -1897,17 +1920,17 @@
     ],
     "controls": [
      [
-      "Push tasks to calendar|Scheduled tasks and tasks with due dates are added to your selected device calendar.|▾",
+      "Push tasks to calendar|Adds scheduled and due tasks to the calendar you choose on this device.|▾",
       null,
       false
      ],
      [
-      "Device calendars|Read events from calendars already synced on this device (DAVx5, iCloud, Outlook, etc.).|▸",
+      "Device calendars|Shows events from calendars on this device (DAVx5, iCloud, Outlook, etc.).|▸",
       null,
       false
      ],
      [
-      "Calendar integration guide. Setup notes for device calendars, push-to-calendar, and ICS subscriptions.",
+      "Calendar integration guide. How to set up device calendars, calendar push and ICS subscriptions.",
       null,
       false
      ],
@@ -1958,7 +1981,7 @@
     "toasts": [
      [
       "Calendar deleted",
-      "The Mindwtr calendar was removed. Events already pushed to the calendar you chose stay there.",
+      "The Mindwtr calendar was removed. Events in the calendar you chose stay there.",
       "success",
       3500
      ]
@@ -1970,13 +1993,13 @@
     "texts": [
      "External Calendar",
      "Push tasks to calendar",
-     "Scheduled tasks and tasks with due dates are added to your selected device calendar.",
+     "Adds scheduled and due tasks to the calendar you choose on this device.",
      "▸",
      "Device calendars",
-     "Read events from calendars already synced on this device (DAVx5, iCloud, Outlook, etc.).",
+     "Shows events from calendars on this device (DAVx5, iCloud, Outlook, etc.).",
      "▸",
      "ICS subscriptions",
-     "Connect external calendars (ICS subscription URLs or local .ics files).",
+     "Shows calendars from an ICS URL or a local .ics file.",
      "Calendar integration guide",
      "Name",
      "ICS URL",
@@ -1986,17 +2009,17 @@
     ],
     "controls": [
      [
-      "Push tasks to calendar|Scheduled tasks and tasks with due dates are added to your selected device calendar.|▸",
+      "Push tasks to calendar|Adds scheduled and due tasks to the calendar you choose on this device.|▸",
       null,
       false
      ],
      [
-      "Device calendars|Read events from calendars already synced on this device (DAVx5, iCloud, Outlook, etc.).|▸",
+      "Device calendars|Shows events from calendars on this device (DAVx5, iCloud, Outlook, etc.).|▸",
       null,
       false
      ],
      [
-      "Calendar integration guide. Setup notes for device calendars, push-to-calendar, and ICS subscriptions.",
+      "Calendar integration guide. How to set up device calendars, calendar push and ICS subscriptions.",
       null,
       false
      ],
@@ -2042,13 +2065,13 @@
     "texts": [
      "External Calendar",
      "Push tasks to calendar",
-     "Scheduled tasks and tasks with due dates are added to your selected device calendar.",
+     "Adds scheduled and due tasks to the calendar you choose on this device.",
      "▸",
      "Device calendars",
-     "Read events from calendars already synced on this device (DAVx5, iCloud, Outlook, etc.).",
+     "Shows events from calendars on this device (DAVx5, iCloud, Outlook, etc.).",
      "▸",
      "ICS subscriptions",
-     "Connect external calendars (ICS subscription URLs or local .ics files).",
+     "Shows calendars from an ICS URL or a local .ics file.",
      "Calendar integration guide",
      "Name",
      "ICS URL",
@@ -2058,17 +2081,17 @@
     ],
     "controls": [
      [
-      "Push tasks to calendar|Scheduled tasks and tasks with due dates are added to your selected device calendar.|▸",
+      "Push tasks to calendar|Adds scheduled and due tasks to the calendar you choose on this device.|▸",
       null,
       false
      ],
      [
-      "Device calendars|Read events from calendars already synced on this device (DAVx5, iCloud, Outlook, etc.).|▸",
+      "Device calendars|Shows events from calendars on this device (DAVx5, iCloud, Outlook, etc.).|▸",
       null,
       false
      ],
      [
-      "Calendar integration guide. Setup notes for device calendars, push-to-calendar, and ICS subscriptions.",
+      "Calendar integration guide. How to set up device calendars, calendar push and ICS subscriptions.",
       null,
       false
      ],
@@ -2121,13 +2144,13 @@
     "texts": [
      "External Calendar",
      "Push tasks to calendar",
-     "Scheduled tasks and tasks with due dates are added to your selected device calendar.",
+     "Adds scheduled and due tasks to the calendar you choose on this device.",
      "▾",
      "Device calendars",
-     "Read events from calendars already synced on this device (DAVx5, iCloud, Outlook, etc.).",
+     "Shows events from calendars on this device (DAVx5, iCloud, Outlook, etc.).",
      "▸",
      "ICS subscriptions",
-     "Connect external calendars (ICS subscription URLs or local .ics files).",
+     "Shows calendars from an ICS URL or a local .ics file.",
      "Calendar integration guide",
      "Name",
      "ICS URL",
@@ -2137,17 +2160,17 @@
     ],
     "controls": [
      [
-      "Push tasks to calendar|Scheduled tasks and tasks with due dates are added to your selected device calendar.|▾",
+      "Push tasks to calendar|Adds scheduled and due tasks to the calendar you choose on this device.|▾",
       null,
       false
      ],
      [
-      "Device calendars|Read events from calendars already synced on this device (DAVx5, iCloud, Outlook, etc.).|▸",
+      "Device calendars|Shows events from calendars on this device (DAVx5, iCloud, Outlook, etc.).|▸",
       null,
       false
      ],
      [
-      "Calendar integration guide. Setup notes for device calendars, push-to-calendar, and ICS subscriptions.",
+      "Calendar integration guide. How to set up device calendars, calendar push and ICS subscriptions.",
       null,
       false
      ],
@@ -2195,13 +2218,13 @@
     "texts": [
      "External Calendar",
      "Push tasks to calendar",
-     "Scheduled tasks and tasks with due dates are added to your selected device calendar.",
+     "Adds scheduled and due tasks to the calendar you choose on this device.",
      "▸",
      "Device calendars",
-     "Read events from calendars already synced on this device (DAVx5, iCloud, Outlook, etc.).",
+     "Shows events from calendars on this device (DAVx5, iCloud, Outlook, etc.).",
      "▸",
      "ICS subscriptions",
-     "Connect external calendars (ICS subscription URLs or local .ics files).",
+     "Shows calendars from an ICS URL or a local .ics file.",
      "Calendar integration guide",
      "Name",
      "ICS URL",
@@ -2211,17 +2234,17 @@
     ],
     "controls": [
      [
-      "Push tasks to calendar|Scheduled tasks and tasks with due dates are added to your selected device calendar.|▸",
+      "Push tasks to calendar|Adds scheduled and due tasks to the calendar you choose on this device.|▸",
       null,
       false
      ],
      [
-      "Device calendars|Read events from calendars already synced on this device (DAVx5, iCloud, Outlook, etc.).|▸",
+      "Device calendars|Shows events from calendars on this device (DAVx5, iCloud, Outlook, etc.).|▸",
       null,
       false
      ],
      [
-      "Calendar integration guide. Setup notes for device calendars, push-to-calendar, and ICS subscriptions.",
+      "Calendar integration guide. How to set up device calendars, calendar push and ICS subscriptions.",
       null,
       false
      ],
@@ -2270,14 +2293,14 @@
     "texts": [
      "External Calendar",
      "Push tasks to calendar",
-     "Scheduled tasks and tasks with due dates are added to your selected device calendar.",
+     "Adds scheduled and due tasks to the calendar you choose on this device.",
      "▾",
      "Calendar access was denied. Please grant access in Settings.",
      "Device calendars",
-     "Read events from calendars already synced on this device (DAVx5, iCloud, Outlook, etc.).",
+     "Shows events from calendars on this device (DAVx5, iCloud, Outlook, etc.).",
      "▸",
      "ICS subscriptions",
-     "Connect external calendars (ICS subscription URLs or local .ics files).",
+     "Shows calendars from an ICS URL or a local .ics file.",
      "Calendar integration guide",
      "Name",
      "ICS URL",
@@ -2287,17 +2310,17 @@
     ],
     "controls": [
      [
-      "Push tasks to calendar|Scheduled tasks and tasks with due dates are added to your selected device calendar.|▾",
+      "Push tasks to calendar|Adds scheduled and due tasks to the calendar you choose on this device.|▾",
       null,
       false
      ],
      [
-      "Device calendars|Read events from calendars already synced on this device (DAVx5, iCloud, Outlook, etc.).|▸",
+      "Device calendars|Shows events from calendars on this device (DAVx5, iCloud, Outlook, etc.).|▸",
       null,
       false
      ],
      [
-      "Calendar integration guide. Setup notes for device calendars, push-to-calendar, and ICS subscriptions.",
+      "Calendar integration guide. How to set up device calendars, calendar push and ICS subscriptions.",
       null,
       false
      ],
@@ -2348,13 +2371,13 @@
     "texts": [
      "External Calendar",
      "Push tasks to calendar",
-     "Scheduled tasks and tasks with due dates are added to your selected device calendar.",
+     "Adds scheduled and due tasks to the calendar you choose on this device.",
      "▸",
      "Device calendars",
-     "Read events from calendars already synced on this device (DAVx5, iCloud, Outlook, etc.).",
+     "Shows events from calendars on this device (DAVx5, iCloud, Outlook, etc.).",
      "▸",
      "ICS subscriptions",
-     "Connect external calendars (ICS subscription URLs or local .ics files).",
+     "Shows calendars from an ICS URL or a local .ics file.",
      "Calendar integration guide",
      "Name",
      "ICS URL",
@@ -2364,17 +2387,17 @@
     ],
     "controls": [
      [
-      "Push tasks to calendar|Scheduled tasks and tasks with due dates are added to your selected device calendar.|▸",
+      "Push tasks to calendar|Adds scheduled and due tasks to the calendar you choose on this device.|▸",
       null,
       false
      ],
      [
-      "Device calendars|Read events from calendars already synced on this device (DAVx5, iCloud, Outlook, etc.).|▸",
+      "Device calendars|Shows events from calendars on this device (DAVx5, iCloud, Outlook, etc.).|▸",
       null,
       false
      ],
      [
-      "Calendar integration guide. Setup notes for device calendars, push-to-calendar, and ICS subscriptions.",
+      "Calendar integration guide. How to set up device calendars, calendar push and ICS subscriptions.",
       null,
       false
      ],
@@ -2424,10 +2447,10 @@
     "texts": [
      "External Calendar",
      "Push tasks to calendar",
-     "Scheduled tasks and tasks with due dates are added to your selected device calendar.",
+     "Adds scheduled and due tasks to the calendar you choose on this device.",
      "▾",
      "Sync target",
-     "Choose an account calendar if your calendar app hides local calendars.",
+     "Choose an account calendar if your calendar app hides local ones.",
      "Mindwtr calendar",
      "Dedicated account calendar · alex@gmail.com",
      "alex@gmail.com",
@@ -2435,16 +2458,16 @@
      "Phone",
      "Shared local calendar · local account",
      "Mindwtr calendar color",
-     "Applies to the Mindwtr-created calendar; shared account calendars keep their own color.",
+     "Only for the calendar Mindwtr created. Shared calendars keep their own color.",
      "Refresh calendars",
      "Reload the list after adding a calendar in Google Calendar.",
      "Delete Mindwtr calendar",
-     "Remove the dedicated calendar and its pushed events from this device.",
+     "Removes the Mindwtr calendar and all its events from this device.",
      "Device calendars",
-     "Read events from calendars already synced on this device (DAVx5, iCloud, Outlook, etc.).",
+     "Shows events from calendars on this device (DAVx5, iCloud, Outlook, etc.).",
      "▸",
      "ICS subscriptions",
-     "Connect external calendars (ICS subscription URLs or local .ics files).",
+     "Shows calendars from an ICS URL or a local .ics file.",
      "Calendar integration guide",
      "Name",
      "ICS URL",
@@ -2454,7 +2477,7 @@
     ],
     "controls": [
      [
-      "Push tasks to calendar|Scheduled tasks and tasks with due dates are added to your selected device calendar.|▾",
+      "Push tasks to calendar|Adds scheduled and due tasks to the calendar you choose on this device.|▾",
       null,
       false
      ],
@@ -2524,12 +2547,12 @@
       false
      ],
      [
-      "Device calendars|Read events from calendars already synced on this device (DAVx5, iCloud, Outlook, etc.).|▸",
+      "Device calendars|Shows events from calendars on this device (DAVx5, iCloud, Outlook, etc.).|▸",
       null,
       false
      ],
      [
-      "Calendar integration guide. Setup notes for device calendars, push-to-calendar, and ICS subscriptions.",
+      "Calendar integration guide. How to set up device calendars, calendar push and ICS subscriptions.",
       null,
       false
      ],
@@ -2579,10 +2602,10 @@
     "texts": [
      "External Calendar",
      "Push tasks to calendar",
-     "Scheduled tasks and tasks with due dates are added to your selected device calendar.",
+     "Adds scheduled and due tasks to the calendar you choose on this device.",
      "▾",
      "Sync target",
-     "Choose an account calendar if your calendar app hides local calendars.",
+     "Choose an account calendar if your calendar app hides local ones.",
      "Mindwtr calendar",
      "Dedicated account calendar · alex@gmail.com",
      "alex@gmail.com",
@@ -2590,16 +2613,16 @@
      "Phone",
      "Shared local calendar · local account",
      "Mindwtr calendar color",
-     "Applies to the Mindwtr-created calendar; shared account calendars keep their own color.",
+     "Only for the calendar Mindwtr created. Shared calendars keep their own color.",
      "Refresh calendars",
      "Reload the list after adding a calendar in Google Calendar.",
      "Delete Mindwtr calendar",
-     "Remove the dedicated calendar and its pushed events from this device.",
+     "Removes the Mindwtr calendar and all its events from this device.",
      "Device calendars",
-     "Read events from calendars already synced on this device (DAVx5, iCloud, Outlook, etc.).",
+     "Shows events from calendars on this device (DAVx5, iCloud, Outlook, etc.).",
      "▸",
      "ICS subscriptions",
-     "Connect external calendars (ICS subscription URLs or local .ics files).",
+     "Shows calendars from an ICS URL or a local .ics file.",
      "Calendar integration guide",
      "Name",
      "ICS URL",
@@ -2609,7 +2632,7 @@
     ],
     "controls": [
      [
-      "Push tasks to calendar|Scheduled tasks and tasks with due dates are added to your selected device calendar.|▾",
+      "Push tasks to calendar|Adds scheduled and due tasks to the calendar you choose on this device.|▾",
       null,
       false
      ],
@@ -2679,12 +2702,12 @@
       false
      ],
      [
-      "Device calendars|Read events from calendars already synced on this device (DAVx5, iCloud, Outlook, etc.).|▸",
+      "Device calendars|Shows events from calendars on this device (DAVx5, iCloud, Outlook, etc.).|▸",
       null,
       false
      ],
      [
-      "Calendar integration guide. Setup notes for device calendars, push-to-calendar, and ICS subscriptions.",
+      "Calendar integration guide. How to set up device calendars, calendar push and ICS subscriptions.",
       null,
       false
      ],
@@ -2764,10 +2787,10 @@
     "texts": [
      "External Calendar",
      "Push tasks to calendar",
-     "Scheduled tasks and tasks with due dates are added to your selected device calendar.",
+     "Adds scheduled and due tasks to the calendar you choose on this device.",
      "▾",
      "Sync target",
-     "Choose an account calendar if your calendar app hides local calendars.",
+     "Choose an account calendar if your calendar app hides local ones.",
      "Mindwtr calendar",
      "Dedicated account calendar · alex@gmail.com",
      "alex@gmail.com",
@@ -2775,16 +2798,16 @@
      "Phone",
      "Shared local calendar · local account",
      "Mindwtr calendar color",
-     "Applies to the Mindwtr-created calendar; shared account calendars keep their own color.",
+     "Only for the calendar Mindwtr created. Shared calendars keep their own color.",
      "Refresh calendars",
      "Reload the list after adding a calendar in Google Calendar.",
      "Delete Mindwtr calendar",
-     "Remove the dedicated calendar and its pushed events from this device.",
+     "Removes the Mindwtr calendar and all its events from this device.",
      "Device calendars",
-     "Read events from calendars already synced on this device (DAVx5, iCloud, Outlook, etc.).",
+     "Shows events from calendars on this device (DAVx5, iCloud, Outlook, etc.).",
      "▸",
      "ICS subscriptions",
-     "Connect external calendars (ICS subscription URLs or local .ics files).",
+     "Shows calendars from an ICS URL or a local .ics file.",
      "Calendar integration guide",
      "Name",
      "ICS URL",
@@ -2794,7 +2817,7 @@
     ],
     "controls": [
      [
-      "Push tasks to calendar|Scheduled tasks and tasks with due dates are added to your selected device calendar.|▾",
+      "Push tasks to calendar|Adds scheduled and due tasks to the calendar you choose on this device.|▾",
       null,
       false
      ],
@@ -2864,12 +2887,12 @@
       false
      ],
      [
-      "Device calendars|Read events from calendars already synced on this device (DAVx5, iCloud, Outlook, etc.).|▸",
+      "Device calendars|Shows events from calendars on this device (DAVx5, iCloud, Outlook, etc.).|▸",
       null,
       false
      ],
      [
-      "Calendar integration guide. Setup notes for device calendars, push-to-calendar, and ICS subscriptions.",
+      "Calendar integration guide. How to set up device calendars, calendar push and ICS subscriptions.",
       null,
       false
      ],
@@ -2919,13 +2942,13 @@
     "texts": [
      "External Calendar",
      "Push tasks to calendar",
-     "Scheduled tasks and tasks with due dates are added to your selected device calendar.",
+     "Adds scheduled and due tasks to the calendar you choose on this device.",
      "▾",
      "Device calendars",
-     "Read events from calendars already synced on this device (DAVx5, iCloud, Outlook, etc.).",
+     "Shows events from calendars on this device (DAVx5, iCloud, Outlook, etc.).",
      "▸",
      "ICS subscriptions",
-     "Connect external calendars (ICS subscription URLs or local .ics files).",
+     "Shows calendars from an ICS URL or a local .ics file.",
      "Calendar integration guide",
      "Name",
      "ICS URL",
@@ -2935,17 +2958,17 @@
     ],
     "controls": [
      [
-      "Push tasks to calendar|Scheduled tasks and tasks with due dates are added to your selected device calendar.|▾",
+      "Push tasks to calendar|Adds scheduled and due tasks to the calendar you choose on this device.|▾",
       null,
       false
      ],
      [
-      "Device calendars|Read events from calendars already synced on this device (DAVx5, iCloud, Outlook, etc.).|▸",
+      "Device calendars|Shows events from calendars on this device (DAVx5, iCloud, Outlook, etc.).|▸",
       null,
       false
      ],
      [
-      "Calendar integration guide. Setup notes for device calendars, push-to-calendar, and ICS subscriptions.",
+      "Calendar integration guide. How to set up device calendars, calendar push and ICS subscriptions.",
       null,
       false
      ],
@@ -2992,7 +3015,7 @@
     "toasts": [
      [
       "Calendar sync disabled",
-      "Tasks will no longer be pushed to your calendar. Existing events were kept.",
+      "Tasks no longer go to your calendar. Events already there stay.",
       "info",
       4200
      ]
@@ -3002,13 +3025,13 @@
     "texts": [
      "External Calendar",
      "Push tasks to calendar",
-     "Scheduled tasks and tasks with due dates are added to your selected device calendar.",
+     "Adds scheduled and due tasks to the calendar you choose on this device.",
      "▸",
      "Device calendars",
-     "Read events from calendars already synced on this device (DAVx5, iCloud, Outlook, etc.).",
+     "Shows events from calendars on this device (DAVx5, iCloud, Outlook, etc.).",
      "▸",
      "ICS subscriptions",
-     "Connect external calendars (ICS subscription URLs or local .ics files).",
+     "Shows calendars from an ICS URL or a local .ics file.",
      "Calendar integration guide",
      "Name",
      "ICS URL",
@@ -3018,17 +3041,17 @@
     ],
     "controls": [
      [
-      "Push tasks to calendar|Scheduled tasks and tasks with due dates are added to your selected device calendar.|▸",
+      "Push tasks to calendar|Adds scheduled and due tasks to the calendar you choose on this device.|▸",
       null,
       false
      ],
      [
-      "Device calendars|Read events from calendars already synced on this device (DAVx5, iCloud, Outlook, etc.).|▸",
+      "Device calendars|Shows events from calendars on this device (DAVx5, iCloud, Outlook, etc.).|▸",
       null,
       false
      ],
      [
-      "Calendar integration guide. Setup notes for device calendars, push-to-calendar, and ICS subscriptions.",
+      "Calendar integration guide. How to set up device calendars, calendar push and ICS subscriptions.",
       null,
       false
      ],
@@ -3080,13 +3103,13 @@
     "texts": [
      "External Calendar",
      "Push tasks to calendar",
-     "Scheduled tasks and tasks with due dates are added to your selected device calendar.",
+     "Adds scheduled and due tasks to the calendar you choose on this device.",
      "▸",
      "Device calendars",
-     "Read events from calendars already synced on this device (DAVx5, iCloud, Outlook, etc.).",
+     "Shows events from calendars on this device (DAVx5, iCloud, Outlook, etc.).",
      "▸",
      "ICS subscriptions",
-     "Connect external calendars (ICS subscription URLs or local .ics files).",
+     "Shows calendars from an ICS URL or a local .ics file.",
      "Calendar integration guide",
      "Name",
      "ICS URL",
@@ -3096,17 +3119,17 @@
     ],
     "controls": [
      [
-      "Push tasks to calendar|Scheduled tasks and tasks with due dates are added to your selected device calendar.|▸",
+      "Push tasks to calendar|Adds scheduled and due tasks to the calendar you choose on this device.|▸",
       null,
       false
      ],
      [
-      "Device calendars|Read events from calendars already synced on this device (DAVx5, iCloud, Outlook, etc.).|▸",
+      "Device calendars|Shows events from calendars on this device (DAVx5, iCloud, Outlook, etc.).|▸",
       null,
       false
      ],
      [
-      "Calendar integration guide. Setup notes for device calendars, push-to-calendar, and ICS subscriptions.",
+      "Calendar integration guide. How to set up device calendars, calendar push and ICS subscriptions.",
       null,
       false
      ],
@@ -3155,10 +3178,10 @@
     "texts": [
      "External Calendar",
      "Push tasks to calendar",
-     "Scheduled tasks and tasks with due dates are added to your selected device calendar.",
+     "Adds scheduled and due tasks to the calendar you choose on this device.",
      "▾",
      "Sync target",
-     "Choose an account calendar if your calendar app hides local calendars.",
+     "Choose an account calendar if your calendar app hides local ones.",
      "Mindwtr calendar",
      "Dedicated account calendar",
      "Mindwtr",
@@ -3166,16 +3189,16 @@
      "alex@gmail.com",
      "Shared account calendar · alex@gmail.com",
      "Mindwtr calendar color",
-     "Applies to the Mindwtr-created calendar; shared account calendars keep their own color.",
+     "Only for the calendar Mindwtr created. Shared calendars keep their own color.",
      "Refresh calendars",
      "Reload the list after adding a calendar in Google Calendar.",
      "Delete Mindwtr calendar",
-     "Remove the dedicated calendar and its pushed events from this device.",
+     "Removes the Mindwtr calendar and all its events from this device.",
      "Device calendars",
-     "Read events from calendars already synced on this device (DAVx5, iCloud, Outlook, etc.).",
+     "Shows events from calendars on this device (DAVx5, iCloud, Outlook, etc.).",
      "▸",
      "ICS subscriptions",
-     "Connect external calendars (ICS subscription URLs or local .ics files).",
+     "Shows calendars from an ICS URL or a local .ics file.",
      "Calendar integration guide",
      "Name",
      "ICS URL",
@@ -3185,7 +3208,7 @@
     ],
     "controls": [
      [
-      "Push tasks to calendar|Scheduled tasks and tasks with due dates are added to your selected device calendar.|▾",
+      "Push tasks to calendar|Adds scheduled and due tasks to the calendar you choose on this device.|▾",
       null,
       false
      ],
@@ -3255,12 +3278,12 @@
       false
      ],
      [
-      "Device calendars|Read events from calendars already synced on this device (DAVx5, iCloud, Outlook, etc.).|▸",
+      "Device calendars|Shows events from calendars on this device (DAVx5, iCloud, Outlook, etc.).|▸",
       null,
       false
      ],
      [
-      "Calendar integration guide. Setup notes for device calendars, push-to-calendar, and ICS subscriptions.",
+      "Calendar integration guide. How to set up device calendars, calendar push and ICS subscriptions.",
       null,
       false
      ],
@@ -3311,13 +3334,13 @@
     "texts": [
      "External Calendar",
      "Push tasks to calendar",
-     "Scheduled tasks and tasks with due dates are added to your selected device calendar.",
+     "Adds scheduled and due tasks to the calendar you choose on this device.",
      "▸",
      "Device calendars",
-     "Read events from calendars already synced on this device (DAVx5, iCloud, Outlook, etc.).",
+     "Shows events from calendars on this device (DAVx5, iCloud, Outlook, etc.).",
      "▸",
      "ICS subscriptions",
-     "Connect external calendars (ICS subscription URLs or local .ics files).",
+     "Shows calendars from an ICS URL or a local .ics file.",
      "Calendar integration guide",
      "Name",
      "ICS URL",
@@ -3327,17 +3350,17 @@
     ],
     "controls": [
      [
-      "Push tasks to calendar|Scheduled tasks and tasks with due dates are added to your selected device calendar.|▸",
+      "Push tasks to calendar|Adds scheduled and due tasks to the calendar you choose on this device.|▸",
       null,
       false
      ],
      [
-      "Device calendars|Read events from calendars already synced on this device (DAVx5, iCloud, Outlook, etc.).|▸",
+      "Device calendars|Shows events from calendars on this device (DAVx5, iCloud, Outlook, etc.).|▸",
       null,
       false
      ],
      [
-      "Calendar integration guide. Setup notes for device calendars, push-to-calendar, and ICS subscriptions.",
+      "Calendar integration guide. How to set up device calendars, calendar push and ICS subscriptions.",
       null,
       false
      ],
@@ -3387,25 +3410,25 @@
     "texts": [
      "External Calendar",
      "Push tasks to calendar",
-     "Scheduled tasks and tasks with due dates are added to your selected device calendar.",
+     "Adds scheduled and due tasks to the calendar you choose on this device.",
      "▾",
      "Sync target",
-     "Choose an account calendar if your calendar app hides local calendars.",
+     "Choose an account calendar if your calendar app hides local ones.",
      "Mindwtr",
      "Dedicated account calendar · alex@gmail.com",
      "alex@gmail.com",
      "Shared account calendar · alex@gmail.com",
      "Mindwtr calendar color",
-     "Applies to the Mindwtr-created calendar; shared account calendars keep their own color.",
+     "Only for the calendar Mindwtr created. Shared calendars keep their own color.",
      "Refresh calendars",
      "Reload the list after adding a calendar in Google Calendar.",
      "Delete Mindwtr calendar",
-     "Remove the dedicated calendar and its pushed events from this device.",
+     "Removes the Mindwtr calendar and all its events from this device.",
      "Device calendars",
-     "Read events from calendars already synced on this device (DAVx5, iCloud, Outlook, etc.).",
+     "Shows events from calendars on this device (DAVx5, iCloud, Outlook, etc.).",
      "▸",
      "ICS subscriptions",
-     "Connect external calendars (ICS subscription URLs or local .ics files).",
+     "Shows calendars from an ICS URL or a local .ics file.",
      "Calendar integration guide",
      "Name",
      "ICS URL",
@@ -3415,7 +3438,7 @@
     ],
     "controls": [
      [
-      "Push tasks to calendar|Scheduled tasks and tasks with due dates are added to your selected device calendar.|▾",
+      "Push tasks to calendar|Adds scheduled and due tasks to the calendar you choose on this device.|▾",
       null,
       false
      ],
@@ -3480,12 +3503,12 @@
       false
      ],
      [
-      "Device calendars|Read events from calendars already synced on this device (DAVx5, iCloud, Outlook, etc.).|▸",
+      "Device calendars|Shows events from calendars on this device (DAVx5, iCloud, Outlook, etc.).|▸",
       null,
       false
      ],
      [
-      "Calendar integration guide. Setup notes for device calendars, push-to-calendar, and ICS subscriptions.",
+      "Calendar integration guide. How to set up device calendars, calendar push and ICS subscriptions.",
       null,
       false
      ],
@@ -3535,25 +3558,25 @@
     "texts": [
      "External Calendar",
      "Push tasks to calendar",
-     "Scheduled tasks and tasks with due dates are added to your selected device calendar.",
+     "Adds scheduled and due tasks to the calendar you choose on this device.",
      "▾",
      "Sync target",
-     "Choose an account calendar if your calendar app hides local calendars.",
+     "Choose an account calendar if your calendar app hides local ones.",
      "Mindwtr",
      "Dedicated account calendar · alex@gmail.com",
      "alex@gmail.com",
      "Shared account calendar · alex@gmail.com",
      "Mindwtr calendar color",
-     "Applies to the Mindwtr-created calendar; shared account calendars keep their own color.",
+     "Only for the calendar Mindwtr created. Shared calendars keep their own color.",
      "Refresh calendars",
      "Reload the list after adding a calendar in Google Calendar.",
      "Delete Mindwtr calendar",
-     "Remove the dedicated calendar and its pushed events from this device.",
+     "Removes the Mindwtr calendar and all its events from this device.",
      "Device calendars",
-     "Read events from calendars already synced on this device (DAVx5, iCloud, Outlook, etc.).",
+     "Shows events from calendars on this device (DAVx5, iCloud, Outlook, etc.).",
      "▸",
      "ICS subscriptions",
-     "Connect external calendars (ICS subscription URLs or local .ics files).",
+     "Shows calendars from an ICS URL or a local .ics file.",
      "Calendar integration guide",
      "Name",
      "ICS URL",
@@ -3563,7 +3586,7 @@
     ],
     "controls": [
      [
-      "Push tasks to calendar|Scheduled tasks and tasks with due dates are added to your selected device calendar.|▾",
+      "Push tasks to calendar|Adds scheduled and due tasks to the calendar you choose on this device.|▾",
       null,
       false
      ],
@@ -3628,12 +3651,12 @@
       false
      ],
      [
-      "Device calendars|Read events from calendars already synced on this device (DAVx5, iCloud, Outlook, etc.).|▸",
+      "Device calendars|Shows events from calendars on this device (DAVx5, iCloud, Outlook, etc.).|▸",
       null,
       false
      ],
      [
-      "Calendar integration guide. Setup notes for device calendars, push-to-calendar, and ICS subscriptions.",
+      "Calendar integration guide. How to set up device calendars, calendar push and ICS subscriptions.",
       null,
       false
      ],
@@ -3670,7 +3693,7 @@
     "busy": 0,
     "alert": [
      "Delete Mindwtr calendar",
-     "Remove the dedicated calendar and its pushed events from this device.",
+     "Removes the Mindwtr calendar and all its events from this device.",
      [
       [
        "Cancel",
@@ -3696,25 +3719,25 @@
     "texts": [
      "External Calendar",
      "Push tasks to calendar",
-     "Scheduled tasks and tasks with due dates are added to your selected device calendar.",
+     "Adds scheduled and due tasks to the calendar you choose on this device.",
      "▾",
      "Sync target",
-     "Choose an account calendar if your calendar app hides local calendars.",
+     "Choose an account calendar if your calendar app hides local ones.",
      "Mindwtr",
      "Dedicated account calendar · alex@gmail.com",
      "alex@gmail.com",
      "Shared account calendar · alex@gmail.com",
      "Mindwtr calendar color",
-     "Applies to the Mindwtr-created calendar; shared account calendars keep their own color.",
+     "Only for the calendar Mindwtr created. Shared calendars keep their own color.",
      "Refresh calendars",
      "Reload the list after adding a calendar in Google Calendar.",
      "Delete Mindwtr calendar",
-     "Remove the dedicated calendar and its pushed events from this device.",
+     "Removes the Mindwtr calendar and all its events from this device.",
      "Device calendars",
-     "Read events from calendars already synced on this device (DAVx5, iCloud, Outlook, etc.).",
+     "Shows events from calendars on this device (DAVx5, iCloud, Outlook, etc.).",
      "▸",
      "ICS subscriptions",
-     "Connect external calendars (ICS subscription URLs or local .ics files).",
+     "Shows calendars from an ICS URL or a local .ics file.",
      "Calendar integration guide",
      "Name",
      "ICS URL",
@@ -3724,7 +3747,7 @@
     ],
     "controls": [
      [
-      "Push tasks to calendar|Scheduled tasks and tasks with due dates are added to your selected device calendar.|▾",
+      "Push tasks to calendar|Adds scheduled and due tasks to the calendar you choose on this device.|▾",
       null,
       false
      ],
@@ -3789,12 +3812,12 @@
       false
      ],
      [
-      "Device calendars|Read events from calendars already synced on this device (DAVx5, iCloud, Outlook, etc.).|▸",
+      "Device calendars|Shows events from calendars on this device (DAVx5, iCloud, Outlook, etc.).|▸",
       null,
       false
      ],
      [
-      "Calendar integration guide. Setup notes for device calendars, push-to-calendar, and ICS subscriptions.",
+      "Calendar integration guide. How to set up device calendars, calendar push and ICS subscriptions.",
       null,
       false
      ],
@@ -3844,25 +3867,25 @@
     "texts": [
      "External Calendar",
      "Push tasks to calendar",
-     "Scheduled tasks and tasks with due dates are added to your selected device calendar.",
+     "Adds scheduled and due tasks to the calendar you choose on this device.",
      "▾",
      "Sync target",
-     "Choose an account calendar if your calendar app hides local calendars.",
+     "Choose an account calendar if your calendar app hides local ones.",
      "Mindwtr",
      "Dedicated account calendar · alex@gmail.com",
      "alex@gmail.com",
      "Shared account calendar · alex@gmail.com",
      "Mindwtr calendar color",
-     "Applies to the Mindwtr-created calendar; shared account calendars keep their own color.",
+     "Only for the calendar Mindwtr created. Shared calendars keep their own color.",
      "Refresh calendars",
      "Reload the list after adding a calendar in Google Calendar.",
      "Delete Mindwtr calendar",
-     "Remove the dedicated calendar and its pushed events from this device.",
+     "Removes the Mindwtr calendar and all its events from this device.",
      "Device calendars",
-     "Read events from calendars already synced on this device (DAVx5, iCloud, Outlook, etc.).",
+     "Shows events from calendars on this device (DAVx5, iCloud, Outlook, etc.).",
      "▸",
      "ICS subscriptions",
-     "Connect external calendars (ICS subscription URLs or local .ics files).",
+     "Shows calendars from an ICS URL or a local .ics file.",
      "Calendar integration guide",
      "Name",
      "ICS URL",
@@ -3872,7 +3895,7 @@
     ],
     "controls": [
      [
-      "Push tasks to calendar|Scheduled tasks and tasks with due dates are added to your selected device calendar.|▾",
+      "Push tasks to calendar|Adds scheduled and due tasks to the calendar you choose on this device.|▾",
       null,
       false
      ],
@@ -3937,12 +3960,12 @@
       false
      ],
      [
-      "Device calendars|Read events from calendars already synced on this device (DAVx5, iCloud, Outlook, etc.).|▸",
+      "Device calendars|Shows events from calendars on this device (DAVx5, iCloud, Outlook, etc.).|▸",
       null,
       false
      ],
      [
-      "Calendar integration guide. Setup notes for device calendars, push-to-calendar, and ICS subscriptions.",
+      "Calendar integration guide. How to set up device calendars, calendar push and ICS subscriptions.",
       null,
       false
      ],
@@ -3979,7 +4002,7 @@
     "busy": 0,
     "alert": [
      "Delete Mindwtr calendar",
-     "Remove the dedicated calendar and its pushed events from this device.",
+     "Removes the Mindwtr calendar and all its events from this device.",
      [
       [
        "Cancel",
@@ -4005,13 +4028,13 @@
     "texts": [
      "External Calendar",
      "Push tasks to calendar",
-     "Scheduled tasks and tasks with due dates are added to your selected device calendar.",
+     "Adds scheduled and due tasks to the calendar you choose on this device.",
      "▾",
      "Device calendars",
-     "Read events from calendars already synced on this device (DAVx5, iCloud, Outlook, etc.).",
+     "Shows events from calendars on this device (DAVx5, iCloud, Outlook, etc.).",
      "▸",
      "ICS subscriptions",
-     "Connect external calendars (ICS subscription URLs or local .ics files).",
+     "Shows calendars from an ICS URL or a local .ics file.",
      "Calendar integration guide",
      "Name",
      "ICS URL",
@@ -4021,17 +4044,17 @@
     ],
     "controls": [
      [
-      "Push tasks to calendar|Scheduled tasks and tasks with due dates are added to your selected device calendar.|▾",
+      "Push tasks to calendar|Adds scheduled and due tasks to the calendar you choose on this device.|▾",
       null,
       false
      ],
      [
-      "Device calendars|Read events from calendars already synced on this device (DAVx5, iCloud, Outlook, etc.).|▸",
+      "Device calendars|Shows events from calendars on this device (DAVx5, iCloud, Outlook, etc.).|▸",
       null,
       false
      ],
      [
-      "Calendar integration guide. Setup notes for device calendars, push-to-calendar, and ICS subscriptions.",
+      "Calendar integration guide. How to set up device calendars, calendar push and ICS subscriptions.",
       null,
       false
      ],
@@ -4091,13 +4114,13 @@
     "texts": [
      "External Calendar",
      "Push tasks to calendar",
-     "Scheduled tasks and tasks with due dates are added to your selected device calendar.",
+     "Adds scheduled and due tasks to the calendar you choose on this device.",
      "▸",
      "Device calendars",
-     "Read events from calendars already synced on this device (DAVx5, iCloud, Outlook, etc.).",
+     "Shows events from calendars on this device (DAVx5, iCloud, Outlook, etc.).",
      "▸",
      "ICS subscriptions",
-     "Connect external calendars (ICS subscription URLs or local .ics files).",
+     "Shows calendars from an ICS URL or a local .ics file.",
      "Calendar integration guide",
      "Name",
      "ICS URL",
@@ -4107,17 +4130,17 @@
     ],
     "controls": [
      [
-      "Push tasks to calendar|Scheduled tasks and tasks with due dates are added to your selected device calendar.|▸",
+      "Push tasks to calendar|Adds scheduled and due tasks to the calendar you choose on this device.|▸",
       null,
       false
      ],
      [
-      "Device calendars|Read events from calendars already synced on this device (DAVx5, iCloud, Outlook, etc.).|▸",
+      "Device calendars|Shows events from calendars on this device (DAVx5, iCloud, Outlook, etc.).|▸",
       null,
       false
      ],
      [
-      "Calendar integration guide. Setup notes for device calendars, push-to-calendar, and ICS subscriptions.",
+      "Calendar integration guide. How to set up device calendars, calendar push and ICS subscriptions.",
       null,
       false
      ],
@@ -4167,13 +4190,13 @@
     "texts": [
      "External Calendar",
      "Push tasks to calendar",
-     "Scheduled tasks and tasks with due dates are added to your selected device calendar.",
+     "Adds scheduled and due tasks to the calendar you choose on this device.",
      "▸",
      "Device calendars",
-     "Read events from calendars already synced on this device (DAVx5, iCloud, Outlook, etc.).",
+     "Shows events from calendars on this device (DAVx5, iCloud, Outlook, etc.).",
      "▸",
      "ICS subscriptions",
-     "Connect external calendars (ICS subscription URLs or local .ics files).",
+     "Shows calendars from an ICS URL or a local .ics file.",
      "Calendar integration guide",
      "Name",
      "ICS URL",
@@ -4183,17 +4206,17 @@
     ],
     "controls": [
      [
-      "Push tasks to calendar|Scheduled tasks and tasks with due dates are added to your selected device calendar.|▸",
+      "Push tasks to calendar|Adds scheduled and due tasks to the calendar you choose on this device.|▸",
       null,
       false
      ],
      [
-      "Device calendars|Read events from calendars already synced on this device (DAVx5, iCloud, Outlook, etc.).|▸",
+      "Device calendars|Shows events from calendars on this device (DAVx5, iCloud, Outlook, etc.).|▸",
       null,
       false
      ],
      [
-      "Calendar integration guide. Setup notes for device calendars, push-to-calendar, and ICS subscriptions.",
+      "Calendar integration guide. How to set up device calendars, calendar push and ICS subscriptions.",
       null,
       false
      ],
@@ -4239,10 +4262,10 @@
     "texts": [
      "External Calendar",
      "Push tasks to calendar",
-     "Scheduled tasks and tasks with due dates are added to your selected device calendar.",
+     "Adds scheduled and due tasks to the calendar you choose on this device.",
      "▸",
      "Device calendars",
-     "Read events from calendars already synced on this device (DAVx5, iCloud, Outlook, etc.).",
+     "Shows events from calendars on this device (DAVx5, iCloud, Outlook, etc.).",
      "▾",
      "alex@gmail.com",
      "Device calendar",
@@ -4254,7 +4277,7 @@
      "Device calendar",
      "Show in Areas: All Areas",
      "ICS subscriptions",
-     "Connect external calendars (ICS subscription URLs or local .ics files).",
+     "Shows calendars from an ICS URL or a local .ics file.",
      "Calendar integration guide",
      "Name",
      "ICS URL",
@@ -4264,17 +4287,12 @@
     ],
     "controls": [
      [
-      "Push tasks to calendar|Scheduled tasks and tasks with due dates are added to your selected device calendar.|▸",
+      "Push tasks to calendar|Adds scheduled and due tasks to the calendar you choose on this device.|▸",
       null,
       false
      ],
      [
-      "Device calendars|Read events from calendars already synced on this device (DAVx5, iCloud, Outlook, etc.).|▾",
-      null,
-      false
-     ],
-     [
-      "Show in Areas: All Areas",
+      "Device calendars|Shows events from calendars on this device (DAVx5, iCloud, Outlook, etc.).|▾",
       null,
       false
      ],
@@ -4289,7 +4307,12 @@
       false
      ],
      [
-      "Calendar integration guide. Setup notes for device calendars, push-to-calendar, and ICS subscriptions.",
+      "Show in Areas: All Areas",
+      null,
+      false
+     ],
+     [
+      "Calendar integration guide. How to set up device calendars, calendar push and ICS subscriptions.",
       null,
       false
      ],
@@ -4340,10 +4363,10 @@
     "texts": [
      "External Calendar",
      "Push tasks to calendar",
-     "Scheduled tasks and tasks with due dates are added to your selected device calendar.",
+     "Adds scheduled and due tasks to the calendar you choose on this device.",
      "▸",
      "Device calendars",
-     "Read events from calendars already synced on this device (DAVx5, iCloud, Outlook, etc.).",
+     "Shows events from calendars on this device (DAVx5, iCloud, Outlook, etc.).",
      "▾",
      "alex@gmail.com",
      "Device calendar",
@@ -4355,7 +4378,7 @@
      "Device calendar",
      "Show in Areas: All Areas",
      "ICS subscriptions",
-     "Connect external calendars (ICS subscription URLs or local .ics files).",
+     "Shows calendars from an ICS URL or a local .ics file.",
      "Calendar integration guide",
      "Name",
      "ICS URL",
@@ -4365,17 +4388,12 @@
     ],
     "controls": [
      [
-      "Push tasks to calendar|Scheduled tasks and tasks with due dates are added to your selected device calendar.|▸",
+      "Push tasks to calendar|Adds scheduled and due tasks to the calendar you choose on this device.|▸",
       null,
       false
      ],
      [
-      "Device calendars|Read events from calendars already synced on this device (DAVx5, iCloud, Outlook, etc.).|▾",
-      null,
-      false
-     ],
-     [
-      "Show in Areas: All Areas",
+      "Device calendars|Shows events from calendars on this device (DAVx5, iCloud, Outlook, etc.).|▾",
       null,
       false
      ],
@@ -4390,7 +4408,12 @@
       false
      ],
      [
-      "Calendar integration guide. Setup notes for device calendars, push-to-calendar, and ICS subscriptions.",
+      "Show in Areas: All Areas",
+      null,
+      false
+     ],
+     [
+      "Calendar integration guide. How to set up device calendars, calendar push and ICS subscriptions.",
       null,
       false
      ],
@@ -4441,10 +4464,10 @@
     "texts": [
      "External Calendar",
      "Push tasks to calendar",
-     "Scheduled tasks and tasks with due dates are added to your selected device calendar.",
+     "Adds scheduled and due tasks to the calendar you choose on this device.",
      "▸",
      "Device calendars",
-     "Read events from calendars already synced on this device (DAVx5, iCloud, Outlook, etc.).",
+     "Shows events from calendars on this device (DAVx5, iCloud, Outlook, etc.).",
      "▾",
      "alex@gmail.com",
      "Device calendar",
@@ -4456,7 +4479,7 @@
      "Device calendar",
      "Show in Areas: All Areas",
      "ICS subscriptions",
-     "Connect external calendars (ICS subscription URLs or local .ics files).",
+     "Shows calendars from an ICS URL or a local .ics file.",
      "Calendar integration guide",
      "Name",
      "ICS URL",
@@ -4466,17 +4489,12 @@
     ],
     "controls": [
      [
-      "Push tasks to calendar|Scheduled tasks and tasks with due dates are added to your selected device calendar.|▸",
+      "Push tasks to calendar|Adds scheduled and due tasks to the calendar you choose on this device.|▸",
       null,
       false
      ],
      [
-      "Device calendars|Read events from calendars already synced on this device (DAVx5, iCloud, Outlook, etc.).|▾",
-      null,
-      false
-     ],
-     [
-      "Show in Areas: All Areas",
+      "Device calendars|Shows events from calendars on this device (DAVx5, iCloud, Outlook, etc.).|▾",
       null,
       false
      ],
@@ -4491,7 +4509,12 @@
       false
      ],
      [
-      "Calendar integration guide. Setup notes for device calendars, push-to-calendar, and ICS subscriptions.",
+      "Show in Areas: All Areas",
+      null,
+      false
+     ],
+     [
+      "Calendar integration guide. How to set up device calendars, calendar push and ICS subscriptions.",
       null,
       false
      ],
@@ -4542,10 +4565,10 @@
     "texts": [
      "External Calendar",
      "Push tasks to calendar",
-     "Scheduled tasks and tasks with due dates are added to your selected device calendar.",
+     "Adds scheduled and due tasks to the calendar you choose on this device.",
      "▸",
      "Device calendars",
-     "Read events from calendars already synced on this device (DAVx5, iCloud, Outlook, etc.).",
+     "Shows events from calendars on this device (DAVx5, iCloud, Outlook, etc.).",
      "▾",
      "alex@gmail.com",
      "Device calendar",
@@ -4557,7 +4580,7 @@
      "Device calendar",
      "Show in Areas: All Areas",
      "ICS subscriptions",
-     "Connect external calendars (ICS subscription URLs or local .ics files).",
+     "Shows calendars from an ICS URL or a local .ics file.",
      "Calendar integration guide",
      "Name",
      "ICS URL",
@@ -4567,17 +4590,12 @@
     ],
     "controls": [
      [
-      "Push tasks to calendar|Scheduled tasks and tasks with due dates are added to your selected device calendar.|▸",
+      "Push tasks to calendar|Adds scheduled and due tasks to the calendar you choose on this device.|▸",
       null,
       false
      ],
      [
-      "Device calendars|Read events from calendars already synced on this device (DAVx5, iCloud, Outlook, etc.).|▾",
-      null,
-      false
-     ],
-     [
-      "Show in Areas: All Areas",
+      "Device calendars|Shows events from calendars on this device (DAVx5, iCloud, Outlook, etc.).|▾",
       null,
       false
      ],
@@ -4592,7 +4610,12 @@
       false
      ],
      [
-      "Calendar integration guide. Setup notes for device calendars, push-to-calendar, and ICS subscriptions.",
+      "Show in Areas: All Areas",
+      null,
+      false
+     ],
+     [
+      "Calendar integration guide. How to set up device calendars, calendar push and ICS subscriptions.",
       null,
       false
      ],
@@ -4643,10 +4666,10 @@
     "texts": [
      "External Calendar",
      "Push tasks to calendar",
-     "Scheduled tasks and tasks with due dates are added to your selected device calendar.",
+     "Adds scheduled and due tasks to the calendar you choose on this device.",
      "▸",
      "Device calendars",
-     "Read events from calendars already synced on this device (DAVx5, iCloud, Outlook, etc.).",
+     "Shows events from calendars on this device (DAVx5, iCloud, Outlook, etc.).",
      "▾",
      "alex@gmail.com",
      "Device calendar",
@@ -4660,7 +4683,7 @@
      "Device calendar",
      "Show in Areas: All Areas",
      "ICS subscriptions",
-     "Connect external calendars (ICS subscription URLs or local .ics files).",
+     "Shows calendars from an ICS URL or a local .ics file.",
      "Calendar integration guide",
      "Name",
      "ICS URL",
@@ -4670,12 +4693,12 @@
     ],
     "controls": [
      [
-      "Push tasks to calendar|Scheduled tasks and tasks with due dates are added to your selected device calendar.|▸",
+      "Push tasks to calendar|Adds scheduled and due tasks to the calendar you choose on this device.|▸",
       null,
       false
      ],
      [
-      "Device calendars|Read events from calendars already synced on this device (DAVx5, iCloud, Outlook, etc.).|▾",
+      "Device calendars|Shows events from calendars on this device (DAVx5, iCloud, Outlook, etc.).|▾",
       null,
       false
      ],
@@ -4705,7 +4728,7 @@
       false
      ],
      [
-      "Calendar integration guide. Setup notes for device calendars, push-to-calendar, and ICS subscriptions.",
+      "Calendar integration guide. How to set up device calendars, calendar push and ICS subscriptions.",
       null,
       false
      ],
@@ -4756,10 +4779,10 @@
     "texts": [
      "External Calendar",
      "Push tasks to calendar",
-     "Scheduled tasks and tasks with due dates are added to your selected device calendar.",
+     "Adds scheduled and due tasks to the calendar you choose on this device.",
      "▸",
      "Device calendars",
-     "Read events from calendars already synced on this device (DAVx5, iCloud, Outlook, etc.).",
+     "Shows events from calendars on this device (DAVx5, iCloud, Outlook, etc.).",
      "▾",
      "alex@gmail.com",
      "Device calendar",
@@ -4773,7 +4796,7 @@
      "Device calendar",
      "Show in Areas: All Areas",
      "ICS subscriptions",
-     "Connect external calendars (ICS subscription URLs or local .ics files).",
+     "Shows calendars from an ICS URL or a local .ics file.",
      "Calendar integration guide",
      "Name",
      "ICS URL",
@@ -4783,12 +4806,12 @@
     ],
     "controls": [
      [
-      "Push tasks to calendar|Scheduled tasks and tasks with due dates are added to your selected device calendar.|▸",
+      "Push tasks to calendar|Adds scheduled and due tasks to the calendar you choose on this device.|▸",
       null,
       false
      ],
      [
-      "Device calendars|Read events from calendars already synced on this device (DAVx5, iCloud, Outlook, etc.).|▾",
+      "Device calendars|Shows events from calendars on this device (DAVx5, iCloud, Outlook, etc.).|▾",
       null,
       false
      ],
@@ -4818,7 +4841,7 @@
       false
      ],
      [
-      "Calendar integration guide. Setup notes for device calendars, push-to-calendar, and ICS subscriptions.",
+      "Calendar integration guide. How to set up device calendars, calendar push and ICS subscriptions.",
       null,
       false
      ],
@@ -4869,10 +4892,10 @@
     "texts": [
      "External Calendar",
      "Push tasks to calendar",
-     "Scheduled tasks and tasks with due dates are added to your selected device calendar.",
+     "Adds scheduled and due tasks to the calendar you choose on this device.",
      "▸",
      "Device calendars",
-     "Read events from calendars already synced on this device (DAVx5, iCloud, Outlook, etc.).",
+     "Shows events from calendars on this device (DAVx5, iCloud, Outlook, etc.).",
      "▾",
      "alex@gmail.com",
      "Device calendar",
@@ -4886,7 +4909,7 @@
      "Device calendar",
      "Show in Areas: All Areas",
      "ICS subscriptions",
-     "Connect external calendars (ICS subscription URLs or local .ics files).",
+     "Shows calendars from an ICS URL or a local .ics file.",
      "Calendar integration guide",
      "Name",
      "ICS URL",
@@ -4896,12 +4919,12 @@
     ],
     "controls": [
      [
-      "Push tasks to calendar|Scheduled tasks and tasks with due dates are added to your selected device calendar.|▸",
+      "Push tasks to calendar|Adds scheduled and due tasks to the calendar you choose on this device.|▸",
       null,
       false
      ],
      [
-      "Device calendars|Read events from calendars already synced on this device (DAVx5, iCloud, Outlook, etc.).|▾",
+      "Device calendars|Shows events from calendars on this device (DAVx5, iCloud, Outlook, etc.).|▾",
       null,
       false
      ],
@@ -4931,7 +4954,7 @@
       false
      ],
      [
-      "Calendar integration guide. Setup notes for device calendars, push-to-calendar, and ICS subscriptions.",
+      "Calendar integration guide. How to set up device calendars, calendar push and ICS subscriptions.",
       null,
       false
      ],
@@ -4982,10 +5005,10 @@
     "texts": [
      "External Calendar",
      "Push tasks to calendar",
-     "Scheduled tasks and tasks with due dates are added to your selected device calendar.",
+     "Adds scheduled and due tasks to the calendar you choose on this device.",
      "▸",
      "Device calendars",
-     "Read events from calendars already synced on this device (DAVx5, iCloud, Outlook, etc.).",
+     "Shows events from calendars on this device (DAVx5, iCloud, Outlook, etc.).",
      "▾",
      "alex@gmail.com",
      "Device calendar",
@@ -4999,7 +5022,7 @@
      "Device calendar",
      "Show in Areas: All Areas",
      "ICS subscriptions",
-     "Connect external calendars (ICS subscription URLs or local .ics files).",
+     "Shows calendars from an ICS URL or a local .ics file.",
      "Calendar integration guide",
      "Name",
      "ICS URL",
@@ -5009,12 +5032,12 @@
     ],
     "controls": [
      [
-      "Push tasks to calendar|Scheduled tasks and tasks with due dates are added to your selected device calendar.|▸",
+      "Push tasks to calendar|Adds scheduled and due tasks to the calendar you choose on this device.|▸",
       null,
       false
      ],
      [
-      "Device calendars|Read events from calendars already synced on this device (DAVx5, iCloud, Outlook, etc.).|▾",
+      "Device calendars|Shows events from calendars on this device (DAVx5, iCloud, Outlook, etc.).|▾",
       null,
       false
      ],
@@ -5044,7 +5067,7 @@
       false
      ],
      [
-      "Calendar integration guide. Setup notes for device calendars, push-to-calendar, and ICS subscriptions.",
+      "Calendar integration guide. How to set up device calendars, calendar push and ICS subscriptions.",
       null,
       false
      ],
@@ -5095,10 +5118,10 @@
     "texts": [
      "External Calendar",
      "Push tasks to calendar",
-     "Scheduled tasks and tasks with due dates are added to your selected device calendar.",
+     "Adds scheduled and due tasks to the calendar you choose on this device.",
      "▸",
      "Device calendars",
-     "Read events from calendars already synced on this device (DAVx5, iCloud, Outlook, etc.).",
+     "Shows events from calendars on this device (DAVx5, iCloud, Outlook, etc.).",
      "▾",
      "alex@gmail.com",
      "Device calendar",
@@ -5110,7 +5133,7 @@
      "Device calendar",
      "Show in Areas: All Areas",
      "ICS subscriptions",
-     "Connect external calendars (ICS subscription URLs or local .ics files).",
+     "Shows calendars from an ICS URL or a local .ics file.",
      "Calendar integration guide",
      "Name",
      "ICS URL",
@@ -5120,12 +5143,12 @@
     ],
     "controls": [
      [
-      "Push tasks to calendar|Scheduled tasks and tasks with due dates are added to your selected device calendar.|▸",
+      "Push tasks to calendar|Adds scheduled and due tasks to the calendar you choose on this device.|▸",
       null,
       false
      ],
      [
-      "Device calendars|Read events from calendars already synced on this device (DAVx5, iCloud, Outlook, etc.).|▾",
+      "Device calendars|Shows events from calendars on this device (DAVx5, iCloud, Outlook, etc.).|▾",
       null,
       false
      ],
@@ -5145,7 +5168,7 @@
       false
      ],
      [
-      "Calendar integration guide. Setup notes for device calendars, push-to-calendar, and ICS subscriptions.",
+      "Calendar integration guide. How to set up device calendars, calendar push and ICS subscriptions.",
       null,
       false
      ],
@@ -5196,13 +5219,13 @@
     "texts": [
      "External Calendar",
      "Push tasks to calendar",
-     "Scheduled tasks and tasks with due dates are added to your selected device calendar.",
+     "Adds scheduled and due tasks to the calendar you choose on this device.",
      "▸",
      "Device calendars",
-     "Read events from calendars already synced on this device (DAVx5, iCloud, Outlook, etc.).",
+     "Shows events from calendars on this device (DAVx5, iCloud, Outlook, etc.).",
      "▾",
      "ICS subscriptions",
-     "Connect external calendars (ICS subscription URLs or local .ics files).",
+     "Shows calendars from an ICS URL or a local .ics file.",
      "Calendar integration guide",
      "Name",
      "ICS URL",
@@ -5212,17 +5235,17 @@
     ],
     "controls": [
      [
-      "Push tasks to calendar|Scheduled tasks and tasks with due dates are added to your selected device calendar.|▸",
+      "Push tasks to calendar|Adds scheduled and due tasks to the calendar you choose on this device.|▸",
       null,
       false
      ],
      [
-      "Device calendars|Read events from calendars already synced on this device (DAVx5, iCloud, Outlook, etc.).|▾",
+      "Device calendars|Shows events from calendars on this device (DAVx5, iCloud, Outlook, etc.).|▾",
       null,
       false
      ],
      [
-      "Calendar integration guide. Setup notes for device calendars, push-to-calendar, and ICS subscriptions.",
+      "Calendar integration guide. How to set up device calendars, calendar push and ICS subscriptions.",
       null,
       false
      ],
@@ -5272,13 +5295,13 @@
     "texts": [
      "External Calendar",
      "Push tasks to calendar",
-     "Scheduled tasks and tasks with due dates are added to your selected device calendar.",
+     "Adds scheduled and due tasks to the calendar you choose on this device.",
      "▸",
      "Device calendars",
-     "Read events from calendars already synced on this device (DAVx5, iCloud, Outlook, etc.).",
+     "Shows events from calendars on this device (DAVx5, iCloud, Outlook, etc.).",
      "▸",
      "ICS subscriptions",
-     "Connect external calendars (ICS subscription URLs or local .ics files).",
+     "Shows calendars from an ICS URL or a local .ics file.",
      "Calendar integration guide",
      "Name",
      "ICS URL",
@@ -5288,17 +5311,17 @@
     ],
     "controls": [
      [
-      "Push tasks to calendar|Scheduled tasks and tasks with due dates are added to your selected device calendar.|▸",
+      "Push tasks to calendar|Adds scheduled and due tasks to the calendar you choose on this device.|▸",
       null,
       false
      ],
      [
-      "Device calendars|Read events from calendars already synced on this device (DAVx5, iCloud, Outlook, etc.).|▸",
+      "Device calendars|Shows events from calendars on this device (DAVx5, iCloud, Outlook, etc.).|▸",
       null,
       false
      ],
      [
-      "Calendar integration guide. Setup notes for device calendars, push-to-calendar, and ICS subscriptions.",
+      "Calendar integration guide. How to set up device calendars, calendar push and ICS subscriptions.",
       null,
       false
      ],
@@ -5346,15 +5369,15 @@
     "texts": [
      "External Calendar",
      "Push tasks to calendar",
-     "Scheduled tasks and tasks with due dates are added to your selected device calendar.",
+     "Adds scheduled and due tasks to the calendar you choose on this device.",
      "▸",
      "Device calendars",
-     "Read events from calendars already synced on this device (DAVx5, iCloud, Outlook, etc.).",
+     "Shows events from calendars on this device (DAVx5, iCloud, Outlook, etc.).",
      "▾",
-     "Calendar access is denied. Enable it in system settings, then refresh.",
+     "Allow calendar access for Mindwtr in system settings, then refresh.",
      "Grant access",
      "ICS subscriptions",
-     "Connect external calendars (ICS subscription URLs or local .ics files).",
+     "Shows calendars from an ICS URL or a local .ics file.",
      "Calendar integration guide",
      "Name",
      "ICS URL",
@@ -5364,12 +5387,12 @@
     ],
     "controls": [
      [
-      "Push tasks to calendar|Scheduled tasks and tasks with due dates are added to your selected device calendar.|▸",
+      "Push tasks to calendar|Adds scheduled and due tasks to the calendar you choose on this device.|▸",
       null,
       false
      ],
      [
-      "Device calendars|Read events from calendars already synced on this device (DAVx5, iCloud, Outlook, etc.).|▾",
+      "Device calendars|Shows events from calendars on this device (DAVx5, iCloud, Outlook, etc.).|▾",
       null,
       false
      ],
@@ -5379,7 +5402,7 @@
       false
      ],
      [
-      "Calendar integration guide. Setup notes for device calendars, push-to-calendar, and ICS subscriptions.",
+      "Calendar integration guide. How to set up device calendars, calendar push and ICS subscriptions.",
       null,
       false
      ],
@@ -5427,15 +5450,15 @@
     "texts": [
      "External Calendar",
      "Push tasks to calendar",
-     "Scheduled tasks and tasks with due dates are added to your selected device calendar.",
+     "Adds scheduled and due tasks to the calendar you choose on this device.",
      "▸",
      "Device calendars",
-     "Read events from calendars already synced on this device (DAVx5, iCloud, Outlook, etc.).",
+     "Shows events from calendars on this device (DAVx5, iCloud, Outlook, etc.).",
      "▾",
-     "Calendar access is denied. Enable it in system settings, then refresh.",
+     "Allow calendar access for Mindwtr in system settings, then refresh.",
      "Grant access",
      "ICS subscriptions",
-     "Connect external calendars (ICS subscription URLs or local .ics files).",
+     "Shows calendars from an ICS URL or a local .ics file.",
      "Calendar integration guide",
      "Name",
      "ICS URL",
@@ -5445,12 +5468,12 @@
     ],
     "controls": [
      [
-      "Push tasks to calendar|Scheduled tasks and tasks with due dates are added to your selected device calendar.|▸",
+      "Push tasks to calendar|Adds scheduled and due tasks to the calendar you choose on this device.|▸",
       null,
       false
      ],
      [
-      "Device calendars|Read events from calendars already synced on this device (DAVx5, iCloud, Outlook, etc.).|▾",
+      "Device calendars|Shows events from calendars on this device (DAVx5, iCloud, Outlook, etc.).|▾",
       null,
       false
      ],
@@ -5460,7 +5483,7 @@
       false
      ],
      [
-      "Calendar integration guide. Setup notes for device calendars, push-to-calendar, and ICS subscriptions.",
+      "Calendar integration guide. How to set up device calendars, calendar push and ICS subscriptions.",
       null,
       false
      ],
@@ -5508,13 +5531,13 @@
     "texts": [
      "External Calendar",
      "Push tasks to calendar",
-     "Scheduled tasks and tasks with due dates are added to your selected device calendar.",
+     "Adds scheduled and due tasks to the calendar you choose on this device.",
      "▸",
      "Device calendars",
-     "Read events from calendars already synced on this device (DAVx5, iCloud, Outlook, etc.).",
+     "Shows events from calendars on this device (DAVx5, iCloud, Outlook, etc.).",
      "▾",
      "ICS subscriptions",
-     "Connect external calendars (ICS subscription URLs or local .ics files).",
+     "Shows calendars from an ICS URL or a local .ics file.",
      "Calendar integration guide",
      "Name",
      "ICS URL",
@@ -5524,17 +5547,17 @@
     ],
     "controls": [
      [
-      "Push tasks to calendar|Scheduled tasks and tasks with due dates are added to your selected device calendar.|▸",
+      "Push tasks to calendar|Adds scheduled and due tasks to the calendar you choose on this device.|▸",
       null,
       false
      ],
      [
-      "Device calendars|Read events from calendars already synced on this device (DAVx5, iCloud, Outlook, etc.).|▾",
+      "Device calendars|Shows events from calendars on this device (DAVx5, iCloud, Outlook, etc.).|▾",
       null,
       false
      ],
      [
-      "Calendar integration guide. Setup notes for device calendars, push-to-calendar, and ICS subscriptions.",
+      "Calendar integration guide. How to set up device calendars, calendar push and ICS subscriptions.",
       null,
       false
      ],
@@ -5582,15 +5605,15 @@
     "texts": [
      "External Calendar",
      "Push tasks to calendar",
-     "Scheduled tasks and tasks with due dates are added to your selected device calendar.",
+     "Adds scheduled and due tasks to the calendar you choose on this device.",
      "▸",
      "Device calendars",
-     "Read events from calendars already synced on this device (DAVx5, iCloud, Outlook, etc.).",
+     "Shows events from calendars on this device (DAVx5, iCloud, Outlook, etc.).",
      "▾",
-     "Calendar access is denied. Enable it in system settings, then refresh.",
+     "Allow calendar access for Mindwtr in system settings, then refresh.",
      "Grant access",
      "ICS subscriptions",
-     "Connect external calendars (ICS subscription URLs or local .ics files).",
+     "Shows calendars from an ICS URL or a local .ics file.",
      "Calendar integration guide",
      "Name",
      "ICS URL",
@@ -5600,12 +5623,12 @@
     ],
     "controls": [
      [
-      "Push tasks to calendar|Scheduled tasks and tasks with due dates are added to your selected device calendar.|▸",
+      "Push tasks to calendar|Adds scheduled and due tasks to the calendar you choose on this device.|▸",
       null,
       false
      ],
      [
-      "Device calendars|Read events from calendars already synced on this device (DAVx5, iCloud, Outlook, etc.).|▾",
+      "Device calendars|Shows events from calendars on this device (DAVx5, iCloud, Outlook, etc.).|▾",
       null,
       false
      ],
@@ -5615,7 +5638,7 @@
       false
      ],
      [
-      "Calendar integration guide. Setup notes for device calendars, push-to-calendar, and ICS subscriptions.",
+      "Calendar integration guide. How to set up device calendars, calendar push and ICS subscriptions.",
       null,
       false
      ],
@@ -5665,13 +5688,13 @@
     "texts": [
      "External Calendar",
      "Push tasks to calendar",
-     "Scheduled tasks and tasks with due dates are added to your selected device calendar.",
+     "Adds scheduled and due tasks to the calendar you choose on this device.",
      "▸",
      "Device calendars",
-     "Read events from calendars already synced on this device (DAVx5, iCloud, Outlook, etc.).",
+     "Shows events from calendars on this device (DAVx5, iCloud, Outlook, etc.).",
      "▸",
      "ICS subscriptions",
-     "Connect external calendars (ICS subscription URLs or local .ics files).",
+     "Shows calendars from an ICS URL or a local .ics file.",
      "Calendar integration guide",
      "Name",
      "ICS URL",
@@ -5681,17 +5704,17 @@
     ],
     "controls": [
      [
-      "Push tasks to calendar|Scheduled tasks and tasks with due dates are added to your selected device calendar.|▸",
+      "Push tasks to calendar|Adds scheduled and due tasks to the calendar you choose on this device.|▸",
       null,
       false
      ],
      [
-      "Device calendars|Read events from calendars already synced on this device (DAVx5, iCloud, Outlook, etc.).|▸",
+      "Device calendars|Shows events from calendars on this device (DAVx5, iCloud, Outlook, etc.).|▸",
       null,
       false
      ],
      [
-      "Calendar integration guide. Setup notes for device calendars, push-to-calendar, and ICS subscriptions.",
+      "Calendar integration guide. How to set up device calendars, calendar push and ICS subscriptions.",
       null,
       false
      ],
@@ -5739,10 +5762,10 @@
     "texts": [
      "External Calendar",
      "Push tasks to calendar",
-     "Scheduled tasks and tasks with due dates are added to your selected device calendar.",
+     "Adds scheduled and due tasks to the calendar you choose on this device.",
      "▸",
      "Device calendars",
-     "Read events from calendars already synced on this device (DAVx5, iCloud, Outlook, etc.).",
+     "Shows events from calendars on this device (DAVx5, iCloud, Outlook, etc.).",
      "▾",
      "alex@gmail.com",
      "Device calendar",
@@ -5754,7 +5777,7 @@
      "Device calendar",
      "Show in Areas: All Areas",
      "ICS subscriptions",
-     "Connect external calendars (ICS subscription URLs or local .ics files).",
+     "Shows calendars from an ICS URL or a local .ics file.",
      "Calendar integration guide",
      "Name",
      "ICS URL",
@@ -5764,12 +5787,12 @@
     ],
     "controls": [
      [
-      "Push tasks to calendar|Scheduled tasks and tasks with due dates are added to your selected device calendar.|▸",
+      "Push tasks to calendar|Adds scheduled and due tasks to the calendar you choose on this device.|▸",
       null,
       false
      ],
      [
-      "Device calendars|Read events from calendars already synced on this device (DAVx5, iCloud, Outlook, etc.).|▾",
+      "Device calendars|Shows events from calendars on this device (DAVx5, iCloud, Outlook, etc.).|▾",
       null,
       false
      ],
@@ -5789,7 +5812,7 @@
       false
      ],
      [
-      "Calendar integration guide. Setup notes for device calendars, push-to-calendar, and ICS subscriptions.",
+      "Calendar integration guide. How to set up device calendars, calendar push and ICS subscriptions.",
       null,
       false
      ],
@@ -5840,10 +5863,10 @@
     "texts": [
      "External Calendar",
      "Push tasks to calendar",
-     "Scheduled tasks and tasks with due dates are added to your selected device calendar.",
+     "Adds scheduled and due tasks to the calendar you choose on this device.",
      "▸",
      "Device calendars",
-     "Read events from calendars already synced on this device (DAVx5, iCloud, Outlook, etc.).",
+     "Shows events from calendars on this device (DAVx5, iCloud, Outlook, etc.).",
      "▾",
      "alex@gmail.com",
      "Device calendar",
@@ -5855,7 +5878,7 @@
      "Device calendar",
      "Show in Areas: All Areas",
      "ICS subscriptions",
-     "Connect external calendars (ICS subscription URLs or local .ics files).",
+     "Shows calendars from an ICS URL or a local .ics file.",
      "Calendar integration guide",
      "Name",
      "ICS URL",
@@ -5865,12 +5888,12 @@
     ],
     "controls": [
      [
-      "Push tasks to calendar|Scheduled tasks and tasks with due dates are added to your selected device calendar.|▸",
+      "Push tasks to calendar|Adds scheduled and due tasks to the calendar you choose on this device.|▸",
       null,
       false
      ],
      [
-      "Device calendars|Read events from calendars already synced on this device (DAVx5, iCloud, Outlook, etc.).|▾",
+      "Device calendars|Shows events from calendars on this device (DAVx5, iCloud, Outlook, etc.).|▾",
       null,
       false
      ],
@@ -5890,7 +5913,7 @@
       false
      ],
      [
-      "Calendar integration guide. Setup notes for device calendars, push-to-calendar, and ICS subscriptions.",
+      "Calendar integration guide. How to set up device calendars, calendar push and ICS subscriptions.",
       null,
       false
      ],
@@ -5941,10 +5964,10 @@
     "texts": [
      "External Calendar",
      "Push tasks to calendar",
-     "Scheduled tasks and tasks with due dates are added to your selected device calendar.",
+     "Adds scheduled and due tasks to the calendar you choose on this device.",
      "▸",
      "Device calendars",
-     "Read events from calendars already synced on this device (DAVx5, iCloud, Outlook, etc.).",
+     "Shows events from calendars on this device (DAVx5, iCloud, Outlook, etc.).",
      "▾",
      "alex@gmail.com",
      "Device calendar",
@@ -5956,7 +5979,7 @@
      "Device calendar",
      "Show in Areas: All Areas",
      "ICS subscriptions",
-     "Connect external calendars (ICS subscription URLs or local .ics files).",
+     "Shows calendars from an ICS URL or a local .ics file.",
      "Calendar integration guide",
      "Name",
      "ICS URL",
@@ -5966,12 +5989,12 @@
     ],
     "controls": [
      [
-      "Push tasks to calendar|Scheduled tasks and tasks with due dates are added to your selected device calendar.|▸",
+      "Push tasks to calendar|Adds scheduled and due tasks to the calendar you choose on this device.|▸",
       null,
       false
      ],
      [
-      "Device calendars|Read events from calendars already synced on this device (DAVx5, iCloud, Outlook, etc.).|▾",
+      "Device calendars|Shows events from calendars on this device (DAVx5, iCloud, Outlook, etc.).|▾",
       null,
       false
      ],
@@ -5991,7 +6014,7 @@
       false
      ],
      [
-      "Calendar integration guide. Setup notes for device calendars, push-to-calendar, and ICS subscriptions.",
+      "Calendar integration guide. How to set up device calendars, calendar push and ICS subscriptions.",
       null,
       false
      ],
@@ -6044,13 +6067,13 @@
     "texts": [
      "External Calendar",
      "Push tasks to calendar",
-     "Scheduled tasks and tasks with due dates are added to your selected device calendar.",
+     "Adds scheduled and due tasks to the calendar you choose on this device.",
      "▸",
      "Device calendars",
-     "Read events from calendars already synced on this device (DAVx5, iCloud, Outlook, etc.).",
+     "Shows events from calendars on this device (DAVx5, iCloud, Outlook, etc.).",
      "▸",
      "ICS subscriptions",
-     "Connect external calendars (ICS subscription URLs or local .ics files).",
+     "Shows calendars from an ICS URL or a local .ics file.",
      "Calendar integration guide",
      "Name",
      "ICS URL",
@@ -6060,17 +6083,17 @@
     ],
     "controls": [
      [
-      "Push tasks to calendar|Scheduled tasks and tasks with due dates are added to your selected device calendar.|▸",
+      "Push tasks to calendar|Adds scheduled and due tasks to the calendar you choose on this device.|▸",
       null,
       false
      ],
      [
-      "Device calendars|Read events from calendars already synced on this device (DAVx5, iCloud, Outlook, etc.).|▸",
+      "Device calendars|Shows events from calendars on this device (DAVx5, iCloud, Outlook, etc.).|▸",
       null,
       false
      ],
      [
-      "Calendar integration guide. Setup notes for device calendars, push-to-calendar, and ICS subscriptions.",
+      "Calendar integration guide. How to set up device calendars, calendar push and ICS subscriptions.",
       null,
       false
      ],
@@ -6118,14 +6141,14 @@
     "texts": [
      "External Calendar",
      "Push tasks to calendar",
-     "Scheduled tasks and tasks with due dates are added to your selected device calendar.",
+     "Adds scheduled and due tasks to the calendar you choose on this device.",
      "▸",
      "Device calendars",
-     "Read events from calendars already synced on this device (DAVx5, iCloud, Outlook, etc.).",
+     "Shows events from calendars on this device (DAVx5, iCloud, Outlook, etc.).",
      "▾",
      "No device calendars found.",
      "ICS subscriptions",
-     "Connect external calendars (ICS subscription URLs or local .ics files).",
+     "Shows calendars from an ICS URL or a local .ics file.",
      "Calendar integration guide",
      "Name",
      "ICS URL",
@@ -6135,17 +6158,17 @@
     ],
     "controls": [
      [
-      "Push tasks to calendar|Scheduled tasks and tasks with due dates are added to your selected device calendar.|▸",
+      "Push tasks to calendar|Adds scheduled and due tasks to the calendar you choose on this device.|▸",
       null,
       false
      ],
      [
-      "Device calendars|Read events from calendars already synced on this device (DAVx5, iCloud, Outlook, etc.).|▾",
+      "Device calendars|Shows events from calendars on this device (DAVx5, iCloud, Outlook, etc.).|▾",
       null,
       false
      ],
      [
-      "Calendar integration guide. Setup notes for device calendars, push-to-calendar, and ICS subscriptions.",
+      "Calendar integration guide. How to set up device calendars, calendar push and ICS subscriptions.",
       null,
       false
      ],
@@ -6195,13 +6218,13 @@
     "texts": [
      "External Calendar",
      "Push tasks to calendar",
-     "Scheduled tasks and tasks with due dates are added to your selected device calendar.",
+     "Adds scheduled and due tasks to the calendar you choose on this device.",
      "▸",
      "Device calendars",
-     "Read events from calendars already synced on this device (DAVx5, iCloud, Outlook, etc.).",
+     "Shows events from calendars on this device (DAVx5, iCloud, Outlook, etc.).",
      "▸",
      "ICS subscriptions",
-     "Connect external calendars (ICS subscription URLs or local .ics files).",
+     "Shows calendars from an ICS URL or a local .ics file.",
      "Calendar integration guide",
      "Name",
      "ICS URL",
@@ -6211,17 +6234,17 @@
     ],
     "controls": [
      [
-      "Push tasks to calendar|Scheduled tasks and tasks with due dates are added to your selected device calendar.|▸",
+      "Push tasks to calendar|Adds scheduled and due tasks to the calendar you choose on this device.|▸",
       null,
       false
      ],
      [
-      "Device calendars|Read events from calendars already synced on this device (DAVx5, iCloud, Outlook, etc.).|▸",
+      "Device calendars|Shows events from calendars on this device (DAVx5, iCloud, Outlook, etc.).|▸",
       null,
       false
      ],
      [
-      "Calendar integration guide. Setup notes for device calendars, push-to-calendar, and ICS subscriptions.",
+      "Calendar integration guide. How to set up device calendars, calendar push and ICS subscriptions.",
       null,
       false
      ],
@@ -6267,13 +6290,13 @@
     "texts": [
      "External Calendar",
      "Push tasks to calendar",
-     "Scheduled tasks and tasks with due dates are added to your selected device calendar.",
+     "Adds scheduled and due tasks to the calendar you choose on this device.",
      "▸",
      "Device calendars",
-     "Read events from calendars already synced on this device (DAVx5, iCloud, Outlook, etc.).",
+     "Shows events from calendars on this device (DAVx5, iCloud, Outlook, etc.).",
      "▸",
      "ICS subscriptions",
-     "Connect external calendars (ICS subscription URLs or local .ics files).",
+     "Shows calendars from an ICS URL or a local .ics file.",
      "Calendar integration guide",
      "Name",
      "ICS URL",
@@ -6283,89 +6306,17 @@
     ],
     "controls": [
      [
-      "Push tasks to calendar|Scheduled tasks and tasks with due dates are added to your selected device calendar.|▸",
+      "Push tasks to calendar|Adds scheduled and due tasks to the calendar you choose on this device.|▸",
       null,
       false
      ],
      [
-      "Device calendars|Read events from calendars already synced on this device (DAVx5, iCloud, Outlook, etc.).|▸",
+      "Device calendars|Shows events from calendars on this device (DAVx5, iCloud, Outlook, etc.).|▸",
       null,
       false
      ],
      [
-      "Calendar integration guide. Setup notes for device calendars, push-to-calendar, and ICS subscriptions.",
-      null,
-      false
-     ],
-     [
-      "Add calendar",
-      null,
-      true
-     ],
-     [
-      "Test",
-      null,
-      false
-     ],
-     [
-      "Choose local .ics file",
-      null,
-      false
-     ]
-    ],
-    "switches": [
-     false,
-     false
-    ],
-    "inputs": [
-     [
-      "Optional",
-      ""
-     ],
-     [
-      "https://example.com/calendar.ics",
-      "   "
-     ]
-    ],
-    "busy": 0,
-    "alert": null,
-    "storage": {},
-    "writes": [],
-    "calendarWrites": [],
-    "prompts": 0,
-    "toasts": []
-   },
-   {
-    "texts": [
-     "External Calendar",
-     "Push tasks to calendar",
-     "Scheduled tasks and tasks with due dates are added to your selected device calendar.",
-     "▸",
-     "Device calendars",
-     "Read events from calendars already synced on this device (DAVx5, iCloud, Outlook, etc.).",
-     "▸",
-     "ICS subscriptions",
-     "Connect external calendars (ICS subscription URLs or local .ics files).",
-     "Calendar integration guide",
-     "Name",
-     "ICS URL",
-     "Add calendar",
-     "Test",
-     "Choose local .ics file"
-    ],
-    "controls": [
-     [
-      "Push tasks to calendar|Scheduled tasks and tasks with due dates are added to your selected device calendar.|▸",
-      null,
-      false
-     ],
-     [
-      "Device calendars|Read events from calendars already synced on this device (DAVx5, iCloud, Outlook, etc.).|▸",
-      null,
-      false
-     ],
-     [
-      "Calendar integration guide. Setup notes for device calendars, push-to-calendar, and ICS subscriptions.",
+      "Calendar integration guide. How to set up device calendars, calendar push and ICS subscriptions.",
       null,
       false
      ],
@@ -6411,13 +6362,13 @@
     "texts": [
      "External Calendar",
      "Push tasks to calendar",
-     "Scheduled tasks and tasks with due dates are added to your selected device calendar.",
+     "Adds scheduled and due tasks to the calendar you choose on this device.",
      "▸",
      "Device calendars",
-     "Read events from calendars already synced on this device (DAVx5, iCloud, Outlook, etc.).",
+     "Shows events from calendars on this device (DAVx5, iCloud, Outlook, etc.).",
      "▸",
      "ICS subscriptions",
-     "Connect external calendars (ICS subscription URLs or local .ics files).",
+     "Shows calendars from an ICS URL or a local .ics file.",
      "Calendar integration guide",
      "Name",
      "ICS URL",
@@ -6427,17 +6378,89 @@
     ],
     "controls": [
      [
-      "Push tasks to calendar|Scheduled tasks and tasks with due dates are added to your selected device calendar.|▸",
+      "Push tasks to calendar|Adds scheduled and due tasks to the calendar you choose on this device.|▸",
       null,
       false
      ],
      [
-      "Device calendars|Read events from calendars already synced on this device (DAVx5, iCloud, Outlook, etc.).|▸",
+      "Device calendars|Shows events from calendars on this device (DAVx5, iCloud, Outlook, etc.).|▸",
       null,
       false
      ],
      [
-      "Calendar integration guide. Setup notes for device calendars, push-to-calendar, and ICS subscriptions.",
+      "Calendar integration guide. How to set up device calendars, calendar push and ICS subscriptions.",
+      null,
+      false
+     ],
+     [
+      "Add calendar",
+      null,
+      true
+     ],
+     [
+      "Test",
+      null,
+      false
+     ],
+     [
+      "Choose local .ics file",
+      null,
+      false
+     ]
+    ],
+    "switches": [
+     false,
+     false
+    ],
+    "inputs": [
+     [
+      "Optional",
+      ""
+     ],
+     [
+      "https://example.com/calendar.ics",
+      "   "
+     ]
+    ],
+    "busy": 0,
+    "alert": null,
+    "storage": {},
+    "writes": [],
+    "calendarWrites": [],
+    "prompts": 0,
+    "toasts": []
+   },
+   {
+    "texts": [
+     "External Calendar",
+     "Push tasks to calendar",
+     "Adds scheduled and due tasks to the calendar you choose on this device.",
+     "▸",
+     "Device calendars",
+     "Shows events from calendars on this device (DAVx5, iCloud, Outlook, etc.).",
+     "▸",
+     "ICS subscriptions",
+     "Shows calendars from an ICS URL or a local .ics file.",
+     "Calendar integration guide",
+     "Name",
+     "ICS URL",
+     "Add calendar",
+     "Test",
+     "Choose local .ics file"
+    ],
+    "controls": [
+     [
+      "Push tasks to calendar|Adds scheduled and due tasks to the calendar you choose on this device.|▸",
+      null,
+      false
+     ],
+     [
+      "Device calendars|Shows events from calendars on this device (DAVx5, iCloud, Outlook, etc.).|▸",
+      null,
+      false
+     ],
+     [
+      "Calendar integration guide. How to set up device calendars, calendar push and ICS subscriptions.",
       null,
       false
      ],
@@ -6483,13 +6506,13 @@
     "texts": [
      "External Calendar",
      "Push tasks to calendar",
-     "Scheduled tasks and tasks with due dates are added to your selected device calendar.",
+     "Adds scheduled and due tasks to the calendar you choose on this device.",
      "▸",
      "Device calendars",
-     "Read events from calendars already synced on this device (DAVx5, iCloud, Outlook, etc.).",
+     "Shows events from calendars on this device (DAVx5, iCloud, Outlook, etc.).",
      "▸",
      "ICS subscriptions",
-     "Connect external calendars (ICS subscription URLs or local .ics files).",
+     "Shows calendars from an ICS URL or a local .ics file.",
      "Calendar integration guide",
      "Name",
      "ICS URL",
@@ -6499,17 +6522,17 @@
     ],
     "controls": [
      [
-      "Push tasks to calendar|Scheduled tasks and tasks with due dates are added to your selected device calendar.|▸",
+      "Push tasks to calendar|Adds scheduled and due tasks to the calendar you choose on this device.|▸",
       null,
       false
      ],
      [
-      "Device calendars|Read events from calendars already synced on this device (DAVx5, iCloud, Outlook, etc.).|▸",
+      "Device calendars|Shows events from calendars on this device (DAVx5, iCloud, Outlook, etc.).|▸",
       null,
       false
      ],
      [
-      "Calendar integration guide. Setup notes for device calendars, push-to-calendar, and ICS subscriptions.",
+      "Calendar integration guide. How to set up device calendars, calendar push and ICS subscriptions.",
       null,
       false
      ],
@@ -6555,13 +6578,13 @@
     "texts": [
      "External Calendar",
      "Push tasks to calendar",
-     "Scheduled tasks and tasks with due dates are added to your selected device calendar.",
+     "Adds scheduled and due tasks to the calendar you choose on this device.",
      "▸",
      "Device calendars",
-     "Read events from calendars already synced on this device (DAVx5, iCloud, Outlook, etc.).",
+     "Shows events from calendars on this device (DAVx5, iCloud, Outlook, etc.).",
      "▸",
      "ICS subscriptions",
-     "Connect external calendars (ICS subscription URLs or local .ics files).",
+     "Shows calendars from an ICS URL or a local .ics file.",
      "Calendar integration guide",
      "Name",
      "ICS URL",
@@ -6576,17 +6599,17 @@
     ],
     "controls": [
      [
-      "Push tasks to calendar|Scheduled tasks and tasks with due dates are added to your selected device calendar.|▸",
+      "Push tasks to calendar|Adds scheduled and due tasks to the calendar you choose on this device.|▸",
       null,
       false
      ],
      [
-      "Device calendars|Read events from calendars already synced on this device (DAVx5, iCloud, Outlook, etc.).|▸",
+      "Device calendars|Shows events from calendars on this device (DAVx5, iCloud, Outlook, etc.).|▸",
       null,
       false
      ],
      [
-      "Calendar integration guide. Setup notes for device calendars, push-to-calendar, and ICS subscriptions.",
+      "Calendar integration guide. How to set up device calendars, calendar push and ICS subscriptions.",
       null,
       false
      ],
@@ -6704,13 +6727,13 @@
     "texts": [
      "External Calendar",
      "Push tasks to calendar",
-     "Scheduled tasks and tasks with due dates are added to your selected device calendar.",
+     "Adds scheduled and due tasks to the calendar you choose on this device.",
      "▸",
      "Device calendars",
-     "Read events from calendars already synced on this device (DAVx5, iCloud, Outlook, etc.).",
+     "Shows events from calendars on this device (DAVx5, iCloud, Outlook, etc.).",
      "▸",
      "ICS subscriptions",
-     "Connect external calendars (ICS subscription URLs or local .ics files).",
+     "Shows calendars from an ICS URL or a local .ics file.",
      "Calendar integration guide",
      "Name",
      "ICS URL",
@@ -6725,17 +6748,17 @@
     ],
     "controls": [
      [
-      "Push tasks to calendar|Scheduled tasks and tasks with due dates are added to your selected device calendar.|▸",
+      "Push tasks to calendar|Adds scheduled and due tasks to the calendar you choose on this device.|▸",
       null,
       false
      ],
      [
-      "Device calendars|Read events from calendars already synced on this device (DAVx5, iCloud, Outlook, etc.).|▸",
+      "Device calendars|Shows events from calendars on this device (DAVx5, iCloud, Outlook, etc.).|▸",
       null,
       false
      ],
      [
-      "Calendar integration guide. Setup notes for device calendars, push-to-calendar, and ICS subscriptions.",
+      "Calendar integration guide. How to set up device calendars, calendar push and ICS subscriptions.",
       null,
       false
      ],
@@ -6846,13 +6869,13 @@
     "texts": [
      "External Calendar",
      "Push tasks to calendar",
-     "Scheduled tasks and tasks with due dates are added to your selected device calendar.",
+     "Adds scheduled and due tasks to the calendar you choose on this device.",
      "▸",
      "Device calendars",
-     "Read events from calendars already synced on this device (DAVx5, iCloud, Outlook, etc.).",
+     "Shows events from calendars on this device (DAVx5, iCloud, Outlook, etc.).",
      "▸",
      "ICS subscriptions",
-     "Connect external calendars (ICS subscription URLs or local .ics files).",
+     "Shows calendars from an ICS URL or a local .ics file.",
      "Calendar integration guide",
      "Name",
      "ICS URL",
@@ -6867,17 +6890,17 @@
     ],
     "controls": [
      [
-      "Push tasks to calendar|Scheduled tasks and tasks with due dates are added to your selected device calendar.|▸",
+      "Push tasks to calendar|Adds scheduled and due tasks to the calendar you choose on this device.|▸",
       null,
       false
      ],
      [
-      "Device calendars|Read events from calendars already synced on this device (DAVx5, iCloud, Outlook, etc.).|▸",
+      "Device calendars|Shows events from calendars on this device (DAVx5, iCloud, Outlook, etc.).|▸",
       null,
       false
      ],
      [
-      "Calendar integration guide. Setup notes for device calendars, push-to-calendar, and ICS subscriptions.",
+      "Calendar integration guide. How to set up device calendars, calendar push and ICS subscriptions.",
       null,
       false
      ],
@@ -6981,13 +7004,13 @@
     "texts": [
      "External Calendar",
      "Push tasks to calendar",
-     "Scheduled tasks and tasks with due dates are added to your selected device calendar.",
+     "Adds scheduled and due tasks to the calendar you choose on this device.",
      "▸",
      "Device calendars",
-     "Read events from calendars already synced on this device (DAVx5, iCloud, Outlook, etc.).",
+     "Shows events from calendars on this device (DAVx5, iCloud, Outlook, etc.).",
      "▸",
      "ICS subscriptions",
-     "Connect external calendars (ICS subscription URLs or local .ics files).",
+     "Shows calendars from an ICS URL or a local .ics file.",
      "Calendar integration guide",
      "Name",
      "ICS URL",
@@ -7006,17 +7029,17 @@
     ],
     "controls": [
      [
-      "Push tasks to calendar|Scheduled tasks and tasks with due dates are added to your selected device calendar.|▸",
+      "Push tasks to calendar|Adds scheduled and due tasks to the calendar you choose on this device.|▸",
       null,
       false
      ],
      [
-      "Device calendars|Read events from calendars already synced on this device (DAVx5, iCloud, Outlook, etc.).|▸",
+      "Device calendars|Shows events from calendars on this device (DAVx5, iCloud, Outlook, etc.).|▸",
       null,
       false
      ],
      [
-      "Calendar integration guide. Setup notes for device calendars, push-to-calendar, and ICS subscriptions.",
+      "Calendar integration guide. How to set up device calendars, calendar push and ICS subscriptions.",
       null,
       false
      ],
@@ -7196,13 +7219,13 @@
     "texts": [
      "External Calendar",
      "Push tasks to calendar",
-     "Scheduled tasks and tasks with due dates are added to your selected device calendar.",
+     "Adds scheduled and due tasks to the calendar you choose on this device.",
      "▸",
      "Device calendars",
-     "Read events from calendars already synced on this device (DAVx5, iCloud, Outlook, etc.).",
+     "Shows events from calendars on this device (DAVx5, iCloud, Outlook, etc.).",
      "▸",
      "ICS subscriptions",
-     "Connect external calendars (ICS subscription URLs or local .ics files).",
+     "Shows calendars from an ICS URL or a local .ics file.",
      "Calendar integration guide",
      "Name",
      "ICS URL",
@@ -7221,17 +7244,17 @@
     ],
     "controls": [
      [
-      "Push tasks to calendar|Scheduled tasks and tasks with due dates are added to your selected device calendar.|▸",
+      "Push tasks to calendar|Adds scheduled and due tasks to the calendar you choose on this device.|▸",
       null,
       false
      ],
      [
-      "Device calendars|Read events from calendars already synced on this device (DAVx5, iCloud, Outlook, etc.).|▸",
+      "Device calendars|Shows events from calendars on this device (DAVx5, iCloud, Outlook, etc.).|▸",
       null,
       false
      ],
      [
-      "Calendar integration guide. Setup notes for device calendars, push-to-calendar, and ICS subscriptions.",
+      "Calendar integration guide. How to set up device calendars, calendar push and ICS subscriptions.",
       null,
       false
      ],
@@ -7411,13 +7434,13 @@
     "texts": [
      "External Calendar",
      "Push tasks to calendar",
-     "Scheduled tasks and tasks with due dates are added to your selected device calendar.",
+     "Adds scheduled and due tasks to the calendar you choose on this device.",
      "▸",
      "Device calendars",
-     "Read events from calendars already synced on this device (DAVx5, iCloud, Outlook, etc.).",
+     "Shows events from calendars on this device (DAVx5, iCloud, Outlook, etc.).",
      "▸",
      "ICS subscriptions",
-     "Connect external calendars (ICS subscription URLs or local .ics files).",
+     "Shows calendars from an ICS URL or a local .ics file.",
      "Calendar integration guide",
      "Name",
      "ICS URL",
@@ -7436,17 +7459,17 @@
     ],
     "controls": [
      [
-      "Push tasks to calendar|Scheduled tasks and tasks with due dates are added to your selected device calendar.|▸",
+      "Push tasks to calendar|Adds scheduled and due tasks to the calendar you choose on this device.|▸",
       null,
       false
      ],
      [
-      "Device calendars|Read events from calendars already synced on this device (DAVx5, iCloud, Outlook, etc.).|▸",
+      "Device calendars|Shows events from calendars on this device (DAVx5, iCloud, Outlook, etc.).|▸",
       null,
       false
      ],
      [
-      "Calendar integration guide. Setup notes for device calendars, push-to-calendar, and ICS subscriptions.",
+      "Calendar integration guide. How to set up device calendars, calendar push and ICS subscriptions.",
       null,
       false
      ],
@@ -7627,13 +7650,13 @@
     "texts": [
      "External Calendar",
      "Push tasks to calendar",
-     "Scheduled tasks and tasks with due dates are added to your selected device calendar.",
+     "Adds scheduled and due tasks to the calendar you choose on this device.",
      "▸",
      "Device calendars",
-     "Read events from calendars already synced on this device (DAVx5, iCloud, Outlook, etc.).",
+     "Shows events from calendars on this device (DAVx5, iCloud, Outlook, etc.).",
      "▸",
      "ICS subscriptions",
-     "Connect external calendars (ICS subscription URLs or local .ics files).",
+     "Shows calendars from an ICS URL or a local .ics file.",
      "Calendar integration guide",
      "Name",
      "ICS URL",
@@ -7652,17 +7675,17 @@
     ],
     "controls": [
      [
-      "Push tasks to calendar|Scheduled tasks and tasks with due dates are added to your selected device calendar.|▸",
+      "Push tasks to calendar|Adds scheduled and due tasks to the calendar you choose on this device.|▸",
       null,
       false
      ],
      [
-      "Device calendars|Read events from calendars already synced on this device (DAVx5, iCloud, Outlook, etc.).|▸",
+      "Device calendars|Shows events from calendars on this device (DAVx5, iCloud, Outlook, etc.).|▸",
       null,
       false
      ],
      [
-      "Calendar integration guide. Setup notes for device calendars, push-to-calendar, and ICS subscriptions.",
+      "Calendar integration guide. How to set up device calendars, calendar push and ICS subscriptions.",
       null,
       false
      ],
@@ -7842,13 +7865,13 @@
     "texts": [
      "External Calendar",
      "Push tasks to calendar",
-     "Scheduled tasks and tasks with due dates are added to your selected device calendar.",
+     "Adds scheduled and due tasks to the calendar you choose on this device.",
      "▸",
      "Device calendars",
-     "Read events from calendars already synced on this device (DAVx5, iCloud, Outlook, etc.).",
+     "Shows events from calendars on this device (DAVx5, iCloud, Outlook, etc.).",
      "▸",
      "ICS subscriptions",
-     "Connect external calendars (ICS subscription URLs or local .ics files).",
+     "Shows calendars from an ICS URL or a local .ics file.",
      "Calendar integration guide",
      "Name",
      "ICS URL",
@@ -7869,17 +7892,17 @@
     ],
     "controls": [
      [
-      "Push tasks to calendar|Scheduled tasks and tasks with due dates are added to your selected device calendar.|▸",
+      "Push tasks to calendar|Adds scheduled and due tasks to the calendar you choose on this device.|▸",
       null,
       false
      ],
      [
-      "Device calendars|Read events from calendars already synced on this device (DAVx5, iCloud, Outlook, etc.).|▸",
+      "Device calendars|Shows events from calendars on this device (DAVx5, iCloud, Outlook, etc.).|▸",
       null,
       false
      ],
      [
-      "Calendar integration guide. Setup notes for device calendars, push-to-calendar, and ICS subscriptions.",
+      "Calendar integration guide. How to set up device calendars, calendar push and ICS subscriptions.",
       null,
       false
      ],
@@ -8049,13 +8072,13 @@
     "texts": [
      "External Calendar",
      "Push tasks to calendar",
-     "Scheduled tasks and tasks with due dates are added to your selected device calendar.",
+     "Adds scheduled and due tasks to the calendar you choose on this device.",
      "▸",
      "Device calendars",
-     "Read events from calendars already synced on this device (DAVx5, iCloud, Outlook, etc.).",
+     "Shows events from calendars on this device (DAVx5, iCloud, Outlook, etc.).",
      "▸",
      "ICS subscriptions",
-     "Connect external calendars (ICS subscription URLs or local .ics files).",
+     "Shows calendars from an ICS URL or a local .ics file.",
      "Calendar integration guide",
      "Name",
      "ICS URL",
@@ -8076,17 +8099,17 @@
     ],
     "controls": [
      [
-      "Push tasks to calendar|Scheduled tasks and tasks with due dates are added to your selected device calendar.|▸",
+      "Push tasks to calendar|Adds scheduled and due tasks to the calendar you choose on this device.|▸",
       null,
       false
      ],
      [
-      "Device calendars|Read events from calendars already synced on this device (DAVx5, iCloud, Outlook, etc.).|▸",
+      "Device calendars|Shows events from calendars on this device (DAVx5, iCloud, Outlook, etc.).|▸",
       null,
       false
      ],
      [
-      "Calendar integration guide. Setup notes for device calendars, push-to-calendar, and ICS subscriptions.",
+      "Calendar integration guide. How to set up device calendars, calendar push and ICS subscriptions.",
       null,
       false
      ],
@@ -8279,13 +8302,13 @@
     "texts": [
      "External Calendar",
      "Push tasks to calendar",
-     "Scheduled tasks and tasks with due dates are added to your selected device calendar.",
+     "Adds scheduled and due tasks to the calendar you choose on this device.",
      "▸",
      "Device calendars",
-     "Read events from calendars already synced on this device (DAVx5, iCloud, Outlook, etc.).",
+     "Shows events from calendars on this device (DAVx5, iCloud, Outlook, etc.).",
      "▸",
      "ICS subscriptions",
-     "Connect external calendars (ICS subscription URLs or local .ics files).",
+     "Shows calendars from an ICS URL or a local .ics file.",
      "Calendar integration guide",
      "Name",
      "ICS URL",
@@ -8306,17 +8329,17 @@
     ],
     "controls": [
      [
-      "Push tasks to calendar|Scheduled tasks and tasks with due dates are added to your selected device calendar.|▸",
+      "Push tasks to calendar|Adds scheduled and due tasks to the calendar you choose on this device.|▸",
       null,
       false
      ],
      [
-      "Device calendars|Read events from calendars already synced on this device (DAVx5, iCloud, Outlook, etc.).|▸",
+      "Device calendars|Shows events from calendars on this device (DAVx5, iCloud, Outlook, etc.).|▸",
       null,
       false
      ],
      [
-      "Calendar integration guide. Setup notes for device calendars, push-to-calendar, and ICS subscriptions.",
+      "Calendar integration guide. How to set up device calendars, calendar push and ICS subscriptions.",
       null,
       false
      ],
@@ -8486,13 +8509,13 @@
     "texts": [
      "External Calendar",
      "Push tasks to calendar",
-     "Scheduled tasks and tasks with due dates are added to your selected device calendar.",
+     "Adds scheduled and due tasks to the calendar you choose on this device.",
      "▸",
      "Device calendars",
-     "Read events from calendars already synced on this device (DAVx5, iCloud, Outlook, etc.).",
+     "Shows events from calendars on this device (DAVx5, iCloud, Outlook, etc.).",
      "▸",
      "ICS subscriptions",
-     "Connect external calendars (ICS subscription URLs or local .ics files).",
+     "Shows calendars from an ICS URL or a local .ics file.",
      "Calendar integration guide",
      "Name",
      "ICS URL",
@@ -8509,17 +8532,17 @@
     ],
     "controls": [
      [
-      "Push tasks to calendar|Scheduled tasks and tasks with due dates are added to your selected device calendar.|▸",
+      "Push tasks to calendar|Adds scheduled and due tasks to the calendar you choose on this device.|▸",
       null,
       false
      ],
      [
-      "Device calendars|Read events from calendars already synced on this device (DAVx5, iCloud, Outlook, etc.).|▸",
+      "Device calendars|Shows events from calendars on this device (DAVx5, iCloud, Outlook, etc.).|▸",
       null,
       false
      ],
      [
-      "Calendar integration guide. Setup notes for device calendars, push-to-calendar, and ICS subscriptions.",
+      "Calendar integration guide. How to set up device calendars, calendar push and ICS subscriptions.",
       null,
       false
      ],
@@ -8649,13 +8672,13 @@
     "texts": [
      "External Calendar",
      "Push tasks to calendar",
-     "Scheduled tasks and tasks with due dates are added to your selected device calendar.",
+     "Adds scheduled and due tasks to the calendar you choose on this device.",
      "▸",
      "Device calendars",
-     "Read events from calendars already synced on this device (DAVx5, iCloud, Outlook, etc.).",
+     "Shows events from calendars on this device (DAVx5, iCloud, Outlook, etc.).",
      "▸",
      "ICS subscriptions",
-     "Connect external calendars (ICS subscription URLs or local .ics files).",
+     "Shows calendars from an ICS URL or a local .ics file.",
      "Calendar integration guide",
      "Name",
      "ICS URL",
@@ -8665,17 +8688,17 @@
     ],
     "controls": [
      [
-      "Push tasks to calendar|Scheduled tasks and tasks with due dates are added to your selected device calendar.|▸",
+      "Push tasks to calendar|Adds scheduled and due tasks to the calendar you choose on this device.|▸",
       null,
       false
      ],
      [
-      "Device calendars|Read events from calendars already synced on this device (DAVx5, iCloud, Outlook, etc.).|▸",
+      "Device calendars|Shows events from calendars on this device (DAVx5, iCloud, Outlook, etc.).|▸",
       null,
       false
      ],
      [
-      "Calendar integration guide. Setup notes for device calendars, push-to-calendar, and ICS subscriptions.",
+      "Calendar integration guide. How to set up device calendars, calendar push and ICS subscriptions.",
       null,
       false
      ],
@@ -8723,13 +8746,13 @@
     "texts": [
      "External Calendar",
      "Push tasks to calendar",
-     "Scheduled tasks and tasks with due dates are added to your selected device calendar.",
+     "Adds scheduled and due tasks to the calendar you choose on this device.",
      "▸",
      "Device calendars",
-     "Read events from calendars already synced on this device (DAVx5, iCloud, Outlook, etc.).",
+     "Shows events from calendars on this device (DAVx5, iCloud, Outlook, etc.).",
      "▸",
      "ICS subscriptions",
-     "Connect external calendars (ICS subscription URLs or local .ics files).",
+     "Shows calendars from an ICS URL or a local .ics file.",
      "Calendar integration guide",
      "Name",
      "ICS URL",
@@ -8744,17 +8767,17 @@
     ],
     "controls": [
      [
-      "Push tasks to calendar|Scheduled tasks and tasks with due dates are added to your selected device calendar.|▸",
+      "Push tasks to calendar|Adds scheduled and due tasks to the calendar you choose on this device.|▸",
       null,
       false
      ],
      [
-      "Device calendars|Read events from calendars already synced on this device (DAVx5, iCloud, Outlook, etc.).|▸",
+      "Device calendars|Shows events from calendars on this device (DAVx5, iCloud, Outlook, etc.).|▸",
       null,
       false
      ],
      [
-      "Calendar integration guide. Setup notes for device calendars, push-to-calendar, and ICS subscriptions.",
+      "Calendar integration guide. How to set up device calendars, calendar push and ICS subscriptions.",
       null,
       false
      ],
@@ -8880,13 +8903,13 @@
     "texts": [
      "External Calendar",
      "Push tasks to calendar",
-     "Scheduled tasks and tasks with due dates are added to your selected device calendar.",
+     "Adds scheduled and due tasks to the calendar you choose on this device.",
      "▸",
      "Device calendars",
-     "Read events from calendars already synced on this device (DAVx5, iCloud, Outlook, etc.).",
+     "Shows events from calendars on this device (DAVx5, iCloud, Outlook, etc.).",
      "▸",
      "ICS subscriptions",
-     "Connect external calendars (ICS subscription URLs or local .ics files).",
+     "Shows calendars from an ICS URL or a local .ics file.",
      "Calendar integration guide",
      "Name",
      "ICS URL",
@@ -8901,17 +8924,17 @@
     ],
     "controls": [
      [
-      "Push tasks to calendar|Scheduled tasks and tasks with due dates are added to your selected device calendar.|▸",
+      "Push tasks to calendar|Adds scheduled and due tasks to the calendar you choose on this device.|▸",
       null,
       false
      ],
      [
-      "Device calendars|Read events from calendars already synced on this device (DAVx5, iCloud, Outlook, etc.).|▸",
+      "Device calendars|Shows events from calendars on this device (DAVx5, iCloud, Outlook, etc.).|▸",
       null,
       false
      ],
      [
-      "Calendar integration guide. Setup notes for device calendars, push-to-calendar, and ICS subscriptions.",
+      "Calendar integration guide. How to set up device calendars, calendar push and ICS subscriptions.",
       null,
       false
      ],
@@ -9016,13 +9039,13 @@
     "texts": [
      "External Calendar",
      "Push tasks to calendar",
-     "Scheduled tasks and tasks with due dates are added to your selected device calendar.",
+     "Adds scheduled and due tasks to the calendar you choose on this device.",
      "▸",
      "Device calendars",
-     "Read events from calendars already synced on this device (DAVx5, iCloud, Outlook, etc.).",
+     "Shows events from calendars on this device (DAVx5, iCloud, Outlook, etc.).",
      "▸",
      "ICS subscriptions",
-     "Connect external calendars (ICS subscription URLs or local .ics files).",
+     "Shows calendars from an ICS URL or a local .ics file.",
      "Calendar integration guide",
      "Name",
      "ICS URL",
@@ -9037,17 +9060,17 @@
     ],
     "controls": [
      [
-      "Push tasks to calendar|Scheduled tasks and tasks with due dates are added to your selected device calendar.|▸",
+      "Push tasks to calendar|Adds scheduled and due tasks to the calendar you choose on this device.|▸",
       null,
       false
      ],
      [
-      "Device calendars|Read events from calendars already synced on this device (DAVx5, iCloud, Outlook, etc.).|▸",
+      "Device calendars|Shows events from calendars on this device (DAVx5, iCloud, Outlook, etc.).|▸",
       null,
       false
      ],
      [
-      "Calendar integration guide. Setup notes for device calendars, push-to-calendar, and ICS subscriptions.",
+      "Calendar integration guide. How to set up device calendars, calendar push and ICS subscriptions.",
       null,
       false
      ],
@@ -9161,13 +9184,13 @@
     "texts": [
      "External Calendar",
      "Push tasks to calendar",
-     "Scheduled tasks and tasks with due dates are added to your selected device calendar.",
+     "Adds scheduled and due tasks to the calendar you choose on this device.",
      "▸",
      "Device calendars",
-     "Read events from calendars already synced on this device (DAVx5, iCloud, Outlook, etc.).",
+     "Shows events from calendars on this device (DAVx5, iCloud, Outlook, etc.).",
      "▸",
      "ICS subscriptions",
-     "Connect external calendars (ICS subscription URLs or local .ics files).",
+     "Shows calendars from an ICS URL or a local .ics file.",
      "Calendar integration guide",
      "Name",
      "ICS URL",
@@ -9186,17 +9209,17 @@
     ],
     "controls": [
      [
-      "Push tasks to calendar|Scheduled tasks and tasks with due dates are added to your selected device calendar.|▸",
+      "Push tasks to calendar|Adds scheduled and due tasks to the calendar you choose on this device.|▸",
       null,
       false
      ],
      [
-      "Device calendars|Read events from calendars already synced on this device (DAVx5, iCloud, Outlook, etc.).|▸",
+      "Device calendars|Shows events from calendars on this device (DAVx5, iCloud, Outlook, etc.).|▸",
       null,
       false
      ],
      [
-      "Calendar integration guide. Setup notes for device calendars, push-to-calendar, and ICS subscriptions.",
+      "Calendar integration guide. How to set up device calendars, calendar push and ICS subscriptions.",
       null,
       false
      ],
@@ -9356,13 +9379,13 @@
     "texts": [
      "External Calendar",
      "Push tasks to calendar",
-     "Scheduled tasks and tasks with due dates are added to your selected device calendar.",
+     "Adds scheduled and due tasks to the calendar you choose on this device.",
      "▸",
      "Device calendars",
-     "Read events from calendars already synced on this device (DAVx5, iCloud, Outlook, etc.).",
+     "Shows events from calendars on this device (DAVx5, iCloud, Outlook, etc.).",
      "▸",
      "ICS subscriptions",
-     "Connect external calendars (ICS subscription URLs or local .ics files).",
+     "Shows calendars from an ICS URL or a local .ics file.",
      "Calendar integration guide",
      "Name",
      "ICS URL",
@@ -9381,17 +9404,17 @@
     ],
     "controls": [
      [
-      "Push tasks to calendar|Scheduled tasks and tasks with due dates are added to your selected device calendar.|▸",
+      "Push tasks to calendar|Adds scheduled and due tasks to the calendar you choose on this device.|▸",
       null,
       false
      ],
      [
-      "Device calendars|Read events from calendars already synced on this device (DAVx5, iCloud, Outlook, etc.).|▸",
+      "Device calendars|Shows events from calendars on this device (DAVx5, iCloud, Outlook, etc.).|▸",
       null,
       false
      ],
      [
-      "Calendar integration guide. Setup notes for device calendars, push-to-calendar, and ICS subscriptions.",
+      "Calendar integration guide. How to set up device calendars, calendar push and ICS subscriptions.",
       null,
       false
      ],
@@ -9575,13 +9598,13 @@
     "texts": [
      "External Calendar",
      "Push tasks to calendar",
-     "Scheduled tasks and tasks with due dates are added to your selected device calendar.",
+     "Adds scheduled and due tasks to the calendar you choose on this device.",
      "▸",
      "Device calendars",
-     "Read events from calendars already synced on this device (DAVx5, iCloud, Outlook, etc.).",
+     "Shows events from calendars on this device (DAVx5, iCloud, Outlook, etc.).",
      "▸",
      "ICS subscriptions",
-     "Connect external calendars (ICS subscription URLs or local .ics files).",
+     "Shows calendars from an ICS URL or a local .ics file.",
      "Calendar integration guide",
      "Name",
      "ICS URL",
@@ -9600,17 +9623,17 @@
     ],
     "controls": [
      [
-      "Push tasks to calendar|Scheduled tasks and tasks with due dates are added to your selected device calendar.|▸",
+      "Push tasks to calendar|Adds scheduled and due tasks to the calendar you choose on this device.|▸",
       null,
       false
      ],
      [
-      "Device calendars|Read events from calendars already synced on this device (DAVx5, iCloud, Outlook, etc.).|▸",
+      "Device calendars|Shows events from calendars on this device (DAVx5, iCloud, Outlook, etc.).|▸",
       null,
       false
      ],
      [
-      "Calendar integration guide. Setup notes for device calendars, push-to-calendar, and ICS subscriptions.",
+      "Calendar integration guide. How to set up device calendars, calendar push and ICS subscriptions.",
       null,
       false
      ],
@@ -9772,13 +9795,13 @@
     "texts": [
      "External Calendar",
      "Push tasks to calendar",
-     "Scheduled tasks and tasks with due dates are added to your selected device calendar.",
+     "Adds scheduled and due tasks to the calendar you choose on this device.",
      "▸",
      "Device calendars",
-     "Read events from calendars already synced on this device (DAVx5, iCloud, Outlook, etc.).",
+     "Shows events from calendars on this device (DAVx5, iCloud, Outlook, etc.).",
      "▸",
      "ICS subscriptions",
-     "Connect external calendars (ICS subscription URLs or local .ics files).",
+     "Shows calendars from an ICS URL or a local .ics file.",
      "Calendar integration guide",
      "Name",
      "ICS URL",
@@ -9788,17 +9811,17 @@
     ],
     "controls": [
      [
-      "Push tasks to calendar|Scheduled tasks and tasks with due dates are added to your selected device calendar.|▸",
+      "Push tasks to calendar|Adds scheduled and due tasks to the calendar you choose on this device.|▸",
       null,
       false
      ],
      [
-      "Device calendars|Read events from calendars already synced on this device (DAVx5, iCloud, Outlook, etc.).|▸",
+      "Device calendars|Shows events from calendars on this device (DAVx5, iCloud, Outlook, etc.).|▸",
       null,
       false
      ],
      [
-      "Calendar integration guide. Setup notes for device calendars, push-to-calendar, and ICS subscriptions.",
+      "Calendar integration guide. How to set up device calendars, calendar push and ICS subscriptions.",
       null,
       false
      ],
@@ -9848,13 +9871,13 @@
     "texts": [
      "External Calendar",
      "Push tasks to calendar",
-     "Scheduled tasks and tasks with due dates are added to your selected device calendar.",
+     "Adds scheduled and due tasks to the calendar you choose on this device.",
      "▸",
      "Device calendars",
-     "Read events from calendars already synced on this device (DAVx5, iCloud, Outlook, etc.).",
+     "Shows events from calendars on this device (DAVx5, iCloud, Outlook, etc.).",
      "▸",
      "ICS subscriptions",
-     "Connect external calendars (ICS subscription URLs or local .ics files).",
+     "Shows calendars from an ICS URL or a local .ics file.",
      "Calendar integration guide",
      "Name",
      "ICS URL",
@@ -9869,17 +9892,17 @@
     ],
     "controls": [
      [
-      "Push tasks to calendar|Scheduled tasks and tasks with due dates are added to your selected device calendar.|▸",
+      "Push tasks to calendar|Adds scheduled and due tasks to the calendar you choose on this device.|▸",
       null,
       false
      ],
      [
-      "Device calendars|Read events from calendars already synced on this device (DAVx5, iCloud, Outlook, etc.).|▸",
+      "Device calendars|Shows events from calendars on this device (DAVx5, iCloud, Outlook, etc.).|▸",
       null,
       false
      ],
      [
-      "Calendar integration guide. Setup notes for device calendars, push-to-calendar, and ICS subscriptions.",
+      "Calendar integration guide. How to set up device calendars, calendar push and ICS subscriptions.",
       null,
       false
      ],
@@ -9983,13 +10006,13 @@
     "texts": [
      "External Calendar",
      "Push tasks to calendar",
-     "Scheduled tasks and tasks with due dates are added to your selected device calendar.",
+     "Adds scheduled and due tasks to the calendar you choose on this device.",
      "▸",
      "Device calendars",
-     "Read events from calendars already synced on this device (DAVx5, iCloud, Outlook, etc.).",
+     "Shows events from calendars on this device (DAVx5, iCloud, Outlook, etc.).",
      "▸",
      "ICS subscriptions",
-     "Connect external calendars (ICS subscription URLs or local .ics files).",
+     "Shows calendars from an ICS URL or a local .ics file.",
      "Calendar integration guide",
      "Name",
      "ICS URL",
@@ -10004,17 +10027,17 @@
     ],
     "controls": [
      [
-      "Push tasks to calendar|Scheduled tasks and tasks with due dates are added to your selected device calendar.|▸",
+      "Push tasks to calendar|Adds scheduled and due tasks to the calendar you choose on this device.|▸",
       null,
       false
      ],
      [
-      "Device calendars|Read events from calendars already synced on this device (DAVx5, iCloud, Outlook, etc.).|▸",
+      "Device calendars|Shows events from calendars on this device (DAVx5, iCloud, Outlook, etc.).|▸",
       null,
       false
      ],
      [
-      "Calendar integration guide. Setup notes for device calendars, push-to-calendar, and ICS subscriptions.",
+      "Calendar integration guide. How to set up device calendars, calendar push and ICS subscriptions.",
       null,
       false
      ],
@@ -10127,13 +10150,13 @@
     "texts": [
      "外部日历",
      "将任务推送到日历",
-     "已安排的任务和带截止日期的任务会添加到所选设备日历中。",
+     "将已安排和有截止日期的任务加入此设备上的所选日历。",
      "▸",
      "设备日历",
-     "读取设备上已同步的日历事件（DAVx5、iCloud、Outlook 等）。",
+     "显示此设备上的日历日程（DAVx5、iCloud、Outlook 等）。",
      "▸",
      "ICS 订阅",
-     "连接外部日历（ICS 订阅地址或本地 .ics 文件）。",
+     "显示来自 ICS 地址或本地 .ics 文件的日历。",
      "日历集成指南",
      "名称",
      "ICS 地址",
@@ -10152,17 +10175,17 @@
     ],
     "controls": [
      [
-      "将任务推送到日历|已安排的任务和带截止日期的任务会添加到所选设备日历中。|▸",
+      "将任务推送到日历|将已安排和有截止日期的任务加入此设备上的所选日历。|▸",
       null,
       false
      ],
      [
-      "设备日历|读取设备上已同步的日历事件（DAVx5、iCloud、Outlook 等）。|▸",
+      "设备日历|显示此设备上的日历日程（DAVx5、iCloud、Outlook 等）。|▸",
       null,
       false
      ],
      [
-      "日历集成指南. 设备日历、推送到日历和 ICS 订阅的设置说明。",
+      "日历集成指南. 如何设置设备日历、日历推送和 ICS 订阅。",
       null,
       false
      ],
@@ -10323,10 +10346,10 @@
     "texts": [
      "外部日历",
      "将任务推送到日历",
-     "已安排的任务和带截止日期的任务会添加到所选设备日历中。",
+     "将已安排和有截止日期的任务加入此设备上的所选日历。",
      "▾",
      "同步目标",
-     "如果日历应用隐藏本地日历，请选择账户日历。",
+     "若日历应用隐藏本地日历，选择账户日历。",
      "Mindwtr 日历",
      "专用账户日历",
      "alex@gmail.com",
@@ -10334,16 +10357,16 @@
      "Phone",
      "共享本地日历 · local account",
      "Mindwtr 日历颜色",
-     "适用于 Mindwtr 创建的日历；共享账户日历仍保留自己的颜色。",
+     "仅适用于 Mindwtr 创建的日历。共享日历保留各自的颜色。",
      "刷新日历",
      "在 Google 日历中添加日历后重新加载列表。",
      "删除 Mindwtr 日历",
-     "从此设备移除专用日历及已推送的日程。",
+     "从此设备移除 Mindwtr 日历及其全部日程。",
      "设备日历",
-     "读取设备上已同步的日历事件（DAVx5、iCloud、Outlook 等）。",
+     "显示此设备上的日历日程（DAVx5、iCloud、Outlook 等）。",
      "▸",
      "ICS 订阅",
-     "连接外部日历（ICS 订阅地址或本地 .ics 文件）。",
+     "显示来自 ICS 地址或本地 .ics 文件的日历。",
      "日历集成指南",
      "名称",
      "ICS 地址",
@@ -10362,7 +10385,7 @@
     ],
     "controls": [
      [
-      "将任务推送到日历|已安排的任务和带截止日期的任务会添加到所选设备日历中。|▾",
+      "将任务推送到日历|将已安排和有截止日期的任务加入此设备上的所选日历。|▾",
       null,
       false
      ],
@@ -10432,12 +10455,12 @@
       false
      ],
      [
-      "设备日历|读取设备上已同步的日历事件（DAVx5、iCloud、Outlook 等）。|▸",
+      "设备日历|显示此设备上的日历日程（DAVx5、iCloud、Outlook 等）。|▸",
       null,
       false
      ],
      [
-      "日历集成指南. 设备日历、推送到日历和 ICS 订阅的设置说明。",
+      "日历集成指南. 如何设置设备日历、日历推送和 ICS 订阅。",
       null,
       false
      ],
@@ -10619,10 +10642,10 @@
     "texts": [
      "外部日历",
      "将任务推送到日历",
-     "已安排的任务和带截止日期的任务会添加到所选设备日历中。",
+     "将已安排和有截止日期的任务加入此设备上的所选日历。",
      "▾",
      "同步目标",
-     "如果日历应用隐藏本地日历，请选择账户日历。",
+     "若日历应用隐藏本地日历，选择账户日历。",
      "Mindwtr 日历",
      "专用账户日历",
      "alex@gmail.com",
@@ -10630,16 +10653,16 @@
      "Phone",
      "共享本地日历 · local account",
      "Mindwtr 日历颜色",
-     "适用于 Mindwtr 创建的日历；共享账户日历仍保留自己的颜色。",
+     "仅适用于 Mindwtr 创建的日历。共享日历保留各自的颜色。",
      "刷新日历",
      "在 Google 日历中添加日历后重新加载列表。",
      "删除 Mindwtr 日历",
-     "从此设备移除专用日历及已推送的日程。",
+     "从此设备移除 Mindwtr 日历及其全部日程。",
      "设备日历",
-     "读取设备上已同步的日历事件（DAVx5、iCloud、Outlook 等）。",
+     "显示此设备上的日历日程（DAVx5、iCloud、Outlook 等）。",
      "▸",
      "ICS 订阅",
-     "连接外部日历（ICS 订阅地址或本地 .ics 文件）。",
+     "显示来自 ICS 地址或本地 .ics 文件的日历。",
      "日历集成指南",
      "名称",
      "ICS 地址",
@@ -10658,7 +10681,7 @@
     ],
     "controls": [
      [
-      "将任务推送到日历|已安排的任务和带截止日期的任务会添加到所选设备日历中。|▾",
+      "将任务推送到日历|将已安排和有截止日期的任务加入此设备上的所选日历。|▾",
       null,
       false
      ],
@@ -10728,12 +10751,12 @@
       false
      ],
      [
-      "设备日历|读取设备上已同步的日历事件（DAVx5、iCloud、Outlook 等）。|▸",
+      "设备日历|显示此设备上的日历日程（DAVx5、iCloud、Outlook 等）。|▸",
       null,
       false
      ],
      [
-      "日历集成指南. 设备日历、推送到日历和 ICS 订阅的设置说明。",
+      "日历集成指南. 如何设置设备日历、日历推送和 ICS 订阅。",
       null,
       false
      ],
@@ -10903,10 +10926,10 @@
     "texts": [
      "外部日历",
      "将任务推送到日历",
-     "已安排的任务和带截止日期的任务会添加到所选设备日历中。",
+     "将已安排和有截止日期的任务加入此设备上的所选日历。",
      "▾",
      "同步目标",
-     "如果日历应用隐藏本地日历，请选择账户日历。",
+     "若日历应用隐藏本地日历，选择账户日历。",
      "Mindwtr 日历",
      "专用账户日历",
      "alex@gmail.com",
@@ -10914,13 +10937,13 @@
      "Phone",
      "共享本地日历 · local account",
      "Mindwtr 日历颜色",
-     "适用于 Mindwtr 创建的日历；共享账户日历仍保留自己的颜色。",
+     "仅适用于 Mindwtr 创建的日历。共享日历保留各自的颜色。",
      "刷新日历",
      "在 Google 日历中添加日历后重新加载列表。",
      "删除 Mindwtr 日历",
-     "从此设备移除专用日历及已推送的日程。",
+     "从此设备移除 Mindwtr 日历及其全部日程。",
      "设备日历",
-     "读取设备上已同步的日历事件（DAVx5、iCloud、Outlook 等）。",
+     "显示此设备上的日历日程（DAVx5、iCloud、Outlook 等）。",
      "▾",
      "alex@gmail.com",
      "设备日历",
@@ -10929,7 +10952,7 @@
      "设备日历",
      "在领域中显示: 所有领域",
      "ICS 订阅",
-     "连接外部日历（ICS 订阅地址或本地 .ics 文件）。",
+     "显示来自 ICS 地址或本地 .ics 文件的日历。",
      "日历集成指南",
      "名称",
      "ICS 地址",
@@ -10948,7 +10971,7 @@
     ],
     "controls": [
      [
-      "将任务推送到日历|已安排的任务和带截止日期的任务会添加到所选设备日历中。|▾",
+      "将任务推送到日历|将已安排和有截止日期的任务加入此设备上的所选日历。|▾",
       null,
       false
      ],
@@ -11018,7 +11041,7 @@
       false
      ],
      [
-      "设备日历|读取设备上已同步的日历事件（DAVx5、iCloud、Outlook 等）。|▾",
+      "设备日历|显示此设备上的日历日程（DAVx5、iCloud、Outlook 等）。|▾",
       null,
       false
      ],
@@ -11033,7 +11056,7 @@
       false
      ],
      [
-      "日历集成指南. 设备日历、推送到日历和 ICS 订阅的设置说明。",
+      "日历集成指南. 如何设置设备日历、日历推送和 ICS 订阅。",
       null,
       false
      ],

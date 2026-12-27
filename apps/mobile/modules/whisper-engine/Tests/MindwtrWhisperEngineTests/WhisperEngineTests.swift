@@ -4,6 +4,19 @@ import XCTest
 @testable import MindwtrWhisperEngine
 
 final class WhisperEngineTests: XCTestCase {
+    #if canImport(rnwhisper)
+    func testModelStaysValidAfterTheSystemTouchesItsFileRecordAndNotAfterItsContentChanges() throws {
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try Data("model".utf8).write(to: file); defer { try? FileManager.default.removeItem(at: file) }
+        let descriptor = Darwin.open(file.path, O_RDWR); defer { Darwin.close(descriptor) }
+        let reader = try WhisperModelReader(descriptor: descriptor, cancellation: WhisperCancellation())
+        XCTAssertEqual(Darwin.fchmod(descriptor, reader.original.st_mode & 0o7777), 0)
+        XCTAssertTrue(reader.valid)
+        XCTAssertEqual(Darwin.pwrite(descriptor, "other", 5, 0), 5)
+        XCTAssertFalse(reader.valid)
+    }
+    #endif
+
     func testRejectsInvalidPCMAndLanguage() throws {
         let invalid: [[Float]] = [[], [.nan], [.infinity], [1.01], [-1.01], Array(repeating: 0, count: WhisperEngine.maximumSamples + 1)]
         for samples in invalid {

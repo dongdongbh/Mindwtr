@@ -34,7 +34,7 @@ struct ProjectsScreen: View {
                 }
                 controls
                 LazyVStack(alignment: .leading, spacing: 0) {
-                    if ["active", "deferred", "archived"].allSatisfy({ model.projects.objects($0).isEmpty }) {
+                    if !model.projects.isEmpty, ["active", "deferred", "archived"].allSatisfy({ model.projects.objects($0).isEmpty }) {
                         Text(model.label("projects.empty")).rnFont(16).foregroundStyle(palette.secondary)
                             .frame(maxWidth: .infinity).padding(48).accessibilityIdentifier("projects-empty")
                     }
@@ -269,8 +269,22 @@ struct ProjectsScreen: View {
         if !groups.isEmpty {
             VStack(alignment: .leading, spacing: 0) {
                 if key == "active" {
-                    Text(title.uppercased()).rnFont(12, .bold).tracking(0.4).foregroundStyle(palette.secondary)
-                        .padding(.top, 8).padding(.bottom, 8).accessibilityAddTraits(.isHeader)
+                    HStack(spacing: 8) {
+                        Text(title.uppercased()).rnFont(12, .bold).tracking(0.4).foregroundStyle(palette.secondary)
+                            .frame(maxWidth: .infinity, alignment: .leading).accessibilityAddTraits(.isHeader)
+                        let expandable = model.projectTaskExpandableIDs
+                        if !expandable.isEmpty {
+                            let allExpanded = expandable.isSubset(of: model.expandedProjectTasks)
+                            Button { Task { await model.toggleAllProjectTasks() } } label: {
+                                Text(model.label(allExpanded ? "review.collapseEverything" : "review.expandEverything"))
+                                    .rnFont(12, .semibold).foregroundStyle(palette.tint)
+                                    .frame(minHeight: 44).contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain).disabled(!allExpanded && !model.projectRowActionsEnabled)
+                            .accessibilityIdentifier("projects-expand-all")
+                        }
+                    }
+                    .frame(minHeight: 32)
                 } else {
                     Button {
                         model.toggleProjectsSection(key)
@@ -320,13 +334,36 @@ struct ProjectsScreen: View {
             .accessibilityIdentifier("project-area-" + section + "-" + id)
             if !collapsed {
                 let rows = group.objects("projects")
-                ForEach(rows.indices, id: \.self) { index in projectRow(rows[index]) }
+                ForEach(rows.indices, id: \.self) { index in
+                    projectRow(rows[index], expandable: section == "active")
+                    if section == "active", rows[index].number("activeTaskCount") > 0,
+                       model.expandedProjectTasks.contains(rows[index].text("id")) {
+                        projectOpenTasks(model.projectOpenTasks[rows[index].text("id")] ?? [])
+                    }
+                }
             }
         }
         .padding(.bottom, 12)
     }
 
-    private func projectRow(_ row: CoreObject) -> some View {
+    private func projectOpenTasks(_ tasks: [CoreObject]) -> some View {
+        LazyVStack(alignment: .leading, spacing: 0) {
+            ForEach(tasks.map { (id: $0.text("id"), title: $0.text("title")) }, id: \.id) { taskID, title in
+                Button { Task { await model.openTask(taskID) } } label: {
+                    Text(title).rnFont(14).foregroundStyle(palette.secondary).lineLimit(2).multilineTextAlignment(.leading)
+                        .padding(.horizontal, 8).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain).disabled(model.retryNeeded)
+                .accessibilityIdentifier("project-open-task-" + taskID)
+                .modifier(OpenTaskFill(model: model, palette: palette, id: taskID, radius: 8))
+                .modifier(OpenTaskMark(model: model, palette: palette, id: taskID, radius: 8) { Task { await model.openTask(taskID) } })
+                .modifier(OpenTaskTrait(model: model, id: taskID))
+            }
+        }
+        .padding(.leading, 24).padding(.trailing, 12).padding(.bottom, 6)
+    }
+
+    private func projectRow(_ row: CoreObject, expandable: Bool) -> some View {
         let id = row.text("id")
         let archived = row.text("status") == "archived"
         let moves = ["up", "down"].filter { model.projectRowCanMove(row, direction: $0) }
@@ -380,8 +417,23 @@ struct ProjectsScreen: View {
                 .accessibilityLabel(model.label("common.more") + ": " + row.text("title"))
                 .accessibilityIdentifier("project-row-menu-" + id)
             }
-            Text(String(row.number("activeTaskCount"))).rnFont(12, .semibold).foregroundStyle(palette.secondary)
-                .frame(minWidth: 20).accessibilityLabel(String(row.number("activeTaskCount")) + " " + model.label("common.tasks"))
+            if expandable && row.number("activeTaskCount") > 0 {
+                let expanded = model.expandedProjectTasks.contains(id)
+                Button { Task { await model.toggleProjectTasks(id) } } label: {
+                    HStack(spacing: 2) {
+                        Text(String(row.number("activeTaskCount"))).rnFont(12, .semibold).frame(minWidth: 16)
+                        AppIcon(name: "chevron", size: 14).rotationEffect(.degrees(expanded ? 0 : -90))
+                    }
+                    .foregroundStyle(palette.secondary).frame(minHeight: 44).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain).disabled(!expanded && !model.projectRowActionsEnabled)
+                .accessibilityLabel(String(row.number("activeTaskCount")) + " " + model.label("common.tasks"))
+                .accessibilityValue(model.label(expanded ? "markdown.collapse" : "markdown.expand"))
+                .accessibilityIdentifier("project-row-tasks-" + id)
+            } else {
+                Text(String(row.number("activeTaskCount"))).rnFont(12, .semibold).foregroundStyle(palette.secondary)
+                    .frame(minWidth: 20).accessibilityLabel(String(row.number("activeTaskCount")) + " " + model.label("common.tasks"))
+            }
             Button { Task { await model.setProjectFocus(row) } } label: {
                 AppFocusStar(focused: row.flag("isFocused"), disabled: row.flag("focusDisabled"),
                              palette: palette, size: 18)
@@ -1877,7 +1929,7 @@ private struct ProjectDetailViewBar: View {
                     .accessibilityIdentifier("project-task-order-done")
             } else {
             Button { onResign(); Task { await model.openProjectViewOptions() } } label: {
-                Image(systemName: "ellipsis").font(.system(size: 20))
+                Settings2Glyph()
                     .foregroundStyle(model.projectTaskViewActive ? palette.tint : palette.secondary)
                     .frame(width: 44, height: 44).contentShape(Rectangle())
                     .background(palette.filter, in: RoundedRectangle(cornerRadius: 8))
@@ -3254,6 +3306,7 @@ private struct ProjectDateMetadataRow: View {
             .datePickerStyle(.compact).labelsHidden().tint(palette.tint)
             .disabled(model.busy || model.projectDatePending || model.retryNeeded)
             .accessibilityLabel(label).accessibilityIdentifier("project-date-picker")
+            .persianCalendar(firstWeekday: model.persianCalendarFirstWeekday)
         if field == "reviewAt" {
             picker.environment(\.timeZone, model.projectDateOpeningTimeZone ?? .current)
         } else {

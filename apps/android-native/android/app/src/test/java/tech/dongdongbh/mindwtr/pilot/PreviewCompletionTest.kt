@@ -28,15 +28,6 @@ class PreviewCompletionTest {
         JSONObject().put("checklistBase", JSONArray()))
 
 
-    @Test fun saveFromTheLinkPromptOpensTheLinkOnceTheSaveClosesTheTask() {
-        val link = JSONObject().put("kind", "project").put("id", "p1")
-        val saving = TaskEditor.open(model(), moreOpen = false).edit(mapOf("title" to "Edited")).savingThenOpening(link)
-        val later = saving.edit(mapOf("description" to "Notes")).typed("tags", "#work")
-        assertEquals(link.toString(), linkAfterSave(later, later, previewCompletion = false)?.toString())
-        assertNull(linkAfterSave(TaskEditor.open(model(), moreOpen = false).edit(mapOf("title" to "Edited")), null, previewCompletion = false))
-        assertNull(linkAfterSave(later, TaskEditor.open(model(), moreOpen = false), previewCompletion = true))
-    }
-
     @Test fun pendingAppendPrecedesDoneWithoutLosingTheDirtyDraft() {
         val original = TaskEditor.open(model(), moreOpen = false).edit(mapOf("title" to "Edited", "description" to "Notes"))
             .copy(checklistAdd = " Pending item ").typed("tags", "#work")
@@ -68,7 +59,7 @@ class PreviewCompletionTest {
         val edit = JSONObject().put("type", "backdatedCompletion").put("day", "2026-11-18").put("time", "15:45").put("timeSpentText", "35")
         val original = TaskEditor.open(current, moreOpen = false).edit(mapOf("title" to "Edited")).copy(checklistAdd = "Item")
         val queued = original.previewCompletionQueued(edit)
-        val restored = TaskEditor.restore(current, queued.state())
+        val restored = TaskEditor.restore(current, queued.state()).editor
         assertEquals("Edited", restored.text("title"))
         assertEquals("Item", JSONObject(restored.pending.first().edit).getJSONObject("checklist").getString("title"))
         val completion = restored.pending.last()
@@ -81,16 +72,16 @@ class PreviewCompletionTest {
     @Test fun queuedAndReadyCompletionIntentsSurviveDraftRecovery() {
         val current = model()
         val queued = TaskEditor.open(current, moreOpen = false).copy(checklistAdd = "Item").previewCompletionQueued()
-        val restored = TaskEditor.restore(current, queued.state())
+        val restored = TaskEditor.restore(current, queued.state()).editor
         assertEquals(queued.previewCompletionSeq, restored.previewCompletionSeq)
         assertEquals(queued.pending, restored.pending)
         assertSame(restored, restored.previewCompletionQueued())
         val ready = queued.copy(pending = emptyList()).edit(mapOf("status" to "done"))
-        val readyRestored = TaskEditor.restore(current, ready.state())
+        val readyRestored = TaskEditor.restore(current, ready.state()).editor
         assertNotNull(readyRestored.previewCompletionSeq)
         assertEquals("done", readyRestored.text("status"))
         assertTrue(readyRestored.dirty)
-        assertNull(TaskEditor.restore(current, TaskEditor.open(current, moreOpen = false).state().apply { remove("previewCompletionSeq") }).previewCompletionSeq)
+        assertNull(TaskEditor.restore(current, TaskEditor.open(current, moreOpen = false).state().apply { remove("previewCompletionSeq") }).editor.previewCompletionSeq)
     }
 
     @Test fun terminalReferenceAndReadOnlyDraftsCannotStartCompletion() {

@@ -83,14 +83,14 @@ try {
     await device.capture(`${title} /due:2036-03-03`);
     let nodes = await device.reveal(title, 400);
     nodes = await tapExpecting(inList(nodes, title) ?? fail(`row ${title} is not in the Inbox`), inEditor, 'the editor');
-    const repeatRow = (current) => tagged(current, 'editor-row-recurrence');
+    const repeatRow = (current) => tagged(current, 'task-chip-recurrence');
     let row;
     [nodes, row] = await seek(repeatRow);
     if (!row) {
-        const schedulingTitle = (current) => current.find((node) => node.text?.toLowerCase() === en['taskEdit.scheduling'].toLowerCase());
-        await tap(await device.revealNode(schedulingTitle, 'the Scheduling title'));
-        await sleep(600);
-        [nodes, row] = await reach(repeatRow, 'Repeat row');
+        nodes = await device.toTop();
+        const sheetRow = (current) => tagged(current, 'schedule-row-recurrence');
+        nodes = await tapExpecting(tagged(nodes, 'task-chip-add-schedule') ?? fail('no scheduling + chip'), (current) => Boolean(sheetRow(current)), 'the scheduling sheet');
+        row = sheetRow(nodes);
     }
     const weekly = `${en['taskEdit.recurrenceLabel']}: ${en['recurrence.weekly']}`;
     nodes = await tapExpecting(row, (current) => Boolean(withDescription(current, weekly)), 'the Repeat sheet');
@@ -101,9 +101,10 @@ try {
     check(clipped.length === 0, `all seven weekday circles fit the sheet${clipped.length ? `: ${clipped.join(', ')}` : ''}`);
     let toggle;
     [nodes, toggle] = await reach((current) => withDescription(current, en['recurrence.onlyInMonths']), 'Only in these months chip');
-    nodes = await tapExpecting(toggle, (current) => chipOn(current, 'March'), 'the month chips with March on');
-    check(chipOn(nodes, en['recurrence.onlyInMonths']), 'turning the limit on starts with the due month, March');
+    await tapExpecting(toggle, (current) => chipOn(current, en['recurrence.onlyInMonths']), 'the month limit on');
     let chip;
+    [nodes, chip] = await reach(month('March'), 'March chip');
+    check(chipOn(nodes, 'March'), 'turning the limit on starts with the due month, March');
     [nodes, chip] = await reach(month('July'), 'July chip');
     nodes = await tapExpecting(chip, (current) => chipOn(current, 'July'), 'July on');
     nodes = await tapExpecting(withDescription(nodes, 'March'), (current) => !chipOn(current, 'March'), 'March off');
@@ -111,9 +112,10 @@ try {
     check(chipOn(nodes, 'July'), 'tapping the last chosen month keeps July and explains why');
     shot(`month-limit-sheet-${fontScale ?? 'default'}`);
     const done = (current) => tagged(current, 'editor-sheet-done') ?? current.find((node) => node.text === en['common.done']);
+    for (let step = 0; step < 10 && !done(nodes); step += 1) nodes = await device.swipe(nodes, 'up');
     nodes = await tapExpecting(done(nodes) ?? fail('no Done in the sheet'), (current) => !withDescription(current, weekly), 'the sheet to close');
-    nodes = await waitFor(`the Repeat row "${label}"`, (current) => tagged(current, 'editor-row-recurrence')?.['content-desc']?.includes(label), 10_000);
-    check(true, `the Repeat row reads "${label}"`);
+    nodes = await waitFor(`the Repeat chip "${label}"`, (current) => tagged(current, 'task-chip-recurrence')?.['content-desc']?.includes(label), 10_000);
+    check(true, `the Repeat chip reads "${label}"`);
     shot(`month-limit-row-${fontScale ?? 'default'}`);
     nodes = await waitFor('Save', (current) => withDescription(current, en['common.save']) || current.find((node) => node.text === en['common.save']), 10_000);
     const save = withDescription(nodes, en['common.save']) ?? nodes.find((node) => node.text === en['common.save']);

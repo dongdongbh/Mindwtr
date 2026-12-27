@@ -1,6 +1,7 @@
 import Foundation
 import CoreFoundation
 import Darwin
+import AttachmentFileInstallerEngine
 
 enum AttachmentDraftBoundary: Sendable, Equatable {
     case beforeIntent, afterIntent, afterReservation, beforeStageProof, afterStageProof
@@ -34,6 +35,53 @@ public struct NativeAttachmentDraftRefusal: LocalizedError, Sendable {
     public var errorDescription: String? { message }
 }
 
+struct MovedDraftFolder {
+    let recordedURI: String
+    private let recordedContainer: String
+    private let currentContainer: String
+    private let containersPrefix: String
+
+    init?(recordedURI: String, currentURI: String) {
+        guard recordedURI != currentURI, let recorded = try? NativeAttachmentFiles.filePath(recordedURI),
+              let current = try? NativeAttachmentFiles.filePath(currentURI) else { return nil }
+        let recordedParts = NativeAttachmentFiles.parts(recorded), currentParts = NativeAttachmentFiles.parts(current)
+        guard let index = NativeAttachmentFiles.movedAppContainerIndex(recordedParts, currentParts),
+              let recordedID = recordedURI.range(of: "/Application/" + recordedParts[index] + "/"),
+              let currentID = currentURI.range(of: "/Application/" + currentParts[index] + "/") else { return nil }
+        self.recordedURI = recordedURI
+        recordedContainer = String(recordedURI[..<recordedID.upperBound])
+        currentContainer = String(currentURI[..<currentID.upperBound])
+        containersPrefix = String(recordedURI[..<recordedID.lowerBound]) + "/Application/"
+    }
+
+    func current(_ uri: String) -> String? {
+        guard uri.utf8.starts(with: containersPrefix.utf8) else { return nil }
+        let inside = uri.utf8.dropFirst(containersPrefix.utf8.count)
+        guard let end = inside.firstIndex(of: 47), UUID(uuidString: String(decoding: inside[..<end], as: UTF8.self)) != nil else { return nil }
+        return currentContainer + String(decoding: inside[inside.index(after: end)...], as: UTF8.self)
+    }
+    func recorded(_ uri: String) -> String {
+        guard uri.utf8.starts(with: currentContainer.utf8) else { return uri }
+        return recordedContainer + String(decoding: uri.utf8.dropFirst(currentContainer.utf8.count), as: UTF8.self)
+    }
+    func locating(_ request: NativeAttachmentDraftFileRequest) -> (request: NativeAttachmentDraftFileRequest, recordedReply: ([String: Any]) -> [String: Any]) {
+        var recordedNames: [String: String] = [:]
+        let located = request.mappingURIs { uri in
+            guard let current = current(uri), current != uri else { return uri }
+            recordedNames[current] = uri
+            return current
+        }
+        guard !recordedNames.isEmpty else { return (located, { $0 }) }
+        return (located, { reply in
+            var value = reply
+            for name in ["sourceURI", "stageURI", "targetURI"] {
+                if let uri = value[name] as? String { value[name] = recordedNames[uri] ?? recorded(uri) }
+            }
+            return value
+        })
+    }
+}
+
 final class NativeAttachmentDraftCoordinator {
     typealias Store = NativeAttachmentDraftStore
     private let store: Store
@@ -41,6 +89,7 @@ final class NativeAttachmentDraftCoordinator {
     private let jobs: NativeAttachmentFileJobs
     private let invoke: (String, [Any]) throws -> String
     private let managedURI: String
+    private let movedFolder: MovedDraftFolder?
     private let requireOwner: () throws -> Void
     private let maximumReadBytes: Int?
     #if DEBUG
@@ -63,7 +112,34 @@ final class NativeAttachmentDraftCoordinator {
         self.maximumReadBytes = maximumReadBytes
         let directories = try Self.object(jobs.directoriesJSON)
         guard let document = directories["document"] as? String, let root = URL(string: document) else { throw Self.failure }
-        managedURI = root.appendingPathComponent("attachments", isDirectory: true).absoluteString
+        let currentURI = root.appendingPathComponent("attachments", isDirectory: true).absoluteString
+        movedFolder = (try? store.readVersioned()).flatMap { Self.recordedManagedURI($0.record) }
+            .flatMap { MovedDraftFolder(recordedURI: $0, currentURI: currentURI) }
+        managedURI = movedFolder?.recordedURI ?? currentURI
+    }
+
+    static func recordedManagedURI(_ record: Store.VersionedRecord) -> String? {
+        let target: String?
+        switch record {
+        case .legacy(let record): target = record.operations.first?.targetURI
+        case .mixed(let record): target = mixedSaveAdds(record).first?.targetURI
+        case .availability(let record): target = record.operations.lazy.compactMap(\.targetURI).first
+        }
+        return target.flatMap(URL.init(string:))?.deletingLastPathComponent().absoluteString
+    }
+
+    static func recordedIdentities(_ record: Store.VersionedRecord) -> [String?] {
+        switch record {
+        case .legacy(let record): return record.operations.flatMap { [$0.source.identity, $0.stage?.identity] }
+        case .mixed(let record): return mixedSaveAdds(record).flatMap { [$0.source.identity, $0.stage?.identity] }
+        case .availability(let record): return record.operations.flatMap { op -> [String?] in
+            switch op.resource {
+            case .owned(let source, let stage, _, _): return [source.identity, stage?.identity]
+            case .borrowed(let proof): return [proof.identity]
+            case .none: return []
+            }
+        }
+        }
     }
 
     static func hasEvidence(databaseURL: URL) -> Bool {
@@ -640,6 +716,11 @@ final class NativeAttachmentDraftCoordinator {
         guard Self.uuid(session) != nil, session.utf8.count == 36, Self.equal(loaded.record.session.sessionID, session) else { throw Self.failure }
         if loaded.record.checkpointAdvance == nil, let last = loaded.record.operations.last, case .add = last {
             let editorBinding = try mixedAddEditor(loaded.record)
+            if let kept = try withoutUnwrittenRefusedFile(loaded.record) {
+                _ = try writeMixedAdd(kept, binding: loaded.binding, editorBinding: editorBinding, cancellation: cancellation)
+                acknowledge("draft-refused-file-dropped", "confirmed")
+                return try Self.summary(kept)
+            }
             let finished = try resumeMixedAdd(loaded.record, binding: loaded.binding, editorBinding: editorBinding,
                 cancellation: cancellation)
             return try Self.summary(finished)
@@ -658,6 +739,49 @@ final class NativeAttachmentDraftCoordinator {
         let binding = try writeMixed(loaded.record, binding: loaded.binding, cancellation: cancellation)
         try current(loaded.record.session.checkpoint); try requireMixed(binding, cancellation)
         return try Self.summary(loaded.record)
+    }
+    private func withoutUnwrittenRefusedFile(_ record: Store.MixedRecord) throws -> Store.MixedRecord? {
+        guard let last = record.operations.last, Store.isRefusedReservation(last), try nothingWritten(last.requestId) else { return nil }
+        return mixedRecord(record, checkpoint: record.session.checkpoint, operations: Array(record.operations.dropLast()))
+    }
+    private func withoutUnwrittenRefusedFile(_ record: Store.AvailabilityRecord) throws -> Store.AvailabilityRecord? {
+        guard let last = record.operations.last, Store.isRefusedReservation(last), try nothingWritten(last.requestId) else { return nil }
+        return availabilityRecord(record, checkpoint: record.session.checkpoint, operations: Array(record.operations.dropLast()))
+    }
+    private func nothingWritten(_ requestID: String) throws -> Bool {
+        let installation = ".mindwtr-install-" + requestID.replacingOccurrences(of: "-", with: "")
+        let managed = try NativeAttachmentFiles.filePath(movedFolder?.current(managedURI) ?? managedURI)
+        guard FileManager.default.fileExists(atPath: managed) else { return true }
+        return try !FileManager.default.contentsOfDirectory(atPath: managed).contains { $0.hasPrefix(installation) }
+    }
+    private func entry(_ uri: String) throws -> stat? {
+        var info = stat()
+        if lstat(try NativeAttachmentFiles.filePath(movedFolder?.current(uri) ?? uri), &info) == 0 { return info }
+        guard errno == ENOENT else { throw Self.failure }
+        return nil
+    }
+    private func goneWithItsFolder(_ uri: String, directoryIdentity: String) throws -> Bool {
+        if let folder = try entry(managedURI), sameInode(folder, directoryIdentity) { return false }
+        return try entry(uri) == nil
+    }
+    private func sameInode(_ info: stat, _ saved: String) -> Bool { saved.hasSuffix(":\(UInt64(info.st_ino))") }
+    func requireUnchangedDiscardedStage(_ op: Store.Operation) throws {
+        guard let reserved = op.stage, try !goneWithItsFolder(reserved.uri, directoryIdentity: reserved.directoryIdentity) else { return }
+        let folderURI = String(reserved.uri.dropLast("/stage".utf8.count))
+        guard let folder = try entry(folderURI) else { return }
+        guard let managed = try entry(managedURI), sameInode(managed, reserved.directoryIdentity),
+              folder.st_mode & S_IFMT == S_IFDIR, sameInode(folder, reserved.privateDirectoryIdentity),
+              try FileManager.default.contentsOfDirectory(atPath: NativeAttachmentFiles.filePath(movedFolder?.current(folderURI) ?? folderURI))
+                .allSatisfy({ $0 == "stage" }) else { throw Self.failure }
+        guard let copy = try entry(reserved.uri) else { return }
+        guard copy.st_mode & S_IFMT == S_IFREG, copy.st_nlink == 1, sameInode(copy, reserved.identity) else { throw Self.failure }
+    }
+    func discardedFileIsPresent(_ op: Store.Operation) throws -> Bool { try op.published != nil && entry(op.targetURI) != nil }
+    func requireUnchangedDiscardedFile(_ op: Store.Operation, cancellation: NativeAttachmentCancellation) throws {
+        guard let published = op.published, let reserved = op.stage else { throw Self.failure }
+        defer { jobs.drain() }
+        _ = try file(.verifyPublication(targetURI: op.targetURI, stage: stage(reserved),
+            sha256: published.sha256, size: published.size), cancellation: cancellation)
     }
     private func preflightAdvanceV3(_ record: Store.MixedRecord, admission: Bool) throws {
         guard let advance = record.checkpointAdvance else { throw Self.failure }
@@ -942,7 +1066,7 @@ final class NativeAttachmentDraftCoordinator {
                     let sourceValue = try mixedAddFile(.snapshotSource(sourceURI: op.source.sourceURI),
                         binding: binding, editorBinding: editorBinding, cancellation: cancellation)
                     let latest = try JSONDecoder().decode(Store.Source.self, from: Data(Self.json(sourceValue).utf8))
-                    guard latest == op.source, Self.equal(latest.sourceURI, op.source.sourceURI) else { throw Self.failure }
+                    guard latest.matches(saved: op.source) else { throw Self.failure }
                     try mixedAddBoundary(.beforePublication, binding: binding, editorBinding: editorBinding, cancellation: cancellation)
                     _ = try? mixedAddFile(.publishStage(stage: stage(op.stage!), targetURI: op.targetURI, sha256: op.source.sha256),
                         binding: binding, editorBinding: editorBinding, cancellation: cancellation)
@@ -1327,7 +1451,8 @@ final class NativeAttachmentDraftCoordinator {
             guard let target = op.targetURI else { throw Self.failure }
             let observed = try MixedSaveObservation.read(file(.snapshotBaseline(attachmentID: op.attachmentId, targetURI: target), cancellation: cancellation))
             guard let actual = observed.proof, actual.sha256 == expected.sha256, actual.size == expected.size,
-                  Self.equal(actual.identity, expected.identity), Self.equal(actual.directoryIdentity, expected.directoryIdentity) else { throw Self.failure }
+                  matchesSavedFileIdentity(actual.identity, saved: expected.identity),
+                  matchesSavedFileIdentity(actual.directoryIdentity, saved: expected.directoryIdentity) else { throw Self.failure }
         case .owned:
             let owned = try Self.availabilityOwnedOperation(op)
             guard let reserved = owned.stage, let expected = owned.published else { throw Self.failure }
@@ -1381,6 +1506,11 @@ final class NativeAttachmentDraftCoordinator {
             record = try finishAdvanceV5(record, binding: binding, editorBinding: editorBinding, cancellation: cancellation)
             return try Self.summary(record)
         }
+        if let kept = try withoutUnwrittenRefusedFile(record) {
+            _ = try writeAvailability(kept, binding: binding, editorBinding: editorBinding, cancellation: cancellation)
+            acknowledge("draft-refused-file-dropped", "confirmed")
+            return try Self.summary(kept)
+        }
         try preflightAvailabilityRecovery(record)
         binding = try writeAvailability(record, binding: binding, editorBinding: editorBinding, cancellation: cancellation)
         guard var op = record.operations.last else { return try Self.summary(record) }
@@ -1429,7 +1559,7 @@ final class NativeAttachmentDraftCoordinator {
                     binding: binding, editorBinding: editorBinding, cancellation: cancellation)
                 if proof == nil {
                     let raw = try availabilityFile(.snapshotSource(sourceURI: source.sourceURI), binding: binding, editorBinding: editorBinding, cancellation: cancellation)
-                    guard try JSONDecoder().decode(Store.Source.self, from: Data(Self.json(raw).utf8)) == source else { throw Self.failure }
+                    guard try JSONDecoder().decode(Store.Source.self, from: Data(Self.json(raw).utf8)).matches(saved: source) else { throw Self.failure }
                     try availabilityBoundary(.beforePublication, binding: binding, editorBinding: editorBinding, cancellation: cancellation)
                     _ = try? availabilityFile(.publishStage(stage: stage(reserved), targetURI: target, sha256: filled.sha256),
                         binding: binding, editorBinding: editorBinding, cancellation: cancellation)
@@ -1720,6 +1850,7 @@ final class NativeAttachmentDraftCoordinator {
     func retireAvailabilityStage(_ op: Store.AvailabilityOperation, cancellation: NativeAttachmentCancellation) throws -> String {
         try requireOwner(); try cancellation.check()
         guard case .owned(_, let reserved?, _, _) = op.resource, let target = op.targetURI else { throw Self.failure }
+        if try goneWithItsFolder(reserved.uri, directoryIdentity: reserved.directoryIdentity) { return "missing" }
         let raw = try file(.retirePrivateStage(stage: stage(reserved), targetURI: target,
             operationID: op.requestId.replacingOccurrences(of: "-", with: "")), cancellation: cancellation)
         guard Set(raw.keys) == Set(["status"]), let status = raw["status"] as? String, ["removed", "missing"].contains(status) else { throw Self.failure }
@@ -2162,6 +2293,8 @@ final class NativeAttachmentDraftCoordinator {
     func observeOwnedDiscardFilledStage(_ op: NativeAttachmentDraftStore.Operation,
                                        cancellation: NativeAttachmentCancellation) throws {
         guard let reserved = op.stage, let expected = op.filled else { throw Self.failure }
+        if try goneWithItsFolder(reserved.uri, directoryIdentity: reserved.directoryIdentity),
+           try goneWithItsFolder(op.targetURI, directoryIdentity: reserved.directoryIdentity) { return }
         defer { jobs.drain() }
         let value = try file(.observeFilledStage(stage: stage(reserved), sha256: expected.sha256, size: expected.size), cancellation: cancellation)
         guard Set(value.keys) == Set(["sha256", "size", "identity"]),
@@ -2225,6 +2358,7 @@ final class NativeAttachmentDraftCoordinator {
     func retireOwnedDiscardTarget(_ op: NativeAttachmentDraftStore.Operation,
                                   cancellation: NativeAttachmentCancellation) throws -> String {
         guard let proof = op.published else { throw Self.failure }
+        if try goneWithItsFolder(op.targetURI, directoryIdentity: proof.directoryIdentity) { return "absent" }
         defer { jobs.drain() }
         let value = try file(.retirePublished(targetURI: op.targetURI,
             proof: .init(sha256: proof.sha256, size: proof.size, identity: proof.identity,
@@ -2237,6 +2371,7 @@ final class NativeAttachmentDraftCoordinator {
     func retireOwnedDiscardStage(_ op: NativeAttachmentDraftStore.Operation,
                                  cancellation: NativeAttachmentCancellation) throws -> String {
         guard let reserved = op.stage else { throw Self.failure }
+        if try goneWithItsFolder(reserved.uri, directoryIdentity: reserved.directoryIdentity) { return "missing" }
         defer { jobs.drain() }
         let value = try file(.retirePrivateStage(stage: stage(reserved), targetURI: op.targetURI,
             operationID: op.requestId.replacingOccurrences(of: "-", with: "")), cancellation: cancellation)
@@ -2483,9 +2618,7 @@ final class NativeAttachmentDraftCoordinator {
                 if proof == nil {
                     try cancellation.check()
                     let latest = try JSONDecoder().decode(Store.Source.self, from: Data(Self.json(file(.snapshotSource(sourceURI: op.source.sourceURI), cancellation: cancellation)).utf8))
-                    guard Self.equal(latest.sourceURI, op.source.sourceURI), latest.sha256 == op.source.sha256,
-                          latest.size == op.source.size, latest.identity == op.source.identity,
-                          latest.cacheRootIdentity == op.source.cacheRootIdentity, latest.parentIdentity == op.source.parentIdentity else { throw Self.failure }
+                    guard latest.matches(saved: op.source) else { throw Self.failure }
                     #if DEBUG
                     try hooks?.boundary?(.beforePublication)
                     #endif
@@ -2605,13 +2738,14 @@ final class NativeAttachmentDraftCoordinator {
     private func file(_ request: NativeAttachmentDraftFileRequest, cancellation: NativeAttachmentCancellation,
                       ignoringCancellation: Bool = false) throws -> [String: Any] {
         if !ignoringCancellation { try cancellation.check() }
-        let id = try jobs.submitDraft(request, maximumReadBytes: maximumReadBytes)
+        let located = movedFolder?.locating(request)
+        let id = try jobs.submitDraft(located?.request ?? request, maximumReadBytes: maximumReadBytes)
         while true {
             let raw = jobs.takeDraft(id)
             if !raw.isEmpty {
                 let answer = try Self.object(raw, limit: 64 * 1024)
                 guard answer["id"] as? String == id, Set(answer.keys) == Set(["id", "value"]), let value = answer["value"] as? [String: Any] else { throw Self.failure }
-                return value
+                return located?.recordedReply(value) ?? value
             }
             if !ignoringCancellation && cancellation.isCancelled { jobs.abort(id) }
             Thread.sleep(forTimeInterval: 0.001)

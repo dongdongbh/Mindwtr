@@ -44,4 +44,54 @@ class CaptureOneTaskTest {
             oneTask.edits.map { it.getString("type") to it.getString("value") })
         assertEquals(asking.captureId, oneTask.captureId)
     }
+
+    private class Shell(var draft: CaptureDraft) {
+        var busy = false
+        val saves = mutableListOf<String>()
+        val posts = ArrayDeque<() -> Unit>()
+
+        fun ui(block: () -> Unit) { posts.addLast(block) }
+
+        fun perform(finished: () -> Unit, work: (Shell) -> Unit) {
+            busy = true
+            work(this)
+            ui { busy = false; finished() }
+        }
+
+        fun pump() {
+            if (busy) return
+            val next = draft.requests.firstOrNull()
+            if (next != null) {
+                draft = draft.copy(requests = draft.requests.drop(1))
+                return pump()
+            }
+            if (draft.queuedSave == null) return
+            draft = draft.copy(queuedSave = null)
+            saves += draft.text
+        }
+
+        fun drain() { repeat(20) { posts.removeFirstOrNull()?.invoke() ?: return } }
+    }
+
+    private val open = CaptureDraft.opened(JSONObject().put("options", JSONObject()))
+
+    @Test fun oneTaskIsSavedOnceWhenTheReadAnswersBeforeBusyClears() {
+        val shell = Shell(open.copy(text = "Trip @home\nBook flights", confirm = confirm, lineIds = listOf("a", "b")))
+
+        readThenPump(shell::perform, shell::ui, shell::pump, { _: Shell -> plan }) { shell.draft = shell.draft.asOneTask(it) }
+        shell.drain()
+
+        assertEquals(listOf("Trip @home"), shell.saves)
+        assertTrue(shell.draft.requests.isEmpty())
+    }
+
+    @Test fun anImportedLineIsReadWhenItsFileAnswersBeforeBusyClears() {
+        val shell = Shell(open)
+
+        readThenPump(shell::perform, shell::ui, shell::pump, { _: Shell -> "Imported line" }) { shell.draft = shell.draft.copy(text = it).reading() }
+        shell.drain()
+
+        assertEquals("Imported line", shell.draft.text)
+        assertTrue(shell.draft.requests.isEmpty())
+    }
 }

@@ -213,6 +213,11 @@ describe('date utils', () => {
         expect(normalizeClockTimeInput('9:05')).toBe('09:05');
         expect(normalizeClockTimeInput('905')).toBe('09:05');
         expect(normalizeClockTimeInput(' 1730 ')).toBe('17:30');
+        expect(normalizeClockTimeInput('9.05')).toBe('09:05');
+        expect(normalizeClockTimeInput(' 17.30 ')).toBe('17:30');
+        expect(normalizeClockTimeInput('24.00')).toBeNull();
+        expect(normalizeClockTimeInput('9.5')).toBeNull();
+        expect(normalizeClockTimeInput('9.30.15')).toBeNull();
         expect(normalizeClockTimeInput('')).toBe('');
         expect(normalizeClockTimeInput('24:00')).toBeNull();
         expect(normalizeClockTimeInput('9am')).toBeNull();
@@ -263,7 +268,7 @@ describe('date utils', () => {
         expect(safeFormatDate('2025-01-02T15:04:00', 'p')).toBe('15:04');
 
         configureDateFormatting({ language: 'en', dateFormat: 'system', timeFormat: '12h', systemLocale: 'en-US' });
-        expect(safeFormatDate('2025-01-02T15:04:00', 'p')).toBe('03:04 PM');
+        expect(safeFormatDate('2025-01-02T15:04:00', 'p')).toBe('3:04 PM');
 
         configureDateFormatting({ language: 'en', dateFormat: 'ymd', timeFormat: '24h', systemLocale: 'en-US' });
         expect(safeFormatDate('2025-01-02T15:04:00', 'Pp')).toBe('2025-01-02 15:04');

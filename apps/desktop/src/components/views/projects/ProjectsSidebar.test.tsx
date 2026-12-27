@@ -16,6 +16,8 @@ const allTagsId = '__all__';
 const noTagsId = '__none__';
 
 const translations: Record<string, string> = {
+    'review.expandEverything': 'Expand projects',
+    'review.collapseEverything': 'Collapse all',
     'common.cancel': 'Cancel',
     'projects.activeSection': 'Active projects',
     'projects.allTags': 'All tags',
@@ -169,11 +171,13 @@ function renderSidebarWithSpy(
     projectTaskSummaryById: Map<string, ProjectTaskSummary> = new Map(),
     onActivateProject = vi.fn(),
     tagFilter: Partial<Pick<ComponentProps<typeof ProjectsSidebar>, 'selectedTag' | 'tagOptions'>> = {},
+    tasksByProjectId?: Map<string, Task[]>,
 ) {
 
     const renderResult = render(
         <ProjectsSidebar
             t={t}
+            tasksByProjectId={tasksByProjectId}
             selectedTag={tagFilter.selectedTag ?? allTagsId}
             noAreaId={noAreaId}
             allTagsId={allTagsId}
@@ -470,6 +474,146 @@ describe('ProjectsSidebar', () => {
         renderSidebarWithSpy();
 
         expect(screen.queryByLabelText('Area')).not.toBeInTheDocument();
+    });
+
+    it('expands project tasks individually and together in project order', () => {
+        const tasks = {
+            a: [
+                { ...buildTask('a-later', 'Second', 'next', 'a'), order: 2 },
+                { ...buildTask('b-earlier', 'First', 'next', 'a'), order: 1 },
+            ],
+            b: [buildTask('three', 'Waiting', 'waiting', 'b')],
+        };
+        const select = vi.fn();
+        renderSidebarWithSpy(select, [buildProject('a', 'Alpha', 0), buildProject('b', 'Beta', 1)],
+            buildProjectTaskSummaryById(tasks), vi.fn(), {}, new Map(Object.entries(tasks)));
+        expect(screen.queryByText('First')).toBeNull();
+        fireEvent.click(screen.getByRole('button', { name: 'Alpha (2)' }));
+        expect(select).not.toHaveBeenCalled();
+        expect(screen.getAllByRole('listitem').map((item) => item.textContent)).toEqual(['First', 'Second']);
+        fireEvent.click(screen.getByText('Expand projects'));
+        expect(screen.getByText('Waiting')).toBeInTheDocument();
+        fireEvent.click(screen.getByText('Collapse all'));
+        expect(screen.queryByText('First')).toBeNull();
+        expect(screen.queryByText('Waiting')).toBeNull();
+    });
+
+    it.each([
+        ['manual order', undefined, ['Plan 1', 'Plan 2', 'Pack 1', 'Pack 2', 'Loose']],
+        ['the saved due date sort', 'due', ['Plan 2', 'Plan 1', 'Pack 2', 'Pack 1', 'Loose']],
+    ] as const)('lists tasks by section with %s', (_name, taskSortBy, expected) => {
+        const section = (id: string, order: number) => ({ id, title: id, projectId: 'a', order, createdAt: now, updatedAt: now });
+        useTaskStore.setState({ _allSections: [section('pack', 1), section('plan', 0)] });
+        const tasks = { a: [
+            { ...buildTask('1', 'Loose', 'next', 'a'), order: 0 },
+            { ...buildTask('2', 'Plan 1', 'next', 'a'), order: 1, sectionId: 'plan' },
+            { ...buildTask('3', 'Pack 1', 'next', 'a'), order: 2, sectionId: 'pack' },
+            { ...buildTask('4', 'Plan 2', 'next', 'a'), order: 3, sectionId: 'plan', dueDate: '2026-09-02' },
+            { ...buildTask('5', 'Pack 2', 'next', 'a'), order: 4, sectionId: 'pack', dueDate: '2026-09-03' },
+        ] };
+        renderSidebarWithSpy(vi.fn(), [{ ...buildProject('a', 'Alpha', 0), taskSortBy }],
+            buildProjectTaskSummaryById(tasks), vi.fn(), {}, new Map(Object.entries(tasks)));
+        fireEvent.click(screen.getByRole('button', { name: 'Alpha (5)' }));
+        expect(screen.getAllByRole('listitem').map((item) => item.textContent)).toEqual(expected);
+        useTaskStore.setState({ _allSections: [] });
+    });
+
+    const renderExpandableRow = (project: Partial<Project> = {}) => {
+        const tasks = { a: [buildTask('one', 'First', 'next', 'a'), buildTask('two', 'Second', 'next', 'a')] };
+        const select = vi.fn();
+        const activate = vi.fn();
+        renderSidebarWithSpy(select, [{ ...buildProject('a', 'Alpha', 0), ...project }, buildProject('b', 'Beta', 1)],
+            buildProjectTaskSummaryById(tasks), activate, {}, new Map(Object.entries(tasks)));
+        const row = document.querySelector('[data-project-id="a"]') as HTMLElement;
+        const toggle = screen.getByRole('button', { name: 'Alpha (2)' });
+        return { row, toggle, select, activate };
+    };
+
+    it('keeps the name of a project row when its tasks are listed', () => {
+        const { row, toggle } = renderExpandableRow();
+        expect(row).toHaveAccessibleName('Alpha 2');
+
+        fireEvent.click(toggle);
+
+        expect(screen.getByRole('button', { name: 'First' })).toBeInTheDocument();
+        expect(row).toHaveAccessibleName('Alpha 2');
+        expect(row).not.toContainElement(screen.getByRole('list'));
+    });
+
+    it('moves with Tab from a project row through its controls and listed tasks to the next row', async () => {
+        const user = userEvent.setup();
+        const { row, toggle } = renderExpandableRow();
+        fireEvent.click(toggle);
+        row.focus();
+        for (const name of ['taskEdit.dragChecklistItem', 'Add to focus', 'Alpha (2)', 'First', 'Second']) {
+            await user.tab();
+            expect(document.activeElement).toHaveAccessibleName(name);
+        }
+        await user.tab();
+        expect(document.querySelector('[data-project-id="b"]')).toHaveFocus();
+    });
+
+    it('opens the project menu from a listed task and returns focus to the row', async () => {
+        const { row, toggle } = renderExpandableRow();
+        fireEvent.click(toggle);
+
+        fireEvent.contextMenu(screen.getByRole('button', { name: 'First' }));
+        expect(screen.getByRole('menu')).toBeInTheDocument();
+        fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' });
+
+        await waitFor(() => expect(row).toHaveFocus());
+    });
+
+    it('selects and focuses the project from the space around its listed tasks', () => {
+        const { row, toggle, select, activate } = renderExpandableRow();
+        fireEvent.click(toggle);
+        const list = screen.getByRole('list');
+
+        fireEvent.mouseDown(list, { button: 0 });
+        fireEvent.click(list);
+
+        expect(row).toHaveFocus();
+        expect(select).toHaveBeenCalledWith('a');
+        expect(activate).toHaveBeenCalledWith('a');
+    });
+
+    it('moves focus to the row from the space around its listed tasks while a text field is being edited', async () => {
+        const { row, toggle, activate } = renderExpandableRow();
+        fireEvent.click(toggle);
+        const field = document.body.appendChild(document.createElement('input'));
+        field.focus();
+
+        await userEvent.setup().click(screen.getByRole('list'));
+
+        expect(row).toHaveFocus();
+        await waitFor(() => expect(activate).toHaveBeenCalledWith('a'));
+        field.remove();
+    });
+
+    it('does not select the project on mouse down or key press on a listed task', () => {
+        const { toggle, select, activate } = renderExpandableRow();
+        fireEvent.click(toggle);
+        const task = screen.getByRole('button', { name: 'First' });
+
+        fireEvent.mouseDown(task, { button: 0 });
+        task.focus();
+        fireEvent.keyDown(task, { key: 'Enter' });
+
+        expect(select).not.toHaveBeenCalled();
+        expect(activate).not.toHaveBeenCalled();
+    });
+
+    it('opens a listed task in its project (#1116)', () => {
+        const tasks = { a: [buildTask('one', 'First', 'next', 'a')] };
+        const select = vi.fn();
+        const activate = vi.fn();
+        renderSidebarWithSpy(select, [buildProject('a', 'Alpha', 0)],
+            buildProjectTaskSummaryById(tasks), activate, {}, new Map(Object.entries(tasks)));
+        fireEvent.click(screen.getByRole('button', { name: 'Alpha (1)' }));
+        fireEvent.click(screen.getByRole('button', { name: 'First' }));
+        expect(select).toHaveBeenCalledWith('a');
+        expect(activate).toHaveBeenCalledWith('a');
+        expect(useTaskStore.getState().highlightTaskId).toBe('one');
     });
 
     it('keeps no-next warnings but removes task previews from compact project rows', () => {

@@ -16,7 +16,7 @@ describe('buildTaskRowSwipeActions (#1464)', () => {
     it('labels and targets the actions', () => {
         const { swipeRight, swipeLeft } = buildTaskRowSwipeActions({ task: { status: 'inbox' }, t });
         expect(swipeRight).toEqual([
-            { id: 'done', label: '[common.done]', status: 'done', enabled: true },
+            { id: 'done', label: '[status.done]', status: 'done', enabled: true },
             { id: 'focus', label: '[digest.focus]', focused: false, enabled: true },
         ]);
         expect(swipeLeft.map((action) => action.label)).toEqual(['[nav.sectionOrganize]', '[task.dates]', '[common.delete]']);

@@ -267,7 +267,7 @@ describe('mobile sync service behind fake ports', () => {
         service.__mobileSyncTestUtils.clearFollowUpForTests();
       }
       expect(put).toHaveBeenCalledTimes(4);
-      expect(fake.saved).toHaveLength(4);
+      expect(fake.saved).toHaveLength(0);
       expect(fake.logs.filter((line) => line.message === 'Sync follow-up scheduled')).toHaveLength(4);
       expect(forced).toHaveLength(2);
       expect(forced[0].extra).toMatchObject({ reason: 'server-contribution', backend: 'cloud', step: 'write-remote',
@@ -283,6 +283,95 @@ describe('mobile sync service behind fake ports', () => {
     } finally {
       service.__mobileSyncTestUtils.clearFollowUpForTests();
       signatures.mockRestore();
+    }
+  });
+
+  it('leaves the attachment cleanup for the next sync when the self-hosted server merged another device\'s change', async () => {
+    const fake = createFakeHost({ values: { [SYNC_BACKEND_KEY]: 'cloud', [CLOUD_PROVIDER_KEY]: 'selfhosted',
+      [CLOUD_URL_KEY]: 'https://sync.example.com' }, secrets: { [CLOUD_TOKEN_KEY]: 'token' } });
+    const data = emptyData();
+    fake.host.localData.getData = async () => data;
+    fake.host.core!.getInMemoryAppDataSnapshot = () => data;
+    const at = '2026-10-01T00:00:00.000Z';
+    const withTask = (id: string): AppData => ({
+      ...data, tasks: [{ id, title: id, status: 'inbox', tags: [], contexts: [], createdAt: at, updatedAt: at }],
+    });
+    fake.host.core!.cloudGetJson = vi.fn(async () => withTask('there')) as never;
+    const answers = [{ serverMergedRemoteData: true }, { serverMergedRemoteData: false }];
+    fake.host.core!.cloudPutJson = vi.fn(async () => answers.shift()) as never;
+    fake.host.core!.performSyncCycle = vi.fn(async (io) => {
+      const merged = withTask('here');
+      await io.readLocal();
+      await io.readRemote();
+      await io.writeRemote(merged);
+      return { status: 'success', stats: emptyStats, data: merged } as never;
+    });
+    const runCleanup = vi.fn(async ({ appData }: { appData: AppData }) => ({ appData, shouldInvalidateFastSyncState: false }));
+    fake.host.attachments.runCleanup = runCleanup as never;
+    const service = createMobileSyncService(fake.host);
+    try {
+      await expect(service.performMobileSync(undefined, { manual: true })).resolves.toMatchObject({ success: true });
+      expect(fake.host.core!.cloudPutJson).toHaveBeenCalledTimes(1);
+      expect(runCleanup).not.toHaveBeenCalled();
+      service.__mobileSyncTestUtils.clearFollowUpForTests();
+
+      await expect(service.performMobileSync(undefined, { manual: true })).resolves.toMatchObject({ success: true });
+      expect(runCleanup).toHaveBeenCalledTimes(1);
+    } finally {
+      service.__mobileSyncTestUtils.clearFollowUpForTests();
+    }
+  });
+
+  it('gets a change that reaches the self-hosted server just after the read, and asks for the version again on every sync', async () => {
+    const fake = createFakeHost({ values: { [SYNC_BACKEND_KEY]: 'cloud', [CLOUD_PROVIDER_KEY]: 'selfhosted',
+      [CLOUD_URL_KEY]: 'https://sync.example.com' }, secrets: { [CLOUD_TOKEN_KEY]: 'token' } });
+    const at = '2026-10-01T00:00:00.000Z';
+    let local = emptyData();
+    fake.host.localData.getData = async () => structuredClone(local);
+    fake.host.localData.saveData = async (data) => { local = structuredClone(data); };
+    fake.host.core!.getInMemoryAppDataSnapshot = () => structuredClone(local);
+    fake.host.core!.performSyncCycle = performSyncCycle;
+    const server = { data: null as AppData | null, version: 0 };
+    const otherDeviceAdds = (id: string) => {
+      server.data = { ...server.data!, tasks: [...server.data!.tasks, { ...server.data!.tasks[0], id, title: id }] };
+      server.version += 1;
+    };
+    let afterRead: (() => void) | undefined;
+    fake.host.core!.cloudHeadJson = vi.fn(async () => ({ exists: server.data !== null, fingerprint: `version-${server.version}` })) as never;
+    const get = vi.fn(async () => {
+      const read = structuredClone(server.data);
+      afterRead?.();
+      afterRead = undefined;
+      return read;
+    });
+    fake.host.core!.cloudGetJson = get as never;
+    fake.host.core!.cloudPutJson = vi.fn(async (_url: string, data: AppData) => {
+      server.data = structuredClone(data);
+      server.version += 1;
+      return { fingerprint: `version-${server.version}`, serverMergedRemoteData: false };
+    }) as never;
+    const service = createMobileSyncService(fake.host);
+    const syncedIds = async () => {
+      await expect(service.performMobileSync()).resolves.toMatchObject({ success: true });
+      return local.tasks.map((task) => task.id).sort();
+    };
+    try {
+      local = { ...local, tasks: [{ id: 'here', title: 'here', status: 'inbox', tags: [], contexts: [], createdAt: at, updatedAt: at }] };
+      expect(await syncedIds()).toEqual(['here']);
+
+      otherDeviceAdds('there-1');
+      afterRead = () => otherDeviceAdds('there-2');
+      expect(await syncedIds()).toEqual(['here', 'there-1']);
+      expect(await syncedIds()).toEqual(['here', 'there-1', 'there-2']);
+
+      get.mockClear();
+      expect(await syncedIds()).toEqual(['here', 'there-1', 'there-2']);
+      expect(get).not.toHaveBeenCalled();
+
+      otherDeviceAdds('there-3');
+      expect(await syncedIds()).toEqual(['here', 'there-1', 'there-2', 'there-3']);
+    } finally {
+      service.__mobileSyncTestUtils.clearFollowUpForTests();
     }
   });
 
@@ -1018,6 +1107,27 @@ describe('mobile sync service behind fake ports', () => {
     expect(JSON.parse(fake.values.get(SYNC_ENCRYPTION_STATE_KEY)!)).toEqual({ state: 'off', partlyEncryptedScope: scope });
   });
 
+  it('runs the attachment pass of an encrypting device without reading remote files for ciphertext', async () => {
+    const fake = createFakeHost({ values: WEBDAV_VALUES, secrets: { [WEBDAV_PASSWORD_KEY]: 'secret',
+      [SYNC_ENCRYPTION_KEY_KEY]: Buffer.from(new Uint8Array(32).fill(1)).toString('base64') } });
+    fake.values.set(SYNC_ENCRYPTION_STATE_KEY, JSON.stringify({
+      state: 'enabled', discoveredSalt: '02'.repeat(16), discoveredParams: { mKib: 19456, t: 2, p: 1 },
+    }));
+    const attachmentPasses = vi.fn(async () => false as const);
+    fake.host.attachments.hasPendingWork = async () => true;
+    fake.host.attachments.hasCompletedPresenceReconciliation = async () => true;
+    fake.host.attachments.syncWebdav = attachmentPasses;
+    const probe = vi.fn(async () => 'mixed' as const);
+    fake.host.encryption = { ...fake.host.encryption, probeLocationCiphertext: probe };
+    const service = createMobileSyncService(fake.host);
+
+    const result = await service.performMobileSync(undefined, { manual: true });
+
+    expect(result.success).toBe(true);
+    expect(attachmentPasses).toHaveBeenCalled();
+    expect(probe).not.toHaveBeenCalled();
+  });
+
   describe('hands one transfer admission to every attachment pass of a cycle (D9b W7)', () => {
     const withFile = (): AppData => ({ ...emptyData(), tasks: [{ id: 't1', title: 'T', status: 'inbox', tags: [], contexts: [],
       createdAt: '2026-09-01T00:00:00.000Z', updatedAt: '2026-09-01T00:00:00.000Z',
@@ -1398,6 +1508,110 @@ describe('mobile sync service behind fake ports', () => {
     expect(fake.logs.some((line) => line.message === (kind === 'local-abort' ? 'Sync cycle requeued' : 'Sync failed'))).toBe(true);
     await expect(service.performMobileSync(undefined, options)).resolves.toMatchObject({ success: true });
     expect(release).toHaveBeenCalledTimes(2);
+  });
+
+  describe('iCloud activation probe read position', () => {
+    const withCloudKit = (failWrite = false) => {
+      const fake = createFakeHost({ values: { [SYNC_BACKEND_KEY]: 'off' } });
+      const events: string[] = [];
+      const readFlags: Array<boolean | undefined> = [];
+      const writeFlags: Array<boolean | undefined> = [];
+      fake.host.cloudKit = {
+        isAvailable: () => true,
+        ensureReady: async () => undefined,
+        read: async (options) => { readFlags.push(options.activationProbe); events.push('read'); return emptyData(); },
+        write: async (_data, options) => {
+          writeFlags.push(options.activationProbe);
+          events.push('write');
+          if (failWrite) throw new Error('CloudKit operation failed');
+        },
+        commitReadPosition: async () => { events.push('commit'); },
+        syncAttachments: async () => false,
+      };
+      fake.host.localData.saveData = async (data) => { fake.saved.push(data); events.push('save'); };
+      return { fake, events, readFlags, writeFlags };
+    };
+    const probe = { activationProbe: true, manual: true, configOverride: { backend: 'cloudkit' as const } };
+
+    it('tells the port which read and write belong to the probe and never commits the probe position', async () => {
+      const { fake, events, readFlags, writeFlags } = withCloudKit();
+      const service = createMobileSyncService(fake.host);
+
+      await expect(service.performMobileSync(undefined, probe)).resolves.toMatchObject({ success: true });
+
+      expect(readFlags).toEqual([true]);
+      expect(writeFlags).toEqual([true]);
+      expect(events).not.toContain('commit');
+      expect(events).not.toContain('save');
+    });
+
+    it('commits the kept probe position once, in the sync that merges and saves its data', async () => {
+      const { fake, events, readFlags } = withCloudKit();
+      const service = createMobileSyncService(fake.host);
+      await service.performMobileSync(undefined, probe);
+      fake.values.set(SYNC_BACKEND_KEY, 'cloudkit');
+      events.length = 0;
+
+      await expect(service.performMobileSync(undefined, { manual: true })).resolves.toMatchObject({ success: true });
+
+      expect(readFlags).toEqual([true, false]);
+      expect(events.filter((event) => event === 'commit')).toHaveLength(1);
+      expect(events.indexOf('commit')).toBeGreaterThan(events.indexOf('save'));
+    });
+
+    it('forgets the iCloud read position before the read when the library here became smaller', async () => {
+      const { fake } = withCloudKit();
+      const position = '@mindwtr_cloudkit_read_position_v1';
+      const positionsAtRead: Array<string | undefined> = [];
+      fake.host.cloudKit!.read = async () => {
+        positionsAtRead.push(fake.values.get(position));
+        return null;
+      };
+      fake.values.set(SYNC_BACKEND_KEY, 'cloudkit');
+      const known = (count: number) => JSON.stringify({ sizes: [[count, count], [0, 0], [0, 0], [0, 0], [0, 0]], newestUpdate: 0, stillSmallerAfterFullRead: false });
+      const syncWithKnown = async (count: number) => {
+        positionsAtRead.length = 0;
+        fake.values.set(position, 'position');
+        fake.values.set('@mindwtr_cloudkit_library_size_v1', known(count));
+        await expect(createMobileSyncService(fake.host).performMobileSync(undefined, { manual: true })).resolves.toMatchObject({ success: true });
+      };
+
+      await syncWithKnown(0);
+      expect(positionsAtRead[0]).toBe('position');
+      await syncWithKnown(50);
+      expect(positionsAtRead[0]).toBeUndefined();
+      expect(JSON.parse(fake.values.get('@mindwtr_cloudkit_library_size_v1')!).sizes[0][0]).toBeLessThan(50);
+    });
+
+    it('keeps the old read position when the iCloud library size cannot be saved, and moves both in the next sync', async () => {
+      const { fake, events } = withCloudKit();
+      fake.values.set(SYNC_BACKEND_KEY, 'cloudkit');
+      const size = '@mindwtr_cloudkit_library_size_v1';
+      const setItem = fake.host.storage.setItem;
+      fake.host.storage.setItem = async (name, value) => {
+        if (name === size) throw new Error('No space left on device');
+        await setItem(name, value);
+      };
+      const service = createMobileSyncService(fake.host);
+
+      await expect(service.performMobileSync(undefined, { manual: true })).resolves.toMatchObject({ success: true });
+      expect(events).toContain('read');
+      expect(events).not.toContain('commit');
+
+      fake.host.storage.setItem = setItem;
+      await expect(service.performMobileSync(undefined, { manual: true })).resolves.toMatchObject({ success: true });
+      expect(events.filter((event) => event === 'commit')).toHaveLength(1);
+      expect(fake.values.get(size)).toBeDefined();
+    });
+
+    it('never commits a probe that fails after its read', async () => {
+      const { fake, events } = withCloudKit(true);
+      const service = createMobileSyncService(fake.host);
+
+      await expect(service.performMobileSync(undefined, probe)).resolves.toMatchObject({ success: false });
+
+      expect(events).toEqual(['read', 'write']);
+    });
   });
 
   it('does nothing in sandbox mode', async () => {

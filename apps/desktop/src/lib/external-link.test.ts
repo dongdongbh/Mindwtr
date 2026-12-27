@@ -37,6 +37,12 @@ describe('external links', () => {
         });
         expect(JSON.stringify(mocks.warn.mock.calls)).not.toContain('Note%');
     });
+    it.each(['message://%3Cid@mail.example%3E', 'x-devonthink-item://7AECE09A'])('reports that no app can open %s instead of trying a browser', async (href) => {
+        const browser = vi.spyOn(window, 'open');
+        mocks.open.mockRejectedValue(new Error('No handler'));
+        await expect(openExternalLink(href, 'markdown')).rejects.toThrow('No handler');
+        expect(browser).not.toHaveBeenCalled();
+    });
     it('does not hand off or log UpNote from sandbox', async () => {
         mocks.sandbox = true;
         await expect(openExternalLink(uri, 'attachment')).rejects.toThrow('sandbox');

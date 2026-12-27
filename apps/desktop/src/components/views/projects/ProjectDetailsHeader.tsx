@@ -1,5 +1,4 @@
-import { format } from 'date-fns';
-import { safeParseDate, tFallback, type Project } from '@mindwtr/core';
+import { safeFormatDate, safeParseDate, tFallback, type Project } from '@mindwtr/core';
 import { Calendar, CheckCircle, Copy, FolderOpenDot, FolderPlus, Loader2, MoreHorizontal, RotateCcw, Signal, SlidersHorizontal, Trash2, XCircle } from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
@@ -108,7 +107,7 @@ export function ProjectDetailsHeader({
         ...(dueDateValue ? [{
             key: 'due',
             icon: Calendar,
-            label: `${dueLabelPrefix}: ${format(dueDateValue, 'MMM d')}`,
+            label: `${dueLabelPrefix}: ${safeFormatDate(dueDateValue, 'MMM d')}`,
         }] : []),
     ];
     useLayoutEffect(() => {

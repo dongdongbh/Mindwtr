@@ -135,6 +135,7 @@ describe('explicit trusted-local encryption upgrade', () => {
         expect(JSON.parse(new TextDecoder().decode(await decryptSyncArtifact(f.files.get('data.json.enc')!, f.material.key, undefined, { kind: 'document' }))))
             .toEqual(toRemoteSyncDocument(local));
         expect(f.statePort.read()?.incompleteTransition).toBeUndefined();
+        expect(f.statePort.read()?.confirmedFormatVersion).toBe(2);
         expect(await f.remote.list()).toHaveLength(2);
         const manifest = [...f.files].find(([name]) => name.startsWith('.mindwtr-legacy-inventory-'))!;
         const mapping = JSON.parse(new TextDecoder().decode(await decryptSyncArtifact(manifest[1], f.material.key, defaultSyncCryptoPrimitives, { kind: 'recovery', artifactName: 'legacy-inventory' })));
@@ -187,6 +188,34 @@ describe('explicit trusted-local encryption upgrade', () => {
         expect(f.statePort.read()?.incompleteTransition).toBeUndefined();
         expect(await decryptSyncArtifact(f.files.get('attachments/file.txt')!, f.material.key,
             defaultSyncCryptoPrimitives, { kind: 'attachment', cloudKey: 'attachments/file.txt' })).toEqual(attachmentBytes);
+    });
+
+    it.each([false, true])('reports progress that counts only existing entries and reaches its total after cleanup (resumed %s)', async (resumed) => {
+        const f = await fixture();
+        const list = f.remote.list;
+        const remove = f.remote.remove;
+        const events: { completed: number; total: number; writes: number; removed: number }[] = [];
+        let removed = 0;
+        const remote: SyncEncryptionRemotePort = {
+            ...f.remote,
+            list: async () => [...await list(), { name: 'data.json', kind: 'document' }, { name: 'missing.json.enc', kind: 'document' }],
+            remove: async (name, expected) => { await remove(name, expected); removed += 1; },
+        };
+        if (resumed) {
+            f.interruptWrite(4);
+            await expect(runUpgradeSyncEncryptionOverRemote('phrase', async () => local, remote, f.cache, f.statePort)).rejects.toThrow('interrupted');
+            f.interruptWrite(null);
+            f.writes.length = 0;
+        }
+        await runUpgradeSyncEncryptionOverRemote('phrase', async () => local, remote, f.cache, f.statePort,
+            ({ completed, total }) => events.push({ completed, total, writes: f.writes.length, removed }));
+        const total = 3 + 1 + 1 + 1 + 1;
+        expect(events.map((event) => event.total)).toEqual(events.map(() => total));
+        expect(events.map((event) => event.completed)).toEqual(Array.from({ length: total + 1 }, (_, index) => index));
+        expect(events.at(-1)).toMatchObject({ completed: total, removed: 1 });
+        const attachmentWrite = f.writes.indexOf('attachments/file.txt') + 1;
+        expect(events.some((event) => event.writes === attachmentWrite && event.completed > 4)).toBe(true);
+        expect(events.some((event) => event.writes === f.writes.length && event.removed === 0)).toBe(true);
     });
 
     it('retains the upgrade journal after a final state failure and completes on retry', async () => {
@@ -415,10 +444,11 @@ describe('explicit trusted-local encryption upgrade', () => {
                 updatedAt: '2026-11-03T00:00:00Z',
             }],
         };
+        await f.statePort.write({ state: 'enabled' });
         await runUpgradeSyncEncryptionOverRemote('phrase', async () => secondDeviceLocal, f.remote, f.cache, f.statePort);
         expect(f.files).toEqual(beforeFiles);
         expect(f.writes).toHaveLength(writeCount);
-        expect(f.statePort.read()?.state).toBe('enabled');
+        expect(f.statePort.read()).toMatchObject({ state: 'enabled', confirmedFormatVersion: 2 });
     });
 
     it('finishes an interrupted upgrade locally when another device already upgraded every remote entry', async () => {
@@ -442,7 +472,7 @@ describe('explicit trusted-local encryption upgrade', () => {
         expect(f.writes).toHaveLength(writeCount);
         expect(savedKeys).toEqual([f.material.key]);
         expect(f.statePort.read()).toEqual({
-            state: 'enabled', discoveredSalt: bytesToHex(f.material.salt), discoveredParams: f.material.params,
+            state: 'enabled', discoveredSalt: bytesToHex(f.material.salt), discoveredParams: f.material.params, confirmedFormatVersion: 2,
         });
     });
 

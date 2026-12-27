@@ -17,6 +17,7 @@ import {
     resolveFeatureFlags,
     sanitizePomodoroDurations,
     TASK_EDITOR_SECTION_ORDER,
+    resolveNewProjectTaskStatus,
 } from '@mindwtr/core';
 
 import { useEffect, useRef, useState } from 'react';
@@ -53,6 +54,10 @@ type Labels = {
     focusIncludeStartDatesDesc: string;
     defaultProjectFlowMode: string;
     defaultProjectFlowModeDesc: string;
+    defaultProjectTaskStatus: string;
+    defaultProjectTaskStatusDesc: string;
+    projectTaskStatusNext: string;
+    projectTaskStatusSomeday: string;
     projectFlowParallel: string;
     projectFlowSequential: string;
     inboxProcessing: string;
@@ -192,6 +197,33 @@ const resolveTaskEditorLayout = (settings: AppSettings) => {
         : (settings.gtd?.taskEditor?.hidden ?? defaultHidden);
     return { order, hidden: new Set(savedHidden), defaultHidden };
 };
+
+function ChoiceButtons<T extends string>({ options, value, onChange }: {
+    options: Array<{ id: T; label: string }>;
+    value: T;
+    onChange: (value: T) => void;
+}) {
+    return (
+        <div className="flex items-center gap-1 rounded-lg border border-border bg-muted/40 p-1 shrink-0">
+            {options.map((option) => (
+                <button
+                    key={option.id}
+                    type="button"
+                    aria-pressed={value === option.id}
+                    onClick={() => onChange(option.id)}
+                    className={cn(
+                        'rounded-md px-2.5 py-1.5 text-sm font-medium transition-colors focus:outline-none focus:ring-2 focus:ring-primary/40',
+                        value === option.id
+                            ? 'bg-background text-foreground shadow-sm'
+                            : 'text-muted-foreground hover:text-foreground hover:bg-background/60'
+                    )}
+                >
+                    {option.label}
+                </button>
+            ))}
+        </div>
+    );
+}
 
 export function SettingsGtdPage({
     t,
@@ -591,32 +623,24 @@ export function SettingsGtdPage({
                     />
                 </SettingRow>
                 <SettingRow padded settingsKey="defaultProjectFlowMode" title={t.defaultProjectFlowMode} description={t.defaultProjectFlowModeDesc}>
-                    <div className="flex items-center gap-1 rounded-lg border border-border bg-muted/40 p-1 shrink-0">
-                        {([
+                    <ChoiceButtons
+                        options={[
                             { id: 'parallel', label: t.projectFlowParallel },
                             { id: 'sequential', label: t.projectFlowSequential },
-                        ] satisfies Array<{ id: DefaultProjectFlowMode; label: string }>).map((option) => {
-                            const selected = defaultProjectFlowMode === option.id;
-                            return (
-                                <button
-                                    key={option.id}
-                                    type="button"
-                                    aria-pressed={selected}
-                                    onClick={() => {
-                                        updateGtdSettings({ defaultProjectFlowMode: option.id });
-                                    }}
-                                    className={cn(
-                                        'rounded-md px-2.5 py-1.5 text-sm font-medium transition-colors focus:outline-none focus:ring-2 focus:ring-primary/40',
-                                        selected
-                                            ? 'bg-background text-foreground shadow-sm'
-                                            : 'text-muted-foreground hover:text-foreground hover:bg-background/60'
-                                    )}
-                                >
-                                    {option.label}
-                                </button>
-                            );
-                        })}
-                    </div>
+                        ]}
+                        value={defaultProjectFlowMode}
+                        onChange={(value) => updateGtdSettings({ defaultProjectFlowMode: value })}
+                    />
+                </SettingRow>
+                <SettingRow padded settingsKey="defaultProjectTaskStatus" title={t.defaultProjectTaskStatus} description={t.defaultProjectTaskStatusDesc}>
+                    <ChoiceButtons
+                        options={[
+                            { id: 'next', label: t.projectTaskStatusNext },
+                            { id: 'someday', label: t.projectTaskStatusSomeday },
+                        ]}
+                        value={resolveNewProjectTaskStatus(safeSettings)}
+                        onChange={(value) => updateGtdSettings({ defaultProjectTaskStatus: value })}
+                    />
                 </SettingRow>
             </div>
             <SettingsDisclosureCard

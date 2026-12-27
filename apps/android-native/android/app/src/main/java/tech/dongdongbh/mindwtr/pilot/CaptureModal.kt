@@ -104,7 +104,7 @@ fun CaptureModalScreen(model: InboxViewModel, modal: CaptureModal) = with(model.
     Box(Modifier.fillMaxSize().background(c.bg).systemBarsPadding().imePadding().semantics { testTagsAsResourceId = true }.testTag("capture-modal")) {
         Column(Modifier.fillMaxSize()) {
 
-            if (model.failedAction != null) FailureBanner(model.error.orEmpty()) { OwedRetry(model) }
+            if (model.failedAction != null || (model.error != null && Workspace.hostStopped)) FailureBanner(model.error.orEmpty()) { OwedRetry(model) }
 
             BoxWithConstraints(Modifier.fillMaxWidth().weight(1f)) {
                 Column(Modifier.verticalScroll(rememberScrollState()).heightIn(min = maxHeight).padding(16.dp), verticalArrangement = Arrangement.Center) {

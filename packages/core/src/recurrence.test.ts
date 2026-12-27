@@ -15,6 +15,7 @@ import {
     createProjectedRecurringTask,
     formatRecurrenceLabel,
     getRecurrenceRRuleValue,
+    recurrenceToRRule,
     getProjectedRecurringTaskCalendarDate,
     getProjectedRecurringTaskId,
     getRecurringTaskPreviewDate,
@@ -179,6 +180,24 @@ describe('recurrence', () => {
         const parsed = parseRRuleString(rrule);
         expect(parsed.rule).toBe('yearly');
         expect(parsed.interval).toBe(2);
+    });
+
+    describe('recurrenceToRRule', () => {
+        it.each([
+            [undefined, ''],
+            ['not a rule', ''],
+            ['daily', 'FREQ=DAILY'],
+            ['FREQ=WEEKLY;INTERVAL=2;BYDAY=MO', 'FREQ=WEEKLY;INTERVAL=2;BYDAY=MO'],
+            [{ rule: 'daily', strategy: 'strict' }, 'FREQ=DAILY'],
+            [{ rule: 'weekly', byDay: ['TH', 'MO'], weekStart: 'SU' }, 'FREQ=WEEKLY;BYDAY=MO,TH;WKST=SU'],
+            [{ rule: 'monthly', byMonthDay: [1, -1], count: 4 }, 'FREQ=MONTHLY;BYMONTHDAY=-1,1;COUNT=4'],
+            [{ rule: 'monthly', rrule: 'FREQ=MONTHLY;INTERVAL=2;BYMONTH=3,9;BYDAY=MO;BYSETPOS=-1' }, 'FREQ=MONTHLY;INTERVAL=2;BYMONTH=3,9;BYDAY=MO;BYSETPOS=-1'],
+            [{ rule: 'daily', until: '2026-12-31', rrule: 'FREQ=DAILY' }, 'FREQ=DAILY;UNTIL=20261231'],
+            [{ rule: 'daily', seriesId: 'series-1', rrule: 'FREQ=DAILY;INTERVAL=3;X-MINDWTR-SERIES-ID=series-1' }, 'FREQ=DAILY;INTERVAL=3'],
+            [{ rule: 'weekly', seriesId: 'series-1' }, 'FREQ=WEEKLY'],
+        ])('writes %j as %s', (stored, expected) => {
+            expect(recurrenceToRRule(stored as Task['recurrence'])).toBe(expected);
+        });
     });
 
     describe('getRecurrenceRRuleValue', () => {

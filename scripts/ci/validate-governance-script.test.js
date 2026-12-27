@@ -5,6 +5,7 @@ import { parse } from "yaml";
 
 
 const GOVERNANCE_COMMANDS = [
+  "bash scripts/ci/check-bun-version.sh",
   "bun run i18n:check",
   "python3 scripts/ci/prepare-ubuntu-apt.test.py",
   "python3 -m unittest discover -s scripts/ci -p test_cleanup_apple_outputs.py",
@@ -17,7 +18,6 @@ const GOVERNANCE_COMMANDS = [
   "node scripts/ci/validate-workflow-json-newlines.js",
   "node scripts/ci/check-package-lock-sync.js packages/core/package.json packages/core/package-lock.json --check-overrides",
   "node scripts/ci/check-package-lock-sync.js apps/desktop/package.json apps/desktop/package-lock.json --check-overrides",
-  "npm ci --prefix tools/eas-cli --ignore-scripts --legacy-peer-deps --dry-run",
   "python3 scripts/ci/prepare-google-play-listing-metadata.test.py",
   "python3 scripts/ci/prepare-google-play-listing-metadata.py",
   "node scripts/ci/check-changelog-length.js",

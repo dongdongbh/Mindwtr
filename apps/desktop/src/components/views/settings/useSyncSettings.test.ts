@@ -24,8 +24,12 @@ vi.mock('../../../contexts/language-context', () => ({
 
 import {
     BackupSourceFileError,
+    configureDateFormatting,
+    getTranslator,
     isConnectionAllowed,
     SYNC_LOCAL_INSECURE_URL_OPTIONS,
+    useTaskStore,
+    WebdavOriginRejectedError,
     type SyncBackend,
 } from '@mindwtr/core';
 import { SyncService } from '../../../lib/sync-service';
@@ -216,7 +220,7 @@ describe('useSyncSettings cloud token validation', () => {
         vi.spyOn(SyncService, 'rollbackDropboxCredentials').mockResolvedValue(undefined);
         vi.spyOn(SyncService, 'disconnectDropbox').mockResolvedValue(undefined);
         vi.spyOn(SyncService, 'testDropboxConnection').mockResolvedValue(undefined);
-        vi.spyOn(SyncService, 'testWebDavConnection').mockResolvedValue(undefined);
+        vi.spyOn(SyncService, 'testWebDavConnection').mockResolvedValue({ locationIsEmpty: false });
         vi.spyOn(SyncService, 'testSyncPath').mockResolvedValue(undefined);
         vi.spyOn(SyncService, 'listDataSnapshots').mockResolvedValue([]);
         vi.spyOn(SyncService, 'subscribeSyncStatus').mockImplementation(() => () => {});
@@ -651,6 +655,101 @@ describe('useSyncSettings cloud token validation', () => {
         expect(showToast).toHaveBeenCalledWith('Sync failed', 'error');
     });
 
+    it('names the reason when a self-hosted server refuses the test, the sync or an earlier sync', async () => {
+        languageMocks.t.mockImplementation((key: string) => `localized:${key}`);
+        const refusal = 'Cloud GET failed (403): Forbidden — Token namespace creation is disabled';
+        const text = 'localized:settings.cloudRefusalUnknownToken';
+        const previousSettings = useTaskStore.getState().settings;
+        useTaskStore.setState({ settings: { ...previousSettings, lastSyncError: refusal, lastSyncHistory: [{
+            at: '2026-12-24T09:00:00.000Z', status: 'error', error: refusal, conflicts: 0, conflictIds: [], maxClockSkewMs: 0, timestampAdjustments: 0,
+        }] } });
+        vi.spyOn(SyncService, 'testCloudConnection').mockRejectedValueOnce(new Error(refusal));
+        vi.mocked(SyncService.performSync).mockResolvedValueOnce({ success: false, error: refusal });
+        const showToast = vi.fn();
+        useUiStore.setState({ showToast } as never);
+        const { result } = setup(vi.fn(), vi.fn().mockResolvedValue(true), true);
+        await waitFor(() => expect(SyncService.getCloudConfig).toHaveBeenCalled());
+        await stageBackend(result, 'cloud');
+        act(() => {
+            void result.current.syncPageProps.onCloudProviderChange('selfhosted');
+            result.current.syncPageProps.onCloudUrlChange('https://cloud.example');
+            result.current.syncPageProps.onCloudTokenChange('test-token-1234567890');
+        });
+
+        await act(async () => { await result.current.syncPageProps.onTestCloudConnection(); });
+        expect(result.current.syncPageProps.syncError).toBe(`localized:settings.syncMobile.connectionFailed\n${text}`);
+        expect(showToast).toHaveBeenLastCalledWith(`localized:settings.syncMobile.connectionFailed\n${text}`, 'error');
+
+        await act(async () => { await result.current.syncPageProps.onSaveCloud(); });
+        expect(showToast).toHaveBeenLastCalledWith(`localized:settings.sync.verificationFailed\n${text}`, 'error', 6000);
+
+        vi.mocked(SyncService.performSync).mockResolvedValueOnce({ success: true }).mockResolvedValueOnce({ success: false, error: refusal });
+        await act(async () => { await result.current.syncPageProps.onSaveCloud(); });
+        expect(showToast).toHaveBeenLastCalledWith(`${text} localized:settings.sync.incompleteAfterSwitch`, 'error');
+
+        expect(result.current.syncPageProps.lastSyncError).toBe(text);
+        expect(result.current.syncPageProps.lastSyncHistory.map((entry) => entry.error)).toEqual([text]);
+        useTaskStore.setState({ settings: previousSettings });
+    });
+
+    it.each([
+        ['a wrong password', new Error('WebDAV File GET failed (401)'), 'settings.syncFailureAuth'],
+        ['no network', new Error('network is unreachable'), 'settings.syncFailureOffline'],
+        ['a refused origin', new WebdavOriginRejectedError(), 'settings.syncMobile.webdavOriginRejected'],
+        ['an unknown error that holds a password', new Error('boom at https://alice:hunter22@dav.example.com/x?token=abc123secretvalue'), 'settings.syncFailureGeneric'],
+    ])('says what to do when Test connection fails because of %s', async (_cause, error, advice) => {
+        languageMocks.t.mockImplementation((key: string) => `localized:${key}`);
+        vi.mocked(SyncService.getSyncBackend).mockResolvedValue('cloud');
+        vi.mocked(SyncService.getCloudProvider).mockResolvedValue('dropbox');
+        vi.mocked(SyncService.testWebDavConnection).mockRejectedValueOnce(error);
+        vi.mocked(SyncService.testDropboxConnection).mockRejectedValueOnce(error);
+        vi.mocked(SyncService.isDropboxConnected).mockResolvedValue(true);
+        vi.mocked(SyncService.getDropboxAppKey).mockResolvedValue('dropbox-app-key');
+        const showToast = vi.fn();
+        useUiStore.setState({ showToast } as never);
+        const { result } = setup(vi.fn(), vi.fn().mockResolvedValue(true), true);
+        await waitFor(() => expect(result.current.syncPageProps.dropboxConnected).toBe(true));
+        await stageBackend(result, 'webdav');
+        act(() => result.current.syncPageProps.onWebdavUrlChange('https://dav.example.com/mindwtr/'));
+        const message = `localized:settings.syncMobile.connectionFailed\nlocalized:${advice}${advice.endsWith('Generic') ? '\nboom at https://dav.example.com/x?token=redacted' : ''}`;
+
+        await act(async () => { await result.current.syncPageProps.onTestWebDavConnection(); });
+        expect(result.current.syncPageProps.syncError).toBe(message);
+        expect(showToast).toHaveBeenLastCalledWith(message, 'error');
+
+        showToast.mockClear();
+        await act(async () => { await result.current.syncPageProps.onTestDropboxConnection(); });
+        expect(showToast).toHaveBeenLastCalledWith(message, 'error');
+    });
+
+    it.each([true, undefined] as const)('says in the test and after the first save when the location holds no data: %s', async (empty) => {
+        languageMocks.t.mockImplementation((key: string) => `localized:${key}`);
+        const notice = 'localized:settings.syncNoDataFound';
+        vi.mocked(SyncService.testWebDavConnection).mockResolvedValue({ locationIsEmpty: empty === true });
+        vi.mocked(SyncService.performSync).mockResolvedValueOnce({ success: true, remoteHadNoData: empty }).mockResolvedValueOnce({ success: true });
+        const showToast = vi.fn();
+        useUiStore.setState({ showToast } as never);
+        const { result } = setup(vi.fn(), vi.fn().mockResolvedValue(true), true);
+        await waitFor(() => expect(SyncService.getCloudConfig).toHaveBeenCalled());
+        await stageBackend(result, 'webdav');
+        act(() => result.current.syncPageProps.onWebdavUrlChange('https://dav.example.com/mindwtr/'));
+
+        await act(async () => { await result.current.syncPageProps.onTestWebDavConnection(); });
+        expect(result.current.syncPageProps.webdavTestState).toBe('success');
+        expect(showToast.mock.calls).toEqual([
+            ['localized:settings.syncMobile.webdavEndpointIsReachable', 'success'],
+            ...(empty ? [[notice, 'info', 8000]] : []),
+        ]);
+
+        showToast.mockClear();
+        await act(async () => { await result.current.syncPageProps.onSaveWebDav(); });
+        expect(SyncService.commitProvenSyncConfiguration).toHaveBeenCalled();
+        expect(showToast.mock.calls).toEqual([
+            ['localized:settings.lastSyncSuccess', 'success'],
+            ...(empty ? [[notice, 'info', 8000]] : []),
+        ]);
+    });
+
     it('renders structured backup warnings through the active desktop locale', async () => {
         languageMocks.t.mockImplementation((key: string) => `localized:${key}`);
         const requestConfirmation = vi.fn().mockResolvedValue(false);
@@ -675,6 +774,91 @@ describe('useSyncSettings cloud token validation', () => {
 
         expect(requestConfirmation.mock.calls[0]?.[0].message).toContain('localized:settings.backupDiagnostics.newerVersion');
         expect(requestConfirmation.mock.calls[0]?.[0].message).not.toContain('raw newer-version warning');
+    });
+
+    describe('restore while sync is on', () => {
+        const at = '2026-12-10T08:00:00.000Z';
+        const task = (id: string) => ({ id, title: id, status: 'next' as const, tags: [], contexts: [], createdAt: at, updatedAt: at });
+        const libraryWith = (...ids: string[]) => ({ tasks: ids.map(task), projects: [], sections: [], areas: [], people: [], settings: {} });
+        const snapshotName = 'data.2026-08-13T10-00-00.000.snapshot.json';
+        const syncEffect = '\n\nSync is on, so your other devices also get the restored data at the next sync. '
+            + 'This deletes 2 task(s) and 0 project(s) on all devices, because the restored data does not have them.';
+        const initialStore = useTaskStore.getState();
+
+        beforeEach(() => {
+            languageMocks.t.mockImplementation(getTranslator('en'));
+            const local = libraryWith('kept', 'new-a', 'new-b');
+            useTaskStore.setState({ tasks: local.tasks, _allTasks: local.tasks, projects: [], _allProjects: [] });
+        });
+        afterEach(() => useTaskStore.setState(initialStore, true));
+
+        const askBeforeBackupRestore = async (backend: SyncBackend): Promise<string> => {
+            vi.spyOn(SyncService, 'getSyncBackend').mockResolvedValue(backend);
+            vi.spyOn(dataTransfer, 'inspectDesktopBackup').mockResolvedValue({
+                valid: true, data: libraryWith('kept'), errors: [], warnings: [], diagnostics: [],
+                metadata: { taskCount: 1, projectCount: 0, sectionCount: 0, areaCount: 0 },
+            });
+            const requestConfirmation = vi.fn().mockResolvedValue(false);
+            const { result } = setup(vi.fn(), requestConfirmation);
+            await waitFor(() => expect(SyncService.getCloudConfig).toHaveBeenCalled());
+            await act(async () => { await result.current.dataTransferProps.onRestoreBackup(); });
+            return requestConfirmation.mock.calls[0][0].message;
+        };
+
+        it('says before a backup restore what it deletes on the other devices', async () => {
+            const withoutSync = await askBeforeBackupRestore('off');
+            expect(withoutSync).not.toContain('other devices');
+            expect(await askBeforeBackupRestore('webdav')).toBe(`${withoutSync}${syncEffect}`);
+        });
+
+        it('says the same before a recovery snapshot restore', async () => {
+            const readSnapshot = vi.spyOn(SyncService, 'readDataSnapshot').mockResolvedValue(libraryWith('kept'));
+            const { result } = setup();
+            await waitFor(() => expect(SyncService.getCloudConfig).toHaveBeenCalled());
+            expect(await result.current.syncPageProps.describeSnapshotRestore(snapshotName)).toBe('');
+            expect(readSnapshot).not.toHaveBeenCalled();
+            vi.spyOn(SyncService, 'getSyncBackend').mockResolvedValue('file');
+            expect(await result.current.syncPageProps.describeSnapshotRestore(snapshotName)).toBe(syncEffect);
+            readSnapshot.mockRejectedValue(new Error('unreadable'));
+            expect(await result.current.syncPageProps.describeSnapshotRestore(snapshotName))
+                .toBe('\n\nSync is on, so your other devices also get the restored data at the next sync.');
+        });
+
+        it('says the same before Undo', async () => {
+            vi.spyOn(SyncService, 'getSyncBackend').mockResolvedValue('cloud');
+            vi.spyOn(SyncService, 'readDataSnapshot').mockResolvedValue(libraryWith('kept'));
+            const showToast = vi.fn();
+            useUiStore.setState({ showToast } as never);
+            const requestConfirmation = vi.fn().mockResolvedValueOnce(true).mockResolvedValue(false);
+            setupTodoistImport();
+            const { result } = setup(vi.fn(), requestConfirmation);
+            await waitFor(() => expect(SyncService.getCloudConfig).toHaveBeenCalled());
+            await act(async () => { await result.current.dataTransferProps.onImportTodoist(); });
+            await act(async () => { showToast.mock.calls[showToast.mock.calls.length - 1]?.[3].onClick(); });
+            await waitFor(() => expect(requestConfirmation).toHaveBeenCalledTimes(2));
+            expect(requestConfirmation.mock.calls[1][0].message.endsWith(syncEffect)).toBe(true);
+        });
+    });
+
+    it('shows the backup time with the app language, calendar and clock', async () => {
+        const requestConfirmation = vi.fn().mockResolvedValue(false);
+        vi.spyOn(dataTransfer, 'inspectDesktopBackup').mockResolvedValue({
+            valid: true,
+            data: { tasks: [], projects: [], sections: [], areas: [], people: [], settings: {} },
+            errors: [], warnings: [], diagnostics: [],
+            metadata: { backupAt: new Date(2026, 11, 24, 21, 58).toISOString(), taskCount: 0, projectCount: 0, sectionCount: 0, areaCount: 0 },
+        });
+        configureDateFormatting({ language: 'fa', systemLocale: 'fa-IR', calendarSystem: 'jalali', timeFormat: '24h' });
+        try {
+            const { result } = setup(vi.fn(), requestConfirmation);
+            await waitFor(() => expect(SyncService.getCloudConfig).toHaveBeenCalled());
+            await act(async () => {
+                await result.current.dataTransferProps.onRestoreBackup();
+            });
+        } finally {
+            configureDateFormatting({ systemLocale: 'en-US' });
+        }
+        expect(requestConfirmation.mock.calls[0]?.[0].message).toContain('Backup date: 1405/10/03 21:58');
     });
 
     it('localizes a structured oversized-backup error on desktop', async () => {

@@ -114,7 +114,7 @@ export const createDropboxTokenStore = ({
             const legacyValue = await storage.getItem(DROPBOX_ASYNC_TOKENS_KEY);
             if (legacyValue !== null) {
                 beforeMutation?.();
-                await secrets.setItem(DROPBOX_SECURESTORE_TOKENS_KEY, legacyValue, 'when-unlocked');
+                await secrets.setItem(DROPBOX_SECURESTORE_TOKENS_KEY, legacyValue, 'after-first-unlock');
                 beforeMutation?.();
                 await storage.removeItem(DROPBOX_ASYNC_TOKENS_KEY);
             }
@@ -139,7 +139,7 @@ export const createDropboxTokenStore = ({
     const writeRawTokenPayload = async (value: string, beforeMutation?: () => void): Promise<void> => {
         if (await vault.isSecureStoreAvailable()) {
             beforeMutation?.();
-            await secrets.setItem(DROPBOX_SECURESTORE_TOKENS_KEY, value, 'when-unlocked');
+            await secrets.setItem(DROPBOX_SECURESTORE_TOKENS_KEY, value, 'after-first-unlock');
             beforeMutation?.();
             await storage.removeItem(DROPBOX_ASYNC_TOKENS_KEY);
             beforeMutation?.();

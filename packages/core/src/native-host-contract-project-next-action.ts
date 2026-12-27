@@ -1,3 +1,4 @@
+import { matchesSavedJournal } from './saved-journal-match';
 import { sha256 } from '@noble/hashes/sha2.js';
 import type { NativeHostResult } from './native-host-contract';
 import type { AppData, Area, Project, Section, Task, TaskStatus } from './types';
@@ -303,7 +304,7 @@ export const isNativeProjectTaskAddOperation = (value: unknown, context: Pick<Na
     const ownedIds = [op.task.id, ...(op.creation.intent.props.attachments ?? []).map((a) => a.id)];
     if (new Set(ownedIds).size !== ownedIds.length || ownedIds.includes(op.deviceIdBefore ?? op.deviceIdToInitialize!)
         || forbiddenIds.some((id) => ownedIds.includes(id))
-        || !same(addTask(op), op.task)) return false;
+        || !matchesSavedJournal(addTask(op), op.task)) return false;
         return true;
     } catch { return false; }
 };

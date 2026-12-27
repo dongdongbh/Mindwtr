@@ -169,12 +169,51 @@ jobs:
           file: docker/mcp/Dockerfile
           platforms: linux/amd64,linux/arm64
           push: true
-          tags: |
-            ${{ needs.prepare.outputs.image }}
-            ${{ github.event_name == 'push' && format('ghcr.io/{0}:latest', env.IMAGE_NAME) || '' }}
+          tags: ${{ needs.prepare.outputs.image }}
           build-args: |
             MCP_VERSION=${{ needs.prepare.outputs.version }}
             SOURCE_REVISION=${{ needs.prepare.outputs.revision }}
           cache-from: |
             type=gha,scope=mcp-amd64
             type=gha,scope=mcp-arm64
+
+  latest:
+    needs: [prepare, publish]
+    if: >-
+      ${{ !cancelled() && github.event_name == 'push' && needs.prepare.result == 'success'
+      && (needs.prepare.outputs.exists == 'true' || needs.publish.result == 'success') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f
+
+      - name: Log in to GHCR
+        uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Move latest to this version
+        shell: bash
+        env:
+          MCP_VERSION: ${{ needs.prepare.outputs.version }}
+        run: |
+          set -euo pipefail
+          LATEST="ghcr.io/${IMAGE_NAME}:latest"
+          if CURRENT=$(docker buildx imagetools inspect "$LATEST" --format '{{json .Image}}' 2> "$RUNNER_TEMP/latest-error"); then
+            if ! CURRENT_VERSION=$(jq -er '."linux/amd64".config.Labels["org.opencontainers.image.version"] | select(test("^[0-9]+\\.[0-9]+\\.[0-9]+$"))' <<< "$CURRENT"); then
+              echo "Cannot read the MCP version of $LATEST; leaving it unchanged." >&2
+              exit 1
+            fi
+            if [[ "$(printf '%s\n' "$CURRENT_VERSION" "$MCP_VERSION" | sort -V | tail -n 1)" != "$MCP_VERSION" ]]; then
+              echo "$LATEST already holds $CURRENT_VERSION, newer than $MCP_VERSION; leaving it unchanged." >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+          elif ! grep -Fq "${LATEST}: not found" "$RUNNER_TEMP/latest-error"; then
+            cat "$RUNNER_TEMP/latest-error" >&2
+            exit 1
+          fi
+          docker buildx imagetools create --tag "$LATEST" "ghcr.io/${IMAGE_NAME}:${MCP_VERSION}"
+          echo "$LATEST now points to $MCP_VERSION." >> "$GITHUB_STEP_SUMMARY"

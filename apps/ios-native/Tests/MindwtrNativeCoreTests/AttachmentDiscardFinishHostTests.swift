@@ -4,13 +4,14 @@ import Darwin
 @testable import MindwtrNativeCore
 
 
-final class AttachmentDiscardFinishHostTests: XCTestCase {
+class AttachmentDiscardFinishHostTests: XCTestCase {
+    var layout: AppFolderLayout { .library }
     private var root: URL!
     private var bundle: URL!
     private var originalBundle: URL!
-    private var database: URL { root.appendingPathComponent("core.sqlite") }
-    private var cache: URL { root.appendingPathComponent("attachment-files/cache", isDirectory: true) }
-    private var managed: URL { root.appendingPathComponent("attachment-files/documents/attachments", isDirectory: true) }
+    private var database: URL { layout.database(root) }
+    private var cache: URL { layout.cache(root) }
+    private var managed: URL { layout.managed(root) }
     private var store: NativeAttachmentDraftStore { .init(databaseURL: database) }
     private var editor: EditorDraftStore { .init(databaseURL: database) }
     private var journal: URL { database.appendingPathExtension("pending.json") }
@@ -21,8 +22,7 @@ final class AttachmentDiscardFinishHostTests: XCTestCase {
     override func setUpWithError() throws {
         guard let path = ProcessInfo.processInfo.environment["MINDWTR_CORE_BUNDLE"] else { throw XCTSkip("Set MINDWTR_CORE_BUNDLE to actual core-host.js") }
         bundle = URL(fileURLWithPath: path); originalBundle = bundle
-        let checkout = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-        let directory = checkout.appendingPathComponent(".build/task243-fixtures/\(UUID().uuidString)", isDirectory: true)
+        let directory = AppFolderLayout.fixtures.appendingPathComponent("task243-fixtures/\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         guard let physical = Darwin.realpath(directory.path, nil) else { throw NativeAttachmentFilesError.unavailable }
         defer { free(physical) }
@@ -39,7 +39,7 @@ final class AttachmentDiscardFinishHostTests: XCTestCase {
         let encoder = JSONEncoder(); encoder.outputFormatting = [.sortedKeys]; return try encoder.encode(value)
     }
     private func core(_ faults: HostIOFaults = HostIOFaults()) -> CoreHost {
-        let host = CoreHost(databaseURL: database, bundleURL: bundle, faults: faults)
+        let host = layout.host(root, bundle: bundle, faults: faults)
         addTeardownBlock { await host.close() }; return host
     }
     private func sql(_ statement: String, _ args: [Any] = []) throws -> String {
@@ -122,6 +122,29 @@ final class AttachmentDiscardFinishHostTests: XCTestCase {
     private func finish(_ host: CoreHost, _ record: NativeAttachmentDraftStore.Record) async throws -> String {
         try await host.finishAttachmentDraftDiscard(expectedSession: record.session.sessionID, requestId: XCTUnwrap(record.discard?.requestId))
     }
+    private func installInApplicationFolder() throws { root = try layout.install(in: XCTUnwrap(root)) }
+    private var phoneRestarts = false
+    private func moveApplicationFolder(foreign: Bool = false) throws {
+        if phoneRestarts { try layout.restartPhone(XCTUnwrap(root)) } else { root = try layout.move(XCTUnwrap(root), foreign: foreign) }
+    }
+    private var updateLogLine: String { phoneRestarts ? "v1.4.1/ios-file-step-after-restart" : "v1.4.1/ios-draft-folder-moved" }
+    private func movedLog() -> String { layout.log(root) }
+    func testEveryUnfinishedDraftStepAlsoWorksAfterThePhoneRestarted() async throws {
+        phoneRestarts = true; defer { phoneRestarts = false }
+        try await testMovedDraftOfTheFirstTwoFormatsIsDiscarded()
+    }
+    func testMovedDraftOfTheFirstTwoFormatsIsDiscarded() async throws {
+        let fixture = try XCTUnwrap(root); defer { root = fixture }
+        for version in [1, 2] {
+            root = fixture.appendingPathComponent(UUID().uuidString, isDirectory: true); try installInApplicationFolder()
+            let host = try await seed(version: version), retained = try await detach(host)
+            await host.close(); try moveApplicationFolder()
+            let cold = core(); _ = try await cold.start(); _ = try await finish(cold, retained)
+            XCTAssertNil(try store.read()); XCTAssertNil(try editor.read())
+            XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: managed.path).filter { $0 != ".mindwtr-attachment-installer.lock" }, ["baseline.txt"]); await cold.close()
+            XCTAssertTrue(movedLog().contains(updateLogLine))
+        }
+    }
     private func stagePrepared(version: Int = 2, prefix: Int = 0, content: String = "empty") async throws -> CoreHost {
         let host = try await seed(version: version, adds: prefix)
         if version == 2 {
@@ -142,7 +165,7 @@ final class AttachmentDiscardFinishHostTests: XCTestCase {
         XCTAssertEqual(op.phase, .stagePrepared); XCTAssertNil(op.filled); XCTAssertNil(op.published)
         let stage = try XCTUnwrap(URL(string: proof.uri))
         if content == "partial" {
-            let files = try NativeAttachmentFiles(libraryRoot: root)
+            let files = try layout.files(root)
             XCTAssertThrowsError(try files.fillReservedAttachmentStage(
                 sourceProof: .init(sourceURI: op.source.sourceURI, sha256: op.source.sha256, size: op.source.size,
                     identity: op.source.identity, cacheRootIdentity: op.source.cacheRootIdentity, parentIdentity: op.source.parentIdentity),
@@ -205,7 +228,7 @@ final class AttachmentDiscardFinishHostTests: XCTestCase {
         managed.appendingPathComponent(".mindwtr-install-" + op.requestId.replacingOccurrences(of: "-", with: "") + ".candidate", isDirectory: true)
     }
     private func diagnosticText() throws -> String {
-        let file = root.appendingPathComponent("logs/mindwtr.log")
+        let file = database.deletingLastPathComponent().appendingPathComponent("logs/mindwtr.log")
         return FileManager.default.fileExists(atPath: file.path) ? try String(contentsOf: file) : ""
     }
     private func failure(_ work: () async throws -> Void, file: StaticString = #filePath, line: UInt = #line) async {
@@ -327,6 +350,11 @@ final class AttachmentDiscardFinishHostTests: XCTestCase {
             _ = try await cold.beginAttachmentDraftV2(expectedSession: next.sessionID, expectedGeneration: 1)
             XCTAssertEqual(try record().operations.count, 0); await cold.close()
         } }
+    }
+
+    func testDiscardFinishesWhileTheSystemTouchesTheFileRecords() async throws {
+        let stop = AppFolderLayout.touchFileRecords(under: root); defer { stop() }
+        try await testZeroAndMultipleV1V2PublishedAddsReleaseOnlyOwnedFilesAndAllowNextSession()
     }
 
     func testEveryFinishBoundaryColdReplayPreservesDomainAndBorrowedBaselineBytes() async throws {
@@ -865,8 +893,11 @@ final class AttachmentDiscardFinishHostTests: XCTestCase {
                 default: try FileManager.default.moveItem(at: self.managed, to: self.managed.appendingPathExtension("retained-owned-root"))
                 }
             }
-            await failure { _ = try await self.finish(host, retained) }
-            XCTAssertEqual(try Data(contentsOf: store.url), evidence); XCTAssertNil(try journalObject()["terminal"])
+            if mode == "missing-root" { _ = try await finish(host, retained); try released() }
+            else {
+                await failure { _ = try await self.finish(host, retained) }
+                XCTAssertEqual(try Data(contentsOf: store.url), evidence); XCTAssertNil(try journalObject()["terminal"])
+            }
             XCTAssertEqual(try Data(contentsOf: unknown), unknownBefore); XCTAssertEqual(try domain(), saved)
             if mode == "inode" || mode == "hardlink" { XCTAssertEqual(try Data(contentsOf: target), bytes) }
             if mode == "missing-root" {
@@ -875,6 +906,77 @@ final class AttachmentDiscardFinishHostTests: XCTestCase {
             }
             await host.close()
         }
+    }
+
+    func testReplacedPrivateCopyKeepsThePreparedDiscardWithNothingWritten() async throws { try await expectPreparedDiscardWaits("copy") }
+    func testReplacedPrivateFolderKeepsThePreparedDiscardWithNothingWritten() async throws { try await expectPreparedDiscardWaits("folder") }
+    func testForeignFileInThePrivateFolderKeepsThePreparedDiscardWithNothingWritten() async throws { try await expectPreparedDiscardWaits("extra") }
+    private func expectPreparedDiscardWaits(_ mode: String) async throws {
+        var host = try await stagePrepared(content: "full")
+        let retained = try await detach(host)
+        let copy = try XCTUnwrap(URL(string: XCTUnwrap(retained.operations.last?.stage?.uri))), folder = copy.deletingLastPathComponent(), saved = try domain()
+        let foreign = Data("Foreign bytes".utf8), kept = root.appendingPathComponent("kept-" + mode)
+        let placed = mode == "extra" ? folder.appendingPathComponent("unknown") : copy
+        if mode != "extra" { try FileManager.default.moveItem(at: mode == "folder" ? folder : copy, to: kept) }
+        if mode == "folder" { try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false) }
+        try foreign.write(to: placed)
+        let identity = try inode(placed), evidence = try Data(contentsOf: store.url)
+        await failure { _ = try await self.finish(host, retained) }
+        XCTAssertFalse(FileManager.default.fileExists(atPath: journal.path)); XCTAssertEqual(try Data(contentsOf: store.url), evidence)
+        await host.close(); host = core(noDomainWrites()); _ = try await host.start()
+        await failure { _ = try await self.finish(host, retained) }
+        XCTAssertFalse(FileManager.default.fileExists(atPath: journal.path))
+        XCTAssertEqual(try Data(contentsOf: placed), foreign); XCTAssertEqual(try inode(placed), identity)
+        try FileManager.default.removeItem(at: folder)
+        _ = try await finish(host, retained)
+        try released(); XCTAssertEqual(try domain(), saved)
+        await host.close(); let cold = core(noDomainWrites()); _ = try await cold.start(); await cold.close()
+    }
+
+    func testGoneAddedFilesCountAsRemovedAndAChangedFileStaysWithNothingWritten() async throws {
+        var failures: [String] = [], finished = 0
+        for mode in ["file", "folder", "new-folder", "content", "replaced", "folder-after-record"] {
+            for restart in [false, true] {
+                let parent = try isolate(); defer { root = parent }
+                do {
+                    var host = try await seed(adds: 2)
+                    let retained = try await detach(host)
+                    let file = try XCTUnwrap(targets(retained).first), saved = try domain()
+                    if mode == "folder-after-record" {
+                        await boundary(.afterDiscardFinishJournal, on: host)
+                        await failure { _ = try await self.finish(host, retained) }
+                    }
+                    if restart { await host.close() }
+                    switch mode {
+                    case "file": try FileManager.default.removeItem(at: file)
+                    case "content": try Data("Changed by a person".utf8).write(to: file)
+                    case "replaced":
+                        let kept = try Data(contentsOf: file), other = root.appendingPathComponent("other-copy")
+                        try kept.write(to: other); try FileManager.default.removeItem(at: file); try FileManager.default.moveItem(at: other, to: file)
+                    default:
+                        try FileManager.default.removeItem(at: managed)
+                        if mode == "new-folder" { try FileManager.default.createDirectory(at: managed, withIntermediateDirectories: false) }
+                    }
+                    if restart { host = core(noDomainWrites()); _ = try await host.start() }
+                    if ["content", "replaced"].contains(mode) {
+                        let kept = try Data(contentsOf: file)
+                        await failure { _ = try await self.finish(host, retained) }
+                        XCTAssertFalse(FileManager.default.fileExists(atPath: journal.path), mode)
+                        XCTAssertEqual(try Data(contentsOf: file), kept, mode)
+                        await host.close(); host = core(noDomainWrites()); _ = try await host.start()
+                        XCTAssertEqual(try Data(contentsOf: file), kept, mode)
+                        try FileManager.default.removeItem(at: file)
+                    }
+                    if mode == "folder-after-record" { if !restart { _ = try await host.retryPending() } }
+                    else { _ = try await self.finish(host, retained) }
+                    try released()
+                    XCTAssertEqual(try domain(), saved, mode)
+                    await host.close(); let cold = core(noDomainWrites()); _ = try await cold.start(); await cold.close()
+                    finished += 1
+                } catch { failures.append("\(mode), restart \(restart): \(error)") }
+            }
+        }
+        XCTAssertEqual(failures, []); XCTAssertEqual(finished, 12)
     }
 
     func testForeignPrivateNamespaceAfterTargetRetirementIsNotRemovedOrAdopted() async throws {
@@ -1079,7 +1181,7 @@ final class AttachmentDiscardFinishHostTests: XCTestCase {
         } }
         let host = try await seed(jobs: jobs), retained = try await detach(host), files = try protectedBytes(), saved = try domain()
         let target = try XCTUnwrap(targets(retained).first), bytes = try Data(contentsOf: target), evidence = try Data(contentsOf: store.url)
-        armed.set(true)
+        await boundary(.beforeDiscardTarget(0), on: host) { armed.set(true) }
         let operation = Task { try await self.finish(host, retained) }
         XCTAssertEqual(entered.wait(timeout: .now() + 5), .success)
         operation.cancel()
@@ -1196,6 +1298,14 @@ final class AttachmentDiscardFinishHostTests: XCTestCase {
                 default: try unknownBytes.write(to: unknown); unknownIdentity = try self.inode(unknown)
                 }
             }
+            if ["root", "missing-root"].contains(mode) {
+                _ = try await finish(host, retained); try released()
+                XCTAssertEqual(try Data(contentsOf: keptStage), sourceBytes); XCTAssertEqual(try Data(contentsOf: keptTarget), foreign)
+                XCTAssertEqual(try Data(contentsOf: keptBaseline), baselineBytes); XCTAssertEqual(try Data(contentsOf: source), sourceBytes)
+                if mode == "root" { XCTAssertEqual(try Data(contentsOf: target), foreign) }
+                XCTAssertEqual(try domain(), saved); await host.close()
+                continue
+            }
             await failure { _ = try await self.finish(host, retained) }
             XCTAssertEqual(try Data(contentsOf: store.url), evidence); XCTAssertNil(try journalObject()["terminal"])
             let pendingEvidence = try journalEvidence()
@@ -1208,7 +1318,6 @@ final class AttachmentDiscardFinishHostTests: XCTestCase {
             } else { XCTAssertEqual(try Data(contentsOf: keptStage), sourceBytes) }
             XCTAssertEqual(try Data(contentsOf: keptTarget), foreign)
             XCTAssertEqual(try Data(contentsOf: keptBaseline), baselineBytes); XCTAssertEqual(try Data(contentsOf: source), sourceBytes)
-            if mode == "missing-root" { XCTAssertFalse(FileManager.default.fileExists(atPath: managed.path)) }
             await host.close(); let cold = core(noDomainWrites()); await failure { _ = try await cold.start() }
             XCTAssertEqual(try Data(contentsOf: store.url), evidence); XCTAssertNil(try journalObject()["terminal"])
             XCTAssertEqual(try journalEvidence(), pendingEvidence)
@@ -1220,7 +1329,6 @@ final class AttachmentDiscardFinishHostTests: XCTestCase {
             XCTAssertEqual(try Data(contentsOf: keptTarget), foreign)
             XCTAssertEqual(try Data(contentsOf: keptBaseline), baselineBytes); XCTAssertEqual(try Data(contentsOf: source), sourceBytes)
             XCTAssertEqual(try domain(), saved)
-            if mode == "missing-root" { XCTAssertFalse(FileManager.default.fileExists(atPath: managed.path)) }
             await cold.close()
         }
     }
@@ -1511,4 +1619,8 @@ final class AttachmentDiscardFinishHostTests: XCTestCase {
             XCTAssertLessThan(try JSONEncoder().encode(command).count, 32 * 1024)
         }
     }
+}
+
+final class AttachmentDiscardFinishHostTestsOnProductionLayout: AttachmentDiscardFinishHostTests {
+    override var layout: AppFolderLayout { .production }
 }

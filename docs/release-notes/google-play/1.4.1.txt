@@ -1,0 +1,19 @@
+<en-US>
+Reminders show again when exact alarms are off, and a widget task no longer freezes the app. New: list and task side by side on tablets and foldables, one screen to view and edit a task, chips for dates, contexts and tags, the Eisenhower matrix, repeats limited to chosen months, sorting by energy, and colors from your wallpaper. Text you type is kept more often, sync protects your tasks better, and the app is smaller.
+</en-US>
+
+<de-DE>
+Erinnerungen erscheinen auch ohne exakte Alarme, und eine Widget-Aufgabe friert die App nicht mehr ein. Neu: Liste und Aufgabe nebeneinander auf Tablets und Foldables, Aufgaben auf einer Seite ansehen und bearbeiten, Chips für Termine, Kontexte und Tags, Eisenhower-Matrix, Wiederholungen nur in gewählten Monaten, Sortieren nach Energie, Farben vom Hintergrundbild. Sync schützt deine Aufgaben besser, die App ist kleiner.
+</de-DE>
+
+<es-ES>
+Los recordatorios vuelven a aparecer sin alarmas exactas y una tarea del widget ya no bloquea la app. Novedades: lista y tarea lado a lado en tabletas y plegables, ver y editar una tarea en una sola pantalla, chips para fechas, contextos y etiquetas, matriz de Eisenhower, repeticiones solo en los meses elegidos, orden por energía y colores de tu fondo. La sincronización protege mejor tus tareas y la app ocupa menos.
+</es-ES>
+
+<fr-FR>
+Les rappels s'affichent même sans alarmes exactes, et une tâche du widget ne bloque plus l'app. Nouveau : liste et tâche côte à côte sur tablettes et pliables, une seule page pour voir et modifier une tâche, puces pour dates, contextes et étiquettes, matrice d'Eisenhower, répétitions limitées à certains mois, tri par énergie, couleurs du fond d'écran. La synchro protège mieux vos tâches et l'app est plus légère.
+</fr-FR>
+
+<zh-CN>
+未允许精确闹钟时，提醒也能正常显示；从小组件添加的任务不再让应用卡死。新功能：平板和折叠屏上列表与任务并排显示，在同一页面查看和编辑任务，日期、情境和标签以标签块显示，艾森豪威尔矩阵，只在所选月份重复，按精力排序，主题颜色取自壁纸。同步能更好地保护任务，应用体积更小。
+</zh-CN>

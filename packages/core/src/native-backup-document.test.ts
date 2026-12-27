@@ -12,6 +12,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MAX_BACKUP_SOURCE_BYTES, serializeBackupData, validateBackupJson } from './backup-transfer';
 import { runSerializedSyncDocumentOperation, runSerializedSyncDocumentWriteOperation } from './data-transfer-transaction';
 import { createMockArea, createMockProject, createMockSection } from './sync-test-utils';
+import { mergeAppData } from './sync';
 import { formatI18nTemplate, getTranslator } from './i18n';
 import { consoleLogger, setLogger, type LogPayload } from './logger';
 import { applyImportSource, parseImportSource } from './import-runner';
@@ -112,7 +113,7 @@ describe('native immutable backup inspection and models', () => {
             undoLabel: t('settings.undoImport'), doneLabel: t('common.done'), durationMs: 5600 });
         const confirmation = buildNativeBackupSnapshotRestoreConfirmation(NAME, t);
         expect(confirmation.title).toBe(t('settings.undoImportConfirmTitle'));
-        expect(confirmation.message).toContain('Anything you changed since is rolled back too');
+        expect(confirmation.message).toContain('You also lose everything you changed since then');
         expect(buildNativeBackupDocumentResult({ ...reply, operation: 'restore', added: 0, updated: 0 }, t).message)
             .toBe(t('settings.backupMobile.recoverySnapshotRestored'));
     });
@@ -125,6 +126,51 @@ describe('native immutable backup inspection and models', () => {
             confirmLabel: t('markdown.referenceRestore'), cancelLabel: t('common.cancel') });
         expect(undo.message).toBe(t('settings.undoImportConfirm', { snapshotName: label }));
         expect(() => buildNativeBackupSnapshotRestoreConfirmation('data.bad.snapshot.json', t, false)).toThrow('INVALID_INPUT');
+    });
+});
+
+describe('restore questions while sync is on', () => {
+    const library: AppData = { ...clone(original),
+        tasks: [task('visible'), task('new-a'), task('new-b'), task('deleted-in-backup'), task('already-deleted', { deletedAt: AT })],
+        projects: [createMockProject('new-project', AT)] };
+    const backup: AppData = { ...clone(original), tasks: [task('visible'), task('deleted-in-backup', { deletedAt: AT })] };
+    const otherDevices = t('settings.restoreSyncOtherDevices');
+    const deletions = t('settings.restoreSyncDeletes', { taskCount: 3, projectCount: 1 });
+
+    it('says what a backup file deletes on the other devices, with the counts that the restore really deletes', async () => {
+        const env = await open(library); const before = await env.state();
+        const off = inspectNativeBackupDocument(serializeBackupData(backup), metadata, t, 'json-restore');
+        const on = inspectNativeBackupDocument(serializeBackupData(backup), metadata, t, 'json-restore', true);
+        expect(off.summary).not.toContain(otherDevices);
+        expect(on.summary).toBe(`${off.summary}\n\n${otherDevices} ${deletions}`);
+        expect(Object.keys(on)).toEqual(Object.keys(off));
+        expect(env.writes).toEqual([]); expect(await env.state()).toEqual(before);
+
+        const restored = applyImportSource('backup', clone(library), clone(backup)).data;
+        const synced = mergeAppData(clone(library), restored);
+        const live = (data: AppData, field: 'tasks' | 'projects') => data[field].filter((item) => !item.deletedAt).length;
+        expect(live(library, 'tasks') - live(synced, 'tasks')).toBe(3);
+        expect(live(library, 'projects') - live(synced, 'projects')).toBe(1);
+    });
+    it('still says that other devices change when the restore deletes nothing', async () => {
+        await open(backup);
+        const { summary } = inspectNativeBackupDocument(serializeBackupData(backup), metadata, t, 'json-restore', true);
+        expect(summary.endsWith(`\n\n${otherDevices}`)).toBe(true);
+    });
+    it('leaves a merge preview as it is', async () => {
+        await open(library); const text = serializeBackupData(backup);
+        expect(inspectNativeBackupDocument(text, metadata, t, 'json', true)).toEqual(inspectNativeBackupDocument(text, metadata, t, 'json'));
+    });
+    it.each([true, false])('says the same for a recovery snapshot (Undo wording: %s)', async (undo) => {
+        await open(library);
+        const off = buildNativeBackupSnapshotRestoreConfirmation(NAME, t, undo);
+        const on = buildNativeBackupSnapshotRestoreConfirmation(NAME, t, undo, { snapshotText: serializeBackupData(backup) });
+        expect(on).toEqual({ ...off, message: `${off.message}\n\n${otherDevices} ${deletions}` });
+    });
+    it('names no counts for a snapshot that cannot be read', async () => {
+        await open(library);
+        expect(buildNativeBackupSnapshotRestoreConfirmation(NAME, t, true, { snapshotText: '{private' }).message)
+            .toBe(`${buildNativeBackupSnapshotRestoreConfirmation(NAME, t).message}\n\n${otherDevices}`);
     });
 });
 
@@ -250,6 +296,8 @@ describe('native frozen backup plan over actual SQLite', () => {
         expect(durable.tasks.find((item) => item.id === 'after-merge')?.deletedAt).toBeTruthy();
         expect(durable.tasks.find((item) => item.id === 'visible')?.title).toBe('visible');
         expect(durable.settings.language).toBe('en');
+        expect(durable.settings.pendingRemoteWriteAt).toBeTruthy();
+        expect(later.tasks.filter((before) => !((durable.tasks.find((item) => item.id === before.id)?.rev ?? 0) > (before.rev ?? 0)))).toEqual([]);
     });
     it.each(['extra', 'requestId', 'preparedAt', 'data', 'counts', 'snapshot'] as const)('rejects invalid frozen %s before adapter operations', async (fault) => {
         const env = await open(); const prepared = await prepareNativeBackupDocument(env.adapter, input()); const plan = JSON.parse(prepared.planJSON);
@@ -612,7 +660,7 @@ describe('native immutable Mindwtr CSV and ZIP import', () => {
         expect(model.message).toContain('1 unknown column(s) were ignored.');
         expect(model.message).toContain('row 1, column 3');
         expect(model.message).toContain('row 2, column 2');
-        expect(model.message).not.toContain('needed an adjustment');
+        expect(model.message).not.toContain('were adjusted');
         expect(JSON.stringify([plan.reply, reply, replay, model])).not.toContain('private-');
     });
 
@@ -898,7 +946,7 @@ describe('native selected JSON backup replacement', () => {
         expect(undo.recoveryJSON).toBeNull(); const restored = await commitNativeBackupDocument(env.adapter, { ...reference, id: undoId, sha256: 'b'.repeat(64) }, undo.planJSON, NAME);
         expect((await env.adapter.getData()).tasks.find((item) => item.id === 'visible')?.title).toBe('visible');
         expect((await env.adapter.getData()).tasks.find((item) => item.id === 'after-replace')?.deletedAt).toBeTruthy();
-        expect(buildNativeBackupDocumentResult(restored, t).undoLabel).toBe(''); expect(buildNativeBackupSnapshotRestoreConfirmation(NAME, t).message).toContain('Anything you changed since is rolled back too');
+        expect(buildNativeBackupDocumentResult(restored, t).undoLabel).toBe(''); expect(buildNativeBackupSnapshotRestoreConfirmation(NAME, t).message).toContain('You also lose everything you changed since then');
     });
     it.each(['added', 'updated'] as const)('rejects nonzero replace %s before receipt operations', async (field) => {
         const env = await open(); const prepared = await prepareNativeBackupDocument(env.adapter, input(undefined, 'replace')); const plan = JSON.parse(prepared.planJSON); plan.reply[field] = 1;

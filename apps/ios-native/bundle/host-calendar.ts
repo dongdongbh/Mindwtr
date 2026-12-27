@@ -13,7 +13,8 @@ export function createIOSCalendarHost(deps: {
     adapter: () => SqliteAdapter;
     fetch: typeof fetch;
     log: NativeCalendarHost['log'];
-    push?: { call: CalendarCall; requestPartialSync: NonNullable<NativeCalendarHost['requestPartialSync']> };
+    push?: { call: CalendarCall; requestPartialSync: NonNullable<NativeCalendarHost['requestPartialSync']>;
+        run: () => object | null; earlierRunOperationReleased: () => void };
 }): NativeCalendarHost {
     const checkAdapter = (adapter: SqliteAdapter) => {
         if (deps.adapter() !== adapter) throw new Error('NOT_READY: Calendar library changed');
@@ -75,8 +76,15 @@ export function createIOSCalendarHost(deps: {
     const record = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
     const text = (value: unknown): value is string => typeof value === 'string' && value.trim().length > 0;
     const invalidReply = () => new Error('Calendar push reply is invalid');
-    type Pending = { operationId: string | null; adapter: SqliteAdapter };
+    type Pending = { operationId: string | null; adapter: SqliteAdapter; run: object | null };
     const pending = new Map<string, Pending>();
+    const pendingInThisRun = (taskId: string): Pending | undefined => {
+        const operation = pending.get(taskId), run = push.run();
+        if (!operation || operation.operationId === null || run === null || operation.run === run) return operation;
+        pending.delete(taskId);
+        push.earlierRunOperationReleased();
+        return undefined;
+    };
     const mappings = new Map<string, { entry: CalendarSyncEntry; adapter: SqliteAdapter }>();
     const mapping = (value: unknown): CalendarSyncEntry => {
         if (!record(value) || Object.keys(value).sort().join(',') !== 'calendarEventId,calendarId,lastSyncedAt,platform,taskId'
@@ -91,8 +99,8 @@ export function createIOSCalendarHost(deps: {
         if (reply !== null) throw invalidReply();
     };
     const write = async (request: Record<string, unknown>, taskId: string | null): Promise<string | void> => {
-        if (taskId !== null && pending.has(taskId)) throw new Error('Calendar push task already has a pending operation');
-        const reservation: Pending = { operationId: null, adapter: deps.adapter() };
+        if (taskId !== null && pendingInThisRun(taskId)) throw new Error('Calendar push task already has a pending operation');
+        const reservation: Pending = { operationId: null, adapter: deps.adapter(), run: push.run() };
         if (taskId !== null) pending.set(taskId, reservation);
         try {
             const reply = await pushCall<unknown>({ op: 'write', request, taskId });
@@ -129,7 +137,7 @@ export function createIOSCalendarHost(deps: {
         ...(details.endTimeZone !== undefined ? { endTimeZone: details.endTimeZone } : {}),
     });
     const acknowledge = async (taskId: string, entry: CalendarSyncEntry | null) => {
-        const operation = pending.get(taskId);
+        const operation = pendingInThisRun(taskId);
         if (!operation?.operationId) throw new Error('Calendar push task has no pending operation');
         checkAdapter(operation.adapter);
         await completed({ op: 'ackMapping', operationId: operation.operationId, entry: entry === null ? null : { ...entry } });
@@ -221,7 +229,7 @@ export function createIOSCalendarHost(deps: {
         },
         delete: async (taskId, platform) => {
             if (platform !== 'ios') throw new Error('Calendar push request is invalid');
-            if (pending.has(taskId)) {
+            if (pendingInThisRun(taskId)) {
                 const adapter = deps.adapter();
                 await acknowledge(taskId, null);
                 checkAdapter(adapter);

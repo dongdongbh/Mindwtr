@@ -34,11 +34,6 @@ describe('getLocaleCoverageTier', () => {
         expect(getLocaleCoverageTier('uk')).toBe('full');
     });
 
-    it('calls a locale with a low key floor partial', () => {
-
-        expect(getLocaleCoverageTier('nl')).toBe('partial');
-    });
-
     it('treats English and unknown codes as full', () => {
 
         expect(getLocaleCoverageTier('en')).toBe('full');

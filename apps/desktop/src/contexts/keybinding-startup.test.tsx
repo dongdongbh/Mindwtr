@@ -116,7 +116,7 @@ describe('global quick add shortcut startup', () => {
             },
         ));
         await waitFor(() => expect(showToast).toHaveBeenCalledExactlyOnceWith(
-            'Mindwtr could not use Ctrl+Alt+Q. The system or another app may already use it.',
+            'Ctrl+Alt+Q did not work. The system or another app may already use it.',
             'info',
             6000,
         ));
@@ -137,7 +137,7 @@ describe('global quick add shortcut startup', () => {
 
         await waitFor(() => expect(updateSettings).toHaveBeenCalledExactlyOnceWith({ globalQuickAddShortcut: 'Control+Alt+M' }));
         expect(showToast).toHaveBeenCalledExactlyOnceWith(
-            'Mindwtr could not use Ctrl+Alt+Shift+K. The system or another app may already use it.',
+            'Ctrl+Alt+Shift+K did not work. The system or another app may already use it.',
             'info',
             6000,
         );

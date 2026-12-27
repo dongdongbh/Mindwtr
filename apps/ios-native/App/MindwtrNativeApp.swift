@@ -1414,14 +1414,14 @@ private struct AppLockRoot: View {
                     }.padding(32).frame(maxWidth: .infinity, maxHeight: .infinity)
                         .background(palette.bg).foregroundStyle(palette.text)
                         .accessibilityIdentifier("sync-restart-gate")
-                } else if model.settingsSyncPresented {
+                } else if model.settingsSyncPresented && !model.taskPaneAvailable {
                     SettingsScreen(model: model, palette: palette)
-                } else if model.taskRecoveryGateVisible {
+                } else if model.taskRecoveryGateVisible && !model.settingsSyncPresented {
                     TaskRecoveryGate(model: model, palette: palette)
                 } else {
                     InboxScreen(model: model)
                         .overlay(alignment: .bottomTrailing) {
-                            if model.taskRecoveryAvailable {
+                            if model.taskRecoveryAvailable && !model.settingsSyncPresented && !(model.taskPresented && model.taskPaneAvailable) {
                                 Button(recoveryOpenTitle) { model.showTaskRecovery() }
                                     .buttonStyle(.borderedProminent)
                                     .padding(.trailing, 16).padding(.bottom, 74)
@@ -1674,6 +1674,7 @@ private struct AppLockRoot: View {
             model.cancelTaskFileImport()
             model.cancelProjectFileImport()
             model.flushTaskDraftCheckpointInBackground()
+            model.keepTypedTextInBackground()
             if !dropboxBrowser {
                 if model.appLockActive && !lock.authenticating { lock.readFailed() }
                 lock.concealSnapshot()
@@ -1682,6 +1683,9 @@ private struct AppLockRoot: View {
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.didEnterBackgroundNotification)) { _ in
             _ = model.dropboxAuthorizationSceneChanged(.background)
             model.scheduleBackgroundSync()
+            #if DEBUG && targetEnvironment(simulator)
+            model.runBackgroundSyncOnLeaveForTest()
+            #endif
             model.cancelAppleRemindersIntent()
             model.cancelNotificationSettingsIntent()
             model.cancelCalendarSettingsIntent()

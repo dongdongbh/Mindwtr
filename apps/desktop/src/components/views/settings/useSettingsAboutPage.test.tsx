@@ -1,4 +1,4 @@
-import { render, waitFor } from '@testing-library/react';
+import { act, render, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { useSettingsAboutPage } from './useSettingsAboutPage';
@@ -11,8 +11,12 @@ const runtimeMock = vi.hoisted(() => ({
 }));
 
 const updateServiceMock = vi.hoisted(() => ({
-    checkForUpdates: vi.fn(async () => ({ hasUpdate: false })),
+    checkForUpdates: vi.fn(async (): Promise<unknown> => ({ hasUpdate: false })),
+    downloadCheckedUpdate: vi.fn(),
 }));
+
+const shellOpen = vi.hoisted(() => vi.fn(async () => undefined));
+vi.mock('@tauri-apps/plugin-shell', () => ({ open: shellOpen }));
 
 vi.mock('../../../lib/runtime', async (importOriginal) => ({
     ...(await importOriginal<typeof import('../../../lib/runtime')>()),
@@ -23,6 +27,7 @@ vi.mock('../../../lib/runtime', async (importOriginal) => ({
 vi.mock('../../../lib/update-service', async (importOriginal) => ({
     ...(await importOriginal<typeof import('../../../lib/update-service')>()),
     checkForUpdates: updateServiceMock.checkForUpdates,
+    downloadCheckedUpdate: updateServiceMock.downloadCheckedUpdate,
 }));
 
 vi.mock('@tauri-apps/api/app', () => ({
@@ -109,6 +114,63 @@ describe('useSettingsAboutPage background update check', () => {
         );
 
         expect(labels.updateRateLimited).not.toBe(new UpdateRateLimitedError().message);
+    });
+});
+
+describe('useSettingsAboutPage update download', () => {
+    const url = 'https://github.com/dongdongbh/Mindwtr/releases/download/v9.9.9/mindwtr_9.9.9_x64-setup.exe';
+    const labels = getEnglishSettingsLabels();
+    let result!: AboutPageResult;
+
+    const openUpdate = async () => {
+        render(<CaptureHarness onResult={(value) => { result = value; }} />);
+        await waitFor(() => expect(runtimeMock.getInstallSourceOrFallback).toHaveBeenCalled());
+        await act(async () => { await result.aboutPageProps.onCheckUpdates(); });
+        await waitFor(() => expect(result.updateModalProps.canDownload).toBe(true));
+    };
+    const pressDownload = () => act(async () => { await result.updateModalProps.onDownload(); });
+
+    beforeEach(() => {
+        vi.clearAllMocks();
+        window.localStorage.clear();
+        runtimeMock.isTauriRuntime.mockReturnValue(true);
+        runtimeMock.getInstallSourceOrFallback.mockResolvedValue('direct');
+        updateServiceMock.checkForUpdates.mockResolvedValue({
+            hasUpdate: true, currentVersion: '1.0.0', latestVersion: '9.9.9', platform: 'windows',
+            releaseUrl: 'https://github.com/dongdongbh/Mindwtr/releases/latest', downloadUrl: url,
+            assets: [{ name: 'mindwtr_9.9.9_x64-setup.exe', url }],
+        });
+    });
+
+    it('says where the checked file is and does not download it again in the browser', async () => {
+        updateServiceMock.downloadCheckedUpdate.mockResolvedValue({ outcome: 'verified', path: 'C:\\Downloads\\$&.exe' });
+        await openUpdate();
+        await pressDownload();
+        expect(result.updateModalProps.downloadNotice).toBe('The file was checked and saved: C:\\Downloads\\$&.exe');
+        expect(shellOpen).not.toHaveBeenCalled();
+    });
+
+    it('stops on a file that does not match', async () => {
+        updateServiceMock.downloadCheckedUpdate.mockResolvedValue({ outcome: 'mismatch' });
+        await openUpdate();
+        await pressDownload();
+        expect(result.updateModalProps.downloadNotice).toBe(labels.downloadChecksumMismatch);
+        expect(shellOpen).not.toHaveBeenCalled();
+    });
+
+    it.each([
+        ['has no checksum', () => updateServiceMock.downloadCheckedUpdate.mockResolvedValue({ outcome: 'unavailable' })],
+        ['fails', () => updateServiceMock.downloadCheckedUpdate.mockRejectedValue(new Error('offline'))],
+    ])('says so when the check %s, and opens the browser only on the next press', async (_name, arrange) => {
+        arrange();
+        await openUpdate();
+        await pressDownload();
+        expect(result.updateModalProps.downloadNotice).toBe(labels.downloadUnchecked);
+        expect(labels.downloadUnchecked).toBeTruthy();
+        expect(shellOpen).not.toHaveBeenCalled();
+        await pressDownload();
+        expect(shellOpen).toHaveBeenCalledWith(url);
+        expect(updateServiceMock.downloadCheckedUpdate).toHaveBeenCalledTimes(1);
     });
 });
 

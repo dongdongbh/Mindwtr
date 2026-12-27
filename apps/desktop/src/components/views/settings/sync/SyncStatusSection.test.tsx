@@ -1,6 +1,6 @@
 import { act, fireEvent, render } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { getTranslationsSync, loadTranslations } from '@mindwtr/core';
+import { configureDateFormatting, getTranslationsSync, loadTranslations } from '@mindwtr/core';
 
 import { SyncStatusSection } from './SyncStatusSection';
 import { buildSettingsLabels, getEnglishSettingsLabels } from '../labels';
@@ -36,6 +36,7 @@ function renderStatus(syncLastResultAt: string, overrides: Record<string, unknow
                 lastSyncHistory: [],
                 lastSyncStats: null,
                 lastSyncStatus: null,
+                describeSnapshotRestore: vi.fn(async () => ''),
                 onRestoreSnapshot: vi.fn(),
                 onSyncNow: vi.fn(),
                 onUpdateSyncPreferences: vi.fn(),
@@ -98,6 +99,25 @@ describe('SyncStatusSection', () => {
         expect(queryByText(secondSnapshot)).not.toBeInTheDocument();
     });
 
+    it.each([
+        ['German', { language: 'de', systemLocale: 'de-DE' }, '24. Dez. 2026 21:58:05'],
+        ['English 12-hour', { language: 'en', systemLocale: 'en-US', timeFormat: '12h' }, '12/24/2026 9:58 PM'],
+        ['Persian', { language: 'fa', systemLocale: 'fa-IR', calendarSystem: 'jalali', timeFormat: '24h' }, '1405/10/03 21:58'],
+    ])('shows a snapshot time with the %s language, calendar and clock', (_name, config, expected) => {
+        const at = new Date(2026, 11, 24, 21, 58, 5);
+        const stamp = at.toISOString().slice(0, 19).replace(/:/g, '-');
+        configureDateFormatting(config);
+        try {
+            const { getByRole, getByText } = renderStatus(new Date().toISOString(), {
+                snapshots: [`data.${stamp}.123456789.1.snapshot.json`],
+            });
+            fireEvent.click(getByRole('button', { name: 'recoverySnapshots' }));
+            expect(getByText(expected)).toBeInTheDocument();
+        } finally {
+            configureDateFormatting({ systemLocale: 'en-US' });
+        }
+    });
+
     it('names a snapshot literally in its Restore label, even with $ replacement patterns', () => {
         const { getByRole } = renderStatus(new Date().toISOString(), {
             snapshots: ['odd$&name$$.json'],
@@ -107,6 +127,23 @@ describe('SyncStatusSection', () => {
         fireEvent.click(getByRole('button', { name: 'recoverySnapshots' }));
 
         expect(getByRole('button', { name: 'Restore snapshot odd$&name$$.json' })).toBeInTheDocument();
+    });
+
+    it('adds what a snapshot restore does to other devices to the question', async () => {
+        const describeSnapshotRestore = vi.fn(async () => '\n\nOther devices change too.');
+        const onRestoreSnapshot = vi.fn();
+        const { getByRole, findByRole } = renderStatus(new Date().toISOString(), {
+            snapshots: ['odd.json'],
+            describeSnapshotRestore,
+            onRestoreSnapshot,
+            t: labelsWith({ recoverySnapshotsRestoreNamed: 'Restore snapshot {{snapshotName}}', recoverySnapshotsConfirm: 'Restore {snapshot}?' }),
+        });
+        fireEvent.click(getByRole('button', { name: 'recoverySnapshots' }));
+        fireEvent.click(getByRole('button', { name: 'Restore snapshot odd.json' }));
+
+        expect(await findByRole('dialog')).toHaveAccessibleDescription('Restore odd.json? Other devices change too.');
+        expect(describeSnapshotRestore).toHaveBeenCalledWith('odd.json');
+        expect(onRestoreSnapshot).not.toHaveBeenCalled();
     });
 
     it('uses localized labels for sync history metadata', () => {

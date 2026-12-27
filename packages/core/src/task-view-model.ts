@@ -177,7 +177,7 @@ export function buildTaskViewModel(input: TaskViewModelInput): TaskViewRow[] {
                 completed: item.isCompleted,
                 accessibilityLabel: tappable
                     ? item.title
-                    : `${item.title}. ${item.isCompleted ? t('common.done') : t('status.active')}`,
+                    : `${item.title}. ${item.isCompleted ? t('status.done') : t('status.active')}`,
             })),
             add: tappable ? { placeholder: `+ ${t('taskEdit.addItem')}`, label: t('taskEdit.addItem') } : null,
         });

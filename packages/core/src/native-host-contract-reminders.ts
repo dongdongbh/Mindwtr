@@ -9,6 +9,8 @@ import {
     buildReminderSnooze,
     getActiveCancelReason,
     getReminderAlarmCancelReason,
+    getReminderAlarmLocalTime,
+    getSignedFireAtMs,
     isReminderOwnerGone,
     MAX_PENDING_ONE_SHOT_REMINDER_ALARMS,
     planReminderAlarms,
@@ -31,7 +33,7 @@ import { createNativeRequestReceipts, runStoreWrite, settleWrite } from './nativ
 import { exact, record } from './native-host-contract-project-shared';
 import { isNativeJsonWithinBytes } from './native-host-contract-task-view';
 import { useTaskStore } from './store';
-import { getDigestSchedule } from './schedule-utils';
+import { buildReminderSchedule, getDigestSchedule, type ReminderScheduleRequest } from './schedule-utils';
 import { isTaskReminderSelectionCurrent, shouldSendTaskReminders } from './task-reminder-policy';
 import type { NotificationSettings, Project, Task } from './types';
 
@@ -43,7 +45,8 @@ export type NativeReminderAlarm = {
 
     repeat: 'once' | 'daily' | 'weekly';
 
-    calendar?: { hour: number; minute: number; weekday?: number };
+    calendar?: { hour: number; minute: number; weekday?: number }
+        | { month: number; day: number; hour: number; minute: number; second: number };
 
     details: Record<string, unknown>;
 
@@ -151,7 +154,7 @@ const writeNativeAlarmMap = (map: ReadonlyMap<string, ReminderAlarmEntry>): stri
 export const NATIVE_REMINDER_STATE_STORAGE_KEY = 'mindwtr:native:reminders:v1';
 const DELIVERED_RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
 
-const SNOOZE_LATE_LIMIT_MS = 24 * 60 * 60 * 1000;
+const LATE_DELIVERY_LIMIT_MS = 24 * 60 * 60 * 1000;
 
 
 type DeliveredReminder = { kind: 'delivered'; id: number; signature?: string; firedAtMs: number };
@@ -181,6 +184,21 @@ const readNativeReminderState = (raw: string | null | undefined): NativeReminder
 
 const writeNativeReminderState = (state: NativeReminderState): string => JSON.stringify(Object.fromEntries(state));
 
+const undeliveredLateAlarms = ({ plan, held, delivered, nowMs }: {
+    plan: ReminderAlarmPlan; held: ReadonlyMap<string, ReminderAlarmEntry>; delivered: (id: number) => boolean; nowMs: number;
+}) => plan.cancel.flatMap((key) => {
+    const entry = held.get(key);
+    const dueAtMs = getSignedFireAtMs({ signature: entry?.signature });
+    if (!entry || delivered(entry.id) || dueAtMs === null || dueAtMs > nowMs || nowMs - dueAtMs > LATE_DELIVERY_LIMIT_MS
+        || !(key.startsWith('task:') || key.startsWith('project:')) || getReminderAlarmCancelReason(plan, key) !== 'expired') return [];
+    return [{ key, entry, dueAtMs }];
+});
+
+const undeliveredRepeatAtMs = (entry: ReminderAlarmEntry | undefined, signature: string, fired: ReadonlySet<number>, nowMs: number): number | null => (
+    entry?.fireAtMs !== undefined && entry.signature === signature && !fired.has(entry.id)
+        && entry.fireAtMs <= nowMs && nowMs - entry.fireAtMs <= LATE_DELIVERY_LIMIT_MS ? entry.fireAtMs : null
+);
+
 const snoozeAlarm = (key: string, entry: SnoozeReminder): NativeReminderAlarm => (
     { key, id: entry.id, fireAtMs: entry.fireAtMs, repeat: 'once', details: entry.details, replacing: null }
 );
@@ -200,16 +218,6 @@ const isSnoozedTaskSkipped = (entry: SnoozeReminder, tasks: ReadonlyMap<string, 
     const task = tasks.get(key.slice('task:'.length).replace(/:(?:r\d+|s?a\d+:-?\d+)$/, ''));
     return Boolean(task && (!shouldSendTaskReminders(task, settings) || !isTaskReminderSelectionCurrent(task, entry.details.data, settings)));
 };
-
-const signedFireAtMs = (signature: string | undefined): number | null => {
-    try {
-        const fireAtMs = Date.parse((JSON.parse(signature ?? '') as { fireAt?: string }).fireAt ?? '');
-        return Number.isFinite(fireAtMs) ? fireAtMs : null;
-    } catch {
-        return null;
-    }
-};
-
 
 const allocateAlarmId = (key: string, taken: Set<number>, base: number): number => {
     let hash = 0x811c9dc5;
@@ -313,6 +321,7 @@ export function createReminderMethods(deps: ReminderDeps) {
                 maxOneShotReminders: Math.max(0, MAX_PENDING_ONE_SHOT_REMINDER_ALARMS[deps.reminderPlatform] - snoozeSlots),
                 alarms: held,
                 permissionGranted: input.permissionGranted,
+                keepLocalTimes: deps.reminderPlatform === 'ios',
             });
             const selectiveCount = plan.oneShot.filter(request => request.config.data?.reminderSelection).length;
             if (selectiveCount > 0) logInfo('Selective task reminders planned', { scope: 'notifications',
@@ -338,7 +347,7 @@ export function createReminderMethods(deps: ReminderDeps) {
             const stillShown = (id: number, sinceMs: number) => (shown ? shown.has(id) : nowMs - sinceMs <= DELIVERED_RETENTION_MS);
             for (const [key, entry] of storedState) {
                 if (entry.kind === 'snooze') {
-                    const late = entry.fireAtMs < nowMs - SNOOZE_LATE_LIMIT_MS;
+                    const late = entry.fireAtMs < nowMs - LATE_DELIVERY_LIMIT_MS;
                     if (plan.mode === 'revoked' || isReminderOwnerGone(snoozedKey(entry), owners.tasks, owners.projects)
                         || isSnoozedTaskSkipped(entry, owners.tasks, state.settings)) {
                         withdrawnDelivered.push({ key, id: entry.id, reason: 'withdrawn' });
@@ -363,6 +372,8 @@ export function createReminderMethods(deps: ReminderDeps) {
                 if (!judge || getActiveCancelReason(key, entry, false, judge) === 'withdrawn') withdrawnDelivered.push({ key, id: entry.id, reason: 'withdrawn' });
                 else remembered.set(key, entry);
             }
+            const ledgerHeld = deps.reminderPlatform === 'android' && input.fired !== undefined;
+            let lateRepeats = 0;
             const taken = new Set([...held.values(), ...remembered.values()].map((entry) => entry.id));
             const next = new Map(held);
             const writeAhead = new Map(held);
@@ -375,29 +386,56 @@ export function createReminderMethods(deps: ReminderDeps) {
                 taken.add(id);
                 const fireAt = new Date(request.config.fireAt);
                 fireAt.setMilliseconds(0);
+                const repeat = request.config.repeatInterval;
+                const lateAtMs = ledgerHeld && repeat ? undeliveredRepeatAtMs(heldEntry, request.signature, fired, nowMs) : null;
+                if (lateAtMs !== null) lateRepeats += 1;
+                const fireAtMs = lateAtMs ?? fireAt.getTime();
                 const slot = digest && (key === 'digest:morning' ? digest.morning
                     : key === 'digest:evening' ? digest.evening : key === 'digest:weekly-review' ? digest.weekly : null);
                 const calendar = digest && slot ? { hour: slot.hour, minute: slot.minute,
-                    ...(key === 'digest:weekly-review' ? { weekday: digest.weekly.day } : {}) } : null;
+                    ...(key === 'digest:weekly-review' ? { weekday: digest.weekly.day } : {}) } : getReminderAlarmLocalTime(request.config);
                 schedule.push({
                     key,
                     id,
-                    fireAtMs: fireAt.getTime(),
-                    repeat: request.config.repeatInterval ?? 'once',
+                    fireAtMs,
+                    repeat: repeat ?? 'once',
                     ...(calendar ? { calendar } : {}),
                     details: buildReminderAlarmDetails(key, request.config),
-                    replacing: heldEntry ? getReminderAlarmCancelReason(plan, key) : null,
+                    replacing: heldEntry && lateAtMs === null ? getReminderAlarmCancelReason(plan, key) : null,
                 });
-                next.set(key, { id, signature: request.signature });
-                writeAhead.set(key, { id, signature: heldEntry ? heldEntry.signature : request.signature, pending: true });
+                next.set(key, { id, signature: request.signature, ...(ledgerHeld && repeat ? { fireAtMs } : {}) });
+                writeAhead.set(key, { id, signature: heldEntry ? heldEntry.signature : request.signature, pending: true, ...(lateAtMs !== null ? { fireAtMs } : {}) });
             }
+            if (lateRepeats > 0) logInfo('Native Android repeating reminder kept until its late alarm fires', { scope: 'notifications', force: true,
+                context: { releaseCheck: 'v1.4.1/android-late-digest-kept', rearmed: lateRepeats } });
+            const awaitingDelivery = ledgerHeld && plan.mode === 'active' ? undeliveredLateAlarms({ plan, held, delivered: (id) => fired.has(id) || shown?.has(id) === true, nowMs }) : [];
+            const windows = new Map<number, ReminderScheduleRequest[]>();
+            const requestsAt = (dueAtMs: number) => windows.get(dueAtMs) ?? windows.set(dueAtMs, buildReminderSchedule({
+                settings: state.settings, tasks: state.tasks, projects: state.projects, translations,
+                now: new Date(dueAtMs - 1), deliveryWindowTo: new Date(dueAtMs),
+            }).requests).get(dueAtMs)!;
+            const awaiting = new Set<string>();
+            let rearmed = 0;
+            for (const { key, entry, dueAtMs } of awaitingDelivery) {
+                if (entry.pending) {
+                    const request = requestsAt(dueAtMs).find((candidate) => candidate.key === key && !candidate.repeatInterval);
+                    if (!request) continue;
+                    schedule.push({ key, id: entry.id, fireAtMs: dueAtMs, repeat: 'once', details: buildReminderAlarmDetails(key, request), replacing: null });
+                    rearmed += 1;
+                }
+                awaiting.add(key);
+                next.set(key, { id: entry.id, ...(entry.signature ? { signature: entry.signature } : {}) });
+            }
+            if (awaiting.size > 0) logInfo('Native Android reminder kept until its late alarm fires', { scope: 'notifications', force: true,
+                context: { releaseCheck: 'v1.4.1/android-late-reminder-kept', kept: awaiting.size, rearmed } });
             const cancel = plan.cancel.flatMap((key) => {
+                if (awaiting.has(key)) return [];
                 const entry = held.get(key);
                 next.delete(key);
                 if (!entry) return [];
                 const reason = getReminderAlarmCancelReason(plan, key);
                 if (reason === 'expired' && (key.startsWith('task:') || key.startsWith('project:')) && (!shown || shown.has(entry.id))) {
-                    remembered.set(key, { kind: 'delivered', id: entry.id, ...(entry.signature ? { signature: entry.signature } : {}), firedAtMs: signedFireAtMs(entry.signature) ?? nowMs });
+                    remembered.set(key, { kind: 'delivered', id: entry.id, ...(entry.signature ? { signature: entry.signature } : {}), firedAtMs: getSignedFireAtMs(entry) ?? nowMs });
                 }
                 return [{ key, id: entry.id, reason }];
             });

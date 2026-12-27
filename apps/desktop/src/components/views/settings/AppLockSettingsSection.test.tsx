@@ -62,6 +62,6 @@ describe('AppLockSettingsSection', () => {
     it('is disabled with a reason when Windows Hello is not set up', () => {
         renderSection({ supported: true, available: false });
         expect((screen.getByRole('switch', { name: 'App lock' }) as HTMLButtonElement).disabled).toBe(true);
-        expect(screen.getByText(/Set up Windows Hello or a Mac login password/)).toBeTruthy();
+        expect(screen.getByText(/Set up Windows Hello or a Mac password first/)).toBeTruthy();
     });
 });

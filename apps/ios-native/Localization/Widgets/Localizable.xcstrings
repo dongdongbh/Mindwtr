@@ -1226,6 +1226,12 @@
             "value" : "집중"
           }
         },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Focus"
+          }
+        },
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1504,6 +1510,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "수집함"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inbox"
           }
         },
         "pl" : {
@@ -1927,6 +1939,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "할 일 없음"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geen taken"
           }
         },
         "pl" : {
@@ -2924,6 +2942,12 @@
             "value" : "빠른 수집"
           }
         },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Snel vastleggen"
+          }
+        },
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
@@ -3202,6 +3226,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "오늘의 집중"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Focus van vandaag"
           }
         },
         "pl" : {

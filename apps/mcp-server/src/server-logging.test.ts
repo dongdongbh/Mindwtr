@@ -1,8 +1,9 @@
 import { describe, expect, spyOn, test } from 'bun:test';
-import { spawn } from 'child_process';
-import { readFileSync } from 'fs';
+import { spawn, spawnSync } from 'child_process';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'fs';
 import { createServer, type Server } from 'http';
 import type { AddressInfo } from 'net';
+import { tmpdir } from 'os';
 import { dirname, join, resolve } from 'path';
 import { fileURLToPath } from 'url';
 
@@ -126,7 +127,10 @@ const startFakeCloud = async (): Promise<CloudFixture> => {
 
 type StdioRun = { stdout: string[]; stderr: string; records: Array<Record<string, any>>; toolTexts: string[] };
 
-const runStdioSession = async (args: string[], env: Record<string, string>): Promise<StdioRun> => {
+type ToolCall = { name: string; arguments: Record<string, unknown> };
+const READ_CALLS: ToolCall[] = [{ name: 'mindwtr_list_tasks', arguments: {} }, { name: 'mindwtr_list_areas', arguments: {} }];
+
+const runStdioSession = async (args: string[], env: Record<string, string>, calls = READ_CALLS): Promise<StdioRun> => {
   const child = spawn(process.execPath, [join(packageRoot, 'src/cli.ts'), ...args], {
     cwd: packageRoot,
     env: { PATH: process.env.PATH ?? '', HOME: process.env.HOME ?? '', ...env },
@@ -167,8 +171,8 @@ const runStdioSession = async (args: string[], env: Record<string, string>): Pro
   try {
     await request('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'logging-test', version: '1.0' } });
     child.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', method: 'notifications/initialized' })}\n`);
-    for (const name of ['mindwtr_list_tasks', 'mindwtr_list_areas']) {
-      const response = await request('tools/call', { name, arguments: {} });
+    for (const call of calls) {
+      const response = await request('tools/call', call);
       toolTexts.push(String(response.result?.content?.[0]?.text ?? ''));
     }
     child.stdin.end();
@@ -176,7 +180,7 @@ const runStdioSession = async (args: string[], env: Record<string, string>): Pro
   } finally {
     if (child.exitCode === null) child.kill('SIGKILL');
   }
-  const records = stderr.split('\n').filter(Boolean).map((line) => JSON.parse(line) as Record<string, any>);
+  const records = stderr.split('\n').filter((line) => line.startsWith('{')).map((line) => JSON.parse(line) as Record<string, any>);
   return { stdout: stdout.filter(Boolean), stderr, records, toolTexts };
 };
 
@@ -244,6 +248,106 @@ describe('MCP Cloud diagnostics over stdio', () => {
       expect(run.stderr).not.toContain(OTHER_TOKEN);
     } finally {
       cloud.server.close();
+    }
+  }, 30_000);
+});
+
+const FAILING_CALLS: ToolCall[] = [
+  { name: 'mindwtr_add_task', arguments: { title: 'argtitle-one', attachments: [{ title: 'arglinktitle-two', uri: '\\\\arghost-three\\share' }] } },
+  { name: 'mindwtr_add_task', arguments: { quickAdd: 'argquick-four /due:argdate-five' } },
+  { name: 'mindwtr_update_task', arguments: { id: 'argid-six', description: 'argnote-seven' } },
+  { name: 'mindwtr_get_task', arguments: { id: 'argid-eight' } },
+  { name: 'mindwtr_complete_task', arguments: { id: 'argid-nine' } },
+  { name: 'mindwtr_delete_section', arguments: { id: 'argid-ten' } },
+  { name: 'mindwtr_update_project', arguments: { id: 'argid-eleven', title: 'argtitle-twelve' } },
+];
+const FAILING_CALL_VALUES = JSON.stringify(FAILING_CALLS).match(/arg[a-z]+-[a-z]+/g)!;
+
+describe('MCP error logs', () => {
+  const expectNoArguments = (run: StdioRun) => {
+    expect(FAILING_CALL_VALUES).toHaveLength(12);
+    expect(FAILING_CALL_VALUES.filter((value) => run.stderr.includes(value))).toEqual([]);
+    expect(run.toolTexts.map((text) => Object.keys(JSON.parse(text)))).toEqual(FAILING_CALLS.map(() => ['error', 'code']));
+    expect(run.toolTexts[0]).toContain('arghost-three');
+    const failures = run.records.filter((record) => record.message.startsWith('Tool execution failed'));
+    expect(failures.map((record) => [record.message, record.context])).toEqual(FAILING_CALLS.map((call, index) => [
+      `Tool execution failed: ${call.name}`, { code: JSON.parse(run.toolTexts[index]!).code },
+    ]));
+  };
+
+  test('SQLite mode names the tool and the error code, never an argument', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'mindwtr-mcp-error-logs-'));
+    try {
+      writeFileSync(join(dir, 'data.json'), JSON.stringify({ tasks: [], projects: [], sections: [], areas: [], people: [], settings: {} }));
+      const run = await runStdioSession(['--db', join(dir, 'mindwtr.db'), '--write'], { MINDWTR_MCP_DEBUG: '1' }, FAILING_CALLS);
+      expectNoArguments(run);
+      expect(run.toolTexts[1]).toContain('argdate-five');
+      expect(run.records.map((record) => record.message)).toContain('deleteSection skipped: section not found');
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }, 30_000);
+
+  test('Cloud mode names the tool and the error code, and hides ids in request paths', async () => {
+    const cloud = await startFakeCloud();
+    try {
+      const run = await runStdioSession(
+        ['--cloud-url', `${cloud.url}/v1`, '--cloud-allow-insecure-http=true', '--write'],
+        { MINDWTR_MCP_CLOUD_TOKEN: SYNC_TOKEN, MINDWTR_MCP_DEBUG: '1' },
+        FAILING_CALLS,
+      );
+      expectNoArguments(run);
+      expect(cloud.requests.map((request) => request.path)).toContain('/v1/tasks/argid-nine/complete');
+      expect(run.records.filter((record) => record.message === 'Backend request').map((record) => record.context.path)).toContain('/v1/tasks/:id/complete');
+    } finally {
+      cloud.server.close();
+    }
+  }, 30_000);
+
+  test('an internal error also names the kind of error, never its message or path', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'argdir-internal-'));
+    try {
+      writeFileSync(join(dir, 'mindwtr.db'), 'not a database '.repeat(400));
+      const run = await runStdioSession(['--db', join(dir, 'mindwtr.db')], { MINDWTR_MCP_DEBUG: '1' }, READ_CALLS.slice(0, 1));
+      const failure = run.records.find((record) => record.message.startsWith('Tool execution failed'));
+      expect(failure?.context).toEqual({ code: 'internal_error', error: 'SQLITE_NOTADB' });
+      expect(JSON.stringify(failure)).not.toContain('argdir-internal');
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }, 30_000);
+
+  test('a database that fails to close logs the kind of error without its message or stack', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'mindwtr-mcp-close-log-'));
+    try {
+      writeFileSync(join(dir, 'data.json'), JSON.stringify({ tasks: [], projects: [], sections: [], areas: [], people: [], settings: {} }));
+      const script = `
+        import { Database } from 'bun:sqlite';
+        import { startMcpServer } from './src/index.ts';
+        await startMcpServer(['--db', ${JSON.stringify(join(dir, 'mindwtr.db'))}, '--write', '--nowait']);
+        setTimeout(() => {
+          Database.prototype.close = () => { throw new Error('close failed at /private/argpath-one'); };
+          process.emit('SIGTERM');
+        }, 1500);
+      `;
+      const requests = [
+        { id: 1, method: 'initialize', params: { protocolVersion: '2025-03-26', capabilities: {}, clientInfo: { name: 'close-log', version: '1' } } },
+        { method: 'notifications/initialized' },
+        { id: 2, method: 'tools/call', params: { name: 'mindwtr_add_task', arguments: { title: 'Saved before the close' } } },
+      ];
+      const child = spawnSync(process.execPath, ['-e', script], {
+        cwd: packageRoot,
+        input: requests.map((request) => `${JSON.stringify({ jsonrpc: '2.0', ...request })}\n`).join(''),
+        encoding: 'utf8',
+        timeout: 15_000,
+      });
+      const closeLines = child.stderr.split('\n').filter((line) => line.includes('Failed to close database connection'));
+      expect(child.stdout).toContain('Saved before the close');
+      expect(closeLines.length > 0).toBe(true);
+      expect(closeLines.map((line) => JSON.parse(line).context)).toEqual(closeLines.map(() => ({ error: 'Error' })));
+      expect(child.stderr).not.toContain('argpath-one');
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
     }
   }, 30_000);
 });

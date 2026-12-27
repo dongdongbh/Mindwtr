@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { isProcessInboxReturningTask, useTaskStore, type AppData, type Area, type Project, type Task } from '@mindwtr/core';
+import { flushPendingSave, isProcessInboxReturningTask, useTaskStore, type AppData, type Area, type Project, type Task } from '@mindwtr/core';
 import { useUiStore } from '../../../store/ui-store';
 import { useInboxProcessingController } from './useInboxProcessingController';
 import { holdSyncSave } from '../../../test/hold-sync-save';
@@ -1173,6 +1173,59 @@ describe('useInboxProcessingController project section', () => {
             projectId: 'p-work',
             sectionId: 's-design',
         }));
+    });
+
+    it.each([
+        ['next', { projectId: 'p-home' }], ['skip', { projectId: 'p-home' }],
+        ['next', { projectId: undefined, areaId: 'a-home' }], ['skip', { projectId: undefined, areaId: 'a-home' }],
+    ] as const)('saves the picked section with its project and without the other area on %s after another device moved the item to %o', async (choice, destination) => {
+        const at = '2026-07-15T00:00:00.000Z';
+        const row = { createdAt: at, updatedAt: at };
+        const areas = [{ id: 'a-home', name: 'Home', color: '#000', order: 0, ...row }];
+        const projects = ['p-work', 'p-home'].map((id, order) => ({ id, title: id, status: 'active', color: '#000', order, tagIds: [],
+            ...(id === 'p-home' ? { areaId: 'a-home' } : {}), ...row })) as Project[];
+        const sections = [{ id: 's-design', projectId: 'p-work', title: 'Design', order: 0, ...row }];
+        const opened = { ...makeTask('one'), projectId: 'p-work', tags: [], contexts: [] } as Task;
+        useTaskStore.setState({ _allTasks: [opened], tasks: [opened], projects, _allProjects: projects, areas, _allAreas: areas, sections, _allSections: sections } as never);
+        useUiStore.setState({ toasts: [] });
+        const { result } = renderHook(() => {
+            const [isProcessing, setIsProcessing] = useState(true);
+            const store = useTaskStore();
+            return useInboxProcessingController({
+                t: (key) => key,
+                tasks: store.tasks,
+                projects: store.projects,
+                areas: [],
+                settings: {},
+                addProject: store.addProject,
+                addTask: store.addTask,
+                updateTask: store.updateTask,
+                deleteTask: store.deleteTask,
+                allContexts: [],
+                allTags: [],
+                isProcessing,
+                setIsProcessing,
+            });
+        });
+        await waitFor(() => { expect(result.current.wizardProps.processingTask?.id).toBe('one'); });
+        act(() => {
+            result.current.wizardProps.setField('title', 'Typed title');
+            result.current.wizardProps.setField('sectionId', 's-design');
+        });
+        const moved = { ...opened, ...destination, description: 'Other device', updatedAt: '2026-07-16T00:00:00.000Z' };
+        act(() => { useTaskStore.setState({ _allTasks: [moved], tasks: [moved] } as never); });
+        await act(async () => {
+            if (choice === 'next') await result.current.wizardProps.handleSetProject('p-work');
+            else result.current.wizardProps.handleSkip();
+        });
+
+        expect(useUiStore.getState().toasts).toEqual([]);
+        expect(useTaskStore.getState()._tasksById.get('one')).toMatchObject({
+            title: 'Typed title', description: 'Other device', projectId: 'p-work', sectionId: 's-design', status: choice === 'next' ? 'next' : 'inbox',
+        });
+        expect(useTaskStore.getState()._tasksById.get('one')?.areaId).toBeUndefined();
+        await flushPendingSave();
+        useTaskStore.setState({ tasks: [], projects: [], _allProjects: [], areas: [], _allAreas: [] } as never);
     });
 });
 

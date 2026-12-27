@@ -95,7 +95,7 @@ const mapTask = (task: AppData['tasks'][number]): TaskRow => task;
 const mapCloudError = (error: unknown): unknown => {
   if (error instanceof CloudHttpError) {
     if (error.status === 404) return new NotFoundError(error.message);
-    if (error.status === 400 || error.status === 413 || error.status === 422) {
+    if ([400, 409, 413, 422].includes(error.status)) {
       return new ValidationError(error.message);
     }
   }

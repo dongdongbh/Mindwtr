@@ -43,7 +43,7 @@ try {
     await b.boot();
     await a.capture(titles.a);
     const saved = await a.configure('webdav', webdav);
-    check(saved.toasts.at(-1)?.message === 'Sync completed!', 'WebDAV Save proved the folder with a sync');
+    check(/^Sync completed!\n\nNo Mindwtr data was found at this sync location\./.test(saved.toasts.at(-1)?.message), 'WebDAV Save proved the empty folder with a sync and said it held no data');
     check(remoteTitles().includes(titles.a), 'the first sync uploaded the emoji title');
     check(a.keyValue.get('@mindwtr_sync_backend') === 'webdav' && a.keyValue.get('@mindwtr_webdav_url') === webdav.url
         && ![...a.keyValue.values()].some((value) => value.includes(PASSWORD)), 'RN\'s keys are stored; the password is not in the key-value store');

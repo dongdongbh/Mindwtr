@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
     buildSavedSearchQuery,
     computeGlobalSearchResults,
@@ -600,5 +600,35 @@ describe('buildSavedSearchQuery', () => {
             query: 'alpha status:next',
             unsavedFilters: ['area', 'due', 'hideFutureTasks', 'scope'],
         });
+    });
+});
+
+describe('due filters on a clock change day', () => {
+    const originalTz = process.env.TZ;
+    afterEach(() => {
+        vi.useRealTimers();
+        if (originalTz === undefined) delete process.env.TZ;
+        else process.env.TZ = originalTz;
+    });
+
+    it.each([
+        ['2026-11-01', 'today', ['2026-11-01', '2026-11-01T23:30']],
+        ['2026-11-01', 'tomorrow', ['2026-11-02']],
+        ['2026-10-31', 'tomorrow', ['2026-11-01', '2026-11-01T23:30']],
+        ['2026-03-08', 'today', ['2026-03-08']],
+        ['2026-03-08', 'tomorrow', ['2026-03-09T00:30', '2026-03-09']],
+    ] as const)('on %s, due %s follows the calendar day in New York', (day, duePreset, expected) => {
+        process.env.TZ = 'America/New_York';
+        vi.useFakeTimers();
+        vi.setSystemTime(new Date(`${day}T12:00:00`));
+        const dueDates = [
+            '2026-03-08', '2026-03-09T00:30', '2026-03-09', '2026-03-10',
+            '2026-10-31', '2026-11-01', '2026-11-01T23:30', '2026-11-02', '2026-11-03',
+        ];
+        const result = run({
+            tasks: dueDates.map((dueDate) => ({ ...task(dueDate, 'needle'), dueDate })),
+            duePreset,
+        });
+        expect(result.results.map(({ item }) => item.id).sort()).toEqual([...expected].sort());
     });
 });

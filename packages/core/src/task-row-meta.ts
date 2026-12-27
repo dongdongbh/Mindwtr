@@ -147,11 +147,11 @@ const dueToneFor = (task: Task, now: Date): TaskRowDueTone => {
 
 const swipeFor = (status: TaskStatus, t: TranslateFn): TaskRowMeta['swipe'] => {
     if (status === 'done') return { target: TASK_REOPEN_FALLBACK_STATUS, label: tFallback(t, 'trash.restore', 'Restore'), icon: 'restore' };
-    if (status === 'next' || status === 'waiting') return { target: 'done', label: tFallback(t, 'common.done', 'Done'), icon: 'done' };
+    if (status === 'next' || status === 'waiting') return { target: 'done', label: tFallback(t, 'status.done', 'Done'), icon: 'done' };
     if (status === 'someday' || status === 'reference' || status === 'inbox') {
         return { target: 'next', label: tFallback(t, 'status.next', 'Next'), icon: 'next' };
     }
-    return { target: 'done', label: tFallback(t, 'common.done', 'Done'), icon: 'done' };
+    return { target: 'done', label: tFallback(t, 'status.done', 'Done'), icon: 'done' };
 };
 
 const HOUR_MS = 60 * 60 * 1000;

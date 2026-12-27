@@ -228,16 +228,29 @@ try {
     nodes = await screen();
     if (!tabSelected(nodes, en['tab.inbox'])) nodes = await tapExpecting(tab(nodes, en['tab.inbox']), onInbox, 'the Inbox');
     await device.revealNode((current) => titleNode(current, names.editing), `the row ${names.editing}`);
-    const editorOpen = (current) => current.some((node) => (node['content-desc'] ?? '').startsWith(`${en['task.destination']}: `));
-    nodes = await tapExpecting(titleNode(await screen(), names.editing), editorOpen, `${names.editing}'s editor`);
-    const destination = nodes.find((node) => (node['content-desc'] ?? '').startsWith(`${en['task.destination']}: `));
-    nodes = await tapExpecting(destination, (current) => seen.pickerOrder.every((title) => current.some((node) => node.text === title)), 'the Destination picker with this run\'s projects');
-    const listed = nodes.filter((node) => node.text && ([names.first, names.second, names.later].includes(node.text) || node.text === en['projects.deferredSection']))
-        .sort((a, z) => box(a)[1] - box(z)[1]).map((node) => node.text);
+    const destinationChip = (current) => tagged(current, 'editor-row-destination');
+    nodes = await tapExpecting(titleNode(await screen(), names.editing), (current) => Boolean(destinationChip(current)), `${names.editing}'s editor`);
+    const destination = destinationChip(nodes);
+    nodes = await tapExpecting(destination, (current) => current.some((node) => node.text === seen.pickerOrder[0]) && Boolean(button(current, en['common.cancel'])), 'the Destination picker with this run\'s projects');
     shoot('editor-destination-order');
+    const wanted = [names.first, names.second, names.later, en['projects.deferredSection']];
+    const listed = [];
+    for (let step = 0; step < 8; step += 1) {
+        for (const node of nodes.filter((current) => wanted.includes(current.text)).sort((a, z) => box(a)[1] - box(z)[1])) {
+            if (!listed.includes(node.text)) listed.push(node.text);
+        }
+        if (listed.length === wanted.length) break;
+        const [left, top, right, bottom] = box(nodes.filter((node) => wanted.includes(node.text)).sort((first, last) => box(first)[1] - box(last)[1]).at(-1) ?? fail('no project left in the Destination list'));
+        const [x, y] = [(left + right) >> 1, (top + bottom) >> 1];
+        sh(`input swipe ${x} ${y} ${x} ${y - 300} 600`);
+        await sleep(600);
+        const next = await screen();
+        if (device.signature(next) === device.signature(nodes)) break;
+        nodes = next;
+    }
     check(JSON.stringify(listed) === JSON.stringify([seen.pickerOrder[0], seen.pickerOrder[1], en['projects.deferredSection'], seen.pickerOrder[2]]),
         `(d) the editor's Destination lists ${names.area}'s projects in the Projects view order, with Someday / Waiting after them (${JSON.stringify(listed)}; core's order ${JSON.stringify(seen.pickerOrder)})`);
-    await tapExpecting(button(await screen(), en['common.cancel']) ?? fail('no Cancel'), (current) => !current.some((node) => node.text === seen.pickerOrder[0]), 'the picker to close');
+    await tapExpecting(button(await screen(), en['common.cancel']) ?? fail('no Cancel'), (current) => !button(current, en['common.cancel']), 'the picker to close');
     requireAppFront();
     sh('input keyevent KEYCODE_BACK');
     await sleep(800);

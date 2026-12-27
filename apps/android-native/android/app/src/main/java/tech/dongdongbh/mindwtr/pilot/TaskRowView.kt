@@ -5,6 +5,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.semantics.toggleableState
@@ -93,6 +94,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
@@ -169,13 +171,14 @@ fun TaskRowItem(
     val highlighted = listed == null && isHighlighted(task.id) && !selecting
     val starred = focusHighlight && showStar && task.isFocusedToday && !selecting
     val picked = selecting && actions?.selected == true
+    val shown = showsBeside(task.id) && !selecting
     Box(Modifier.padding(bottom = TaskRowGap)) {
         SwipeTray(tray, enabled = trayActions.isNotEmpty(), shape = shape, isEnabled = trayEnabled, run = runTray, onLongDone = onLongDone) {
             Row(
                 Modifier.fillMaxWidth().clip(shape).background(c.bg)
-                    .background(if (starred) theme.focusRowBg else if (available && !selecting) theme.availableBg else c.taskItemBg)
+                    .background(if (shown) theme.tintWash else if (starred) theme.focusRowBg else if (available && !selecting) theme.availableBg else c.taskItemBg)
                     .rnBorder(if (highlighted || selecting) 2.dp else if (starred) theme.focusRowBorderWidth else 1.dp,
-                        if (highlighted || picked || starred) c.tint else if (available && !selecting) theme.availableBorder else c.border, shape)
+                        if (highlighted || picked || starred || shown) c.tint else if (available && !selecting) theme.availableBorder else c.border, shape)
 
                     .pointerInput(canEdit, selecting, longPress != null) {
                         detectTapGestures(onLongPress = longPress?.let { { _: Offset -> if (canEdit) currentLongPress?.invoke() } }) { if (canEdit) onTap() }
@@ -199,12 +202,12 @@ fun TaskRowItem(
                         Text(task.title, style = rnText(15, 500, 20).copy(textDirection = if (meta.rtl) TextDirection.Rtl else TextDirection.Ltr),
                             color = c.text, maxLines = 2, overflow = TextOverflow.Ellipsis,
                             textAlign = if (meta.rtl) TextAlign.Right else TextAlign.Left,
-                            modifier = Modifier.weight(1f).testTag("task-row")
+                            modifier = Modifier.weight(1f).testTag("task-row").listRow(canEdit)
                                 .combinedClickable(enabled = canEdit, onClickLabel = t(if (!selecting) "common.edit" else if (picked) "task.deselect" else "task.select"),
                                     onLongClickLabel = actions?.longPressLabel, onLongClick = longPress) { onTap() }
                                 .semantics {
                                     contentDescription = meta.accessibilityLabel
-                                    if (selecting) selected = picked
+                                    if (selecting) selected = picked else if (shown) selected = true
 
                                     val all = trayActions.map { action -> CustomAccessibilityAction(action.label) { runTray(action); true } } +
                                         listOfNotNull(editCompleted?.let { edit -> CustomAccessibilityAction(t("task.editCompletedAt")) { edit(); true } })
@@ -341,13 +344,18 @@ private fun RowChecklistItems(model: InboxViewModel, taskId: String, selecting: 
             }
         }
         ChecklistDoneToggle(model, all.count { it.completed }, 11, "row-checklist-hide-done")
+        val problem = rowChecklistProblem(taskId)
+        if (problem != null) Text(problem, style = rnText(13, 400), color = c.danger,
+            modifier = Modifier.padding(top = 6.dp).semantics { liveRegion = LiveRegionMode.Assertive }.testTag("row-checklist-error"))
         if (!selecting && tappable) {
             val draft = rowChecklistDrafts[taskId].orEmpty()
             val addLabel = read.getString("addLabel")
             val reveal = remember { BringIntoViewRequester() }
             var adding by remember { mutableStateOf(false) }
-            LaunchedEffect(adding, all.size) { if (adding) reveal.bringIntoView() }
-            BasicTextField(draft, { typeRowChecklistDraft(taskId, it) }, singleLine = true, textStyle = rnText(14, 400).copy(color = c.text),
+            LaunchedEffect(adding, all.size, problem) { if (adding) reveal.bringIntoView() }
+            var field by remember { mutableStateOf(TextFieldValue(draft, TextRange(draft.length))) }
+            if (field.text != draft) field = TextFieldValue(draft, TextRange(draft.length))
+            BasicTextField(field, { field = it; if (it.text != draft) typeRowChecklistDraft(taskId, it.text) }, singleLine = true, textStyle = rnText(14, 400).copy(color = c.text),
                 cursorBrush = SolidColor(c.tint), keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                 keyboardActions = KeyboardActions(onDone = { if (!submitRowChecklistDraft(taskId)) defaultKeyboardAction(ImeAction.Done) }),
                 modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).bringIntoViewRequester(reveal).onFocusChanged { adding = it.isFocused }
@@ -391,7 +399,7 @@ fun FocusStar(focused: Boolean, disabled: Boolean, size: Int, modifier: Modifier
     }
 }
 
-internal fun focusStarAlpha(focused: Boolean, disabled: Boolean): Float = rnLucideStyleAlpha(if (focused) 1f else if (disabled) 0.3f else 0.6f)
+internal fun focusStarAlpha(focused: Boolean, disabled: Boolean): Float = if (focused) 1f else if (disabled) 0.38f else 0.6f
 
 internal fun rnLucideStyleAlpha(opacity: Float): Float = opacity * opacity * opacity
 
@@ -423,7 +431,7 @@ fun StatusMenu(model: InboxViewModel) = with(model) {
     val c = theme.colors
     BackHandler { showStatusMenu(null) }
     Box(Modifier.fillMaxSize().windowScrim(theme.menuScrim).pointerInput(Unit) { detectTapGestures { showStatusMenu(null) } }
-        .padding(20.dp), contentAlignment = Alignment.Center) {
+        .dialogFrame().padding(20.dp), contentAlignment = Alignment.Center) {
         Column(Modifier.widthIn(max = 340.dp).fillMaxWidth().shadow(5.dp, RoundedCornerShape(16.dp)).clip(RoundedCornerShape(16.dp))
             .background(c.cardBg).pointerInput(Unit) { detectTapGestures { } }.padding(20.dp)) {
             Text(t("taskStatus.changeStatus"), style = rnText(18, 600), color = c.text, textAlign = TextAlign.Center,
@@ -536,7 +544,7 @@ private fun DatesSheet(model: InboxViewModel) = with(model) {
     val c = theme.colors
     BackHandler { closeDates() }
     Box(Modifier.fillMaxSize().windowScrim(theme.menuScrim).pointerInput(Unit) { detectTapGestures { closeDates() } }
-        .padding(20.dp), contentAlignment = Alignment.Center) {
+        .dialogFrame().padding(20.dp), contentAlignment = Alignment.Center) {
         Column(Modifier.widthIn(max = 340.dp).fillMaxWidth().shadow(5.dp, RoundedCornerShape(16.dp)).clip(RoundedCornerShape(16.dp))
             .background(c.cardBg).pointerInput(Unit) { detectTapGestures { } }.padding(20.dp).testTag("dates-sheet")) {
             Text(sheet.getString("title"), style = rnText(18, 600), color = c.text, textAlign = TextAlign.Center,
@@ -602,12 +610,13 @@ data class Toast(val title: String?, val message: String, val tone: String, val 
 
 @Composable
 fun ToastCard(model: InboxViewModel, modifier: Modifier) {
+    if (!LocalPaneToasts.current) return
     val (title, message, tone, action, onAction) = model.toast ?: return
     val theme = LocalTheme.current
     val c = theme.colors
     val shape = RoundedCornerShape(18.dp)
     Row(
-        modifier.padding(horizontal = 16.dp).widthIn(max = 520.dp).fillMaxWidth().heightIn(min = 56.dp)
+        modifier.toastInPane().padding(horizontal = 16.dp).widthIn(max = 520.dp).fillMaxWidth().heightIn(min = 56.dp)
             .shadow(10.dp, shape).clip(shape).background(c.cardBg).rnBorder(1.dp, c.border, shape)
             .clickable { model.dismissToast() }.semantics { liveRegion = LiveRegionMode.Polite }
             .padding(start = 16.dp, end = 14.dp, top = 14.dp, bottom = 14.dp),

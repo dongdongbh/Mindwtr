@@ -378,10 +378,68 @@ describe('createSyncBackendIO', () => {
             await io.writeRemote(APP_DATA);
             expect(transport.cloudPut).toHaveBeenCalledWith(APP_DATA);
 
-            await expect(io.readRemoteFingerprint!()).resolves.toBe('cloud-head-fp');
-
             await io.syncAttachments!(APP_DATA, helpers);
             expect(transport.syncCloudAttachments).toHaveBeenCalledWith(APP_DATA, helpers);
+        });
+
+        describe('the server version of the data that this device read', () => {
+            const openIO = (overrides: Partial<SyncTransport> = {}) => {
+                const calls: string[] = [];
+                const transport = makeTransport({
+                    cloudHead: vi.fn(async () => {
+                        calls.push('head');
+                        return { exists: true, fingerprint: `version-${calls.length}` };
+                    }),
+                    cloudGet: vi.fn(async () => { calls.push('get'); return APP_DATA; }),
+                    cloudPut: vi.fn(async () => { calls.push('put'); return {}; }),
+                    ...overrides,
+                });
+                const io = createSyncBackendIO({
+                    backend: 'cloud', cloudProvider: 'selfhosted',
+                    cloud: { url: 'https://cloud.example.com/v1/data' }, dropboxRev: null,
+                }, transport);
+                return { calls, io };
+            };
+
+            it('is asked before the read and never after it', async () => {
+                const { calls, io } = openIO();
+
+                await io.readRemote();
+
+                expect(io.getCachedRemoteFingerprint!()).toBe('version-1');
+                await expect(io.readRemoteFingerprint!()).resolves.toBe('version-1');
+                expect(calls).toEqual(['head', 'get']);
+            });
+
+            it('is asked once when the fast check already asked', async () => {
+                const { calls, io } = openIO();
+
+                await expect(io.readRemoteFingerprint!()).resolves.toBe('version-1');
+                await io.readRemote();
+
+                expect(io.getCachedRemoteFingerprint!()).toBe('version-1');
+                expect(calls).toEqual(['head', 'get']);
+            });
+
+            it('is unknown after an upload whose answer has no version', async () => {
+                const { calls, io } = openIO();
+                await io.readRemote();
+
+                await expect(io.writeRemote(APP_DATA)).resolves.toMatchObject({ fingerprint: null });
+
+                expect(io.getCachedRemoteFingerprint!()).toBeNull();
+                await expect(io.readRemoteFingerprint!()).resolves.toBeNull();
+                expect(calls).toEqual(['head', 'get', 'put']);
+            });
+
+            it('stays unknown, and the read still works, when the server refuses the question', async () => {
+                const { io } = openIO({ cloudHead: vi.fn().mockRejectedValue(new Error('Cloud HEAD failed (405)')) });
+
+                await expect(io.readRemote()).resolves.toBe(APP_DATA);
+
+                expect(io.getCachedRemoteFingerprint!()).toBeNull();
+                await expect(io.readRemoteFingerprint!()).resolves.toBeNull();
+            });
         });
     });
 

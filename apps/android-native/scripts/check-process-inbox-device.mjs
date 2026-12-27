@@ -65,6 +65,8 @@ const pullDatabase = () => {
 };
 
 
+const storedTask = (id) => JSON.parse(execFileSync('sqlite3', ['-json', pullDatabase(), `SELECT title, description, status, rev FROM tasks WHERE id = '${id}'`], { encoding: 'utf8' }))[0];
+
 const core = (mode, choices = [], taskId = '') => JSON.parse(execFileSync('bun', ['-e', `
     import { Database } from 'bun:sqlite';
     import { SqliteAdapter, createNativeHostContract, setStorageAdapter, useTaskStore } from '${coreSrc}/index.ts';
@@ -227,11 +229,97 @@ try {
     check((await plus('cleared', (fill) => fill === emptyPlus.fill)).fill === emptyPlus.fill, '(e) the + dims again once the letter is gone');
 
     if (/mInputShown=true/.test(sh('dumpsys input_method'))) { requireAppFront(); sh('input keyevent KEYCODE_BACK'); await sleep(600); }
+    const untouched = storedTask(guided.taskId);
     nodes = await tapExpecting(withDescription(await screen(), en['common.close']) ?? fail('no Close'), onInbox, 'the Inbox');
+    await sleep(1500);
+    check(storedTask(guided.taskId).rev === untouched.rev, '(e) Close without typed text writes nothing');
     nodes = await tapExpecting(withDescription(nodes, `${en['inbox.processButton']} (${guided.total})`) ?? fail('no Process Inbox'),
         (current) => showsStep(current, guided), 'core\'s first question again');
 
 
+    if (!/^[0-9]{14,}$/.test(guided.title)) console.log(`note - (h) core's first item "${guided.title}" is not a device check capture; the close steps are skipped`);
+    else {
+        const opener = (current) => current.find((node) => node['content-desc']?.startsWith(`${en['inbox.processButton']} (`)) ?? fail('no Process Inbox button');
+        const typeInto = async (field, text) => {
+            await device.focusAtEnd(tagged(await screen(), field) ?? fail(`no ${field}`));
+            requireAppFront();
+            sh(`input text '${text.replace(/ /g, '%s')}'`);
+        };
+        const hideKeyboard = async () => { if (/mInputShown=true/.test(sh('dumpsys input_method'))) { requireAppFront(); sh('input keyevent KEYCODE_BACK'); await sleep(600); } };
+        const close = async () => withDescription(await screen(), en['common.close']) ?? fail('no Close');
+        const reopened = async (item) => tapExpecting(opener(await screen()), (current) => inProcess(current) && itemTitle(current) === item, 'the item again');
+        const wrote = async (before, holds, label) => {
+            let after;
+            await waitFor(`${label}: the write`, () => { after = storedTask(guided.taskId); return holds(after); }, 20_000);
+            check(after.rev === before.rev + 1 && after.status === before.status, `${label}, once (rev ${before.rev} → ${after.rev})`);
+        };
+
+        let before = storedTask(guided.taskId);
+        await typeInto('process-title', '11');
+        await hideKeyboard();
+        await tapExpecting(await close(), onInbox, 'the Inbox');
+        await wrote(before, (task) => task.title === `${guided.title}11`, '(h) Close saves the typed title');
+
+        await reopened(`${guided.title}11`);
+        before = storedTask(guided.taskId);
+        await typeInto('process-title', '22');
+        await hideKeyboard();
+        requireAppFront();
+        sh('input keyevent KEYCODE_BACK');
+        await waitFor('the Inbox after Back', onInbox, 15_000);
+        await wrote(before, (task) => task.title === `${guided.title}1122`, '(h) Back saves the typed title');
+
+        await reopened(`${guided.title}1122`);
+        before = storedTask(guided.taskId);
+        await typeInto('process-title', ' /due:zzz');
+        await hideKeyboard();
+        nodes = await tapExpecting(await close(), (current) => inProcess(current) && hasText(current, `${en['quickAdd.invalidDateCommand']}: /due:zzz`), 'the refusal');
+        check(itemTitle(nodes) === `${guided.title}1122 /due:zzz`, '(h) a refused save keeps Process Inbox open with the typed text');
+        nodes = await tapExpecting(await close(), (current) => hasText(current, en['taskEdit.discardChanges']), 'the question');
+        await tapExpecting(button(nodes, en['common.cancel']) ?? fail('no Cancel'), (current) => inProcess(current) && itemTitle(current) === `${guided.title}1122 /due:zzz`, 'the item after Cancel');
+        nodes = await tapExpecting(await close(), (current) => hasText(current, en['taskEdit.discardChanges']), 'the question again');
+        await tapExpecting(button(nodes, en['common.discard']) ?? fail('no Discard'), onInbox, 'the Inbox after Discard');
+        check(storedTask(guided.taskId).rev === before.rev, '(h) Discard leaves without a write');
+
+        const { picked } = core('guided', ['actionable', 'no', 'delegate']);
+        const who = (current) => withDescription(current, en['process.delegateWhoLabel']) ? current.filter((node) => node.class === 'android.widget.EditText')[1] : undefined;
+        nodes = await reopened(`${guided.title}1122`);
+        for (const [at, label] of picked.entries()) nodes = await tapExpecting(withDescription(nodes, label) ?? fail(`no "${label}"`),
+            (current) => Boolean(at + 1 < picked.length ? withDescription(current, picked[at + 1]) : who(current)), `the step after "${label}"`);
+        await device.focusAtEnd(who(nodes));
+        requireAppFront();
+        sh('input text Sam');
+        await hideKeyboard();
+        nodes = await tapExpecting(await close(), (current) => hasText(current, en['taskEdit.discardChanges']), 'the question about the delegate name');
+        nodes = await tapExpecting(button(nodes, en['common.cancel']) ?? fail('no Cancel'), (current) => who(current)?.text === 'Sam', 'the name after Cancel');
+        check(true, '(h) Close asks before a typed delegate name is lost, and Cancel keeps it');
+        await typeInto('process-title', '0');
+        await hideKeyboard();
+        nodes = await tapExpecting(await close(), (current) => hasText(current, en['taskEdit.discardChanges']), 'the question again');
+        await tapExpecting(button(nodes, en['common.discard']) ?? fail('no Discard'), onInbox, 'the Inbox after Discard');
+        await wrote(before, (task) => task.title === `${guided.title}11220`, '(h) Discard of the delegate name still saves the typed title');
+
+        await reopened(`${guided.title}11220`);
+        before = storedTask(guided.taskId);
+        await typeInto('process-title', '33');
+        await hideKeyboard();
+        setProp('fail_commit', '1');
+        await tapExpecting(await close(), (current) => inProcess(current) && failure(current), 'the injected failure');
+        nodes = await screen();
+        check(itemTitle(nodes) === `${guided.title}1122033`, '(h) a failed save keeps Process Inbox open with the typed text');
+        nodes = await tapExpecting(await close(), (current) => hasText(current, en['taskEdit.discardChanges']), 'the question after a failed save');
+        nodes = await tapExpecting(button(nodes, en['common.cancel']) ?? fail('no Cancel'),
+            (current) => itemTitle(current) === `${guided.title}1122033` && failure(current), 'the text and the failure after Cancel');
+        nodes = await tapExpecting(await close(), (current) => hasText(current, en['taskEdit.discardChanges']), 'the question again');
+        nodes = await tapExpecting(button(nodes, en['common.discard']) ?? fail('no Discard'), (current) => !inProcess(current) && failure(current), 'the Inbox with the failure');
+        check(storedTask(guided.taskId).rev === before.rev, '(h) Close after a failed save asks and then leaves');
+        setProp('fail_commit', '');
+        await tapExpecting(tagged(nodes, 'owed-retry') ?? fail('no Try again on the Inbox'), (current) => !failure(current), 'the Inbox after Try again');
+        await wrote(before, (task) => task.title === `${guided.title}1122033`, '(h) Try again on the Inbox still saves the typed title');
+
+        guided = core('guided');
+        nodes = await reopened(guided.title);
+    }
     if (CHECK_CAPTURE.test(guided.title)) {
         const trash = en['inbox.trash'];
         const saved = answers('saved');

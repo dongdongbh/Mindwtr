@@ -71,7 +71,7 @@ export async function getInstallSourceOrFallback(fallback = 'unknown'): Promise<
 }
 
 
-export type LinuxDistroInfo = { id?: string; id_like?: string[] };
+export type LinuxDistroInfo = { id?: string; id_like?: string[]; arch?: string };
 
 
 export async function getLinuxDistro(): Promise<LinuxDistroInfo | null> {

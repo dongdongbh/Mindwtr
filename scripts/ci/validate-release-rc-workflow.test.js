@@ -113,7 +113,7 @@ test('Watch-enabled App Review waits for a required Watch screenshot', () => {
   expect(route.run).toContain('apps/mobile/screenshots/watch');
   expect(route.run).toContain('Apple requires an Apple Watch screenshot');
   expect(route.run).toContain('EFFECTIVE_SUBMIT_FOR_REVIEW="false"');
-  expect(screenshots.run).toContain('{iphone,ipad,watch}');
+  expect(screenshots.run).toContain('{iphone,iphone-duo,ipad,watch}');
   expect(preparation).toContain('ios:AppleWatch)');
   expect(preparation).toContain('copy_group "${SOURCE_ROOT}/watch" "watch"');
   for (const size of ['422x514', '410x502', '416x496', '396x484', '368x448', '312x390']) {

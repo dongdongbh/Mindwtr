@@ -10,6 +10,7 @@ const RELEASE_CHECK_FIELD_NAMES = [
 
     'staleTaskCount', 'staleProjectCount',
     'pruned',
+    'askedNow',
     'adopted', 'rowsBefore', 'rowsAfter',
     'presentation', 'adoptedFields', 'conflicts', 'importRunning',
     'section', 'grouping', 'collapsed', 'refresh',
@@ -111,7 +112,7 @@ const RELEASE_CHECK_FIELD_NAMES = [
 
     'adopted', 'refused',
 
-    'requested', 'rearmed', 'skipped', 'failed', 'bootEnabled', 'exactAllowed',
+    'requested', 'rearmed', 'skipped', 'failed', 'bootEnabled', 'exactAllowed', 'kept',
 
     'rendererRun', 'navigationSequence', 'previousView', 'nextView', 'actualView',
     'taskCountBucket', 'projectCountBucket', 'trashCountBucket', 'historyCountBucket',
@@ -131,6 +132,7 @@ const RELEASE_CHECK_FIELD_NAMES = [
 
     'publishMode', 'canPublishTrustedLocal',
     'command', 'outcome', 'reads', 'maxWaitMs', 'count',
+    'alarms',
     'localOnlyTasks', 'remoteOnlyTasks', 'differingTasks',
     'localOnlyProjects', 'remoteOnlyProjects', 'differingProjects',
     'localOnlySections', 'remoteOnlySections', 'differingSections',
@@ -171,7 +173,7 @@ const RELEASE_CHECK_FIELD_NAMES = [
     'forwardedEventCount',
 
 
-    'method',
+    'method', 'cause', 'dropped', 'settled', 'databaseCheck',
 
 
     'retainedSectionCount',
@@ -250,6 +252,10 @@ const RELEASE_CHECK_FIELD_NAMES = [
     'reason', 'detail',
 
     'items', 'outcome',
+
+    'goal', 'beside',
+
+    'editor', 'capture', 'processing', 'ingested',
 
     'store', 'fallback',
 
@@ -330,13 +336,14 @@ const RELEASE_CHECK_FIELD_NAMES = [
     'itemsAtTop', 'desktopWindow', 'desktopPointer',
     'writer',
     'rule', 'monthCount',
-    'typedActions', 'checklistActions', 'projectDatesSet', 'projectAttachments', 'conversion', 'keptRows', 'keptRemoved',
+    'typedActions', 'checklistActions', 'projectDatesSet', 'projectAttachments', 'conversion', 'keptRows', 'keptRemoved', 'deleted', 'keptLive', 'sealed', 'failed',
     'hashed',
     'errorName',
     'interface', 'pathStatus', 'expensive', 'constrained', 'reused', 'privateAddress', 'suppressed', 'queuedMs',
     'side',
     'strategy',
     'ask',
+    'files', 'bytesRead',
 ];
 
 describe('release diagnostics field names', () => {

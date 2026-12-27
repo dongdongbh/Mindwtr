@@ -57,6 +57,25 @@ describe('SettingsGtdPage', () => {
         });
     });
 
+    it('lets the user choose Someday for new project tasks, directly after the project flow', async () => {
+        useTaskStore.setState({ settings: { gtd: { defaultProjectFlowMode: 'sequential' } } });
+        const { container, getByRole } = render(
+            <SettingsGtdPage t={getEnglishSettingsLabels()} language="en" settings={useTaskStore.getState().settings}
+                updateSettings={useTaskStore.getState().updateSettings} showSaved={vi.fn()} autoArchiveDays={7} areas={[]} />
+        );
+        const keys = Array.from(container.querySelectorAll('[data-settings-key]'), (row) => row.getAttribute('data-settings-key'));
+        expect(keys[keys.indexOf('defaultProjectFlowMode') + 1]).toBe('defaultProjectTaskStatus');
+        const row = within(container.querySelector<HTMLElement>('[data-settings-key="defaultProjectTaskStatus"]')!);
+        expect(row.getByText('New project tasks start as')).toBeInTheDocument();
+        expect(row.getByRole('button', { name: 'Next' })).toHaveAttribute('aria-pressed', 'true');
+
+        fireEvent.click(getByRole('button', { name: 'Someday' }));
+
+        await waitFor(() => expect(useTaskStore.getState().settings.gtd).toEqual({
+            defaultProjectFlowMode: 'sequential', defaultProjectTaskStatus: 'someday',
+        }));
+    });
+
     it('hides a task editor field the page showed, even when another device hid it meanwhile', async () => {
         const updateSettings = useTaskStore.getState().updateSettings;
         const t = getEnglishSettingsLabels();

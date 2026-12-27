@@ -46,8 +46,8 @@ use crate::sync_crypto::{
     decrypt_sync_attachment, decrypt_sync_document, decrypt_sync_recovery,
     derive_sync_key_material, encrypt_sync_attachment, encrypt_sync_document,
     encrypt_sync_recovery, inspect_sync_artifact, random_salt, ParsedHeaderFields,
-    SyncArtifactInspection, SyncCryptoError, SyncCryptoKdfParams, SyncKeyMaterial, KEY_LEN,
-    SALT_LEN, SYNC_CRYPTO_DEFAULT_KDF_PARAMS,
+    SyncArtifactInspection, SyncCryptoError, SyncCryptoKdfParams, SyncKeyMaterial, FORMAT_VERSION,
+    KEY_LEN, SALT_LEN, SYNC_CRYPTO_DEFAULT_KDF_PARAMS,
 };
 use crate::sync_encryption::{
     begin_sync_encryption_transition, bytes_to_hex, clear_encryption_state_with_fence,
@@ -3570,6 +3570,50 @@ fn wrong_sync_server_hint(status: reqwest::StatusCode) -> &'static str {
     }
 }
 
+const CLOUD_REFUSAL_REASONS: [&str; 7] = [
+    "Token namespace creation is disabled",
+    "Token namespace limit reached",
+    "Capture-only token",
+    "Invalid data",
+    "Stored data failed validation",
+    "Failed to read data",
+    "Cloud storage unavailable",
+];
+
+fn cloud_refusal_reason(response_body: &str) -> Option<&'static str> {
+    let response: Value = serde_json::from_str(response_body).ok()?;
+    let error = response.get("error")?.as_str()?;
+    CLOUD_REFUSAL_REASONS
+        .into_iter()
+        .find(|reason| error.starts_with(reason))
+}
+
+fn cloud_error_body(response: reqwest::blocking::Response) -> String {
+    use std::io::Read;
+    let mut body = Vec::new();
+    let _ = response
+        .take(CLOUD_ERROR_BODY_MAX_BYTES as u64 + 1)
+        .read_to_end(&mut body);
+    if body.len() > CLOUD_ERROR_BODY_MAX_BYTES {
+        String::new()
+    } else {
+        String::from_utf8_lossy(&body).into_owned()
+    }
+}
+
+fn cloud_failure_message(method: &str, response: reqwest::blocking::Response) -> String {
+    let status = response.status();
+    let reason = cloud_refusal_reason(&cloud_error_body(response))
+        .map(|reason| format!(" — {reason}"))
+        .unwrap_or_default();
+    format!(
+        "Cloud {method} failed ({}): {}{}{reason}",
+        status.as_u16(),
+        status.canonical_reason().unwrap_or_default(),
+        wrong_sync_server_hint(status)
+    )
+}
+
 fn cloud_data_too_large_message(body_bytes: usize, response_body: &str) -> String {
     let limit_bytes = serde_json::from_str::<Value>(response_body)
         .ok()
@@ -3615,12 +3659,7 @@ fn cloud_get_json_blocking(app: &tauri::AppHandle) -> Result<Value, String> {
         return Ok(Value::Null);
     }
     if !response.status().is_success() {
-        return Err(format!(
-            "Cloud GET failed ({}): {}{}",
-            response.status().as_u16(),
-            response.status().canonical_reason().unwrap_or_default(),
-            wrong_sync_server_hint(response.status())
-        ));
+        return Err(cloud_failure_message("GET", response));
     }
 
     let body = response
@@ -3671,26 +3710,13 @@ fn cloud_put_payload(
         .map_err(|e| format_reqwest_send_error("Cloud request failed", &e))?;
 
     if response.status() == reqwest::StatusCode::PAYLOAD_TOO_LARGE {
-        use std::io::Read;
-        let mut body = Vec::new();
-        let _ = response
-            .take(CLOUD_ERROR_BODY_MAX_BYTES as u64 + 1)
-            .read_to_end(&mut body);
-
-        let body = if body.len() > CLOUD_ERROR_BODY_MAX_BYTES {
-            String::new()
-        } else {
-            String::from_utf8_lossy(&body).into_owned()
-        };
-        return Err(cloud_data_too_large_message(payload_len, &body));
+        return Err(cloud_data_too_large_message(
+            payload_len,
+            &cloud_error_body(response),
+        ));
     }
     if !response.status().is_success() {
-        return Err(format!(
-            "Cloud PUT failed ({}): {}{}",
-            response.status().as_u16(),
-            response.status().canonical_reason().unwrap_or_default(),
-            wrong_sync_server_hint(response.status())
-        ));
+        return Err(cloud_failure_message("PUT", response));
     }
     let mut result = remote_json_write_result_from_headers(response.headers());
     if let Ok(body) = response.text() {
@@ -4007,6 +4033,66 @@ mod tests {
         assert_eq!(
             cloud_data_too_large_message(1234, "<html>nginx</html>"),
             "Cloud PUT failed (413): the sync data (1234 bytes) is larger than the server's limit. Raise MINDWTR_CLOUD_MAX_DATA_BODY_BYTES on the server (and any proxy body limit)."
+        );
+    }
+
+    #[test]
+    fn cloud_refusal_reasons_match_the_shared_fixture() {
+        let cases: Vec<Value> = serde_json::from_str(include_str!(
+            "../../../../packages/core/src/__fixtures__/cloud-refusal-reasons.json"
+        ))
+        .expect("fixture");
+        let named: std::collections::BTreeSet<&str> = cases
+            .iter()
+            .filter_map(|case| case["reason"].as_str())
+            .collect();
+        assert_eq!(named, CLOUD_REFUSAL_REASONS.into_iter().collect());
+        for case in &cases {
+            let body = case["body"].as_str().expect("body");
+            assert_eq!(
+                cloud_refusal_reason(body),
+                case["reason"].as_str(),
+                "{body}"
+            );
+        }
+    }
+
+    #[test]
+    fn cloud_put_names_a_known_refusal_and_hides_an_unknown_one() {
+        use std::io::{Read, Write};
+
+        let put_refused_with = |status: &str, body: &str| {
+            let listener = TcpListener::bind("127.0.0.1:0").expect("bind cloud test server");
+            let url = format!("http://{}/v1/data", listener.local_addr().expect("address"));
+            let response = format!(
+                "HTTP/1.1 {status}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                body.len()
+            );
+            let server = std::thread::spawn(move || {
+                let (mut stream, _) = listener.accept().expect("accept cloud request");
+                let _ = stream.read(&mut [0u8; 4096]);
+                let _ = stream.write_all(response.as_bytes());
+            });
+            let client = cloud_blocking_http_client(None, true).expect("client");
+            let error =
+                cloud_put_payload(&client, &url, "", "{}".to_string()).expect_err("refused");
+            server.join().expect("server thread");
+            error
+        };
+
+        assert_eq!(
+            put_refused_with(
+                "403 Forbidden",
+                r#"{"error":"Token namespace creation is disabled"}"#
+            ),
+            "Cloud PUT failed (403): Forbidden — Token namespace creation is disabled"
+        );
+        assert_eq!(
+            put_refused_with(
+                "500 Internal Server Error",
+                r#"{"error":"https://cloud.private.example refused Bearer s3cr3t"}"#
+            ),
+            "Cloud PUT failed (500): Internal Server Error"
         );
     }
 
@@ -4671,6 +4757,27 @@ mod tests {
             .next()
             .is_none());
         release_sync_lock(&lock);
+    }
+
+    #[test]
+    fn damaged_primary_without_recovery_copy_is_an_error_and_stays_unchanged() {
+        for damaged in [
+            &b"{\"tasks\": [{\"id\": \"t9\""[..],
+            b"not-json",
+            b"{\"note\": 1}",
+        ] {
+            let dir = tempfile::tempdir().expect("temp dir");
+            let primary = dir.path().join(DATA_FILE_NAME);
+            fs::write(&primary, damaged).expect("write damaged primary");
+            let lock = acquire_sync_lock(dir.path()).expect("sync lock");
+            let root = RetainedSyncRoot::new(dir.path(), &lock);
+
+            read_sync_file_versioned_from_retained_root_with(&root, SyncFileCrypto::Off)
+                .expect_err("a damaged file must not read as an empty library");
+
+            assert_eq!(fs::read(&primary).expect("primary still there"), damaged);
+            release_sync_lock(&lock);
+        }
     }
 
     #[test]
@@ -8053,6 +8160,305 @@ mod tests {
     }
 
     #[test]
+    fn enable_leaves_no_plaintext_copy_of_a_leftover_sync_temp() {
+        let dir = tempfile::tempdir().expect("temp dir");
+        seed_transition_folder(dir.path());
+        let moved_aside = b"leftover staged generation".to_vec();
+        let unmoved = br#"{"tasks":[{"id":"partial"#.to_vec();
+        fs::write(
+            dir.path().join("data.json.tmp.stale-1700000000000"),
+            &moved_aside,
+        )
+        .expect("moved-aside temp");
+        fs::write(dir.path().join("data.json.tmp"), &unmoved).expect("unmoved temp");
+
+        let material =
+            enable_sync_encryption_in_dir(dir.path(), "correct horse battery").expect("enable");
+
+        let mut kept = Vec::new();
+        for entry in fs::read_dir(dir.path()).expect("list sync dir") {
+            let path = entry.expect("entry").path();
+            let name = path.file_name().unwrap().to_str().unwrap().to_string();
+            if !name.starts_with(DATA_FILE_NAME) {
+                continue;
+            }
+            let bytes = fs::read(&path).expect("read sync file");
+            assert!(
+                !matches!(
+                    inspect_sync_artifact(&bytes),
+                    SyncArtifactInspection::Plaintext
+                ),
+                "{name} stayed plaintext after enable"
+            );
+            if name.starts_with("data.json.enc.tmp.stale-") {
+                kept.push(
+                    decrypt_sync_document(&bytes, &material.key).expect("kept temp decrypts"),
+                );
+            }
+        }
+        kept.sort();
+        let mut expected = vec![moved_aside, unmoved];
+        expected.sort();
+        assert_eq!(kept, expected);
+
+        write_sync_file_to_dir_with(
+            dir.path(),
+            serde_json::json!({"tasks": [{"id": "after-enable"}]}),
+            None,
+            SyncFileCrypto::Enabled(&material),
+        )
+        .expect("encrypted write beside the kept temps");
+        let again =
+            enable_sync_encryption_in_dir(dir.path(), "correct horse battery").expect("re-run");
+        assert_eq!(again.key, material.key);
+        let next =
+            change_sync_encryption_passphrase_in_dir(dir.path(), &material.key, "second pass")
+                .expect("change passphrase beside the kept temps");
+        disable_sync_encryption_in_dir(dir.path(), &next.key)
+            .expect("disable beside the kept temps");
+    }
+
+    const READABLE_LEFTOVER: &[u8] = br#"{"tasks":[{"id":"leftover"}]}"#;
+
+    fn encrypted_folder_with_readable_leftover() -> (tempfile::TempDir, SyncKeyMaterial) {
+        let dir = tempfile::tempdir().expect("temp dir");
+        seed_transition_folder(dir.path());
+        let material = enable_sync_encryption_in_dir(dir.path(), "first pass").expect("enable");
+        fs::write(
+            dir.path().join("data.json.tmp.stale-1700000000000"),
+            READABLE_LEFTOVER,
+        )
+        .expect("readable leftover");
+        (dir, material)
+    }
+
+    fn join_encrypted_folder(sync_dir: &Path, passphrase: &str) -> String {
+        provide_sync_encryption_passphrase_in_dir_with(
+            sync_dir,
+            passphrase,
+            || Ok(()),
+            |_, _| Ok(()),
+            || Ok(false),
+        )
+        .expect("join")
+    }
+
+    fn assert_leftover_sealed_with(sync_dir: &Path, key: &[u8; KEY_LEN]) {
+        assert!(!sync_dir.join("data.json.tmp.stale-1700000000000").exists());
+        let sealed = fs::read(sync_dir.join("data.json.enc.tmp.stale-1700000000000"))
+            .expect("sealed leftover");
+        assert_eq!(
+            decrypt_sync_document(&sealed, key).expect("sealed leftover decrypts"),
+            READABLE_LEFTOVER
+        );
+        let library = fs::read(sync_dir.join("data.json.enc")).expect("library");
+        assert_eq!(
+            decrypt_sync_document(&library, key).expect("library decrypts"),
+            br#"{"tasks":[{"id":"current"}]}"#
+        );
+    }
+
+    #[test]
+    fn joining_an_encrypted_folder_seals_a_readable_leftover_with_the_folder_key() {
+        let (dir, material) = encrypted_folder_with_readable_leftover();
+
+        assert_eq!(join_encrypted_folder(dir.path(), "first pass"), "ok");
+
+        assert_leftover_sealed_with(dir.path(), &material.key);
+    }
+
+    #[test]
+    fn a_wrong_passphrase_leaves_a_readable_leftover_unchanged() {
+        let (dir, _) = encrypted_folder_with_readable_leftover();
+
+        assert_eq!(
+            join_encrypted_folder(dir.path(), "wrong pass"),
+            "wrong-passphrase"
+        );
+
+        assert_eq!(
+            fs::read(dir.path().join("data.json.tmp.stale-1700000000000")).expect("leftover"),
+            READABLE_LEFTOVER
+        );
+        assert!(!dir
+            .path()
+            .join("data.json.enc.tmp.stale-1700000000000")
+            .exists());
+    }
+
+    #[test]
+    fn changing_the_passphrase_seals_a_readable_leftover_with_the_new_key() {
+        let (dir, material) = encrypted_folder_with_readable_leftover();
+
+        let next = change_sync_encryption_passphrase_in_dir(dir.path(), &material.key, "next pass")
+            .expect("change passphrase");
+
+        assert_leftover_sealed_with(dir.path(), &next.key);
+    }
+
+    #[test]
+    fn a_readable_copy_that_a_phone_moved_aside_is_sealed_by_every_step() {
+        let moved_aside = ".mindwtr-et-q-my0y1qgd-2-n45vopgq";
+        for step in ["enable", "join", "change-passphrase"] {
+            let dir = tempfile::tempdir().expect("temp dir");
+            seed_transition_folder(dir.path());
+            let first = enable_sync_encryption_in_dir(dir.path(), "first pass").expect("enable");
+            fs::write(dir.path().join(moved_aside), READABLE_LEFTOVER).expect("moved-aside copy");
+
+            match step {
+                "enable" => {
+                    enable_sync_encryption_in_dir(dir.path(), "first pass").expect("enable again");
+                }
+                "join" => {
+                    assert_eq!(join_encrypted_folder(dir.path(), "first pass"), "ok");
+                    assert!(!dir.path().join(moved_aside).exists());
+                    let sealed = fs::read(
+                        dir.path()
+                            .join("data.json.enc.tmp.stale-my0y1qgd-2-n45vopgq"),
+                    )
+                    .expect("sealed copy");
+                    assert_eq!(
+                        decrypt_sync_document(&sealed, &first.key).expect("sealed copy decrypts"),
+                        READABLE_LEFTOVER
+                    );
+                }
+                _ => {
+                    change_sync_encryption_passphrase_in_dir(dir.path(), &first.key, "next pass")
+                        .expect("change passphrase");
+                }
+            }
+
+            for entry in fs::read_dir(dir.path()).expect("list sync dir") {
+                let path = entry.expect("entry").path();
+                if path.is_file() {
+                    assert_ne!(
+                        fs::read(&path).expect("read sync file"),
+                        READABLE_LEFTOVER,
+                        "{step}: {}",
+                        path.display()
+                    );
+                }
+            }
+        }
+    }
+
+    fn files_that_occupy_a_sealed_name() -> Vec<(&'static str, Vec<u8>)> {
+        let foreign =
+            derive_sync_key_material("other pass", random_salt(), SYNC_CRYPTO_DEFAULT_KDF_PARAMS)
+                .expect("foreign key");
+        let sealed = encrypt_sync_document(b"other device", &foreign).expect("foreign sealed copy");
+        vec![
+            ("cut off", sealed[..80].to_vec()),
+            ("cut off inside the header", sealed[..20].to_vec()),
+            ("empty", Vec::new()),
+            ("text", b"cut off".to_vec()),
+            ("another passphrase", sealed),
+        ]
+    }
+
+    fn assert_leftover_sealed_beside(
+        sync_dir: &Path,
+        key: &[u8; KEY_LEN],
+        kind: &str,
+        occupied: &[u8],
+    ) {
+        assert!(
+            !sync_dir.join("data.json.tmp.stale-1700000000000").exists(),
+            "{kind}: readable leftover"
+        );
+        assert_eq!(
+            fs::read(sync_dir.join("data.json.enc.tmp.stale-1700000000000")).expect("occupied"),
+            occupied,
+            "{kind}: occupied name"
+        );
+        let sealed = fs::read(sync_dir.join("data.json.enc.tmp.stale-1700000000000-2"))
+            .unwrap_or_else(|error| panic!("{kind}: second name: {error}"));
+        assert_eq!(
+            decrypt_sync_document(&sealed, key).expect("sealed leftover decrypts"),
+            READABLE_LEFTOVER,
+            "{kind}: sealed leftover"
+        );
+    }
+
+    #[test]
+    fn a_file_at_the_sealed_name_blocks_neither_turning_on_nor_a_retry() {
+        for (kind, occupied) in files_that_occupy_a_sealed_name() {
+            for retry in [false, true] {
+                let dir = tempfile::tempdir().expect("temp dir");
+                seed_transition_folder(dir.path());
+                if retry {
+                    enable_sync_encryption_in_dir(dir.path(), "first pass").expect("first try");
+                }
+                fs::write(
+                    dir.path().join("data.json.tmp.stale-1700000000000"),
+                    READABLE_LEFTOVER,
+                )
+                .expect("readable leftover");
+                fs::write(
+                    dir.path().join("data.json.enc.tmp.stale-1700000000000"),
+                    &occupied,
+                )
+                .expect("occupied sealed name");
+
+                let material = enable_sync_encryption_in_dir(dir.path(), "first pass")
+                    .unwrap_or_else(|error| panic!("{kind}, retry {retry}: {error}"));
+
+                assert_leftover_sealed_beside(dir.path(), &material.key, kind, &occupied);
+            }
+        }
+    }
+
+    #[test]
+    fn a_file_at_the_sealed_name_blocks_neither_join_nor_passphrase_change() {
+        for (kind, occupied) in files_that_occupy_a_sealed_name() {
+            for joins in [false, true] {
+                let (dir, material) = encrypted_folder_with_readable_leftover();
+                fs::write(
+                    dir.path().join("data.json.enc.tmp.stale-1700000000000"),
+                    &occupied,
+                )
+                .expect("occupied sealed name");
+
+                let key = if joins {
+                    assert_eq!(join_encrypted_folder(dir.path(), "first pass"), "ok");
+                    material.key
+                } else {
+                    change_sync_encryption_passphrase_in_dir(dir.path(), &material.key, "next pass")
+                        .expect("change passphrase")
+                        .key
+                };
+
+                assert_leftover_sealed_beside(dir.path(), &key, kind, &occupied);
+            }
+        }
+    }
+
+    #[test]
+    fn a_leftover_that_cannot_be_sealed_blocks_neither_join_nor_passphrase_change() {
+        let (dir, material) = encrypted_folder_with_readable_leftover();
+        let sealed_path = dir.path().join("data.json.enc.tmp.stale-1700000000000");
+        fs::create_dir(&sealed_path).expect("folder at the sealed name");
+        let second_leftover = dir.path().join("data.json.tmp.stale-1700000000001");
+        fs::write(&second_leftover, READABLE_LEFTOVER).expect("second leftover");
+
+        let before = release_check_lines_on_this_thread().len();
+        assert_eq!(join_encrypted_folder(dir.path(), "first pass"), "ok");
+        assert!(!second_leftover.exists());
+        assert_eq!(
+            release_check_lines_on_this_thread()[before..],
+            ["Sync encryption sealed leftover temp files in an encrypted folder extra.releaseCheck=v1.4.1/desktop-join-seals-leftover-temp operation=join sealed=1 failed=1".to_string()]
+        );
+        change_sync_encryption_passphrase_in_dir(dir.path(), &material.key, "next pass")
+            .expect("change passphrase");
+
+        assert!(sealed_path.is_dir());
+        assert_eq!(
+            fs::read(dir.path().join("data.json.tmp.stale-1700000000000")).expect("leftover"),
+            READABLE_LEFTOVER
+        );
+    }
+
+    #[test]
     fn an_interrupted_enable_leaves_both_generations_and_a_re_run_completes() {
         let dir = tempfile::tempdir().expect("temp dir");
         seed_transition_folder(dir.path());
@@ -10834,6 +11240,16 @@ mod tests {
                 "shutdown ordering outranks responsiveness here; the log-append is a \
                  bounded single-line file write, and making quit racy with teardown \
                  (via the async thread pool) risks losing the close acknowledgment (B3)",
+            ),
+            ("is_database_damaged", "one in-memory atomic read, no I/O"),
+            (
+                "acknowledge_quit_request",
+                "one in-memory atomic update; a delayed answer would let the native \
+                 quit fallback exit while the page still asks about unsaved edits",
+            ),
+            (
+                "show_main_window",
+                "window show and focus calls only, no I/O",
             ),
             (
                 "quit_app",
@@ -14234,6 +14650,7 @@ pub(crate) async fn connect_dropbox(
 ) -> Result<String, String> {
     let staged_entries = state.inner.clone();
     tauri::async_runtime::spawn_blocking(move || {
+        crate::config::require_answering_password_store(&app)?;
         {
             let _entries = staged_entries.lock().map_err(|error| error.to_string())?;
             recover_dropbox_credentials(&app)?;
@@ -14407,6 +14824,7 @@ pub(crate) async fn promote_staged_dropbox_credentials(
     let staged_entries = state.inner.clone();
     tauri::async_runtime::spawn_blocking(move || {
         let normalized_client_id = normalize_dropbox_client_id(&client_id)?;
+        crate::config::require_answering_password_store(&app)?;
         let mut entries = staged_entries.lock().map_err(|error| error.to_string())?;
         recover_dropbox_credentials(&app)?;
         promote_staged_dropbox_credentials_with_journal(
@@ -20579,6 +20997,180 @@ struct EnableTransitionPreflight {
     recovered_by_salt: HashMap<[u8; SALT_LEN], SyncKeyMaterial>,
 }
 
+fn seal_plaintext_generation_as(
+    document: &SyncDocumentGeneration,
+    target: &Path,
+    material: &SyncKeyMaterial,
+) -> Result<String, String> {
+    let bytes = &document.bytes;
+    let target_version = if transition_regular_file_exists(target)? {
+        let existing = fs::read(target)
+            .map_err(|error| format!("Failed to read {}: {error}", target.display()))?;
+        let plain = decrypt_sync_document(&existing, &material.key)
+            .map_err(|error| terminal_error(error))?;
+        if plain != *bytes {
+            return Err(SYNC_FILE_WRITE_CONFLICT.to_string());
+        }
+        transition_artifact_fingerprint(&existing)
+    } else {
+        let sealed =
+            encrypt_sync_document(bytes, material).map_err(|error| terminal_error(error))?;
+        write_and_verify(target, &sealed, None, |written| {
+            let plain = decrypt_sync_document(written, &material.key)
+                .map_err(|error| terminal_error(error))?;
+            if plain == *bytes {
+                Ok(())
+            } else {
+                Err(SYNC_FILE_WRITE_CONFLICT.to_string())
+            }
+        })?;
+        transition_artifact_fingerprint(&sealed)
+    };
+    remove_transition_artifact_if_version(&document.path, &document.version, target)?;
+    Ok(target_version)
+}
+
+fn leftover_plaintext_sync_temps(sync_dir: &Path) -> Result<Vec<SyncDocumentGeneration>, String> {
+    let temp = format!("{DATA_FILE_NAME}.tmp");
+    let stale_prefix = format!("{temp}.stale-");
+    let mut paths = Vec::new();
+    for entry in transition_directory_entries(sync_dir)? {
+        let entry = entry.map_err(|error| {
+            format!(
+                "Failed to enumerate an entry in sync transition directory {}: {error}",
+                sync_dir.display()
+            )
+        })?;
+        let Ok(name) = entry.file_name().into_string() else {
+            continue;
+        };
+        if name == temp
+            || name.starts_with(&stale_prefix)
+            || name.starts_with(MOBILE_QUARANTINE_PREFIX)
+        {
+            let path = entry.path();
+            if transition_regular_file_exists(&path)? {
+                paths.push(path);
+            }
+        }
+    }
+    paths.sort();
+    let mut leftovers = Vec::new();
+    for path in paths {
+        let leftover = match snapshot_sync_document(path.clone()) {
+            Ok(leftover) => leftover,
+            Err(_) if !transition_regular_file_exists(&path)? => continue,
+            Err(error) => return Err(error),
+        };
+        if matches!(
+            inspect_sync_artifact(&leftover.bytes),
+            SyncArtifactInspection::Plaintext
+        ) {
+            leftovers.push(leftover);
+        }
+    }
+    Ok(leftovers)
+}
+
+fn seal_leftover_plaintext_sync_temp(
+    sync_dir: &Path,
+    leftover: &SyncDocumentGeneration,
+    material: &SyncKeyMaterial,
+) -> Result<(), String> {
+    let temp = format!("{DATA_FILE_NAME}.tmp");
+    let sealed_temp = format!("{}.tmp", encrypted_artifact_name(DATA_FILE_NAME));
+    let stale_suffix = leftover
+        .path
+        .file_name()
+        .and_then(|name| name.to_str())
+        .and_then(|name| {
+            name.strip_prefix(MOBILE_QUARANTINE_PREFIX)
+                .map(|suffix| format!(".stale-{suffix}"))
+                .or_else(|| name.strip_prefix(&temp).map(str::to_string))
+        })
+        .filter(|suffix| !suffix.is_empty())
+        .unwrap_or_else(|| {
+            let millis = SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .map(|elapsed| elapsed.as_millis())
+                .unwrap_or_default();
+            format!(".stale-{millis}")
+        });
+    let target = free_leftover_sync_temp_path(
+        sync_dir,
+        &format!("{sealed_temp}{stale_suffix}"),
+        &leftover.bytes,
+        material,
+    )?;
+    seal_plaintext_generation_as(leftover, &target, material)?;
+    Ok(())
+}
+
+fn free_leftover_sync_temp_path(
+    sync_dir: &Path,
+    preferred_name: &str,
+    plain: &[u8],
+    material: &SyncKeyMaterial,
+) -> Result<PathBuf, String> {
+    let mut target = sync_dir.join(preferred_name);
+    let mut copy = 1;
+    while transition_regular_file_exists(&target)? {
+        let existing = fs::read(&target)
+            .map_err(|error| format!("Failed to read {}: {error}", target.display()))?;
+        if decrypt_sync_document(&existing, &material.key).is_ok_and(|opened| opened == plain) {
+            break;
+        }
+        copy += 1;
+        target = sync_dir.join(format!("{preferred_name}-{copy}"));
+    }
+    Ok(target)
+}
+
+fn seal_leftover_plaintext_sync_temps(
+    sync_dir: &Path,
+    material: &SyncKeyMaterial,
+) -> Result<(), String> {
+    let leftovers = leftover_plaintext_sync_temps(sync_dir)?;
+    for leftover in &leftovers {
+        seal_leftover_plaintext_sync_temp(sync_dir, leftover, material)?;
+    }
+    if !leftovers.is_empty() {
+        log::info!(
+            "Sync encryption enable sealed leftover temp files extra.releaseCheck=v1.4.1/desktop-enable-seals-leftover-temp sealed={}",
+            leftovers.len()
+        );
+    }
+    Ok(())
+}
+
+fn seal_leftover_plaintext_sync_temps_best_effort(
+    sync_dir: &Path,
+    material: &SyncKeyMaterial,
+    operation: &str,
+) {
+    let (sealed, failed) = match leftover_plaintext_sync_temps(sync_dir) {
+        Ok(leftovers) => {
+            let sealed = leftovers
+                .iter()
+                .filter(|leftover| {
+                    seal_leftover_plaintext_sync_temp(sync_dir, leftover, material).is_ok()
+                })
+                .count();
+            let failed = leftovers
+                .iter()
+                .filter(|leftover| leftover.path.exists())
+                .count();
+            (sealed, failed)
+        }
+        Err(_) => (0, 1),
+    };
+    if sealed + failed > 0 {
+        log::info!(
+            "Sync encryption sealed leftover temp files in an encrypted folder extra.releaseCheck=v1.4.1/desktop-join-seals-leftover-temp operation={operation} sealed={sealed} failed={failed}"
+        );
+    }
+}
+
 fn preflight_enable_transition(
     sync_dir: &Path,
     passphrase: &str,
@@ -20768,31 +21360,7 @@ where
                 continue;
             };
             let target = sync_dir.join(encrypted_artifact_name(name));
-            let sealed =
-                encrypt_sync_document(&bytes, &material).map_err(|error| terminal_error(error))?;
-            let target_version = if transition_regular_file_exists(&target)? {
-                let existing = fs::read(&target)
-                    .map_err(|error| format!("Failed to read {}: {error}", target.display()))?;
-                let plain = decrypt_sync_document(&existing, &material.key)
-                    .map_err(|error| terminal_error(error))?;
-                if plain != *bytes {
-                    return Err(SYNC_FILE_WRITE_CONFLICT.to_string());
-                }
-                transition_artifact_fingerprint(&existing)
-            } else {
-                write_and_verify(&target, &sealed, None, |written| {
-                    let plain = decrypt_sync_document(written, &material.key)
-                        .map_err(|error| terminal_error(error))?;
-                    if plain == *bytes {
-                        Ok(())
-                    } else {
-                        Err(SYNC_FILE_WRITE_CONFLICT.to_string())
-                    }
-                })?;
-                transition_artifact_fingerprint(&sealed)
-            };
-
-            remove_transition_artifact_if_version(path, &document.version, &target)?;
+            let target_version = seal_plaintext_generation_as(document, &target, &material)?;
             set_expected_managed_sync_document_generation(
                 &mut generation,
                 &target,
@@ -20800,6 +21368,7 @@ where
             )?;
             set_expected_managed_sync_document_generation(&mut generation, path, None)?;
         }
+        seal_leftover_plaintext_sync_temps(sync_dir, &material)?;
         require_no_managed_plaintext_document_generations(&generation)?;
         revalidate_sync_lock(&lock, sync_dir)?;
         finalize(&lock, &material, &generation)?;
@@ -21070,6 +21639,7 @@ where
                 Some(version),
             )?;
         }
+        seal_leftover_plaintext_sync_temps_best_effort(sync_dir, &next, "change-passphrase");
         require_no_managed_plaintext_document_generations(&generation)?;
         revalidate_sync_lock(&lock, sync_dir)?;
         finalize(&lock, &next, &generation)?;
@@ -21178,9 +21748,12 @@ pub(crate) fn enable_sync_encryption(
                     material,
                     || revalidate_sync_lock(lock, &sync_dir),
                     |verified| {
-                        persist_enabled_material_with_fence(&app, verified, || {
-                            revalidate_sync_lock(lock, &sync_dir)
-                        })
+                        persist_enabled_material_with_fence(
+                            &app,
+                            verified,
+                            Some(FORMAT_VERSION),
+                            || revalidate_sync_lock(lock, &sync_dir),
+                        )
                     },
                 )
             },
@@ -21230,9 +21803,12 @@ pub(crate) fn change_sync_encryption_passphrase(
                     material,
                     || revalidate_sync_lock(lock, &sync_dir),
                     |verified| {
-                        persist_enabled_material_with_fence(&app, verified, || {
-                            revalidate_sync_lock(lock, &sync_dir)
-                        })
+                        persist_enabled_material_with_fence(
+                            &app,
+                            verified,
+                            Some(FORMAT_VERSION),
+                            || revalidate_sync_lock(lock, &sync_dir),
+                        )
                     },
                 )
             },
@@ -21301,6 +21877,7 @@ where
         })?;
         match outcome {
             Some(material) => {
+                seal_leftover_plaintext_sync_temps_best_effort(sync_dir, &material, "join");
                 let generation =
                     snapshot_managed_sync_document_generations(sync_dir, Some(&material), true)?;
                 finalize_enabled_file_generation_with(
@@ -21335,7 +21912,7 @@ pub(crate) fn provide_sync_encryption_passphrase(
         &passphrase,
         || Ok(()),
         |lock, verified| {
-            persist_enabled_material_with_fence(&app, verified, || {
+            persist_enabled_material_with_fence(&app, verified, None, || {
                 revalidate_sync_lock(lock, &sync_dir)
             })
         },
