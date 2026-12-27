@@ -1,6 +1,6 @@
 import { findLiveAttachmentResourceReferences, holdRestoreUndoAttachments, markMissingLocalAttachmentFiles } from './attachment-cleanup';
 import type { LocalAttachmentPresence } from './attachment-transfer';
-import { countActiveRecordsMissingFrom, MAX_BACKUP_SOURCE_BYTES, serializeBackupData } from './backup-transfer';
+import { countActiveRecordsMissingFrom, countServerAddressesNotRestored, MAX_BACKUP_SOURCE_BYTES, serializeBackupData } from './backup-transfer';
 import { base64ToBytes } from './base64-bytes';
 import { runSerializedSyncDocumentWriteOperation } from './data-transfer-transaction';
 import { createImportDiagnostic, createImportDiagnostics, formatImportDiagnostic, importDiagnosticLocationParams, type ImportDiagnostic, type ImportDiagnosticCode, type ImportDiagnosticTranslator } from './import-diagnostics';
@@ -147,7 +147,9 @@ const warningDiagnostic = (warning: string): ImportDiagnostic => {
 
 let liveWarnings: { snapshotName: string; tokens: string[]; diagnostics: ImportDiagnostic[] } | null = null;
 
-export const releaseNativeBackupDocumentWarnings = (): void => { liveWarnings = null; };
+let snapshotWithUnusedServerAddresses: string | null = null;
+
+export const releaseNativeBackupDocumentWarnings = (): void => { liveWarnings = null; snapshotWithUnusedServerAddresses = null; };
 
 export const nativeBackupDocumentWarningsHeld = (): boolean => liveWarnings !== null;
 const parseSource = (text: unknown, metadata: unknown) => {
@@ -397,6 +399,7 @@ export async function prepareNativeBackupDocument(adapter: NativeReceiptSqliteAd
             const omnifocusApplied = operation === 'omnifocus' ? applyImportSource('omnifocus', current, omnifocus!) : null;
             const appliedData = omnifocusApplied?.data ?? dgtApplied?.data ?? ticktickApplied?.data ?? todoistApplied?.data ?? csvApplied?.data ?? applied?.data ?? applyImportSource('backup', current, parsed!).data;
 
+            const serverAddressesUnused = operation === 'replace' && countServerAddressesNotRestored(parsed!, appliedData) > 0;
             parsed = csv = ticktick = dgt = omnifocus = null; todoist = undefined;
 
             const data: AppData = { ...appliedData, settings: stripSensitiveSettings(appliedData.settings) };
@@ -481,6 +484,7 @@ export async function prepareNativeBackupDocument(adapter: NativeReceiptSqliteAd
             if (diagnostics.some((diagnostic) => diagnostic.code === 'renamed-container')) {
                 liveWarnings = { snapshotName, tokens: [...(reply as { result: { warnings: string[] } }).result.warnings], diagnostics };
             }
+            if (serverAddressesUnused) snapshotWithUnusedServerAddresses = snapshotName;
             const prepared = undo === undefined ? {} : { undo };
             return sink ? { written: true as const, recovery, ...prepared } : { planJSON, recoveryJSON, ...prepared };
         });
@@ -669,7 +673,8 @@ function importResult(reply: ImportReplyWithDiagnostics, t: ImportDiagnosticTran
     return {
         title: t(reply.operation === 'merge' ? 'settings.mergeBackup' : 'settings.backupMobile.restoreComplete'),
         message: withUndoNote(reply.operation === 'merge' ? buildMergeResultMessage(reply, reply.snapshotName, t)
-            : reply.operation === 'replace' ? t('settings.backupMobile.backupRestoredWithSnapshot', { snapshotName: reply.snapshotName })
+            : reply.operation === 'replace' ? [t('settings.backupMobile.backupRestoredWithSnapshot', { snapshotName: reply.snapshotName }),
+                ...(snapshotWithUnusedServerAddresses === reply.snapshotName ? [t('settings.backupMobile.serverAddressesNotUsed')] : [])].join('\n')
                 : t('settings.backupMobile.recoverySnapshotRestored')),
         undoLabel: reply.operation !== 'restore' && !noUndo ? t('settings.undoImport') : '', doneLabel: t('common.done'), durationMs,
     };

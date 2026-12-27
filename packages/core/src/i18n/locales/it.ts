@@ -1811,6 +1811,7 @@ export const itOverrides: Record<string, string> = {
         "settings.backupMobile.undoUnavailableConfirm": "Questa libreria potrebbe essere troppo grande per annullare questa modifica. Viene comunque salvata prima uno snapshot di ripristino. Continuare?",
         'settings.backupMobile.undoUnavailableContinue': 'Continua',
         'settings.backupMobile.undoUnavailableResult': 'Non puoi annullare questa modifica: la libreria è troppo grande.',
+        'settings.backupMobile.serverAddressesNotUsed': 'Questo dispositivo non ha ripreso gli indirizzi dei server presenti nel backup.',
     "settings.backupMobile.restoreFailed": "Ripristino non riuscito",
     "settings.backupMobile.restoreRecoverySnapshot": "Ripristinare lo snapshot di ripristino?",
     "settings.backupMobile.restoreSnapshotReplaceLocalData": "Ripristinare {{snapshotName}}? Sostituisce tutti i dati locali.",

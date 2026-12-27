@@ -2614,6 +2614,7 @@ export const ukOverrides: Record<string, string> = {
     'settings.backupMobile.undoUnavailableConfirm': 'Ця бібліотека може бути завеликою, щоб скасувати цю зміну. Знімок для відновлення все одно спершу зберігається. Продовжити?',
     'settings.backupMobile.undoUnavailableContinue': 'Продовжити',
     'settings.backupMobile.undoUnavailableResult': 'Ви не можете скасувати цю зміну: бібліотека завелика.',
+    'settings.backupMobile.serverAddressesNotUsed': 'Цей пристрій не використовує адреси серверів із резервної копії.',
     "settings.backupMobile.restoreFailed": "Не вдалося відновити",
     "settings.backupMobile.restoreRecoverySnapshot": "Відновити знімок відновлення?",
     "settings.backupMobile.restoreSnapshotReplaceLocalData": "Відновити {{snapshotName}}? Це замінить усі локальні дані.",

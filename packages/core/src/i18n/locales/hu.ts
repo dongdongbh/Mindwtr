@@ -2613,6 +2613,7 @@ export const huOverrides: Record<string, string> = {
     'settings.backupMobile.undoUnavailableConfirm': 'Lehet, hogy ez a könyvtár túl nagy ahhoz, hogy ez a módosítás visszavonható legyen. Előtte így is mentésre kerül egy helyreállítási pillanatkép. Folytatja?',
     'settings.backupMobile.undoUnavailableContinue': 'Folytatás',
     'settings.backupMobile.undoUnavailableResult': 'Nem vonhatja vissza ezt a módosítást: a könyvtár túl nagy.',
+    'settings.backupMobile.serverAddressesNotUsed': 'Ez az eszköz nem vette át a biztonsági mentésben lévő kiszolgálócímeket.',
     'settings.backupMobile.restoreFailed': 'A visszaállítás sikertelen',
     'settings.backupMobile.restoreRecoverySnapshot': 'Visszaállítja a helyreállítási pillanatképet?',
     'settings.backupMobile.restoreSnapshotReplaceLocalData': 'Visszaállítja ezt: {{snapshotName}}? Ez minden helyi adatot felülír.',

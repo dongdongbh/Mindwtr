@@ -1210,6 +1210,7 @@ export const ptOverrides: Record<string, string> = {
         'settings.backupMobile.undoUnavailableConfirm': 'Esta biblioteca pode ser grande demais para desfazer esta alteração. Ainda assim, um instantâneo de recuperação é salvo antes. Continuar?',
         'settings.backupMobile.undoUnavailableContinue': 'Continuar',
         'settings.backupMobile.undoUnavailableResult': 'Você não pode desfazer esta alteração: a biblioteca é muito grande.',
+        'settings.backupMobile.serverAddressesNotUsed': 'Este dispositivo não adotou os endereços de servidor do backup.',
         'settings.backupMobile.theSelectedFileIsNotASupportedMindwtrCsvFile': 'O arquivo selecionado não é um arquivo Mindwtr CSV compatível.',
         'settings.backupMobile.mindwtrCsvAreasWillBeCreated': '{{areaCount}} área(s) serão criadas a partir da coluna Area.',
         'settings.backupMobile.mindwtrCsvSectionsWillBeCreated': '{{sectionCount}} seção(ões) serão criadas a partir da coluna Section.',

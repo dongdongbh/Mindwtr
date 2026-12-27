@@ -2404,6 +2404,7 @@ export const deOverrides: Record<string, string> = {
         'settings.backupMobile.undoUnavailableConfirm': 'Diese Bibliothek ist möglicherweise zu groß, um diese Änderung rückgängig zu machen. Ein Wiederherstellungs-Schnappschuss wird trotzdem zuerst gespeichert. Fortfahren?',
         'settings.backupMobile.undoUnavailableContinue': 'Fortfahren',
         'settings.backupMobile.undoUnavailableResult': 'Du kannst diese Änderung nicht rückgängig machen: Die Bibliothek ist zu groß.',
+        'settings.backupMobile.serverAddressesNotUsed': 'Dieses Gerät hat die Serveradressen aus der Sicherung nicht übernommen.',
         'settings.backupMobile.restoreFailed': 'Wiederherstellung fehlgeschlagen',
         'settings.backupMobile.restoreRecoverySnapshot': 'Wiederherstellungs-Schnappschuss wiederherstellen?',
         'settings.backupMobile.restoreSnapshotReplaceLocalData': '{{snapshotName}} wiederherstellen? Dies ersetzt alle lokalen Daten.',

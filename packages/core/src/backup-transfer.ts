@@ -1,4 +1,4 @@
-import { resolveSyncedAIProvider, toSyncedAIProvider } from './ai-openai-compatible';
+import { toSyncedAIProvider } from './ai-openai-compatible';
 import type { AppData, Attachment, SavedFilter, SettingsSyncGroup } from './types';
 import { prepareRestoredTaxonomyCatalog, retainTaxonomyEffects } from './taxonomy-catalog';
 import { createImportDiagnostics, type ImportDiagnostic } from './import-diagnostics';
@@ -21,6 +21,7 @@ import {
 import { parseSyncDocument } from './sync-document';
 import { advanceLatestSyncTimestamp, sanitizeAppDataForRemote } from './sync-helpers';
 import { markOlderPeerFieldsRemoved, PROJECT_OLDER_PEER_FIELDS, SECTION_OLDER_PEER_FIELDS, TASK_OLDER_PEER_FIELDS, type OlderPeerField } from './sync-older-peer-fields';
+import { sanitizeAiForSync } from './sync-merge-settings';
 import { DELETE_VS_LIVE_AMBIGUOUS_WINDOW_MS } from './sync-types';
 
 export const BACKUP_FILE_PREFIX = 'mindwtr-backup-';
@@ -308,17 +309,34 @@ const stripDeviceLocalRestoreSettings = (settings: AppData['settings']): AppData
 };
 
 
-const keepDeviceLocalAIProvider = (
+const serverAddresses = (settings: AppData['settings'] | undefined) => [
+    settings?.ai?.baseUrl, settings?.ai?.speechToText?.baseUrl, settings?.network?.proxyUrl,
+];
+
+export const countServerAddressesNotRestored = (backup: AppData, restored: AppData): number => {
+    const used = serverAddresses(restored.settings);
+    return serverAddresses(backup.settings).filter((address, index) => Boolean(address) && address !== used[index]).length;
+};
+
+const keepDeviceLocalServers = (
+    restored: AppData['settings'],
+    previous: AppData['settings'] | undefined,
+): AppData['settings'] => {
+    const { ai: restoredAi, network: _network, ...rest } = restored;
+    const deviceHasAiServer = Boolean(previous?.ai?.baseUrl || previous?.ai?.speechToText?.baseUrl);
+    const ai = sanitizeAiForSync(restoredAi ?? (deviceHasAiServer ? {} : undefined), previous?.ai);
+    return { ...rest, ...(ai ? { ai } : {}), ...(previous?.network ? { network: { ...previous.network } } : {}) };
+};
+
+const keepDeviceLocalMigrations = (
     restored: AppData['settings'],
     previous: AppData['settings'] | undefined,
 ): AppData['settings'] => {
     const { aiProviderSplit: _split, aiCompatibleCredentialCopied: _copied, ...migrations } = restored.migrations ?? {};
     const split = previous?.migrations?.aiProviderSplit;
     const copied = previous?.migrations?.aiCompatibleCredentialCopied;
-    const provider = resolveSyncedAIProvider(restored.ai?.provider, { provider: previous?.ai?.provider, baseUrl: restored.ai?.baseUrl });
     return {
         ...restored,
-        ...(restored.ai && provider !== undefined ? { ai: { ...restored.ai, provider } } : {}),
         ...(restored.migrations || split || copied ? {
             migrations: { ...migrations, ...(split ? { aiProviderSplit: split } : {}), ...(copied ? { aiCompatibleCredentialCopied: true } : {}) },
         } : {}),
@@ -329,7 +347,7 @@ const keepDeviceLocalRestoreSettings = (
     restored: AppData['settings'],
     previous: AppData['settings'] | undefined,
 ): AppData['settings'] => {
-    restored = keepDeviceLocalAIProvider(restored, previous);
+    restored = keepDeviceLocalMigrations(keepDeviceLocalServers(restored, previous), previous);
     const security = previous?.security;
     if (previous?.pomodoroCredits !== undefined) restored = { ...restored, pomodoroCredits: previous.pomodoroCredits };
     if (security === undefined) return restored;
@@ -535,6 +553,14 @@ export const prepareRestoredBackupDataForSync = (
             category: 'sync',
             context: { releaseCheck: 'v1.3.3/restore-settings-sync' },
         });
+        const count = countServerAddressesNotRestored(data, { ...data, settings: restoredSettings });
+        if (count > 0) {
+            logInfo('Server addresses of the backup not used', {
+                scope: 'backup',
+                category: 'storage',
+                context: { releaseCheck: 'v1.4.2/restore-keeps-ai-address', count },
+            });
+        }
     } catch {
 
     }

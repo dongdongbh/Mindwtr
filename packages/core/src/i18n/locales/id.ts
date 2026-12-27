@@ -2647,6 +2647,7 @@ export const idOverrides: Record<string, string> = {
     'settings.backupMobile.undoUnavailableConfirm': 'Pustaka ini mungkin terlalu besar untuk mengurungkan perubahan ini. Snapshot pemulihan tetap disimpan terlebih dahulu. Lanjutkan?',
     'settings.backupMobile.undoUnavailableContinue': 'Lanjutkan',
     'settings.backupMobile.undoUnavailableResult': 'Anda tidak dapat mengurungkan perubahan ini: pustaka terlalu besar.',
+    'settings.backupMobile.serverAddressesNotUsed': 'Perangkat ini tidak memakai alamat server yang ada di cadangan.',
     'settings.backupMobile.restoreFailed': 'Pemulihan gagal',
     'settings.backupMobile.restoreRecoverySnapshot': 'Pulihkan snapshot pemulihan?',
     'settings.backupMobile.restoreSnapshotReplaceLocalData': 'Pulihkan {{snapshotName}}? Ini mengganti semua data lokal.',

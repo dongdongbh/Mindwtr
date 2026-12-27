@@ -1756,13 +1756,19 @@ export const useSyncSettings = ({
             });
             if (!confirmed) return;
 
-            const { snapshotName } = await restoreDesktopBackup(restoredData);
+            const { snapshotName, serverAddressesNotUsed } = await restoreDesktopBackup(restoredData);
             if (isTauri) {
                 setSnapshots(await SyncService.listDataSnapshots());
             }
-            showToast(snapshotName
-                ? formatText('settings.backupMobile.backupRestoredWithSnapshot', 'Backup restored successfully. Recovery snapshot saved as {{snapshotName}}.', { snapshotName })
-                : resolveText('settings.backupMobile.restoreComplete', 'Restore complete'), 'success', 6000, buildUndoAction(snapshotName));
+            const details = [
+                snapshotName
+                    ? formatText('settings.backupMobile.backupRestoredWithSnapshot', 'Backup restored successfully. Recovery snapshot saved as {{snapshotName}}.', { snapshotName })
+                    : resolveText('settings.backupMobile.restoreComplete', 'Restore complete'),
+                serverAddressesNotUsed
+                    ? resolveText('settings.backupMobile.serverAddressesNotUsed', 'This device did not take over the server addresses in the backup.')
+                    : null,
+            ].filter(Boolean).join('\n');
+            showToast(details, 'success', 6000, buildUndoAction(snapshotName));
         } catch (error) {
             showToast(formatThrownBackupError(error, resolveText('settings.backupMobile.restoreFailed', 'Restore failed')), 'error');
         } finally {

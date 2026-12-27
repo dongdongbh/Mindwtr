@@ -2611,6 +2611,7 @@ export const zhHant: Record<string, string> = {
         'settings.backupMobile.undoUnavailableConfirm': '此資料庫可能過大，無法復原此變更。仍會先儲存一份恢復快照。要繼續嗎？',
         'settings.backupMobile.undoUnavailableContinue': '繼續',
         'settings.backupMobile.undoUnavailableResult': '無法復原此變更：資料庫過大。',
+        'settings.backupMobile.serverAddressesNotUsed': '此裝置未採用備份中的伺服器位址。',
         'settings.backupMobile.restoreFailed': '恢復失敗',
         'settings.backupMobile.restoreRecoverySnapshot': '恢復快照？',
         'settings.backupMobile.restoreSnapshotReplaceLocalData': '恢復 {{snapshotName}}？這會取代所有本機資料。',

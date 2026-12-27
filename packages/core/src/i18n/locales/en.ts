@@ -2682,6 +2682,7 @@ const labels = {
         'settings.backupMobile.recoverySnapshotSaved': 'Recovery snapshot saved as {{snapshotName}}.',
         'settings.backupMobile.restoreBackup': 'Restore backup?',
         'settings.backupMobile.restoreComplete': 'Restore complete',
+        'settings.backupMobile.serverAddressesNotUsed': 'This device did not take over the server addresses in the backup.',
         'settings.backupMobile.undoUnavailableTitle': 'Undo may not be available',
         'settings.backupMobile.undoUnavailableConfirm': 'This library may be too large to undo this change. A recovery snapshot is still saved first. Continue?',
         'settings.backupMobile.undoUnavailableContinue': 'Continue',

@@ -1161,6 +1161,7 @@ export const hiOverrides: Record<string, string> = {
         'settings.backupMobile.undoUnavailableConfirm': 'यह लाइब्रेरी शायद इस बदलाव को पूर्ववत करने के लिए बहुत बड़ी है। फिर भी पहले एक रिकवरी स्नैपशॉट सहेजा जाता है। जारी रखें?',
         'settings.backupMobile.undoUnavailableContinue': 'जारी रखें',
         'settings.backupMobile.undoUnavailableResult': 'आप यह बदलाव पलट नहीं सकते: लाइब्रेरी बहुत बड़ी है।',
+        'settings.backupMobile.serverAddressesNotUsed': 'इस डिवाइस ने बैकअप में मौजूद सर्वर पते नहीं अपनाए।',
         'settings.backupMobile.theSelectedFileIsNotASupportedMindwtrCsvFile': 'चुनी गई फ़ाइल समर्थित Mindwtr CSV फ़ाइल नहीं है।',
         'settings.backupMobile.mindwtrCsvAreasWillBeCreated': 'क्षेत्र कॉलम से {{areaCount}} क्षेत्र बनाए जाएंगे।',
         'settings.backupMobile.mindwtrCsvSectionsWillBeCreated': 'सेक्शन कॉलम से {{sectionCount}} सेक्शन बनाए जाएंगे।',

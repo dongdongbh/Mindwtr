@@ -2769,6 +2769,7 @@ export const daOverrides: Record<string, string> = {
     'settings.backupMobile.undoUnavailableConfirm': 'Dette bibliotek kan være for stort til at fortryde denne ændring. Et gendannelsesbillede gemmes stadig først. Fortsæt?',
     'settings.backupMobile.undoUnavailableContinue': 'Fortsæt',
     'settings.backupMobile.undoUnavailableResult': 'Du kan ikke fortryde denne ændring: Biblioteket er for stort.',
+    'settings.backupMobile.serverAddressesNotUsed': 'Denne enhed overtog ikke serveradresserne i sikkerhedskopien.',
     'settings.backupMobile.restoreFailed': 'Gendannelse mislykkedes',
     'settings.backupMobile.restoreRecoverySnapshot': 'Vil du gendanne gendannelsesbillede?',
     'settings.backupMobile.restoreSnapshotReplaceLocalData':

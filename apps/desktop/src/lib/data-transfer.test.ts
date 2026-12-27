@@ -117,6 +117,7 @@ import {
     inspectDesktopMindwtrCsvImport,
     inspectDesktopBackup,
     mergeDesktopBackup,
+    restoreDesktopBackup,
 } from './data-transfer';
 
 const parsedProjects: ParsedTodoistProject[] = [{
@@ -219,6 +220,18 @@ describe('desktop data transfer', () => {
                 expect.objectContaining({ id: 'backup-1' }),
             ]),
         }));
+    });
+
+    it('restores a backup with the server addresses of this device and reports that others were not used', async () => {
+        const device = { ...emptyData, settings: { network: { proxyUrl: 'http://proxy.device.example:3128' } } };
+        storageMocks.getData.mockResolvedValue(device);
+
+        const other = await restoreDesktopBackup({ ...emptyData, settings: { network: { proxyUrl: 'http://from-the-file.example:8080' }, ai: { baseUrl: 'https://from-the-file.example/v1' } } });
+        expect(other.serverAddressesNotUsed).toBe(true);
+        expect(JSON.stringify(storageMocks.saveData.mock.calls)).not.toContain('from-the-file');
+        expect(storageMocks.saveData).toHaveBeenCalledWith(expect.objectContaining({ settings: expect.objectContaining({ network: device.settings.network }) }));
+
+        expect((await restoreDesktopBackup(device)).serverAddressesNotUsed).toBe(false);
     });
 
     it('creates a native recovery snapshot after pending saves finish', async () => {

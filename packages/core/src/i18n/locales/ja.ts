@@ -2684,6 +2684,7 @@ export const jaOverrides: Record<string, string> = {
         'settings.backupMobile.undoUnavailableConfirm': 'このライブラリは大きすぎて、この変更を取り消せない場合があります。復旧用スナップショットは先に保存されます。続行しますか？',
         'settings.backupMobile.undoUnavailableContinue': '続行',
         'settings.backupMobile.undoUnavailableResult': 'この変更は取り消せません。ライブラリが大きすぎます。',
+        'settings.backupMobile.serverAddressesNotUsed': 'バックアップ内のサーバーアドレスは、このデバイスには引き継がれていません。',
         'settings.backupMobile.restoreFailed': '復元に失敗しました',
         'settings.backupMobile.restoreRecoverySnapshot': '復旧用スナップショットを復元しますか？',
         'settings.backupMobile.restoreSnapshotReplaceLocalData': '{{snapshotName}} を復元しますか？この端末のデータはすべて置き換わります。',

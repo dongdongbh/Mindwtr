@@ -1153,6 +1153,7 @@ export const ruOverrides: Record<string, string> = {
         'settings.backupMobile.undoUnavailableConfirm': 'Эта библиотека может оказаться слишком большой, чтобы отменить это изменение. Снимок для восстановления всё равно сохраняется заранее. Продолжить?',
         'settings.backupMobile.undoUnavailableContinue': 'Продолжить',
         'settings.backupMobile.undoUnavailableResult': 'Это изменение нельзя отменить: библиотека слишком велика.',
+        'settings.backupMobile.serverAddressesNotUsed': 'Это устройство не использует адреса серверов из резервной копии.',
         'settings.backupMobile.theSelectedFileIsNotASupportedMindwtrCsvFile': 'Выбранный файл не является поддерживаемым файлом Mindwtr CSV.',
         'settings.backupMobile.mindwtrCsvAreasWillBeCreated': 'Из столбца «Область» будет создано областей: {{areaCount}}.',
         'settings.backupMobile.mindwtrCsvSectionsWillBeCreated': 'Из столбца «Раздел» будет создано разделов: {{sectionCount}}.',

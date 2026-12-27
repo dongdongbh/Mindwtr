@@ -1167,6 +1167,7 @@ export const trOverrides: Record<string, string> = {
         'settings.backupMobile.undoUnavailableConfirm': 'Bu kitaplık, bu değişikliği geri almak için çok büyük olabilir. Yine de önce bir kurtarma anlık görüntüsü kaydedilir. Devam edilsin mi?',
         'settings.backupMobile.undoUnavailableContinue': 'Devam et',
         'settings.backupMobile.undoUnavailableResult': 'Bu değişikliği geri alamazsınız: kitaplık çok büyük.',
+        'settings.backupMobile.serverAddressesNotUsed': 'Bu cihaz, yedekteki sunucu adreslerini almadı.',
         'settings.backupMobile.theSelectedFileIsNotASupportedMindwtrCsvFile': 'Seçilen dosya desteklenen bir Mindwtr CSV dosyası değil.',
         'settings.backupMobile.mindwtrCsvAreasWillBeCreated': 'Area sütunundan {{areaCount}} alan oluşturulacak.',
         'settings.backupMobile.mindwtrCsvSectionsWillBeCreated': 'Section sütunundan {{sectionCount}} bölüm oluşturulacak.',

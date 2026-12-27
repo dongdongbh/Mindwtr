@@ -3,6 +3,7 @@ import {
     assertBackupSourceFileSize,
     assertImportSourceFileSize,
     countActiveRecords,
+    countServerAddressesNotRestored,
     createBackupFileName,
     flushPendingSave,
     serializeBackupData,
@@ -422,9 +423,9 @@ export const inspectDesktopMicrosoftTodoImport = (): Promise<ImportSourceParseRe
 
 const desktopLog = { logInfo, logError };
 
-export const restoreDesktopBackup = async (data: AppData): Promise<DesktopTransferResult> => {
-    const { snapshotName } = await runImport('backup', data, desktopBoundaries, desktopLog);
-    return { snapshotName };
+export const restoreDesktopBackup = async (data: AppData): Promise<DesktopTransferResult & { serverAddressesNotUsed: boolean }> => {
+    const { snapshotName, result } = await runImport('backup', data, desktopBoundaries, desktopLog);
+    return { snapshotName, serverAddressesNotUsed: countServerAddressesNotRestored(data, result) > 0 };
 };
 
 export const mergeDesktopBackup = (

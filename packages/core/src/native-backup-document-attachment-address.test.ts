@@ -8,7 +8,7 @@ import { consoleLogger, setLogger, type LogPayload } from './logger';
 import { createMobileAttachmentBackends } from './mobile-attachment-backends';
 import { createMobileAttachmentCommon } from './mobile-attachment-common';
 import { createMobileAttachmentFiles } from './mobile-attachment-files';
-import { commitNativeBackupDocument, prepareNativeBackupDocument } from './native-backup-document';
+import { buildNativeBackupDocumentResult, commitNativeBackupDocument, prepareNativeBackupDocument } from './native-backup-document';
 import { loadNativeRequestReceipts, NativeReceiptSqliteAdapter, resetNativeRequestReceipts } from './native-request-receipts';
 import { openScratchSqlite } from './screen-parity.replay';
 import { SqliteAdapter } from './sqlite-adapter';
@@ -32,6 +32,7 @@ const project = (id: string, extra: Partial<Project> = {}): Project => ({ id, ti
 const library = (tasks: Task[] = [], projects: Project[] = []): AppData => ({ tasks: [task('other'), ...tasks], projects,
     sections: [], areas: [], people: [], settings: { language: 'en' } });
 
+const label = (key: string) => key;
 const resources: { close: () => void; directory: string }[] = [];
 const temporaryRoot = fileURLToPath(new URL('../../../.orchestrator/tmp/', import.meta.url));
 
@@ -70,15 +71,17 @@ async function openDevice(current: AppData) {
     const backends = createMobileAttachmentBackends({ fs: memory.fs, files, common, installer, log, core: { withRetry: (operation) => operation() } });
 
     let operation = 0;
-    const load = async (mode: 'replace' | 'merge' | 'restore', text: string) => {
+    const loadReply = async (mode: 'replace' | 'merge' | 'restore', text: string) => {
         operation += 1;
         const id = `${operation}1111111-1111-4111-8111-111111111111`;
         const prepared = await prepareNativeBackupDocument(adapter, { requestId: id, mode, snapshotName: NAME, text,
             metadata: { fileName: 'backup.json', lastModified: Date.parse(AT), appVersion: '1.4.1' } });
-        await commitNativeBackupDocument(adapter, { id, sha256: 'a'.repeat(64), byteCount: 420 }, prepared.planJSON, NAME,
+        const reply = await commitNativeBackupDocument(adapter, { id, sha256: 'a'.repeat(64), byteCount: 420 }, prepared.planJSON, NAME,
             { getLocalAttachmentPresence: files.getLocalAttachmentPresence });
-        return prepared.recoveryJSON;
+        return { recovery: prepared.recoveryJSON, reply };
     };
+    const load = async (mode: 'replace' | 'merge' | 'restore', text: string) => (await loadReply(mode, text)).recovery;
+    const settings = async () => (await adapter.getData()).settings;
     const attachment = async () => {
         const data = await adapter.getData();
         return [...data.tasks, ...data.projects].flatMap((owner) => owner.attachments ?? []).find((item) => item.id === 'att-1');
@@ -90,7 +93,7 @@ async function openDevice(current: AppData) {
         await backends.syncWebdavAttachments(prepared || data, config, BASE_URL);
         return uploads;
     };
-    return { memory, load, attachment, sync };
+    return { memory, load, loadReply, settings, attachment, sync };
 }
 
 afterEach(() => {
@@ -166,6 +169,23 @@ describe('attachment addresses in a backup file that the user picked', () => {
                 expect(await device.attachment()).toMatchObject({ uri: addressKept ? uri : '', cloudKey: 'attachments/att-1.pdf' });
             });
     }
+
+    it('says in the restore result that server addresses of the backup were not used, without naming them', async () => {
+        const device = await openDevice(library());
+        const restored = async (mode: 'replace' | 'merge' | 'restore', settings: AppData['settings']) => {
+            const { reply } = await device.loadReply(mode, serializeBackupData({ ...library(), settings }));
+            expect(Object.keys(reply).sort()).toEqual(['added', 'operation', 'snapshotName', 'updated', 'version']);
+            return [buildNativeBackupDocumentResult(reply, label).message, buildNativeBackupDocumentResult(reply, label).message];
+        };
+        const withServer = { language: 'en', ai: { baseUrl: 'https://from-the-file.example/v1' } } as const;
+        for (const message of await restored('replace', withServer)) {
+            expect(message).toBe('settings.backupMobile.backupRestoredWithSnapshot\nsettings.backupMobile.serverAddressesNotUsed');
+        }
+        expect(await restored('replace', { language: 'en' })).toEqual(Array(2).fill('settings.backupMobile.backupRestoredWithSnapshot'));
+        expect(await restored('restore', withServer)).toEqual(Array(2).fill('settings.backupMobile.recoverySnapshotRestored'));
+        expect((await restored('merge', withServer)).join()).not.toContain('serverAddressesNotUsed');
+        expect((await device.settings()).ai?.baseUrl).toBeUndefined();
+    });
 
     it('keeps a cloud copy and a link when the address goes', async () => {
         const device = await openDevice(library());

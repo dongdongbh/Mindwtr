@@ -2343,6 +2343,7 @@ export const koOverrides: Record<string, string> = {
         'settings.backupMobile.undoUnavailableConfirm': '이 라이브러리가 너무 커서 이 변경을 실행 취소하지 못할 수 있습니다. 복구 스냅샷은 먼저 저장됩니다. 계속할까요?',
         'settings.backupMobile.undoUnavailableContinue': '계속',
         'settings.backupMobile.undoUnavailableResult': '라이브러리가 너무 커서 이 변경을 되돌릴 수 없습니다.',
+        'settings.backupMobile.serverAddressesNotUsed': '이 기기는 백업에 있는 서버 주소를 가져오지 않았습니다.',
         'settings.backupMobile.restoreFailed': '복원 실패',
         'settings.backupMobile.restoreRecoverySnapshot': '복구 스냅샷을 복원하시겠습니까?',
         'settings.backupMobile.restoreSnapshotReplaceLocalData': '{{snapshotName}}을(를) 복원하시겠습니까? 모든 로컬 데이터가 대체됩니다.',

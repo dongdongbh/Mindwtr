@@ -2144,6 +2144,7 @@ export const csOverrides: Record<string, string> = {
         'settings.backupMobile.undoUnavailableConfirm': 'Tato knihovna může být příliš velká, aby šla tato změna vrátit. Záchranný snímek se přesto nejprve uloží. Pokračovat?',
         'settings.backupMobile.undoUnavailableContinue': 'Pokračovat',
         'settings.backupMobile.undoUnavailableResult': 'Tuto změnu nemůžete vrátit: knihovna je příliš velká.',
+        'settings.backupMobile.serverAddressesNotUsed': 'Toto zařízení nepřevzalo adresy serverů ze zálohy.',
         'settings.backupMobile.restoreFailed': 'Obnova selhala',
         'settings.backupMobile.restoreRecoverySnapshot': 'Obnovit záchranný snímek?',
         'settings.backupMobile.restoreSnapshotReplaceLocalData': 'Obnovit {{snapshotName}}? Nahradí to všechna lokální data.',

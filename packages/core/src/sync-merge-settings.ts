@@ -198,7 +198,7 @@ const mergeSavedFiltersById = (
     return merged;
 };
 
-const sanitizeAiForSync = (
+export const sanitizeAiForSync = (
     ai: AiSettings | undefined,
     localAi?: AiSettings
 ): AiSettings | undefined => {

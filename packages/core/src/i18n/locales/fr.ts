@@ -1449,6 +1449,7 @@ export const frOverrides: Record<string, string> = {
         'settings.backupMobile.undoUnavailableConfirm': 'Cette bibliothèque est peut-être trop volumineuse pour annuler cette modification. Un snapshot de récupération est tout de même enregistré avant. Continuer ?',
         'settings.backupMobile.undoUnavailableContinue': 'Continuer',
         'settings.backupMobile.undoUnavailableResult': 'Impossible d’annuler cette modification : la bibliothèque est trop grande.',
+        'settings.backupMobile.serverAddressesNotUsed': 'Cet appareil n’a pas repris les adresses de serveur de la sauvegarde.',
         'settings.backupMobile.theSelectedFileIsNotASupportedMindwtrCsvFile': 'Le fichier sélectionné n\'est pas un fichier Mindwtr CSV pris en charge.',
         'settings.backupMobile.mindwtrCsvAreasWillBeCreated': '{{areaCount}} domaine(s) seront créés à partir de la colonne Area.',
         'settings.backupMobile.mindwtrCsvSectionsWillBeCreated': '{{sectionCount}} section(s) seront créées à partir de la colonne Section.',

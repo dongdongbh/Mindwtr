@@ -138,6 +138,6 @@ describe('OpenAI-compatible never leaves the device', () => {
         expect(onOfficialDevice.settings.ai?.provider).toBe('openai');
         expect(onOfficialDevice.settings.migrations).toEqual({ version: 1 });
 
-        expect(prepareRestoredBackupDataForSync(backup).settings.ai?.provider).toBe('openai-compatible');
+        expect(prepareRestoredBackupDataForSync(backup).settings.ai).toMatchObject({ provider: 'openai', baseUrl: undefined });
     });
 });

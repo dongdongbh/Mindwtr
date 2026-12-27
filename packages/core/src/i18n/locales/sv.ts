@@ -2650,6 +2650,7 @@ export const svOverrides: Record<string, string> = {
         'settings.backupMobile.undoUnavailableConfirm': 'Det här biblioteket kan vara för stort för att ångra den här ändringen. En återställningsögonblicksbild sparas ändå först. Fortsätta?',
         'settings.backupMobile.undoUnavailableContinue': 'Fortsätt',
         'settings.backupMobile.undoUnavailableResult': 'Du kan inte ångra den här ändringen: biblioteket är för stort.',
+        'settings.backupMobile.serverAddressesNotUsed': 'Den här enheten tog inte över serveradresserna i säkerhetskopian.',
         'settings.backupMobile.restoreFailed': 'Återställningen misslyckades',
         'settings.backupMobile.restoreRecoverySnapshot': 'Återställ återställningsögonblicksbild?',
         'settings.backupMobile.restoreSnapshotReplaceLocalData': 'Återställ {{snapshotName}}? Det här ersätter all lokal data.',

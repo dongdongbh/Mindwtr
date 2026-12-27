@@ -2366,6 +2366,7 @@ export const viOverrides: Record<string, string> = {
         'settings.backupMobile.undoUnavailableConfirm': 'Thư viện này có thể quá lớn để hoàn tác thay đổi này. Một ảnh chụp khôi phục vẫn được lưu trước. Tiếp tục?',
         'settings.backupMobile.undoUnavailableContinue': 'Tiếp tục',
         'settings.backupMobile.undoUnavailableResult': 'Bạn không thể hoàn tác thay đổi này: thư viện quá lớn.',
+        'settings.backupMobile.serverAddressesNotUsed': 'Thiết bị này không dùng các địa chỉ máy chủ có trong bản sao lưu.',
         'settings.backupMobile.restoreFailed': 'Khôi phục thất bại',
         'settings.backupMobile.restoreRecoverySnapshot': 'Khôi phục ảnh chụp khôi phục?',
         'settings.backupMobile.restoreSnapshotReplaceLocalData': 'Khôi phục {{snapshotName}}? Việc này thay thế toàn bộ dữ liệu cục bộ.',

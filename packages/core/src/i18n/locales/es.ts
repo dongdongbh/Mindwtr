@@ -2605,6 +2605,7 @@ export const esOverrides: Record<string, string> = {
         'settings.backupMobile.undoUnavailableConfirm': 'Puede que esta biblioteca sea demasiado grande para deshacer este cambio. Aun así, primero se guarda una instantánea de recuperación. ¿Continuar?',
         'settings.backupMobile.undoUnavailableContinue': 'Continuar',
         'settings.backupMobile.undoUnavailableResult': 'No puedes deshacer este cambio: la biblioteca es demasiado grande.',
+        'settings.backupMobile.serverAddressesNotUsed': 'Este dispositivo no ha adoptado las direcciones de servidor de la copia de seguridad.',
 'settings.backupMobile.restoreFailed': "Error al restaurar",
 'settings.backupMobile.restoreRecoverySnapshot': "¿Restaurar la instantánea de recuperación?",
 'settings.backupMobile.restoreSnapshotReplaceLocalData': "¿Restaurar {{snapshotName}}? Esto reemplaza todos los datos locales.",

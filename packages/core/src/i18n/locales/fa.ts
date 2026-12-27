@@ -2656,6 +2656,7 @@ export const faOverrides: Record<string, string> = {
         'settings.backupMobile.undoUnavailableConfirm': 'ممکن است این کتابخانه برای واگرد این تغییر بیش از حد بزرگ باشد. با این حال ابتدا یک عکس فوری بازیابی ذخیره می‌شود. ادامه می‌دهید؟',
         'settings.backupMobile.undoUnavailableContinue': 'ادامه',
         'settings.backupMobile.undoUnavailableResult': 'نمی‌توانید این تغییر را واگرد کنید: کتابخانه خیلی بزرگ است.',
+        'settings.backupMobile.serverAddressesNotUsed': 'این دستگاه نشانی‌های سرور موجود در پشتیبان را به کار نگرفت.',
         'settings.backupMobile.restoreFailed': 'بازگردانی ناموفق بود',
         'settings.backupMobile.restoreRecoverySnapshot': 'عکس فوری بازیابی بازگردانی شود؟',
         'settings.backupMobile.restoreSnapshotReplaceLocalData': '{{snapshotName}} بازگردانی شود؟ همهٔ داده‌های محلی جایگزین می‌شوند.',

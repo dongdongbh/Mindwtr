@@ -2611,6 +2611,7 @@ export const zhHans: Record<string, string> = {
         'settings.backupMobile.undoUnavailableConfirm': '此资料库可能过大，无法撤销此更改。仍会先保存一份恢复快照。要继续吗？',
         'settings.backupMobile.undoUnavailableContinue': '继续',
         'settings.backupMobile.undoUnavailableResult': '无法撤销此更改：资料库过大。',
+        'settings.backupMobile.serverAddressesNotUsed': '此设备未采用备份中的服务器地址。',
         'settings.backupMobile.restoreFailed': '恢复失败',
         'settings.backupMobile.restoreRecoverySnapshot': '恢复快照？',
         'settings.backupMobile.restoreSnapshotReplaceLocalData': '恢复 {{snapshotName}}？这将替换所有本地数据。',
