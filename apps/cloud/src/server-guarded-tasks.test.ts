@@ -187,6 +187,23 @@ describe('guarded task addresses', () => {
         expect((await create('second', { title: 'Second' })).status).toBe(201);
     });
 
+    test('over the library limit an edit to done works for an ordinary task and not for a repeating task', async () => {
+        const repeating = (await create('repeating', {
+            title: 'Repeat', props: { dueDate: '2026-12-01', recurrence: { rule: 'daily', strategy: 'strict' } },
+        })).body;
+        const ordinary = (await create('ordinary', { title: 'Ordinary' })).body;
+        await start(100);
+        const before = libraryText();
+
+        expect((await edit(repeating.task.id, repeating.version, { status: 'done' })).status).toBe(413);
+        expect(libraryText()).toBe(before);
+        expect((await edit(ordinary.task.id, ordinary.version, { status: 'done' })).status).toBe(200);
+
+        await start();
+        expect((await edit(repeating.task.id, repeating.version, { status: 'done' })).status).toBe(200);
+        expect(storedTasks().filter((task) => task.title === 'Repeat')).toHaveLength(2);
+    });
+
     test('saves an edit only for the version that was read', async () => {
         const { body: created } = await create('request-1', { title: 'Before' });
         const read = await send('GET', `/tasks/${created.task.id}`);
