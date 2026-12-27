@@ -100,7 +100,7 @@ private fun Pane(window: AdaptiveWindow, frame: WindowFrame, dialogs: WindowFram
 fun AdaptiveShell(model: InboxViewModel, window: AdaptiveWindow, panes: PaneFrames) = with(model) {
     val c = LocalTheme.current.colors
     val open = editor
-    val flow = processing?.takeUnless { it.hidden }
+    val flow = processing?.takeIf { it.onScreen }
     val searching = search
     val listed = menu.screen
     val beside = panes.content != null && open != null
@@ -112,7 +112,7 @@ fun AdaptiveShell(model: InboxViewModel, window: AdaptiveWindow, panes: PaneFram
     val screens = rememberSaveableStateHolder()
     val shown = if (flow != null) "processing" else if (searching != null) "search" else listed?.name ?: "tabs"
     var kept by rememberSaveable { mutableStateOf(shown) }
-    LaunchedEffect(shown) { if (kept != shown) { screens.removeState(kept); kept = shown } }
+    LaunchedEffect(shown) { if (kept != shown) { if (kept != "processing" || processing?.visiting != true) screens.removeState(kept); kept = shown } }
 
     Box(Modifier.fillMaxSize().background(c.bg)) {
         if (window.isExpanded) NavigationPane(model, window)
@@ -239,7 +239,7 @@ private fun Sidebar(model: InboxViewModel) = with(model) {
     val theme = LocalTheme.current
     val c = theme.colors
     LaunchedEffect(Unit) { menu.closeSheet(); menu.readMore() }
-    val covered = search != null || processing?.hidden == false
+    val covered = search != null || processing?.onScreen == true
     val tile = if (covered) null else openTileId(menu.screen, menu.savedSearchId)
     val tab = screen.takeIf { !covered && menu.screen == null }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 8.dp, end = 9.dp, bottom = 16.dp).testTag("tab-sidebar"),

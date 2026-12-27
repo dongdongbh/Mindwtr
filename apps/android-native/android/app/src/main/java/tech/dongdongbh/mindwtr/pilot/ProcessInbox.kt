@@ -57,11 +57,13 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
@@ -90,6 +92,7 @@ fun readProcessingMode(prefs: SharedPreferences): String =
 val STEP_KINDS = setOf("inboxCommit", "inboxSkip")
 
 const val LEAVE_INBOX = "leave"
+const val OPEN_PROJECT = "openProject"
 internal val FailedAction.leavesInbox: Boolean get() = kind == "inboxSkip" && title == LEAVE_INBOX
 
 
@@ -122,6 +125,7 @@ data class InboxProcessing(
     val edits: List<JSONObject> = emptyList(),
     val queued: Pair<String, String>? = null,
     val hidden: Boolean = false,
+    val visiting: Boolean = false,
     val leaveRefused: Boolean = false,
     val asking: Boolean = false,
     val discarding: Boolean = false,
@@ -130,6 +134,13 @@ data class InboxProcessing(
 ) {
     val taskId: String get() = view.getString("taskId")
     val step: String get() = view.getString("step")
+    val onScreen: Boolean get() = !hidden && !visiting
+
+    fun visitsProject() = copy(visiting = true, queued = null)
+    fun returned() = copy(visiting = false)
+
+    fun resumedFrom(stored: InboxProcessing, freshStart: Boolean) =
+        copy(refused = stored.refused, openedAction = stored.openedAction, visiting = stored.visiting && !freshStart)
 
     val typed: Boolean get() {
         val opened = view.optJSONObject("session")?.optJSONObject("opened") ?: return true
@@ -178,7 +189,7 @@ data class InboxProcessing(
         }
     }
 
-    fun state(): JSONObject = JSONObject().put("sessionId", sessionId).put("view", view).put("hidden", hidden).put("pending", pending?.let {
+    fun state(): JSONObject = JSONObject().put("sessionId", sessionId).put("view", view).put("hidden", hidden).put("visiting", visiting).put("pending", pending?.let {
         JSONObject().put("kind", it.kind).put("id", it.id).put("title", it.title).put("patch", JSONObject(it.patch))
     } ?: JSONObject.NULL).put("edits", JSONArray(edits)).put("openedAction", openedAction)
         .put("refused", JSONObject(refused.mapValues { (_, it) -> JSONObject().put("text", it.text).put("message", it.message) }))
@@ -202,7 +213,7 @@ data class InboxProcessing(
                 val patch = action.getJSONObject("patch")
                 FailedAction(action.getString("kind"), action.getString("id"), action.getString("title"),
                     patch = patch.keys().asSequence().associateWith<String, String?> { patch.getString(it) })
-            }, hidden = saved.optBoolean("hidden"), edits = saved.items("edits"), openedAction = saved.optString("openedAction"), refused = saved.optJSONObject("refused")?.let { refused ->
+            }, hidden = saved.optBoolean("hidden"), visiting = saved.optBoolean("visiting"), edits = saved.items("edits"), openedAction = saved.optString("openedAction"), refused = saved.optJSONObject("refused")?.let { refused ->
                 refused.keys().asSequence().associateWith { field -> refused.getJSONObject(field).let { RefusedText(it.getString("text"), it.getString("message")) } }
             }.orEmpty()).also { flow ->
                 require(flow.taskId.isNotEmpty() && flow.step.isNotEmpty() && flow.view.optJSONObject("draft") != null) { "The stored Process Inbox item is not complete" }
@@ -700,13 +711,13 @@ private fun DelegateSection(flow: InboxProcessing, delegate: JSONObject, locked:
 
 
 @Composable
-private fun OptionChip(option: JSONObject, prefix: String, locked: Boolean, send: (JSONObject) -> Unit) {
+private fun OptionChip(option: JSONObject, prefix: String, locked: Boolean, send: (JSONObject) -> Unit, modifier: Modifier = Modifier) {
     val c = LocalTheme.current.colors
     val on = option.getBoolean("selected")
     val label = option.getString("label")
     val edit = option.getJSONObject("edit")
     val shape = RoundedCornerShape(12.dp)
-    Row(Modifier.padding(bottom = 8.dp).fillMaxWidth().clip(shape).background(if (on) c.filterBg else c.cardBg).rnBorder(1.dp, if (on) c.tint else c.border, shape)
+    Row(modifier.padding(bottom = 8.dp).fillMaxWidth().clip(shape).background(if (on) c.filterBg else c.cardBg).rnBorder(1.dp, if (on) c.tint else c.border, shape)
         .semantics { contentDescription = "$prefix: $label" }.selectable(selected = on, enabled = !locked, role = Role.RadioButton) { send(edit) }
         .padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
         if (!edit.isNull("value")) Box(Modifier.padding(end = 8.dp).size(8.dp).clip(CircleShape).background(LocalTheme.current.identityColorOrNull(option.text("color")) ?: c.secondaryText))
@@ -735,7 +746,17 @@ private fun InboxViewModel.ProjectSection(flow: InboxProcessing, project: JSONOb
                 modifier = Modifier.padding(bottom = 6.dp).semantics { heading() })
         }
         project.child("current")?.let { current ->
-            OptionChip(current, projectLabel, locked, send)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                OptionChip(current, projectLabel, locked, send, Modifier.weight(1f))
+                project.child("open")?.let { open ->
+                    val openLabel = open.getString("accessibilityLabel")
+                    Box(Modifier.padding(start = 4.dp, bottom = 8.dp).widthIn(min = 48.dp, max = 140.dp).heightIn(min = 48.dp).clip(RoundedCornerShape(12.dp))
+                        .clickable(enabled = !locked, role = Role.Button) { answer(OPEN_PROJECT, open.getString("projectId")) }
+                        .semantics { contentDescription = openLabel }.testTag("process-inbox-open-project").padding(horizontal = 8.dp), contentAlignment = Alignment.Center) {
+                        Text(open.getString("label"), style = rnText(14, 600), color = c.tint, modifier = Modifier.clearAndSetSemantics { })
+                    }
+                }
+            }
             project.child("sections")?.let { sections ->
                 Column(Modifier.padding(start = 16.dp)) {
                     val sectionLabel = sections.getString("label")
@@ -744,6 +765,10 @@ private fun InboxViewModel.ProjectSection(flow: InboxProcessing, project: JSONOb
                     for (option in sections.items("options")) OptionChip(option, sectionLabel, locked, send)
                 }
             }
+        }
+        project.text("unavailable")?.let { line ->
+            Text(line, style = rnText(13, 400), color = c.text, modifier = Modifier.padding(bottom = 8.dp)
+                .semantics { liveRegion = LiveRegionMode.Polite }.testTag("process-inbox-project-unavailable"))
         }
         project.child("browse")?.let { browse ->
             val label = browse.getString("label")

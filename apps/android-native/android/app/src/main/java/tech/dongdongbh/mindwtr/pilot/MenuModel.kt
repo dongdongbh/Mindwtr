@@ -54,22 +54,26 @@ enum class MenuScreen(val title: String) {
 private const val SIDEBAR_HIDDEN_KEY = "sidebarHidden"
 
 
-data class ProjectReturn(val tab: Screen, val menu: MenuScreen?, val search: SearchState? = null)
+private const val INBOX_RETURN = "processing"
+
+
+data class ProjectReturn(val tab: Screen, val menu: MenuScreen?, val search: SearchState? = null, val inbox: Boolean = false)
 
 internal fun projectReturnFrom(tab: Screen, menu: MenuScreen?, projectsTab: Boolean, openProject: String?, kept: ProjectReturn?,
-                               search: SearchState? = null): ProjectReturn? = when {
+                               search: SearchState? = null, inbox: Boolean = false): ProjectReturn? = when {
+    inbox -> ProjectReturn(tab, menu, inbox = true)
     search != null -> ProjectReturn(tab, menu, search)
     menu == MenuScreen.Projects || (menu == null && tab == Screen.Projects && projectsTab) -> kept.takeIf { openProject != null }
     else -> ProjectReturn(tab, menu)
 }
 
 internal fun projectReturnText(back: ProjectReturn?): String? =
-    back?.let { listOfNotNull(it.tab.name, it.menu?.name.orEmpty(), it.search?.state()?.toString()).joinToString("|") }
+    back?.let { listOfNotNull(it.tab.name, it.menu?.name.orEmpty(), if (it.inbox) INBOX_RETURN else it.search?.state()?.toString()).joinToString("|") }
 
 internal fun projectReturnOf(text: String?): ProjectReturn? {
     val parts = text?.split('|', limit = 3)?.takeIf { it.size >= 2 } ?: return null
     return ProjectReturn(Screen.entries.firstOrNull { it.name == parts[0] } ?: return null, MenuScreen.entries.firstOrNull { it.name == parts[1] },
-        parts.getOrNull(2)?.let(SearchState::restore))
+        parts.getOrNull(2)?.takeIf { it != INBOX_RETURN }?.let(SearchState::restore), inbox = parts.getOrNull(2) == INBOX_RETURN)
 }
 
 
@@ -385,11 +389,11 @@ class MenuModel(internal val shell: InboxViewModel, private val saved: SavedStat
     }
 
 
-    fun openProjects(projectId: String?, search: SearchState? = null): Unit = shell.leaveScreens {
-        val back = projectId?.let { projectReturnFrom(shell.screen, screen, quickView == "projects", shell.openProjectId, shell.projectReturn, search) }
+    fun openProjects(projectId: String?, search: SearchState? = null, inbox: Boolean = false): Unit = shell.leaveScreens {
+        val back = projectId?.let { projectReturnFrom(shell.screen, screen, quickView == "projects", shell.openProjectId, shell.projectReturn, search, inbox) }
         if (quickView == "projects") { closeSheet(); shell.closeSearch(); leave(null); shell.show(Screen.Projects) } else open(MenuScreen.Projects)
-        projectId?.let(shell::openProject)
         shell.keepProjectReturn(back)
+        projectId?.let { if (inbox) shell.openProject(it, notOpened = shell::backFromProject) else shell.openProject(it) }
     }
 
 

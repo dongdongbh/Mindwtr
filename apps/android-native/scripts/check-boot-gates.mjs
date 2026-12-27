@@ -1141,7 +1141,8 @@ assert.match(model, /val owed = failedAction\?\.takeIf \{ action == null && it\.
 assert.match(owner, /if \(pending\.action\.kind == "storage" && failure\?\.action\?\.kind\.let \{ it != null && it != "storage" \}\) return/);
 
 assert.equal(code(model).match(/\bperform\(action\)/g).length, 17, 'complete, its Undo, a Process Inbox decision\'s Undo, editor save, Reset checklist, task star, project star, status, project create, area filter, saved search, Process Inbox answer, the storage retry, the journal replay\'s retry, and the capture popup\'s capture, lines and picker create');
-assert.equal(code(model).match(/\bperform\s*\{/g).length, 10, 'editor, reload, Try again, two More (Focus, a project), open project, open Process Inbox, open the capture popup, a project\'s capture screen, a Focus control\'s edit');
+assert.match(model, /fun openProject\(id: String, notOpened: \(\) -> Unit = \{\}\): Unit = leaveTask \{[\s\S]{0,220}?val mine = \+\+issued\s+val started = tryPerform\(finished = \{ if \(openProjectId != id\) notOpened\(\) \}\) \{ runtime ->[\s\S]{0,220}?ui \{ if \(fresh\(mine, Part\.Project\)\) \{ keepProject\(id\); project = detail \} \}\s+\}\s+if \(!started\) notOpened\(\)/, 'open project takes the single busy slot as perform does, and tells its caller when the project did not open (#1712)');
+assert.equal(code(model).match(/\bperform\s*\{/g).length, 9, 'editor, reload, Try again, two More (Focus, a project), open Process Inbox, open the capture popup, a project\'s capture screen, a Focus control\'s edit');
 assert.equal(code(model).match(/\breadThenPump\(::performThen, ::ui, ::pumpCapture,/g).length, 2, 'Import .txt and Create as one task start the popup\'s waiting edit and Save once busy has cleared');
 assert.match(model, /internal fun performThen\(finished: \(\) -> Unit, work: \(CoreHost\) -> Unit\) \{ tryPerform\(finished = finished, work = work\) \}/);
 
@@ -1224,7 +1225,7 @@ assert.match(editorUi, /!locked, singleLine = true, description = label, tag = "
 
 assert.match(processUi, /val edit = t\("common\.edit"\)\s+Box\(Modifier\.size\(44\.dp\)\.clickable\(enabled = !locked, role = Role\.Button\) \{ openEditor\(flow\.taskId, "task"\) \}\s+\.semantics \{ contentDescription = edit \}, contentAlignment = Alignment\.Center\) \{\s+Icon\(Lucide\.Pencil, null, tint = c\.tint, modifier = Modifier\.size\(20\.dp\)\)/);
 assert.match(processUi, /\.heightIn\(min = headerMinHeight\(statusTop\)\.dp\)[^\n]*\s+\.padding\(start = 20\.dp, end = 20\.dp, top = headerTopPadding\(statusTop\)\.dp, bottom = 10\.dp\)/);
-assert.match(model, /if \(processing\?\.takeUnless \{ it\.hidden \}\?\.taskId == closed\?\.id\) editStep\(JSONObject\(\)\.put\("reload", true\)\)/);
+assert.match(model, /if \(processing\?\.takeIf \{ it\.onScreen \}\?\.taskId == closed\?\.id\) editStep\(JSONObject\(\)\.put\("reload", true\)\)/);
 
 assert.match(editorUi, /RowOpen\.PICKER -> openPicker\(if \(id == "section"\) "section" else "destination"\)/);
 
@@ -2810,8 +2811,10 @@ assert.match(bulkUi, /BarButton\(t\("projects\.reorderTasks"\), idle, c\.filterB
 assert.match(projectsUi, /TaskRowItem\(model, entry\.row, status = RowStatus\.Icon, completable = completable,\s*available = entry\.sequenceCue == "available",\s*actions = menu\.projectBulkRow\(entry\.row, bulkParams, readOnly = !completable\)\)/);
 
 assert.match(model, /if \(failure\.message\?\.startsWith\("STALE_REVISION"\) != true\) throw failure\s+return if \(start == null\) view else readProject\(runtime, id, null, depth\)/);
-assert.match(model, /if \(id != openProjectId\) return\s+if \(detail == null\) keepProject\(null\)\s+project = detail/,
+assert.match(model, /if \(id != openProjectId\) return\s+project = detail\s+if \(detail == null\) leaveRemovedProject\(\)/,
     'a reply for a closed project is dropped; a project core no longer has closes');
+assert.match(model, /private fun leaveRemovedProject\(\) \{\s+if \(projectReturn\?\.inbox == true && menu\.projectShown && editor == null\) return backFromProject\(\)\s+keepProject\(null\)\s+keepProjectReturn\(null\)\s+\}/,
+    'a removed project opened from Process Inbox goes back to it; any other removed project closes (#1712)');
 assert.match(model, /if \(failure\.message\?\.startsWith\("TASK_NOT_FOUND"\) != true\) throw failure\s+null/);
 
 assert.match(projectsUi, /LaunchedEffect\(owner\) \{\s*owner\.repeatOnLifecycle\(Lifecycle\.State\.RESUMED\) \{ model\.refreshProjects\(\) \}/);
@@ -2832,12 +2835,12 @@ assert.match(model, /var openProjectId by mutableStateOf\(saved\.get<String>\("p
 assert.match(model, /openProjectId = id\s+saved\["project"\] = id/);
 assert.match(projectsUi, /BackHandler\(enabled = failedAction == null\) \{ backFromProject\(\) \}/);
 assert.match(projectsUi, /IconButton\(onClick = model::backFromProject, enabled = failedAction == null,/, 'the header Back returns where the project was opened from');
-assert.match(menuModel, /fun openProjects\(projectId: String\?, search: SearchState\? = null\): Unit = shell\.leaveScreens \{\s+val back = projectId\?\.let \{ projectReturnFrom\(shell\.screen, screen, quickView == "projects", shell\.openProjectId, shell\.projectReturn, search\) \}[\s\S]{0,300}?shell\.keepProjectReturn\(back\)/, 'a project opened from Someday, Search or any other screen remembers that screen');
-assert.match(source('InboxViewModel.kt'), /fun backFromProject\(\): Unit = leaveTask \{\s+val back = projectReturn\s+closeProject\(\)\s+back\?\.let\(menu::returnTo\)\s+back\?\.search\?\.let\(::openSearch\)\s+\}/, 'Back from a project opened from Search reopens the search with its query, as RN pops back to it');
+assert.match(menuModel, /fun openProjects\(projectId: String\?, search: SearchState\? = null, inbox: Boolean = false\): Unit = shell\.leaveScreens \{\s+val back = projectId\?\.let \{ projectReturnFrom\(shell\.screen, screen, quickView == "projects", shell\.openProjectId, shell\.projectReturn, search, inbox\) \}[\s\S]{0,300}?shell\.keepProjectReturn\(back\)\s+projectId\?\.let \{ if \(inbox\) shell\.openProject\(it, notOpened = shell::backFromProject\) else shell\.openProject\(it\) \}/, 'a project opened from Someday, Search or any other screen remembers that screen');
+assert.match(source('InboxViewModel.kt'), /fun backFromProject\(\): Unit = leaveTask \{\s+val back = projectReturn\s+closeProject\(\)\s+back\?\.let\(menu::returnTo\)\s+back\?\.search\?\.let\(::openSearch\)\s+if \(back\?\.inbox == true\) returnToProcessing\(\)\s+\}/, 'Back from a project opened from Search reopens the search with its query, and from Process Inbox returns to its item (#1712)');
 assert.match(source('InboxViewModel.kt'), /fun followTaskTarget\(target: JSONObject\) \{\s+closeEditor\(\)\s+when \(target\.getString\("kind"\)\) \{\s+"project" -> openFromSearch\(Screen\.Projects, target\.getString\("id"\)\)\s+"task" -> openEditor\(target\.getString\("id"\), "view"\)\s+else -> \{ closeSearch\(\); menu\.openContexts\(target\.getString\("value"\)\) \}/, 'a project or context link from a task opened in search closes the search so the target shows');
 assert.match(source('InboxViewModel.kt'), /fun openFromSearch\(target: Screen, projectId: String\?\): Unit = leaveTask \{\s+val below = search\s+closeSearch\(\)\s+if \(target == Screen\.Projects\) menu\.openProjects\(projectId, below\)\s+else \{/, 'a project opened from the search results keeps the search beneath it');
 assert.match(menuModel, /search != null -> ProjectReturn\(tab, menu, search\)/, 'a project opened from Search returns to Search even over the Projects list');
-assert.match(menuModel, /listOfNotNull\(it\.tab\.name, it\.menu\?\.name\.orEmpty\(\), it\.search\?\.state\(\)\?\.toString\(\)\)\.joinToString\("\|"\)/, 'the search beneath a project survives process restore');
+assert.match(menuModel, /listOfNotNull\(it\.tab\.name, it\.menu\?\.name\.orEmpty\(\), if \(it\.inbox\) INBOX_RETURN else it\.search\?\.state\(\)\?\.toString\(\)\)\.joinToString\("\|"\)/, 'the search or Process Inbox beneath a project survives process restore');
 assert.doesNotMatch(source('FocusScreen.kt'), /show\(Screen\.Projects\); openProject\(/, 'Focus opens a project through openProjects, so Back returns to Focus');
 assert.match(source('InboxViewModel.kt'), /fun show\(target: Screen\) \{\s+val switched = target != screen\s+if \(switched\) \{ keepProjectReturn\(null\);/, 'a real tab switch forgets where the project came from');
 assert.match(source('InboxViewModel.kt'), /fun closeProject\(\) \{\s+keepProject\(null\)\s+keepProjectReturn\(null\)/, 'a closed project forgets where it came from');
@@ -2903,7 +2906,7 @@ assert.match(hostEntry, /inboxCommit\(json: string\): string \{\s*return submit\
 assert.match(hostEntry, /inboxSkip\(json: string\): string \{\s*return submit\(async \(\) => taskResult\('inboxSkip', await contract\.skipInboxProcessingTask\(JSON\.parse\(json\)\)\)\);/);
 assert.match(model, /private fun sendAnswer\(action: FailedAction, reopen: Boolean = true\) = perform\(action\) \{ runtime ->/);
 assert.match(model, /if \(leaving && !current\.typed\) return finishLeaving\(\)\s+val action = stepAction\(current, kind, choice\)/, 'leaving Process Inbox with typed text saves it as Skip does');
-assert.match(model, /fun leaveProcessing\(then: \(\) -> Unit = \{\}\) \{\s+val current = processing\?\.takeUnless \{ it\.hidden \} \?: return then\(\)\s+if \(busy\) return menu\.whenIdle \{ leaveProcessing\(then\) \}\s+afterLeaving = then\s+if \(current\.asksToLeave\(failedAction\)\) return keepProcessing\(current\.copy\(asking = true\), persist = false\)\s+ai\.cancelInbox\(\)\s+answer\("inboxSkip", LEAVE_INBOX\)\s+\}/, 'Process Inbox asks before it leaves after a refusal');
+assert.match(model, /fun leaveProcessing\(then: \(\) -> Unit = \{\}\) \{\s+val current = processing\?\.takeIf \{ it\.onScreen \} \?: return then\(\)\s+if \(busy\) return menu\.whenIdle \{ leaveProcessing\(then\) \}\s+afterLeaving = then\s+if \(current\.asksToLeave\(failedAction\)\) return keepProcessing\(current\.copy\(asking = true\), persist = false\)\s+ai\.cancelInbox\(\)\s+answer\("inboxSkip", LEAVE_INBOX\)\s+\}/, 'Process Inbox asks before it leaves after a refusal');
 assert.match(model, /\?: if \(leaving\) finishLeaving\(\) else closeProcessing\(\)/, 'the next screen opens only after the typed text is saved');
 assert.match(model, /fun discardAndLeave\(\) \{\s+val current = processing \?: return\s+if \(failedAction != null \|\| !current\.savesOnLeaving\) return finishLeaving\(\)\s+keepProcessing\(current\.copy\(asking = false, discarding = true\), persist = false\)\s+answer\("inboxSkip", LEAVE_INBOX\)\s+\}/, 'Discard of a next action or a delegate name still saves the title and note');
 assert.match(processUi, /AlertButton\(t\("common\.discard"\), "destructive"\) \{ discardAndLeave\(\) \}/);
@@ -2922,8 +2925,9 @@ assert.match(processUi, /BackHandler \{ if \(!busy\) leaveProcessing\(\) \}/, 'B
 assert.match(processUi, /clickable\(enabled = canLeave, role = Role\.Button\) \{ leaveProcessing\(\) \}/);
 assert.match(model, /val stale = message\.startsWith\("STALE_REVISION"\)\s+keepProcessing\(if \(stale\) now\.copy\(edits = emptyList\(\), queued = null\) else now\.refused\(next, shown\), persist = false\)/, 'only the refused Process Inbox edit is dropped');
 assert.match(model, /reply\.onSuccess \{ view -> keepProcessing\(now\.accepted\(next, view\), persist = false\) \}/);
-assert.match(model, /persist = false\); return \}\s+val leaving = choice == LEAVE_INBOX\s+if \(leaving && current\.losesText && !current\.discarding\) return keepProcessing\(current\.copy\(asking = true, queued = null\), persist = false\)\s+current\.refusal\?\.takeUnless \{ leaving && current\.discarding \}\?\.let \{ message ->\s+keepProcessing\(current\.copy\(queued = null\), persist = false\)\s+return showToast\(null, message, "warning"\)\s+\}/, 'no answer saves the shorter text while a typed text is refused');
-assert.match(model, /startInboxProcessing\(processingMode, it\.resume\(\)\.toString\(\)\)\)\?\.copy\(refused = it\.refused, openedAction = it\.openedAction\)/, 'a refused text stays after a restart');
+assert.match(model, /persist = false\); return \}\s+if \(kind == OPEN_PROJECT\) \{\s+keepProcessing\(current\.copy\(queued = null\), persist = false\)\s+return visitProject\(choice\)\s+\}\s+val leaving = choice == LEAVE_INBOX\s+if \(leaving && current\.losesText && !current\.discarding\) return keepProcessing\(current\.copy\(asking = true, queued = null\), persist = false\)\s+current\.refusal\?\.takeUnless \{ leaving && current\.discarding \}\?\.let \{ message ->\s+keepProcessing\(current\.copy\(queued = null\), persist = false\)\s+return showToast\(null, message, "warning"\)\s+\}/, 'no answer saves the shorter text while a typed text is refused');
+assert.match(model, /startInboxProcessing\(processingMode, it\.resume\(\)\.toString\(\)\)\)\?\.resumedFrom\(it, freshStart\)/);
+assert.match(processUi, /fun resumedFrom\(stored: InboxProcessing, freshStart: Boolean\) =\s+copy\(refused = stored\.refused, openedAction = stored\.openedAction, visiting = stored\.visiting && !freshStart\)/, 'a refused text stays after a restart');
 for (const field of ['title', 'description', 'delegateWho', 'nextAction', 'action$index', 'assignedTo']) {
     assert.ok(processUi.includes(`DraftInput("\${flow.taskId}:${field}", flow.shown("${field}", `), `Process Inbox ${field} keeps a refused text`);
 }
@@ -2937,7 +2941,8 @@ assert.match(model, /keepProcessing\(restored\.copy\(hidden = true\)\)\s+failedA
 assert.match(model, /if \(current\.hidden\) \{ keepProcessing\(null\); return \}/);
 assert.match(model, /keepProcessing\(if \(it\.hidden\) null else it\.copy\(pending = null, leaveRefused = action\.leavesInbox\)\)/);
 assert.match(model, /val stays = reopen && action\.leavesInbox\s+val started = if \(reopen && !stays\) InboxProcessing\.started\([^\n]*\) else null\s+acknowledged\(action\)\s+ui \{ keepProcessing\(/);
-assert.match(activity, /val flow = processing\?\.takeUnless \{ it\.hidden \}/);
+assert.match(activity, /val flow = processing\?\.takeIf \{ it\.onScreen \}/);
+assert.match(processUi, /val onScreen: Boolean get\(\) = !hidden && !visiting/, 'Process Inbox leaves the screen when it is hidden and during a project visit (#1712)');
 assert.match(processUi, /\.put\("hidden", hidden\)/);
 
 assert.match(searchUi, /for \(\(label, cleared\) in view\.chips\) FilterChip\(label, label, true, Role\.Button\) \{ setSearchFilters\(cleared\) \}/);
@@ -4334,7 +4339,7 @@ assert.match(model, /val sheet = runCatching \{ menu\.readSheet\(runtime\) \}\.g
     assert.match(entryKt, /val entry = lifecycle\.next\(!ready, workOpen\) \?: return\s+if \(workOpen\) return peek\(entry\)/);
 
     assert.match(entryKt, /private fun peek\(entry: EntryQueue\.Entry\) \{[\s\S]{0,400}runtime\.menuRead\("entryPoint", entry\.input\)[\s\S]{0,300}\?\.takeIf \{ it\.optJSONObject\("contextAutomation"\) != null \}/);
-    assert.match(entryKt, /val workOpen: Boolean get\(\) = with\(shell\) \{\s+editorHoldsEntries \|\| processing\?\.hidden == false \|\| capture != null \|\| captureModal\.open != null\s+\|\| keptDrafts\.isNotEmpty\(\) \|\| menu\.dialog != null \|\| menu\.focusControls\.dialog != null \|\| menu\.calendar\.composer != null \|\| search\?\.saveName != null\s+\|\| menu\.screen == MenuScreen\.MindSweep/);
+    assert.match(entryKt, /val workOpen: Boolean get\(\) = with\(shell\) \{\s+editorHoldsEntries \|\| processing\?\.onScreen == true \|\| capture != null \|\| captureModal\.open != null\s+\|\| keptDrafts\.isNotEmpty\(\) \|\| menu\.dialog != null \|\| menu\.focusControls\.dialog != null \|\| menu\.calendar\.composer != null \|\| search\?\.saveName != null\s+\|\| menu\.screen == MenuScreen\.MindSweep/);
     assert.match(model, /val editorHoldsEntries get\(\) = !editorClean && \(!taskBeside \|\| editorCovered \|\| editor\?\.waitingFor != null \|\| editor\?\.previewCompletionSeq != null\s+\|\| paneSettle\.wasRefused\(editor\?\.session\)\)/, 'an incoming item waits for an unsaved task that covers the screen; beside a list it waits only for a dialog or a refused save');
 
 

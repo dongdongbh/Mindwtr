@@ -171,7 +171,7 @@ class EntryRouter(private val shell: InboxViewModel, dir: File, private val stag
 
 
     val workOpen: Boolean get() = with(shell) {
-        editorHoldsEntries || processing?.hidden == false || capture != null || captureModal.open != null
+        editorHoldsEntries || processing?.onScreen == true || capture != null || captureModal.open != null
             || keptDrafts.isNotEmpty() || menu.dialog != null || menu.focusControls.dialog != null || menu.calendar.composer != null || search?.saveName != null
             || menu.screen == MenuScreen.MindSweep
 

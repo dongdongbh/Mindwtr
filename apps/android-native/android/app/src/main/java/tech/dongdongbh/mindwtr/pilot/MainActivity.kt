@@ -211,7 +211,7 @@ class MainActivity : FragmentActivity() {
                 LaunchedEffect(leaveApp) { if (leaveApp) { leftApp(); moveTaskToBack(true) } }
                 val modal = captureModal.open
                 val open = editor
-                val flow = processing?.takeUnless { it.hidden }
+                val flow = processing?.takeIf { it.onScreen }
                 val searching = search
                 val listed = menu.screen
 
@@ -530,7 +530,7 @@ internal fun RailSlot(barLift: Dp, item: @Composable RowScope.() -> Unit) {
 @Composable
 internal fun RowScope.TabItem(model: InboxViewModel, tab: Screen, icon: ImageVector, label: String = tab.label) = with(model) {
     val c = LocalTheme.current.colors
-    val active = screen == tab && menu.screen == null && search == null && processing?.hidden != false
+    val active = screen == tab && menu.screen == null && search == null && processing?.onScreen != true
     val color = if (active) c.tabIconSelected else c.tabIconDefault
     Column(
         Modifier.weight(1f).fillMaxHeight().rnTabPress(active) { goTo(tab) },

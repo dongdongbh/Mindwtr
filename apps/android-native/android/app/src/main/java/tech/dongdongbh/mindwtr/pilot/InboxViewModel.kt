@@ -899,7 +899,7 @@ class InboxViewModel(app: Application, private val saved: SavedStateHandle) : An
         },
         flow?.let {
             if (!it.canResume) return@let Result.failure(IllegalStateException("INVALID_INPUT: Stored by an older version"))
-            runCatching { InboxProcessing.started(runtime.startInboxProcessing(processingMode, it.resume().toString()))?.copy(refused = it.refused, openedAction = it.openedAction) }
+            runCatching { InboxProcessing.started(runtime.startInboxProcessing(processingMode, it.resume().toString()))?.resumedFrom(it, freshStart) }
                 .onFailure { failure -> Log.w(CoreHost.TAG, "Process Inbox not resumed ${failureForLog(failure)}") }
         }, stored, flow, flow?.let { runCatching { runtime.taskEditorModel(it.taskId).getJSONObject("draft") }.getOrNull() })
 
@@ -937,13 +937,14 @@ class InboxViewModel(app: Application, private val saved: SavedStateHandle) : An
             })
     }
 
-    private fun askAboutProcessing(text: String, resumed: InboxProcessing?) {
+    private fun askAboutProcessing(text: String, resumed: InboxProcessing?, settled: () -> Unit = {}) {
         saved.remove<Any>("processing")
         keptDrafts = keptDrafts + KeptDraft(if (resumed == null) "process.itemLeftInbox" else "process.keptTextChanged", text,
-            use = resumed?.let { { keepProcessing(it) } },
+            use = resumed?.let { { keepProcessing(it.returned()) } },
             settle = {
                 processingStore.delete()
                 resumed?.let(::endProcessing)
+                settled()
             })
     }
 
@@ -969,7 +970,7 @@ class InboxViewModel(app: Application, private val saved: SavedStateHandle) : An
         val key = waiting["editorKey"] as? String
         var read: ReadDrafts? = null
         performThen({ read?.let { showWaitingDrafts(waiting, key, it) } }) { runtime ->
-            read = readDrafts(runtime, key?.let(drafts::read), processingStore.read().takeIf { "processing" in waiting })
+            read = readDrafts(runtime, key?.let(drafts::read), processingStore.read()?.returned().takeIf { "processing" in waiting })
         }
     }
 
@@ -1438,7 +1439,7 @@ class InboxViewModel(app: Application, private val saved: SavedStateHandle) : An
         conflict = false
         paneSettle.closed()
 
-        if (processing?.takeUnless { it.hidden }?.taskId == closed?.id) editStep(JSONObject().put("reload", true))
+        if (processing?.takeIf { it.onScreen }?.taskId == closed?.id) editStep(JSONObject().put("reload", true))
     }
 
 
@@ -2635,7 +2636,7 @@ class InboxViewModel(app: Application, private val saved: SavedStateHandle) : An
 
     fun goTo(tab: Screen) {
         if (tab == Screen.Focus) menu.focusControls.openMainFocus()
-        val here = tab == screen && menu.screen == null && search == null && processing?.hidden != false
+        val here = tab == screen && menu.screen == null && search == null && processing?.onScreen != true
         if (here && (tab != Screen.Projects || openProjectId == null)) { menu.closeSheet(); return show(tab) }
         leaveScreens {
             closeSearch()
@@ -2655,10 +2656,56 @@ class InboxViewModel(app: Application, private val saved: SavedStateHandle) : An
     fun openProcessing(): Unit = leaveTask { startProcessing() }
 
     private fun startProcessing() {
+        if (processing?.visiting == true) return returnToProcessing()
         if ("processing" in waitingDrafts) return openWaitingDrafts()
         perform { runtime ->
             val started = InboxProcessing.started(runtime.startInboxProcessing(processingMode))
             ui { keepProcessing(started) }
+        }
+    }
+
+
+    private fun visitProject(projectId: String): Unit = leaveTask {
+        val current = processing
+        when {
+            current == null || busy || failedAction != null -> {}
+            current.edits.isNotEmpty() || stepInFlight != null -> keepProcessing(current.copy(queued = OPEN_PROJECT to projectId), persist = false)
+            else -> {
+                ai.cancelInbox()
+                keepProcessing(current.visitsProject())
+                menu.openProjects(projectId, inbox = true)
+            }
+        }
+    }
+
+
+    private fun returnToProcessing() {
+        projectReturn?.takeIf { it.inbox }?.let { keepProjectReturn(it.copy(inbox = false)) }
+        keepProcessing(processing?.takeIf { it.visiting }?.returned() ?: return)
+        editStep(JSONObject().put("refresh", true))
+    }
+
+
+    private fun reopenAfterVisit(stopped: InboxProcessing) {
+        keepProcessing(stopped)
+        var read: ReadDrafts? = null
+        menu.whenIdle { performThen({ read?.let(::showAfterVisit) }) { runtime -> read = readDrafts(runtime, null, stopped) } }
+    }
+
+    private fun showAfterVisit(read: ReadDrafts) {
+        val resumed = read.flow?.getOrNull()
+        when {
+            "processing" in read.unread -> read.flow?.exceptionOrNull()?.let { showToast(null, userMessage(it), "warning") }
+            read.keptFlowText != null -> {
+                processing = null
+                askAboutProcessing(read.keptFlowText, resumed, settled = ::startProcessing)
+            }
+            resumed != null -> keepProcessing(resumed)
+            else -> {
+                keepProcessing(null)
+                showToast(null, t("process.itemLeftInbox"), "warning")
+                startProcessing()
+            }
         }
     }
 
@@ -2716,6 +2763,7 @@ class InboxViewModel(app: Application, private val saved: SavedStateHandle) : An
 
 
                     Log.w(CoreHost.TAG, "Process Inbox edit refused", failure)
+                    if (next.optBoolean("refresh") && cannotResumeInbox(failure.message)) return@background reopenAfterVisit(now.copy(edits = now.edits.drop(1), queued = null))
                     val message = failure.message ?: failure.javaClass.simpleName
                     val shown = userMessage(failure)
                     showToast(null, shown, "warning")
@@ -2736,6 +2784,10 @@ class InboxViewModel(app: Application, private val saved: SavedStateHandle) : An
     fun answer(kind: String, choice: String) {
         val current = processing ?: return
         if (current.edits.isNotEmpty() || stepInFlight != null) { keepProcessing(current.copy(queued = kind to choice), persist = false); return }
+        if (kind == OPEN_PROJECT) {
+            keepProcessing(current.copy(queued = null), persist = false)
+            return visitProject(choice)
+        }
         val leaving = choice == LEAVE_INBOX
         if (leaving && current.losesText && !current.discarding) return keepProcessing(current.copy(asking = true, queued = null), persist = false)
         current.refusal?.takeUnless { leaving && current.discarding }?.let { message ->
@@ -2791,7 +2843,7 @@ class InboxViewModel(app: Application, private val saved: SavedStateHandle) : An
     private var afterLeaving: () -> Unit = {}
 
     fun leaveProcessing(then: () -> Unit = {}) {
-        val current = processing?.takeUnless { it.hidden } ?: return then()
+        val current = processing?.takeIf { it.onScreen } ?: return then()
         if (busy) return menu.whenIdle { leaveProcessing(then) }
         afterLeaving = then
         if (current.asksToLeave(failedAction)) return keepProcessing(current.copy(asking = true), persist = false)
@@ -2886,16 +2938,17 @@ class InboxViewModel(app: Application, private val saved: SavedStateHandle) : An
         }
     }
 
-    fun openProject(id: String): Unit = leaveTask {
+    fun openProject(id: String, notOpened: () -> Unit = {}): Unit = leaveTask {
         if (id != openProjectId) {
             projectCompletedCollapsed = true
             projectDetails.resetFilters()
         }
         val mine = ++issued
-        perform { runtime ->
+        val started = tryPerform(finished = { if (openProjectId != id) notOpened() }) { runtime ->
             val detail = readProject(runtime, id, null, PAGE)
             ui { if (fresh(mine, Part.Project)) { keepProject(id); project = detail } }
         }
+        if (!started) notOpened()
     }
 
     fun keepProjectReturn(back: ProjectReturn?) {
@@ -2908,6 +2961,7 @@ class InboxViewModel(app: Application, private val saved: SavedStateHandle) : An
         closeProject()
         back?.let(menu::returnTo)
         back?.search?.let(::openSearch)
+        if (back?.inbox == true) returnToProcessing()
     }
 
     fun closeProject() {
@@ -2990,8 +3044,14 @@ class InboxViewModel(app: Application, private val saved: SavedStateHandle) : An
 
     private fun showProject(id: String?, detail: ProjectDetail?) {
         if (id != openProjectId) return
-        if (detail == null) keepProject(null)
         project = detail
+        if (detail == null) leaveRemovedProject()
+    }
+
+    private fun leaveRemovedProject() {
+        if (projectReturn?.inbox == true && menu.projectShown && editor == null) return backFromProject()
+        keepProject(null)
+        keepProjectReturn(null)
     }
 
 

@@ -28,9 +28,16 @@ class ProjectReturnTest {
         assertEquals(ProjectReturn(Screen.Inbox, MenuScreen.Projects, search), projectReturnFrom(Screen.Inbox, MenuScreen.Projects, false, "p1", someday, search))
     }
 
+    @Test fun aProjectOpenedFromProcessInboxReturnsToTheItem() {
+        val someday = ProjectReturn(Screen.Inbox, MenuScreen.Someday)
+        assertEquals(ProjectReturn(Screen.Inbox, null, inbox = true), projectReturnFrom(Screen.Inbox, null, true, null, null, inbox = true))
+        assertEquals(ProjectReturn(Screen.Focus, MenuScreen.Daily, inbox = true), projectReturnFrom(Screen.Focus, MenuScreen.Daily, false, "p1", someday, inbox = true))
+    }
+
     @Test fun theReturnSurvivesSavedState() {
         val search = SearchState("5600 | x", saveRequestId = "r1")
         for (back in listOf(ProjectReturn(Screen.Inbox, MenuScreen.Someday), ProjectReturn(Screen.Focus, null), ProjectReturn(Screen.Focus, null, search),
+            ProjectReturn(Screen.Inbox, null, inbox = true), ProjectReturn(Screen.Focus, MenuScreen.Weekly, inbox = true), ProjectReturn(Screen.Inbox, null, SearchState("processing")),
             ProjectReturn(Screen.Projects, MenuScreen.Projects, search), ProjectReturn(Screen.Inbox, null, search.copy(scrollIndex = 7, scrollOffset = 40)), null)) {
             assertEquals(back, projectReturnOf(projectReturnText(back)))
         }
