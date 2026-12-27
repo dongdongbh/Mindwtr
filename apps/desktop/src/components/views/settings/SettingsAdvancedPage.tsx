@@ -3,11 +3,14 @@ import { ChevronDown, ChevronRight } from 'lucide-react';
 import type { SettingsLabels } from './labels';
 import type { LocalApiServerStatus } from '../../../lib/local-api-server';
 import type { DesktopRenderingConfig } from '../../../lib/desktop-rendering';
+import type { NetworkProxyTestOutcome } from '../../../lib/tauri-http';
 import { Switch } from '../../ui/Switch';
 import type { SettingsKeyboardWindowProps } from './SettingsMainPage';
 import { SettingRow, SettingsCard, SettingsDisclosureCard, SettingsSectionHeader } from './SettingRow';
 import type { AppLockAvailability } from '../../../lib/app-lock';
 import { AppLockSettingsSection } from './AppLockSettingsSection';
+
+export type NetworkProxyTestState = 'idle' | 'testing' | NetworkProxyTestOutcome;
 
 export type SettingsAdvancedPageProps = SettingsKeyboardWindowProps & {
     t: SettingsLabels;
@@ -17,12 +20,14 @@ export type SettingsAdvancedPageProps = SettingsKeyboardWindowProps & {
     localApiBusy: boolean;
     localApiPortError: string;
     networkProxyUrl: string;
+    networkProxyTestState: NetworkProxyTestState;
     desktopRenderingConfig: DesktopRenderingConfig;
     desktopRenderingBusy: boolean;
     onLocalApiToggle: (enabled: boolean) => void;
     onLocalApiPortInputChange: (value: string) => void;
     onLocalApiPortCommit: () => void;
     onNetworkProxyUrlChange: (value: string) => void;
+    onTestNetworkProxy: () => Promise<void> | void;
     onSaveNetworkProxy: () => Promise<void> | void;
     onDesktopRenderingToggle: (disableHardwareAcceleration: boolean) => void;
 
@@ -40,12 +45,14 @@ export function SettingsAdvancedPage({
     localApiBusy,
     localApiPortError,
     networkProxyUrl,
+    networkProxyTestState,
     desktopRenderingConfig,
     desktopRenderingBusy,
     onLocalApiToggle,
     onLocalApiPortInputChange,
     onLocalApiPortCommit,
     onNetworkProxyUrlChange,
+    onTestNetworkProxy,
     onSaveNetworkProxy,
     onDesktopRenderingToggle,
     appLockAvailability = { supported: false, available: false },
@@ -68,6 +75,13 @@ export function SettingsAdvancedPage({
 }: SettingsAdvancedPageProps) {
     const [networkProxyOpen, setNetworkProxyOpen] = useState(false);
     const [keyboardWindowOpen, setKeyboardWindowOpen] = useState(false);
+    const networkProxyTestMessage = {
+        idle: '',
+        testing: '',
+        works: t.networkProxyTestWorks,
+        loginNeeded: t.networkProxyTestLogin,
+        failed: t.networkProxyTestFailed,
+    }[networkProxyTestState];
     const statusText = !isTauri
         ? t.localApiUnavailable
         : localApiStatus.running && localApiStatus.url
@@ -245,6 +259,21 @@ export function SettingsAdvancedPage({
                                         >
                                             {t.networkProxySave}
                                         </button>
+                                        <button
+                                            type="button"
+                                            onClick={onTestNetworkProxy}
+                                            disabled={!isTauri || !networkProxyUrl.trim() || networkProxyTestState === 'testing'}
+                                            aria-busy={networkProxyTestState === 'testing'}
+                                            className="rounded-md border border-border px-4 py-2 text-sm font-medium text-foreground hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50"
+                                        >
+                                            {t.networkProxyTest}
+                                        </button>
+                                    </div>
+                                    <div
+                                        role="status"
+                                        className={networkProxyTestState === 'works' ? 'text-xs text-foreground' : 'text-xs text-destructive'}
+                                    >
+                                        {networkProxyTestMessage}
                                     </div>
                                     <div className="text-xs text-muted-foreground">
                                         {t.networkProxyUrlHint}

@@ -408,6 +408,7 @@ const advancedProps: Parameters<typeof SettingsAdvancedPage>[0] = {
     localApiBusy: false,
     localApiPortError: '',
     networkProxyUrl: '',
+    networkProxyTestState: 'idle' as const,
     desktopRenderingConfig: { disableHardwareAcceleration: false },
     desktopRenderingBusy: false,
 
@@ -416,6 +417,7 @@ const advancedProps: Parameters<typeof SettingsAdvancedPage>[0] = {
     onLocalApiPortInputChange: noop,
     onLocalApiPortCommit: noop,
     onNetworkProxyUrlChange: noop,
+    onTestNetworkProxy: noop,
     onSaveNetworkProxy: noop,
     onDesktopRenderingToggle: noop,
 };

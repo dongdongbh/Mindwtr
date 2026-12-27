@@ -124,6 +124,12 @@ export const syncNativeProxyUrl = async (proxyUrl: string | undefined): Promise<
     await invokeNative('set_network_proxy', { proxyUrl: normalizeProxyUrl(proxyUrl) });
 };
 
+export type NetworkProxyTestOutcome = 'works' | 'loginNeeded' | 'failed';
+
+export const testNetworkProxy = (proxyUrl: string): Promise<NetworkProxyTestOutcome> => (
+    invokeNative<NetworkProxyTestOutcome>('test_network_proxy', { proxyUrl: normalizeProxyUrl(proxyUrl) })
+);
+
 export const getTauriHttpFetch = async (): Promise<TauriHttpFetch | undefined> => {
     if (!isTauriRuntime()) return undefined;
     const mod = await import('@tauri-apps/plugin-http');

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { isSandboxMode, useTaskStore, type AppData } from '@mindwtr/core';
 
 import { reportError } from '../../../lib/report-error';
@@ -6,6 +6,7 @@ import {
     isSupportedProxyUrl,
     normalizeProxyUrl,
     syncNativeProxyUrl,
+    testNetworkProxy,
 } from '../../../lib/tauri-http';
 import {
     DEFAULT_LOCAL_API_PORT,
@@ -22,7 +23,7 @@ import {
 import { getAppLockAvailability, type AppLockAvailability } from '../../../lib/app-lock';
 import { useUiStore } from '../../../store/ui-store';
 import type { SettingsLabels } from './labels';
-import type { SettingsAdvancedPageProps } from './SettingsAdvancedPage';
+import type { NetworkProxyTestState, SettingsAdvancedPageProps } from './SettingsAdvancedPage';
 import type { SettingsKeyboardWindowProps } from './SettingsMainPage';
 
 type UseSettingsAdvancedPageOptions = {
@@ -62,6 +63,8 @@ export function useSettingsAdvancedPage({
     const [networkProxyUrl, setNetworkProxyUrl] = useState(() =>
         normalizeProxyUrl(settings?.network?.proxyUrl),
     );
+    const [networkProxyTestState, setNetworkProxyTestState] = useState<NetworkProxyTestState>('idle');
+    const latestProxyTest = useRef(0);
     const [desktopRenderingConfig, setDesktopRenderingConfigState] = useState<DesktopRenderingConfig>({
         disableHardwareAcceleration: false,
     });
@@ -136,6 +139,26 @@ export function useSettingsAdvancedPage({
             setDesktopRenderingBusy(false);
         }
     }, [desktopRenderingBusy, isTauri, showSaved, showToast]);
+
+    const onNetworkProxyUrlChange = useCallback((value: string) => {
+        latestProxyTest.current += 1;
+        setNetworkProxyTestState('idle');
+        setNetworkProxyUrl(value);
+    }, []);
+
+    const onTestNetworkProxy = useCallback(async () => {
+        const trimmedProxyUrl = normalizeProxyUrl(networkProxyUrl);
+        if (!isTauri || !trimmedProxyUrl) return;
+        if (!isSupportedProxyUrl(trimmedProxyUrl)) {
+            showToast(t.networkProxyInvalid, 'error');
+            return;
+        }
+        const thisTest = latestProxyTest.current + 1;
+        latestProxyTest.current = thisTest;
+        setNetworkProxyTestState('testing');
+        const outcome = await testNetworkProxy(trimmedProxyUrl).catch(() => 'failed' as const);
+        if (latestProxyTest.current === thisTest) setNetworkProxyTestState(outcome);
+    }, [isTauri, networkProxyUrl, showToast, t.networkProxyInvalid]);
 
     const onSaveNetworkProxy = useCallback(async () => {
         const trimmedProxyUrl = normalizeProxyUrl(networkProxyUrl);
@@ -244,12 +267,14 @@ export function useSettingsAdvancedPage({
         localApiBusy,
         localApiPortError,
         networkProxyUrl,
+        networkProxyTestState,
         desktopRenderingConfig,
         desktopRenderingBusy,
         onLocalApiToggle,
         onLocalApiPortInputChange: setLocalApiPortInput,
         onLocalApiPortCommit,
-        onNetworkProxyUrlChange: setNetworkProxyUrl,
+        onNetworkProxyUrlChange,
+        onTestNetworkProxy,
         onSaveNetworkProxy,
         onDesktopRenderingToggle,
         appLockAvailability,

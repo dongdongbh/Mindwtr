@@ -104,6 +104,8 @@
           <li xml:lang="de">Nach dem Korrigieren einer falschen Uhr wieder synchronisieren und das Archiv behalten, wenn die Uhr weit vorging.</li>
           <li>Keep sync encryption on when the encrypted library is missing from the sync location, and connect Dropbox more reliably.</li>
           <li xml:lang="de">Die Sync-Verschlüsselung bleibt an, wenn die verschlüsselte Bibliothek am Sync-Ziel fehlt, und die Verbindung mit Dropbox ist zuverlässiger.</li>
+          <li>Test a network proxy before you save it.</li>
+          <li xml:lang="de">Einen Netzwerk-Proxy testen, bevor du ihn speicherst.</li>
         </ul>
       </description>
     </release>

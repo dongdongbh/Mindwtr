@@ -21,6 +21,7 @@ const baseProps: Parameters<typeof SettingsAdvancedPage>[0] = {
     localApiBusy: false,
     localApiPortError: '',
     networkProxyUrl: '',
+    networkProxyTestState: 'idle' as const,
     desktopRenderingConfig: {
         disableHardwareAcceleration: false,
     },
@@ -29,6 +30,7 @@ const baseProps: Parameters<typeof SettingsAdvancedPage>[0] = {
     onLocalApiPortInputChange: vi.fn(),
     onLocalApiPortCommit: vi.fn(),
     onNetworkProxyUrlChange: vi.fn(),
+    onTestNetworkProxy: vi.fn(),
     onSaveNetworkProxy: vi.fn(),
     onDesktopRenderingToggle: vi.fn(),
 };
@@ -131,5 +133,30 @@ describe('SettingsAdvancedPage', () => {
 
         expect(onNetworkProxyUrlChange).toHaveBeenCalledWith('https://proxy.local:8443');
         expect(onSaveNetworkProxy).toHaveBeenCalled();
+    });
+
+    it('tests a typed proxy and says what happened', () => {
+        const onTestNetworkProxy = vi.fn();
+        const proxyProps = { ...baseProps, onTestNetworkProxy };
+        const { getByRole, rerender } = render(<SettingsAdvancedPage {...proxyProps} />);
+        fireEvent.click(getByRole('button', { name: /Proxy URL/ }));
+        const testButton = () => getByRole('button', { name: 'Test with Dropbox' });
+        expect(testButton()).toBeDisabled();
+
+        rerender(<SettingsAdvancedPage {...proxyProps} networkProxyUrl="http://proxy.local:8080" />);
+        fireEvent.click(testButton());
+        expect(onTestNetworkProxy).toHaveBeenCalledTimes(1);
+
+        rerender(<SettingsAdvancedPage {...proxyProps} networkProxyUrl="http://proxy.local:8080" networkProxyTestState="testing" />);
+        expect(testButton()).toBeDisabled();
+
+        for (const [state, message] of [
+            ['works', /The proxy works/],
+            ['loginNeeded', /needs a login/],
+            ['failed', /could not reach Dropbox/],
+        ] as const) {
+            rerender(<SettingsAdvancedPage {...proxyProps} networkProxyUrl="http://proxy.local:8080" networkProxyTestState={state} />);
+            expect(getByRole('status')).toHaveTextContent(message);
+        }
     });
 });

@@ -560,9 +560,10 @@ Source: `apps/desktop/src` (Tauri + React). Labels come from `packages/core/src/
 
 ## Settings › Advanced
 
-- Reach: Settings › Advanced. Keyboard and window (Keybinding Style, Keyboard Shortcuts, Window decorations, Close window behavior, Show system tray icon, Launch at startup), Privacy (App lock), Automation (Local API), Rendering (Use software rendering), Network (Proxy URL).
+- Reach: Settings › Advanced. Keyboard and window (Keybinding Style, Keyboard Shortcuts, Window decorations, Close window behavior, Show system tray icon, Launch at startup), Privacy (App lock), Automation (Local API), Rendering (Use software rendering), Network (Proxy URL, Save proxy, Test with Dropbox).
 - Code: `apps/desktop/src/components/views/settings/SettingsAdvancedPage.tsx`, `apps/desktop/src/lib/launch-at-startup.ts`
 - Checks: `e2e/ui-simplification.spec.ts`, `apps/desktop/src/components/views/settings/SettingsAdvancedPage.test.tsx`, `apps/desktop/src/components/views/settings/useSettingsAdvancedPage.test.tsx`
+- Notes: Test with Dropbox checks the typed proxy address before it is saved. It sends one request without an account to `api.dropboxapi.com` through the proxy, waits at most 10 seconds, and shows one of three results: the proxy works, it needs a login, or Dropbox was not reached. Editing the address clears the result (`test_network_proxy` in `apps/desktop/src-tauri/src/sync.rs`).
 - Notes: Window decorations shows on Linux and macOS. On macOS the title bar takes the theme's background color (`watchThemeBackgroundColor` in `apps/desktop/src/lib/theme.ts`). On macOS, turning decorations off hides the window title and the three window buttons but keeps the window titled, so Cmd+W, Cmd+M, Cmd+Q, edge resizing and dragging the empty top strip still work. Linux and Windows remove the real decorations (`set_window_decorations` in `apps/desktop/src-tauri/src/ui.rs`, `apps/desktop/src-tauri/src/macos_window_chrome_bridge.m`).
 
 ## Local API

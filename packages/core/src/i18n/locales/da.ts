@@ -3367,6 +3367,10 @@ export const daOverrides: Record<string, string> = {
         'Brug http://host:port eller https://host:port. URL\'en kan indeholde et login. Den bliver på denne enhed.',
     'settings.networkProxyInvalid': 'Indtast en gyldig http(s) proxy URL.',
     'settings.networkProxySave': 'Gem proxy',
+    'settings.networkProxyTest': 'Test med Dropbox',
+    'settings.networkProxyTestWorks': 'Proxyen virker. Mindwtr fik forbindelse til Dropbox gennem den.',
+    'settings.networkProxyTestFailed': 'Mindwtr kunne ikke få forbindelse til Dropbox gennem denne proxy. Kontrollér URL-adressen, og at proxyen kører.',
+    'settings.networkProxyTestLogin': 'Denne proxy kræver loginoplysninger. Tilføj eller ret dem i URL-adressen.',
     'settings.syncPreferenceSavedFilters': 'Gemte filtre',
     'settings.backgroundSync': 'Baggrundssynkronisering',
     'settings.backgroundSyncDesc':

@@ -1146,6 +1146,65 @@ pub(crate) fn blocking_http_client_builder(
     Ok(builder)
 }
 
+const NETWORK_PROXY_TEST_URL: &str = "https://api.dropboxapi.com/";
+const NETWORK_PROXY_TEST_TIMEOUT: Duration = Duration::from_secs(10);
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) enum NetworkProxyTestOutcome {
+    Works,
+    LoginNeeded,
+    Failed,
+}
+
+fn proxy_refused_login(error: &reqwest::Error) -> bool {
+    let mut cause: Option<&(dyn StdError + 'static)> = Some(error);
+    while let Some(current) = cause {
+        if current.to_string().contains("proxy authorization required") {
+            return true;
+        }
+        cause = current.source();
+    }
+    false
+}
+
+fn reach_through_proxy(
+    proxy_url: &str,
+    target_url: &str,
+    timeout: Duration,
+) -> NetworkProxyTestOutcome {
+    if proxy_url.trim().is_empty() {
+        return NetworkProxyTestOutcome::Failed;
+    }
+    let Ok(client) = blocking_http_client_builder(Some(proxy_url)).and_then(|builder| {
+        builder
+            .timeout(timeout)
+            .redirect(reqwest::redirect::Policy::none())
+            .build()
+            .map_err(|error| error.to_string())
+    }) else {
+        return NetworkProxyTestOutcome::Failed;
+    };
+    match client.head(target_url).send() {
+        Ok(_) => NetworkProxyTestOutcome::Works,
+        Err(error) if proxy_refused_login(&error) => NetworkProxyTestOutcome::LoginNeeded,
+        Err(_) => NetworkProxyTestOutcome::Failed,
+    }
+}
+
+#[tauri::command]
+pub(crate) async fn test_network_proxy(proxy_url: String) -> NetworkProxyTestOutcome {
+    tauri::async_runtime::spawn_blocking(move || {
+        reach_through_proxy(
+            &proxy_url,
+            NETWORK_PROXY_TEST_URL,
+            NETWORK_PROXY_TEST_TIMEOUT,
+        )
+    })
+    .await
+    .unwrap_or(NetworkProxyTestOutcome::Failed)
+}
+
 fn blocking_http_client(proxy_url: Option<&str>) -> Result<reqwest::blocking::Client, String> {
     blocking_http_client_builder(proxy_url)?
         .build()
@@ -22610,4 +22669,102 @@ pub(crate) fn sync_fs_abandon_attachment_generation(
             &operation_id,
         )
     })
+}
+
+#[cfg(test)]
+mod network_proxy_test_tests {
+    use super::*;
+
+    const TEST_TIMEOUT: Duration = Duration::from_millis(800);
+
+    fn proxy_that_answers(answer: &'static str) -> (String, std::thread::JoinHandle<String>) {
+        let listener = TcpListener::bind("127.0.0.1:0").expect("bind proxy");
+        let port = listener.local_addr().expect("proxy address").port();
+        let seen = std::thread::spawn(move || {
+            let (mut stream, _) = listener.accept().expect("accept");
+            let mut buffer = [0_u8; 2048];
+            let length = stream.read(&mut buffer).expect("read request");
+            stream.write_all(answer.as_bytes()).expect("write answer");
+            String::from_utf8_lossy(&buffer[..length]).into_owned()
+        });
+        (format!("http://127.0.0.1:{port}"), seen)
+    }
+
+    #[test]
+    fn an_answer_through_the_proxy_works() {
+        let (proxy, seen) =
+            proxy_that_answers("HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\n\r\n");
+        assert_eq!(
+            reach_through_proxy(&proxy, "http://sync.example/", TEST_TIMEOUT),
+            NetworkProxyTestOutcome::Works
+        );
+        assert!(seen
+            .join()
+            .expect("proxy")
+            .starts_with("HEAD http://sync.example/ "));
+    }
+
+    #[test]
+    fn a_refused_login_is_named_for_the_secure_address() {
+        let (proxy, seen) = proxy_that_answers(
+            "HTTP/1.1 407 Proxy Authentication Required\r\nContent-Length: 0\r\n\r\n",
+        );
+        assert_eq!(
+            reach_through_proxy(&proxy, NETWORK_PROXY_TEST_URL, TEST_TIMEOUT),
+            NetworkProxyTestOutcome::LoginNeeded
+        );
+        assert!(seen
+            .join()
+            .expect("proxy")
+            .starts_with("CONNECT api.dropboxapi.com:443 "));
+    }
+
+    #[test]
+    fn a_proxy_that_cannot_reach_the_address_fails() {
+        let (proxy, seen) =
+            proxy_that_answers("HTTP/1.1 502 Bad Gateway\r\nContent-Length: 0\r\n\r\n");
+        assert_eq!(
+            reach_through_proxy(&proxy, NETWORK_PROXY_TEST_URL, TEST_TIMEOUT),
+            NetworkProxyTestOutcome::Failed
+        );
+        seen.join().expect("proxy");
+    }
+
+    #[test]
+    fn a_closed_port_a_silent_proxy_and_a_bad_address_fail() {
+        let listener = TcpListener::bind("127.0.0.1:0").expect("bind silent proxy");
+        let silent = format!("http://{}", listener.local_addr().expect("address"));
+        let closed = {
+            let unused = TcpListener::bind("127.0.0.1:0").expect("bind closed proxy");
+            format!("http://{}", unused.local_addr().expect("address"))
+        };
+        for proxy in [silent.as_str(), closed.as_str(), "http://", ""] {
+            assert_eq!(
+                reach_through_proxy(proxy, NETWORK_PROXY_TEST_URL, TEST_TIMEOUT),
+                NetworkProxyTestOutcome::Failed,
+                "{proxy}"
+            );
+        }
+    }
+
+    #[test]
+    fn the_window_gets_the_outcome_names_it_knows() {
+        let names = [
+            NetworkProxyTestOutcome::Works,
+            NetworkProxyTestOutcome::LoginNeeded,
+            NetworkProxyTestOutcome::Failed,
+        ]
+        .map(|outcome| serde_json::to_value(outcome).expect("serialize"));
+        assert_eq!(names, ["works", "loginNeeded", "failed"]);
+    }
+
+    #[test]
+    #[ignore = "needs the internet and MINDWTR_TEST_PROXY"]
+    fn a_real_proxy_reaches_dropbox() {
+        let proxy = std::env::var("MINDWTR_TEST_PROXY").expect("MINDWTR_TEST_PROXY");
+        assert_eq!(
+            reach_through_proxy(&proxy, NETWORK_PROXY_TEST_URL, NETWORK_PROXY_TEST_TIMEOUT),
+            NetworkProxyTestOutcome::Works
+        );
+    }
 }

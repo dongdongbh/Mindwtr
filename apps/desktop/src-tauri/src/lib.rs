@@ -162,9 +162,9 @@ use sync::{
     release_file_sync_leases_for_window, rollback_staged_dropbox_credentials, set_sync_path,
     sync_fs_abandon_attachment_generation, sync_fs_create_dir, sync_fs_exists,
     sync_fs_publish_attachment_generation, sync_fs_remove_file, sync_fs_rename,
-    sync_fs_reserve_attachment_generation, sync_fs_stat, test_sync_path, webdav_get_json,
-    webdav_put_json, write_sync_file, DropboxStagedCredentialState, DropboxStartupRecoveryOutcome,
-    FileSyncLeaseState,
+    sync_fs_reserve_attachment_generation, sync_fs_stat, test_network_proxy, test_sync_path,
+    webdav_get_json, webdav_put_json, write_sync_file, DropboxStagedCredentialState,
+    DropboxStartupRecoveryOutcome, FileSyncLeaseState,
 };
 use sync::{
     change_sync_encryption_passphrase, disable_sync_encryption, enable_sync_encryption,
@@ -2503,6 +2503,7 @@ pub fn run() {
             get_cloud_config,
             set_cloud_config,
             set_network_proxy,
+            test_network_proxy,
             cloud_get_json,
             cloud_put_json,
             get_dropbox_redirect_uri,
