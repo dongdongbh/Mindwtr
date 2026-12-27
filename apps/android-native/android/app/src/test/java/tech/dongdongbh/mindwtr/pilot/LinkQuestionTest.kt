@@ -42,6 +42,17 @@ class LinkQuestionTest {
         assertEquals(listOf("things:///a"), opened)
     }
 
+    @Test fun aForgottenQuestionOpensNothingAndTheLinkAsksAgainAtTheNextTap() {
+        askBeforeOpening(link("things:///a"), trusted, open)
+        forgetLinkQuestion()
+        assertNull(linkQuestion)
+        answerLinkQuestion(LinkAnswer.Open, trusted, open)
+        assertEquals(emptyList<String>(), opened)
+        assertEquals(emptyList<String>(), answers)
+        askBeforeOpening(link("things:///a"), trusted, open)
+        assertEquals("things:///a", linkQuestion?.href)
+    }
+
     @Test fun alwaysCountsForOneTypeUntilReset() {
         askBeforeOpening(link("things:///a"), trusted, open)
         answerLinkQuestion(LinkAnswer.Always, trusted, open)

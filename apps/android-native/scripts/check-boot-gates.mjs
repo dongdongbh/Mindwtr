@@ -3908,7 +3908,8 @@ assert.match(model, /val sheet = runCatching \{ menu\.readSheet\(runtime\) \}\.g
     assert.match(lockKt, /if \(!enabled \|\| deviceUnavailable \|\| authenticating \|\| rotating\) return\s+relock\.left\(unlocked = !locked\)\s+locked = true\s+failure = null\s+locks \+= 1/);
 
     assert.match(lockKt, /Lifecycle\.Event\.ON_RESUME -> model\.lock\.resumed\(\)/);
-    assert.match(lockKt, /fun resumed\(\) \{\s+if \(!enabled\) return\s+if \(relock\.returned\(authenticating\)\) \{ locked = false; failure = null \}/);
+    assert.match(lockKt, /fun resumed\(\) \{\s+if \(!enabled\) return\s+if \(relock\.returned\(authenticating\)\) \{ locked = false; failure = null \}\s+else if \(locked\) forgetLinkQuestion\(\)/,
+        'a lock that must be opened again forgets the open link question, so nothing asks to leave the app after the unlock (#1716)');
 
     assert.match(lockKt, /val left = leftUnlockedAt\s+leftUnlockedAt = null\s+return !authenticating && withinRelockDelay\(delayMinutes, left, clock\(\)\)/);
     assert.match(lockKt, /fun shouldPrompt\(resumed: Boolean\) = enabled && locked && !authenticating && resumed && prompted != locks/);

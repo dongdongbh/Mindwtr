@@ -153,6 +153,7 @@ class AppLock(private val shell: InboxViewModel) {
     fun resumed() {
         if (!enabled) return
         if (relock.returned(authenticating)) { locked = false; failure = null }
+        else if (locked) forgetLinkQuestion()
     }
 
 

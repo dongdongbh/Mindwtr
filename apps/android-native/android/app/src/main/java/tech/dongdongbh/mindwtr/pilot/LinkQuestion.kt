@@ -58,6 +58,8 @@ internal fun answerLinkQuestion(answer: LinkAnswer, trusted: TrustedLinkTypes, o
     link.answered(if (open(link)) "opened" else "failed")
 }
 
+internal fun forgetLinkQuestion() { linkQuestion = null }
+
 private fun openAskedLink(context: Context, link: LinkQuestion): Boolean = attemptExternalLink(link.href,
     open = { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(it)).addCategory(Intent.CATEGORY_BROWSABLE)) },
     failed = { linkCopyOffer = LinkCopyOffer(it) })
