@@ -1,4 +1,3 @@
-import { revisionWriter } from './sync-revision';
 import type { Task } from './types';
 
 type RowTask = Pick<Task, 'id' | 'status' | 'deletedAt' | 'purgedAt' | 'revBy'>;
@@ -32,7 +31,7 @@ const isCompletedOnThisDevice = (task: RowTask | undefined, deviceId: string | u
     && !task.deletedAt
     && !task.purgedAt
     && Boolean(deviceId)
-    && revisionWriter(task.revBy) === deviceId,
+    && task.revBy === deviceId,
 );
 
 export function advanceRecentlyCompletedRows<T extends RowTask>(

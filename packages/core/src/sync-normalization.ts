@@ -13,7 +13,7 @@ import { logInfo } from './logger';
 import { normalizeTaskForLoad } from './task-status';
 import { isTaskSectionProjectArchiveReference } from './store-helpers';
 import { SYNC_REPAIR_REV_BY } from './sync-types';
-import { MAX_SYNC_REVISION, isValidRevision, nextRevision, normalizeRevision, revisionWriter } from './sync-revision';
+import { MAX_SYNC_REVISION, isValidRevision, nextRevision, normalizeRevision } from './sync-revision';
 import { sameShallowRecord } from './shallow-identity';
 import { resolveTaskContainerHierarchy } from './task-container-rules';
 import { dedupeLiveAreasByName } from './area-utils';
@@ -375,7 +375,7 @@ const withRepairRevision = <T extends { rev?: number; revBy?: string }>(item: T)
     const rev = normalizeRepairRevision(item.rev);
     return {
         ...item,
-        rev: revisionWriter(item.revBy) === SYNC_REPAIR_REV_BY ? rev : nextRevision(item.rev),
+        rev: item.revBy === SYNC_REPAIR_REV_BY ? rev : nextRevision(item.rev),
         revBy: SYNC_REPAIR_REV_BY,
     };
 };

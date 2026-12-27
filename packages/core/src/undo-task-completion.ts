@@ -4,7 +4,6 @@ import { logInfo, logWarn } from './logger';
 import { useTaskStore } from './store';
 import { logStaleWriteRefused } from './store-latest-updates';
 import { runStoreCommand } from './store-write-gate';
-import { revisionWriter } from './sync-revision';
 import {
     claimTaskReopen, peekTaskReopenSnapshot, releaseTaskReopenClaim, setTaskReopenFinisher, takeTaskReopenSnapshot,
     TASK_REOPEN_FALLBACK_STATUS, type TaskReopen,
@@ -32,7 +31,7 @@ const changedElsewhere = (taskId: string): boolean => {
     const state = useTaskStore.getState();
     const task = state._tasksById.get(taskId);
     const deviceId = state.settings.deviceId;
-    const changed = Boolean(task?.revBy && deviceId && revisionWriter(task.revBy) !== deviceId);
+    const changed = Boolean(task?.revBy && deviceId && task.revBy !== deviceId);
     if (changed) logStaleWriteRefused('undo-restore');
     return changed;
 };

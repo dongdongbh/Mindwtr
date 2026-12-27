@@ -1,8 +1,6 @@
 use serde_json::{Map, Value};
 use std::collections::BTreeSet;
 
-use crate::merged_row::{revision_writer, settle_merged_row};
-
 const REVISION_FIELDS: [&str; 4] = ["id", "rev", "revBy", "updatedAt"];
 const MAX_CORE_REVISION: i64 = 2_147_483_647;
 const STATUS_FIELDS: [&str; 3] = ["status", "waitingSince", "completedAt"];
@@ -89,7 +87,6 @@ pub(crate) fn merge_sync_edit_with_outside_edit(
     current: &Value,
     incoming: &Value,
     incoming_wins: bool,
-    merge_now: i128,
     tally: &mut SyncFieldMergeTally,
 ) -> Value {
     let (winner, other) = if incoming_wins {
@@ -102,7 +99,7 @@ pub(crate) fn merge_sync_edit_with_outside_edit(
         Some(&without_revision_stamp(&merge.task)),
         Some(&without_revision_stamp(winner)),
     ) {
-        return settle_merged_row(winner, other, false, merge_now);
+        return winner.clone();
     }
     tally.tasks += 1;
     tally.merged_fields += merge.merged_fields;
@@ -211,9 +208,6 @@ fn merge_task_onto_newer_row(
             Some(value) => merged.insert(field.to_string(), value.clone()),
             None => merged.remove(field),
         };
-    }
-    if let Some(writer) = draft.get("revBy").and_then(Value::as_str) {
-        merged.insert("revBy".to_string(), Value::from(revision_writer(writer)));
     }
     StaleTaskMerge {
         task: Value::Object(merged),

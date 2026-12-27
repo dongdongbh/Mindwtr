@@ -1,5 +1,5 @@
 {
-    "version": 2,
+    "version": 1,
     "cases": [
         {
             "name": "higher revision wins despite an older timestamp",
@@ -27,12 +27,7 @@
                 "rev": 4,
                 "revBy": "device-z"
             },
-            "expected": {
-                "forward": "left",
-                "reverse": "left",
-                "converges": true,
-                "settledFields": { "updatedAt": "2026-01-09T00:00:00.000Z" }
-            }
+            "expected": { "forward": "left", "reverse": "left", "converges": true }
         },
         {
             "name": "equivalent offset timestamps fall through to revBy",
@@ -347,12 +342,7 @@
                 "rev": 3,
                 "revBy": "device-z"
             },
-            "expected": {
-                "forward": "left",
-                "reverse": "left",
-                "converges": true,
-                "settledFields": { "updatedAt": "2026-01-01T00:00:31.000Z", "deletedAt": "2026-01-01T00:00:31.000Z" }
-            }
+            "expected": { "forward": "right", "reverse": "right", "converges": true }
         },
         {
             "name": "later live edit outside the window beats a higher revision tombstone",
@@ -381,12 +371,7 @@
                 "rev": 3,
                 "revBy": "device-z"
             },
-            "expected": {
-                "forward": "right",
-                "reverse": "right",
-                "converges": true,
-                "settledFields": { "rev": 10, "revBy": "!0000000000000003:device-z" }
-            }
+            "expected": { "forward": "right", "reverse": "right", "converges": true }
         },
         {
             "name": "backup restore can resurrect over a higher revision tombstone",
@@ -415,12 +400,7 @@
                 "rev": 8,
                 "revBy": "backup-restore"
             },
-            "expected": {
-                "forward": "right",
-                "reverse": "right",
-                "converges": true,
-                "settledFields": { "rev": 9 }
-            }
+            "expected": { "forward": "right", "reverse": "right", "converges": true }
         },
         {
             "name": "purgedAt is a deletion operation and wins by revision",
@@ -509,209 +489,6 @@
                 "revBy": "device-a"
             },
             "expected": { "forward": "right", "reverse": "left", "converges": true }
-        },
-        {
-            "name": "two copies in Trash keep the text with more changes and the later delete",
-            "category": "settled-row",
-            "nowIso": "2026-01-10T00:00:00.000Z",
-            "left": {
-                "id": "parity-trash-text",
-                "title": "More changes",
-                "status": "next",
-                "tags": [],
-                "contexts": [],
-                "createdAt": "2025-01-01T00:00:00.000Z",
-                "updatedAt": "2026-01-01T00:00:00.000Z",
-                "deletedAt": "2026-01-01T00:00:00.000Z",
-                "rev": 9,
-                "revBy": "device-a"
-            },
-            "right": {
-                "id": "parity-trash-text",
-                "title": "Later delete",
-                "status": "next",
-                "tags": [],
-                "contexts": [],
-                "createdAt": "2025-01-01T00:00:00.000Z",
-                "updatedAt": "2026-01-01T00:05:00.000Z",
-                "deletedAt": "2026-01-01T00:05:00.000Z",
-                "rev": 3,
-                "revBy": "device-z"
-            },
-            "expected": {
-                "forward": "left",
-                "reverse": "left",
-                "converges": true,
-                "settledFields": { "updatedAt": "2026-01-01T00:05:00.000Z", "deletedAt": "2026-01-01T00:05:00.000Z" }
-            }
-        },
-        {
-            "name": "a purged row takes the highest revision and stays empty",
-            "category": "settled-row",
-            "nowIso": "2026-01-10T00:00:00.000Z",
-            "left": {
-                "id": "parity-purged-revision",
-                "title": "Old edits",
-                "status": "next",
-                "tags": [],
-                "contexts": [],
-                "createdAt": "2025-01-01T00:00:00.000Z",
-                "updatedAt": "2026-01-01T00:00:00.000Z",
-                "rev": 9,
-                "revBy": "device-a"
-            },
-            "right": {
-                "id": "parity-purged-revision",
-                "title": "(deleted)",
-                "status": "inbox",
-                "tags": [],
-                "contexts": [],
-                "createdAt": "2026-01-01T00:05:00.000Z",
-                "updatedAt": "2026-01-01T00:05:00.000Z",
-                "deletedAt": "2026-01-01T00:05:00.000Z",
-                "purgedAt": "2026-01-01T00:05:00.000Z",
-                "rev": 3,
-                "revBy": "device-z"
-            },
-            "expected": {
-                "forward": "right",
-                "reverse": "right",
-                "converges": true,
-                "settledFields": { "rev": 9, "revBy": "!0000000000000003:device-z" }
-            }
-        },
-        {
-            "name": "a revision taken from another copy does not count as text changes",
-            "category": "carried-revision",
-            "nowIso": "2026-01-10T00:00:00.000Z",
-            "left": {
-                "id": "parity-carried",
-                "title": "Three changes",
-                "status": "next",
-                "tags": [],
-                "contexts": [],
-                "createdAt": "2025-01-01T00:00:00.000Z",
-                "updatedAt": "2026-01-01T00:00:00.000Z",
-                "rev": 10,
-                "revBy": "!0000000000000003:device-z"
-            },
-            "right": {
-                "id": "parity-carried",
-                "title": "Five changes",
-                "status": "next",
-                "tags": [],
-                "contexts": [],
-                "createdAt": "2025-01-01T00:00:00.000Z",
-                "updatedAt": "2026-01-01T00:01:00.000Z",
-                "rev": 5,
-                "revBy": "device-a"
-            },
-            "expected": {
-                "forward": "right",
-                "reverse": "right",
-                "converges": true,
-                "settledFields": { "rev": 10, "revBy": "!0000000000000005:device-a" }
-            }
-        },
-        {
-            "name": "equal revisions follow the text revision when one copy carries its revision",
-            "category": "carried-revision",
-            "nowIso": "2026-01-10T00:00:00.000Z",
-            "left": {
-                "id": "parity-carried-equal",
-                "title": "Carried",
-                "status": "next",
-                "tags": [],
-                "contexts": [],
-                "createdAt": "2025-01-01T00:00:00.000Z",
-                "updatedAt": "2026-01-01T00:05:00.000Z",
-                "rev": 10,
-                "revBy": "!0000000000000003:device-z"
-            },
-            "right": {
-                "id": "parity-carried-equal",
-                "title": "Ten changes",
-                "status": "next",
-                "tags": [],
-                "contexts": [],
-                "createdAt": "2025-01-01T00:00:00.000Z",
-                "updatedAt": "2026-01-01T00:00:00.000Z",
-                "rev": 10,
-                "revBy": "device-a"
-            },
-            "expected": {
-                "forward": "right",
-                "reverse": "right",
-                "converges": true,
-                "settledFields": { "updatedAt": "2026-01-01T00:05:00.000Z" }
-            }
-        },
-        {
-            "name": "a delete and a later edit that are both far ahead keep their written order",
-            "category": "far-ahead",
-            "nowIso": "2026-01-10T00:00:00.000Z",
-            "left": {
-                "id": "parity-far-ahead",
-                "title": "Deleted next month",
-                "status": "next",
-                "tags": [],
-                "contexts": [],
-                "createdAt": "2025-01-01T00:00:00.000Z",
-                "updatedAt": "2026-02-10T00:00:00.000Z",
-                "deletedAt": "2026-02-10T00:00:00.000Z",
-                "rev": 9,
-                "revBy": "device-a"
-            },
-            "right": {
-                "id": "parity-far-ahead",
-                "title": "Edited a day later",
-                "status": "next",
-                "tags": [],
-                "contexts": [],
-                "createdAt": "2025-01-01T00:00:00.000Z",
-                "updatedAt": "2026-02-11T00:00:00.000Z",
-                "rev": 3,
-                "revBy": "device-z"
-            },
-            "expected": {
-                "forward": "right",
-                "reverse": "right",
-                "converges": true,
-                "settledFields": { "rev": 9, "revBy": "!0000000000000003:device-z" }
-            }
-        },
-        {
-            "name": "a far-ahead time from the losing copy stops at the merge time",
-            "category": "far-ahead",
-            "nowIso": "2026-01-10T00:00:00.000Z",
-            "left": {
-                "id": "parity-far-ahead-limit",
-                "title": "More changes",
-                "status": "next",
-                "tags": [],
-                "contexts": [],
-                "createdAt": "2025-01-01T00:00:00.000Z",
-                "updatedAt": "2026-01-01T00:00:00.000Z",
-                "rev": 9,
-                "revBy": "device-a"
-            },
-            "right": {
-                "id": "parity-far-ahead-limit",
-                "title": "Clock a month ahead",
-                "status": "next",
-                "tags": [],
-                "contexts": [],
-                "createdAt": "2025-01-01T00:00:00.000Z",
-                "updatedAt": "2026-02-10T00:00:00.000Z",
-                "rev": 3,
-                "revBy": "device-z"
-            },
-            "expected": {
-                "forward": "left",
-                "reverse": "left",
-                "converges": true,
-                "settledFields": { "updatedAt": "2026-01-10T00:00:00.000Z" }
-            }
         }
     ]
 }

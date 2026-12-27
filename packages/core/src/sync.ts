@@ -44,8 +44,7 @@ import {
     toComparableValue,
 } from './sync-signatures';
 import { purgeExpiredTombstones } from './sync-tombstones';
-import { settleMergedRow } from './sync-merged-row';
-import { nextRevision, SYNC_BACKUP_RESTORE_REV_BY, textRevisionOf } from './sync-revision';
+import { nextRevision, SYNC_BACKUP_RESTORE_REV_BY } from './sync-revision';
 import { normalizeRecurrenceForLoad, parseRRuleString } from './recurrence';
 import { summarizeMergeStats } from './sync-log-utils';
 import { executeSyncCycle } from './sync-cycle';
@@ -424,7 +423,6 @@ function* mergeEntitiesPass<T extends MergeableEntity>(
     let taskStatusResolutionWarnings = 0;
     let futureTimestampClampWarnings = 0;
     let unsetViewSectionsKept = 0;
-    let combinedCopies = 0;
     let archiveTwinMerges = 0;
     let strippedArchiveClockMerges = 0;
     const olderPeerFields = olderPeerFieldsFor<T>(entityType);
@@ -532,12 +530,6 @@ function* mergeEntitiesPass<T extends MergeableEntity>(
         const localRevBy = typeof normalizedLocalItem.revBy === 'string' ? normalizedLocalItem.revBy : '';
         const incomingRevBy = typeof normalizedIncomingItem.revBy === 'string' ? normalizedIncomingItem.revBy : '';
         const hasRevision = localRev > 0 || incomingRev > 0 || !!localRevBy || !!incomingRevBy;
-        const isFarAhead = (item: T): boolean => (
-            Math.max(Date.parse(item.updatedAt), Date.parse(item.deletedAt ?? item.updatedAt))
-                > maxAllowedMergeTime + CLOCK_SKEW_THRESHOLD_MS
-        );
-        const comparesTimesAsWritten = hasRevision
-            && isFarAhead(normalizedLocalItem) && isFarAhead(normalizedIncomingItem);
         const localDeleted = !!normalizedLocalItem.deletedAt;
         const incomingDeleted = !!normalizedIncomingItem.deletedAt;
         const revDiff = localRev - incomingRev;
@@ -604,7 +596,7 @@ function* mergeEntitiesPass<T extends MergeableEntity>(
         }
         const withinSkew = Math.abs(safeTimeDiff) <= CLOCK_SKEW_THRESHOLD_MS;
         const resolveOperationTime = (item: T, updatedTime: MergeTimestampInfo): number => {
-            const safeUpdatedTime = comparesTimesAsWritten ? updatedTime.raw : updatedTime.safe;
+            const safeUpdatedTime = updatedTime.safe;
             if (!item.deletedAt) return safeUpdatedTime;
 
             const deletedTimeRaw = new Date(item.deletedAt).getTime();
@@ -621,7 +613,7 @@ function* mergeEntitiesPass<T extends MergeableEntity>(
                 return safeUpdatedTime;
             }
 
-            const safeDeletedTime = !comparesTimesAsWritten && deletedTimeRaw > maxAllowedMergeTime + CLOCK_SKEW_THRESHOLD_MS ? maxAllowedMergeTime : deletedTimeRaw;
+            const safeDeletedTime = deletedTimeRaw > maxAllowedMergeTime + CLOCK_SKEW_THRESHOLD_MS ? maxAllowedMergeTime : deletedTimeRaw;
             return Math.max(safeUpdatedTime, safeDeletedTime);
         };
         let winner = comparableUpdatedTimeDiff > 0 ? normalizedIncomingItem : normalizedLocalItem;
@@ -719,14 +711,7 @@ function* mergeEntitiesPass<T extends MergeableEntity>(
                 }
             }
         } else if (hasRevision) {
-            const textRevDiff = localDeleted
-                ? 0
-                : textRevisionOf(normalizedLocalItem) - textRevisionOf(normalizedIncomingItem);
-            if (textRevDiff !== 0) {
-                winner = textRevDiff > 0 ? normalizedLocalItem : normalizedIncomingItem;
-            } else if (!localDeleted && revDiff !== 0 && comparableUpdatedTimeDiff !== 0) {
-                winner = comparableUpdatedTimeDiff > 0 ? normalizedIncomingItem : normalizedLocalItem;
-            } else if (revDiff !== 0) {
+            if (revDiff !== 0) {
                 winner = revDiff > 0 ? normalizedLocalItem : normalizedIncomingItem;
             } else if (comparableUpdatedTimeDiff !== 0) {
                 winner = comparableUpdatedTimeDiff > 0 ? normalizedIncomingItem : normalizedLocalItem;
@@ -859,31 +844,13 @@ function* mergeEntitiesPass<T extends MergeableEntity>(
             });
         }
 
-        const loser = winner === normalizedIncomingItem ? normalizedLocalItem : normalizedIncomingItem;
-        const settled = hasRevision
-            ? settleMergedRow(winner, loser, {
-                operationTime: (item) => resolveOperationTime(
-                    item,
-                    item === normalizedLocalItem ? localUpdatedTime : incomingUpdatedTime,
-                ),
-                compareUpdatedTimes: (current, candidate) => getMergeTimestampComparison(
-                    parseMergeTimestamp(current.updatedAt, maxAllowedMergeTime),
-                    parseMergeTimestamp(candidate.updatedAt, maxAllowedMergeTime),
-                ),
-                carriesProjectArchiveMarks: entityType === 'section',
-                mergeTimeMs: maxAllowedMergeTime,
-            })
-            : { row: winner, other: loser };
-        if (settled.row !== normalizedLocalItem && settled.row !== normalizedIncomingItem) combinedCopies += 1;
-        let mergedItem = mergeConflict
-            ? mergeConflict(normalizedLocalItem, normalizedIncomingItem, settled.row)
-            : settled.row;
+        let mergedItem = mergeConflict ? mergeConflict(normalizedLocalItem, normalizedIncomingItem, winner) : winner;
         if (olderPeerFields.length > 0) {
             const beforeKeep = mergedItem;
             mergedItem = keepOlderPeerFields(
                 olderPeerFields,
                 mergedItem,
-                settled.other,
+                winner === normalizedIncomingItem ? normalizedLocalItem : normalizedIncomingItem,
             );
             if (keepsUnsetViewSections(beforeKeep, mergedItem)) unsetViewSectionsKept += 1;
         }
@@ -929,12 +896,6 @@ function* mergeEntitiesPass<T extends MergeableEntity>(
         });
     }
 
-    if (combinedCopies > 0) {
-        logInfo('Sync merge kept the highest revision and the last delete or edit of two copies', {
-            scope: 'sync',
-            context: { releaseCheck: 'v1.4.2/merged-row-keeps-order', entityType, count: combinedCopies },
-        });
-    }
     if (unsetViewSectionsKept > 0) {
         logInfo('Sync merge kept view sections the newer copy did not have', {
             scope: 'sync',
