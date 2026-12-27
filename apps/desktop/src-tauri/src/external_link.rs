@@ -1,5 +1,7 @@
 use serde::Deserialize;
 use std::collections::{BTreeSet, HashMap};
+#[cfg(target_os = "macos")]
+use std::ffi::CString;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -8,6 +10,7 @@ const QUESTION_TEXTS: &str =
 const ALWAYS_OPEN_FILE_NAME: &str = "always-open-link-types.json";
 const MAX_ASKED_LINK_LENGTH: usize = 2048;
 const MAX_ASKED_LINK_TYPE_LENGTH: usize = 40;
+#[cfg(any(test, not(target_os = "macos")))]
 const LINK_LINE_LENGTH: usize = 72;
 #[cfg(target_os = "linux")]
 const LINK_AREA_MAX_HEIGHT: i32 = 300;
@@ -226,6 +229,7 @@ fn question_texts(language: &str, link_type: &str) -> Result<QuestionTexts, Stri
     Ok(chosen)
 }
 
+#[cfg(any(test, not(target_os = "macos")))]
 fn link_in_lines(href: &str) -> String {
     href.as_bytes()
         .chunks(LINK_LINE_LENGTH)
@@ -350,35 +354,89 @@ async fn ask(window: &tauri::WebviewWindow, texts: QuestionTexts, href: String) 
     receiver.await.unwrap_or(LinkAnswer::Cancel)
 }
 
-#[cfg(not(target_os = "linux"))]
-async fn ask(window: &tauri::WebviewWindow, texts: QuestionTexts, href: String) -> LinkAnswer {
-    use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogResult};
+#[cfg(target_os = "macos")]
+extern "C" {
+    fn mindwtr_macos_ask_link(
+        ns_window: *mut std::ffi::c_void,
+        title: *const std::ffi::c_char,
+        link: *const std::ffi::c_char,
+        cancel: *const std::ffi::c_char,
+        open: *const std::ffi::c_char,
+        always: *const std::ffi::c_char,
+        answered: extern "C" fn(*mut std::ffi::c_void, std::ffi::c_int),
+        context: *mut std::ffi::c_void,
+    );
+}
 
-    let link = link_in_lines(&href);
-    let (title, message) = if cfg!(target_os = "windows") {
-        ("Mindwtr".to_string(), format!("{}\n\n{link}", texts.title))
-    } else {
-        (texts.title.clone(), link)
-    };
+#[cfg(target_os = "macos")]
+type AnswerSender = tokio::sync::oneshot::Sender<LinkAnswer>;
+
+#[cfg(target_os = "macos")]
+extern "C" fn send_macos_answer(context: *mut std::ffi::c_void, answer: std::ffi::c_int) {
+    let sender = unsafe { Box::from_raw(context.cast::<AnswerSender>()) };
+    let _ = sender.send(match answer {
+        1 => LinkAnswer::Open,
+        2 => LinkAnswer::Always,
+        _ => LinkAnswer::Cancel,
+    });
+}
+
+#[cfg(target_os = "macos")]
+async fn ask(window: &tauri::WebviewWindow, texts: QuestionTexts, href: String) -> LinkAnswer {
     let (sender, receiver) = tokio::sync::oneshot::channel();
-    window
-        .dialog()
-        .message(message)
-        .title(title)
-        .buttons(MessageDialogButtons::YesNoCancelCustom(
+    let parent = window.clone();
+    let shown = window.run_on_main_thread(move || {
+        let (Ok(ns_window), Ok(title), Ok(link), Ok(cancel), Ok(open), Ok(always)) = (
+            parent.ns_window(),
+            CString::new(texts.title),
+            CString::new(href),
+            CString::new(texts.cancel),
+            CString::new(texts.open),
+            CString::new(texts.always),
+        ) else {
+            return;
+        };
+        unsafe {
+            mindwtr_macos_ask_link(
+                ns_window,
+                title.as_ptr(),
+                link.as_ptr(),
+                cancel.as_ptr(),
+                open.as_ptr(),
+                always.as_ptr(),
+                send_macos_answer,
+                Box::into_raw(Box::new(sender)).cast(),
+            );
+        }
+    });
+    if shown.is_err() {
+        return LinkAnswer::Cancel;
+    }
+    receiver.await.unwrap_or(LinkAnswer::Cancel)
+}
+
+#[cfg(target_os = "windows")]
+fn windows_answer(result: rfd::MessageDialogResult, texts: &QuestionTexts) -> LinkAnswer {
+    match result {
+        rfd::MessageDialogResult::Custom(text) if text == texts.open => LinkAnswer::Open,
+        rfd::MessageDialogResult::Custom(text) if text == texts.always => LinkAnswer::Always,
+        _ => LinkAnswer::Cancel,
+    }
+}
+
+#[cfg(target_os = "windows")]
+async fn ask(window: &tauri::WebviewWindow, texts: QuestionTexts, href: String) -> LinkAnswer {
+    let answer = rfd::AsyncMessageDialog::new()
+        .set_title("Mindwtr")
+        .set_description(format!("{}\n\n{}", texts.title, link_in_lines(&href)))
+        .set_buttons(rfd::MessageButtons::YesNoCancelCustom(
             texts.cancel.clone(),
             texts.open.clone(),
             texts.always.clone(),
         ))
-        .parent(window)
-        .show_with_result(move |result| {
-            let _ = sender.send(result);
-        });
-    match receiver.await {
-        Ok(MessageDialogResult::Custom(text)) if text == texts.open => LinkAnswer::Open,
-        Ok(MessageDialogResult::Custom(text)) if text == texts.always => LinkAnswer::Always,
-        _ => LinkAnswer::Cancel,
-    }
+        .set_parent(window)
+        .show();
+    windows_answer(answer.await, &texts)
 }
 
 #[cfg(target_os = "linux")]
@@ -410,6 +468,7 @@ pub(crate) async fn open_external_link_after_question(
             return Ok("busy");
         };
         let texts = question_texts(&language, &link_type)?;
+        let _app_lock_waits = crate::app_lock::DialogOpen::begin(&app);
         match ask(&window, texts, href.clone()).await {
             LinkAnswer::Cancel => return Ok("cancelled"),
             LinkAnswer::Open => {}
@@ -521,5 +580,24 @@ mod tests {
         assert!(OpenQuestion::start().is_none());
         drop(first);
         assert!(OpenQuestion::start().is_some());
+    }
+
+    #[cfg(target_os = "windows")]
+    #[test]
+    fn opens_nothing_unless_a_windows_open_button_was_pressed() {
+        let texts = question_texts("en", "things").expect("texts");
+        let answer = |result| windows_answer(result, &texts);
+        let button = |text: &String| rfd::MessageDialogResult::Custom(text.clone());
+        assert!(matches!(answer(button(&texts.open)), LinkAnswer::Open));
+        assert!(matches!(answer(button(&texts.always)), LinkAnswer::Always));
+        for result in [
+            button(&texts.cancel),
+            rfd::MessageDialogResult::Cancel,
+            rfd::MessageDialogResult::Yes,
+            rfd::MessageDialogResult::No,
+            rfd::MessageDialogResult::Ok,
+        ] {
+            assert!(matches!(answer(result), LinkAnswer::Cancel));
+        }
     }
 }

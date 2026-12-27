@@ -393,10 +393,10 @@ pub(crate) fn focus_changed(app: &tauri::AppHandle) {
     arm_away_timer(app, AWAY.focus_changed(any_focused));
 }
 
-struct DialogOpen(tauri::AppHandle);
+pub(crate) struct DialogOpen(tauri::AppHandle);
 
 impl DialogOpen {
-    fn begin(app: &tauri::AppHandle) -> Self {
+    pub(crate) fn begin(app: &tauri::AppHandle) -> Self {
         AWAY.dialog_opened();
         Self(app.clone())
     }
