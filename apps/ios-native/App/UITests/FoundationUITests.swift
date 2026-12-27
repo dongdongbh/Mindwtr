@@ -11732,6 +11732,7 @@ final class FoundationUITests: XCTestCase {
         XCTAssertFalse(app.buttons["task-title-task159-clear"].exists)
         XCTAssertFalse(app.buttons["task-title-task159-future"].exists)
 
+        _ = reveal("review-scope")
         reviewChooseScope(app, "all")
         XCTAssertTrue(reviewScopeIs(app, "all"))
         for (id, title) in [("task159-date", "Task159 Date"), ("task159-timed", "Task159 Timed"),
@@ -28811,8 +28812,8 @@ final class FoundationUITests: XCTestCase {
             revealPagedElement(app, completed, in: scroll)
             boardEnabled(completed); completed.tap()
         }
-        for id in ["task155-task", "task155-waiting", "task155-someday",
-                   "task155-inbox", "task155-recurring", "task155-section-only"] {
+        for id in ["task155-section-only", "task155-task", "task155-waiting", "task155-someday",
+                   "task155-inbox", "task155-recurring"] {
             let title = scroll.buttons["task-title-" + id]
             revealPagedElement(app, title, in: scroll)
             XCTAssertTrue(title.waitForExistence(timeout: 30), id)
@@ -28843,9 +28844,9 @@ final class FoundationUITests: XCTestCase {
         task155RevealProjectTop(app)
         let scroll = app.scrollViews["project-detail-scroll"]
         for (id, status) in [
-            ("task155-task", "Next"), ("task155-waiting", "Waiting"),
-            ("task155-someday", "Someday"), ("task155-inbox", "Inbox"),
-            ("task155-recurring", "Next"), ("task155-section-only", "Next"),
+            ("task155-section-only", "Next"), ("task155-task", "Next"),
+            ("task155-waiting", "Waiting"), ("task155-someday", "Someday"),
+            ("task155-inbox", "Inbox"), ("task155-recurring", "Next"),
         ] {
             let badge = scroll.buttons["task-status-" + id]
             revealPagedElement(app, badge, in: scroll)
@@ -29874,7 +29875,7 @@ final class FoundationUITests: XCTestCase {
     private func task172CheckInbox(_ app: XCUIApplication) {
         if app.buttons["history-back"].exists { boardTap(app, "history-back") }
         boardTap(app, "tab-inbox")
-        let scroll = pageScroll(app)
+        let scroll = app.descendants(matching: .any).matching(identifier: "inbox-scroll").firstMatch
         for suffix in ["cancelled", "parent"] {
             let row = app.buttons["task-status-task172-" + suffix]
             if !row.isHittable {
@@ -30118,7 +30119,9 @@ final class FoundationUITests: XCTestCase {
         XCTAssertTrue(list.waitForExistence(timeout: 30))
         for id in ids {
             let row = app.descendants(matching: .any).matching(identifier: "trash-task-" + id).firstMatch
-            for _ in 0..<12 { if row.exists { break }; list.swipeUp() }
+            for down in [false, true] {
+                for _ in 0..<12 where !row.exists { if down { list.swipeDown() } else { list.swipeUp() } }
+            }
             XCTAssertTrue(row.exists)
         }
     }
@@ -30255,7 +30258,9 @@ final class FoundationUITests: XCTestCase {
         XCTAssertTrue(list.waitForExistence(timeout: 30))
         for id in ids {
             let row = app.descendants(matching: .any).matching(identifier: "trash-project-" + id).firstMatch
-            for _ in 0..<12 { if row.exists { break }; list.swipeUp() }
+            for down in [false, true] {
+                for _ in 0..<12 where !row.exists { if down { list.swipeDown() } else { list.swipeUp() } }
+            }
             XCTAssertTrue(row.exists)
         }
     }
@@ -39650,7 +39655,7 @@ extension FoundationUITests {
         boardEnabled(app.buttons["capture-open"], timeout: 40)
         boardTap(app, "capture-open")
         let input = app.textViews["capture-input"]
-        boardEnabled(input); input.typeText("Water")
+        boardEnabled(input); XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 15)); input.typeText("Water")
         boardEnabled(app.buttons["capture-save"], timeout: 15)
         input.typeText("proof")
         app.buttons["capture-save"].tap()
@@ -41971,7 +41976,7 @@ extension FoundationUITests {
         let app = uiApp(bundleIdentifier: "tech.dongdongbh.mindwtr.native.dev")
         app.launchArguments = task192Arguments(seedLibrary(app, rowSwipeSeed(rtl: rtl)), rtl: rtl, largest: true)
         let labels = rtl
-            ? ["done": "تم", "focus": "التركيز", "organize": "تنظيم", "dates": "التواريخ…", "delete": "حذف"]
+            ? ["done": "منجز", "focus": "التركيز", "organize": "تنظيم", "dates": "التواريخ…", "delete": "حذف"]
             : ["done": "Done", "focus": "Focus", "organize": "Organize", "dates": "Dates…", "delete": "Delete"]
         func button(_ action: String, _ id: String) -> XCUIElement {
             app.buttons["task-swipe-" + action + "-" + id]
