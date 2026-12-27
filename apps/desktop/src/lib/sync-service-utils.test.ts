@@ -3,7 +3,9 @@ import { describe, expect, it, vi } from 'vitest';
 import {
     createLocalAttachmentFs,
     createManagedAttachmentSourcePredicate,
+    logSharePathsNotProbed,
     resolveFileBackendPath,
+    stripFileScheme,
     writeFileSafelyAbsolute,
     yieldToRenderer,
 } from './sync-service-utils';
@@ -433,5 +435,132 @@ describe('yieldToRenderer', () => {
         } finally {
             raf.mockRestore();
         }
+    });
+});
+
+const SHARE_ADDRESSES = [
+    '\\\\host\\share\\a1.pdf',
+    '//host/share/a1.pdf',
+    '\\/host\\share/a1.pdf',
+    '/\\host/share\\a1.pdf',
+    ' //host/share/a1.pdf',
+    'file://host/share/a1.pdf',
+    'FILE://host/share/a1.pdf',
+    ' file://host/share/a1.pdf',
+    'file:////host/share/a1.pdf',
+    'file:\\\\host\\share\\a1.pdf',
+    'file:/\\host/share/a1.pdf',
+    'file:///%5C%5Chost/share/a1.pdf',
+    '\\\\?\\UNC\\host\\share\\a1.pdf',
+    '\\??\\UNC\\host\\share\\a1.pdf',
+    '\\\\.\\UNC\\host\\share\\a1.pdf',
+    '//host/share/AppData/Roaming/mindwtr/attachments/a1.pdf',
+];
+
+describe('attachment addresses on another computer', () => {
+    const openFs = (baseDataDir: string, managedAttachmentsDir: string, files: string[] = []) => {
+        const reached: string[] = [];
+        const touch = async (path: string) => {
+            reached.push(path);
+            return files.includes(path);
+        };
+        const logSyncWarning = vi.fn();
+        const fs = createLocalAttachmentFs(logSyncWarning, {
+            baseDataDir,
+            dataBaseDir: 'data',
+            managedAttachmentsDir,
+            exists: touch,
+            readFile: async (path) => {
+                if (!await touch(path)) throw new Error('missing');
+                return new Uint8Array([1, 2]);
+            },
+            stat: async (path) => {
+                if (!await touch(path)) throw new Error('missing');
+                return { mtime: new Date(5), size: 2 };
+            },
+        });
+        return { fs, reached, logSyncWarning };
+    };
+    const ROAMING = 'C:\\Users\\Alice\\AppData\\Roaming';
+    const MANAGED = `${ROAMING}\\mindwtr\\data\\attachments`;
+    const MANAGED_COPY = 'C:/Users/Alice/AppData/Roaming/mindwtr/data/attachments/a1.pdf';
+
+    it.each(SHARE_ADDRESSES)('does not look for, stat or read %s', async (uri) => {
+        const { fs, reached, logSyncWarning } = openFs(ROAMING, MANAGED);
+        const path = stripFileScheme(uri);
+
+        expect(await fs.localFilePresence(path, { id: 'b2' })).toBe('unreadable');
+        expect(logSyncWarning).not.toHaveBeenCalled();
+        expect(await fs.statLocalFile(path, { id: 'b2' })).toBeNull();
+        await expect(fs.readLocalFile(path, { id: 'b2' })).rejects.toThrow();
+        expect(reached).toEqual([]);
+    });
+
+    it.each(SHARE_ADDRESSES)('still finds the copy in the attachments folder for %s', async (uri) => {
+        const { fs, reached } = openFs(ROAMING, MANAGED, [MANAGED_COPY]);
+        const path = stripFileScheme(uri);
+
+        expect(await fs.localFilePresence(path, { id: 'a1' })).toBe('present');
+        expect(await fs.statLocalFile(path, { id: 'a1' })).toEqual({ mtimeMs: 5, size: 2 });
+        expect(await fs.readLocalFile(path, { id: 'a1' })).toEqual(new Uint8Array([1, 2]));
+        expect(new Set(reached)).toEqual(new Set([MANAGED_COPY]));
+    });
+
+    it('keeps a path below the data folder relative, however many separators follow the folder', async () => {
+        const { fs, reached } = openFs(ROAMING, MANAGED);
+        const path = `${ROAMING}\\\\\\host\\share\\x.pdf`;
+
+        await fs.localFilePresence(path, { id: 'b2' });
+        await fs.statLocalFile(path, { id: 'b2' });
+        await fs.readLocalFile(path, { id: 'b2' }).catch(() => undefined);
+        expect(reached).toEqual(Array(3).fill('host\\share\\x.pdf'));
+    });
+
+    it.each([
+        ['roaming profile', '\\\\server\\profiles\\alice\\AppData\\Roaming', '\\\\server\\profiles\\alice\\AppData\\Roaming\\mindwtr\\data\\attachments'],
+        ['portable build', 'C:\\Users\\Alice\\AppData\\Roaming', '\\\\server\\apps\\Mindwtr\\profile\\mindwtr\\attachments'],
+    ])('keeps working when the data folder is on a share (%s)', async (_label, baseDataDir, managed) => {
+        const slashes = managed.replace(/\\/g, '/');
+        const relative = managed.slice(baseDataDir.length + 1);
+        const inBase = managed.startsWith(baseDataDir);
+        const { fs, reached } = openFs(baseDataDir, managed, [
+            `${slashes}/note.pdf`, `${relative}\\note.pdf`, `${slashes.toUpperCase()}/NOTE.PDF`,
+        ]);
+
+        for (const [uri, expected] of [
+            [`${managed}\\note.pdf`, inBase ? `${relative}\\note.pdf` : `${slashes}/note.pdf`],
+            [`${slashes}/note.pdf`, `${slashes}/note.pdf`],
+            [`file:${slashes}/note.pdf`, `${slashes}/note.pdf`],
+            [`${slashes.toUpperCase()}/NOTE.PDF`, `${slashes.toUpperCase()}/NOTE.PDF`],
+        ]) {
+            reached.length = 0;
+            const path = stripFileScheme(uri);
+            expect(await fs.localFilePresence(path, { id: 'b2' })).toBe('present');
+            expect(await fs.readLocalFile(path, { id: 'b2' })).toEqual(new Uint8Array([1, 2]));
+            expect(await fs.statLocalFile(path, { id: 'b2' })).toEqual({ mtimeMs: 5, size: 2 });
+            expect(reached).toEqual(Array(3).fill(expected));
+        }
+
+        reached.length = 0;
+        expect(await fs.localFilePresence(`${managed}\\..\\..\\..\\x.pdf`, { id: 'b2' })).toBe('unreadable');
+        expect(await fs.localFilePresence('\\\\server\\other\\x.pdf', { id: 'b2' })).toBe('unreadable');
+        expect(reached).toEqual([]);
+    });
+
+    it('logs the number of skipped files once, without an address', async () => {
+        await logSharePathsNotProbed();
+        sourceGuardMocks.logWarn.mockClear();
+        const { fs } = openFs(ROAMING, MANAGED);
+        for (let pass = 0; pass < 2; pass += 1) {
+            await fs.localFilePresence('//host/share/x.pdf', { id: 'log-1' });
+            await fs.localFilePresence('//host/share/x.pdf', { id: 'log-1' });
+            await logSharePathsNotProbed();
+        }
+        expect(sourceGuardMocks.logWarn).toHaveBeenCalledTimes(1);
+        expect(sourceGuardMocks.logWarn).toHaveBeenCalledWith(expect.any(String), {
+            scope: 'sync',
+            extra: { releaseCheck: 'v1.4.2/share-path-not-probed', count: expect.stringMatching(/^\d+$/) },
+        });
+        expect(JSON.stringify(sourceGuardMocks.logWarn.mock.calls)).not.toContain('host');
     });
 });

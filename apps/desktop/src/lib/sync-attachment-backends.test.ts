@@ -2015,6 +2015,50 @@ describe('desktop sync attachment backends', () => {
         expect(appData.tasks[0].attachments?.[0]?.cloudKey).toBeUndefined();
     });
 
+    const syncEveryBackend: Array<[string, (appData: AppData, deps: AttachmentBackendDeps, phase: 'prepare' | 'post-merge') => Promise<unknown>]> = [
+        ['webdav', (appData, deps, phase) => syncWebdavAttachments(appData, { url: 'https://dav.example/mindwtr', username: 'alice' },
+            'https://dav.example/mindwtr', deps, { ...activationHelpers(), phase })],
+        ['cloud', (appData, deps, phase) => syncCloudAttachments(appData, { url: 'https://cloud.example', token: 'token' },
+            'https://cloud.example', deps, { ...activationHelpers(), phase })],
+        ['dropbox', (appData, deps, phase) => syncDropboxAttachments(appData, async () => 'token', deps, { ...activationHelpers(), phase })],
+        ['file', (appData, deps, phase) => syncFileAttachments(appData, '/sync-root', deps, { ...activationHelpers(), phase })],
+        ['cloudkit', (appData, deps, phase) => syncCloudKitAttachments(appData, deps, { ...activationHelpers(), phase })],
+    ];
+
+    it.each(syncEveryBackend)("%s sync leaves a person's own share address unchanged and never goes to the share", async (_backend, sync) => {
+        const appData = createCandidateAttachmentData();
+        const candidate = appData.tasks[0].attachments![0];
+        appData.tasks[0].attachments = [
+            { ...candidate, id: 'new-file', uri: '\\\\nas\\team\\plan.pdf', cloudKey: undefined },
+            { ...candidate, id: 'restored-file', uri: '//nas/team/plan.pdf', cloudKey: undefined, pendingContentUpload: true, fileHash: 'a'.repeat(64) },
+            { ...candidate, id: 'synced-file', uri: 'file://nas/team/plan.pdf', cloudKey: 'attachments/synced-file.pdf' },
+            { ...candidate, id: 'own-link', kind: 'link', uri: '\\\\nas\\team\\folder', cloudKey: undefined, localStatus: undefined },
+        ];
+        const before = structuredClone(appData.tasks[0].attachments);
+        const logSyncWarning = vi.fn();
+        const deps: AttachmentBackendDeps = {
+            getTauriFetch: async () => vi.fn(async () => new Response(null, { status: 200 })) as unknown as typeof fetch,
+            isTauriRuntimeEnv: () => true,
+            logSyncInfo: vi.fn(),
+            logSyncWarning,
+            resolveWebdavPassword: vi.fn(async () => 'secret'),
+        };
+        fsMocks.exists.mockResolvedValue(true);
+        syncFsMocks.exists.mockResolvedValue(true);
+        coreMocks.webdavFileExists.mockResolvedValue(true);
+
+        for (const phase of ['prepare', 'post-merge'] as const) {
+            const result = await sync(appData, deps, phase);
+            const synced = typeof result === 'object' && result !== null ? result as AppData : appData;
+            expect(synced.tasks[0].attachments).toEqual(before);
+        }
+
+        const calls = [fsMocks, syncFsMocks].flatMap((mocks) => Object.values(mocks))
+            .flatMap((mock) => (vi.isMockFunction(mock) ? mock.mock.calls : []));
+        expect(JSON.stringify(calls)).not.toMatch(/nas|team|plan/);
+        expect(logSyncWarning).not.toHaveBeenCalledWith('Failed to check attachment file', expect.anything());
+    });
+
     it('aborts the transfer pass as soon as the local snapshot goes stale (BUG-26)', async () => {
         const fetcher = vi.fn(async (_url: string, _init?: RequestInit) => new Response(null, { status: 200 }));
         const appData = createCandidateAttachmentData();

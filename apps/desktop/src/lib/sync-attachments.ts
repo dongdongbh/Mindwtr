@@ -12,6 +12,7 @@ import {
 import {
     createCooperativeYield,
     createManagedAttachmentSourcePredicate,
+    logSharePathsNotProbed,
     stripFileScheme,
 } from './sync-service-utils';
 
@@ -97,7 +98,7 @@ export async function syncBasicRemoteAttachments({
     ...options
 }: BasicRemoteAttachmentSyncOptions): Promise<AttachmentTransferResult> {
     const maybeYield = createCooperativeYield(4);
-    return await runAttachmentTransferLifecycle({
+    const result = await runAttachmentTransferLifecycle({
         ...options,
         beforeEachAttachment: async () => {
             await maybeYield();
@@ -107,4 +108,6 @@ export async function syncBasicRemoteAttachments({
         canUploadFrom: await createManagedAttachmentSourcePredicate(),
         requireUploadSnapshot: true,
     });
+    await logSharePathsNotProbed();
+    return result;
 }

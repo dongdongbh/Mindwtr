@@ -152,7 +152,7 @@ export function useTaskItemAttachments({ task, t }: UseTaskItemAttachmentsProps)
         const normalizedUri = normalizeAttachmentPathForUrl(uri);
         const normalizedBase = normalizeAttachmentPathForUrl(base);
         if (normalizedUri.startsWith(normalizedBase)) {
-            const relative = normalizedUri.slice(normalizedBase.length).replace(/^[\\/]/, '');
+            const relative = normalizedUri.slice(normalizedBase.length).replace(/^[\\/]+/, '');
             const bytes = await readFile(relative, { baseDir: BaseDirectory.Data });
             return {
                 bytes: bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes),
@@ -180,7 +180,7 @@ export function useTaskItemAttachments({ task, t }: UseTaskItemAttachmentsProps)
         const normalizedUri = normalizeAttachmentPathForUrl(uri);
         const normalizedBase = normalizeAttachmentPathForUrl(base);
         if (normalizedUri.startsWith(normalizedBase)) {
-            const relative = normalizedUri.slice(normalizedBase.length).replace(/^[\\/]/, '');
+            const relative = normalizedUri.slice(normalizedBase.length).replace(/^[\\/]+/, '');
             return await readTextFile(relative, { baseDir: BaseDirectory.Data });
         }
         return await readTextFile(uri);

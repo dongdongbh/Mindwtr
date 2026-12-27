@@ -37,7 +37,7 @@ const loadTauriImageSource = async (attachment: Attachment): Promise<string | nu
     const normalizedUri = normalizeAttachmentPathForUrl(uri);
     const normalizedBaseDir = normalizeAttachmentPathForUrl(baseDir);
     const bytes = normalizedUri.startsWith(normalizedBaseDir)
-        ? await readFile(normalizedUri.slice(normalizedBaseDir.length).replace(/^[\\/]/, ''), {
+        ? await readFile(normalizedUri.slice(normalizedBaseDir.length).replace(/^[\\/]+/, ''), {
             baseDir: BaseDirectory.Data,
         })
         : await readFile(uri);

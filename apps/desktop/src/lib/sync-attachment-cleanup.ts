@@ -20,7 +20,7 @@ import {
     webdavHeadFile,
 } from '@mindwtr/core';
 
-import { resolveAttachmentReadPath } from './attachment-paths';
+import { isUnsafeLocalAttachmentPath, resolveAttachmentReadPath } from './attachment-paths';
 import {
     deleteDropboxFileVersioned,
     DropboxConflictError,
@@ -171,6 +171,7 @@ export const deleteAttachmentFile = async (
     if (attachment.uri == null || (typeof attachment.uri === 'string' && !attachment.uri.trim())) return true;
     const safeUri = sanitizeAttachmentUriForSyncMerge(attachment.uri);
     if (!safeUri) return false;
+    if (isUnsafeLocalAttachmentPath(safeUri)) return attachment.kind !== 'file';
     const rawUri = stripFileScheme(safeUri);
     if (/^https?:\/\//i.test(rawUri) || rawUri.startsWith('content://')) return true;
     let normalizedRawUri: string | undefined;

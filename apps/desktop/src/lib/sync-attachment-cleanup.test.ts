@@ -457,6 +457,26 @@ describe('desktop attachment cleanup freshness', () => {
 });
 
 describe('deleteAttachmentFile', () => {
+    it.each([
+        '\\\\host\\share\\x.pdf',
+        '//host/share/x.pdf',
+        'file://host/share/x.pdf',
+        'file:////host/share/x.pdf',
+        'file:\\\\host\\share\\x.pdf',
+        '\\\\?\\UNC\\host\\share\\x.pdf',
+    ])('never deletes %s, and only a removed link counts as done', async (uri) => {
+        const logSyncWarning = vi.fn();
+        const attachment = { id: 'x', title: 'x', uri, createdAt: '2026-01-01', updatedAt: '2026-01-01' };
+        for (const mock of Object.values(fsMocks)) mock.mockClear();
+        invokeNative.mockClear();
+
+        expect(await deleteAttachmentFile({ ...attachment, kind: 'link' }, { logSyncWarning }, { ensureLocalSnapshotFresh: vi.fn() })).toBe(true);
+        expect(await deleteAttachmentFile({ ...attachment, kind: 'file' }, { logSyncWarning }, { ensureLocalSnapshotFresh: vi.fn() })).toBe(false);
+        for (const mock of Object.values(fsMocks)) expect(mock).not.toHaveBeenCalled();
+        expect(invokeNative).not.toHaveBeenCalled();
+        expect(logSyncWarning).not.toHaveBeenCalled();
+    });
+
     beforeEach(() => {
         fsMocks.remove.mockReset();
         invokeNative.mockReset().mockResolvedValue(true);

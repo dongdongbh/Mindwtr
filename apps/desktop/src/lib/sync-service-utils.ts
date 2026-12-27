@@ -12,7 +12,7 @@ import {
     type LocalAttachmentPresence,
     type SyncBackend,
 } from '@mindwtr/core';
-import { normalizeAttachmentPathForUrl, rehomeManagedSubfolderPath } from './attachment-paths';
+import { isUnsafeLocalAttachmentPath, normalizeAttachmentPathForUrl, rehomeManagedSubfolderPath } from './attachment-paths';
 
 export { ATTACHMENTS_DIR_NAME, buildCloudKey, extractExtension };
 
@@ -96,6 +96,7 @@ export const stripFileScheme = (uri: string): string => {
     try {
         const parsed = new URL(uri);
         let path = decodeURIComponent(parsed.pathname);
+        if (parsed.hostname) return `//${parsed.hostname}${path}`;
         if (/^\/[A-Za-z]:\//.test(path)) {
             path = path.slice(1);
         }
@@ -167,6 +168,20 @@ export const createManagedAttachmentSourcePredicate = async (): Promise<(localPa
 };
 
 
+const sharePathAttachmentIds = new Set<string>();
+let loggedSharePathCount = 0;
+
+export const logSharePathsNotProbed = async (): Promise<void> => {
+    if (sharePathAttachmentIds.size === loggedSharePathCount) return;
+    loggedSharePathCount = sharePathAttachmentIds.size;
+    const { logWarn } = await import('./app-log');
+    void logWarn('Attachment sync skipped files on another computer', {
+        scope: 'sync',
+        extra: { releaseCheck: 'v1.4.2/share-path-not-probed', count: String(loggedSharePathCount) },
+    });
+};
+
+
 export const createLocalAttachmentFs = (
     logSyncWarning: (message: string, error?: unknown) => void,
     deps: {
@@ -194,7 +209,36 @@ export const createLocalAttachmentFs = (
         || path.startsWith(`${baseDataDir}/`)
         || path.startsWith(`${baseDataDir}\\`)
     );
-    const toRelative = (path: string): string => path.slice(baseDataDir.length).replace(/^[\\/]/, '');
+    const toRelative = (path: string): string => path.slice(baseDataDir.length).replace(/^[\\/]+/, '');
+
+    const ownFolders = [
+        deps.managedAttachmentsDir && normalizeAttachmentFsPath(deps.managedAttachmentsDir).replace(/\/+[^/]+\/*$/, ''),
+        baseDataDir && `${baseDataDir}/mindwtr`,
+        baseDataDir && `${baseDataDir}/${ATTACHMENTS_DIR_NAME}`,
+    ].filter((dir): dir is string => Boolean(dir));
+    const ignoreCase = isCaseInsensitiveDataDir(normalizeAttachmentFsPath(baseDataDir));
+    const isOwnPath = (path: string): boolean => {
+        const normalized = normalizeAttachmentFsPath(path);
+        return !normalized.split('/').some((segment) => segment === '.' || segment === '..')
+            && ownFolders.some((dir) => isPathWithin(dir, normalized, ignoreCase));
+    };
+    const recordedLocation = (
+        path: string,
+        attachment: Pick<Attachment, 'id'>,
+    ): { path: string; options?: { baseDir: any } } | null => {
+        if (isUnsafeLocalAttachmentPath(path) && !isOwnPath(path)) {
+            sharePathAttachmentIds.add(attachment.id);
+            return null;
+        }
+        return isWithinDataDir(path)
+            ? { path: toRelative(path), options: { baseDir: deps.dataBaseDir } }
+            : { path: normalizeAttachmentFsPath(path) };
+    };
+    const requireRecordedLocation = (path: string, attachment: Pick<Attachment, 'id'>) => {
+        const location = recordedLocation(path, attachment);
+        if (!location) throw new Error('Attachment file is on another computer');
+        return location;
+    };
 
 
     const managedFallbackPaths = (path: string, attachment: Pick<Attachment, 'id'>): string[] => {
@@ -218,10 +262,10 @@ export const createLocalAttachmentFs = (
         attachment: Pick<Attachment, 'id'>,
     ): Promise<Uint8Array> => {
         try {
-            if (isWithinDataDir(path)) {
-                return await deps.readFile(toRelative(path), { baseDir: deps.dataBaseDir });
-            }
-            return await deps.readFile(normalizeAttachmentFsPath(path));
+            const recorded = requireRecordedLocation(path, attachment);
+            return recorded.options
+                ? await deps.readFile(recorded.path, recorded.options)
+                : await deps.readFile(recorded.path);
         } catch (error) {
             for (const fallback of managedFallbackPaths(path, attachment)) {
                 try {
@@ -238,14 +282,11 @@ export const createLocalAttachmentFs = (
         path: string,
         attachment: Pick<Attachment, 'id'>,
     ): Promise<LocalAttachmentPresence> => {
-        const candidates: Array<{ path: string; options?: { baseDir: any } }> = [
-            isWithinDataDir(path)
-                ? { path: toRelative(path), options: { baseDir: deps.dataBaseDir } }
-                : { path: normalizeAttachmentFsPath(path) },
-        ];
+        const recorded = recordedLocation(path, attachment);
+        const candidates: Array<{ path: string; options?: { baseDir: any } }> = recorded ? [recorded] : [];
         for (const fallback of managedFallbackPaths(path, attachment)) candidates.push({ path: fallback });
 
-        let sawError = false;
+        let sawError = !recorded;
         for (const candidate of candidates) {
             try {
                 const exists = candidate.options
@@ -277,10 +318,10 @@ export const createLocalAttachmentFs = (
         });
         try {
             try {
-                if (isWithinDataDir(path)) {
-                    return toStat(await deps.stat(toRelative(path), { baseDir: deps.dataBaseDir }));
-                }
-                return toStat(await deps.stat(normalizeAttachmentFsPath(path)));
+                const recorded = requireRecordedLocation(path, attachment);
+                return toStat(recorded.options
+                    ? await deps.stat(recorded.path, recorded.options)
+                    : await deps.stat(recorded.path));
             } catch (error) {
                 for (const fallback of managedFallbackPaths(path, attachment)) {
                     try {
