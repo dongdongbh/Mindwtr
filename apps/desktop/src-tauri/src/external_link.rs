@@ -680,14 +680,14 @@ pub(crate) async fn open_external_link_after_question(
     Ok(outcome)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub(crate) fn list_always_open_link_types(
     app: tauri::AppHandle,
 ) -> Result<BTreeSet<String>, String> {
     Ok(read_always_open(&always_open_path(&app)?))
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub(crate) fn reset_always_open_link_types(app: tauri::AppHandle) -> Result<(), String> {
     write_always_open(&always_open_path(&app)?, &BTreeSet::new())
 }
