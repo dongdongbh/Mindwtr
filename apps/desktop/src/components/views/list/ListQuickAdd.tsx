@@ -1,4 +1,4 @@
-import type { FormEvent, RefObject } from 'react';
+import type { RefObject } from 'react';
 import type { Area, Project } from '@mindwtr/core';
 import { Mic, Plus } from 'lucide-react';
 import { TaskInput } from '../../Task/TaskInput';
@@ -8,7 +8,8 @@ type ListQuickAddProps = {
     t: (key: string) => string;
     value: string;
     onChange: (value: string) => void;
-    onSubmit: (event: FormEvent) => void;
+    onSubmit: (options: { openAfterSave: boolean }) => void;
+    shortcutsId: string;
     onOpenAudio: () => void;
     onCreateProject: (title: string) => Promise<string | null>;
     inputRef: RefObject<HTMLInputElement | null>;
@@ -26,6 +27,7 @@ export function ListQuickAdd({
     value,
     onChange,
     onSubmit,
+    shortcutsId,
     onOpenAudio,
     onCreateProject,
     inputRef,
@@ -45,7 +47,10 @@ export function ListQuickAdd({
     );
     return (
         <form
-            onSubmit={onSubmit}
+            onSubmit={(event) => {
+                event.preventDefault();
+                onSubmit({ openAfterSave: false });
+            }}
 
 
             className="relative rounded-lg border border-border bg-card shadow-sm transition-colors focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/30"
@@ -67,10 +72,16 @@ export function ListQuickAdd({
                     if (event.key === 'Escape') {
                         event.preventDefault();
                         inputRef.current?.blur();
+                        return;
                     }
+                    const primary = event.ctrlKey || event.metaKey;
+                    if (event.key !== 'Enter' || event.altKey || primary === event.shiftKey) return;
+                    event.preventDefault();
+                    if (!event.repeat) onSubmit({ openAfterSave: primary });
                 }}
                 placeholder={`${t('nav.addTask')}... ${t('quickAdd.example')}`}
                 ariaLabel={t('nav.addTask')}
+                ariaDescribedBy={shortcutsId}
                 className={cn(
                     "w-full rounded-lg border-0 bg-transparent focus:outline-none focus:ring-0",
                     dense ? "min-h-10 py-2 pl-3 pr-24 text-sm" : "min-h-12 py-3 pl-4 pr-24"

@@ -206,6 +206,17 @@ describe('TaskItemEditor', () => {
         expect(render(<TaskItemEditor {...baseProps} isModalEditor={isModalEditor} />).queryByText(/^Captured /)).toBeNull();
     });
 
+    it.each(['ctrlKey', 'metaKey'] as const)('saves once for Enter with %s and ignores the repeats of a held key', (modifier) => {
+        const onSubmit = vi.fn((event: { preventDefault: () => void }) => event.preventDefault());
+        const view = render(<TaskItemEditor {...baseProps} onSubmit={onSubmit} />);
+        const form = view.container.querySelector('form')!;
+
+        expect(fireEvent.keyDown(form, { key: 'Enter', [modifier]: true, repeat: true })).toBe(false);
+        expect(onSubmit).not.toHaveBeenCalled();
+        fireEvent.keyDown(form, { key: 'Enter', [modifier]: true });
+        expect(onSubmit).toHaveBeenCalledTimes(1);
+    });
+
     it('assigns a Someday section without changing project or project-section membership', () => {
         const setField = vi.fn();
         const somedayTask: Task = {

@@ -866,6 +866,7 @@ export function TaskItemEditor({
                 if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
                     event.preventDefault();
                     event.stopPropagation();
+                    if (event.repeat) return;
                     const form = event.currentTarget as HTMLFormElement;
                     if (typeof form.requestSubmit === 'function') {
                         form.requestSubmit();

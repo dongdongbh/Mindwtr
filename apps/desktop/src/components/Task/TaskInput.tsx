@@ -104,6 +104,7 @@ interface TaskInputProps {
     onPaste?: ClipboardEventHandler<HTMLInputElement>;
     dir?: 'ltr' | 'rtl';
     ariaLabel?: string;
+    ariaDescribedBy?: string;
 }
 
 const SLASH_COMMANDS: Array<{
@@ -284,6 +285,7 @@ export function TaskInput({
     onPaste,
     dir,
     ariaLabel,
+    ariaDescribedBy,
 }: TaskInputProps) {
     const localRef = useRef<HTMLInputElement>(null);
     const mergedRef = inputRef ?? localRef;
@@ -665,6 +667,7 @@ export function TaskInput({
                 aria-owns={hasOptions ? listboxId : undefined}
                 aria-activedescendant={activeDescendantId}
                 aria-label={ariaLabel}
+                aria-describedby={ariaDescribedBy}
                 className={cn(className, dir === 'rtl' && 'text-right')}
                 dir={dir}
             />

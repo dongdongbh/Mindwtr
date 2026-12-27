@@ -1,5 +1,6 @@
 import { useTaskStore, type Task } from '@mindwtr/core';
 
+import { runAfterTaskEditExit } from '../components/Task/task-edit-session';
 import { useUiStore } from '../store/ui-store';
 import { dispatchNavigateEvent, type DesktopViewId } from './navigation-events';
 import { resolveTaskNavigationView, type TaskNavigationInput } from './task-navigation';
@@ -30,4 +31,17 @@ export function followCreatedTaskAfterEdit(taskId: string, openedIn: DesktopView
         navigateToTaskView(task, view);
     });
     return unsubscribe;
+}
+
+export function openCreatedTaskForEditing(taskId: string, props: Partial<Task>): void {
+    runAfterTaskEditExit(() => {
+        useTaskStore.getState().setHighlightTask(taskId);
+        useUiStore.getState().setEditingTaskId(taskId);
+        const view = resolveViewForTask({ ...props, status: props.status ?? 'inbox' });
+        if (view === 'projects' && props.projectId) {
+            useUiStore.getState().setProjectView({ selectedProjectId: props.projectId });
+        }
+        dispatchNavigateEvent(view);
+        followCreatedTaskAfterEdit(taskId, view);
+    });
 }

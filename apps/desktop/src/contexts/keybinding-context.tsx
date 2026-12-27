@@ -1357,6 +1357,20 @@ export function KeybindingProvider({
                 toggleSidebar();
                 return;
             }
+            if (
+                e.key === 'Enter'
+                && (isMac ? e.metaKey && !e.ctrlKey : e.ctrlKey && !e.metaKey)
+                && !e.altKey
+                && !e.shiftKey
+                && !editorBlocksListKeys(e.target)
+                && !isEditableTarget(e.target)
+                && !projectScopeRef.current?.ownsFocus()
+                && (!hasInteractiveFocus() || hasTaskRowFocus())
+            ) {
+                e.preventDefault();
+                if (!e.repeat) scopeRef.current?.editSelected();
+                return;
+            }
             if (style === 'emacs') {
                 handleEmacs(e);
             } else if (style === 'standard') {

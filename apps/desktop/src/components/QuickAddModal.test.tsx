@@ -958,6 +958,22 @@ describe('QuickAddModal', () => {
         expect(useUiStore.getState().editingTaskId).toBeNull();
     });
 
+    it('names its keys in one line under the field instead of in tooltips (#1723)', async () => {
+        renderQuickAddModal();
+        await act(async () => {
+            window.dispatchEvent(new CustomEvent('mindwtr:quick-add', { detail: { initialValue: 'Draft' } }));
+            await Promise.resolve();
+        });
+        const line = screen.getByTestId('add-field-shortcuts');
+        const field = screen.getByPlaceholderText('Add Task');
+        expect(line).toHaveTextContent('Enter Save · Shift+Enter Add another · Ctrl+Enter Save & edit');
+        expect(field).toHaveAttribute('aria-describedby', line.id);
+        act(() => field.focus());
+        expect(line).not.toHaveClass('invisible');
+        expect(screen.getByRole('button', { name: 'Save' })).not.toHaveAttribute('title');
+        expect(screen.getByRole('button', { name: 'Save & edit' })).not.toHaveAttribute('title');
+    });
+
     it('keeps the Esc chip and hidden file input out of the dialog tab order', async () => {
         renderQuickAddModal();
 

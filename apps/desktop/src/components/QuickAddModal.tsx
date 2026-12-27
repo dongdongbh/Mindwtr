@@ -63,11 +63,9 @@ import { createDesktopRecoverySnapshot } from '../lib/data-transfer';
 import { MAX_AUDIO_RECORDING_SECONDS } from '../lib/audio-capture-buffer';
 import { AudioCaptureError, startAudioCapture, type AudioCaptureSession } from '../lib/audio-capture';
 import { processAudioCapture, resolveSpeechCapture, type SpeechToTextResult } from '../lib/speech-to-text';
-import { dispatchNavigateEvent } from '../lib/navigation-events';
-import { followCreatedTaskAfterEdit, resolveViewForTask } from '../lib/created-task-follow';
+import { openCreatedTaskForEditing } from '../lib/created-task-follow';
 import { Dialog, DialogBody } from './ui/Dialog';
 import { useUiStore } from '../store/ui-store';
-import { runAfterTaskEditExit } from './Task/task-edit-session';
 import {
     QUICK_ADD_NATIVE_TARGET_MAIN,
     QUICK_ADD_NATIVE_TARGET_WINDOW,
@@ -77,6 +75,7 @@ import { QUICK_ADD_MAIN_WINDOW_LABEL, QUICK_ADD_SAVED_EVENT, type QuickAddSavedE
 import { enrichDesktopCapturedLinkTitle, getLinkTitleCapture, type LinkTitleCapture } from '../lib/link-title';
 import { consumeQuickAddPending, hideQuickAddWindow } from '../lib/quick-add-window';
 import { useQuickAddWindowFit } from '../lib/quick-add-window-fit';
+import { AddFieldShortcuts } from './Task/AddFieldShortcuts';
 import { TaskInput } from './Task/TaskInput';
 import { DestinationSelector } from './ui/DestinationSelector';
 import { QuickAddSyntaxHint } from './ui/QuickAddSyntaxHint';
@@ -119,10 +118,6 @@ type ParsedQuickAddTask = {
 const withOneTaskNote = (parsed: QuickAddResult, note: string): QuickAddResult =>
     note ? { ...parsed, props: { ...parsed.props, description: note } } : parsed;
 
-const IS_MAC_PLATFORM = typeof navigator !== 'undefined' && /mac/i.test(navigator.userAgent);
-const SAVE_AND_EDIT_SHORTCUT_HINT = IS_MAC_PLATFORM ? '⌘Enter' : 'Ctrl+Enter';
-const SAVE_SHORTCUT_HINT = IS_MAC_PLATFORM ? 'Enter · ⇧Enter' : 'Enter · Shift+Enter';
-
 function mergeQuickAddAttachments(...groups: Array<Attachment[] | undefined>): Attachment[] | undefined {
     const attachments = groups.flatMap((group) => group ?? []);
     return attachments.length > 0 ? attachments : undefined;
@@ -156,6 +151,8 @@ const EMPTY_QUICK_ADD_DERIVED: Pick<DerivedState, 'allContexts' | 'allTags' | 'f
 
 export function QuickAddModal({ standaloneWindow = false }: QuickAddModalProps) {
     const titleId = useId();
+    const shortcutsId = useId();
+    const titleInputRef = useRef<HTMLInputElement>(null);
     const getDerivedState = useTaskStore((state) => state.getDerivedState);
     const { addTask, addTasks, addProject, projects, areas, sections, settings, setHighlightTask } = useTaskStore(
         (state) => ({
@@ -170,8 +167,6 @@ export function QuickAddModal({ standaloneWindow = false }: QuickAddModalProps) 
         }),
         shallow
     );
-    const setProjectView = useUiStore((state) => state.setProjectView);
-    const setEditingTaskId = useUiStore((state) => state.setEditingTaskId);
     const showToast = useUiStore((state) => state.showToast);
     const [isOpen, setIsOpen] = useState(false);
     const retainedTasks = useTaskStore((state) => isOpen ? state._allTasks : null);
@@ -998,21 +993,6 @@ export function QuickAddModal({ standaloneWindow = false }: QuickAddModalProps) 
         close();
     };
 
-    const openCreatedTaskForEditing = useCallback((taskId: string, props: Partial<Task>) => {
-        runAfterTaskEditExit(() => {
-            setHighlightTask(taskId);
-            setEditingTaskId(taskId);
-            const view = resolveViewForTask({ ...props, status: props.status ?? 'inbox' });
-            if (view === 'projects' && props.projectId) {
-                setProjectView({ selectedProjectId: props.projectId });
-            }
-            dispatchNavigateEvent(view);
-
-
-            followCreatedTaskAfterEdit(taskId, view);
-        });
-    }, [setEditingTaskId, setHighlightTask, setProjectView]);
-
     const buildQuickAddCaptureInput = useCallback(({
         currentProjects,
         extraAttachments,
@@ -1463,6 +1443,8 @@ export function QuickAddModal({ standaloneWindow = false }: QuickAddModalProps) 
                                 <div className="px-4 pt-4 pb-2 space-y-2">
                                     <div className="relative">
                                         <TaskInput
+                                            inputRef={titleInputRef}
+                                            ariaDescribedBy={shortcutsId}
                                             value={value}
                                             autoFocus={captureMode === 'text'}
                                             projects={projects}
@@ -1537,6 +1519,16 @@ export function QuickAddModal({ standaloneWindow = false }: QuickAddModalProps) 
                                             <FocusStarIcon filled={focusNewTask} className="h-[18px] w-[18px]" />
                                         </button>
                                     </div>
+                                    <AddFieldShortcuts
+                                        id={shortcutsId}
+                                        inputRef={titleInputRef}
+                                        className="block"
+                                        shortcuts={[
+                                            { keys: 'enter', label: t('common.save') },
+                                            { keys: 'shiftEnter', label: t('quickAdd.addAnother') },
+                                            ...(standaloneWindow ? [] : [{ keys: 'primaryEnter' as const, label: t('quickAdd.saveAndEdit') }]),
+                                        ]}
+                                    />
                                     <QuickAddPreview entries={previewEntries} />
                                     {audioRecoveryPending ? <p role="status" className="text-xs text-muted-foreground">
                                         {t('quickAdd.audioReady')}
@@ -1633,7 +1625,6 @@ export function QuickAddModal({ standaloneWindow = false }: QuickAddModalProps) 
                                     onClick={() => {
                                         void saveTask({ openAfterSave: true });
                                     }}
-                                    title={SAVE_AND_EDIT_SHORTCUT_HINT}
                                     disabled={saveDisabled}
                                     aria-busy={isSubmitting}
                                     className={cn(
@@ -1646,7 +1637,6 @@ export function QuickAddModal({ standaloneWindow = false }: QuickAddModalProps) 
                             )}
                             <button
                                 type="submit"
-                                title={SAVE_SHORTCUT_HINT}
                                 disabled={saveDisabled}
                                 aria-busy={isSubmitting}
                                 className={cn(

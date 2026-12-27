@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach, type Mock } from 'vitest';
-import { render, fireEvent, waitFor } from '@testing-library/react';
+import { render, fireEvent, screen, waitFor } from '@testing-library/react';
 import { useCallback, useEffect, useState } from 'react';
 import { useTaskStore } from '@mindwtr/core';
 import type { Task, TaskStatus } from '@mindwtr/core';
@@ -1795,6 +1795,69 @@ describe('KeybindingProvider (standard)', () => {
         expect(propagated).toBe(false);
         expect(editSelected).toHaveBeenCalledTimes(1);
         expect(openSelected).not.toHaveBeenCalled();
+    });
+
+    describe.each(['standard', 'vim', 'emacs'] as const)('Ctrl+Enter with %s keys', (style) => {
+        const renderList = () => {
+            useTaskStore.setState((state) => ({ settings: { ...state.settings, keybindingStyle: style } }));
+            const openSelected = vi.fn();
+            const editSelected = vi.fn();
+            render(
+                <LanguageProvider>
+                    <KeybindingProvider currentView="inbox" onNavigate={vi.fn()}>
+                        <StandardScopeList
+                            toggleDoneSelected={vi.fn()}
+                            toggleSelectSelected={vi.fn()}
+                            deleteSelected={vi.fn()}
+                            openSelected={openSelected}
+                            editSelected={editSelected}
+                        />
+                        <input data-testid="add-field" />
+                        <button data-testid="outside-control" type="button">Outside</button>
+                    </KeybindingProvider>
+                </LanguageProvider>
+            );
+            (document.activeElement as HTMLElement | null)?.blur?.();
+            return { openSelected, editSelected };
+        };
+
+        it('opens the selected task for editing, also while a control of its row has focus', () => {
+            const { openSelected, editSelected } = renderList();
+            fireEvent.keyDown(window, { key: 'Enter', ctrlKey: true });
+            expect(editSelected).toHaveBeenCalledTimes(1);
+
+            const control = document.querySelector('[data-other-task-control]') as HTMLButtonElement;
+            control.focus();
+            expect(fireEvent.keyDown(control, { key: 'Enter', ctrlKey: true })).toBe(false);
+            expect(editSelected).toHaveBeenCalledTimes(2);
+            expect(openSelected).not.toHaveBeenCalled();
+        });
+
+        it('does nothing for a held key, in a text field, on another control, in a dialog or when a surface already used it', () => {
+            const { editSelected } = renderList();
+            fireEvent.keyDown(window, { key: 'Enter', ctrlKey: true, repeat: true });
+
+            screen.getByTestId('add-field').focus();
+            fireEvent.keyDown(screen.getByTestId('add-field'), { key: 'Enter', ctrlKey: true });
+
+            screen.getByTestId('outside-control').focus();
+            fireEvent.keyDown(screen.getByTestId('outside-control'), { key: 'Enter', ctrlKey: true });
+            screen.getByTestId('outside-control').blur();
+
+            const useKey = (event: KeyboardEvent) => event.preventDefault();
+            document.addEventListener('keydown', useKey);
+            fireEvent.keyDown(document.body, { key: 'Enter', ctrlKey: true });
+            document.removeEventListener('keydown', useKey);
+
+            const dialog = document.createElement('div');
+            dialog.setAttribute('role', 'dialog');
+            dialog.setAttribute('aria-modal', 'true');
+            document.body.append(dialog);
+            fireEvent.keyDown(window, { key: 'Enter', ctrlKey: true });
+            dialog.remove();
+
+            expect(editSelected).not.toHaveBeenCalled();
+        });
     });
 
     it('uses x to multi-select the task the focus sits in', async () => {

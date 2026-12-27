@@ -121,7 +121,7 @@ export function KeybindingHelpModal({
         { keys: 'j / k / ↑ / ↓', labelKey: 'keybindings.list.nextPrev' },
         { keys: 'gg / G', labelKey: 'keybindings.list.firstLast' },
         { keys: 'Enter', labelKey: 'keybindings.list.open', fallbackLabel: 'Open selected task' },
-        { keys: 'e', labelKey: 'keybindings.list.edit' },
+        { keys: `e / ${primary}+Enter`, labelKey: 'keybindings.list.edit' },
         { keys: '.', labelKey: 'taskEdit.moreOptions' },
         { keys: `${primary}+Enter`, labelKey: 'keybindings.list.saveEdit' },
         ESCAPE_ITEM,
@@ -141,7 +141,7 @@ export function KeybindingHelpModal({
         { keys: 'j / k / ↑ / ↓', labelKey: 'keybindings.list.nextPrev' },
         { keys: 'gg / G', labelKey: 'keybindings.list.firstLast' },
         { keys: 'Enter', labelKey: 'keybindings.list.open', fallbackLabel: 'Open selected task' },
-        { keys: 'Shift+Enter', labelKey: 'keybindings.list.edit' },
+        { keys: `Shift+Enter / ${primary}+Enter`, labelKey: 'keybindings.list.edit' },
         { keys: 'e', labelKey: 'keybindings.list.toggleDone' },
         { keys: 'x', labelKey: 'keybindings.list.select', fallbackLabel: 'Select / deselect task' },
         { keys: 'F2', labelKey: 'task.renameTitle', fallbackLabel: 'Rename task' },
@@ -184,7 +184,7 @@ export function KeybindingHelpModal({
     const emacsList: HelpItem[] = [
         { keys: 'Ctrl+N / Ctrl+P / ↑ / ↓', labelKey: 'keybindings.list.nextPrev' },
         { keys: 'Enter', labelKey: 'keybindings.list.open', fallbackLabel: 'Open selected task' },
-        { keys: 'Ctrl+E', labelKey: 'keybindings.list.edit' },
+        { keys: `Ctrl+E / ${primary}+Enter`, labelKey: 'keybindings.list.edit' },
         { keys: 'Ctrl+.', labelKey: 'taskEdit.moreOptions' },
         { keys: `${primary}+Enter`, labelKey: 'keybindings.list.saveEdit' },
         ESCAPE_ITEM,
@@ -198,6 +198,8 @@ export function KeybindingHelpModal({
 
 
     const quickAddSyntax: HelpItem[] = [
+        { keys: 'Shift+Enter', labelKey: 'quickAdd.addAnother' },
+        { keys: `${primary}+Enter`, labelKey: 'quickAdd.saveAndEdit' },
         { keys: '/start:<when>', labelKey: 'taskEdit.startDateLabel' },
         { keys: '/due:<when>', labelKey: 'taskEdit.dueDateLabel' },
         { keys: '/review:<when>', labelKey: 'taskEdit.reviewDateLabel' },

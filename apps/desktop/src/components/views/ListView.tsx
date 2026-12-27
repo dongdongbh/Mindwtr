@@ -1,4 +1,4 @@
-import React, { memo, useState, useMemo, useDeferredValue, useEffect, useRef, useCallback } from 'react';
+import { memo, useState, useMemo, useDeferredValue, useEffect, useRef, useCallback, useId } from 'react';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { Check, ChevronDown, ChevronRight, HelpCircle, Plus, Sparkles, UserRound } from 'lucide-react';
 import { buildProjectOrderMap,
@@ -56,6 +56,8 @@ import { ListBulkActions } from './list/ListBulkActions';
 import { ListFiltersPanel } from './list/ListFiltersPanel';
 import type { DesktopActiveFilterChip } from './list/FilterDisclosure';
 import { ListQuickAdd } from './list/ListQuickAdd';
+import { AddFieldShortcuts } from '../Task/AddFieldShortcuts';
+import { openCreatedTaskForEditing, resolveViewForTask } from '../../lib/created-task-follow';
 import { ViewChrome } from './list/ViewChrome';
 import { QuickAddPreview } from '../QuickAddPreview';
 import { PromptModal } from '../PromptModal';
@@ -280,6 +282,7 @@ const ListViewContent = memo(function ListViewContent({ title, statusFilter }: L
     const [searchQuery, setSearchQuery] = useState('');
     const [includeArchivedReferenceProjects, setIncludeArchivedReferenceProjects] = useState(false);
     const addInputRef = useRef<HTMLInputElement>(null);
+    const addShortcutsId = useId();
     const listScrollRef = useRef<HTMLDivElement>(null);
     const { collapsedGroups, setCollapsedGroups } = useCollapsedGroupsViewState(
         getListViewStateStorageKey(statusFilter),
@@ -1039,8 +1042,7 @@ const ListViewContent = memo(function ListViewContent({ title, statusFilter }: L
         t,
     ]);
 
-    const handleAddTask = async (e: React.FormEvent) => {
-        e.preventDefault();
+    const handleAddTask = async ({ openAfterSave }: { openAfterSave: boolean }) => {
         if (!newTaskTitle.trim()) return;
         try {
             const parsed = parseQuickAdd(
@@ -1094,6 +1096,16 @@ const ListViewContent = memo(function ListViewContent({ title, statusFilter }: L
                 setHighlightTask(transaction.createdTaskId);
                 const linkCapture = getLinkTitleCapture(transaction.createdTaskId, newTaskTitle);
                 if (linkCapture) enrichDesktopCapturedLinkTitle(linkCapture);
+                if (openAfterSave) {
+                    const { _allTasks, projects: currentProjects } = useTaskStore.getState();
+                    const created = _allTasks.find((task) => task.id === transaction.createdTaskId);
+                    const opensHere = created && resolveViewForTask(created) === statusFilter;
+                    const passesFilters = created
+                        && created.title.toLowerCase().includes(normalizedSearchQuery)
+                        && createTaskFilterPredicate(activeListFilterCriteria, { projects: currentProjects, tokenMatchMode: 'all' })(created);
+                    if (opensHere && !passesFilters) clearListFilters();
+                    openCreatedTaskForEditing(transaction.createdTaskId, transaction.props);
+                }
             }
         } catch (error) {
             reportError('Failed to add task from quick add', error);
@@ -1527,6 +1539,7 @@ const ListViewContent = memo(function ListViewContent({ title, statusFilter }: L
                                 }}
                                 onChange={setNewTaskTitle}
                                 onSubmit={handleAddTask}
+                                shortcutsId={addShortcutsId}
                                 onOpenAudio={() => openQuickAdd(statusFilter, 'audio')}
                                 onResetCopilot={resetCopilot}
                             />
@@ -1584,6 +1597,15 @@ const ListViewContent = memo(function ListViewContent({ title, statusFilter }: L
                                         >
                                             <HelpCircle className="h-3.5 w-3.5" aria-hidden="true" />
                                         </button>
+                                        <AddFieldShortcuts
+                                            id={addShortcutsId}
+                                            inputRef={addInputRef}
+                                            className="ms-auto shrink-0 ps-2 max-sm:hidden"
+                                            shortcuts={[
+                                                { keys: 'enter', label: t('common.add') },
+                                                { keys: 'primaryEnter', label: t('quickAdd.saveAndEdit') },
+                                            ]}
+                                        />
                                     </div>
                                     {quickAddSyntaxOpen && (
                                         <p className="rounded border border-border bg-muted/30 px-2 py-1 leading-relaxed text-muted-foreground">

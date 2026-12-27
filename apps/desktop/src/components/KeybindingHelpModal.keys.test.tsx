@@ -21,12 +21,12 @@ const shortcutKeys = (container: HTMLElement): string[] => Array.from(
     .flatMap((code) => (code.textContent ?? '').split(' / ').map((key) => key.trim()));
 
 describe('KeybindingHelpModal key list (#1683)', () => {
-    it.each(['vim', 'standard', 'emacs'] as const)('lists every %s key once', (style) => {
+    it.each(['vim', 'standard', 'emacs'] as const)('lists every %s key once, except the key that opens and saves an edit', (style) => {
         const { container } = renderModal(style);
         const keys = shortcutKeys(container);
         const duplicates = keys.filter((key, index) => keys.indexOf(key) !== index);
 
-        expect(duplicates).toEqual([]);
+        expect(duplicates).toEqual([`${/mac/i.test(navigator.platform) ? 'Cmd' : 'Ctrl'}+Enter`]);
     });
 
     it.each(['vim', 'standard', 'emacs'] as const)('lists the view filter key in %s help', (style) => {
