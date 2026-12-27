@@ -371,7 +371,7 @@ RN's App Intents and Siri code lives in `apps/mobile`; this client compiles only
 - Selectors: `archive-search`, `archive-scroll`, `archive-select-toggle`, `archive-bulk-restore`, `archive-bulk-delete`, `done-overflow-button`, `archived-overflow-button`, `done-bulk-count`
 - Code: `apps/ios-native/App/HistoryScreen.swift`, `packages/core/src/native-host-contract-menu-views.ts`
 - Checks: `apps/ios-native/App/UITests/FoundationUITests.swift` (testHistory…, testTask172ArchiveRestore…, testTask180ArchiveBulkRestore…), `packages/core/src/completed-date-filter.test.ts`
-- Notes: Each tab keeps its own grouping, sort and folds after restart. Filters on Done and Archived show Completed date presets (Any time, Today, Yesterday, Last 7 days, Last 30 days, This month, Last month) from core instead of future Task dates.
+- Notes: Each tab keeps its own grouping, sort and folds after restart. Filters on Done and Archived show Completed date presets (Any time, Today, Yesterday, Last 7 days, Last 30 days, This month, Last month) from core instead of future Task dates. The description line on an Archive card shows the text of a link without the link, as in Trash, so a tap opens the task (#1716); check: `testDescriptionLinksInArchiveAndTrashArePlainTextAndATapOpensTheTask`.
 
 ## Trash
 

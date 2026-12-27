@@ -507,7 +507,7 @@ struct HistoryScreen: View {
                         .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 2)
                         .frame(maxWidth: .infinity, alignment: .leading)
                     if !item.text("descriptionMarkdown").isEmpty {
-                        Text(inlineMarkdown(item.text("descriptionMarkdown"))).rnFont(14).lineLimit(1)
+                        Text(markdownPreviewWithoutLinks(item.text("descriptionMarkdown"))).rnFont(14).lineLimit(1)
                     }
                     Text(item.text("dateLabel")).rnFont(12).italic()
                 }
@@ -587,7 +587,7 @@ struct HistoryScreen: View {
                         .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 2)
                         .frame(maxWidth: .infinity, alignment: .leading)
                     if !item.text("descriptionMarkdown").isEmpty {
-                        Text(inlineMarkdown(item.text("descriptionMarkdown"))).rnFont(14).lineLimit(1)
+                        Text(markdownPreviewWithoutLinks(item.text("descriptionMarkdown"))).rnFont(14).lineLimit(1)
                     }
                     Text(item.text("dateLabel")).rnFont(12).italic()
                     if !item.text("areaName").isEmpty { Text(item.text("areaName")).rnFont(12).italic() }
@@ -632,7 +632,7 @@ struct HistoryScreen: View {
                             .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 2)
                             .frame(maxWidth: .infinity, alignment: .leading)
                         if !item.text("descriptionMarkdown").isEmpty {
-                            Text(inlineMarkdown(item.text("descriptionMarkdown"))).rnFont(14).lineLimit(1)
+                            Text(markdownPreviewWithoutLinks(item.text("descriptionMarkdown"))).rnFont(14).lineLimit(1)
                         }
                         if !editableCompletion { Text(item.text("dateLabel")).rnFont(12).italic() }
                         if !item.text("areaName").isEmpty { Text(item.text("areaName")).rnFont(12).italic() }
@@ -672,12 +672,6 @@ struct HistoryScreen: View {
             searchFocused = false
             Task { if project { await model.openProject(item) } else { await model.openTask(row.text("id")) } }
         })
-    }
-
-    private func inlineMarkdown(_ source: String) -> AttributedString {
-
-        (try? AttributedString(markdown: source, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace)))
-            ?? AttributedString(source)
     }
 
     @ViewBuilder private func archiveSection(_ item: CoreObject) -> some View {

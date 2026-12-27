@@ -259,7 +259,7 @@ struct TrashScreen: View {
                     .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 2)
                     .frame(maxWidth: .infinity, alignment: .leading).padding(.bottom, 4)
                 if !item.text("descriptionMarkdown").isEmpty {
-                    Text(inlineMarkdown(item.text("descriptionMarkdown"))).rnFont(14).lineLimit(1).padding(.bottom, 4)
+                    Text(markdownPreviewWithoutLinks(item.text("descriptionMarkdown"))).rnFont(14).lineLimit(1).padding(.bottom, 4)
                 }
                 Text(item.text("typeLabel")).rnFont(12).italic()
                 Text(item.text("deletedLabel")).rnFont(12).italic()
@@ -276,15 +276,6 @@ struct TrashScreen: View {
         .overlay(RoundedRectangle(cornerRadius: 12).stroke(selected ? palette.tint : palette.border, lineWidth: selected ? 2 : 1))
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("trash-" + entry.identity)
-    }
-
-    private func inlineMarkdown(_ source: String) -> AttributedString {
-        var preview = (try? AttributedString(markdown: source, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace)))
-            ?? AttributedString(source)
-
-
-        preview.link = nil
-        return preview
     }
 
     private var emptyState: some View {
@@ -305,4 +296,11 @@ private struct TrashRowEntry: Identifiable {
     var identity: String {
         item.text("type") + "-" + (item.text("type") == "task" ? item.object("row").text("id") : item.text("id"))
     }
+}
+
+func markdownPreviewWithoutLinks(_ source: String) -> AttributedString {
+    var preview = (try? AttributedString(markdown: source, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace)))
+        ?? AttributedString(source)
+    preview.link = nil
+    return preview
 }

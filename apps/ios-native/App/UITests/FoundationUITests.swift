@@ -30301,6 +30301,34 @@ final class FoundationUITests: XCTestCase {
         XCTAssertTrue(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@ AND identifier ENDSWITH %@", "archive-task-", "task174-completed-archived")).firstMatch.exists); app.terminate()
     }
 
+    func testDescriptionLinksInArchiveAndTrashArePlainTextAndATapOpensTheTask() {
+        let app = uiApp(), link = "[plan link](mwtest://x)"
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seedDocument(tasks: [
+            seedTask("plain-done", "Plain done", status: "archived", ["completedAt": seedRecent(3_600), "description": link]),
+            seedTask("plain-cancelled", "Plain cancelled", status: "archived", ["cancelledAt": seedRecent(3_600), "description": link]),
+            seedTask("plain-trash", "Plain trash", ["deletedAt": seedRecent(3_600), "description": link])]))]
+        app.launch(); defer { app.terminate() }
+        task172OpenArchive(app)
+        for id in ["plain-done", "plain-cancelled"] {
+            let card = app.buttons["archive-task-none-" + id]
+            boardEnabled(card, timeout: 20)
+            XCTAssertTrue(card.label.contains("plan link"), "The card shows the text of the link")
+            XCTAssertEqual(app.links.count, 0, "Archive offers no link")
+            let text = app.links["plan link"].firstMatch
+            if text.exists { text.tap() } else { card.coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: id == "plain-done" ? 0.8 : 0.5)).tap() }
+            boardEnabled(app.buttons["task-view-close"]); boardTap(app, "task-view-close")
+        }
+        boardTap(app, "archive-select-toggle")
+        boardEnabled(app.buttons["archive-select-none-plain-done"], timeout: 20)
+        XCTAssertEqual(app.links.count, 0, "Archive offers no link while you select")
+        boardTap(app, "archive-select-toggle")
+        task174OpenTrash(app)
+        let trashed = app.descendants(matching: .any).matching(identifier: "trash-task-plain-trash").firstMatch
+        XCTAssertTrue(trashed.waitForExistence(timeout: 20))
+        XCTAssertTrue(trashed.label.contains("plan link"))
+        XCTAssertEqual(app.links.count, 0, "Trash offers no link")
+    }
+
     func testArchivedTaskDeleteConfirmedDuringRefreshDeletesWhenTheRefreshEnds() {
         continueAfterFailure = false
         let app = uiApp()
