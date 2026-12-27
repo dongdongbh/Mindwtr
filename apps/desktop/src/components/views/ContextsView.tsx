@@ -51,6 +51,7 @@ import { useLanguage } from '../../contexts/language-context';
 import { usePerformanceMonitor } from '../../hooks/usePerformanceMonitor';
 import { checkBudget } from '../../config/performanceBudgets';
 import { useConfirmDialog } from '../../hooks/useConfirmDialog';
+import { useLocalDayKey } from '../../hooks/useLocalDayKey';
 import { useVisibleTaskContext } from '../../hooks/useVisibleTaskContext';
 import { useTaskSelection } from './list/useTaskSelection';
 import {
@@ -316,9 +317,10 @@ export function ContextsView({ onSelectionChange }: { onSelectionChange?: (selec
     const recentlyCompleted = useRecentlyCompletedRows(recentlyCompletedScope, sortedTasks);
     const listedTasks = recentlyCompleted.shown;
     const recentlyCompletedById = recentlyCompleted.retained;
+    const dueDateGroupingDayKey = useLocalDayKey(groupBy === 'dueDate');
     const groupedTasks = useMemo<TaskGroup[]>(
-        () => groupTasks(groupBy, { tasks: listedTasks, areas, projectMap, t, theme }),
-        [areas, groupBy, listedTasks, projectMap, t, theme],
+        () => groupTasks(groupBy, { tasks: listedTasks, areas, projectMap, t, theme, recentlyCompleted: recentlyCompletedById }),
+        [areas, dueDateGroupingDayKey, groupBy, listedTasks, projectMap, recentlyCompletedById, t, theme],
     );
     const {
         collapsedGroupIds,

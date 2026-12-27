@@ -671,7 +671,7 @@ const ListViewContent = memo(function ListViewContent({ title, statusFilter }: L
         settings,
         metadataFilterVisibility.energyLevel,
     );
-    const completedGroupingDayKey = useLocalDayKey(activeDoneGroupBy === 'completedDate');
+    const dateGroupingDayKey = useLocalDayKey(activeGroupBy === 'completedDate' || activeGroupBy === 'dueDate');
     const groupByOptions: readonly TaskListGroupBy[] = (statusFilter === 'reference'
         ? REFERENCE_AXES
         : statusFilter === 'done'
@@ -709,6 +709,7 @@ const ListViewContent = memo(function ListViewContent({ title, statusFilter }: L
                 t,
                 theme: settings?.theme,
                 viewSectionDefinitions: settings?.gtd?.viewSections?.someday,
+                recentlyCompleted: recentlyCompleted.retained,
         });
         if (statusFilter !== 'someday' || activeGroupBy !== 'viewSection') return groups;
         const byId = new Map(groups.map((group) => [group.id, group]));
@@ -731,7 +732,7 @@ const ListViewContent = memo(function ListViewContent({ title, statusFilter }: L
                 ? { id: SOMEDAY_NO_SECTION_GROUP_ID, title: tFallback(t, 'viewSections.noSection', 'No section'), tasks: [], muted: true }
                 : undefined);
         return noSectionGroup ? [...sectionGroups, withProjects(noSectionGroup)] : sectionGroups;
-    }, [activeGroupBy, areas, completedGroupingDayKey, deferredProjects, deferredProjectsInGroups, isListGrouping, listedTasks, projectMap, settings?.gtd?.viewSections?.someday, settings?.theme, somedaySectionDefinitions, statusFilter, t]);
+    }, [activeGroupBy, areas, dateGroupingDayKey, deferredProjects, deferredProjectsInGroups, isListGrouping, listedTasks, projectMap, recentlyCompleted.retained, settings?.gtd?.viewSections?.someday, settings?.theme, somedaySectionDefinitions, statusFilter, t]);
     const {
         collapsedGroupIds,
         getSectionDomId,

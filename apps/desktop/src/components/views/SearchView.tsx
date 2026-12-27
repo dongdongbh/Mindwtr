@@ -5,8 +5,11 @@ import {
     collectBulkTaskTokens,
     filterTasksBySearch,
     getSavedSearchGlobalSortLabel,
+    getSavedSearchGroupBy,
     getSavedSearchOwnSortBy,
     resolveSavedSearchSortBy,
+    SAVED_SEARCH_GROUP_OPTIONS,
+    setSavedSearchGroupById,
     setSavedSearchSortById,
     shallow,
     sortTasksBy,
@@ -14,9 +17,10 @@ import {
     hasTaskEnergyLevel,
     useTaskStore,
 } from '@mindwtr/core';
-import type { BulkOrganizeTaskUpdateInput } from '@mindwtr/core';
+import type { BulkOrganizeTaskUpdateInput, Task } from '@mindwtr/core';
 import { useLanguage } from '../../contexts/language-context';
 import { Trash2 } from 'lucide-react';
+import { useLocalDayKey } from '../../hooks/useLocalDayKey';
 import { usePerformanceMonitor } from '../../hooks/usePerformanceMonitor';
 import { checkBudget } from '../../config/performanceBudgets';
 import { ListBulkActions } from './list/ListBulkActions';
@@ -29,15 +33,22 @@ import { resolveAreaFilterSelection, taskMatchesAreaFilterSelection } from '@min
 import { useConfirmDialog } from '../../hooks/useConfirmDialog';
 import {
     LIST_VIRTUALIZATION_THRESHOLD,
+    LIST_VIRTUAL_HEADER_ESTIMATE,
     LIST_VIRTUAL_OVERSCAN_ROWS,
     LIST_VIRTUAL_ROW_ESTIMATE,
 } from './list/virtual-list';
+import { GroupBySelect } from './list/GroupBySelect';
+import { GroupedTaskList } from './list/GroupedTaskSections';
+import { groupTasks } from './list/next-grouping';
 import { StoreTaskItem } from './list/StoreTaskItem';
 import { useRecentlyCompletedRows } from './list/useRecentlyCompletedRows';
 import { useTaskListScope } from './list/task-list-scope';
 import { LIST_END_GAP, SortBySelect } from './list/list-toolbar';
+import { useCollapsedGroupsViewState, useTaskGroupCollapse } from './list/useTaskGroupCollapse';
 import { useTaskSelection } from './list/useTaskSelection';
 import { useUiStore } from '../../store/ui-store';
+
+const SEARCH_GROUP_COLLAPSE_STORAGE_KEY = 'mindwtr:view:search:groups:v1';
 
 interface SearchViewProps {
     savedSearchId: string;
@@ -77,6 +88,12 @@ export function SearchView({ savedSearchId, onDelete }: SearchViewProps) {
 const energyInUse = useTaskStore((state) => hasTaskEnergyLevel(state.tasks));
     const sortBy = resolveSavedSearchSortBy(savedSearch, settings, energyInUse);
     const ownSortBy = getSavedSearchOwnSortBy(savedSearch, settings, energyInUse);
+    const groupBy = getSavedSearchGroupBy(savedSearch);
+    const dueDateGroupingDayKey = useLocalDayKey(groupBy === 'dueDate');
+    const { collapsedGroups, setCollapsedGroups } = useCollapsedGroupsViewState(
+        SEARCH_GROUP_COLLAPSE_STORAGE_KEY,
+        SAVED_SEARCH_GROUP_OPTIONS,
+    );
 
     useEffect(() => {
         if (!perf.enabled) return;
@@ -103,21 +120,54 @@ const energyInUse = useTaskStore((state) => hasTaskEnergyLevel(state.tasks));
         );
     }, [tasks, projects, query, sortBy, resolvedAreaFilter, projectMapById, areaById]);
     const recentlyCompleted = useRecentlyCompletedRows(
-        JSON.stringify([savedSearchId, query, sortBy, resolvedAreaFilter]),
+        JSON.stringify([savedSearchId, query, sortBy, groupBy, resolvedAreaFilter]),
         filteredTasks,
     );
     const listedTasks = recentlyCompleted.shown;
     const recentlyCompletedById = recentlyCompleted.retained;
-    const shouldVirtualize = listedTasks.length > LIST_VIRTUALIZATION_THRESHOLD;
+    const groupedTasks = useMemo(
+        () => groupTasks(groupBy, {
+            tasks: listedTasks, areas, projectMap: projectMapById, t, theme: settings?.theme, recentlyCompleted: recentlyCompletedById,
+        }),
+        [areas, dueDateGroupingDayKey, groupBy, listedTasks, projectMapById, recentlyCompletedById, settings?.theme, t],
+    );
+    const {
+        collapsedGroupIds,
+        foldAllGroups,
+        foldGroupOfTask,
+        getSectionDomId,
+        isGrouping,
+        toggleGroup,
+        virtualRows: groupedVirtualRows,
+        visibleTasks,
+    } = useTaskGroupCollapse({
+        axis: groupBy,
+        groups: groupedTasks,
+        tasks: listedTasks,
+        idPrefix: 'search-group',
+        collapsedGroups,
+        setCollapsedGroups,
+    });
+    const virtualRowCount = groupedVirtualRows?.length ?? listedTasks.length;
+    const shouldVirtualize = virtualRowCount > LIST_VIRTUALIZATION_THRESHOLD;
     const rowVirtualizer = useVirtualizer({
-        count: shouldVirtualize ? listedTasks.length : 0,
+        count: shouldVirtualize ? virtualRowCount : 0,
         getScrollElement: () => listScrollRef.current,
-        estimateSize: () => LIST_VIRTUAL_ROW_ESTIMATE,
+        estimateSize: (index) => (
+            groupedVirtualRows?.[index]?.kind === 'header' ? LIST_VIRTUAL_HEADER_ESTIMATE : LIST_VIRTUAL_ROW_ESTIMATE
+        ),
         overscan: LIST_VIRTUAL_OVERSCAN_ROWS,
-        getItemKey: (index) => listedTasks[index]?.id ?? index,
+        getItemKey: (index) => {
+            const row = groupedVirtualRows?.[index];
+            if (!row) return listedTasks[index]?.id ?? index;
+            return row.kind === 'header' ? `group:${row.group.id}` : `task:${row.group.id}:${row.task.id}`;
+        },
     });
 
-    const filteredTaskIds = useMemo(() => filteredTasks.map((task) => task.id), [filteredTasks]);
+    const filteredTaskIds = useMemo(
+        () => visibleTasks.filter((task) => !recentlyCompletedById.has(task.id)).map((task) => task.id),
+        [recentlyCompletedById, visibleTasks],
+    );
     const {
         activeAction,
         allVisibleTasksSelected,
@@ -149,7 +199,7 @@ const energyInUse = useTaskStore((state) => hasTaskEnergyLevel(state.tasks));
 
     const [selectedTaskIndex, setSelectedTaskIndex] = useState(0);
     useTaskListScope({
-        getTasks: () => listedTasks,
+        getTasks: () => visibleTasks,
         getSelectedIds: () => multiSelectedIds,
         getSelectedIndex: () => selectedTaskIndex,
         setSelectedIndex: setSelectedTaskIndex,
@@ -157,7 +207,19 @@ const energyInUse = useTaskStore((state) => hasTaskEnergyLevel(state.tasks));
         toggleSelect: (task) => toggleMultiSelect(task.id),
         setSelectedIds: replaceSelection,
         getRecentlyCompletedFrom: (taskId) => recentlyCompletedById.get(taskId),
+        foldGroup: foldGroupOfTask,
+        foldAllGroups,
     });
+    const renderSearchTask = (task: Task) => (
+        <StoreTaskItem
+            key={task.id}
+            taskId={task.id}
+            selectionMode={selectionMode}
+            isMultiSelected={multiSelectedIds.has(task.id)}
+            onToggleSelectId={toggleMultiSelect}
+            recentlyCompletedFrom={recentlyCompletedById.get(task.id)}
+        />
+    );
 
     const handleBatchMove = moveSelectedTasks;
     const handleBatchMoveToDestination = moveSelectedTasksToDestination;
@@ -226,7 +288,7 @@ const energyInUse = useTaskStore((state) => hasTaskEnergyLevel(state.tasks));
     return (
         <ErrorBoundary>
             <div className={cn("flex flex-col gap-4", shouldVirtualize && "h-full min-h-0")}>
-            <header className="flex items-center justify-between">
+            <header className="flex flex-wrap items-center justify-between gap-3">
                 <div className="space-y-1">
                     <h2 className="text-3xl font-bold tracking-tight">
                         {savedSearch?.name || t('search.savedSearches')}
@@ -248,6 +310,13 @@ const energyInUse = useTaskStore((state) => hasTaskEnergyLevel(state.tasks));
                                 onSelect: () => { void setSavedSearchSortById(savedSearchId, null); },
                             }}
                             className="w-[220px]"
+                            t={t}
+                        />
+                        <GroupBySelect
+                            value={groupBy}
+                            defaultValue="none"
+                            axes={SAVED_SEARCH_GROUP_OPTIONS}
+                            onChange={(next) => { void setSavedSearchGroupById(savedSearchId, next); }}
                             t={t}
                         />
                         <button
@@ -277,7 +346,7 @@ const energyInUse = useTaskStore((state) => hasTaskEnergyLevel(state.tasks));
                 <div className="space-y-3">
                     <BulkSelectionToolbar
                         selectionCount={selectedIdsArray.length}
-                        totalCount={filteredTasks.length}
+                        totalCount={filteredTaskIds.length}
                         allSelected={allVisibleTasksSelected}
                         onSelectAll={selectAllVisibleTasks}
                         onClearSelection={clearTaskSelection}
@@ -315,8 +384,19 @@ const energyInUse = useTaskStore((state) => hasTaskEnergyLevel(state.tasks));
                 ref={listScrollRef}
                 className={shouldVirtualize ? "flex-1 min-h-0 overflow-y-auto" : undefined}
             >
-                <div data-list-end className={cn(LIST_END_GAP, !shouldVirtualize && "space-y-3")}>
-                {shouldVirtualize ? (
+                <div data-list-end className={cn(LIST_END_GAP, !shouldVirtualize && !isGrouping && "space-y-3")}>
+                {isGrouping ? (
+                    <GroupedTaskList
+                        groups={groupedTasks}
+                        tasks={listedTasks}
+                        virtualRows={groupedVirtualRows}
+                        virtualizer={shouldVirtualize ? rowVirtualizer : null}
+                        collapsedGroupIds={collapsedGroupIds}
+                        onToggleGroup={toggleGroup}
+                        getSectionDomId={getSectionDomId}
+                        renderTask={renderSearchTask}
+                    />
+                ) : shouldVirtualize ? (
                     <div
                         data-testid="virtualized-task-list"
                         style={{ height: rowVirtualizer.getTotalSize(), position: 'relative' }}
@@ -337,30 +417,13 @@ const energyInUse = useTaskStore((state) => hasTaskEnergyLevel(state.tasks));
                                         transform: `translateY(${virtualRow.start}px)`,
                                     }}
                                 >
-                                    <div className="pb-3">
-                                        <StoreTaskItem
-                                            taskId={task.id}
-                                            selectionMode={selectionMode}
-                                            isMultiSelected={multiSelectedIds.has(task.id)}
-                                            onToggleSelectId={toggleMultiSelect}
-                                            recentlyCompletedFrom={recentlyCompletedById.get(task.id)}
-                                        />
-                                    </div>
+                                    <div className="pb-3">{renderSearchTask(task)}</div>
                                 </div>
                             );
                         })}
                     </div>
                 ) : (
-                    listedTasks.map(task => (
-                        <StoreTaskItem
-                            key={task.id}
-                            taskId={task.id}
-                            selectionMode={selectionMode}
-                            isMultiSelected={multiSelectedIds.has(task.id)}
-                            onToggleSelectId={toggleMultiSelect}
-                            recentlyCompletedFrom={recentlyCompletedById.get(task.id)}
-                        />
-                    ))
+                    listedTasks.map(renderSearchTask)
                 )}
                 </div>
             </div>

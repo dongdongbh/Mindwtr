@@ -1,6 +1,7 @@
 import { getProjectAccentColor } from '@mindwtr/core';
 import {
     buildCompletionDateSections,
+    buildDueDateSections,
     buildFocusTaskGroups,
     compareProjectsByOrder,
     DEFAULT_AREA_COLOR,
@@ -16,7 +17,7 @@ import {
 import type { Area, FocusMatrixClock, Project, Task, TaskGroupShows, TaskPriority, TaskStatus, ViewSectionDefinition } from '@mindwtr/core';
 
 
-export const FOCUS_AXES = ['none', 'context', 'area', 'project', 'tag', 'energy', 'priority', 'person'] as const;
+export const FOCUS_AXES = ['none', 'dueDate', 'context', 'area', 'project', 'tag', 'energy', 'priority', 'person'] as const;
 export type NextGroupBy = typeof FOCUS_AXES[number];
 
 export const AGENDA_AXES = ['none', 'context', 'area', 'project', 'tag', 'energy', 'priority', 'matrix', 'person'] as const;
@@ -25,7 +26,7 @@ export type AgendaGroupBy = typeof AGENDA_AXES[number];
 export const SOMEDAY_AXES = [...FOCUS_AXES, 'viewSection'] as const;
 export type SomedayGroupBy = typeof SOMEDAY_AXES[number];
 
-export const REFERENCE_AXES = ['none', 'context', 'area', 'project', 'tag'] as const;
+export const REFERENCE_AXES = ['none', 'dueDate', 'context', 'area', 'project', 'tag'] as const;
 export type ReferenceGroupBy = typeof REFERENCE_AXES[number];
 
 
@@ -40,7 +41,7 @@ export const LIST_AXES: readonly TaskListGroupBy[] = Array.from(
 );
 
 
-export const CONTEXTS_AXES = ['none', 'status', 'tag', 'context', 'area', 'project'] as const;
+export const CONTEXTS_AXES = ['none', 'status', 'dueDate', 'tag', 'context', 'area', 'project'] as const;
 export type ContextsGroupBy = typeof CONTEXTS_AXES[number];
 
 
@@ -350,6 +351,7 @@ export type GroupTasksInputs = {
     theme?: string;
     viewSectionDefinitions?: readonly ViewSectionDefinition[];
     matrix?: FocusMatrixClock;
+    recentlyCompleted?: ReadonlyMap<string, Task>;
 };
 
 
@@ -361,7 +363,7 @@ export function groupTasks(axis: TaskGroupAxis, inputs: GroupTasksInputs): TaskG
     });
 }
 
-function groupTasksOnAxis(axis: TaskGroupAxis, { tasks, areas, projectMap, t, theme, viewSectionDefinitions, matrix }: GroupTasksInputs): TaskGroup[] {
+function groupTasksOnAxis(axis: TaskGroupAxis, { tasks, areas, projectMap, t, theme, viewSectionDefinitions, matrix, recentlyCompleted }: GroupTasksInputs): TaskGroup[] {
     switch (axis) {
         case 'none':
             return [];
@@ -389,6 +391,8 @@ function groupTasksOnAxis(axis: TaskGroupAxis, { tasks, areas, projectMap, t, th
 
 
             return buildCompletionDateSections({ tasks, t });
+        case 'dueDate':
+            return buildDueDateSections({ tasks, t, recentlyCompleted });
         case 'viewSection':
             return groupTasksByViewSection(
                 tasks,
@@ -403,6 +407,7 @@ export function getGroupAxisLabel(axis: TaskGroupAxis, t: (key: string) => strin
     switch (axis) {
         case 'none': return tFallback(t, 'list.groupByNone', 'No grouping');
         case 'completedDate': return tFallback(t, 'list.groupByCompletedDate', 'Completion date');
+        case 'dueDate': return tFallback(t, 'search.due.label', 'Due date');
         case 'status': return tFallback(t, 'taskEdit.statusLabel', 'Status');
         case 'context': return tFallback(t, 'list.groupByContext', 'Context');
         case 'area': return tFallback(t, 'list.groupByArea', 'Area');

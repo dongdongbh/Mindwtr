@@ -1,11 +1,12 @@
 import { buildCompletionDateSections } from './completion-grouping';
 import type { DateFormatter } from './date';
+import { buildDueDateSections } from './due-date-grouping';
 import { tFallback } from './i18n';
 import { baseTextCollator } from './task-utils';
 import type { Area, Project, Task } from './types';
 
 
-export type TaskGroupBy = 'none' | 'context' | 'area' | 'project' | 'tag' | 'completedDate';
+export type TaskGroupBy = 'none' | 'context' | 'area' | 'project' | 'tag' | 'completedDate' | 'dueDate';
 
 export type TaskGroupShows = { kind: 'project' | 'area' | 'context' | 'tag'; value: string };
 
@@ -129,6 +130,8 @@ export function getTaskGroupByLabel(groupBy: TaskGroupBy, t: (key: string) => st
       return tFallback(t, 'taskEdit.tagsLabel', 'Tags');
     case 'completedDate':
       return tFallback(t, 'list.groupByCompletedDate', 'Completion date');
+    case 'dueDate':
+      return tFallback(t, 'search.due.label', 'Due date');
     default:
       return groupBy;
   }
@@ -225,6 +228,14 @@ export function buildTaskGroupSections({
     const items: TaskGroupItem[] = [];
     buildCompletionDateSections({ tasks, t, now }).forEach((section) => {
       appendSection(items, section.id, completionMonthTitle(section.id, section.title, formatDate), section.tasks, section.muted);
+    });
+    return items;
+  }
+
+  if (groupBy === 'dueDate') {
+    const items: TaskGroupItem[] = [];
+    buildDueDateSections({ tasks, t, now, formatDate }).forEach((section) => {
+      appendSection(items, section.id, section.title, section.tasks, section.muted);
     });
     return items;
   }

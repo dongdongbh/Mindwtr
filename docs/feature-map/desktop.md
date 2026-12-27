@@ -254,6 +254,7 @@ Source: `apps/desktop/src` (Tauri + React). Labels come from `packages/core/src/
 - Shortcuts: `Ctrl+K` (`⌘K` on macOS) toggles search in every style. Also `/` (Vim, Standard) and `Ctrl+S` (Emacs). `Up`/`Down`/`Enter` pick a result.
 - Selectors: `virtualized-task-list`
 - Code: `apps/desktop/src/components/GlobalSearch.tsx`, `apps/desktop/src/components/views/SearchView.tsx`, `apps/desktop/src/lib/task-navigation.ts`
+- Saved search Sort and Group (#1621): open a saved search › Sort or Group. Group offers No grouping, Due date, Context, Area, Project and Tags. The choice is stored on that saved search (`SavedSearch.groupBy`, this device only; an unknown stored value shows as No grouping and is kept). A folded group is left out of Select All, its count and keyboard moves. Core: `packages/core/src/saved-search-view-model.ts`.
 - Checks: `e2e/global-search-highlights.spec.ts`, `e2e/saved-search-filter-buttons.spec.ts`, `apps/desktop/src/components/GlobalSearch.test.tsx`, `packages/core/src/global-search-filter.test.ts`, `apps/desktop/src/components/views/SearchView.test.tsx`, `apps/desktop/src/App.search-highlight.test.tsx`, `apps/desktop/src/lib/task-navigation.test.ts`, `apps/desktop/src/components/views/AgendaView.selection.test.tsx`
 - Notes: Opening a result outside the current area filter switches the filter to All areas. A next action without a project opens in Focus, unless the Next Actions sidebar item is on or Focus is hidden; then it opens Next Actions. A deferred next action opens in Review. Task links and the follow after Quick Add use the same rule (`resolveTaskNavigationView`). Focus opens the folded section or group that holds the highlighted task for that visit only, without changing the saved fold state, and clears its own filters when they hide it (#1668). The query accepts operators such as `status:`, `context:`, `tag:`, `project:`, and `due:<=7d`. When a search has hidden Done or Archived matches, a button above the results includes them in one click. Save Search also saves the filter buttons: it writes them into the saved query as operators (`buildSavedSearchQuery` in `packages/core/src/global-search-filter.ts`), so saving works with filters alone and a typed-only search saves unchanged. Two or more statuses become one `OR` clause per status. Area, Due this week or next week, Hide future tasks, and Projects only have no operator; a toast names the ones the saved search leaves out (#1652).
 
@@ -271,6 +272,13 @@ Source: `apps/desktop/src` (Tauri + React). Labels come from `packages/core/src/
 - Shortcuts: `Ctrl+Shift+D` toggles details, `Ctrl+Shift+C` toggles density (`Cmd` on macOS).
 - Code: `apps/desktop/src/components/views/list/ViewHeaderActions.tsx`, `apps/desktop/src/lib/density.ts`
 - Checks: `e2e/desktop-direct-controls.spec.ts`, `e2e/list-density-layout.spec.ts`, `apps/desktop/src/components/views/list/ViewHeaderActions.test.tsx`
+
+## Group by due date
+
+- Reach: Inbox, Next Actions, Waiting For, Someday/Maybe, Reference, Contexts, Review or a saved search › Group › Due date. Focus, Done and Archived do not offer it.
+- Code: `packages/core/src/due-date-grouping.ts`, `packages/core/src/task-schedule-display.ts`, `apps/desktop/src/components/views/list/next-grouping.ts`, `apps/desktop/src/hooks/useLocalDayKey.ts`
+- Checks: `packages/core/src/due-date-grouping.test.ts`, `apps/desktop/src/components/views/due-date-groups.test.tsx`
+- Notes: Headings are Overdue, Today, Tomorrow, one per later day (weekday name for the next six days, then the date, in the words of a Focus row), Earlier, and No due date. Earlier holds past dates of Reference, Done and Archived tasks, which are never overdue. A task whose time has passed today stays under Today. In a day, tasks with a time come first, by time; the rest keeps the chosen sort. Headings move on at midnight while the list is open. A task completed in this visit stays under its heading (#1621).
 
 ## Grouped list chips
 

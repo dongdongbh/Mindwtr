@@ -1,9 +1,11 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import {
     getSavedSearchGlobalSortLabel,
+    getSavedSearchGroupBy,
     getSavedSearchOwnSortBy,
     resolveSavedSearchSortBy,
     selectSavedSearchTasks,
+    setSavedSearchGroupById,
     setSavedSearchSortById,
 } from './saved-search-view-model';
 import { flushPendingSave, resetForTests, setStorageAdapter, useTaskStore } from './store';
@@ -92,5 +94,33 @@ describe('saved search sort (#1453)', () => {
         expect(await setSavedSearchSortById('one', null)).toBe(false);
 
         expect(useTaskStore.getState().settings.savedSearches![1].sort).toBe('mystery');
+    });
+
+    it('keeps its own grouping, separate from its sort (#1621)', async () => {
+        const writes: unknown[] = [];
+        const searches: SavedSearch[] = [
+            { id: 'one', name: 'One', query: 'status:next', sort: 'title' },
+            { id: 'two', name: 'Two', query: '@home', groupBy: 'mystery' },
+        ];
+        setStorageAdapter({
+            getData: async () => ({ tasks: [], projects: [], sections: [], areas: [], settings: { savedSearches: searches } }),
+            saveData: async (data) => { writes.push(data); },
+        });
+        await useTaskStore.getState().fetchData();
+        const stored = () => useTaskStore.getState().settings.savedSearches!;
+        expect(stored().map(getSavedSearchGroupBy)).toEqual(['none', 'none']);
+
+        expect(await setSavedSearchGroupById('one', 'none')).toBe(false);
+        expect(await setSavedSearchGroupById('one', 'dueDate')).toBe(true);
+        expect(await setSavedSearchGroupById('one', 'dueDate')).toBe(false);
+        expect(await setSavedSearchGroupById('gone', 'dueDate')).toBe(false);
+        expect(stored()[0]).toEqual({ id: 'one', name: 'One', query: 'status:next', sort: 'title', groupBy: 'dueDate' });
+        expect(getSavedSearchGroupBy(stored()[0])).toBe('dueDate');
+
+        expect(await setSavedSearchSortById('two', 'due')).toBe(true);
+        expect(stored()[1].groupBy).toBe('mystery');
+
+        expect(await setSavedSearchGroupById('one', 'none')).toBe(true);
+        expect(stored()[0]).toEqual({ id: 'one', name: 'One', query: 'status:next', sort: 'title' });
     });
 });

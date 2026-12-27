@@ -139,6 +139,7 @@ export * from './task-list-sort-options';
 export * from './view-sections';
 export * from './task-speech';
 export * from './completion-grouping';
+export * from './due-date-grouping';
 export * from './filter-criteria';
 export * from './task-filter-selections';
 export * from './task-draft';
