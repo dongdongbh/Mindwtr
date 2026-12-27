@@ -1704,7 +1704,7 @@ assert.equal(coreHost.match(/debugFault\("language"\)/g).length, 2);
         'submitQuickCapture', 'submitQuickCaptureLines', 'submitQuickCapturePickerQuery', 'commitInboxProcessingStep', 'skipInboxProcessingTask', 'setAreaFilter',
         'activateProject', 'moveSomedayTasksToSection', 'moveSomedayProjectToSection', 'moveTaskToDestination', 'undoSomedaySectionMove', 'addSomedaySectionTask', 'createSomedaySection', 'setTaskListSort',
         'runArchiveAction', 'runContextsAction', 'runTrashAction', 'runReviewAction', 'runCalendarAction', 'runBoardAction', 'runBulkAction', 'setFocusGroupBy', 'setFocusSortBy',
-        'saveFocusFilter', 'removeFocusFilterCriterion', 'deleteFocusFilter', 'moveFocusFilter', 'reorderFocus', 'createBulkOrganizeDestination', 'addMindSweepItem', 'deleteSavedSearch', 'setSavedSearchSort',
+        'saveFocusFilter', 'removeFocusFilterCriterion', 'deleteFocusFilter', 'moveFocusFilter', 'reorderFocus', 'createBulkOrganizeDestination', 'addMindSweepItem', 'deleteSavedSearch', 'setSavedSearchSort', 'setSavedSearchGroup',
         'setGeneralSetting', 'setGtdSetting', 'setDataSetting', 'saveManageEditor', 'deleteManageItem', 'renameSomedaySection', 'reorderSomedaySections', 'deleteSomedaySection',
         'submitCaptureModal', 'submitCaptureModalLines',
 
@@ -2215,8 +2215,9 @@ assert.doesNotMatch(code(captureUi), /material3\.Switch|SwitchDefaults/);
     const dir = resolve(app, 'android/app/src/main/java/tech/dongdongbh/mindwtr/pilot');
 
     const composerTimeEdit = 'put("type", if (field == "start") "startTime" else "endTime")';
+    const groupByOptions = 'REMEMBERED_GROUP_BY_OPTIONS = setOf("none", "dueDate", "context", "area", "project", "tag")';
     for (const name of readdirSync(dir).filter((file) => file.endsWith('.kt') && file !== 'TaskEditor.kt')) {
-        assert.doesNotMatch(code(readFileSync(resolve(dir, name), 'utf8')).replace(composerTimeEdit, ''), /SimpleDateFormat|DateTimeFormatter|LocalDate|java\.time|\bdueDate\b|\bstartTime\b/,
+        assert.doesNotMatch(code(readFileSync(resolve(dir, name), 'utf8')).replace(composerTimeEdit, '').replace(groupByOptions, ''), /SimpleDateFormat|DateTimeFormatter|LocalDate|java\.time|\bdueDate\b|\bstartTime\b/,
             `${name} formats, parses, or colors a date; only core's meta text is shown`);
     }
 }
