@@ -196,8 +196,9 @@ Source: `apps/desktop/src` (Tauri + React). Labels come from `packages/core/src/
 
 - Reach: Sidebar › Contexts. Wide workspaces show a separate collapsible contexts pane beside global navigation; use Collapse contexts panel / Expand contexts panel to hide or restore it. Narrow workspaces use the context selector above tasks. One view covers both @contexts and #tags. Context match and Tag match switch between All and Any.
 - Shortcuts: `gc` (Vim, Standard), `Alt+C` (Emacs).
-- Code: `apps/desktop/src/components/views/ContextsView.tsx`, `apps/desktop/src/lib/contexts-view-state.ts`
-- Checks: `e2e/navigation-submenus.spec.ts`, `e2e/contexts-match-mode.spec.ts`, `e2e/saved-taxonomy.spec.ts`, `apps/desktop/src/components/views/ContextsView.test.tsx`
+- Code: `apps/desktop/src/components/views/ContextsView.tsx`, `apps/desktop/src/lib/contexts-view-state.ts`, `packages/core/src/contexts-filter.ts`, `packages/core/src/focus-sections.ts`
+- Checks: `e2e/navigation-submenus.spec.ts`, `e2e/contexts-match-mode.spec.ts`, `e2e/saved-taxonomy.spec.ts`, `apps/desktop/src/components/views/ContextsView.test.tsx`, `packages/core/src/hide-later-steps.test.ts`
+- Hide later steps (#1539): Contexts › Filters › Hide later steps. Off by default. It appears when a task in the area waits for an earlier step of a sequential project or section, and stays while it is on. It hides only Next tasks that wait; a step starred for today or due for review stays, and so do Inbox, Waiting, Someday and Reference tasks. The first step is looked for among all tasks of the area, before the other filters; as in Focus, a step starred for today or due now counts as the current step. Core uses one step rule for Focus and Contexts (`getLaterStepIds` in `focus-sections.ts`). A saved filter stores `hideLaterSteps`, and its widget follows it.
 - Notes: Dropping a dragged task on a context assigns that context and offers undo.
 
 ## Calendar

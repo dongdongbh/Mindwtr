@@ -1017,6 +1017,7 @@ export const csOverrides: Record<string, string> = {
         'projects.parallelTooltip': 'Paralelní: může se zobrazit více nezávislých Dalších kroků.',
         'projects.availableNextAction': 'Dostupný další krok',
         'projects.laterInSequence': 'Později v pořadí',
+        'filters.hideLaterSteps': 'Skrýt pozdější kroky',
         'projects.projectTypeHelpLabel': 'Nápověda k typu projektu',
         'projects.projectTypeHelpText': 'Sekvenční projekty zobrazují vždy jeden dostupný krok. Paralelní projekty mohou zobrazit více nezávislých Dalších kroků.',
         'projects.sequentialScope': 'Rozsah sekvence',

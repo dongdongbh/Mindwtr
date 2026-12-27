@@ -277,7 +277,7 @@ export function buildFocusAdvancedFilterChips(input: {
         getAreaLabel: (areaId) => input.areaById.get(areaId)?.name,
         resolveText: (key, fallback) => tFallback(input.t, key, fallback),
         ...(input.formatDate ? { formatDate: input.formatDate } : {}),
-    }).filter((chip) => chip.id !== 'anyDateRange' && !chip.id.startsWith('excluded-project:')).map((chip) => ({ id: `advanced:${chip.id}`, criterionId: chip.id, label: chip.label }));
+    }).filter((chip) => chip.id !== 'anyDateRange' && chip.id !== 'hideLaterSteps' && !chip.id.startsWith('excluded-project:')).map((chip) => ({ id: `advanced:${chip.id}`, criterionId: chip.id, label: chip.label }));
 }
 
 
@@ -478,6 +478,7 @@ export function resolveFocusFilterState(
         contextMatchMode: state.contextMatchMode,
         tagMatchMode: state.tagMatchMode,
         anyDateRange: state.anyDateRange,
+        hideLaterSteps: state.hideLaterSteps,
     }), ...input.preservedCriteria };
 
 
@@ -519,7 +520,7 @@ export type FocusControlEdit =
 
 export function applyFocusSavedFilter(state: FocusControlState, filter: SavedFilter): FocusControlState {
     const selections = selectionsFromCriteria(filter.criteria);
-    const { anyDateRange: _previousDate, excludedProjects: _previousExcludedProjects, statuses: _previousStatuses, ...filters } = state.filters;
+    const { anyDateRange: _previousDate, hideLaterSteps: _previousHideLaterSteps, excludedProjects: _previousExcludedProjects, statuses: _previousStatuses, ...filters } = state.filters;
     return {
         filters: {
             ...filters,
@@ -535,6 +536,7 @@ export function applyFocusSavedFilter(state: FocusControlState, filter: SavedFil
             contextMatchMode: selections.contextMatchMode,
             tagMatchMode: selections.tagMatchMode,
             ...(selections.anyDateRange ? { anyDateRange: selections.anyDateRange } : {}),
+            ...(selections.hideLaterSteps ? { hideLaterSteps: true } : {}),
         },
         savedFilterId: filter.id,
         sortBy: state.sortBy,
@@ -559,6 +561,7 @@ export function applyFocusControlEdit(
             switch (edit.edit.type) {
                 case 'setAnyDateRange': forget('anyDateRange'); break;
                 case 'setCompletedDateRange': forget('completedDateRange'); break;
+                case 'toggleHideLaterSteps': forget('hideLaterSteps'); break;
                 case 'removeToken':
                 case 'toggleToken': forget('contexts', 'tags', 'excludedContexts', 'excludedTags'); break;
                 case 'toggleProject':

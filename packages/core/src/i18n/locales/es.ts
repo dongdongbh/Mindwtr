@@ -1178,6 +1178,7 @@ export const esOverrides: Record<string, string> = {
 'projects.parallelTooltip': "Paralelo: pueden mostrarse varias tareas Siguientes independientes.",
 'projects.availableNextAction': "Siguiente acción disponible",
 'projects.laterInSequence': "Más adelante en la secuencia",
+'filters.hideLaterSteps': 'Ocultar pasos posteriores',
 'projects.projectTypeHelpLabel': "Ayuda sobre el tipo de proyecto",
 'projects.projectTypeHelpText': "Los proyectos secuenciales muestran una acción disponible cada vez. Los proyectos paralelos pueden mostrar varias tareas Siguientes independientes.",
 'projects.sequentialScope': "Ámbito secuencial",

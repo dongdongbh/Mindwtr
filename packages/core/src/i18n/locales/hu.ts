@@ -1186,6 +1186,7 @@ export const huOverrides: Record<string, string> = {
     'projects.parallelTooltip': 'Párhuzamos: egyszerre több független következő feladat is megjelenhet.',
     'projects.availableNextAction': 'Elérhető következő teendő',
     'projects.laterInSequence': 'Később a sorrendben',
+    'filters.hideLaterSteps': 'Későbbi lépések elrejtése',
     'projects.projectTypeHelpLabel': 'Projekttípus súgója',
     'projects.projectTypeHelpText': 'A szekvenciális projektek egyszerre egy elérhető teendőt jelenítenek meg. A párhuzamos projektek egyszerre több független következő feladatot is megjeleníthetnek.',
     'projects.sequentialScope': 'Szekvenciális hatókör',

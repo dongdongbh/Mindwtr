@@ -2537,6 +2537,7 @@ export const ruOverrides: Record<string, string> = {
     "projects.archiveHelp": "При завершении проекта также завершаются его открытые задачи, а сам проект перемещается в «Выполненные». Позже его можно повторно активировать.",
     "projects.availableNextAction": "Доступное следующее действие",
     "projects.laterInSequence": "Позже в очереди",
+    "filters.hideLaterSteps": "Скрыть последующие шаги",
     "projects.projectTypeHelpLabel": "Справка о типе проекта",
     "projects.projectTypeHelpText": "Последовательные проекты показывают одно доступное действие за раз. Параллельные проекты могут показывать несколько независимых следующих задач.",
     "projects.sequentialScopeHelpLabel": "Справка об области последовательности",

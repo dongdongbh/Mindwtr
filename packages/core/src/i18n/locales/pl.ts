@@ -2563,6 +2563,7 @@ export const plOverrides: Record<string, string> = {
     "projects.archiveHelp": "Ukończenie projektu kończy też jego otwarte zadania i przenosi go do Ukończonych. Możesz go później aktywować ponownie.",
     "projects.availableNextAction": "Dostępne następne działanie",
     "projects.laterInSequence": "Później w sekwencji",
+    "filters.hideLaterSteps": "Ukryj późniejsze kroki",
     "projects.projectTypeHelpLabel": "Pomoc dotycząca typu projektu",
     "projects.projectTypeHelpText": "Projekty sekwencyjne pokazują naraz jedno dostępne działanie. Projekty równoległe mogą pokazywać wiele niezależnych zadań Następne.",
     "projects.sequentialScopeHelpLabel": "Pomoc dotycząca zakresu sekwencji",

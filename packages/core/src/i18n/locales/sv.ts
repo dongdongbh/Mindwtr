@@ -1208,6 +1208,7 @@ export const svOverrides: Record<string, string> = {
         'projects.parallelTooltip': 'Parallellt: flera oberoende nästa steg kan visas samtidigt.',
         'projects.availableNextAction': 'Tillgängligt nästa steg',
         'projects.laterInSequence': 'Senare i sekvensen',
+        'filters.hideLaterSteps': 'Dölj senare steg',
         'projects.projectTypeHelpLabel': 'Hjälp för projekttyp',
         'projects.projectTypeHelpText': 'Sekventiella projekt visar en tillgänglig åtgärd åt gången. Parallella projekt kan visa flera oberoende nästa steg.',
         'projects.sequentialScope': 'Sekventiell räckvidd',

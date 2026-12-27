@@ -2,6 +2,7 @@ import { useState, useEffect, useLayoutEffect, useMemo, useCallback, useRef, typ
 import { useVirtualizer } from '@tanstack/react-virtual';
 import {
     useTaskStore,
+    getLaterStepIds,
     selectContextsFilterTasks,
     countActiveFilterCriteria,
     getContextsSaveCriteria,
@@ -120,10 +121,11 @@ export function ContextsView({ onSelectionChange }: { onSelectionChange?: (selec
         };
     }, []);
     const perf = usePerformanceMonitor('ContextsView');
-    const { tasksById, projects, areas, settings, theme, undoNotificationsEnabled, updateSettings } = useTaskStore(
+    const { tasksById, projects, sections, areas, settings, theme, undoNotificationsEnabled, updateSettings } = useTaskStore(
         (state) => ({
             tasksById: state._tasksById,
             projects: state.projects,
+            sections: state.sections,
             areas: state.areas,
             settings: state.settings,
             theme: state.settings?.theme,
@@ -278,9 +280,15 @@ export function ContextsView({ onSelectionChange }: { onSelectionChange?: (selec
     }, [perf.enabled]);
 
 
+    const hidesLaterSteps = contextCriteria.hideLaterSteps === true;
+    const stepsDayKey = useLocalDayKey(hidesLaterSteps || filtersOpen);
     const scopedTasks = useMemo(() => {
-        return selectContextsFilterTasks(activeTasks, contextCriteria, projects);
-    }, [activeTasks, contextCriteria, projects]);
+        return selectContextsFilterTasks(activeTasks, contextCriteria, projects, sections);
+    }, [activeTasks, contextCriteria, projects, sections, stepsDayKey]);
+    const offersHideLaterSteps = useMemo(
+        () => hidesLaterSteps || (filtersOpen && getLaterStepIds(activeTasks, { now: new Date(), projects, sections }).size > 0),
+        [activeTasks, filtersOpen, hidesLaterSteps, projects, sections, stepsDayKey],
+    );
 
     const tokenIndex = useMemo(() => buildContextsTokenIndex(scopedTasks, { includeFinished: true }), [scopedTasks]);
     const filterSections = useMemo(() => buildContextsViewFilterSections({
@@ -928,6 +936,7 @@ export function ContextsView({ onSelectionChange }: { onSelectionChange?: (selec
                                 showLocationFilter={filterVisibility.location} locationFilter={filterSelections.locationQuery} onLocationChange={filterSelections.setLocation}
                                 searchQuery={searchQuery} onSearchChange={setSearchQuery} excludedStateLabel={t('filters.excluded')}
                                 anyDateRange={filterSelections.anyDateRange} onAnyDateRangeChange={filterSelections.setAnyDateRange}
+                                hideLaterSteps={hidesLaterSteps} onToggleHideLaterSteps={offersHideLaterSteps ? filterSelections.toggleHideLaterSteps : undefined}
                                 canSaveFilter={canSaveContextFilter} onSaveFilter={() => setSaveFilterOpen(true)} saveFilterLabel={t('common.save')} />}
                             <div className="mb-4 flex flex-wrap gap-2">
                                 {statusOptions.map((option) => {

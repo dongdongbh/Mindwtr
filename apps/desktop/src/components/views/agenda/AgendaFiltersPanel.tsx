@@ -32,6 +32,8 @@ type FilterCategoryId = 'dates' | 'tokens' | 'projects' | 'location' | 'priority
 type AgendaFiltersPanelProps = {
     anyDateRange?: DateRange;
     onAnyDateRangeChange?: (value: DateRange | undefined) => void;
+    hideLaterSteps?: boolean;
+    onToggleHideLaterSteps?: () => void;
     allTokens: string[];
     showTokenFilters?: boolean;
     activeFilterChips: AgendaActiveFilterChip[];
@@ -88,6 +90,8 @@ const focusFiltersTrigger = () => {
 export function AgendaFiltersPanel({
     anyDateRange,
     onAnyDateRangeChange,
+    hideLaterSteps = false,
+    onToggleHideLaterSteps,
     allTokens,
     showTokenFilters = true,
     activeFilterChips,
@@ -262,6 +266,17 @@ export function AgendaFiltersPanel({
                 />
             </div>
             <ActiveFilterChips chips={activeFilterChips} excludedLabel={excludedStateLabel} removeLabel={removeLabel} />
+            {showFiltersPanel && onToggleHideLaterSteps && (
+                <label className="flex min-h-9 w-fit cursor-pointer items-center gap-2 rounded px-1 text-sm text-foreground focus-within:ring-2 focus-within:ring-primary/40">
+                    <input
+                        type="checkbox"
+                        checked={hideLaterSteps}
+                        onChange={onToggleHideLaterSteps}
+                        className="h-4 w-4 rounded border-border text-primary focus:ring-primary"
+                    />
+                    <span>{tFallback(t, 'filters.hideLaterSteps', 'Hide later steps')}</span>
+                </label>
+            )}
             {showFiltersPanel && (
                 <div className="rounded-md border border-border/60 px-2">
                     {onAnyDateRangeChange && (

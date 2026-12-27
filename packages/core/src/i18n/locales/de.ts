@@ -900,6 +900,7 @@ export const deOverrides: Record<string, string> = {
         'projects.archiveConfirm': 'Dieses Projekt archivieren und seine offenen Aufgaben als erledigt markieren?',
         'projects.availableNextAction': 'Verfügbare nächste Aktion',
         'projects.laterInSequence': 'Später in der Sequenz',
+        'filters.hideLaterSteps': 'Spätere Schritte ausblenden',
         'projects.projectTypeHelpLabel': 'Projekttyp-Hilfe',
         'projects.projectTypeHelpText': 'Sequenzielle Projekte zeigen jeweils eine verfügbare Aktion. Parallele Projekte können mehrere unabhängige nächste Aufgaben anzeigen.',
         'projects.sequential': 'Sequenziell',

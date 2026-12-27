@@ -132,6 +132,7 @@ export function useTaskFilterSelections({
   const [energyLevels, setEnergyLevels] = useState<TaskEnergyLevel[]>([]);
   const [timeEstimates, setTimeEstimates] = useState<TimeEstimateFilterValue[]>([]);
   const [locationQuery, setLocationQuery] = useState('');
+  const [hideLaterSteps, setHideLaterSteps] = useState(false);
   const [contextMatchMode, setContextMatchMode] = useState<MultiValueFilterMatchMode>('all');
   const [tagMatchMode, setTagMatchMode] = useState<MultiValueFilterMatchMode>('all');
   const [activeSavedFilterId, setActiveSavedFilterId] = useState<string | null>(null);
@@ -259,6 +260,11 @@ export function useTaskFilterSelections({
     setActiveSavedFilterId(null);
     setLocationQuery(value);
   }, [forgetPreservedFields]);
+  const toggleHideLaterSteps = useCallback(() => {
+    forgetPreservedFields('hideLaterSteps');
+    setActiveSavedFilterId(null);
+    setHideLaterSteps((current) => !current);
+  }, [forgetPreservedFields]);
   const setMatchMode = useCallback((kind: 'context' | 'tag', mode: MultiValueFilterMatchMode) => {
     forgetPreservedFields(kind === 'context' ? 'contextMatchMode' : 'tagMatchMode');
     setActiveSavedFilterId(null);
@@ -289,6 +295,7 @@ export function useTaskFilterSelections({
     setEnergyLevels([]);
     setTimeEstimates([]);
     setLocationQuery('');
+    setHideLaterSteps(false);
     setContextMatchMode('all');
     setTagMatchMode('all');
     onClear?.();
@@ -308,6 +315,7 @@ export function useTaskFilterSelections({
     setEnergyLevels(selections.energyLevels);
     setTimeEstimates(selections.timeEstimates);
     setLocationQuery(selections.locations[0] ?? '');
+    setHideLaterSteps(selections.hideLaterSteps === true);
     setContextMatchMode(selections.contextMatchMode);
     setTagMatchMode(selections.tagMatchMode);
     setActiveSavedFilterId(filter.id);
@@ -326,6 +334,7 @@ export function useTaskFilterSelections({
       priorities: visibility.priority ? priorities : [],
       energyLevels: visibility.energyLevel ? energyLevels : [],
       timeEstimates: visibility.timeEstimate ? timeEstimates : [],
+      hideLaterSteps,
       contextMatchMode,
       tagMatchMode,
     }),
@@ -336,6 +345,7 @@ export function useTaskFilterSelections({
     contextMatchMode,
     energyLevels,
     excludedTokens,
+    hideLaterSteps,
     locationQuery,
     priorities,
     projects,
@@ -467,6 +477,7 @@ export function useTaskFilterSelections({
       ...preservedCriteria,
       excludedProjects: undefined,
       statuses: undefined,
+      hideLaterSteps: undefined,
       ...(visibility.location ? {} : { locations: undefined }),
       ...(visibility.timeEstimate ? {} : { timeEstimateRange: undefined }),
     });
@@ -480,6 +491,9 @@ export function useTaskFilterSelections({
         },
       });
     });
+    if (hideLaterSteps) {
+      buildAdvancedFilterCriteriaChips({ hideLaterSteps }, chipOptions).forEach(({ id, label }) => result.push({ id, label, onPress: toggleHideLaterSteps }));
+    }
     if (anyDateRange) {
       const dateChip = buildAdvancedFilterCriteriaChips({ anyDateRange }, chipOptions)[0];
       if (dateChip) result.push({ id: 'anyDateRange', label: dateChip.label, onPress: () => setAnyDateRange(undefined) });
@@ -492,6 +506,8 @@ export function useTaskFilterSelections({
     hasPreservedEstimates,
     forgetPreservedFields,
     setAnyDateRange,
+    hideLaterSteps,
+    toggleHideLaterSteps,
     activeSavedFilter,
     energyLevels,
     excludedTokens,
@@ -535,6 +551,7 @@ export function useTaskFilterSelections({
     energyLevels,
     timeEstimates,
     locationQuery,
+    hideLaterSteps,
     contextMatchMode,
     tagMatchMode,
 
@@ -555,6 +572,7 @@ export function useTaskFilterSelections({
     setSearchQuery,
     setLocation,
     setMatchMode,
+    toggleHideLaterSteps,
     toggleToken,
     removeToken,
     toggleProject,

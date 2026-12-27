@@ -611,6 +611,21 @@ describe('mergeSettingsForSync > savedFilters', () => {
         expect(mergeSettingsForSync(current, settingsWith([edited], NEWER)).savedFilters).toEqual([edited]);
     });
 
+    it('retains Hide later steps when a v1.3.2 peer echoes the same filter without it (#1539)', () => {
+        const full: SavedFilter = { ...older, criteria: { contexts: ['@desk'], hideLaterSteps: true } };
+        const stripped = v132NormalizeSavedFilters([full]);
+        expect(stripped).toEqual([{ ...full, criteria: { contexts: ['@desk'] } }]);
+        const current = settingsWith([full], OLDER);
+        const legacy = settingsWith(stripped, NEWER);
+        const merged = mergeSettingsForSync(current, legacy);
+        expect(merged.savedFilters).toEqual([full]);
+        expect(mergeSettingsForSync(legacy, current).savedFilters).toEqual([full]);
+        expect(mergeSettingsForSync(merged, legacy).savedFilters).toEqual([full]);
+
+        const switchedOff = { ...stripped[0], updatedAt: LATEST };
+        expect(mergeSettingsForSync(current, settingsWith([switchedOff], NEWER)).savedFilters).toEqual([switchedOff]);
+    });
+
     it('logs a privacy-safe receipt only when retaining a full filter over a legacy rewrite', () => {
         const full: SavedFilter = { ...older, criteria: { anyDateRange: { preset: 'overdue_next_7_days' } } };
         const stripped = v132NormalizeSavedFilters([full]);
@@ -707,6 +722,7 @@ function v132NormalizeSavedFilter(value: unknown): SavedFilter | null {
     const deletedAt = typeof record.deletedAt === 'string' && record.deletedAt.trim() ? record.deletedAt.trim() : undefined;
     const criteria = normalizeFilterCriteria(record.criteria);
     delete criteria.anyDateRange;
+    delete criteria.hideLaterSteps;
     const legacyEstimates = criteria.timeEstimates?.filter((estimate) => estimate !== 'none');
     if (legacyEstimates?.length) criteria.timeEstimates = legacyEstimates;
     else delete criteria.timeEstimates;

@@ -5179,7 +5179,7 @@ function createListViewMethods(deps: ListViewDeps) {
                 const { state, areaById, projectById, selection } = areaScope();
                 const filter = buildContextsFilterModel({
                     tasks: state.tasks.filter((task) => isTaskVisibleInArea(task, { areaById, projectById, resolvedAreaFilter: selection })),
-                    projects: state.projects, settings: state.settings,
+                    projects: state.projects, sections: state.sections, settings: state.settings,
                     filters: input.filterSheetOpen && !input.savedFilterId && filters.statuses === undefined
                         ? { ...filters, statuses: [...CONTEXTS_FILTER_STATUSES] } : filters, edit: input.filterEdit, filterSheetOpen: input.filterSheetOpen,
                     savedFilterId: input.savedFilterId, preservedCriteria: input.preservedCriteria, t,

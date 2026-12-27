@@ -28,6 +28,7 @@ export type ListFilterState = {
     location: string;
     anyDateRange?: DateRange;
     completedDateRange?: CompletedDateRange;
+    hideLaterSteps?: boolean;
     contextMatchMode: MultiValueFilterMatchMode;
     tagMatchMode: MultiValueFilterMatchMode;
 };
@@ -60,6 +61,7 @@ export type ListFilterEdit =
     | { type: 'setLocation'; value: string }
     | { type: 'setAnyDateRange'; value: DateRange | null }
     | { type: 'setCompletedDateRange'; value: CompletedDateRange | null }
+    | { type: 'toggleHideLaterSteps' }
     | { type: 'setMatchMode'; kind: 'context' | 'tag'; value: MultiValueFilterMatchMode }
     | { type: 'clear' };
 
@@ -121,6 +123,10 @@ export function applyListFilterEdit(state: ListFilterState, edit: ListFilterEdit
         case 'setCompletedDateRange': {
             const { completedDateRange: _previous, ...rest } = state;
             return edit.value ? { ...rest, completedDateRange: edit.value } : rest;
+        }
+        case 'toggleHideLaterSteps': {
+            const { hideLaterSteps, ...rest } = state;
+            return hideLaterSteps ? rest : { ...rest, hideLaterSteps: true };
         }
         case 'setMatchMode':
             return edit.kind === 'context' ? { ...state, contextMatchMode: edit.value } : { ...state, tagMatchMode: edit.value };
@@ -189,6 +195,7 @@ export function resolveListFilterState(
         tagMatchMode: state.tagMatchMode,
         anyDateRange: state.anyDateRange,
         completedDateRange: state.completedDateRange,
+        hideLaterSteps: state.hideLaterSteps,
     });
     const criteria: FilterCriteria = {
         ...currentCriteria,
@@ -255,6 +262,14 @@ export function resolveListFilterState(
                 edit: { type: 'setCompletedDateRange', value: null },
             });
         }
+    }
+    if (state.hideLaterSteps) {
+        chips.push({
+            id: 'hideLaterSteps',
+            label: tFallback(t, 'filters.hideLaterSteps', 'Hide later steps'),
+            excluded: false,
+            edit: { type: 'toggleHideLaterSteps' },
+        });
     }
     const location = state.location.trim();
     if (visibility.location && location) {

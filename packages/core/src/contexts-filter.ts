@@ -3,6 +3,7 @@ import { CONTEXTS_NO_CONTEXT_TOKEN } from './contexts-view-model';
 import { selectionsFromCriteria } from './filter-criteria';
 import { getFocusProjectFilterLabel, getFocusProjectFilterOptions } from './focus-controls';
 import type { ContextOrTagMatchMode } from './hierarchy-utils';
+import { applyHideLaterSteps } from './focus-sections';
 import { applyListFilterEdit, EMPTY_LIST_FILTER_STATE, resolveListFilterState, type ListFilterEdit, type ListFilterState } from './list-filter-state';
 import type { ListFilterOptions } from './menu-views-model';
 import { applyFilter, normalizeSavedFilters } from './saved-filters';
@@ -10,13 +11,13 @@ import { resolveFeatureFlags } from './resolve-feature-flags';
 import { getTaskMetadataFilterVisibility } from './task-metadata-filter-visibility';
 import { isTaskFinished } from './task-status';
 import { taskMatchesFilterSearchQuery } from './task-filter-selections';
-import type { AppSettings, FilterCriteria, Project, Task, TaskStatus } from './types';
+import type { AppSettings, FilterCriteria, Project, Section, Task, TaskStatus } from './types';
 
 export const CONTEXTS_FILTER_STATUSES = ['inbox', 'next', 'waiting', 'someday', 'reference'] as const satisfies readonly TaskStatus[];
 
-export function selectContextsFilterTasks(tasks: Task[], criteria: FilterCriteria, projects: Project[]): Task[] {
+export function selectContextsFilterTasks(tasks: Task[], criteria: FilterCriteria, projects: Project[], sections: Section[], now = new Date()): Task[] {
     const pool = criteria.statuses?.length ? tasks : tasks.filter((task) => !isTaskFinished(task));
-    return applyFilter(pool, criteria, { projects, tokenMatchMode: 'all' });
+    return applyHideLaterSteps(applyFilter(pool, criteria, { projects, tokenMatchMode: 'all', now }), tasks, criteria, { now, projects, sections });
 }
 
 export function getContextsSaveCriteria(criteria: FilterCriteria, tokens: string[], matchMode: ContextOrTagMatchMode, searchQueries: readonly string[] = []): FilterCriteria | null {
@@ -35,7 +36,7 @@ export function getContextsSaveCriteria(criteria: FilterCriteria, tokens: string
 }
 
 export function buildContextsFilterModel(input: {
-    tasks: Task[]; projects: Project[]; settings: AppSettings | undefined;
+    tasks: Task[]; projects: Project[]; sections: Section[]; settings: AppSettings | undefined;
     filters: ListFilterState; edit?: ListFilterEdit; savedFilterId?: string | null;
     preservedCriteria?: FilterCriteria; filterSheetOpen?: boolean;
     t: (key: string) => string;
@@ -52,6 +53,7 @@ export function buildContextsFilterModel(input: {
         priorities: selections.priorities, energyLevels: selections.energyLevels, timeEstimates: selections.timeEstimates,
         location: selections.locations[0] ?? '', contextMatchMode: selections.contextMatchMode, tagMatchMode: selections.tagMatchMode,
         ...(selections.anyDateRange ? { anyDateRange: selections.anyDateRange } : {}),
+        ...(selections.hideLaterSteps ? { hideLaterSteps: true } : {}),
     } : input.filters;
     let preservedCriteria = input.preservedCriteria;
     if (input.edit) {
@@ -66,6 +68,7 @@ export function buildContextsFilterModel(input: {
             case 'toggleToken': case 'removeToken': forget('contexts', 'tags', 'excludedContexts', 'excludedTags'); break;
             case 'setAnyDateRange': forget('anyDateRange'); break;
             case 'setCompletedDateRange': forget('completedDateRange'); break;
+            case 'toggleHideLaterSteps': forget('hideLaterSteps'); break;
             case 'setLocation': forget('locations'); break;
             case 'togglePriority': forget('priority'); break;
             case 'toggleEnergyLevel': forget('energy'); break;
@@ -94,5 +97,5 @@ export function buildContextsFilterModel(input: {
         ...(visibility.timeEstimate ? {} : { timeEstimates: undefined, timeEstimateRange: undefined }),
     };
     return { resolved, criteria, options, savedFilters, preservedCriteria, activeSavedFilter: input.edit ? null : activeSavedFilter,
-        tasks: selectContextsFilterTasks(input.tasks, criteria, input.projects).filter((task) => taskMatchesFilterSearchQuery(task, resolved.searchQuery)) };
+        tasks: selectContextsFilterTasks(input.tasks, criteria, input.projects, input.sections).filter((task) => taskMatchesFilterSearchQuery(task, resolved.searchQuery)) };
 }

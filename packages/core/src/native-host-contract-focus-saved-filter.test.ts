@@ -87,6 +87,17 @@ describe('prepared Focus saved filter', () => {
     });
 
 
+    it('saves Hide later steps from the Contexts filter of the phone apps (#1539)', async () => {
+        const host = await open();
+        const controls = { ...DEFAULT_FOCUS_CONTROL_STATE,
+            filters: { ...DEFAULT_FOCUS_CONTROL_STATE.filters, tokens: ['@desk'], statuses: ['next' as const], hideLaterSteps: true } };
+        const request = host.request({ type: 'save', view: 'contexts' }, controls, 'Desk');
+        const prepared = host.prepared(request);
+        expect(prepared.after?.criteria).toMatchObject({ contexts: ['@desk'], statuses: ['next'], hideLaterSteps: true });
+        expect(await host.methods.commitPreparedFocusSavedFilter({ request, prepared })).toEqual({ ok: true, value: prepared.result });
+        expect(host.stored().settings.savedFilters?.[0].criteria.hideLaterSteps).toBe(true);
+    });
+
     it('saves complete Contexts criteria with the existing writer and replays after unrelated changes', async () => {
         const host = await open([filter('sibling')]);
         const criteria = { statuses: ['someday' as const, 'waiting' as const], excludedProjects: ['missing-project'],

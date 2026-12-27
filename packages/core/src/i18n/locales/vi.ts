@@ -1042,6 +1042,7 @@ export const viOverrides: Record<string, string> = {
         'projects.parallelTooltip': 'Song song: nhiều nhiệm vụ Tiếp theo độc lập có thể được hiển thị.',
         'projects.availableNextAction': 'Hành động tiếp theo khả dụng',
         'projects.laterInSequence': 'Sau trong chuỗi',
+        'filters.hideLaterSteps': 'Ẩn các bước sau',
         'projects.projectTypeHelpLabel': 'Trợ giúp loại dự án',
         'projects.projectTypeHelpText': 'Dự án tuần tự hiển thị một hành động khả dụng tại một thời điểm. Dự án song song có thể hiển thị nhiều nhiệm vụ Tiếp theo độc lập.',
         'projects.sequentialScope': 'Phạm vi tuần tự',

@@ -2540,6 +2540,7 @@ export const hiOverrides: Record<string, string> = {
     "projects.archiveHelp": "परियोजना पूरी करने पर उसके खुले कार्य भी पूरे हो जाते हैं और वह पूर्ण में चली जाती है। आप उसे बाद में पुन: सक्रिय कर सकते हैं।",
     "projects.availableNextAction": "उपलब्ध अगली कार्रवाई",
     "projects.laterInSequence": "क्रम में बाद में",
+    "filters.hideLaterSteps": "बाद के चरण छिपाएँ",
     "projects.projectTypeHelpLabel": "परियोजना प्रकार सहायता",
     "projects.projectTypeHelpText": "क्रमबद्ध परियोजनाएँ एक समय में एक उपलब्ध कार्रवाई दिखाती हैं। समानांतर परियोजनाएँ कई स्वतंत्र अगले कार्य दिखा सकती हैं।",
     "projects.sequentialScopeHelpLabel": "क्रमबद्ध दायरा सहायता",

@@ -2578,6 +2578,7 @@ export const trOverrides: Record<string, string> = {
     "projects.archiveHelp": "Bir projeyi tamamlamak açık görevlerini de tamamlar ve projeyi Tamamlanmış'a taşır. Daha sonra yeniden etkinleştirebilirsiniz.",
     "projects.availableNextAction": "Uygun sonraki eylem",
     "projects.laterInSequence": "Sırada daha sonra",
+    "filters.hideLaterSteps": "Sonraki adımları gizle",
     "projects.projectTypeHelpLabel": "Proje türü yardımı",
     "projects.projectTypeHelpText": "Sıralı projeler aynı anda yalnızca bir uygun eylem gösterir. Paralel projeler birden çok bağımsız Sonraki görev gösterebilir.",
     "projects.sequentialScopeHelpLabel": "Sıralı kapsam yardımı",

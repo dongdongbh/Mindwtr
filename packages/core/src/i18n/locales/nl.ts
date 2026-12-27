@@ -2001,6 +2001,7 @@ export const nlOverrides: Record<string, string> = {
     "projects.parallelTooltip": "Parallel: meerdere onafhankelijke volgende taken kunnen worden getoond.",
     "projects.availableNextAction": "Beschikbare volgende actie",
     "projects.laterInSequence": "Later in de reeks",
+    "filters.hideLaterSteps": "Latere stappen verbergen",
     "projects.projectTypeHelpLabel": "Hulp bij projecttype",
     "projects.projectTypeHelpText": "Sequentiële projecten tonen één beschikbare actie tegelijk. Parallelle projecten kunnen meerdere onafhankelijke volgende taken tonen.",
     "projects.sequentialScopeHelpLabel": "Hulp bij sequentieel bereik",

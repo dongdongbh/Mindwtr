@@ -998,6 +998,7 @@ export const frOverrides: Record<string, string> = {
         'projects.parallelTooltip': 'Parallèle : plusieurs prochaines actions indépendantes peuvent être affichées.',
         'projects.availableNextAction': 'Prochaine action disponible',
         'projects.laterInSequence': 'Plus loin dans la séquence',
+        'filters.hideLaterSteps': 'Masquer les étapes suivantes',
         'projects.projectTypeHelpLabel': 'Aide sur le type de projet',
         'projects.projectTypeHelpText': 'Les projets séquentiels sont des projets qui nécessitent que les tâches soient effectuées dans un ordre spécifique. Les projets parallèles sont des projets où les tâches peuvent être effectuées dans n’importe quel ordre.',
         'projects.sequentialScope': 'Portée séquentielle',

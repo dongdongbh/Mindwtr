@@ -1213,6 +1213,7 @@ export const zhHans: Record<string, string> = {
         'projects.parallelTooltip': '并行：多个独立的下一步任务可以同时浮现。',
         'projects.availableNextAction': '当前可执行步骤',
         'projects.laterInSequence': '顺序中的后续步骤',
+        'filters.hideLaterSteps': '隐藏后续步骤',
         'projects.projectTypeHelpLabel': '项目类型帮助',
         'projects.projectTypeHelpText': '顺序项目一次只浮现一个可执行步骤。并行项目可以同时浮现多个独立的下一步任务。',
         'projects.sequentialScope': '顺序范围',

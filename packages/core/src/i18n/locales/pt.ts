@@ -2633,6 +2633,7 @@ export const ptOverrides: Record<string, string> = {
     "projects.archiveHelp": "Concluir um projeto também conclui suas tarefas em aberto e o move para Concluído. Você pode reativá-lo depois.",
     "projects.availableNextAction": "Próxima ação disponível",
     "projects.laterInSequence": "Mais adiante na sequência",
+    "filters.hideLaterSteps": "Ocultar etapas posteriores",
     "projects.projectTypeHelpLabel": "Ajuda sobre o tipo de projeto",
     "projects.projectTypeHelpText": "Projetos sequenciais exibem uma ação disponível por vez. Projetos paralelos podem exibir várias próximas tarefas independentes.",
     "projects.sequentialScopeHelpLabel": "Ajuda sobre o escopo sequencial",

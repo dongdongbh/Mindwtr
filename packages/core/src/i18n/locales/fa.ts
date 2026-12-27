@@ -1213,6 +1213,7 @@ export const faOverrides: Record<string, string> = {
         'projects.parallelTooltip': 'موازی: چند کار مستقل بعدی می‌توانند هم‌زمان نمایش داده شوند.',
         'projects.availableNextAction': 'اقدام بعدی در دسترس',
         'projects.laterInSequence': 'بعدتر در ترتیب',
+        'filters.hideLaterSteps': 'پنهان کردن گام‌های بعدی',
         'projects.projectTypeHelpLabel': 'راهنمای نوع پروژه',
         'projects.projectTypeHelpText': 'پروژه‌های ترتیبی یک اقدام در دسترس را در هر زمان نمایش می‌دهند. پروژه‌های موازی می‌توانند چند کار بعدی مستقل را نمایش دهند.',
         'projects.sequentialScope': 'دامنه ترتیب',

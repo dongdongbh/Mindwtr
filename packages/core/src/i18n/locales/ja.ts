@@ -1230,6 +1230,7 @@ export const jaOverrides: Record<string, string> = {
         'projects.parallelTooltip': '並行：独立した「次のアクション」を同時に複数表示できます。',
         'projects.availableNextAction': '着手できる次のアクション',
         'projects.laterInSequence': '順番待ち',
+        'filters.hideLaterSteps': '後のステップを非表示',
         'projects.projectTypeHelpLabel': 'プロジェクトの進め方について',
         'projects.projectTypeHelpText': '「順次」のプロジェクトは、着手できるアクションを一度に1つだけ表示します。「並行」のプロジェクトは、独立した次のアクションを複数同時に表示できます。',
         'projects.sequentialScope': '順次の適用範囲',

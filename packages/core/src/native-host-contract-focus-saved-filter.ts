@@ -87,7 +87,7 @@ const validRawFilter = (value: unknown): value is SavedFilter => {
         && (!Array.isArray(criteria[key]) || !(criteria[key] as unknown[]).every((part) => typeof part === 'string')))
         || ['contextMatchMode', 'tagMatchMode'].some((key) => criteria[key] != null
             && criteria[key] !== 'any' && criteria[key] !== 'all')
-        || ['hasDescription', 'isStarred'].some((key) => criteria[key] != null
+        || ['hasDescription', 'isStarred', 'hideLaterSteps'].some((key) => criteria[key] != null
             && typeof criteria[key] !== 'boolean')
         || ['dueDateRange', 'startDateRange', 'anyDateRange', 'completedDateRange', 'timeEstimateRange'].some((key) =>
             criteria[key] != null && !record(criteria[key]))) return false;
@@ -193,7 +193,7 @@ const readPrepared = (value: unknown): PreparedFocusSavedFilter | null => {
             locations: selections.location.trim() ? [selections.location.trim()] : [],
             priorities: selections.priorities, energyLevels: selections.energyLevels,
             timeEstimates: selections.timeEstimates, contextMatchMode: selections.contextMatchMode,
-            tagMatchMode: selections.tagMatchMode, anyDateRange: selections.anyDateRange }), ...request.controls.preservedCriteria };
+            tagMatchMode: selections.tagMatchMode, anyDateRange: selections.anyDateRange, hideLaterSteps: selections.hideLaterSteps }), ...request.controls.preservedCriteria };
         if (request.operation.type === 'save' && request.operation.view === 'contexts'
             && getContextsSaveCriteria(visibleMaximum, [], 'all', [request.controls.filters.searchQuery]) === null) return null;
         if (!same(scope.creation.currentCriteria, visibleMaximum)

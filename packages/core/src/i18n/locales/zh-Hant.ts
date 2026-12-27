@@ -1213,6 +1213,7 @@ export const zhHant: Record<string, string> = {
         'projects.parallelTooltip': '並行：多個獨立的下一步任務可以同時浮現。',
         'projects.availableNextAction': '當前可執行步驟',
         'projects.laterInSequence': '順序中的後續步驟',
+        'filters.hideLaterSteps': '隱藏後續步驟',
         'projects.projectTypeHelpLabel': '專案類型幫助',
         'projects.projectTypeHelpText': '順序專案一次只浮現一個可執行步驟。並行專案可以同時浮現多個獨立的下一步任務。',
         'projects.sequentialScope': '順序範圍',

@@ -1204,6 +1204,7 @@ export const itOverrides: Record<string, string> = {
         'projects.archiveConfirm': 'Archiviare questo progetto e contrassegnare le attività incomplete come completate?',
         "projects.availableNextAction": "Prossimo passo disponibile",
         'projects.laterInSequence': 'Più avanti nella sequenza',
+        'filters.hideLaterSteps': 'Nascondi i passaggi successivi',
         'projects.projectTypeHelpLabel': 'Aiuto tipo progetto',
         "projects.projectTypeHelpText": "I progetti sequenziali mostrano una sola azione disponibile alla volta. I progetti paralleli possono mostrare più attività indipendenti in Prossimi passi.",
         'projects.sequential': 'Sequenziale',

@@ -1229,6 +1229,7 @@ const labels = {
         'projects.parallelTooltip': 'Parallel: multiple independent Next tasks can be surfaced.',
         'projects.availableNextAction': 'Available next action',
         'projects.laterInSequence': 'Later in sequence',
+        'filters.hideLaterSteps': 'Hide later steps',
         'projects.projectTypeHelpLabel': 'Project type help',
         'projects.projectTypeHelpText': 'Sequential projects surface one available action at a time. Parallel projects can surface multiple independent Next tasks.',
         'projects.sequentialScope': 'Sequential Scope',

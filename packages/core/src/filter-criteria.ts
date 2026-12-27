@@ -21,6 +21,7 @@ export type FilterSelections = {
     projects: string[];
     excludedProjects?: string[];
     statuses?: TaskStatus[];
+    hideLaterSteps?: boolean;
     locations: string[];
     priorities: TaskPriority[];
     energyLevels: TaskEnergyLevel[];
@@ -63,6 +64,7 @@ export function criteriaFromSelections(selections: Partial<FilterSelections>): F
         ...(priorities.length > 0 ? { priority: priorities } : {}),
         ...(energyLevels.length > 0 ? { energy: energyLevels } : {}),
         ...(timeEstimates.length > 0 ? { timeEstimates } : {}),
+        ...(selections.hideLaterSteps ? { hideLaterSteps: true } : {}),
     };
 }
 
@@ -77,6 +79,7 @@ export function selectionsFromCriteria(criteria: FilterCriteria | undefined): Fi
         projects: normalized.projects ?? [],
         ...(normalized.excludedProjects ? { excludedProjects: normalized.excludedProjects } : {}),
         ...(normalized.statuses ? { statuses: normalized.statuses } : {}),
+        ...(normalized.hideLaterSteps ? { hideLaterSteps: true } : {}),
         locations: normalized.locations ?? [],
         priorities: (normalized.priority ?? []).filter((priority): priority is TaskPriority => priority !== 'none'),
         energyLevels: normalized.energy ?? [],
@@ -111,5 +114,6 @@ export function countActiveFilterCriteria(criteria: FilterCriteria | undefined):
         + (normalized.timeEstimateRange ? 1 : 0)
         + (normalized.hasDescription !== undefined ? 1 : 0)
         + (normalized.isStarred !== undefined ? 1 : 0)
+        + (normalized.hideLaterSteps ? 1 : 0)
     );
 }

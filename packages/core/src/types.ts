@@ -357,6 +357,7 @@ export interface FilterCriteria {
     timeEstimates?: TimeEstimateFilterValue[];
     hasDescription?: boolean;
     isStarred?: boolean;
+    hideLaterSteps?: boolean;
 }
 
 export interface SavedFilter {

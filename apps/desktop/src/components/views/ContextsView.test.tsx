@@ -112,6 +112,65 @@ describe('ContextsView', () => {
         expect(screen.getByText('Someday meeting')).toBeInTheDocument();
     });
 
+    describe('Hide later steps (#1539)', () => {
+        const steps = (firstStatus: Task['status'] = 'next') => [
+            makeTask('call', { title: 'Call movers', projectId: 'move', order: 1, contexts: ['@Phone'], status: firstStatus }),
+            makeTask('pack', { title: 'Pack boxes', projectId: 'move', order: 2, contexts: ['@Office'] }),
+            makeTask('label', { title: 'Label boxes', projectId: 'move', order: 3, contexts: ['@Office'] }),
+        ];
+        const setSteps = (tasks: Task[], isSequential = true) => {
+            const projects: Project[] = [{ id: 'move', title: 'Move house', status: 'active', color: '#111111', order: 0, tagIds: [], isSequential, createdAt: now, updatedAt: now }];
+            useTaskStore.setState((state) => ({ tasks, _allTasks: tasks, projects, _allProjects: projects, lastDataChangeAt: state.lastDataChangeAt + 1 }));
+        };
+        const choice = () => screen.queryByRole<HTMLInputElement>('checkbox', { name: 'Hide later steps' });
+        const openFilters = () => fireEvent.click(screen.getByRole('button', { name: 'Filters' }));
+
+        it('hides steps that wait, can be switched off by its chip, and stays visible while on', () => {
+            setSteps(steps());
+            renderContextsView();
+            expect(screen.getByText('Pack boxes')).toBeInTheDocument();
+            openFilters();
+            expect(choice()).not.toBeChecked();
+            fireEvent.click(choice()!);
+            expect(screen.getByText('Call movers')).toBeInTheDocument();
+            expect(screen.queryByText('Pack boxes')).not.toBeInTheDocument();
+            expect(screen.queryByText('Label boxes')).not.toBeInTheDocument();
+
+            act(() => setSteps([steps('done')[0], steps()[1]]));
+            expect(screen.getByText('Pack boxes')).toBeInTheDocument();
+            expect(choice()).toBeChecked();
+            fireEvent.click(screen.getByRole('button', { name: 'Remove filter: Hide later steps' }));
+            expect(choice()).toBeNull();
+
+            act(() => setSteps(steps()));
+            expect(choice()).not.toBeChecked();
+            expect(screen.getByText('Pack boxes')).toBeInTheDocument();
+        });
+
+        it('is not offered when no step waits for an earlier one', () => {
+            setSteps(steps(), false);
+            renderContextsView();
+            openFilters();
+            expect(choice()).toBeNull();
+        });
+
+        it('comes back with a saved filter, survives an edit of another field and can be switched off there', () => {
+            setSteps(steps());
+            useTaskStore.setState({ settings: { savedFilters: [{ id: 'office', name: 'Office steps', view: 'contexts', createdAt: now, updatedAt: now,
+                criteria: { statuses: ['next', 'waiting'], hideLaterSteps: true } }] } });
+            renderContextsView();
+            fireEvent.click(screen.getByRole('button', { name: 'Office steps' }));
+            expect(screen.queryByText('Pack boxes')).not.toBeInTheDocument();
+            openFilters();
+            fireEvent.click(screen.getByRole('button', { name: 'Remove filter: Waiting' }));
+            expect(screen.queryByText('Pack boxes')).not.toBeInTheDocument();
+            expect(screen.getAllByRole('button', { name: 'Remove filter: Hide later steps' })).toHaveLength(1);
+            fireEvent.click(choice()!);
+            expect(screen.getByText('Pack boxes')).toBeInTheDocument();
+            expect(screen.queryByRole('button', { name: 'Remove filter: Hide later steps' })).toBeNull();
+        });
+    });
+
     it('keeps Reference visible when opening Context filters', () => {
         const tasks = [makeTask('note', { title: 'Meeting notes', status: 'reference', contexts: ['@Office'] })];
         useTaskStore.setState({ tasks, _allTasks: tasks });

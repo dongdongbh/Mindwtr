@@ -275,6 +275,7 @@ export function normalizeFilterCriteria(value: unknown): FilterCriteria {
 
     if (typeof value.hasDescription === 'boolean') criteria.hasDescription = value.hasDescription;
     if (typeof value.isStarred === 'boolean') criteria.isStarred = value.isStarred;
+    if (value.hideLaterSteps === true) criteria.hideLaterSteps = true;
 
     return criteria;
 }
@@ -303,6 +304,7 @@ export function hasActiveFilterCriteria(criteria: FilterCriteria | undefined): b
         || normalized.timeEstimates?.length
         || normalized.hasDescription !== undefined
         || normalized.isStarred !== undefined
+        || normalized.hideLaterSteps
     );
 }
 

@@ -4,6 +4,7 @@
 import { hasTimeComponent, isDueForReview, safeParseDate, safeParseDueDate } from './date';
 import { applyFilter } from './saved-filters';
 import { isTaskCountedAsFocused } from './store-helpers';
+import { isTaskActionable } from './task-status';
 import {
     getFocusSequentialFirstTaskIds,
     getTaskSequencing,
@@ -165,6 +166,36 @@ export interface FocusListContext {
     sortOrder?: 'asc' | 'desc';
 }
 
+type StepContext = Pick<FocusListContext, 'now' | 'projects' | 'sections'>;
+
+function createWaitsForEarlierStep(tasks: Task[], { now, projects, sections }: StepContext): (task: Task) => boolean {
+    const sequencing = getTaskSequencing(projects, sections);
+    const firstStepIds = getFocusSequentialFirstTaskIds(tasks, sequencing.sequentialProjectIds, {
+        now,
+        sectionScopedProjectIds: sequencing.sectionScopedProjectIds,
+        sequentialSectionKeys: sequencing.sequentialSectionKeys,
+        sections,
+    });
+    return (task) => isTaskSequenceBlocked(task, sequencing, firstStepIds);
+}
+
+export function getLaterStepIds(areaTasks: readonly Task[], context: StepContext): Set<string> {
+    const openTasks = areaTasks.filter(isTaskActionable);
+    const waitsForEarlierStep = createWaitsForEarlierStep(openTasks, context);
+    return new Set(openTasks.filter((task) => (
+        task.status === 'next'
+        && !task.isFocusedToday
+        && !isDueForReview(task.reviewAt, context.now)
+        && waitsForEarlierStep(task)
+    )).map((task) => task.id));
+}
+
+export function applyHideLaterSteps(matched: Task[], areaTasks: readonly Task[], criteria: FilterCriteria, context: StepContext): Task[] {
+    if (!criteria.hideLaterSteps) return matched;
+    const laterStepIds = getLaterStepIds(areaTasks, context);
+    return matched.filter((task) => !laterStepIds.has(task.id));
+}
+
 export function deriveFocusTaskLists(pools: FocusPools, ctx: FocusListContext): FocusTaskLists {
     const { now, projects, sections, sortBy, prioritiesEnabled } = ctx;
     const isDefaultSort = sortBy === DEFAULT_FOCUS_SORT_BY;
@@ -194,14 +225,7 @@ export function deriveFocusTaskLists(pools: FocusPools, ctx: FocusListContext): 
     );
 
 
-    const sequencing = getTaskSequencing(projects, sections);
-    const sequentialFirstTaskIds = getFocusSequentialFirstTaskIds(pools.base, sequencing.sequentialProjectIds, {
-        now,
-        sectionScopedProjectIds: sequencing.sectionScopedProjectIds,
-        sequentialSectionKeys: sequencing.sequentialSectionKeys,
-        sections,
-    });
-    const isSequentialBlocked = (task: Task) => isTaskSequenceBlocked(task, sequencing, sequentialFirstTaskIds);
+    const isSequentialBlocked = createWaitsForEarlierStep(pools.base, { now, projects, sections });
 
 
     const todayBounds = getTodayBounds(now);

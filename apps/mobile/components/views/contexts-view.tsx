@@ -87,6 +87,7 @@ export function ContextsView({ initialSavedFilterId, initialContext }: { initial
   const {
     tasks,
     projects,
+    sections,
     areas,
     updateTask,
     deleteTask,
@@ -99,6 +100,7 @@ export function ContextsView({ initialSavedFilterId, initialContext }: { initial
   } = useTaskStore((state) => ({
     tasks: state.tasks,
     projects: state.projects,
+    sections: state.sections,
     areas: state.areas,
     updateTask: state.updateTask,
     deleteTask: state.deleteTask,
@@ -167,9 +169,9 @@ export function ContextsView({ initialSavedFilterId, initialContext }: { initial
       applyContextFilter(filter); setSaveFilterVisible(false);
     } catch { showToast({ message: t('common.error'), tone: 'error' }); }
   };
-  const scopedTasks = useMemo(() => selectContextsFilterTasks(visibleTasks, filters.criteria, projects)
+  const scopedTasks = useMemo(() => selectContextsFilterTasks(visibleTasks, filters.criteria, projects, sections)
     .filter((task) => !filters.searchQuery.trim() || `${task.title} ${task.description ?? ''}`.toLowerCase().includes(filters.searchQuery.trim().toLowerCase())),
-    [visibleTasks, filters.criteria, filters.searchQuery, projects]);
+    [visibleTasks, filters.criteria, filters.searchQuery, projects, sections]);
 
   const requestedTokens = useMemo(() => getContextsRouteTokens(token), [token]);
 

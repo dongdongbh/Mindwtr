@@ -1150,6 +1150,7 @@ export const koOverrides: Record<string, string> = {
         'projects.parallelTooltip': '병렬: 여러 독립적인 다음 행동이 표시될 수 있습니다.',
         'projects.availableNextAction': '사용 가능한 다음 행동',
         'projects.laterInSequence': '순서상 나중',
+        'filters.hideLaterSteps': '이후 단계 숨기기',
         'projects.projectTypeHelpLabel': '프로젝트 유형 도움말',
         'projects.projectTypeHelpText': '순차적 프로젝트는 한 번에 하나의 사용 가능한 행동을 표시합니다. 병렬 프로젝트는 여러 독립적인 다음 할 일을 표시할 수 있습니다.',
         'projects.sequentialScope': '순차 범위',

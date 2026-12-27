@@ -1201,6 +1201,7 @@ export const ukOverrides: Record<string, string> = {
     "projects.parallelTooltip": "Паралельно: кілька незалежних наступних завдань можуть з’явитися на поверхні.",
     "projects.availableNextAction": "Доступна наступна дія",
     "projects.laterInSequence": "Далі по черзі",
+    "filters.hideLaterSteps": "Приховати наступні кроки",
     "projects.projectTypeHelpLabel": "Допомога типу проекту",
     "projects.projectTypeHelpText": "Послідовні проєкти показують одну доступну дію за раз. Паралельні проєкти можуть показувати кілька незалежних наступних завдань.",
     "projects.sequentialScope": "Послідовний обсяг",

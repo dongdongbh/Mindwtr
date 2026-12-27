@@ -1208,6 +1208,7 @@ export const daOverrides: Record<string, string> = {
     'projects.parallelTooltip': 'Parallel: flere uafhængige Næste opgaver kan dukke op.',
     'projects.availableNextAction': 'Tilgængelig næste handling',
     'projects.laterInSequence': 'Senere i rækkefølge',
+    'filters.hideLaterSteps': 'Skjul senere trin',
     'projects.projectTypeHelpLabel': 'Hjælp til projekttype',
     'projects.projectTypeHelpText':
         'Sekventielle projekter viser én tilgængelig handling ad gangen. Parallelle projekter kan vise flere uafhængige Næste-opgaver.',

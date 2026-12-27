@@ -176,6 +176,10 @@ export function buildAdvancedFilterCriteriaChips(
         });
     }
 
+    if (criteria.hideLaterSteps) {
+        chips.push({ id: 'hideLaterSteps', label: resolveText(options, 'filters.hideLaterSteps', 'Hide later steps') });
+    }
+
     return chips;
 }
 
@@ -258,6 +262,11 @@ export function removeAdvancedFilterCriteriaChip(criteria: FilterCriteria, chipI
 
     if (chipId === 'isStarred') {
         const { isStarred: _removed, ...next } = criteria;
+        return next;
+    }
+
+    if (chipId === 'hideLaterSteps') {
+        const { hideLaterSteps: _removed, ...next } = criteria;
         return next;
     }
 

@@ -1203,6 +1203,7 @@ export const idOverrides: Record<string, string> = {
     'projects.parallelTooltip': 'Paralel: beberapa tugas Berikutnya yang independen dapat ditampilkan sekaligus.',
     'projects.availableNextAction': 'Tindakan berikutnya yang tersedia',
     'projects.laterInSequence': 'Urutan berikutnya',
+    'filters.hideLaterSteps': 'Sembunyikan langkah berikutnya',
     'projects.projectTypeHelpLabel': 'Bantuan jenis proyek',
     'projects.projectTypeHelpText': 'Proyek berurutan menampilkan satu tindakan yang tersedia pada satu waktu. Proyek paralel dapat menampilkan beberapa tugas Berikutnya yang independen.',
     'projects.sequentialScope': 'Cakupan Berurutan',

@@ -87,6 +87,7 @@ const legacySavedFilterProjection = (filter: SavedFilter, inventedAt: string | u
 
     delete criteria.anyDateRange;
     delete criteria.completedDateRange;
+    delete criteria.hideLaterSteps;
     delete criteria.excludedProjects;
     if (Array.isArray(criteria.timeEstimates)) {
         criteria.timeEstimates = criteria.timeEstimates.filter((estimate) => estimate !== 'none');

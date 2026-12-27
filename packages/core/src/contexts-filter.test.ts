@@ -47,10 +47,10 @@ describe('Context filters', () => {
     it('selects Someday before matching contexts and keeps an empty result empty', () => {
         const tasks = [...CONTEXTS_FILTER_STATUSES, 'done', 'archived'].map((status) => task(status, status as TaskStatus));
         const criteria: FilterCriteria = { contexts: ['@person'], statuses: ['waiting', 'someday'] };
-        expect(selectContextsFilterTasks(tasks, criteria, []).map((row) => row.id)).toEqual(['waiting', 'someday']);
-        expect(selectContextsFilterTasks(tasks, { ...criteria, excludedProjects: [SAVED_FILTER_NO_PROJECT_ID] }, [])).toEqual([]);
-        expect(selectContextsFilterTasks(tasks, {}, []).map((row) => row.id)).toContain('reference');
-        expect(selectContextsFilterTasks(tasks, {}, []).map((row) => row.id)).not.toContain('done');
+        expect(selectContextsFilterTasks(tasks, criteria, [], []).map((row) => row.id)).toEqual(['waiting', 'someday']);
+        expect(selectContextsFilterTasks(tasks, { ...criteria, excludedProjects: [SAVED_FILTER_NO_PROJECT_ID] }, [], [])).toEqual([]);
+        expect(selectContextsFilterTasks(tasks, {}, [], []).map((row) => row.id)).toContain('reference');
+        expect(selectContextsFilterTasks(tasks, {}, [], []).map((row) => row.id)).not.toContain('done');
     });
 
     it('saves a representable Contexts scope and preserves future criteria through edits', () => {
@@ -66,7 +66,7 @@ describe('Context filters', () => {
         expect(getContextsSaveCriteria({ statuses: ['next'] }, ['@person/emma'], 'all', ['', 'needle'])).toBeNull();
         const full = { statuses: ['next', 'someday'], excludedProjects: ['p1'], futureCriterion: { enabled: true } };
         const saved: SavedFilter = { id: 'emma', name: 'Emma', view: 'contexts', criteria: full as FilterCriteria, createdAt: stamp, updatedAt: stamp };
-        const model = buildContextsFilterModel({ tasks: [task('next'), task('someday', 'someday')], projects: [project('p1')], settings: { savedFilters: [saved] },
+        const model = buildContextsFilterModel({ tasks: [task('next'), task('someday', 'someday')], projects: [project('p1')], sections: [], settings: { savedFilters: [saved] },
             filters: EMPTY_LIST_FILTER_STATE, savedFilterId: saved.id, edit: { type: 'cycleProject', value: 'p2' }, t: (key) => key });
         expect(model.criteria).toMatchObject({ statuses: ['next', 'someday'], excludedProjects: ['p1'], projects: ['p2'], futureCriterion: { enabled: true } });
         expect(getContextsSaveCriteria(model.criteria, [], 'all')).toMatchObject({ futureCriterion: { enabled: true } });
@@ -77,7 +77,7 @@ describe('Context filters', () => {
         const filter: SavedFilter = { id: 'unestimated', name: 'Unestimated', view: 'contexts', criteria, createdAt: stamp, updatedAt: stamp };
         const tasks = [task('plain'), task('estimated', 'next', { timeEstimate: '15min' })];
         const data: AppData = { tasks, projects: [], areas: [], sections: [], settings: { savedFilters: [filter] } };
-        const contexts = () => buildContextsFilterModel({ tasks, projects: [], settings: data.settings, filters: EMPTY_LIST_FILTER_STATE,
+        const contexts = () => buildContextsFilterModel({ tasks, projects: [], sections: [], settings: data.settings, filters: EMPTY_LIST_FILTER_STATE,
             savedFilterId: filter.id, t: (key) => key });
         const widget = () => buildWidgetPayload(data, 'en', { listIds: ['filter:unestimated'] }).lists!['filter:unestimated'];
         expect(contexts().resolved.state.timeEstimates).toEqual(['none']);

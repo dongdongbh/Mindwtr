@@ -2516,6 +2516,7 @@ export const arOverrides: Record<string, string> = {
     "projects.archiveHelp": "إكمال المشروع يُكمل أيضًا مهامه المفتوحة وينقله إلى «مكتمل». يمكنك إعادة تنشيطه لاحقًا.",
     "projects.availableNextAction": "الإجراء التالي المتاح",
     "projects.laterInSequence": "لاحقًا في التسلسل",
+    "filters.hideLaterSteps": "إخفاء الخطوات اللاحقة",
     "projects.projectTypeHelpLabel": "مساعدة نوع المشروع",
     "projects.projectTypeHelpText": "تُظهر المشاريع التسلسلية إجراءً متاحًا واحدًا في كل مرة. ويمكن أن تُظهر المشاريع المتوازية عدة مهام تالية مستقلة.",
     "projects.sequentialScopeHelpLabel": "مساعدة نطاق التسلسل",

@@ -1,6 +1,6 @@
 import { normalizeBulkTaskTokenInput, type BulkTaskTokenField } from './bulk-task-tokens';
 import { getUsedTaskTokens } from './task-token-usage';
-import { buildFocusTaskSections, DEFAULT_FOCUS_SORT_BY, type FocusTaskLists, type FocusTaskSection } from './focus-sections';
+import { applyHideLaterSteps, buildFocusTaskSections, DEFAULT_FOCUS_SORT_BY, type FocusTaskLists, type FocusTaskSection } from './focus-sections';
 import type { FocusWidgetFilter } from './focus-widget-filter';
 import { compareSomedayTasks, compareWaitingTasks } from './menu-views-model';
 import { applyFilter, normalizeSavedFilters } from './saved-filters';
@@ -185,7 +185,8 @@ function buildSavedFilterList(filter: SavedFilter, context: WidgetListContext): 
     const pool = status ? activeTasks.filter((task) => task.status === status)
         : includeReference ? [...activeTasks, ...(context.referenceTasks ?? [])] : activeTasks;
     const projects = data.projects || [];
-    const matched = applyFilter(pool, criteria, { projects, tokenMatchMode: 'all', now: context.now });
+    const matched = applyHideLaterSteps(applyFilter(pool, criteria, { projects, tokenMatchMode: 'all', now: context.now }), activeTasks, criteria,
+        { now: context.now ?? new Date(), projects, sections: data.sections || [] });
     if (filter.criteria.excludedProjects?.length || ((filter.view === 'contexts' || filter.view === 'all') && filter.criteria.statuses?.length)) {
         try { logInfo('Context filter projected for widget', { scope: 'widget-lists', category: 'unknown', force: true, context: {
             releaseCheck: 'v1.3.8/context-filter-criteria', count: matched.length, outcome: 'projected',

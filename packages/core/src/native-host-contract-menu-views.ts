@@ -319,7 +319,7 @@ export const isPreservedFilterCriteria = (value: unknown): value is FilterCriter
         'energy', 'priority', 'statuses', 'assignedTo', 'locations', 'timeEstimates'];
     return arrays.every((key) => value[key] == null || isTextList(value[key]))
         && ['dueDateRange', 'startDateRange', 'anyDateRange', 'completedDateRange', 'timeEstimateRange'].every((key) => value[key] == null || isObjectRecord(value[key]))
-        && ['hasDescription', 'isStarred'].every((key) => value[key] == null || typeof value[key] === 'boolean')
+        && ['hasDescription', 'isStarred', 'hideLaterSteps'].every((key) => value[key] == null || typeof value[key] === 'boolean')
         && ['contextMatchMode', 'tagMatchMode'].every((key) => value[key] == null || MATCH_MODES.has(value[key] as string));
 };
 
@@ -353,6 +353,7 @@ const FILTER_STATE_CHECKS: Record<keyof ListFilterState, (value: unknown) => boo
     tagMatchMode: (value) => MATCH_MODES.has(value as string),
     anyDateRange: isFilterDateRange,
     completedDateRange: isFilterCompletedDateRange,
+    hideLaterSteps: (value) => value === true,
 };
 
 
@@ -393,6 +394,7 @@ export const isFilterEdit = (edit: unknown): edit is ListFilterEdit => {
             return edit.value === null || isFilterCompletedDateRange(edit.value);
         case 'setMatchMode':
             return (edit.kind === 'context' || edit.kind === 'tag') && MATCH_MODES.has(edit.value as string);
+        case 'toggleHideLaterSteps':
         case 'clear':
             return true;
         default:
