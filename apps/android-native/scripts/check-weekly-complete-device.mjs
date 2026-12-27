@@ -122,8 +122,9 @@ const prompt = (nodes) => Boolean(tagged(nodes, 'review-complete-project-prompt'
 let injected = false;
 const originalAccelerometer = sh('settings get system accelerometer_rotation');
 const originalRotation = sh('settings get system user_rotation');
+const originalFontScale = sh('settings get system font_scale');
 const restore = async () => {
-    for (const [name, value] of [['user_rotation', originalRotation], ['accelerometer_rotation', originalAccelerometer]]) {
+    for (const [name, value] of [['user_rotation', originalRotation], ['accelerometer_rotation', originalAccelerometer], ['font_scale', originalFontScale]]) {
         try { sh(value === 'null' ? `settings delete system ${name}` : `settings put system ${name} ${value}`); } catch (error) { console.error(`restore ${name}: ${error.message}`); }
     }
     if (!injected) return;
@@ -210,6 +211,17 @@ try {
     nodes = await waitFor('the areas to close', (current) => !tagged(current, 'review-project-area-sheet') && onWeekly(current), 15_000);
     await sleep(1500);
     check(core('read', pullDatabase('row-area')).idleArea === ids.area && stays(nodes), `(c) More > Area moves ${names.idle} to ${names.area} and the review stays on the step (#1459)`);
+
+    sh('settings put system font_scale 2.0');
+    nodes = await device.revealNode((current) => tagged(current, `review-project-menu-${ids.busy}`), "the project's More at 200 % text").then(screen);
+    shoot('row-large-text');
+    const name = nodes.find((node) => node.text === names.busy) ?? fail('no project name at 200 % text');
+    const [nameLeft, nameTop, nameRight, nameBottom] = box(name);
+    const [cardLeft, , cardRight] = box(withDescription(nodes, names.busy));
+    const addTask = nodes.filter((node) => node.text === en['nav.addTask'] && box(node)[1] > nameTop).sort((a, b) => box(a)[1] - box(b)[1])[0] ?? fail('no Add Task at 200 % text');
+    check(nameRight - nameLeft > (cardRight - cardLeft) * 0.8 && box(addTask)[1] >= nameBottom, '(f) at 200 % text the project name has the width of the card, and Add Task is below it');
+    sh(`settings put system font_scale ${originalFontScale === 'null' ? '1.0' : originalFontScale}`);
+    await waitFor('the step at the first text size', stays, 20_000);
 
     await openRowMenu(ids.busy, 'rename');
     nodes = await waitFor('the current name', (current) => field(current)?.text === names.busy, 15_000);
