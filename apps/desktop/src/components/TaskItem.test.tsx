@@ -54,6 +54,22 @@ describe('TaskItem', () => {
         });
     });
 
+    it.each([['%John', 'John'], ['%"John Smith"', 'John Smith']])('creates and assigns the person typed as %s in the title of an existing task (#849)', async (typed, name) => {
+        const task: Task = { ...mockTask, id: 'person-in-title', title: 'Task name' };
+        const updateTask = vi.fn(async () => ({ success: true }));
+        useTaskStore.setState({ _allTasks: [task], _allPeople: [], updateTask });
+        const view = render(<LanguageProvider><TaskItem task={task} enableDoubleClickEdit /></LanguageProvider>);
+        fireEvent.doubleClick(view.getByText(task.title));
+        const title = view.getByRole('combobox', { name: 'Title' }) as HTMLInputElement;
+        const text = `Task name ${typed}`;
+        fireEvent.change(title, { target: { value: text, selectionStart: text.length } });
+        fireEvent.click(view.getByRole('option', { name: `New Person "${name}"` }));
+        await waitFor(() => expect(title).toHaveValue('Task name'));
+        expect(useTaskStore.getState()._allPeople.map((person) => person.name)).toEqual([name]);
+        fireEvent.click(view.getByRole('button', { name: 'Save' }));
+        await waitFor(() => expect(updateTask).toHaveBeenCalledWith(task.id, expect.objectContaining({ assignedTo: name })));
+    });
+
     it('releases editor ownership when a saved task leaves the list before its write returns', async () => {
         const first: Task = { ...mockTask, id: 'deferred-editor', title: 'Defer this task', status: 'next' };
         const second: Task = { ...mockTask, id: 'other-editor', title: 'Edit another task', status: 'next' };

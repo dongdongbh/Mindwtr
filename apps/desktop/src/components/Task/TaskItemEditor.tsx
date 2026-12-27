@@ -931,6 +931,7 @@ export function TaskItemEditor({
                         projects={projects}
                         contexts={inputContexts}
                         people={inputPeople}
+                        createPersonLabel={tFallback(t, 'people.new', 'New Person')}
                         areas={areas}
                         onCreateProject={onCreateProject}
                         onAcceptSuggestion={handleTitleSuggestionAccept}

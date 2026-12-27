@@ -596,3 +596,73 @@ describe('TaskInput autocomplete', () => {
         });
     });
 });
+
+describe('TaskInput people (#849)', () => {
+    const typePerson = async (text: string, { creatable = true, accept = true }: { creatable?: boolean; accept?: boolean } = {}) => {
+        const onChange = vi.fn();
+        const onAcceptSuggestion = vi.fn(async () => accept);
+        const onKeyDown = vi.fn();
+        function Title() {
+            const [value, setValue] = useState('');
+            onChange.mockImplementation(setValue);
+            return <TaskInput value={value} onChange={onChange} projects={[]} contexts={[]} people={['Ann Lee']}
+                createPersonLabel={creatable ? 'New Person' : undefined} onAcceptSuggestion={onAcceptSuggestion} onKeyDown={onKeyDown} />;
+        }
+        const view = render(<Title />);
+        const input = view.getByRole('combobox') as HTMLInputElement;
+        fireEvent.change(input, { target: { value: text, selectionStart: text.length } });
+        const options = () => view.queryAllByRole('option').map((option) => option.textContent);
+        return { input, options, onChange, onAcceptSuggestion, onKeyDown };
+    };
+
+    it.each([
+        ['Call %John', 'John'],
+        ['Call %"John Smith', 'John Smith'],
+        ['Call %"John Smith"', 'John Smith'],
+        ['Call %“John Smith“', 'John Smith'],
+        ['Call %Ann', 'Ann'],
+    ])('offers to create the person in %s, after the people who match', async (text, name) => {
+        const { options } = await typePerson(text);
+        expect(options().slice(-1)[0]).toBe(`New Person "${name}"`);
+        expect(options().length).toBe(name === 'Ann' ? 2 : 1);
+    });
+
+    it('lists the people who match an open quote before the new person', async () => {
+        expect((await typePerson('Call %"Ann')).options()).toEqual(['Ann Lee', 'New Person "Ann"']);
+    });
+
+    it.each(['Call %"ann lee', 'Call %"Ann Lee"'])('offers only the person who exists in %s', async (text) => {
+        expect((await typePerson(text)).options()).toEqual(['Ann Lee']);
+    });
+
+    it.each(['Call %John tomorrow', 'Call %', 'Raise by 5%', 'Raise by %5', 'Raise by %"5 more', 'Call %"John Smith" today'])('offers nobody new in %s', async (text) => {
+        expect((await typePerson(text)).options().filter((label) => label?.startsWith('New Person'))).toEqual([]);
+    });
+
+    it('hands over the new person and takes the text out of the title', async () => {
+        const { input, onChange, onAcceptSuggestion } = await typePerson('Call %"John Smith"');
+        await act(async () => { fireEvent.keyDown(input, { key: 'Enter' }); });
+        expect(onAcceptSuggestion).toHaveBeenCalledExactlyOnceWith({ kind: 'createPerson', label: 'New Person "John Smith"', value: 'John Smith' });
+        expect(onChange).toHaveBeenLastCalledWith('Call');
+    });
+
+    it('leaves the text when the person cannot be created, and when nothing is chosen', async () => {
+        const refused = await typePerson('Call %John', { accept: false });
+        await act(async () => { fireEvent.keyDown(refused.input, { key: 'Enter' }); });
+        expect(refused.onChange).toHaveBeenLastCalledWith('Call %John');
+        const { input, options, onAcceptSuggestion } = refused;
+        onAcceptSuggestion.mockClear();
+        fireEvent.keyDown(input, { key: 'Escape' });
+        expect(options()).toEqual([]);
+        expect(onAcceptSuggestion).not.toHaveBeenCalled();
+    });
+
+    it('offers no new person, and saves on Enter after a closed name, where the title is parsed on save', async () => {
+        const closed = await typePerson('Call %"Ann Lee"', { creatable: false });
+        expect(closed.options()).toEqual([]);
+        fireEvent.keyDown(closed.input, { key: 'Enter' });
+        expect(closed.onKeyDown).toHaveBeenCalledOnce();
+        fireEvent.change(closed.input, { target: { value: 'Call %John', selectionStart: 10 } });
+        expect(closed.options()).toEqual([]);
+    });
+});

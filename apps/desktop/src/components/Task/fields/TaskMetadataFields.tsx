@@ -470,7 +470,7 @@ function AutocompleteTextField({
     label: string;
     labelIcon?: LucideIcon;
     labelToken?: string;
-    onCreate?: (value: string) => void | Promise<void>;
+    onCreate?: (value: string) => void | Promise<unknown>;
     options: string[];
     placeholder: string;
     value: string;
@@ -809,7 +809,7 @@ export function AssignedToField({
     value: string;
     options?: string[];
     onChange: (value: string) => void;
-    onCreatePerson?: (name: string) => void | Promise<void>;
+    onCreatePerson?: (name: string) => void | Promise<unknown>;
 }) {
     return (
         <AutocompleteTextField

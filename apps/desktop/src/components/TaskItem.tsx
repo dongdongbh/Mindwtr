@@ -675,11 +675,12 @@ export const TaskItem = memo(function TaskItem({
     }, [addArea, areas]);
     const createAssignedToPerson = useCallback(async (name: string) => {
         const trimmed = name.trim();
-        if (!trimmed) return;
+        if (!trimmed) return false;
         const created = await addPerson(trimmed);
         if (created) {
             setDraftField('assignedTo', created.name);
         }
+        return created !== null;
     }, [addPerson, setDraftField]);
     const createWaitingAssignmentPerson = useCallback(async (name: string) => {
         const trimmed = name.trim();
@@ -1554,9 +1555,8 @@ export const TaskItem = memo(function TaskItem({
         }, 0);
     }, []);
 
-    const handleTitleSuggestionAccept = useCallback((suggestion: TaskInputAcceptedSuggestion): boolean => {
-
-
+    const handleTitleSuggestionAccept = useCallback((suggestion: TaskInputAcceptedSuggestion): boolean | Promise<boolean> => {
+        if (suggestion.kind === 'createPerson') return createAssignedToPerson(suggestion.value);
         if (suggestion.kind === 'person') {
             const name = suggestion.value.trim();
             if (!name) return false;
@@ -1643,6 +1643,7 @@ export const TaskItem = memo(function TaskItem({
 
         return false;
     }, [
+        createAssignedToPerson,
         draft.description,
         draft.dueDate,
         draft.startTime,

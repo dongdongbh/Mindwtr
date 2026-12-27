@@ -41,6 +41,7 @@ type ActiveTrigger = {
 
 type Option =
     | { kind: 'create'; label: string; value: string }
+    | { kind: 'createPerson'; label: string; value: string }
     | { kind: 'project'; label: string; value: string; id: string }
     | { kind: 'context'; label: string; value: string }
     | { kind: 'tag'; label: string; value: string }
@@ -80,6 +81,7 @@ export type TaskInputAcceptedSuggestion =
     | { kind: 'tag'; label: string; value: string }
     | { kind: 'area'; label: string; value: string; areaId: string }
     | { kind: 'person'; label: string; value: string }
+    | { kind: 'createPerson'; label: string; value: string }
     | { kind: 'command'; label: string; value: string; command: SlashCommand };
 
 type SuggestionResult = boolean | 'insert';
@@ -93,6 +95,7 @@ interface TaskInputProps {
     contextHistory?: readonly string[];
     areas?: Area[];
     people?: readonly string[];
+    createPersonLabel?: string;
     onCreateProject?: (title: string) => Promise<string | null>;
     onAcceptSuggestion?: (suggestion: TaskInputAcceptedSuggestion) => SuggestionResult | Promise<SuggestionResult>;
     placeholder?: string;
@@ -188,7 +191,19 @@ function getSlashCommandOptions(query: string, prioritiesEnabled: boolean, timeE
         });
 }
 
-function getTrigger(text: string, caret: number): TriggerState | null {
+function getQuotedPersonTrigger(text: string, caret: number, keepOpenAfterClosingQuote: boolean): TriggerState | null {
+    const match = /(?:^|\s)%["“”„]([^"“”„]*)(["“”])?$/u.exec(text.slice(0, caret));
+    if (!match || (match[2] && !keepOpenAfterClosingQuote)) return null;
+    const restOfName = match[2] ? null : /^[^"“”„]*["“”]/u.exec(text.slice(caret));
+    return {
+        type: 'person',
+        start: match.index + match[0].indexOf('%'),
+        end: caret + (restOfName?.[0].length ?? 0),
+        query: match[1],
+    };
+}
+
+function getTrigger(text: string, caret: number, canCreatePerson: boolean): TriggerState | null {
     if (caret < 0) return null;
     const before = text.slice(0, caret);
 
@@ -214,6 +229,8 @@ function getTrigger(text: string, caret: number): TriggerState | null {
         end: captureTrigger.end,
         query: captureTrigger.query,
     };
+    const quotedPerson = getQuotedPersonTrigger(text, caret, canCreatePerson);
+    if (quotedPerson) return quotedPerson;
     const lastSpace = Math.max(before.lastIndexOf(' '), before.lastIndexOf('\n'), before.lastIndexOf('\t'));
     const start = lastSpace + 1;
     const token = before.slice(start);
@@ -274,6 +291,7 @@ export function TaskInput({
     contextHistory,
     areas = [],
     people = [],
+    createPersonLabel,
     onCreateProject,
     onAcceptSuggestion,
     placeholder,
@@ -346,11 +364,16 @@ export function TaskInput({
             const matches = people
                 .filter((name) => matchesAutocompleteQuery(name, query))
                 .sort((a, b) => compareAutocompleteLabels(a, b, query));
-            return matches.map((name) => ({
+            const result: Option[] = matches.map((name) => ({
                 kind: 'person' as const,
                 label: name,
                 value: name,
             }));
+            const newName = trigger.query.trim();
+            if (createPersonLabel && /^\p{L}/u.test(newName) && !people.some((name) => name.toLowerCase() === query)) {
+                result.push({ kind: 'createPerson' as const, label: `${createPersonLabel} "${newName}"`, value: newName });
+            }
+            return result;
         }
         const expectedPrefix = trigger.type === 'tag' ? '#' : '@';
         if (trigger.type === 'context' && query) {
@@ -370,7 +393,7 @@ export function TaskInput({
             label: token,
             value: token,
         }));
-    }, [trigger, projects, contexts, contextHistory, areas, people, prioritiesEnabled, timeEstimatesEnabled]);
+    }, [trigger, projects, contexts, contextHistory, areas, people, createPersonLabel, prioritiesEnabled, timeEstimatesEnabled]);
 
     const closeTrigger = () => {
         setTrigger(null);
@@ -462,7 +485,7 @@ export function TaskInput({
     }, [mergedRef, value]);
 
     const updateTrigger = (text: string, caret: number) => {
-        const nextTrigger = getTrigger(text, caret);
+        const nextTrigger = getTrigger(text, caret, Boolean(createPersonLabel));
         setTrigger(nextTrigger);
         setSelectedIndex(0);
     };
@@ -471,7 +494,7 @@ export function TaskInput({
         const input = mergedRef.current;
         const text = input?.value ?? valueRef.current;
         const selection = resolveInputSelection(input);
-        const nextTrigger = getTrigger(text, selection.start);
+        const nextTrigger = getTrigger(text, selection.start, Boolean(createPersonLabel));
         if (nextTrigger) {
             return { text, trigger: nextTrigger, selection };
         }
@@ -485,7 +508,7 @@ export function TaskInput({
         const active = resolveActiveTrigger();
         if (!active) return;
         const activeTrigger = active.trigger;
-        const expectedTriggerType = option.kind === 'create' ? 'project' : option.kind;
+        const expectedTriggerType = option.kind === 'create' ? 'project' : option.kind === 'createPerson' ? 'person' : option.kind;
         if (activeTrigger.type !== expectedTriggerType) return;
 
         let tokenValue = option.value;
@@ -516,6 +539,8 @@ export function TaskInput({
                     ? { kind: 'createProject', label: option.label, value: option.value, projectId: createdProjectId }
                     : option.kind === 'area'
                         ? { kind: 'area', label: option.label, value: option.value, areaId: option.id }
+                        : option.kind === 'createPerson'
+                            ? { kind: 'createPerson', label: option.label, value: option.value }
                         : option.kind === 'person'
                             ? { kind: 'person', label: option.label, value: option.value }
                         : option.kind === 'command'
@@ -533,7 +558,7 @@ export function TaskInput({
                 scheduleSelectionRestore({ start: next.caret, end: next.caret });
                 return;
             }
-            if (result === false && option.kind === 'command') {
+            if (result === false && (option.kind === 'command' || option.kind === 'createPerson')) {
                 closeTrigger();
                 return;
             }
@@ -693,7 +718,7 @@ export function TaskInput({
                                     : 'hover:bg-muted/50'
                             )}
                         >
-                            {option.kind === 'create' ? <span className="inline-flex items-center gap-1.5"><Sparkles className="h-3.5 w-3.5" aria-hidden="true" />{option.label}</span>
+                            {option.kind === 'create' || option.kind === 'createPerson' ? <span className="inline-flex items-center gap-1.5"><Sparkles className="h-3.5 w-3.5" aria-hidden="true" />{option.label}</span>
                                 : option.kind === 'command' && option.priority
                                     ? <span className="inline-flex items-center gap-1.5"><PriorityFlag priority={option.priority} />{option.label}</span>
                                     : option.label}

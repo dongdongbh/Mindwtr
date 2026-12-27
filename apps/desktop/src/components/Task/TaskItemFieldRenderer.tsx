@@ -148,7 +148,7 @@ export type TaskEditorDescriptionPreview = {
 
 export type TaskEditorActions = {
     openCustomRecurrence: () => void;
-    createAssignedToPerson: (name: string) => void | Promise<void>;
+    createAssignedToPerson: (name: string) => void | Promise<unknown>;
     requestBackdatedComplete?: () => void;
     resetTaskChecklist: (taskId: string) => void;
 };
