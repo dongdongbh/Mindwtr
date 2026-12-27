@@ -1192,6 +1192,17 @@ export function createCalendarSettingsMethods(deps: CalendarSettingsDeps) {
         },
 
 
+        async isCalendarConfigured(): Promise<boolean> {
+            const host = deps.host();
+            if (!host || isSandboxMode()) return false;
+            try {
+                const owner = sourceOwner(host);
+                const sources = freezeSources(owner, await readSourceCells(owner));
+                return sources.subscriptions.some((subscription) => subscription.enabled)
+                    || sources.systemSettings.enabled && await device(host).feeds.getSystemCalendarPermissionStatus() === 'granted';
+            } catch { return false; }
+        },
+
         async loadExternalCalendarFeed(input: { slot: NativeCalendarFeedSlot; start: string; end: string; timeoutMs?: number; refresh?: boolean }, signal?: AbortSignal): Promise<NativeHostResult<NativeCalendarFeed>> {
             const ready = deps.readiness();
             if (!ready.ok) return ready;

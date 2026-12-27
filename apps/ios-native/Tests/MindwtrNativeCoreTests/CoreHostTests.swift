@@ -22108,6 +22108,10 @@ final class CoreHostTests: XCTestCase {
         XCTAssertEqual(summary["available"] as? Bool, false)
         XCTAssertEqual((summary["candidates"] as? [Any])?.count, 0)
         XCTAssertFalse((summary["currentDateLabel"] as? String ?? "").isEmpty)
+        XCTAssertEqual(summary["configured"] as? Bool, false)
+        let full = try object(await core.call("projectCalendarReferenceOptions",
+            argumentsJSON: json([json(["projectId": "focus-target"])])))
+        XCTAssertNil(full["configured"])
         await expectFailure("INVALID_INPUT") {
             _ = try await core.call("projectCalendarReferenceOptions",
                 argumentsJSON: json([json(["projectId": "focus-target", "summary": false])]))

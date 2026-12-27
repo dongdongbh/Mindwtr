@@ -60,6 +60,7 @@ import { useMiddleMousePan } from './use-column-pan';
 import { appendProjectAttachments, useProjectAttachmentActions } from './useProjectAttachmentActions';
 import { pasteRichNote } from '../../../lib/rich-paste';
 import { useProjectSectionActions } from './useProjectSectionActions';
+import { useCalendarConfigured } from './useProjectCalendarReference';
 import { useProjectWorkspaceStore } from './useProjectWorkspaceStore';
 import { ProjectDetailsHeader } from './ProjectDetailsHeader';
 import { ProjectDetailsFields } from './ProjectDetailsFields';
@@ -528,6 +529,8 @@ export function ProjectWorkspace({
         settings,
     );
     const [projectDetailsExpanded, setProjectDetailsExpanded] = useState(false);
+    const [calendarPickerRequested, setCalendarPickerRequested] = useState(false);
+    const calendarConfigured = useCalendarConfigured();
     const projectNotesExpanded = useUiStore((state) => (
         selectedProjectId ? state.openProjectNotes.includes(selectedProjectId) : false
     ));
@@ -665,6 +668,7 @@ export function ProjectWorkspace({
 
     useEffect(() => {
         setProjectDetailsExpanded(false);
+        setCalendarPickerRequested(false);
     }, [selectedProject?.id]);
 
     useEffect(() => {
@@ -2169,6 +2173,10 @@ export function ProjectWorkspace({
                                 detailsExpanded={projectDetailsExpanded}
                                 onToggleDetails={() => setProjectDetailsExpanded((prev) => !prev)}
                                 onDuplicate={() => onDuplicateProject(selectedProject.id)}
+                                onLinkCalendarEvent={calendarConfigured ? () => {
+                                    setProjectDetailsExpanded(true);
+                                    setCalendarPickerRequested(true);
+                                } : undefined}
                                 onConvertToSection={onConvertProjectToSection ? () => { void onConvertProjectToSection(selectedProject.id); } : undefined}
                                 convertToSectionBlockedReason={onConvertProjectToSection ? (() => {
                                     const eligibility = getProjectToSectionEligibility(useTaskStore.getState(), selectedProject.id);
@@ -2260,6 +2268,8 @@ export function ProjectWorkspace({
                                             onReviewAtChange={(value) => updateMutableSelectedProject({ reviewAt: value || undefined })}
                                             readOnly={isArchivedProject}
                                             readOnlyHint={archivedReadOnlyHint}
+                                            calendarPickerRequested={calendarPickerRequested}
+                                            onCalendarPickerShown={() => setCalendarPickerRequested(false)}
                                     />
                                 )}
 

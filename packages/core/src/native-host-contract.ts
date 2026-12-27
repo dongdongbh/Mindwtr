@@ -1895,7 +1895,7 @@ export function createNativeHostContract(options: {
     const taskChecklistMethods = createTaskChecklistSaveMethods({ readiness, save, receipts, language: () => language,
         validateField: (field, value) => DRAFT_VALUE_CHECKS[field](value), isReadOnly: isInArchivedProject }, readTaskDraft);
     let self: Record<string, unknown> | null = null;
-    const calendarSettingsMethods = createCalendarSettingsMethods({ readiness, save, t: () => translate,
+    const { isCalendarConfigured, ...calendarSettingsMethods } = createCalendarSettingsMethods({ readiness, save, t: () => translate,
         language: () => language, requestIdPattern: CAPTURE_ID_PATTERN, host: () => options.calendar ?? null });
 
     const contract = {
@@ -2205,7 +2205,7 @@ export function createNativeHostContract(options: {
         ...createProjectTasksDeleteMethods({ readiness, save, t: () => translate }),
         ...createProjectCalendarReferenceMethods({ readiness, save, revision: projectMutationRevision,
             formatDate: (reference) => projectCalendarReferenceDateLabel(reference, createDateFormatter(dateFormatting())),
-            load: (input) => calendarSettingsMethods.loadExternalCalendarFeed(input) }),
+            load: (input) => calendarSettingsMethods.loadExternalCalendarFeed(input), isCalendarConfigured }),
         ...createProjectDateMethods({ readiness, save,
             revision: projectMutationRevision }),
         ...createProjectAreaMethods({ readiness, save,

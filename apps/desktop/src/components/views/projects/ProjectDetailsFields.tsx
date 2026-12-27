@@ -39,6 +39,8 @@ type ProjectDetailsFieldsProps = {
     onReviewAtChange: (value: string) => void;
     readOnly?: boolean;
     readOnlyHint?: string;
+    calendarPickerRequested?: boolean;
+    onCalendarPickerShown?: () => void;
 };
 
 export function ProjectDetailsFields({
@@ -69,6 +71,8 @@ export function ProjectDetailsFields({
     onReviewAtChange,
     readOnly = false,
     readOnlyHint,
+    calendarPickerRequested,
+    onCalendarPickerShown,
 }: ProjectDetailsFieldsProps) {
     const [colorSaving, setColorSaving] = useState(false);
     const [colorError, setColorError] = useState(false);
@@ -416,7 +420,8 @@ export function ProjectDetailsFields({
                 {t('projects.reviewAtHint')}
             </p>
             </fieldset>
-            <ProjectCalendarReference key={project.id} project={project} readOnly={readOnly} t={t} />
+            <ProjectCalendarReference key={project.id} project={project} readOnly={readOnly} t={t}
+                pickerRequested={calendarPickerRequested} onPickerShown={onCalendarPickerShown} />
         </section>
     );
 }

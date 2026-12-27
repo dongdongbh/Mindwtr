@@ -5,10 +5,22 @@ import {
 } from '@mindwtr/core';
 import { fetchExternalCalendarEvents } from '../../../lib/external-calendar-events';
 import { logInfo } from '../../../lib/app-log';
+import { getSystemCalendarPermissionStatus } from '../../../lib/system-calendar';
 
 type CalendarLoad = { status: 'idle' | 'loading' | 'error' } | {
     status: 'ready'; events: ExternalCalendarEvent[]; calendars: ExternalCalendarSubscription[]; available: boolean;
 };
+
+export function useCalendarConfigured(): boolean {
+    const subscribed = useTaskStore(state => state.settings.externalCalendars?.some(calendar => calendar.enabled) === true);
+    const [systemGranted, setSystemGranted] = useState(false);
+    useEffect(() => {
+        let cancelled = false;
+        void getSystemCalendarPermissionStatus().then(status => { if (!cancelled) setSystemGranted(status === 'granted'); });
+        return () => { cancelled = true; };
+    }, []);
+    return subscribed || systemGranted;
+}
 
 export function useProjectCalendarReference(project: Project, readOnly: boolean) {
     const [pickerOpen, setPickerOpen] = useState(false);

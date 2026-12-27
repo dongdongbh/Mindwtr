@@ -21794,7 +21794,9 @@ private final class Engine: @unchecked Sendable {
         guard value.utf8.count <= 2_000_000,
               let request = try NativeJSON.jsonObject(with: Data(encoded.utf8)) as? [String: Any],
               let options = try NativeJSON.jsonObject(with: Data(value.utf8)) as? [String: Any],
-              Set(options.keys) == Set(["revision", "project", "canEdit", "pickerId", "status", "current", "currentDateLabel", "candidates", "candidateDateLabels", "available", "total", "query"]),
+              Set(options.keys) == Set(["revision", "project", "canEdit", "pickerId", "status", "current", "currentDateLabel", "candidates", "candidateDateLabels", "available", "total", "query"])
+                .union(options["configured"] == nil ? [] : ["configured"]),
+              options["configured"] == nil || request["summary"] as? Bool == true && Self.isBoolean(options["configured"]),
               let revision = options["revision"] as? String, !revision.isEmpty,
               let project = options["project"] as? [String: Any],
               project["id"] as? String == request["projectId"] as? String,

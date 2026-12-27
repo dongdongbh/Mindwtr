@@ -85,13 +85,14 @@ export function createProjectCalendarReferenceMethods(deps: {
     readiness: () => NativeHostResult<null>; save: () => Promise<NativeHostResult<null>>; revision: () => string;
     formatDate: (reference: ProjectCalendarReference) => string;
     load: (input: { slot: 'projectCalendar'; start: string; end: string }) => Promise<NativeHostResult<NativeCalendarFeed>>;
+    isCalendarConfigured?: () => Promise<boolean>;
 }) {
     type Picker = { id: string; projectId: string; adapter: ReturnType<typeof getStorageAdapter>; subscriptions: string;
         expected: NativeProjectCalendarReferenceToken; candidates: ProjectCalendarReference[]; at: number;
         current: ProjectCalendarReference | null; status: 'scheduled' | 'elapsed' | 'unavailable'; available: boolean };
     let picker: Picker | null = null;
     const subscriptions = () => JSON.stringify(useTaskStore.getState().settings.externalCalendars ?? null);
-    const response = (selected: Picker, query: string) => {
+    const response = (selected: Picker, query: string, configured?: boolean) => {
         const normalized = query.trim().toLocaleLowerCase();
         const matching = selected.candidates.filter((candidate) => !normalized
             || `${candidate.title} ${candidate.sourceName}`.toLocaleLowerCase().includes(normalized));
@@ -100,7 +101,7 @@ export function createProjectCalendarReferenceMethods(deps: {
             canEdit: selected.expected.status !== 'archived', pickerId: selected.id, status: selected.status,
             current: selected.current, currentDateLabel: selected.current ? deps.formatDate(selected.current) : null,
             candidates: shown, candidateDateLabels: shown.map(deps.formatDate),
-            available: selected.available, total: matching.length, query };
+            available: selected.available, total: matching.length, query, ...(configured === undefined ? {} : { configured }) };
         return isNativeJsonWithinBytes(value) ? { ok: true as const, value } : fail('INVALID_INPUT', 'Calendar picker exceeds the bounded response');
     };
     return {
@@ -115,7 +116,8 @@ export function createProjectCalendarReferenceMethods(deps: {
             if (!project || project.deletedAt || project.purgedAt) return fail('STALE_REVISION', 'Project is unavailable');
             const adapter = getStorageAdapter(), source = subscriptions(), expected = token(project), now = new Date();
             if (input.summary) return response({ id: generateUUID(), projectId: project.id, adapter, subscriptions: source, expected,
-                candidates: [], at: Date.now(), status: 'unavailable', current: project.calendarReference ?? null, available: false }, '');
+                candidates: [], at: Date.now(), status: 'unavailable', current: project.calendarReference ?? null, available: false }, '',
+                await deps.isCalendarConfigured?.() ?? false);
             if (input.query !== undefined && picker && picker.projectId === project.id && picker.adapter === adapter
                 && picker.subscriptions === source && same(picker.expected, expected) && Date.now() - picker.at <= 300_000)
                 return response(picker, input.query);

@@ -1807,6 +1807,27 @@ describe('native host contract: Settings › Calendar', () => {
         });
     });
 
+    it.each([
+        ['no calendar', [], null, 'granted', false],
+        ['only a subscription that is off', [false], null, 'granted', false],
+        ['a subscription that is on', [false, true], null, 'denied', true],
+        ['device calendars on with permission', [], { enabled: true }, 'granted', true],
+        ['device calendars on without permission', [], { enabled: true }, 'denied', false],
+        ['device calendars off', [], { enabled: false }, 'granted', false],
+        ['stored calendar settings that cannot be read', [], 'unreadable', 'granted', false],
+    ] as const)('tells the project summary whether a calendar is set up: %s', async (_name, feeds, system, permission, configured) => {
+        await seed({ externalCalendars: feeds.map((enabled, index) => ({ id: `feed-${index}`, name: 'Feed', url: 'https://example.invalid/a.ics', enabled })) });
+        const project = await useTaskStore.getState().addProject('Target', '#6b7280');
+        await flushPendingSave();
+        const handset = phone({ permission, storage: system && system !== 'unreadable' ? { [KEYS.system]: JSON.stringify(system) } : {} });
+        const fetches = vi.fn(handset.host.fetch);
+        const storage = system === 'unreadable' ? { ...handset.host.storage, getItem: async () => { throw new Error('storage failed'); } } : handset.host.storage;
+        const contract = await openHost({ ...handset.host, storage, fetch: fetches });
+        expect(value(await contract.getProjectCalendarReferenceOptions({ projectId: project!.id, summary: true }))).toMatchObject({ configured });
+        expect(fetches).not.toHaveBeenCalled();
+        expect(handset.state.prompts).toBe(0);
+    });
+
     describe('loadExternalCalendarFeed', () => {
         const range = { start: '2026-09-01T00:00:00.000Z', end: '2026-10-01T00:00:00.000Z' };
         it.each(['en', 'zh'])('retains successful ICS/device events and subscriptions with a failed local feed and localized warning (%s)', async (language) => {

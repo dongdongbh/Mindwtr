@@ -29,6 +29,7 @@ type ProjectDetailsHeaderProps = {
     detailsExpanded: boolean;
     onToggleDetails: () => void;
     onDuplicate: () => void;
+    onLinkCalendarEvent?: () => void;
     onConvertToSection?: () => void;
     convertToSectionBlockedReason?: string;
     onArchive: () => Promise<void> | void;
@@ -59,6 +60,7 @@ export function ProjectDetailsHeader({
     detailsExpanded,
     onToggleDetails,
     onDuplicate,
+    onLinkCalendarEvent,
     onConvertToSection,
     convertToSectionBlockedReason,
     onArchive,
@@ -264,6 +266,15 @@ export function ProjectDetailsHeader({
                                         <Copy className="w-4 h-4" />
                                         {t('projects.duplicate')}
                                     </button>
+                                    {onLinkCalendarEvent && project.status !== 'archived' && <button
+                                        type="button"
+                                        role="menuitem"
+                                        onClick={() => runMenuAction(onLinkCalendarEvent)}
+                                        className={MENU_ITEM_CLASS}
+                                    >
+                                        <Calendar className="w-4 h-4" />
+                                        {t(project.calendarReference ? 'projects.calendarReplace' : 'projects.calendarLink')}
+                                    </button>}
                                     {onConvertToSection && <button
                                         type="button"
                                         role="menuitem"

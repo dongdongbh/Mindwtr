@@ -1,14 +1,23 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { PROJECT_CALENDAR_REFERENCE_PICKER_LIMIT, safeFormatDate, safeParseDate, type Project } from '@mindwtr/core';
 import { Calendar } from 'lucide-react';
 import { useProjectCalendarReference } from './useProjectCalendarReference';
 
-export function ProjectCalendarReference({ project, readOnly, t }: {
-    project: Project; readOnly: boolean; t: (key: string) => string;
+export function ProjectCalendarReference({ project, readOnly, t, pickerRequested = false, onPickerShown }: {
+    project: Project; readOnly: boolean; t: (key: string) => string; pickerRequested?: boolean; onPickerShown?: () => void;
 }) {
     const calendar = useProjectCalendarReference(project, readOnly);
     const { reference, resolved, pickerOpen, saving, saveError, choices, load } = calendar;
     const [search, setSearch] = useState('');
+    const searchRef = useRef<HTMLInputElement>(null);
+    const { setPickerOpen } = calendar;
+    useEffect(() => {
+        if (!pickerRequested) return;
+        if (!pickerOpen) { setPickerOpen(true); return; }
+        searchRef.current?.scrollIntoView?.({ block: 'center' });
+        searchRef.current?.focus();
+        onPickerShown?.();
+    }, [pickerRequested, pickerOpen, setPickerOpen, onPickerShown]);
     const query = search.trim().toLocaleLowerCase();
     const matches = choices.filter(event => `${event.title} ${event.sourceName}`.toLocaleLowerCase().includes(query));
     const visibleChoices = matches.slice(0, PROJECT_CALENDAR_REFERENCE_PICKER_LIMIT);
@@ -40,7 +49,7 @@ export function ProjectCalendarReference({ project, readOnly, t }: {
         {pickerOpen && <div className="space-y-2 rounded-md border border-border p-3">
             <p className="text-xs text-muted-foreground">{t('projects.calendarHelp')}</p>
             <p className="text-xs font-medium">{t('projects.calendarWindow')}</p>
-            <input type="search" value={search} onChange={event => setSearch(event.target.value)} aria-label={t('common.search')}
+            <input ref={searchRef} type="search" value={search} onChange={event => setSearch(event.target.value)} aria-label={t('common.search')}
                 placeholder={t('common.search')} className="min-h-9 w-full rounded-md border border-border bg-background px-3 text-sm" />
             {matches.length > PROJECT_CALENDAR_REFERENCE_PICKER_LIMIT && <p className="text-xs text-muted-foreground">{t('projects.calendarLimit')}</p>}
             {load.status === 'loading' && <p className="text-sm">{t('common.loading')}</p>}
