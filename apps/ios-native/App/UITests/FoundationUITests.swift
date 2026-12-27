@@ -1801,8 +1801,8 @@ final class FoundationUITests: XCTestCase {
         let bottom = app.windows.firstMatch.frame.maxY, strip = (bottom - 28)...(bottom - 20)
         var seen = [due.frame.minY]
         for _ in 0..<4 where !strip.contains(seen.last!) {
-            let start = scroll.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3))
-            start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: bottom - 24 - seen.last!)),
+            let start = scroll.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3)), move = bottom - 24 - seen.last!
+            start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: abs(move) < 20 ? move - 60 : move)),
                         withVelocity: .slow, thenHoldForDuration: 0.2)
             seen.append(due.frame.minY)
         }
@@ -10161,7 +10161,7 @@ final class FoundationUITests: XCTestCase {
         XCTAssertEqual(query.value as? String, title + " next")
         XCTAssertEqual(app.staticTexts["board-count-inbox"].label, "0")
         XCTAssertEqual(app.staticTexts["board-count-next"].label, "1")
-        query.tap(); query.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 5))
+        query.coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.8)).tap(); query.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 5))
         app.buttons["tab-menu"].tap()
         boardEnabled(app.buttons["menu-dismiss"])
         app.buttons["menu-dismiss"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2)).tap()

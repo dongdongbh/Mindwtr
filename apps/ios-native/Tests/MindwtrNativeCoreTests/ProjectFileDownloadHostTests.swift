@@ -775,13 +775,13 @@ final class ProjectFileDownloadHostTests: XCTestCase {
     }
 
     func testEncryptedMissingInvalidOrWrongMaterialCannotPublishOrQueueMetadata() async throws {
-        let vectors: [(String, String?, String, Int)] = [
-            ("missing", nil, "enabled", 0),
-            ("short", Data(repeating: 2, count: 31).base64EncodedString(), "enabled", 0),
-            ("long", Data(repeating: 2, count: 33).base64EncodedString(), "enabled", 0),
-            ("no-key-posture", encryptionKey.base64EncodedString(), "remote-encrypted-no-key", 0),
-            ("wrong", Data(repeating: 2, count: 32).base64EncodedString(), "enabled", 1)]
-        for (name, stored, posture, attempts) in vectors {
+        let vectors: [(String, String?, String, Int, Int)] = [
+            ("missing", nil, "enabled", 0, 1),
+            ("short", Data(repeating: 2, count: 31).base64EncodedString(), "enabled", 0, 1),
+            ("long", Data(repeating: 2, count: 33).base64EncodedString(), "enabled", 0, 1),
+            ("no-key-posture", encryptionKey.base64EncodedString(), "remote-encrypted-no-key", 0, 0),
+            ("wrong", Data(repeating: 2, count: 32).base64EncodedString(), "enabled", 1, 1)]
+        for (name, stored, posture, attempts, downloads) in vectors {
             scenario(name); try await seed(); let ciphertext = try seedEncryption(stored, state: posture)
             let count = remote.counts[0]
             let faults = HostIOFaults(); var operations = [String]()
@@ -790,11 +790,11 @@ final class ProjectFileDownloadHostTests: XCTestCase {
             let core = host(faults: faults); _ = try await core.start(); try await selectNoAreaFilter(core)
             let input = try await request(core), before = try rows(), other = try others(), configuration = try Data(contentsOf: manifest)
             await refused { _ = try await core.foregroundSync(command: "projectAttachmentDownload", requestJSON: input) }
-            XCTAssertEqual(remote.counts, [count + 1, 0], name); XCTAssertEqual(remote.bytes, ciphertext)
+            XCTAssertEqual(remote.counts, [count + downloads, 0], name); XCTAssertEqual(remote.bytes, ciphertext)
             XCTAssertEqual(operations, Array(repeating: "aesGcmOpen", count: attempts), name)
             try assertUnpublished(before, other, configuration)
             await core.close(); let cold = host(); _ = try await cold.start()
-            try assertUnpublished(before, other, configuration); XCTAssertEqual(remote.counts, [count + 1, 0])
+            try assertUnpublished(before, other, configuration); XCTAssertEqual(remote.counts, [count + downloads, 0])
 
             try await noProgressDebt(cold, expectedRows: before); await cold.close()
         }
