@@ -1,7 +1,11 @@
 import {
+    createContext,
     forwardRef,
+    useContext,
     useEffect,
     useId,
+    useImperativeHandle,
+    useLayoutEffect,
     useMemo,
     useRef,
     useState,
@@ -91,6 +95,20 @@ const isFinishedImpossibleTime = (draft: string): boolean => (
     /^\d{1,2}[:.]\d{2}$|^\d{4}$|[ap]\.?m\.?$/i.test(draft.trim()) && normalizeClockTimeInput(draft) === null
 );
 
+const findTimeInputs = (root: ParentNode | null): HTMLInputElement[] => (
+    [...(root?.querySelectorAll<HTMLInputElement>('input[data-time-input]') ?? [])]
+);
+
+export const hasWrongTime = (root: ParentNode | null): boolean => (
+    findTimeInputs(root).some((input) => !input.validity.valid)
+);
+
+export const refuseWrongTime = (root: ParentNode | null): boolean => (
+    findTimeInputs(root).some((input) => !input.checkValidity())
+);
+
+export const DateClearCountContext = createContext(0);
+
 type NativeInputProps = Omit<
     InputHTMLAttributes<HTMLInputElement>,
     'type' | 'value' | 'defaultValue' | 'onChange' | 'inputMode'
@@ -102,6 +120,8 @@ export type TimeInputProps = NativeInputProps & {
 
     onChange: (value: string) => void;
 
+    onRefusedChange?: (isRefused: boolean) => void;
+
     timeFormat?: string | null;
 
     locale?: string;
@@ -111,6 +131,7 @@ export type TimeInputProps = NativeInputProps & {
 export const TimeInput = forwardRef<HTMLInputElement, TimeInputProps>(function TimeInput({
     value,
     onChange,
+    onRefusedChange,
     timeFormat,
     locale,
     onBlur,
@@ -125,6 +146,9 @@ export const TimeInput = forwardRef<HTMLInputElement, TimeInputProps>(function T
     const { t } = useLanguage();
     const { runAfterPointerRelease } = usePointerPress();
     const refusalId = useId();
+    const dateClearCount = useContext(DateClearCountContext);
+    const inputRef = useRef<HTMLInputElement | null>(null);
+    useImperativeHandle(forwardedRef, () => inputRef.current!);
     const storedTimeFormat = useTaskStore((state) => state.settings?.timeFormat);
     const resolvedFormat = useMemo(
         () => resolveTimeInputFormat(timeFormat ?? storedTimeFormat, locale ?? getDeviceLocale()),
@@ -132,6 +156,8 @@ export const TimeInput = forwardRef<HTMLInputElement, TimeInputProps>(function T
     );
     const [draft, setDraft] = useState(() => formatClockTimeForInput(value, resolvedFormat));
     const [refusedDraft, setRefusedDraft] = useState<string | null>(null);
+    const [isMessageHeldBack, setIsMessageHeldBack] = useState(false);
+    const isRefused = refusedDraft !== null;
     const isFocusedRef = useRef(false);
     const valueBeforeTypingRef = useRef(value);
     const lastEmittedValueRef = useRef<string | null>(null);
@@ -154,7 +180,17 @@ export const TimeInput = forwardRef<HTMLInputElement, TimeInputProps>(function T
         valueBeforeTypingRef.current = value;
         setRefusedDraft(null);
         setDraft(formatClockTimeForInput(value, resolvedFormat));
-    }, [resolvedFormat, value]);
+    }, [resolvedFormat, value, dateClearCount, inputProps.disabled]);
+
+    const isWrong = isRefused || parseClockTimeDraft(draft, resolvedFormat) === null;
+    const refusalMessage = formatI18nTemplate(t('calendar.invalidTime'), { time: refusedDraft ?? draft.trim() });
+    useLayoutEffect(() => {
+        inputRef.current?.setCustomValidity(isWrong ? refusalMessage : '');
+    }, [isWrong, refusalMessage]);
+
+    useEffect(() => {
+        onRefusedChange?.(isRefused);
+    }, [isRefused]);
 
     const emitCanonical = (nextValue: string) => {
         if (nextValue === currentCanonicalRef.current) return;
@@ -166,9 +202,9 @@ export const TimeInput = forwardRef<HTMLInputElement, TimeInputProps>(function T
     const handleChange = (nextDraft: string) => {
         setDraft(nextDraft);
         const parsed = parseClockTimeDraft(nextDraft, resolvedFormat);
-        const isRefused = parsed === null && isFinishedImpossibleTime(nextDraft);
-        setRefusedDraft(isRefused ? nextDraft.trim() : null);
-        if (isRefused) emitCanonical(valueBeforeTypingRef.current);
+        const isImpossible = parsed === null && isFinishedImpossibleTime(nextDraft);
+        setRefusedDraft(isImpossible ? nextDraft.trim() : null);
+        if (isImpossible) emitCanonical(valueBeforeTypingRef.current);
         if (parsed !== null && parsed !== '') emitCanonical(parsed);
     };
 
@@ -184,7 +220,11 @@ export const TimeInput = forwardRef<HTMLInputElement, TimeInputProps>(function T
         if (parsed === null) {
             const refused = draft.trim();
             resetToExternalValue();
-            if (refused !== refusedDraft) runAfterPointerRelease(() => setRefusedDraft(refused));
+            if (refused !== refusedDraft) {
+                setRefusedDraft(refused);
+                setIsMessageHeldBack(true);
+                runAfterPointerRelease(() => setIsMessageHeldBack(false));
+            }
         } else {
             emitCanonical(parsed);
             setDraft(formatClockTimeForInput(parsed, resolvedFormat));
@@ -225,30 +265,37 @@ export const TimeInput = forwardRef<HTMLInputElement, TimeInputProps>(function T
         <>
             <input
                 {...inputProps}
-                ref={forwardedRef}
+                ref={inputRef}
+                data-time-input
                 type="text"
                 value={draft}
                 placeholder={placeholder ?? (resolvedFormat === '12h' ? 'h:mm AM' : 'HH:mm')}
                 autoComplete={autoComplete}
-                aria-invalid={(refusedDraft !== null && refusedDraft === draft.trim()) || undefined}
-                aria-describedby={[describedBy, refusedDraft !== null && refusalId].filter(Boolean).join(' ') || undefined}
-                className={cn(className, refusedDraft !== null && 'border-destructive')}
+                aria-invalid={(isRefused && refusedDraft === draft.trim()) || undefined}
+                aria-describedby={[describedBy, isRefused && refusalId].filter(Boolean).join(' ') || undefined}
+                className={cn(className, isRefused && 'border-destructive')}
                 onChange={(event) => handleChange(event.target.value)}
                 onFocus={(event) => {
                     isFocusedRef.current = true;
                     valueBeforeTypingRef.current = value;
+                    if (refusedDraft !== null) setDraft(refusedDraft);
                     onFocus?.(event);
+                }}
+                onInvalid={(event) => {
+                    event.preventDefault();
+                    setRefusedDraft((current) => current ?? draft.trim());
+                    event.currentTarget.focus();
                 }}
                 onBlur={handleBlur}
                 onKeyDown={handleKeyDown}
             />
-            {refusedDraft !== null && (
+            {isRefused && !isMessageHeldBack && (
                 <span
                     id={refusalId}
                     role="alert"
                     className="order-last block w-0 min-w-full text-xs font-normal normal-case text-destructive"
                 >
-                    {formatI18nTemplate(t('calendar.invalidTime'), { time: refusedDraft })}
+                    {refusalMessage}
                 </span>
             )}
         </>

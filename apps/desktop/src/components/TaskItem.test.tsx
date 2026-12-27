@@ -103,6 +103,72 @@ describe('TaskItem', () => {
         expect(view.getByRole('combobox', { name: 'Title' })).toHaveValue(second.title);
     });
 
+    describe('a wrong time in the editor (#1717)', () => {
+        const openStartDate = async (task: Task) => {
+            const user = userEvent.setup();
+            const updateTask = vi.fn(async () => ({ success: true }));
+            useTaskStore.setState({ _allTasks: [task], updateTask, settings: { timeFormat: '24h' } });
+            const view = render(<LanguageProvider><TaskItem task={task} enableDoubleClickEdit /></LanguageProvider>);
+            fireEvent.doubleClick(view.getByText(task.title));
+            await user.type(view.getByRole('combobox', { name: 'Title' }), ' again');
+            await user.click(view.getByRole('button', { name: /^Start Date/ }));
+            const time = within(view.getByRole('dialog', { name: 'Start Date' })).getByLabelText('Start time');
+            return { user, updateTask, view, time };
+        };
+        const task: Task = { ...mockTask, id: 'wrong-time', status: 'next', startTime: '2026-11-10' };
+
+        it.each(['25:00', '13:'])('Save with %s keeps the editor open and puts the cursor into the time field', async (typed) => {
+            const { user, updateTask, view, time } = await openStartDate(task);
+            await user.type(time, typed);
+            await user.click(view.getByRole('button', { name: 'Save' }));
+            expect(updateTask).not.toHaveBeenCalled();
+            expect(time).toBeInTheDocument();
+            expect(time).toHaveFocus();
+            expect(time).toHaveValue(typed);
+            expect(await view.findByText(`“${typed}” is not a valid time, so it was not saved.`)).toBeInTheDocument();
+
+            await user.clear(time);
+            await user.type(time, '15:00');
+            await user.click(view.getByRole('button', { name: 'Save' }));
+            await waitFor(() => expect(updateTask).toHaveBeenCalledWith(task.id, expect.objectContaining({
+                title: 'Test Task again', startTime: '2026-11-10T15:00',
+            })));
+        });
+
+        it('Escape goes back to the old time, and Save works again', async () => {
+            const { user, updateTask, view, time } = await openStartDate({ ...task, startTime: '2026-11-10T09:15' });
+            await user.clear(time);
+            await user.type(time, '25:00');
+            await user.click(view.getByRole('button', { name: 'Save' }));
+            await user.keyboard('{Escape}');
+            expect(time).toHaveValue('09:15');
+            await user.click(view.getByRole('button', { name: 'Save' }));
+            await waitFor(() => expect(updateTask).toHaveBeenCalledWith(task.id, expect.objectContaining({ title: 'Test Task again' })));
+        });
+
+        it('Save in the question about unsaved changes goes back to the time field', async () => {
+            const { user, updateTask, view, time } = await openStartDate(task);
+            await user.type(time, '25:00');
+            await user.click(view.getByRole('button', { name: 'Cancel' }));
+            const question = view.getByRole('dialog', { name: 'Unsaved changes' });
+            await user.click(within(question).getByRole('button', { name: 'Save' }));
+            await waitFor(() => expect(view.queryByRole('dialog', { name: 'Unsaved changes' })).not.toBeInTheDocument());
+            expect(updateTask).not.toHaveBeenCalled();
+            await waitFor(() => expect(time).toHaveFocus());
+        });
+
+        it('a click beside the editor does not close it while a wrong time is the only change', async () => {
+            const user = userEvent.setup();
+            useTaskStore.setState({ _allTasks: [task], settings: { timeFormat: '24h' } });
+            const view = render(<LanguageProvider><TaskItem task={task} enableDoubleClickEdit /><p>Beside</p></LanguageProvider>);
+            fireEvent.doubleClick(view.getByText(task.title));
+            await user.click(view.getByRole('button', { name: /^Start Date/ }));
+            await user.type(view.getByLabelText('Start time'), '13:');
+            await user.click(view.getByText('Beside'));
+            expect(await view.findByText('“13:” is not a valid time, so it was not saved.')).toBeInTheDocument();
+        });
+    });
+
     it('renders task title', () => {
         const { getByText } = render(
             <LanguageProvider>

@@ -1,5 +1,12 @@
+import { hasWrongTime, refuseWrongTime } from '../ui/TimeInput';
 
+const openFieldPopovers = (): HTMLElement[] => (
+    [...document.querySelectorAll<HTMLElement>('[data-task-editor-popover]')]
+);
 
+export const editorHasWrongTime = (): boolean => openFieldPopovers().some(hasWrongTime);
+
+export const editorRefusesWrongTime = (): boolean => openFieldPopovers().some(refuseWrongTime);
 
 const activeSessions = new Map<string, object>();
 let activeExitRequest: ((action: () => void) => void) | null = null;

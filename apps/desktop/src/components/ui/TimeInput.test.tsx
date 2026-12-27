@@ -337,6 +337,39 @@ describe('TimeInput', () => {
             expect(screen.queryByRole('alert')).not.toBeInTheDocument();
         });
 
+        it('shows the wrong time again when the field gets the focus back', async () => {
+            const user = userEvent.setup();
+            render(<ControlledInput />);
+            const input = screen.getByLabelText('Time');
+            await user.clear(input);
+            await user.type(input, '25:00');
+            await user.tab();
+            expect(input).toHaveValue('09:30');
+            await user.tab({ shift: true });
+            expect(input).toHaveValue('25:00');
+            expect(input).toHaveAttribute('aria-invalid', 'true');
+            await user.keyboard('{Escape}');
+            expect(input).toHaveValue('09:30');
+            expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+        });
+
+        it.each(['25:00', '13:'])('stops a form from being sent with %s and puts the cursor into the field', async (typed) => {
+            const user = userEvent.setup();
+            const onSubmit = vi.fn((event: React.FormEvent) => event.preventDefault());
+            render(<form onSubmit={onSubmit}><ControlledInput /><button type="submit">Send</button></form>);
+            const input = screen.getByLabelText('Time');
+            await user.clear(input);
+            await user.type(input, typed);
+            await user.click(screen.getByRole('button', { name: 'Send' }));
+            expect(onSubmit).not.toHaveBeenCalled();
+            expect(input).toHaveFocus();
+            expect(input).toHaveValue(typed);
+            expect(await screen.findByRole('alert')).toHaveTextContent(refusal(typed));
+            await user.clear(input);
+            await user.click(screen.getByRole('button', { name: 'Send' }));
+            expect(onSubmit).toHaveBeenCalledOnce();
+        });
+
         it('keeps the description that the field already has', async () => {
             const user = userEvent.setup();
             render(<><p id="hint">Hint.</p><TimeInput aria-label="Time" aria-describedby="hint" value="" timeFormat="24h" onChange={vi.fn()} /></>);

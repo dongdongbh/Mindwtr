@@ -13,6 +13,7 @@ import {
 import { webAttachmentUploadMessage } from '../../lib/web-attachment-upload';
 import { useInboxCompletion } from '../../contexts/inbox-session-context';
 import { openProjectNextActionPrompt } from './ProjectNextActionPromptHost';
+import { editorRefusesWrongTime } from './task-edit-session';
 
 type UseTaskItemSubmitParams = {
     baselineTask: Task;
@@ -109,6 +110,7 @@ export function useTaskItemSubmit({
             showToast(submitBlockedMessage, 'error');
             return Promise.resolve({ success: false, error: submitBlockedMessage });
         }
+        if (editorRefusesWrongTime()) return Promise.resolve({ success: false, error: t('calendar.invalidTime') });
         if (isImportingFiles) return Promise.resolve(undefined);
         const generation = getAttachmentDraftGeneration?.();
         const isCurrent = () => generation === getAttachmentDraftGeneration?.();

@@ -27,6 +27,7 @@ import { QuickAddTokenBadge, TaskEditorFieldLabel } from '../Task/task-editor-la
 import { normalizeDateInputValue } from '../Task/task-item-helpers';
 import { QUICK_DATE_LABELS } from '../QuickDateChips';
 import { EditorPopoverContext } from './editor-popover-context';
+import { DateClearCountContext } from './TimeInput';
 
 const DATE_INPUT_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 const DATE_POPOVER_WIDTH = 418;
@@ -280,6 +281,7 @@ export function DateField({
         formatDateInputDisplay(dateValue, dateInputOrder, calendarSystem)
     ));
     const [announceDraftInvalid, setAnnounceDraftInvalid] = useState(false);
+    const [clearCount, setClearCount] = useState(0);
     const [activeDayValue, setActiveDayValue] = useState<string | null>(null);
     const pendingDayFocusRef = useRef<string | null>(null);
     const weekStartIndex = getWeekStartIndex(nativeDateInputLocale);
@@ -510,12 +512,15 @@ export function DateField({
                         </button>
                     )}
                 </div>
-                {timeInput}
+                <DateClearCountContext.Provider value={clearCount}>{timeInput}</DateClearCountContext.Provider>
                 {onDateOnly ? (
                     <button
                         type="button"
                         onMouseDown={keepFieldFocus}
-                        onClick={onDateOnly}
+                        onClick={() => {
+                            setClearCount((count) => count + 1);
+                            onDateOnly();
+                        }}
                         className="shrink-0 whitespace-nowrap rounded px-1.5 py-1 text-[11px] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
                         aria-label={`${dateOnlyText}: ${accessibleName}`}
                     >
@@ -528,6 +533,7 @@ export function DateField({
                         onMouseDown={keepFieldFocus}
                         onClick={() => {
                             setDraftDateValue('');
+                            setClearCount((count) => count + 1);
                             onClear();
                             setIsCalendarOpen(false);
                         }}

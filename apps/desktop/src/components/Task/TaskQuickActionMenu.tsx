@@ -47,7 +47,7 @@ import { ContextsField } from './fields/TaskMetadataFields';
 import { PriorityFlag } from './PriorityFlag';
 import { DateField } from '../ui/DateField';
 import { EditorPopoverContext } from '../ui/editor-popover-context';
-import { TimeInput } from '../ui/TimeInput';
+import { refuseWrongTime, TimeInput } from '../ui/TimeInput';
 
 const VIEWPORT_MARGIN_PX = 8;
 const PANEL_GAP_PX = 8;
@@ -364,6 +364,7 @@ export function TaskQuickActionMenu({
     const initialSectionDraft = task.projectId ? task.sectionId || '' : '';
     const initialContextsDraft = formatTaskTokenInput(task.contexts ?? []);
     const [startDateDraft, setStartDateDraft] = useState(initialStartDraft.date);
+    const [isTimeRefused, setIsTimeRefused] = useState(false);
     const [startTimeDraft, setStartTimeDraft] = useState(initialStartDraft.time);
     const [dueDateDraft, setDueDateDraft] = useState(initialDueDraft.date);
     const [dueTimeDraft, setDueTimeDraft] = useState(initialDueDraft.time);
@@ -818,6 +819,10 @@ export function TaskQuickActionMenu({
         setActivePanel(panelId);
     };
 
+    const saveDatePanel = (save: () => Promise<void>) => {
+        if (!refuseWrongTime(panelRef.current)) void save();
+    };
+
     const handleStartDateSave = async (
         dateDraft = startDateDraft,
         timeDraft = startTimeDraft,
@@ -985,7 +990,7 @@ export function TaskQuickActionMenu({
         if (target?.closest('button, [data-selector-dropdown="true"]')) return;
         event.preventDefault();
         event.stopPropagation();
-        if (savingPanel) return;
+        if (savingPanel || refuseWrongTime(panelRef.current)) return;
         if (activePanel === 'startTime') {
             if (startDraftChanged) void handleStartDateSave();
             else onClose();
@@ -1457,6 +1462,7 @@ export function TaskQuickActionMenu({
                                             value={startTimeDraft}
                                             disabled={!startDateDraft}
                                             onChange={setStartTimeDraft}
+                                            onRefusedChange={setIsTimeRefused}
                                             className="w-24 shrink-0 rounded border border-border bg-muted/50 px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40 disabled:cursor-not-allowed disabled:opacity-50"
                                         />
                                     }
@@ -1487,9 +1493,9 @@ export function TaskQuickActionMenu({
                                     </Button>
                                     <Button
                                         size="sm"
-                                        onClick={() => void handleStartDateSave()}
+                                        onClick={() => saveDatePanel(handleStartDateSave)}
                                         loading={savingPanel === 'startTime'}
-                                        disabled={!startDraftChanged}
+                                        disabled={!startDraftChanged || isTimeRefused}
                                     >
                                         {saveLabel}
                                     </Button>
@@ -1517,6 +1523,7 @@ export function TaskQuickActionMenu({
                                             value={dueTimeDraft}
                                             disabled={!dueDateDraft}
                                             onChange={setDueTimeDraft}
+                                            onRefusedChange={setIsTimeRefused}
                                             className="w-24 shrink-0 rounded border border-border bg-muted/50 px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40 disabled:cursor-not-allowed disabled:opacity-50"
                                         />
                                     }
@@ -1547,9 +1554,9 @@ export function TaskQuickActionMenu({
                                     </Button>
                                     <Button
                                         size="sm"
-                                        onClick={() => void handleDueDateSave()}
+                                        onClick={() => saveDatePanel(handleDueDateSave)}
                                         loading={savingPanel === 'dueDate'}
-                                        disabled={!dueDraftChanged}
+                                        disabled={!dueDraftChanged || isTimeRefused}
                                     >
                                         {saveLabel}
                                     </Button>
@@ -1577,6 +1584,7 @@ export function TaskQuickActionMenu({
                                             value={reviewTimeDraft}
                                             disabled={!reviewDateDraft}
                                             onChange={setReviewTimeDraft}
+                                            onRefusedChange={setIsTimeRefused}
                                             className="w-24 shrink-0 rounded border border-border bg-muted/50 px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40 disabled:cursor-not-allowed disabled:opacity-50"
                                         />
                                     }
@@ -1607,9 +1615,9 @@ export function TaskQuickActionMenu({
                                     </Button>
                                     <Button
                                         size="sm"
-                                        onClick={() => void handleReviewDateSave()}
+                                        onClick={() => saveDatePanel(handleReviewDateSave)}
                                         loading={savingPanel === 'reviewAt'}
-                                        disabled={!reviewDraftChanged}
+                                        disabled={!reviewDraftChanged || isTimeRefused}
                                     >
                                         {saveLabel}
                                     </Button>

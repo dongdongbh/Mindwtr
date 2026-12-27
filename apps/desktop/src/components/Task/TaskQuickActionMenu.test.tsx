@@ -914,6 +914,59 @@ describe('TaskQuickActionMenu', () => {
         await waitFor(() => expect(onUpdateTask).toHaveBeenCalledWith({ startTime: '2026-02-04' }));
     });
 
+    it('keeps Save grey while a wrong time is in the field, also after the date changed', async () => {
+        const user = userEvent.setup();
+        const onUpdateTask = vi.fn(async () => ({ success: true as const }));
+        const props = renderMenu({ task: { ...task, startTime: '2026-02-04' }, onUpdateTask });
+        openDatePanel('Start Date…');
+        const panel = screen.getByRole('dialog', { name: /^start date$/i });
+        const date = within(panel).getByLabelText('Start Date');
+        const time = within(panel).getByLabelText('Start time');
+        const save = within(panel).getByRole('button', { name: 'Save' });
+        await user.type(time, '25:00');
+        fireEvent.change(date, { target: { value: '2026-02-05' } });
+        expect(save).toBeDisabled();
+        await user.click(date);
+        expect(save).toBeDisabled();
+        await user.keyboard('{Enter}');
+        expect(onUpdateTask).not.toHaveBeenCalled();
+        expect(props.onClose).not.toHaveBeenCalled();
+        expect(time).toHaveFocus();
+        await user.clear(time);
+        await user.type(time, '15:00');
+        await user.click(save);
+        await waitFor(() => expect(onUpdateTask).toHaveBeenCalledWith({ startTime: '2026-02-05T15:00' }));
+    });
+
+    it('does not save an unfinished time as no time', async () => {
+        const user = userEvent.setup();
+        const onUpdateTask = vi.fn(async () => ({ success: true as const }));
+        renderMenu({ task: { ...task, startTime: '2026-02-04' }, onUpdateTask });
+        openDatePanel('Start Date…');
+        const panel = screen.getByRole('dialog', { name: /^start date$/i });
+        fireEvent.change(within(panel).getByLabelText('Start Date'), { target: { value: '2026-02-05' } });
+        const time = within(panel).getByLabelText('Start time');
+        await user.type(time, '13:');
+        await user.click(within(panel).getByRole('button', { name: 'Save' }));
+        expect(onUpdateTask).not.toHaveBeenCalled();
+        expect(time).toHaveFocus();
+        expect(within(panel).getByRole('alert')).toBeInTheDocument();
+        expect(within(panel).getByRole('button', { name: 'Save' })).toBeDisabled();
+    });
+
+    it('can save again after Clear removed the date together with the wrong time', async () => {
+        const user = userEvent.setup();
+        const onUpdateTask = vi.fn(async () => ({ success: true as const }));
+        renderMenu({ task: { ...task, startTime: '2026-02-04' }, onUpdateTask });
+        openDatePanel('Start Date…');
+        const panel = screen.getByRole('dialog', { name: /^start date$/i });
+        await user.type(within(panel).getByLabelText('Start time'), '25:00');
+        await user.click(within(panel).getByRole('button', { name: 'Clear Start Date' }));
+        expect(within(panel).queryByRole('alert')).not.toBeInTheDocument();
+        await user.click(within(panel).getByRole('button', { name: 'Save' }));
+        await waitFor(() => expect(onUpdateTask).toHaveBeenCalledWith({ startTime: undefined }));
+    });
+
     it('closes without saving when Enter is pressed on an unchanged draft', () => {
         const onUpdateTask = vi.fn(async () => ({ success: true as const }));
         const props = renderMenu({ task: { ...task, dueDate: '2026-04-12' }, onUpdateTask });

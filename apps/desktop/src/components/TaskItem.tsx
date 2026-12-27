@@ -46,7 +46,7 @@ import { TaskItemEditor } from './Task/TaskItemEditor';
 import { TaskItemDisplay } from './Task/TaskItemDisplay';
 import { TaskItemEditorSurface } from './Task/TaskItemEditorSurface';
 import { TaskItemFieldRenderer } from './Task/TaskItemFieldRenderer';
-import { registerTaskEditExitRequest, releaseTaskEditSession, runAfterTaskEditExit, tryClaimTaskEditSession } from './Task/task-edit-session';
+import { editorHasWrongTime, editorRefusesWrongTime, registerTaskEditExitRequest, releaseTaskEditSession, runAfterTaskEditExit, tryClaimTaskEditSession } from './Task/task-edit-session';
 import { TaskAttachmentOverlays } from './Task/TaskAttachmentOverlays';
 import { TaskRecurrenceOverlay } from './Task/TaskRecurrenceOverlay';
 import { openProjectNextActionPrompt } from './Task/ProjectNextActionPromptHost';
@@ -1447,6 +1447,11 @@ export const TaskItem = memo(function TaskItem({
     }, [paneTaskLeftEditableState]);
     const saveAndExitEditor = useCallback(async () => {
         if (isSavingExit) return;
+        if (editorHasWrongTime()) {
+            stayInEditor();
+            window.setTimeout(editorRefusesWrongTime, 0);
+            return;
+        }
         setIsSavingExit(true);
         try {
             const result = await handleSubmit(undefined, { keepEditing: true });
@@ -1458,7 +1463,7 @@ export const TaskItem = memo(function TaskItem({
         } finally {
             setIsSavingExit(false);
         }
-    }, [finishEditorExit, handleSubmit, isSavingExit, showToast, t]);
+    }, [finishEditorExit, handleSubmit, isSavingExit, showToast, stayInEditor, t]);
     const taskEditorPresentationSetting = settings?.gtd?.taskEditor?.presentation;
     const resolvedEditorPresentation: TaskEditorPresentation = editorPresentation
         ?? (taskEditorPresentationSetting === 'modal' ? 'modal' : 'inline');
@@ -1502,7 +1507,7 @@ export const TaskItem = memo(function TaskItem({
 
 
             if (target instanceof Element && target.closest('[role="dialog"],[role="alertdialog"],[role="menu"],[role="listbox"]')) return;
-            if (hasPendingEdits()) return;
+            if (hasPendingEdits() || editorHasWrongTime()) return;
             handleDiscardChanges();
         };
         document.addEventListener('pointerdown', handlePointerDown, true);

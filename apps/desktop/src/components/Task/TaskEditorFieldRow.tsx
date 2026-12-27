@@ -15,6 +15,7 @@ import { cn } from '../../lib/utils';
 import { ModalPortal } from '../ModalPortal';
 import { getDialogFocusableElements } from '../ui/Dialog';
 import { EditorPopoverContext } from '../ui/editor-popover-context';
+import { hasWrongTime, refuseWrongTime } from '../ui/TimeInput';
 
 const POPOVER_MARGIN_PX = 8;
 const POPOVER_GAP_PX = 4;
@@ -192,6 +193,10 @@ export function TaskEditorFieldRow({
         if (restoreFocus) triggerRef.current?.focus();
     }, []);
 
+    const closeUnlessTimeIsWrong = () => {
+        if (!refuseWrongTime(popoverRef.current)) close();
+    };
+
     const updatePosition = useCallback(() => {
         const trigger = triggerRef.current;
         const popover = popoverRef.current;
@@ -227,6 +232,7 @@ export function TaskEditorFieldRow({
             if (!(target instanceof Node)) return;
             if (popoverRef.current?.contains(target) || triggerRef.current?.contains(target)) return;
             if (target instanceof Element && target.closest('[data-selector-dropdown="true"]')) return;
+            if (hasWrongTime(popoverRef.current)) return;
             close(false);
         };
         const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(updatePosition);
@@ -259,7 +265,7 @@ export function TaskEditorFieldRow({
         const leavingForward = !event.shiftKey && (active === last || focusable.length === 0);
         if (leavingBackward || leavingForward) {
             event.preventDefault();
-            close();
+            closeUnlessTimeIsWrong();
         }
     };
 
@@ -272,7 +278,7 @@ export function TaskEditorFieldRow({
                 aria-haspopup="dialog"
                 aria-expanded={open}
                 aria-controls={open ? popoverId : undefined}
-                onClick={() => (open ? close() : setOpen(true))}
+                onClick={() => (open ? closeUnlessTimeIsWrong() : setOpen(true))}
                 className={cn(
                     rowClassName,
                     rowInteractionClassName,
@@ -309,6 +315,7 @@ export function TaskEditorFieldRow({
                         onBlur={(event) => {
                             const next = event.relatedTarget;
                             if (!(next instanceof Node) || event.currentTarget.contains(next) || triggerRef.current?.contains(next)) return;
+                            if (hasWrongTime(popoverRef.current)) return;
                             close(false);
                         }}
                         onClick={(event) => {
