@@ -3364,7 +3364,7 @@ export const deOverrides: Record<string, string> = {
     "settings.mcpAllowDelete": "Löschen erlauben",
     "settings.mcpAllowDeleteDesc": "Erlaube verbundenen KI-Clients, Aufgaben und Projekte zu löschen.",
     "settings.mcpAllowAttachFiles": "Anhängen lokaler Dateien erlauben",
-    "settings.mcpAllowAttachFilesDesc": "KI-Clients können jede Datei auf diesem Computer anhängen, die Mindwtr lesen kann. „Bearbeiten von Aufgaben und Projekten erlauben“ muss ebenfalls aktiviert sein.",
+    "settings.mcpAllowAttachFilesDesc": "KI-Clients können Dateien von diesem Computer in eine Aufgabe kopieren, auch private. Wenn du synchronisierst, landet die Kopie auch in deinem Sync-Speicher. „Bearbeiten von Aufgaben und Projekten erlauben“ muss ebenfalls aktiviert sein.",
     "settings.mcpPort": "MCP-Port",
     "settings.mcpPortDesc": "Von 1024 bis 65535. Speichern startet den Server neu, und dein KI-Client braucht die neue Adresse.",
     "settings.mcpCopyCodex": "Für Codex kopieren",

@@ -12,6 +12,7 @@ const NOT_A_LOCAL_PATH: &str = "attachment_path_not_local";
 const UNREADABLE: &str = "attachment_not_readable";
 const NOT_A_REGULAR_FILE: &str = "attachment_not_a_file";
 const OWN_STORAGE: &str = "attachment_in_app_storage";
+const HIDDEN_PLACE: &str = "attachment_in_hidden_folder";
 const COPY_FAILED: &str = "attachment_copy_failed";
 
 pub(crate) fn refusal_message(code: &str) -> Option<&'static str> {
@@ -20,10 +21,43 @@ pub(crate) fn refusal_message(code: &str) -> Option<&'static str> {
         UNREADABLE => "The file does not exist, or Mindwtr cannot read it. The Mac App Store and Flatpak versions of Mindwtr can read only folders that the user has allowed.",
         NOT_A_REGULAR_FILE => "The path is not a normal file. Folders and special files cannot be attached.",
         OWN_STORAGE => "Files in Mindwtr's own settings and data folders cannot be attached.",
+        HIDDEN_PLACE => "Hidden files and files in hidden folders cannot be attached. Move the file to a normal folder, such as Documents.",
         ATTACHMENT_IMPORT_TOO_LARGE => "The file is larger than 50 MB, the limit for attachments.",
         COPY_FAILED => "Mindwtr could not save its copy of the file. Check the free disk space.",
         _ => return None,
     })
+}
+
+fn is_hidden_place(system: &str, home: &str, path: &str) -> bool {
+    let parts = |path: &str| -> Vec<String> {
+        path.split(|c| c == '/' || (c == '\\' && system == "windows"))
+            .filter(|part| !matches!(*part, "" | "." | ".."))
+            .map(str::to_lowercase)
+            .collect()
+    };
+    let (parts, home) = (parts(path), parts(home));
+    parts.iter().any(|part| part.starts_with('.'))
+        || match system {
+            "windows" => parts.iter().any(|part| part == "appdata"),
+            "macos" => (0..parts.len()).any(|index| {
+                let in_library = parts[index] == "library"
+                    && (parts[..index] == home[..] || index >= 2 && parts[index - 2] == "users");
+                let shared = parts
+                    .get(index + 1)
+                    .is_some_and(|part| part == "mobile documents" || part == "cloudstorage");
+                in_library && !shared
+            }),
+            _ => false,
+        }
+}
+
+fn is_in_hidden_place(path: &Path) -> bool {
+    let home = std::env::var_os("HOME").unwrap_or_default();
+    is_hidden_place(
+        std::env::consts::OS,
+        &home.to_string_lossy(),
+        &path.to_string_lossy(),
+    )
 }
 
 fn attachable_source(path: &str, own_folders: &[PathBuf]) -> Result<PathBuf, &'static str> {
@@ -38,6 +72,15 @@ fn attachable_source(path: &str, own_folders: &[PathBuf]) -> Result<PathBuf, &'s
         .any(|folder| own_folders.iter().any(|own| is_same_folder(folder, own)))
     {
         return Err(OWN_STORAGE);
+    }
+    if is_in_hidden_place(Path::new(path)) || is_in_hidden_place(&source) {
+        return Err(HIDDEN_PLACE);
+    }
+    if ["/proc", "/sys", "/dev"]
+        .iter()
+        .any(|folder| source.starts_with(folder))
+    {
+        return Err(NOT_A_REGULAR_FILE);
     }
     if !fs::metadata(&source).map_err(|_| UNREADABLE)?.is_file() {
         return Err(NOT_A_REGULAR_FILE);
@@ -160,8 +203,17 @@ mod tests {
         own: Vec<PathBuf>,
     }
 
+    fn folder_outside_hidden_places() -> tempfile::TempDir {
+        let target = Path::new(env!("CARGO_MANIFEST_DIR")).join("target");
+        fs::create_dir_all(&target).unwrap();
+        tempfile::Builder::new()
+            .prefix("mindwtr-attach-")
+            .tempdir_in(target)
+            .unwrap()
+    }
+
     fn folders() -> Folders {
-        let root = tempfile::tempdir().unwrap();
+        let root = folder_outside_hidden_places();
         let config = root.path().join("config");
         let data = root.path().join("data");
         fs::create_dir_all(config.join("workspaces/work")).unwrap();
@@ -356,7 +408,7 @@ mod tests {
         let linked_own = Folders {
             attachments: folders.attachments.clone(),
             own: vec![PathBuf::from(at("data-link"))],
-            root: tempfile::tempdir().unwrap(),
+            root: folder_outside_hidden_places(),
         };
         linked_own.assert_refused(moved.join("mindwtr.db").to_str().unwrap(), OWN_STORAGE);
 
@@ -372,5 +424,127 @@ mod tests {
             .unwrap()
             .success());
         folders.assert_refused(&pipe, NOT_A_REGULAR_FILE);
+    }
+
+    #[test]
+    fn hidden_places_are_known_on_every_system() {
+        for (system, home, path, hidden) in [
+            ("linux", "/home/ana", "/home/ana/Documents/a.pdf", false),
+            ("linux", "/home/ana", "/home/ana/notes/v1.2/a.b.pdf", false),
+            (
+                "linux",
+                "/home/ana",
+                "/home/ana/./x/../Documents/a.pdf",
+                false,
+            ),
+            ("linux", "/home/ana", "/home/ana/.ssh/id_ed25519", true),
+            ("linux", "/home/ana", "/home/ana/project/.env", true),
+            ("linux", "/home/ana", "/home/ana/Library/a.pdf", false),
+            ("linux", "/home/ana", "/home/ana/AppData/a.pdf", false),
+            ("macos", "/Users/ana", "/Users/ana/Documents/a.pdf", false),
+            ("macos", "/Users/ana", "/Users/ana/.aws/credentials", true),
+            ("macos", "/Users/ana", "/.vol/1/2", true),
+            ("macos", "/Users/ana", "/Users/ana/Library/Mail/a.eml", true),
+            ("macos", "/Users/ana", "/users/Ana/library/Mail/a.eml", true),
+            ("macos", "/Users/ana", "/Users/ben/Library/Mail/a.eml", true),
+            (
+                "macos",
+                "/Users/ana",
+                "/System/Volumes/Data/Users/ana/Library/Mail/a.eml",
+                true,
+            ),
+            (
+                "macos",
+                "/Volumes/Work/ana",
+                "/Volumes/Work/ana/Library/a",
+                true,
+            ),
+            (
+                "macos",
+                "/Users/ana",
+                "/Users/ana/Library/Mobile Documents/com~apple~CloudDocs/a.pdf",
+                false,
+            ),
+            (
+                "macos",
+                "/Users/ana",
+                "/Users/ana/Library/CloudStorage/Dropbox/a.pdf",
+                false,
+            ),
+            (
+                "macos",
+                "/Users/ana",
+                "/Users/ana/Library/CloudStorage/Dropbox/.cache/a",
+                true,
+            ),
+            (
+                "macos",
+                "/Users/ana",
+                "/Users/ana/Books/Library/a.pdf",
+                false,
+            ),
+            ("macos", "", "/Users/ana/Documents/a.pdf", false),
+            ("windows", "", r"C:\Users\ana\Documents\a.pdf", false),
+            ("windows", "", r"\\?\C:\Users\ana\Documents\a.pdf", false),
+            ("windows", "", r"C:\Users\ana\AppData\Roaming\a.txt", true),
+            ("windows", "", r"C:\Users\ana\appdata\Local\a.txt", true),
+            ("windows", "", "C:/Users/ana/APPDATA/Local/a.txt", true),
+            ("windows", "", r"C:\Users\ana\.ssh\id_ed25519", true),
+            ("windows", "", r"C:\Users\ana\MyAppData\a.txt", false),
+        ] {
+            assert_eq!(
+                is_hidden_place(system, home, path),
+                hidden,
+                "{system} {path}"
+            );
+        }
+    }
+
+    #[test]
+    fn hidden_files_and_files_in_hidden_folders_are_refused() {
+        let folders = folders();
+        fs::create_dir_all(folders.root.path().join(".ssh/deep")).unwrap();
+        for name in [".env", ".ssh/id_ed25519", ".ssh/deep/notes.txt"] {
+            folders.assert_refused(&folders.file(name, b"private"), HIDDEN_PLACE);
+        }
+        assert!(refusal_message(HIDDEN_PLACE).unwrap().contains("Documents"));
+        fs::create_dir(folders.root.path().join("config/.git")).unwrap();
+        folders.assert_refused(&folders.file("config/.git/note", b"private"), OWN_STORAGE);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_link_into_or_out_of_a_hidden_folder_is_refused() {
+        use std::os::unix::fs::symlink;
+        let folders = folders();
+        let at = |name: &str| folders.root.path().join(name).to_str().unwrap().to_string();
+        fs::create_dir(at(".ssh")).unwrap();
+        symlink(folders.file(".ssh/id_ed25519", b"private"), at("key.txt")).unwrap();
+        folders.assert_refused(&at("key.txt"), HIDDEN_PLACE);
+        symlink(folders.file("visible.txt", b"private"), at(".ssh/config")).unwrap();
+        folders.assert_refused(&at(".ssh/config"), HIDDEN_PLACE);
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn files_of_the_running_system_are_refused() {
+        let folders = folders();
+        for path in [
+            "/proc/self/environ",
+            "/proc/version",
+            "/sys/kernel/uevent_seqnum",
+        ] {
+            assert!(fs::metadata(path).unwrap().is_file());
+            folders.assert_refused(path, NOT_A_REGULAR_FILE);
+        }
+        let link = folders.root.path().join("environ.txt");
+        std::os::unix::fs::symlink("/proc/self/environ", &link).unwrap();
+        folders.assert_refused(link.to_str().unwrap(), NOT_A_REGULAR_FILE);
+        let shared = tempfile::Builder::new()
+            .prefix("mindwtr-attach-")
+            .tempfile_in("/dev/shm");
+        if let Ok(shared) = shared {
+            folders.assert_refused(shared.path().to_str().unwrap(), NOT_A_REGULAR_FILE);
+        }
     }
 }

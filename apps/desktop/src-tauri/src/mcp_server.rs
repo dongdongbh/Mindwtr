@@ -1496,6 +1496,10 @@ mod tests {
             ("attachment_path_not_local", "absolute path"),
             ("attachment_not_a_file", "not a normal file"),
             ("attachment_in_app_storage", "own settings and data folders"),
+            (
+                "attachment_in_hidden_folder",
+                "normal folder, such as Documents",
+            ),
             ("file_too_large", "50 MB"),
             ("attachment_copy_failed", "disk space"),
         ] {

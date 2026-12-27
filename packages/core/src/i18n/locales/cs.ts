@@ -3070,7 +3070,7 @@ export const csOverrides: Record<string, string> = {
     "settings.mcpAllowDelete": "Povolit mazání",
     "settings.mcpAllowDeleteDesc": "Povolit připojeným klientům AI mazat úkoly a projekty.",
     "settings.mcpAllowAttachFiles": "Povolit připojování místních souborů",
-    "settings.mcpAllowAttachFilesDesc": "Klienti AI mohou připojit jakýkoli soubor v tomto počítači, který Mindwtr dokáže přečíst. Musí být zapnuto i „Povolit úpravy úkolů a projektů“.",
+    "settings.mcpAllowAttachFilesDesc": "Klienti AI mohou kopírovat soubory z tohoto počítače do úkolu, i ty soukromé. Pokud synchronizujete, kopie se uloží i do vašeho úložiště pro synchronizaci. Musí být zapnuto i „Povolit úpravy úkolů a projektů“.",
     "settings.mcpPort": "Port MCP",
     "settings.mcpPortDesc": "Od 1024 do 65535. Uložením se server restartuje a váš klient AI bude potřebovat novou adresu.",
     "settings.mcpCopyHint": "Údaje obsahují soukromý přístupový token. Sdílejte je jen s klientem AI, kterému důvěřujete.",

@@ -147,7 +147,7 @@ export const daOverrides: Record<string, string> = {
     "settings.mcpAllowDelete": "Tillad sletning",
     "settings.mcpAllowDeleteDesc": "Lad tilsluttede AI-klienter slette opgaver og projekter.",
     "settings.mcpAllowAttachFiles": "Tillad vedhæftning af lokale filer",
-    "settings.mcpAllowAttachFilesDesc": "AI-klienter kan vedhæfte alle filer på denne computer, som Mindwtr kan læse. “Tillad redigering af opgaver og projekter” skal også være slået til.",
+    "settings.mcpAllowAttachFilesDesc": "AI-klienter kan kopiere filer fra denne computer til en opgave, også private filer. Hvis du synkroniserer, kommer kopien også til dit synkroniseringslager. “Tillad redigering af opgaver og projekter” skal også være slået til.",
     "settings.mcpPort": "MCP-port",
     "settings.mcpPortDesc": "Fra 1024 til 65535. Når du gemmer, genstartes serveren, og din AI-klient skal bruge den nye adresse.",
     "settings.mcpCopyHint": "Oplysningerne indeholder et privat adgangstoken. Del dem kun med en AI-klient, du stoler på.",

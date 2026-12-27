@@ -114,7 +114,7 @@ export const idOverrides: Record<string, string> = {
     "settings.mcpAllowDelete": "Izinkan penghapusan",
     "settings.mcpAllowDeleteDesc": "Izinkan klien AI yang terhubung menghapus tugas dan proyek.",
     "settings.mcpAllowAttachFiles": "Izinkan melampirkan file lokal",
-    "settings.mcpAllowAttachFilesDesc": "Klien AI dapat melampirkan file apa pun di komputer ini yang dapat dibaca Mindwtr. “Izinkan pengeditan tugas dan proyek” juga harus aktif.",
+    "settings.mcpAllowAttachFilesDesc": "Klien AI dapat menyalin file dari komputer ini ke tugas, termasuk file pribadi. Jika Anda memakai sinkronisasi, salinannya juga masuk ke penyimpanan sinkronisasi Anda. “Izinkan pengeditan tugas dan proyek” juga harus aktif.",
     "settings.mcpPort": "Port MCP",
     "settings.mcpPortDesc": "Dari 1024 hingga 65535. Menyimpan akan memulai ulang server, dan klien AI Anda memerlukan alamat baru.",
     "settings.mcpCopyHint": "Detail ini berisi token akses privat. Bagikan hanya kepada klien AI yang Anda percayai.",
