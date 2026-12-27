@@ -89,10 +89,9 @@ function revealTaskRow(taskId: string): void {
 
 
 export function focusTaskRowWhenMounted(taskId: string, signal?: AbortSignal): void {
-    if (typeof document === 'undefined' || signal?.aborted) return;
     let attempts = 0;
     const tryFocus = () => {
-        if (signal?.aborted) return;
+        if (typeof document === 'undefined' || signal?.aborted) return;
         const active = document.activeElement;
         if (
             active instanceof HTMLElement

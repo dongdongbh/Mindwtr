@@ -4,7 +4,7 @@ import type { Task } from '@mindwtr/core';
 
 import { useUiStore } from '../../../store/ui-store';
 import { takeRedoableAction, takeUndoableAction, clearUndoableAction } from '../../../lib/undo-registry';
-import { createTaskListScope, type TaskListScopeDeps } from './task-list-scope';
+import { createTaskListScope, focusTaskRowWhenMounted, type TaskListScopeDeps } from './task-list-scope';
 
 type ShowToast = ReturnType<typeof useUiStore.getState>['showToast'];
 
@@ -660,5 +660,23 @@ describe('createTaskListScope keyboard multi-select', () => {
 
         expect(document.activeElement).toBe(first);
         expect(quickActions).not.toHaveBeenCalled();
+    });
+});
+
+describe('focusTaskRowWhenMounted', () => {
+    afterEach(() => {
+        vi.unstubAllGlobals();
+        vi.useRealTimers();
+    });
+
+    it('stops its retries when the page is gone', () => {
+        vi.useFakeTimers();
+        focusTaskRowWhenMounted('not-mounted');
+        expect(vi.getTimerCount()).toBe(1);
+
+        vi.stubGlobal('document', undefined);
+
+        expect(() => vi.advanceTimersByTime(50)).not.toThrow();
+        expect(vi.getTimerCount()).toBe(0);
     });
 });
