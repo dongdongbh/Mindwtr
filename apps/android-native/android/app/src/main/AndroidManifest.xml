@@ -49,6 +49,22 @@
         </provider>
 
 
+        <provider
+            android:name=".KvaesitsoProvider"
+            android:authorities="${applicationId}.kvaesitso"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="de.mm20.launcher2.action.PLUGIN" />
+            </intent-filter>
+        </provider>
+        <activity android:name=".KvaesitsoSettings" android:exported="true"
+            android:excludeFromRecents="true" android:theme="@android:style/Theme.Material.Dialog.Alert">
+            <intent-filter>
+                <action android:name="de.mm20.launcher2.action.PLUGIN_SETTINGS" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+
         <activity
             android:name=".MainActivity"
             android:exported="false"
@@ -174,6 +190,7 @@
     <uses-permission android:name="android.permission.WRITE_CALENDAR" />
 
     <queries>
+        <package android:name="de.mm20.launcher2.release" />
         <intent>
             <action android:name="android.support.customtabs.action.CustomTabsService" />
         </intent>

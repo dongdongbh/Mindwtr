@@ -201,6 +201,29 @@ object MindwtrAppSearchIndex {
   }
 
 
+  internal fun launcherResults(context: Context, title: String?, id: String?): List<MindwtrAppSearchDoc> {
+    val session = getSession(context)?.get(1, java.util.concurrent.TimeUnit.SECONDS) ?: return emptyList()
+    val docs = if (id != null) {
+      val request = androidx.appsearch.app.GetByDocumentIdRequest.Builder(NAMESPACE).addIds(id).build()
+      session.getByDocumentIdAsync(request).get(1, java.util.concurrent.TimeUnit.SECONDS).successes.values
+    } else {
+      val spec = SearchSpec.Builder().addFilterSchemas(SCHEMA_TYPE).addFilterNamespaces(NAMESPACE)
+        .setTermMatch(SearchSpec.TERM_MATCH_PREFIX).setResultCountPerPage(30).build()
+      val results = session.search(title ?: return emptyList(), spec)
+      try {
+        results.nextPageAsync.get(1, java.util.concurrent.TimeUnit.SECONDS).map { it.genericDocument }
+      } finally {
+        results.close()
+      }
+    }
+    return docs.mapNotNull { doc ->
+      val kind = doc.getPropertyString(PROP_KIND) ?: return@mapNotNull null
+      if (kind !in setOf("task", "project")) return@mapNotNull null
+      MindwtrAppSearchDoc(doc.id, kind, doc.getPropertyString(PROP_TITLE) ?: return@mapNotNull null,
+        null, null, null, doc.getPropertyString(PROP_DEEP_LINK) ?: return@mapNotNull null)
+    }
+  }
+
   fun ids(context: Context, onDone: (Result<List<String>>) -> Unit) {
     withReadySession(context, onError = { onDone(Result.failure(it)) }) { session ->
       val searchSpec = SearchSpec.Builder()
