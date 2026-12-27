@@ -1060,13 +1060,13 @@ export function Layout({
                         <SidebarWorkspaceSwitcher collapsed={isCollapsed} />
                     </div>
                     <div>
-                        <div className={cn("flex gap-1.5", isCollapsed ? "flex-col items-center" : "items-center")}>
+                        <div className={cn("flex", isCollapsed ? "flex-col items-center gap-1.5" : "items-center")}>
                             <button
                                 type="button"
                                 onClick={() => onViewChange('settings')}
                                 className={cn(
                                     "group relative w-full rounded-md text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:ring-inset",
-                                    isCollapsed ? "flex h-10 items-center justify-center px-0" : "h-9 min-w-0 flex-1 px-2",
+                                    isCollapsed ? "flex h-10 items-center justify-center px-0" : "h-9 min-w-0 flex-1 pl-2 pr-0.5",
                                     currentView === 'settings'
                                         ? "bg-primary/5 text-primary"
                                         : "text-muted-foreground hover:bg-accent/70 hover:text-accent-foreground"
@@ -1075,9 +1075,9 @@ export function Layout({
                                 title={isCollapsed && !syncOff ? `${t('nav.settings')}\n${syncStatusDescription}` : t('nav.settings')}
                                 aria-label={isCollapsed && !syncOff ? `${t('nav.settings')}. ${syncStatusDescription}` : t('nav.settings')}
                             >
-                                <span className="inline-flex min-w-0 items-center gap-2 text-sm font-medium">
+                                <span className="flex min-w-0 items-center gap-2 text-sm font-medium">
                                     <Settings className="h-4 w-4 shrink-0" />
-                                    {!isCollapsed && <span>{t('nav.settings')}</span>}
+                                    {!isCollapsed && <span className="truncate">{t('nav.settings')}</span>}
                                 </span>
                                 {isCollapsed && !syncOff && (
                                     <SidebarSyncIndicator state={syncIndicatorState} collapsed />
@@ -1087,7 +1087,7 @@ export function Layout({
                                 <button
                                     type="button"
                                     onClick={onOpenSyncSettings ?? (() => onViewChange('settings'))}
-                                    className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-md px-2 text-left text-[11px] text-muted-foreground transition-colors hover:bg-accent/70 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:ring-inset"
+                                    className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-md px-1 text-left text-[11px] text-muted-foreground transition-colors hover:bg-accent/70 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:ring-inset"
                                     title={syncStatusDescription}
                                     aria-label={syncStatusDescription}
                                     data-sidebar-sync-status
@@ -1109,7 +1109,7 @@ export function Layout({
                                     className={cn(
                                         "inline-flex shrink-0 items-center justify-center overflow-hidden rounded-md text-muted-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 disabled:cursor-not-allowed disabled:opacity-60",
                                         "hover:bg-accent/70 hover:text-accent-foreground",
-                                        isCollapsed ? "h-10 w-10" : "h-9 w-9"
+                                        isCollapsed ? "h-10 w-10" : "h-9 w-7"
                                     )}
                                     title={`${syncNowLabel}. ${syncStatusDescription}`}
                                     aria-label={`${syncNowLabel}. ${syncStatusDescription}`}
