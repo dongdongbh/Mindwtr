@@ -13,8 +13,13 @@ import { createSyncEncryptionStateStore, readSyncLocationScope } from './sync-en
 import { defaultSyncCryptoPrimitives, deriveSyncKeyMaterial, encryptSyncArtifact } from './sync-crypto';
 import { assertSyncAttachmentEncryptionPosture } from './sync-encryption';
 import { createSyncEncryptionService } from './sync-encryption-service';
+import { createMobileAttachmentBackends } from './mobile-attachment-backends';
+import { createMobileAttachmentCommon } from './mobile-attachment-common';
+import { createMobileAttachmentFiles } from './mobile-attachment-files';
+import { createMemoryFileSystem, createRecordingLog, MANAGED } from './__fixtures__/mobile-attachment-fakes';
+import { getBaseSyncUrl, getCloudBaseUrl } from './attachment-paths';
 import { createWebdavCapabilityProofStore } from './webdav-capability-proof';
-import { SYNC_BACKEND_KEY, SYNC_ENCRYPTION_KEY_KEY, SYNC_ENCRYPTION_STATE_KEY, WEBDAV_PASSWORD_KEY, WEBDAV_URL_KEY, WEBDAV_USERNAME_KEY, CLOUD_PROVIDER_KEY, CLOUD_URL_KEY, CLOUD_TOKEN_KEY } from './sync-storage-keys';
+import { SYNC_BACKEND_KEY, SYNC_ENCRYPTION_KEY_KEY, SYNC_ENCRYPTION_STATE_KEY, WEBDAV_PASSWORD_KEY, WEBDAV_URL_KEY, WEBDAV_USERNAME_KEY, CLOUD_PROVIDER_KEY, CLOUD_URL_KEY, CLOUD_TOKEN_KEY, SYNC_PATH_KEY } from './sync-storage-keys';
 import type { AppData, Attachment } from './types';
 import { createAttachmentUploadFailureLedger, recordNeverUploadedAttachmentRefusal } from './attachment-upload-refusal';
 import { consoleLogger, setLogger } from './logger';
@@ -2007,5 +2012,118 @@ describe('a device that encrypts keeps its choice when the encrypted library at 
     expect(await device.status()).toMatchObject({ state: 'off' });
     expect(result, String(result.error)).toMatchObject({ success: true });
     expect(server.readableUploads()).toEqual(['data.json']);
+  });
+});
+
+describe('a readable attachment on a phone that an earlier version locked', () => {
+  const at = '2026-09-01T00:00:00.000Z';
+  const BACKENDS = {
+    File: { [SYNC_BACKEND_KEY]: 'file', [SYNC_PATH_KEY]: 'file:///sdcard/Mindwtr/data.json' },
+    WebDAV: WEBDAV_VALUES,
+    Dropbox: { [SYNC_BACKEND_KEY]: 'cloud', [CLOUD_PROVIDER_KEY]: 'dropbox' },
+    'self-hosted': { [SYNC_BACKEND_KEY]: 'cloud', [CLOUD_PROVIDER_KEY]: 'selfhosted', [CLOUD_URL_KEY]: 'https://sync.example.com' },
+  };
+
+  const syncTwice = async (backend: keyof typeof BACKENDS, lock: 'none' | 'this location' | 'another location', library: 'missing' | 'readable') => {
+    const fake = createFakeHost({
+      values: BACKENDS[backend], dropboxAppKey: 'app-key',
+      secrets: { [WEBDAV_PASSWORD_KEY]: 'made-up', [CLOUD_TOKEN_KEY]: 'made-up',
+        ...(lock === 'none' ? {} : { [SYNC_ENCRYPTION_KEY_KEY]: Buffer.from(new Uint8Array(32).fill(1)).toString('base64') }) },
+    });
+    const { host } = fake;
+    const readActiveScope = () => readSyncLocationScope(host.storage);
+    if (lock !== 'none') {
+      fake.values.set(SYNC_ENCRYPTION_STATE_KEY, JSON.stringify({
+        state: 'remote-encrypted-no-key', discoveredSalt: '09'.repeat(16), discoveredParams: { mKib: 8, t: 1, p: 1 },
+        discoveredScope: lock === 'this location' ? await readActiveScope() : '["webdav","https://elsewhere.example.com","alex"]',
+      }));
+    }
+    const secureConfig = {
+      getSecureConfigValue: host.getSecureConfigValue,
+      setSecureConfigValue: async (key: string, value: string) => { fake.secrets.set(key, value); },
+      deleteSecureConfigValue: async (key: string) => { fake.secrets.delete(key); },
+    };
+    const silent = { info: () => undefined, warn: () => undefined };
+    host.encryption = createSyncEncryptionStateStore({ storage: host.storage, secureConfig, readActiveScope, log: silent });
+    const uri = `${MANAGED}att-1.txt`;
+    let local = { ...emptyData(), tasks: [{ id: 'task-1', title: 'made-up', status: 'inbox', tags: [], contexts: [], createdAt: at, updatedAt: at,
+      attachments: [{ id: 'att-1', kind: 'file', title: 'att-1.txt', uri, localStatus: 'available', createdAt: at, updatedAt: at }] }] } as AppData;
+    host.localData.getData = async () => structuredClone(local);
+    host.localData.saveData = async (data) => { local = structuredClone(data); };
+    const documents: string[] = [];
+    const attachments: string[] = [];
+    let remote: AppData | null = library === 'missing' ? null : { ...emptyData(), tasks: [{ ...local.tasks[0], id: 'other', attachments: undefined }] };
+    const writeDocument = (data: AppData) => { documents.push(backend); remote = structuredClone(data); };
+    Object.assign(host.core!, {
+      performSyncCycle, getInMemoryAppDataSnapshot: () => structuredClone(local),
+      webdavGetSyncDocument: async () => ({ state: 'data', data: remote, exists: remote !== null, strongEtag: remote && '"1"' }),
+      webdavPutSyncDocument: async (_url: string, data: AppData) => { writeDocument(data); return { etag: '"1"' }; },
+      cloudGetJson: async () => remote,
+      cloudPutJson: async (_url: string, data: AppData) => { writeDocument(data); return {}; },
+      downloadDropboxAppData: async () => ({ data: remote, rev: remote && '1' }),
+      uploadDropboxAppData: async (_token: string, data: AppData) => { writeDocument(data); return { rev: '1' }; },
+      getDropboxAppDataMetadata: async () => ({ rev: remote && '1' }),
+    });
+    host.fileSync.readVersioned = async () => ({ data: remote ?? emptyData(), fingerprint: 'file:v1:absent', needsRepair: false });
+    host.fileSync.write = async (_path, data) => { writeDocument(data); };
+
+    const memory = createMemoryFileSystem({});
+    memory.put(uri, new Uint8Array([1, 2, 3]));
+    const { log } = createRecordingLog();
+    const files = createMobileAttachmentFiles({ fs: memory.fs, storage: host.storage, getSecureConfigValue: host.getSecureConfigValue, log,
+      fetch: host.fetch, dropboxAuth: host.dropboxAuth, core: { isSandboxMode: () => false } });
+    const installer = {
+      installAttachmentFileGeneration: async () => ({ status: 'installed' as const }),
+      recoverFileSyncAttachmentPublications: async () => undefined,
+      reserveFileSyncAttachmentPublication: async (targetPath: string) => ({ operationId: 'op-1', stagedPath: `${targetPath}.stage`, targetPath }),
+      claimFileSyncAttachmentPublication: async () => undefined,
+      publishImmutableAttachmentFileGeneration: async (stagedPath: string, targetPath: string) => {
+        attachments.push('File');
+        await memory.fs.move(stagedPath, targetPath);
+        return { status: 'published' as const };
+      },
+      completeFileSyncAttachmentPublication: async () => undefined,
+      abandonFileSyncAttachmentPublication: async () => undefined,
+      retainFileSyncAttachmentPublicationForInvalidTarget: async () => undefined,
+      clearFileSyncAttachmentPublicationRecovery: async () => undefined,
+      hashAttachmentFileGeneration: async () => { throw new Error('native hash not configured'); },
+    };
+    const common = createMobileAttachmentCommon({ fs: memory.fs, files, crypto: defaultSyncCryptoPrimitives, encryption: host.encryption, installer,
+      installerMayBeMissing: () => false, timersPaused: () => true, uploads: { createUploadTask: () => null } });
+    const absent = async () => ({ exists: false, fingerprint: null, etag: null, lastModified: null, contentLength: null });
+    const backends = createMobileAttachmentBackends({ fs: memory.fs, files, common, installer, log, core: {
+      withRetry: (operation) => operation(),
+      webdavMakeDirectory: async () => undefined, webdavHeadFile: absent as never,
+      webdavPutFileVersioned: (async () => { attachments.push('WebDAV'); }) as never,
+      cloudPutFile: (async () => { attachments.push('self-hosted'); }) as never,
+      getDropboxFileMetadata: async () => ({ rev: null }),
+      uploadDropboxFileVersioned: async () => { attachments.push('Dropbox'); return { rev: '1' }; },
+    } });
+    host.attachments = {
+      ...host.attachments,
+      syncWebdav: (data, config, signal, options) => backends.syncWebdavAttachments(data, config, getBaseSyncUrl(config.url), signal, options),
+      syncCloud: (data, config, options) => backends.syncCloudAttachments(data, config, getCloudBaseUrl(config.url), options),
+      syncDropbox: backends.syncDropboxAttachments,
+      syncFile: backends.syncFileAttachments,
+      hasPendingWork: (data, options) => files.hasPendingAttachmentSyncWork(data, options),
+    };
+    const sync = createMobileSyncService(host);
+    for (let run = 0; run < 2; run += 1) {
+      await sync.performMobileSync(undefined, { manual: true });
+      sync.__mobileSyncTestUtils.clearFollowUpForTests();
+    }
+    return { attachments, documents };
+  };
+
+  describe.each(Object.keys(BACKENDS) as (keyof typeof BACKENDS)[])('on %s', (backend) => {
+    describe.each(['missing', 'readable'] as const)('when the library there is %s', (library) => {
+      it.each(['this location', 'another location'] as const)('is never uploaded while the lock belongs to %s', async (lock) => {
+        expect(await syncTwice(backend, lock, library)).toEqual({ attachments: [], documents: [] });
+      });
+
+      it('is uploaded when the phone does not encrypt', async () => {
+        expect((await syncTwice(backend, 'none', library)).attachments).toEqual([backend]);
+      });
+    });
   });
 });
