@@ -8305,6 +8305,196 @@ mod tests {
         );
     }
 
+    fn agent_writes_dispatch(
+        conn: &rusqlite::Connection,
+        method: &str,
+        path: &str,
+        header: Option<(&str, String)>,
+        body: &Value,
+    ) -> ApiResponse {
+        let access = LocalApiAccess {
+            allow_write: true,
+            shutdown: Arc::new(AtomicBool::new(false)),
+        };
+        let mut headers =
+            HashMap::from([("authorization".to_string(), "Bearer credential".to_string())]);
+        if let Some((name, value)) = header {
+            headers.insert(name.into(), value);
+        }
+        let request = ApiRequest {
+            method: method.into(),
+            path: path.into(),
+            query: HashMap::new(),
+            headers,
+            body: serde_json::to_vec(body).unwrap(),
+        };
+        handle_api_operation("credential", &access, request, |operation| {
+            let scope = match &operation {
+                LocalOperation::CreateTaskWithReceipt { body, .. } => task_create_read_scope(body),
+                LocalOperation::PatchTask { id, body }
+                | LocalOperation::ConditionalPatchTask { id, body, .. } => {
+                    task_patch_read_scope(id, body)
+                }
+                LocalOperation::TaskAction { id, action, .. } => task_action_read_scope(id, action),
+                LocalOperation::DeleteTask(id) => TaskMutationReadScope::existing(id, false),
+                _ => unreachable!(),
+            };
+            if let LocalOperation::CreateTaskWithReceipt { body, receipt } = operation {
+                let operation = LocalOperation::CreateTask(body);
+                let (response, _, _) = crate::storage::local_receipt_operation_test_commit(
+                    conn,
+                    scope,
+                    Some(&receipt),
+                    100,
+                    |data| {
+                        let (id, rows) = mutate_task_operation(data, &operation)?;
+                        Ok((task_response(find_task(data, &id).unwrap()), rows))
+                    },
+                )?;
+                return Ok(response);
+            }
+            let mut task_id = String::new();
+            let persisted = crate::storage::local_operation_test_commit(conn, scope, |data| {
+                let (id, rows) = mutate_task_operation(data, &operation)?;
+                task_id.clone_from(&id);
+                Ok((id, rows))
+            })?;
+            Ok(task_response(persisted_task(&persisted, &task_id)?))
+        })
+    }
+
+    fn replay_agent_task_case(case: &Value) {
+        let name = case["name"].as_str().unwrap();
+        let mut conn = rusqlite::Connection::open_in_memory().unwrap();
+        crate::storage::local_operation_test_seed(&mut conn, &empty_local_api_data()).unwrap();
+        let mut saved: HashMap<String, Value> = HashMap::new();
+        for step in case["steps"].as_array().unwrap() {
+            let target = step["on"].as_str().map(|label| saved[label].clone());
+            let earlier_id = target
+                .as_ref()
+                .and_then(|answer| answer["task"]["id"].as_str());
+            let target_id = step["id"].as_str().or(earlier_id).unwrap_or_default();
+            let condition = target.as_ref().map(|answer| {
+                let version = answer["version"].as_str().unwrap();
+                ("if-match", format!("\"{version}\""))
+            });
+            let response = match step["op"].as_str().unwrap() {
+                "create" => {
+                    let key = step["key"].as_str().unwrap().to_string();
+                    let header = Some(("idempotency-key", key));
+                    agent_writes_dispatch(&conn, "POST", "/v1/tasks", header, &step["input"])
+                }
+                "edit" => {
+                    let path = format!("/v1/tasks/{target_id}");
+                    agent_writes_dispatch(&conn, "PATCH", &path, condition, &step["patch"])
+                }
+                "complete" => {
+                    let path = format!("/v2/tasks/{target_id}/complete");
+                    agent_writes_dispatch(&conn, "POST", &path, condition, &json!({}))
+                }
+                "deviceEdit" => {
+                    let path = format!("/tasks/{target_id}");
+                    agent_writes_dispatch(&conn, "PATCH", &path, None, &step["patch"])
+                }
+                "deviceDelete" => {
+                    let path = format!("/tasks/{target_id}");
+                    agent_writes_dispatch(&conn, "DELETE", &path, None, &json!({}))
+                }
+                other => panic!("{other}"),
+            };
+            let answer = step["answer"].as_str().unwrap_or("saved");
+            let expected_status = match (answer, step["op"].as_str().unwrap()) {
+                ("saved", "create") => 201,
+                ("saved", _) => 200,
+                ("task_version_conflict", _) => 412,
+                ("idempotency_conflict", _) => 409,
+                other => panic!("{other:?}"),
+            };
+            assert_eq!(
+                response.status, expected_status,
+                "{name}: {}",
+                response.body
+            );
+            if answer != "saved" {
+                assert_eq!(response.body["code"], answer, "{name}");
+            }
+            for (check, field, same) in [
+                ("sameTaskAs", "/task/id", true),
+                ("otherTaskThan", "/task/id", false),
+                ("sameVersionAs", "/version", true),
+                ("otherVersionThan", "/version", false),
+            ] {
+                if let Some(label) = step[check].as_str() {
+                    let earlier = saved[label].pointer(field);
+                    assert_eq!(response.body.pointer(field) == earlier, same, "{name}");
+                }
+            }
+            if let Some(label) = step["as"].as_str() {
+                saved.insert(label.into(), response.body.clone());
+            }
+            let data = crate::storage::read_sqlite_data(&conn).unwrap();
+            if let Some(count) = step["tasks"].as_u64() {
+                assert_eq!(
+                    data["tasks"].as_array().unwrap().len() as u64,
+                    count,
+                    "{name}"
+                );
+            }
+            if let Some(stored) = step["stored"].as_object() {
+                let label = stored["task"].as_str().unwrap();
+                let id = saved[label]["task"]["id"].as_str().unwrap();
+                let task = find_task(&data, id).unwrap();
+                for (field, value) in stored["fields"].as_object().unwrap() {
+                    let same_number = value.is_number() && task[field].as_f64() == value.as_f64();
+                    assert!(same_number || &task[field] == value, "{name}: {field}");
+                }
+                let deleted = stored.get("deleted") == Some(&Value::Bool(true));
+                assert_eq!(task["deletedAt"].is_string(), deleted, "{name}");
+            }
+        }
+    }
+
+    #[test]
+    fn agent_task_writes_match_the_cases_shared_with_the_cloud_server() {
+        let fixture: Value = serde_json::from_str(include_str!(
+            "../../../../packages/core/src/__fixtures__/agent-task-writes.json"
+        ))
+        .unwrap();
+        let failed = fixture["cases"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|case| std::panic::catch_unwind(|| replay_agent_task_case(case)).is_err())
+            .map(|case| case["name"].as_str().unwrap())
+            .collect::<Vec<_>>();
+        assert!(failed.is_empty(), "{failed:#?}");
+    }
+
+    #[test]
+    fn agent_task_ids_made_by_the_cloud_server_work_on_the_desktop() {
+        let id = "3f2a91c4-7b1e-8d05-9a6c-0123456789ab";
+        let mut conn = rusqlite::Connection::open_in_memory().unwrap();
+        let mut data = empty_local_api_data();
+        data["tasks"] = json!([{
+            "id": id, "title": "From the agent", "status": "inbox", "tags": [], "contexts": [],
+            "createdAt": "2026-12-01T00:00:00.000Z", "updatedAt": "2026-12-01T00:00:00.000Z",
+            "rev": 1, "revBy": "cloud"
+        }]);
+        crate::storage::local_operation_test_seed(&mut conn, &data).unwrap();
+        let path = format!("/tasks/{id}");
+        let patch = json!({"title":"On the desktop"});
+        let edited = agent_writes_dispatch(&conn, "PATCH", &path, None, &patch);
+        assert_eq!(edited.status, 200, "{}", edited.body);
+        assert_eq!(edited.body["task"]["id"], id);
+        let deleted = agent_writes_dispatch(&conn, "DELETE", &path, None, &json!({}));
+        assert_eq!(deleted.status, 200, "{}", deleted.body);
+        let stored = crate::storage::read_sqlite_data(&conn).unwrap();
+        assert_eq!(stored["tasks"].as_array().unwrap().len(), 1);
+        assert_eq!(stored["tasks"][0]["id"], id);
+        assert_eq!(stored["tasks"][0]["title"], "On the desktop");
+        assert!(stored["tasks"][0]["deletedAt"].is_string());
+    }
+
     #[test]
     fn reliability_concurrent_create_admission_replays_one_committed_task() {
         let directory = tempfile::tempdir().unwrap();
