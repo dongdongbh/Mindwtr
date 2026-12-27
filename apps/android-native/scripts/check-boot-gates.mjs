@@ -1767,6 +1767,8 @@ assert.equal(coreHost.match(/debugFault\("language"\)/g).length, 2);
         assert.match(table('ATTACHMENT_REQUESTS'), new RegExp(`\\n    \\w+: \\(input\\) => draftOnly\\(input, \\(\\) => contract\\.${name}\\(input\\)\\),`), `${name} runs unjournaled only for a task draft`);
     }
     assert.match(hostEntry, /const draftOnly = \(input: never, command: \(\) => Promise<Reply>\): Promise<Reply> => \(\(input as \{ owner\?: \{ kind\?: unknown \} \} \| null\)\?\.owner\?\.kind === 'task'\s*\? command\(\)\s*: Promise\.resolve\(\{ ok: false, error: \{ code: 'INVALID_INPUT', message: 'Only a task draft attachment command runs here' \} \}\)\);/);
+    assert.match(source('Attachments.kt'), /val raw = plan\.getString\("uri"\)\s*if \(refusesHandOver\(context, raw\)\) \{[^}]*return\s*\}/, 'an address of a private provider of the app never reaches another app');
+    assert.match(source('Attachments.kt'), /private fun contentUri\(context: Context, uri: String\): Uri =\s*if \(refusesHandOver\(context, uri\)\) throw SecurityException\(\)/, 'the share button keeps the same rule');
     assert.match(source('Attachments.kt'), /if \(owner\.kind == "task"\) \{\s*sendDraft\(owner, kind,/, 'a task draft\'s commands take the draft path');
     assert.match(source('Attachments.kt'), /private fun sendDraft\([\s\S]{0,500}?runtime\.attachmentRequest\(DRAFT_REQUESTS\.getValue\(kind\)/, 'a task draft\'s commands are sent unjournaled');
     const attachmentEntry = /attachmentRequest\(name: string, json: string\): string \{([\s\S]*?)\n    \},/.exec(host)[1];

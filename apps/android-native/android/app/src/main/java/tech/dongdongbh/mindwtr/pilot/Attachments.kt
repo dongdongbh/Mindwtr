@@ -79,6 +79,7 @@ import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 import tech.dongdongbh.mindwtr.pilot.core.CoreHost
+import tech.dongdongbh.mindwtr.pilot.core.refusesHandOver
 import java.io.File
 import java.util.UUID
 
@@ -517,6 +518,10 @@ fun startAttachmentPlan(context: Context, plan: JSONObject, diagnostic: (String)
         return
     }
     val raw = plan.getString("uri")
+    if (refusesHandOver(context, raw)) {
+        Log.w(CoreHost.TAG, attachmentLaunchLog("uri", raw, SecurityException()))
+        return
+    }
     val shared = runCatching { contentUri(context, raw) }.getOrNull()
     if (shared != null) {
         try {
@@ -538,8 +543,13 @@ fun startAttachmentPlan(context: Context, plan: JSONObject, diagnostic: (String)
 }
 
 
+private fun refusesHandOver(context: Context, uri: String): Boolean = Uri.parse(uri).let {
+    refusesHandOver(it.scheme, it.authority, attachmentAuthority(context), ContentSharedFileSource(context)::ownProvider)
+}
+
 private fun contentUri(context: Context, uri: String): Uri =
-    if (uri.startsWith("content://")) Uri.parse(uri)
+    if (refusesHandOver(context, uri)) throw SecurityException()
+    else if (uri.startsWith("content://")) Uri.parse(uri)
     else FileProvider.getUriForFile(context, attachmentAuthority(context), File(requireNotNull(Uri.parse(uri).path)))
 
 private fun shareIntent(uri: Uri, mimeType: String?): Intent = Intent.createChooser(

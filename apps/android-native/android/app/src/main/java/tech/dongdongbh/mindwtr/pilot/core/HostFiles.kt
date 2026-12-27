@@ -276,6 +276,10 @@ internal fun refusesOwnContent(authority: String?, attachmentAuthority: String, 
     authority?.substringAfterLast('@').let { plain -> plain.isNullOrEmpty() || plain != attachmentAuthority && ownsProvider(plain) }
 
 
+internal fun refusesHandOver(scheme: String?, authority: String?, attachmentAuthority: String, ownsProvider: (String) -> Boolean): Boolean =
+    scheme.equals("content", ignoreCase = true) && refusesOwnContent(authority, attachmentAuthority, ownsProvider)
+
+
 class AndroidContentSource(context: Context) : HostFiles.ContentSource {
     private val app = context.applicationContext
     private val resolver = app.contentResolver

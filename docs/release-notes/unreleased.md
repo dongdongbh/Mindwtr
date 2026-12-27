@@ -17,3 +17,4 @@ Changes collected since the latest stable release.
 - Android: Mindwtr no longer accepts its own private files, such as its database, logs and exports, as attachments.
 - Desktop: restoring a backup file no longer adds a calendar file on a network share, unless this computer already uses that calendar. Sync now ignores every calendar file address that comes from another device.
 - All platforms: restoring a backup or a recovery snapshot now keeps this device's own AI server, speech server and network proxy addresses, as sync already did for the AI and speech ones. Addresses in the backup are not used, and after you restore a backup file, Mindwtr tells you if it had any. If you restore on a new computer and use your own AI server or a proxy, enter its address again in Settings.
+- Android: Mindwtr no longer opens or shares its own private files, such as its log, through an attachment.

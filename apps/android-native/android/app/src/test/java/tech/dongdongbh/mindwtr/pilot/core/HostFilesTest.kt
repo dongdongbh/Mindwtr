@@ -359,6 +359,16 @@ class HostFilesTest {
         }
     }
 
+    @Test fun anotherAppNeverGetsAnAddressOfThePrivateProvidersOfTheApp() {
+        val own = setOf("app.diagnostics", "app.FileSystemFileProvider")
+        fun refused(scheme: String?, authority: String?) = refusesHandOver(scheme, authority, "app.FileSystemFileProvider", own::contains)
+        for (scheme in listOf("content", "CONTENT")) for (authority in listOf("app.diagnostics", "0@app.diagnostics", null)) assertTrue("$scheme $authority", refused(scheme, authority))
+        assertFalse(refused("content", "app.FileSystemFileProvider"))
+        assertFalse(refused("content", "com.android.providers.downloads.documents"))
+        assertFalse(refused("file", null))
+        assertFalse(refused(null, null))
+    }
+
     @Test fun contentOfTheAppItselfIsRefusedExceptItsAttachmentProvider() {
         val own = setOf("app.diagnostics", "app.FileSystemFileProvider")
         fun refused(authority: String?) = refusesOwnContent(authority, "app.FileSystemFileProvider", own::contains)
