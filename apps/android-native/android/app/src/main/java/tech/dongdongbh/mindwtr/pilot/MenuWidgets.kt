@@ -81,7 +81,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.semantics.text
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
@@ -933,7 +935,9 @@ private fun CreateDialog(model: InboxViewModel, open: JSONObject) = with(model.m
         val placeholder = if (section) t("viewSections.namePlaceholder") else if (contextsSave) t("savedFilters.namePlaceholder") else addText?.getString("placeholder").orEmpty()
         val shape = RoundedCornerShape(8.dp)
         val text = open.optString("text")
-        BasicTextField(text, { typeDialog(it) }, enabled = !owed && !model.busy, singleLine = true, textStyle = rnText(16, 400).copy(color = c.text),
+        var field by remember { mutableStateOf(TextFieldValue(text, TextRange(text.length))) }
+        if (field.text != text) field = TextFieldValue(text, TextRange(text.length))
+        BasicTextField(field, { typed -> field = typed; if (typed.text != text) typeDialog(typed.text) }, enabled = !owed && !model.busy, singleLine = true, textStyle = rnText(16, 400).copy(color = c.text),
             cursorBrush = SolidColor(c.tint), keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
             keyboardActions = KeyboardActions(onDone = { if (canSave) saveCreate() }),
             modifier = Modifier.fillMaxWidth().focusRequester(focus).semantics { contentDescription = label }.testTag("menu-dialog-field"),

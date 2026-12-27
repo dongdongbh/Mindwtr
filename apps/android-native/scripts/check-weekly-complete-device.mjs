@@ -29,7 +29,7 @@ const coreSrc = resolve(app, '../../packages/core/src');
 const { en } = await import(resolve(coreSrc, 'i18n/locales/en.ts'));
 
 const run = `${String(Date.now()).slice(-6)}${String(randomInt(1_000_000)).padStart(6, '0')}`;
-const names = { busy: `77${run}1`, idle: `77${run}2`, open: `77${run}3`, done: `77${run}4`, renamed: `77${run}5`, area: `77${run}6` };
+const names = { busy: `77${run}1`, idle: `77${run}2`, open: `77${run}3`, done: `77${run}4`, renamed: `77${run}15`, area: `77${run}6` };
 
 const device = connect({ serial, pkg: PKG, uiFile: UI_FILE, adb: adbBin });
 const { adbRaw, sh, home, front, requireAppFront, screen, waitFor, tap, tapExpecting } = device;
@@ -226,10 +226,10 @@ try {
     await openRowMenu(ids.busy, 'rename');
     nodes = await waitFor('the current name', (current) => field(current)?.text === names.busy, 15_000);
     shoot('row-rename');
-    await tap(field(nodes));
-    sh('input keycombination KEYCODE_CTRL_LEFT KEYCODE_A');
-    sh(`input text ${names.renamed}`);
-    nodes = await waitFor('the new name in the field', (current) => field(current)?.text === names.renamed, 10_000);
+    await sleep(1000);
+    requireAppFront();
+    sh(`input text ${names.renamed.slice(names.busy.length)}`);
+    nodes = await waitFor('the typed text after the current name', (current) => field(current)?.text === names.renamed, 10_000);
     sh('settings put system accelerometer_rotation 0');
     sh('settings put system user_rotation 1');
     await waitFor('the typed name in landscape', (current) => field(current)?.text === names.renamed, 20_000);
