@@ -1,11 +1,12 @@
 import { afterEach, beforeAll, describe, expect, it } from 'bun:test';
 import { Database } from 'bun:sqlite';
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, renameSync, rmSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import vm from 'node:vm';
 import { build } from 'esbuild';
 import { gmailCaptureIdFor } from '../../../packages/core/src/gmail-capture';
+import sharedMessages from '../../../packages/core/src/__fixtures__/gmail-capture/messages.json';
 
 const ACCOUNT = 'a'.repeat(64);
 const SECRET_TEXT = /tester@example|Subject m|Body m|Mindwtr label|ya29|refresh-token/;
@@ -29,6 +30,13 @@ afterEach(async () => {
 
 const message = (id: string) => ({ id, labelIds: ['label'], payload: { mimeType: 'text/plain',
     headers: [{ name: 'Subject', value: `Subject ${id}` }], body: { data: Buffer.from(`Body ${id}`).toString('base64url'), size: Buffer.byteLength(`Body ${id}`) } } });
+
+const hostTextDecoder = () => {
+    const context: Record<string, unknown> = { TextDecoder: undefined };
+    vm.createContext(context);
+    vm.runInContext(readFileSync(new URL('./host-polyfills.js', import.meta.url), 'utf8'), context);
+    return context.TextDecoder;
+};
 
 const receiptFolder = () => {
     const folder = mkdtempSync(join(tmpdir(), 'ios-gmail-receipts-'));
@@ -80,6 +88,7 @@ const fixture = (options: { gmail?: boolean } = {}) => {
     const requests: string[] = [];
     let listed = ['m1'];
     let paged = false;
+    const responses = new Map<string, () => unknown>();
     const gmailCall = async ({ op, path }: { op: string; path?: string }) => {
         requests.push(path ? `${op} ${path}` : op);
         if (op === 'status' || op === 'connect') return { available: true, connected: true, account: 'tester@example.invalid', accountId: ACCOUNT };
@@ -90,11 +99,14 @@ const fixture = (options: { gmail?: boolean } = {}) => {
             return path.includes('pageToken=next') ? { messages: [{ id: 'm3' }, { id: 'm4' }] } : { messages: listed.map((id) => ({ id })), nextPageToken: 'next' };
         }
         if (op === 'get' && path?.startsWith('messages?')) return { messages: listed.map((id) => ({ id })) };
-        if (op === 'get' && path?.startsWith('messages/')) return message(decodeURIComponent(path.slice(9).split('?')[0]));
+        if (op === 'get' && path?.startsWith('messages/')) {
+            const id = decodeURIComponent(path.slice(9).split('?')[0]);
+            return responses.get(id)?.() ?? message(id);
+        }
         return null;
     };
     const state: Record<string, any> = {
-        AbortController, URL, TextEncoder, TextDecoder, setTimeout, clearTimeout,
+        AbortController, URL, TextEncoder, TextDecoder: hostTextDecoder(), setTimeout, clearTimeout,
         __mindwtrHostPlatform: 'ios', console: { info() {}, warn() {}, error() {}, log() {} },
         ...(options.gmail === false ? {} : { __mindwtrGmailCall: gmailCall }),
         __mindwtrNative: {
@@ -127,7 +139,7 @@ const fixture = (options: { gmail?: boolean } = {}) => {
     const gmailTasks = () => (state.fixture.state()._allTasks as Array<{ id: string; title: string; status: string; deletedAt?: string }>)
         .filter((task) => ['m1', 'm2', 'm3', 'm4'].map((id) => gmailCaptureIdFor(ACCOUNT, id)).includes(task.id));
     const storedTaskIds = () => (database.query('SELECT id FROM tasks').all() as Array<{ id: string }>).map((row) => row.id);
-    const f = { state, database, receipts, lines, requests, poll, request, lifecycle, boot, gmailTasks, storedTaskIds,
+    const f = { state, database, receipts, lines, requests, poll, request, lifecycle, boot, gmailTasks, storedTaskIds, responses,
         list: (ids: string[]) => { listed = ids; }, paged: (on: boolean) => { paged = on; }, dispose: receipts.dispose };
     fixtures.push(f);
     return f;
@@ -279,6 +291,43 @@ describe('iOS Gmail capture host', () => {
         await f.lifecycle('active');
         await f.request('checkNow');
         expect(f.gmailTasks()).toHaveLength(1);
+    });
+
+    it('reads every shared message as desktop does, and none blocks the others', async () => {
+        const f = fixture();
+        await start(f);
+        const rows = sharedMessages.map((row, index) => ({ ...row, id: `shared-${index}` }));
+        rows.forEach(({ id, message: value }) => f.responses.set(id, () => ({ ...value, id })));
+        for (let from = 0; from < rows.length; from += 25) {
+            f.list(rows.slice(from, from + 25).map(({ id }) => id));
+            await f.request('checkNow');
+            expect((await f.request('status')).value.value).toMatchObject({ lastError: null });
+        }
+        const tasks = f.state.fixture.state()._allTasks as Array<{ id: string; title: string; description?: string }>;
+        for (const row of rows) {
+            const task = tasks.find(({ id }) => id === gmailCaptureIdFor(ACCOUNT, row.id));
+            if (row.outcome === 'unsupported') { expect(task, row.name).toBeUndefined(); continue; }
+            const text = row.outcome === 'unreadable' ? 'Mindwtr could not read the text of this email. Open the email in Gmail to read it.' : row.bodyText;
+            expect(task?.title, row.name).toBe(row.subject || text);
+            const sender = row.from ? `From: ${row.from}` : '';
+            if (text === undefined) expect(task?.description, row.name).toContain('Hello');
+            else expect(task?.description, row.name).toBe([sender, text].filter(Boolean).join('\n\n'));
+        }
+        expect(f.receipts.receipts()).toHaveLength(rows.filter(({ outcome }) => outcome !== 'unsupported').length);
+        expect(f.lines.filter((line) => line.includes('v1.4.2/gmail-unreadable-email')).length).toBeGreaterThan(0);
+        for (const line of f.lines) expect(line).not.toMatch(/sender@example|Hello|shared-\d/);
+    });
+
+    it('says that an email could not be read in the language of the app', async () => {
+        const f = fixture();
+        await start(f);
+        expect(await f.poll(f.state.MindwtrHost.languageSaved('de', 'de-DE'))).toMatchObject({ ok: true, value: { language: 'de' } });
+        f.responses.set('m2', () => ({ id: 'm2', labelIds: ['label'], payload: { mimeType: 'text/plain', body: { size: 3_000_000, attachmentId: 'stored' } } }));
+        f.list(['m1', 'm2', 'm3']);
+        await f.request('checkNow');
+        expect(f.gmailTasks().map((task) => task.title).sort()).toEqual([
+            'Mindwtr konnte den Text dieser E-Mail nicht lesen. Öffne die E-Mail in Gmail, um sie zu lesen.', 'Subject m1', 'Subject m3']);
+        expect(f.receipts.receipts()).toEqual(['m1', 'm2', 'm3']);
     });
 
     it('logs the iOS connect outcome with no account, label, token or mail text', async () => {

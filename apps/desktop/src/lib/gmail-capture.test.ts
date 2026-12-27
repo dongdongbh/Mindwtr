@@ -39,6 +39,7 @@ const create = (overrides: Options = {}) => {
         addTasks: vi.fn(async () => { events.push('add'); return { success: true }; }),
         flushPendingSave: vi.fn(async () => { events.push('flush'); }),
         commit: vi.fn(async () => { events.push('commit'); }),
+        translate: (key: string) => key,
         logInfo: vi.fn(),
         onStatusChange: (status: GmailCaptureStatus) => statuses.push(status),
         setTimer: vi.fn(() => 1 as unknown as ReturnType<typeof setTimeout>) as unknown as typeof setTimeout,
@@ -179,7 +180,7 @@ describe('Gmail capture controller', () => {
         });
         await controller.pollNow();
         if (failure !== 'commit') expect(options.commit).not.toHaveBeenCalled();
-        expect(options.logInfo).not.toHaveBeenCalled();
+        expect(options.logInfo).toHaveBeenCalledExactlyOnceWith('Gmail capture check failed', { errorKind: 'storage' }, true);
     });
 
     it('acknowledges an empty page and bounds backlog work to ten pages', async () => {

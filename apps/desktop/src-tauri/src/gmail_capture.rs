@@ -2,6 +2,7 @@ use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine};
 use rand::RngCore;
 use rusqlite::{params, Connection};
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
 use sha2::{Digest, Sha256};
 use std::collections::{HashMap, HashSet};
 use std::fs;
@@ -16,6 +17,7 @@ const API: &str = "https://gmail.googleapis.com/gmail/v1/users/me";
 const TOKEN: &str = "https://oauth2.googleapis.com/token";
 const REVOKE: &str = "https://oauth2.googleapis.com/revoke";
 const RESPONSE_LIMIT: u64 = 2 * 1024 * 1024;
+const PART_LIMIT: usize = 256;
 const CALLBACK_PATH: &str = "/oauth2/callback";
 const RECEIPTS_SCHEMA: &str = "CREATE TABLE receipts(account TEXT NOT NULL, message TEXT NOT NULL, PRIMARY KEY(account,message))";
 const CONTROL_SCHEMA: &str =
@@ -63,6 +65,8 @@ pub(crate) struct GmailMessage {
     subject: String,
     from: String,
     body_text: String,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    unreadable: bool,
 }
 #[derive(Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -197,7 +201,7 @@ impl Transport for GoogleTransport {
 }
 fn read_response(response: impl Read, length: Option<u64>) -> Result<Vec<u8>> {
     if length.is_some_and(|n| n > RESPONSE_LIMIT) {
-        return Err(error("other"));
+        return Err(error("limit"));
     }
     let mut bytes = Vec::new();
     response
@@ -205,7 +209,7 @@ fn read_response(response: impl Read, length: Option<u64>) -> Result<Vec<u8>> {
         .read_to_end(&mut bytes)
         .map_err(|_| error("network"))?;
     if bytes.len() as u64 > RESPONSE_LIMIT {
-        return Err(error("other"));
+        return Err(error("limit"));
     }
     Ok(bytes)
 }
@@ -387,17 +391,20 @@ impl Context {
         query: &[(&str, &str)],
         token: &str,
     ) -> Result<T> {
+        let bytes = self.fetch(path, query, token)?;
+        serde_json::from_slice(&bytes).map_err(|_| error("other"))
+    }
+    fn fetch(&self, path: &[&str], query: &[(&str, &str)], token: &str) -> Result<Vec<u8>> {
         let mut url = reqwest::Url::parse(API).map_err(|_| error("other"))?;
         url.path_segments_mut()
             .map_err(|_| error("other"))?
             .extend(path);
         url.query_pairs_mut().extend_pairs(query.iter().copied());
-        let bytes = self.http.send(Request {
+        self.http.send(Request {
             url,
             token: Some(token.to_owned()),
             form: None,
-        })?;
-        serde_json::from_slice(&bytes).map_err(|_| error("other"))
+        })
     }
     fn oauth(&self, url: &str, form: Vec<(String, String)>) -> Result<Vec<u8>> {
         self.http.send(Request {
@@ -602,15 +609,23 @@ impl Context {
                 if seen {
                     continue;
                 }
-                let message: ApiMessage =
-                    self.get(&["messages", &item.id], &[("format", "full")], &token)?;
-                if message.id != item.id {
+                let bytes = match self.fetch(&["messages", &item.id], &[("format", "full")], &token)
+                {
+                    Err(failure) if failure.kind == "limit" => {
+                        messages.push(GmailMessage::unreadable(item.id));
+                        continue;
+                    }
+                    fetched => fetched?,
+                };
+                let envelope: Envelope =
+                    serde_json::from_slice(&bytes).map_err(|_| error("other"))?;
+                if envelope.id != item.id {
                     return Err(error("other"));
                 }
-                if !message.label_ids.contains(&label) {
+                if !envelope.label_ids.contains(&label) {
                     continue;
                 }
-                if let Some(message) = parse_message(message)? {
+                if let Some(message) = parse_message(envelope.id, &bytes) {
                     messages.push(message);
                 } else {
                     skipped_unsupported += 1;
@@ -815,47 +830,58 @@ fn valid_id(value: &str) -> bool {
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
-struct ApiMessage {
+struct Envelope {
     id: String,
     #[serde(default)]
     label_ids: Vec<String>,
-    payload: MimePart,
-}
-#[derive(Default, Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct MimePart {
-    #[serde(default)]
-    mime_type: String,
-    #[serde(default)]
-    filename: String,
-    #[serde(default)]
-    headers: Vec<Header>,
-    #[serde(default)]
-    body: MimeBody,
-    #[serde(default)]
-    parts: Vec<MimePart>,
-}
-#[derive(Default, Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct MimeBody {
-    size: Option<u64>,
-    data: Option<String>,
-    attachment_id: Option<String>,
 }
 #[derive(Deserialize)]
-struct Header {
-    name: String,
-    value: String,
+struct WithPayload<T> {
+    payload: T,
 }
-fn decode_text_body(body: &MimeBody) -> Result<String> {
-    let size = body.size.ok_or_else(|| error("other"))?;
-    if body.attachment_id.is_some() {
+#[derive(Deserialize)]
+struct PayloadHeaders {
+    headers: Value,
+}
+impl GmailMessage {
+    fn unreadable(id: String) -> Self {
+        Self {
+            id,
+            subject: String::new(),
+            from: String::new(),
+            body_text: String::new(),
+            unreadable: true,
+        }
+    }
+}
+fn header_value<'a>(headers: &'a Value, name: &str) -> &'a str {
+    headers
+        .as_array()
+        .into_iter()
+        .flatten()
+        .find(|header| {
+            header["name"]
+                .as_str()
+                .is_some_and(|found| found.eq_ignore_ascii_case(name))
+        })
+        .and_then(|header| header["value"].as_str())
+        .unwrap_or_default()
+}
+fn bounded_text(text: &str, limit: usize) -> String {
+    text.chars().filter(|c| *c != '\0').take(limit).collect()
+}
+fn decode_text_body(body: &Value) -> Result<String> {
+    let size = body["size"].as_u64().ok_or_else(|| error("other"))?;
+    if body["attachmentId"]
+        .as_str()
+        .is_some_and(|id| !id.is_empty())
+    {
         return Err(error("other"));
     }
     let bytes = URL_SAFE_NO_PAD
         .decode(
-            body.data
-                .as_deref()
+            body["data"]
+                .as_str()
                 .unwrap_or_default()
                 .trim_end_matches('='),
         )
@@ -863,82 +889,106 @@ fn decode_text_body(body: &MimeBody) -> Result<String> {
     if size != bytes.len() as u64 {
         return Err(error("other"));
     }
-    String::from_utf8(bytes).map_err(|_| error("other"))
+    Ok(String::from_utf8_lossy(&bytes).into_owned())
 }
-fn body_text(part: &MimePart, depth: usize) -> Result<Option<String>> {
-    if depth > 32 || part.mime_type.is_empty() {
+fn escape_plain_less_than(html: &str) -> String {
+    let mut pieces = html.split('<');
+    let mut escaped = pieces.next().unwrap_or_default().to_owned();
+    for piece in pieces {
+        let name = piece.strip_prefix('/').unwrap_or(piece);
+        let starts_tag =
+            name.starts_with(|c: char| c.is_ascii_alphabetic()) || piece.starts_with(['!', '?']);
+        escaped.push_str(if starts_tag { "<" } else { "&lt;" });
+        escaped.push_str(piece);
+    }
+    escaped
+}
+fn html_text(html: &str) -> Result<String> {
+    let raw = format!(
+        "MIME-Version: 1.0\r\nContent-Type: text/html; charset=utf-8\r\n\r\n{}",
+        escape_plain_less_than(html)
+    );
+    mail_parser::MessageParser::default()
+        .parse(raw.as_bytes())
+        .as_ref()
+        .and_then(|parsed| parsed.body_text(0))
+        .map(|text| text.into_owned())
+        .ok_or_else(|| error("other"))
+}
+fn body_text(part: &Value, depth: usize, parts: &mut usize) -> Result<Option<String>> {
+    *parts += 1;
+    if *parts > PART_LIMIT || depth > 32 {
         return Err(error("other"));
     }
-    if !part.filename.is_empty()
-        || part.headers.iter().any(|h| {
-            h.name.eq_ignore_ascii_case("content-disposition")
-                && h.value
-                    .trim_start()
-                    .to_ascii_lowercase()
-                    .starts_with("attachment")
-        })
-    {
+    let mime = part["mimeType"]
+        .as_str()
+        .filter(|mime| !mime.is_empty())
+        .ok_or_else(|| error("other"))?
+        .to_ascii_lowercase();
+    let is_file = part["filename"]
+        .as_str()
+        .is_some_and(|name| !name.is_empty())
+        || header_value(&part["headers"], "content-disposition")
+            .trim_start()
+            .to_ascii_lowercase()
+            .starts_with("attachment");
+    if is_file {
         return Ok(None);
     }
-    if part.mime_type.eq_ignore_ascii_case("text/plain") {
-        return decode_text_body(&part.body).map(Some);
-    }
-    if part.parts.is_empty()
-        && part
-            .mime_type
-            .split_once('/')
-            .is_some_and(|(kind, _)| kind.eq_ignore_ascii_case("multipart"))
-    {
-        return Err(error("other"));
-    }
-    let mut text = Vec::new();
-    for child in &part.parts {
-        if let Some(value) = body_text(child, depth + 1)? {
-            text.push(value);
-            if part.mime_type.eq_ignore_ascii_case("multipart/alternative")
-                && child.mime_type.eq_ignore_ascii_case("text/plain")
-            {
-                return Ok(text.pop());
-            }
+    if mime.starts_with("multipart/") {
+        let children = match part.get("parts") {
+            None => return Ok(Some(String::new())),
+            Some(children) => children.as_array().ok_or_else(|| error("other"))?,
+        };
+        if children.is_empty() {
+            return Ok(Some(String::new()));
         }
+        if mime == "multipart/alternative" {
+            let is_plain = |child: &&Value| child["mimeType"] == "text/plain";
+            let ordered = children
+                .iter()
+                .filter(is_plain)
+                .chain(children.iter().filter(|child| !is_plain(child)));
+            let mut found = None;
+            for child in ordered {
+                found = body_text(child, depth + 1, parts)?.or(found);
+                if found.as_ref().is_some_and(|text| !text.trim().is_empty()) {
+                    break;
+                }
+            }
+            return Ok(found);
+        }
+        let mut texts = Vec::new();
+        for child in children {
+            texts.extend(body_text(child, depth + 1, parts)?);
+        }
+        return Ok((!texts.is_empty()).then(|| texts.join("\n\n")));
     }
-    if !text.is_empty() {
-        return Ok(Some(text.join("\n")));
+    match mime.as_str() {
+        "text/plain" => decode_text_body(&part["body"]).map(Some),
+        "text/html" => html_text(&decode_text_body(&part["body"])?).map(Some),
+        _ => Ok(None),
     }
-
-    if part.mime_type.eq_ignore_ascii_case("text/html") {
-        let html = decode_text_body(&part.body)?;
-        let raw =
-            format!("MIME-Version: 1.0\r\nContent-Type: text/html; charset=utf-8\r\n\r\n{html}");
-        let parsed = mail_parser::MessageParser::default()
-            .parse(raw.as_bytes())
-            .ok_or_else(|| error("other"))?;
-        return parsed
-            .body_text(0)
-            .map(|v| Some(v.into_owned()))
-            .ok_or_else(|| error("other"));
-    }
-    Ok(None)
 }
-fn parse_message(message: ApiMessage) -> Result<Option<GmailMessage>> {
-    let header = |name: &str, limit: usize| {
-        message
-            .payload
-            .headers
-            .iter()
-            .find(|h| h.name.eq_ignore_ascii_case(name))
-            .map(|h| h.value.chars().filter(|c| *c != '\0').take(limit).collect())
-            .unwrap_or_default()
+fn parse_message(id: String, response: &[u8]) -> Option<GmailMessage> {
+    let headers = serde_json::from_slice::<WithPayload<PayloadHeaders>>(response)
+        .map(|message| message.payload.headers)
+        .unwrap_or_default();
+    let body = serde_json::from_slice::<WithPayload<Value>>(response)
+        .map_err(|_| error("other"))
+        .and_then(|message| body_text(&message.payload, 0, &mut 0));
+    let (text, unreadable) = match body {
+        Ok(None) => return None,
+        Ok(Some(text)) => (text, false),
+        Err(_) => (String::new(), true),
     };
-    let Some(body) = body_text(&message.payload, 0)? else {
-        return Ok(None);
-    };
-    Ok(Some(GmailMessage {
-        subject: header("subject", 1024),
-        from: header("from", 2048),
-        body_text: body.chars().take(16_000).collect(),
-        id: message.id,
-    }))
+    Some(GmailMessage {
+        id,
+        subject: bounded_text(header_value(&headers, "subject"), 1024),
+        from: bounded_text(header_value(&headers, "from"), 2048),
+        body_text: bounded_text(text.trim(), 16_000),
+        unreadable,
+    })
 }
 
 enum Callback {
@@ -1446,19 +1496,192 @@ mod tests {
         assert_eq!(context.lock().unwrap().page.as_deref(), Some("next"));
     }
 
-    #[test]
-    fn missing_inline_body_never_yields_acknowledgeable_batch() {
-        let (_directory, context, _) = setup(|request| {
+    fn page_with(
+        faulty: impl Fn() -> Result<Vec<u8>> + Send + Sync + 'static,
+    ) -> (tempfile::TempDir, Arc<Context>, Arc<MemoryVault>) {
+        setup(move |request| {
+            check_read_only(&request);
             if request.url.path().ends_with("/messages") {
-                return json(serde_json::json!({"messages":[{"id":"missing"}]}));
+                return json(
+                    serde_json::json!({"messages":[{"id":"before"},{"id":"message"},{"id":"after"}]}),
+                );
             }
-            json(
-                serde_json::json!({"id":"missing","labelIds":["Label_1"],"payload":{"mimeType":"text/plain","body":{"size":200,"attachmentId":"unavailable"}}}),
-            )
+            match request.url.path_segments().unwrap().next_back().unwrap() {
+                "message" => faulty(),
+                id => json(mail(id, "label", "Body")),
+            }
+        })
+    }
+    fn label_context(context: &Context) {
+        context
+            .state
+            .lock()
+            .unwrap()
+            .credentials
+            .as_mut()
+            .unwrap()
+            .label_id = Some("label".into());
+    }
+    fn receipt_count(context: &Context) -> i64 {
+        receipts(&context.receipts)
+            .unwrap()
+            .query_row("SELECT COUNT(*) FROM receipts", [], |row| row.get(0))
+            .unwrap()
+    }
+    fn is_unreadable(message: &serde_json::Value) -> bool {
+        message["unreadable"] == true
+    }
+
+    #[test]
+    fn shared_messages_read_the_same_as_in_core_and_never_block_their_page() {
+        let shared: serde_json::Value = serde_json::from_str(include_str!(
+            "../../../../packages/core/src/__fixtures__/gmail-capture/messages.json"
+        ))
+        .unwrap();
+        let mut wrong = Vec::new();
+        for row in shared.as_array().unwrap() {
+            let name = row["name"].as_str().unwrap();
+            let message = serde_json::to_vec(&row["message"]).unwrap();
+            let (_directory, context, _) = page_with(move || Ok(message.clone()));
+            label_context(&context);
+            let Ok(batch) = context.poll() else {
+                wrong.push(format!("{name}: blocks its page"));
+                continue;
+            };
+            assert_eq!(receipt_count(&context), 0);
+            let seen = serde_json::to_value(&batch).unwrap();
+            let messages = seen["messages"].as_array().unwrap();
+            let unsupported = row["outcome"] == "unsupported";
+            let ids: Vec<_> = messages.iter().map(|m| m["id"].as_str().unwrap()).collect();
+            let expected: &[&str] = if unsupported {
+                &["before", "after"]
+            } else {
+                &["before", "message", "after"]
+            };
+            if ids != expected || seen["skippedUnsupported"] != usize::from(unsupported) {
+                wrong.push(format!("{name}: page {ids:?}"));
+                continue;
+            }
+            if !unsupported {
+                let read = &messages[1];
+                let text = read["bodyText"].as_str().unwrap().trim();
+                let unreadable = row["outcome"] == "unreadable";
+                let text_matches = match (unreadable, row["bodyText"].as_str()) {
+                    (true, _) => text.is_empty(),
+                    (false, Some(expected)) => text == expected,
+                    (false, None) => false,
+                };
+                if is_unreadable(read) != unreadable
+                    || read["subject"] != row["subject"]
+                    || read["from"] != row["from"]
+                    || !text_matches
+                {
+                    wrong.push(format!("{name}: {read}"));
+                }
+            }
+            context.commit(&batch.batch_id).unwrap();
+            assert_eq!(receipt_count(&context), expected.len() as i64);
+        }
+        assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+    }
+
+    #[test]
+    fn a_message_nested_beyond_the_json_depth_keeps_its_subject_and_sender() {
+        let mut part = r#"{"mimeType":"text/plain","body":{"size":0}}"#.to_owned();
+        for _ in 0..5_000 {
+            part = format!(r#"{{"mimeType":"multipart/mixed","parts":[{part}]}}"#);
+        }
+        let message = format!(
+            r#"{{"id":"message","labelIds":["label"],"payload":{{"mimeType":"multipart/mixed","headers":[{{"name":"Subject","value":"Deep"}},{{"name":"From","value":"Sender"}}],"parts":[{part}]}}}}"#
+        );
+        let (_directory, context, _) = page_with(move || Ok(message.clone().into_bytes()));
+        label_context(&context);
+        let batch = serde_json::to_value(context.poll().unwrap()).unwrap();
+        let read = &batch["messages"][1];
+        assert!(is_unreadable(read));
+        assert_eq!(
+            (&read["subject"], &read["from"]),
+            (&"Deep".into(), &"Sender".into())
+        );
+    }
+
+    #[test]
+    fn only_a_message_response_over_the_limit_becomes_unreadable() {
+        let oversized = || read_response(vec![b' '; RESPONSE_LIMIT as usize + 1].as_slice(), None);
+        let (_directory, context, _) = page_with(oversized);
+        label_context(&context);
+        let batch = serde_json::to_value(context.poll().unwrap()).unwrap();
+        let messages = batch["messages"].as_array().unwrap();
+        assert_eq!(messages.len(), 3);
+        assert!(is_unreadable(&messages[1]));
+        assert_eq!(messages[1]["id"], "message");
+
+        let (_directory, context, _) = setup(move |_| oversized());
+        assert!(context.poll().is_err());
+        assert_eq!(receipt_count(&context), 0);
+    }
+
+    #[test]
+    fn faults_outside_the_content_of_one_message_still_stop_the_page() {
+        let responses: Vec<(&str, Result<Vec<u8>>)> = vec![
+            ("network", Err(error("network"))),
+            ("auth", Err(error("auth"))),
+            ("other", Err(error("other"))),
+            ("other", Ok(b"not json".to_vec())),
+            ("other", json(mail("another", "label", "Body"))),
+            ("other", json(serde_json::json!({"labelIds":["label"]}))),
+            (
+                "other",
+                json(serde_json::json!({"id":"message","labelIds":"label"})),
+            ),
+        ];
+        for (kind, response) in responses {
+            let (_directory, context, _) = page_with(move || response.clone());
+            label_context(&context);
+            assert_eq!(context.poll().err().unwrap().kind, kind);
+            assert!(context.lock().unwrap().batch.is_none());
+            assert_eq!(receipt_count(&context), 0);
+        }
+    }
+
+    #[test]
+    fn a_label_blocked_before_the_update_recovers_with_its_first_poll() {
+        let (_directory, context, _) = setup(|request| {
+            check_read_only(&request);
+            if request.url.path().ends_with("/messages") {
+                if request.url.query().unwrap().contains("pageToken=older") {
+                    return json(serde_json::json!({"messages":[{"id":"older"}]}));
+                }
+                let mut listed: Vec<_> = (0..24)
+                    .map(|index| serde_json::json!({"id":format!("read-{index}")}))
+                    .collect();
+                listed.push(serde_json::json!({"id":"stored"}));
+                return json(serde_json::json!({"messages":listed,"nextPageToken":"older"}));
+            }
+            match request.url.path_segments().unwrap().next_back().unwrap() {
+                "stored" => json(
+                    serde_json::json!({"id":"stored","labelIds":["Label_1"],"payload":{"mimeType":"text/plain","body":{"size":3_000_000,"attachmentId":"large"}}}),
+                ),
+                id => json(mail(id, "Label_1", "Body")),
+            }
         });
-        assert_eq!(context.poll().err().unwrap().kind, "other");
-        assert!(context.lock().unwrap().batch.is_none());
-        assert!(context.lock().unwrap().page.is_none());
+        let connection = receipts(&context.receipts).unwrap();
+        for index in 0..24 {
+            connection
+                .execute(
+                    "INSERT INTO receipts(account,message) VALUES(?,?)",
+                    params![account().account_id, format!("read-{index}")],
+                )
+                .unwrap();
+        }
+        let first = context.poll().unwrap();
+        assert_eq!(first.messages.len(), 1);
+        assert_eq!(first.messages[0].id, "stored");
+        context.commit(&first.batch_id).unwrap();
+        let second = context.poll().unwrap();
+        assert_eq!(second.messages[0].id, "older");
+        context.commit(&second.batch_id).unwrap();
+        assert_eq!(receipt_count(&context), 26);
     }
 
     #[test]
@@ -1694,6 +1917,10 @@ mod tests {
         assert!(context.lock().unwrap().batch.is_none());
     }
 
+    fn read(message: serde_json::Value) -> GmailMessage {
+        parse_message("message".into(), &serde_json::to_vec(&message).unwrap()).unwrap()
+    }
+
     #[test]
     fn missing_text_body_size_cannot_be_acknowledged_as_empty() {
         for mime in ["text/plain", "text/html"] {
@@ -1701,27 +1928,18 @@ mod tests {
                 serde_json::json!({"mimeType":mime}),
                 serde_json::json!({"mimeType":mime,"body":{}}),
             ] {
-                let message =
-                    serde_json::from_value(serde_json::json!({"id":"missing","payload":payload}))
-                        .unwrap();
-                assert!(parse_message(message).is_err());
+                assert!(read(serde_json::json!({"payload":payload})).unreadable);
             }
-            let message = serde_json::from_value(
-                serde_json::json!({"id":"empty","payload":{"mimeType":mime,"body":{"size":0}}}),
-            )
-            .unwrap();
-            assert_eq!(parse_message(message).unwrap().unwrap().body_text, "");
+            let empty = read(serde_json::json!({"payload":{"mimeType":mime,"body":{"size":0}}}));
+            assert_eq!((empty.body_text.as_str(), empty.unreadable), ("", false));
         }
     }
 
     #[test]
     fn mime_handles_nested_plain_html_attachments_and_intended_character_limit() {
         let text = "界".repeat(16_010);
-        let message: ApiMessage = serde_json::from_value(mail("body", "Label_1", &text)).unwrap();
         assert_eq!(
-            parse_message(message)
-                .unwrap()
-                .unwrap()
+            read(mail("body", "Label_1", &text))
                 .body_text
                 .chars()
                 .count(),
@@ -1734,16 +1952,35 @@ mod tests {
             ]},
             {"mimeType":"text/plain","filename":"private.txt","body":{"size":100,"attachmentId":"file"}}
         ]}});
-        let parsed = parse_message(serde_json::from_value(body).unwrap())
-            .unwrap()
-            .unwrap();
-        assert_eq!(parsed.body_text, "plain");
+        assert_eq!(read(body).body_text, "plain");
         let html = serde_json::json!({"id":"html","payload":{"mimeType":"text/html","body":{"size":12,"data":URL_SAFE_NO_PAD.encode("<b>Hello</b>")}}});
-        assert!(parse_message(serde_json::from_value(html).unwrap())
-            .unwrap()
-            .unwrap()
-            .body_text
-            .contains("Hello"));
+        assert_eq!(read(html).body_text, "Hello");
+    }
+
+    #[test]
+    fn hostile_html_finishes_quickly_and_shows_no_markup() {
+        for html in [
+            "<div>".repeat(300_000),
+            "<b>x</b>".repeat(180_000),
+            "<![CDATA[".repeat(150_000),
+            "<!--".repeat(350_000),
+            format!("<p {}>", "a=\"1\" ".repeat(230_000)),
+            "< ".repeat(700_000),
+            "&lt;".repeat(350_000),
+            format!("<{}", "a".repeat(1_400_000)),
+            "<?".repeat(700_000),
+        ] {
+            let started = Instant::now();
+            let _ = html_text(&html);
+            assert!(started.elapsed() < Duration::from_secs(5));
+        }
+        for html in [
+            "<p>Hello</p><script a=\"1\" a=\"2\">hidden()</script>",
+            "<p>Hello</p><style a=\"1\" a=\"2\">hidden {}</style>",
+            "<p>Hello</p><a href=\"https://example.invalid",
+        ] {
+            assert_eq!(html_text(html).unwrap().trim(), "Hello");
+        }
     }
 
     #[test]
@@ -1754,11 +1991,11 @@ mod tests {
                 .err()
                 .unwrap()
                 .kind,
-            "other"
+            "limit"
         );
         assert_eq!(
             read_response(bytes.as_slice(), None).err().unwrap().kind,
-            "other"
+            "limit"
         );
         assert_eq!(read_response(&b"{}"[..], None).unwrap(), b"{}");
     }

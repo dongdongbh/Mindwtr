@@ -19,8 +19,8 @@ vi.mock('@/lib/gmail-capture', () => ({ createGmailCaptureController: mocks.crea
 vi.mock('@/lib/pending-capture-persistence', () => ({ flushPendingTaskActionSave: mocks.flush }));
 vi.mock('@/lib/app-log', () => ({ logInfo: mocks.logInfo }));
 
-function Harness({ ready = true, disabled = false }: { ready?: boolean; disabled?: boolean }) {
-    useRootLayoutGmailCapture({ canonicalDataReady: ready, disabled });
+function Harness({ ready = true, disabled = false, t = (key) => key }: { ready?: boolean; disabled?: boolean; t?: (key: string) => string }) {
+    useRootLayoutGmailCapture({ canonicalDataReady: ready, disabled, t });
     return null;
 }
 const controller = () => ({ start: vi.fn(), pause: vi.fn(), resume: vi.fn(), dispose: vi.fn(), pollNow: vi.fn(), invalidate: vi.fn(), handleConfigChanged: vi.fn() });
@@ -45,6 +45,15 @@ describe('RN Gmail lifecycle', () => {
         await options.addTasks([]);
         expect(mocks.addTasks).toHaveBeenCalledWith([]);
         expect(options.flushPendingSave).toBe(mocks.flush);
+        act(() => tree.unmount());
+    });
+
+    it('translates with the current language without a new controller', () => {
+        let tree!: renderer.ReactTestRenderer;
+        act(() => { tree = renderer.create(<Harness t={() => 'English'} />); });
+        act(() => { tree.update(<Harness t={() => 'Deutsch'} />); });
+        expect(mocks.create).toHaveBeenCalledOnce();
+        expect(mocks.create.mock.calls[0][0].translate('settings.gmailCaptureUnreadable')).toBe('Deutsch');
         act(() => tree.unmount());
     });
 

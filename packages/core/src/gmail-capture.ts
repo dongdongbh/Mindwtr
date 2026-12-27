@@ -17,7 +17,7 @@ export type GmailCaptureLabel = { id: string; name: string };
 export type GmailCaptureBatch = {
     batchId: string;
     accountId: string;
-    messages: Array<{ id: string; subject: string; from: string; bodyText: string }>;
+    messages: Array<{ id: string; subject: string; from: string; bodyText: string; unreadable?: boolean }>;
     hasMore: boolean;
     skippedUnsupported?: number;
 };
@@ -90,6 +90,7 @@ type GmailCaptureControllerOptions = {
     commit?: (batchId: string) => Promise<void>;
     addTasks: (items: Array<{ title: string; initialProps?: Partial<Task>; captureId: string }>) => Promise<{ success: boolean; error?: string }>;
     flushPendingSave: () => Promise<void>;
+    translate: (key: string) => string;
     logInfo?: (message: string, extra?: Record<string, string>, force?: boolean) => void;
     onStatusChange?: (status: GmailCaptureStatus) => void;
     now?: () => Date;
@@ -100,6 +101,11 @@ type GmailCaptureControllerOptions = {
     maxRoundsPerCycle?: number;
 };
 
+const taskFromMessage = (message: GmailCaptureBatch['messages'][number], translate: (key: string) => string) => (
+    buildTaskFromEmailMessage(message.unreadable
+        ? { ...message, subject: message.subject.trim() || message.from, bodyText: translate('settings.gmailCaptureUnreadable') }
+        : message)
+);
 
 export function createGmailCaptureRuntime(transport: GmailCaptureTransport) {
     const initialStatus = (): GmailCaptureStatus => ({
@@ -196,7 +202,7 @@ export function createGmailCaptureRuntime(transport: GmailCaptureTransport) {
                         if (!isCurrent() || !valid) return false;
                         if (batch.messages.length > 0) {
                             const items = batch.messages.map((message) => {
-                                const { title, description } = buildTaskFromEmailMessage(message);
+                                const { title, description } = taskFromMessage(message, options.translate);
                                 return {
                                     title,
                                     initialProps: { status: 'inbox' as const, ...(description ? { description } : {}) },
@@ -228,12 +234,19 @@ export function createGmailCaptureRuntime(transport: GmailCaptureTransport) {
                             releaseCheck: 'v1.3.7/gmail-capture', count: String(batch.messages.length),
                         });
                     }
+                    const unreadable = batch.messages.filter((message) => message.unreadable).length;
+                    if (unreadable > 0) {
+                        options.logInfo?.('Gmail capture imported emails it could not read', {
+                            releaseCheck: 'v1.4.2/gmail-unreadable-email', count: String(unreadable),
+                        }, true);
+                    }
                     if (!batch.hasMore) break;
                 }
                 updateStatus({ lastPollAt: now().toISOString(), lastImportCount: imported, lastError: null, terminal: false });
             } catch (error) {
                 if (!isCurrent()) return;
                 const info = toGmailCaptureError(error);
+                if (status.lastError?.kind !== info.kind) options.logInfo?.('Gmail capture check failed', { errorKind: info.kind }, true);
                 updateStatus({
                     lastPollAt: now().toISOString(), lastError: info,
                     terminal: info.kind === 'auth' || info.kind === 'config',

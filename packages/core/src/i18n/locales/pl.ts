@@ -2246,6 +2246,7 @@ export const plOverrides: Record<string, string> = {
     "settings.gmailCaptureStorageFailed": "Przechwytywanie z Gmaila nie mogło bezpiecznie zapisać danych. Sprawdź bezpieczny magazyn i wolne miejsce na dysku.",
     "settings.gmailCaptureReceiptsReset": "Przechwytywanie z Gmaila jest wyłączone, bo lista zapisanych e-maili uległa uszkodzeniu i została zresetowana. Wybierz etykietę i zacznij od nowa.",
     "settings.gmailCaptureCancelled": "Łączenie z Gmailem anulowane.",
+    "settings.gmailCaptureUnreadable": "Mindwtr nie mógł odczytać treści tego e-maila. Otwórz e-mail w Gmailu, aby go przeczytać.",
     "task.checklistItemDeleted": "Usunięto element listy kontrolnej",
     "task.expandChecklist": "Zamień elementy listy kontrolnej w zadania projektu",
     "task.keepChecklistDescription": "Zachowaj oryginalne zadanie i jego listę kontrolną w projekcie.",

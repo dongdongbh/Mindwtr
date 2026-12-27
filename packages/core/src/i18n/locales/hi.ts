@@ -2218,6 +2218,7 @@ export const hiOverrides: Record<string, string> = {
     "settings.gmailCaptureStorageFailed": "Gmail कैप्चर सुरक्षित रूप से सहेज नहीं सका। सुरक्षित स्टोरेज और खाली डिस्क जगह जाँचें।",
     "settings.gmailCaptureReceiptsReset": "Gmail कैप्चर बंद है क्योंकि इसकी सहेजे गए ईमेल की सूची खराब हो गई थी और रीसेट करनी पड़ी। एक लेबल चुनें और फिर से शुरू करें।",
     "settings.gmailCaptureCancelled": "Gmail कनेक्शन रद्द किया गया।",
+    "settings.gmailCaptureUnreadable": "Mindwtr इस ईमेल का टेक्स्ट नहीं पढ़ सका। इसे पढ़ने के लिए ईमेल को Gmail में खोलें।",
     "task.checklistItemDeleted": "चेकलिस्ट आइटम हटाया गया",
     "task.expandChecklist": "चेकलिस्ट आइटम को परियोजना के कार्यों में बदलें",
     "task.keepChecklistDescription": "मूल कार्य और उसकी चेकलिस्ट को परियोजना के अंदर रखें।",

@@ -12,6 +12,7 @@ enum NativeGmailFailure: String, Error {
     case config = "E_GMAIL_CONFIG"
     case cancelled = "E_GMAIL_CANCELLED"
     case storage = "E_GMAIL_STORAGE"
+    case limit = "E_GMAIL_LIMIT"
     case other = "E_GMAIL_OTHER"
 
     var message: String {
@@ -21,7 +22,8 @@ enum NativeGmailFailure: String, Error {
         case .config: return "Check your Gmail connection and configuration."
         case .cancelled: return "Gmail connection cancelled."
         case .storage: return "Gmail credentials could not be saved securely."
-        case .other: return "Gmail returned an unsupported or oversized response."
+        case .limit: return "Gmail returned an oversized response."
+        case .other: return "Gmail returned an unsupported response."
         }
     }
 }
@@ -325,8 +327,30 @@ actor NativeGmailClient {
         request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         let data = try await http.send(request)
         try check(current)
+        guard Self.jsonDepth(data) <= Self.jsonDepthLimit else { throw NativeGmailFailure.limit }
         guard let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { throw NativeGmailFailure.other }
         return object
+    }
+    static let jsonDepthLimit = 64
+    static func jsonDepth(_ data: Data) -> Int {
+        var depth = 0, deepest = 0, quoted = false, escaped = false
+        for byte in data {
+            if quoted {
+                if escaped { escaped = false }
+                else if byte == UInt8(ascii: "\\") { escaped = true }
+                else if byte == UInt8(ascii: "\"") { quoted = false }
+                continue
+            }
+            switch byte {
+            case UInt8(ascii: "\""): quoted = true
+            case UInt8(ascii: "{"), UInt8(ascii: "["):
+                depth += 1
+                deepest = max(deepest, depth)
+            case UInt8(ascii: "}"), UInt8(ascii: "]"): depth -= 1
+            default: break
+            }
+        }
+        return deepest
     }
     private struct Token: Decodable {
         let accessToken: String
@@ -424,8 +448,10 @@ final class NativeGmailBoundedHTTPTransport: NSObject, NativeGmailHTTPTransport,
                 failure = .auth
             } else if response.statusCode == 429 || response.statusCode >= 500 {
                 failure = .network
-            } else if !(200...299).contains(response.statusCode) || response.expectedContentLength > Int64(Self.responseLimit) {
+            } else if !(200...299).contains(response.statusCode) {
                 failure = .other
+            } else if response.expectedContentLength > Int64(Self.responseLimit) {
+                failure = .limit
             } else { failure = nil }
         } else { failure = .other }
         if let failure {
@@ -440,7 +466,7 @@ final class NativeGmailBoundedHTTPTransport: NSObject, NativeGmailHTTPTransport,
         lock.lock()
         guard var value = pending[dataTask.taskIdentifier], value.failure == nil else { lock.unlock(); return }
         let oversized = data.count > Self.responseLimit - value.data.count
-        if oversized { value.failure = .other } else { value.data.append(data) }
+        if oversized { value.failure = .limit } else { value.data.append(data) }
         pending[dataTask.taskIdentifier] = value
         lock.unlock()
         if oversized { dataTask.cancel() }

@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { AppState } from 'react-native';
 import { useTaskStore } from '@mindwtr/core';
 
@@ -6,7 +6,9 @@ import { createGmailCaptureController, registerGmailCaptureController, type Gmai
 import { flushPendingTaskActionSave } from '@/lib/pending-capture-persistence';
 import { logInfo } from '@/lib/app-log';
 
-export function useRootLayoutGmailCapture({ canonicalDataReady, disabled = false }: { canonicalDataReady: boolean; disabled?: boolean }) {
+export function useRootLayoutGmailCapture({ canonicalDataReady, disabled = false, t }: { canonicalDataReady: boolean; disabled?: boolean; t: (key: string) => string }) {
+    const translateRef = useRef(t);
+    translateRef.current = t;
     useEffect(() => {
         if (!canonicalDataReady || disabled) return;
         let controller: GmailCaptureController | null = null;
@@ -21,6 +23,7 @@ export function useRootLayoutGmailCapture({ canonicalDataReady, disabled = false
             controller = createGmailCaptureController({
                 addTasks: (items) => useTaskStore.getState().addTasks(items),
                 flushPendingSave: flushPendingTaskActionSave,
+                translate: (key) => translateRef.current(key),
                 initialDelayMs: 1_000,
                 logInfo: (message, extra, force) => { void logInfo(message, { scope: 'gmail-capture', extra, force }); },
             });

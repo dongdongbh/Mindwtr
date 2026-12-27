@@ -12,7 +12,7 @@ import java.util.concurrent.TimeoutException
 
 class GmailFailureCodeTest {
     @Test fun eachFailureLeavesAsItsFixedCode() {
-        for (kind in listOf("AUTH", "NETWORK", "CONFIG", "CANCELLED", "STORAGE", "OTHER")) {
+        for (kind in listOf("AUTH", "NETWORK", "CONFIG", "CANCELLED", "STORAGE", "LIMIT", "OTHER")) {
             assertEquals("E_GMAIL_$kind", gmailFailureCode(GmailFailure(kind)))
             assertEquals("E_GMAIL_$kind", gmailFailureCode(ExecutionException(GmailFailure(kind))))
         }

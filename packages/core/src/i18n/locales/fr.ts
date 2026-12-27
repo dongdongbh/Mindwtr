@@ -92,6 +92,7 @@ export const frOverrides: Record<string, string> = {
     "settings.gmailCaptureStorageFailed": "La capture Gmail n’a pas pu enregistrer les données de façon sécurisée. Vérifiez le stockage sécurisé et l’espace disque libre.",
     "settings.gmailCaptureReceiptsReset": "La capture Gmail est désactivée, car sa liste d’e-mails enregistrés était endommagée et a dû être réinitialisée. Choisissez un libellé et recommencez.",
     "settings.gmailCaptureCancelled": "Connexion à Gmail annulée.",
+    "settings.gmailCaptureUnreadable": "Mindwtr n’a pas pu lire le texte de cet e-mail. Ouvrez l’e-mail dans Gmail pour le lire.",
     "attachments.webUploadRequiresCloud": "Les envois depuis le navigateur nécessitent la synchronisation avec un serveur auto-hébergé.",
     "attachments.webUploadEncrypted": "Les envois depuis le navigateur nécessitent de désactiver le chiffrement de synchronisation.",
     "attachments.webUploadOffline": "Impossible de téléverser des fichiers hors ligne.",

@@ -78,6 +78,7 @@ export const idOverrides: Record<string, string> = {
     "settings.gmailCaptureStorageFailed": "Tangkapan Gmail tidak dapat menyimpan dengan aman. Periksa penyimpanan aman dan sisa ruang disk.",
     "settings.gmailCaptureReceiptsReset": "Tangkapan Gmail nonaktif karena daftar email tersimpannya rusak dan harus diatur ulang. Pilih label lalu mulai lagi.",
     "settings.gmailCaptureCancelled": "Koneksi Gmail dibatalkan.",
+    "settings.gmailCaptureUnreadable": "Mindwtr tidak dapat membaca teks email ini. Buka email di Gmail untuk membacanya.",
 
     "task.addToChecklist": "Tambahkan ke daftar periksa…",
     "task.addChecklistItem": "Tambahkan item daftar periksa…",

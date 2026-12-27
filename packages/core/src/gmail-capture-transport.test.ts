@@ -1,7 +1,9 @@
 import { DOMParser } from '@xmldom/xmldom';
 import { describe, expect, it, vi } from 'vitest';
+import { toGmailCaptureError } from './gmail-capture';
 import { createGmailCaptureTransport as createTransport, parseGmailMessage as parseMessage, type GmailAuthorization } from './gmail-capture-transport';
 import type { GmailReceiptConfig, GmailReceiptStore } from './gmail-receipt-store';
+import sharedMessages from './__fixtures__/gmail-capture/messages.json';
 
 const createGmailCaptureTransport = (native: GmailAuthorization | null, getStore: () => GmailReceiptStore, newId = () => 'batch') => (
     createTransport(native, getStore, newId, DOMParser));
@@ -154,12 +156,108 @@ describe('bounded Gmail MIME parsing', () => {
         value.payload.mimeType = 'text/html';
         expect(parseGmailMessage(value)?.bodyText).toBe('Hello & world\nNext');
     });
-    it('rejects absent external body and malformed encoding instead of acknowledging empty mail', () => {
-        expect(() => parseGmailMessage({ ...message(), payload: { mimeType: 'text/plain', body: { attachmentId: 'x', size: 20 } } })).toThrow();
-        const truncated = message(); truncated.payload.body.size += 1;
-        expect(() => parseGmailMessage(truncated)).toThrow();
-        const value = message(); value.payload.body.data = 'invalid!';
-        expect(() => parseGmailMessage(value)).toThrow();
+    it.each(sharedMessages)('reads the shared message: $name', ({ message: value, outcome, subject, from, bodyText }) => {
+        const parsed = parseGmailMessage(value);
+        if (outcome === 'unsupported') { expect(parsed).toBeNull(); return; }
+        expect(parsed).toMatchObject({ id: 'message', subject, from });
+        expect(parsed?.unreadable === true).toBe(outcome === 'unreadable');
+        expect(parsed?.bodyText).toBe(outcome === 'unreadable' ? '' : bodyText);
+    });
+    const htmlMessage = (text: string) => {
+        const value = message('m1', text);
+        value.payload.mimeType = 'text/html';
+        return value;
+    };
+    it.each([
+        ['nested too deeply', `${'<div>'.repeat(65)}Hello${'</div>'.repeat(65)}`],
+        ['with too many nodes', '<br>'.repeat(20_001)],
+        ['with too many markup declarations', '<![CDATA['.repeat(1_001)],
+        ['with too many faults', '< '.repeat(1_001)],
+        ['with a script tag that the parser gives back as text', '<p>Hello</p><script a="1" a="2">hidden()</script>'],
+        ['with a style tag that the parser gives back as text', '<p>Hello</p><style a="1" a="2">hidden {}</style>'],
+        ['that ends inside a tag', '<p>Hello</p><a href="https://example.invalid'],
+    ])('marks HTML %s as unreadable', (_name, text) => {
+        expect(parseGmailMessage(htmlMessage(text))).toMatchObject({ id: 'm1', subject: 'Subject', bodyText: '', unreadable: true });
+    });
+    it('keeps the words of HTML with a few faults', () => {
+        expect(parseGmailMessage(htmlMessage(`${'< '.repeat(1_000)}<p>Hello</p>`))?.bodyText).toContain('Hello');
+    });
+    it.each([
+        ['deep', '<div>'.repeat(250_000)],
+        ['long', '<b>x</b>'.repeat(180_000)],
+        ['declarations', '<![CDATA['.repeat(150_000)],
+        ['open comments', '<!--'.repeat(350_000)],
+        ['one long tag', `<p ${'a="1" '.repeat(230_000)}>`],
+        ['open quotes', `${'<p "'.repeat(45_000)}${"'".repeat(1_000_000)}`],
+        ['tags left as text', '<p a a>Hello'.repeat(900)],
+        ['entities', '&lt;'.repeat(350_000)],
+        ['one long tag name without an end', `<${'a'.repeat(120_000)}`],
+        ['processing instructions', '<?'.repeat(45_000)],
+    ])('finishes quickly with hostile HTML: %s', (_name, text) => {
+        const started = performance.now();
+        parseGmailMessage(htmlMessage(text));
+        expect(performance.now() - started).toBeLessThan(5_000);
+    });
+    it('still refuses a message without a usable id', () => {
+        expect(() => parseGmailMessage({ ...message(), id: '' })).toThrow();
+    });
+});
+
+describe('a message that cannot be read', () => {
+    const unreadable = sharedMessages.filter(({ outcome }) => outcome === 'unreadable');
+    const page = (faulty: (id: string) => unknown) => {
+        const context = setup();
+        context.native.get = vi.fn(async (path) => {
+            if (path.startsWith('messages?')) return { messages: [{ id: 'before' }, { id: 'faulty' }, { id: 'after' }] };
+            const id = path.slice('messages/'.length, path.indexOf('?'));
+            return id === 'faulty' ? faulty(id) : message(id);
+        });
+        return context;
+    };
+
+    it.each(unreadable)('does not block its page: $name', async ({ message: value }) => {
+        const { transport, receipts } = page((id) => ({ ...value, id }));
+        const batch = await transport.poll();
+        expect(batch.messages.map(({ id, unreadable: flag }) => [id, flag === true])).toEqual([['before', false], ['faulty', true], ['after', false]]);
+        expect(receipts.size).toBe(0);
+        await transport.commit(batch.batchId);
+        expect([...receipts]).toEqual(['account:before', 'account:faulty', 'account:after']);
+    });
+    it('does not block its page when its response is over a limit', async () => {
+        const { transport, native } = page(() => { throw { code: 'E_GMAIL_LIMIT' }; });
+        const batch = await transport.poll();
+        expect(batch.messages[1]).toEqual({ id: 'faulty', subject: '', from: '', bodyText: '', unreadable: true });
+        expect(batch.messages).toHaveLength(3);
+        expect(vi.mocked(native.get).mock.calls.filter(([path]) => path.startsWith('messages/faulty'))).toHaveLength(1);
+    });
+    it.each(['AUTH', 'NETWORK', 'CONFIG', 'CANCELLED', 'STORAGE', 'OTHER'])('still stops the page for a %s failure', async (code) => {
+        const { transport, store } = page(() => { throw { code: `E_GMAIL_${code}` }; });
+        await expect(transport.poll()).rejects.toMatchObject({ kind: code.toLowerCase() });
+        expect(store.acknowledge).not.toHaveBeenCalled();
+    });
+    it.each([
+        ['another id', { ...message(), id: 'other' }],
+        ['no id', { ...message(), id: undefined }],
+        ['a broken label list', { ...message('faulty'), labelIds: 'label' }],
+        ['no object', null],
+    ])('still stops the page for a response with %s', async (_name, value) => {
+        const { transport, store } = page(() => value);
+        await expect(transport.poll()).rejects.toMatchObject({ kind: 'other' });
+        expect(store.acknowledge).not.toHaveBeenCalled();
+    });
+    it('skips a message that lost all its labels, which Gmail sends without a label list', async () => {
+        const { transport } = page((id) => ({ ...message(id), labelIds: undefined }));
+        expect((await transport.poll()).messages.map(({ id }) => id)).toEqual(['before', 'after']);
+    });
+    it.each([
+        ['over a limit', () => { throw { code: 'E_GMAIL_LIMIT' }; }],
+        ['with a broken message list', () => ({ messages: 'none' })],
+        ['with a message without an id', () => ({ messages: [{}] })],
+    ])('still stops for a list response %s', async (_name, list) => {
+        const { transport, native } = setup();
+        native.get = vi.fn(async () => list());
+        const failure = await transport.poll().catch((error) => error);
+        expect(toGmailCaptureError(failure).kind).toBe('other');
     });
 });
 

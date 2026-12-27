@@ -30,6 +30,7 @@ export type NativeGmailBindings = {
 
     requireSaved: () => void;
     sandbox: () => boolean;
+    translate: (key: string) => string;
     logInfo: (message: string, meta: { scope: string; force?: boolean; context: Record<string, string> }) => void;
     logWarn: (message: string, meta: { scope: string; force?: boolean; context: Record<string, string> }) => void;
 
@@ -132,6 +133,7 @@ export function createNativeGmail(bindings: NativeGmailBindings) {
                 await bindings.flushPendingSave();
                 bindings.requireSaved();
             },
+            translate: bindings.translate,
             initialDelayMs: 1_000,
             logInfo: (message, extra, force) => bindings.logInfo(message, { scope: 'gmail-capture', context: extra ?? {}, force }),
             ...(bindings.setTimer ? { setTimer: bindings.setTimer } : {}),

@@ -97,6 +97,7 @@ export const itOverrides: Record<string, string> = {
     "settings.gmailCaptureStorageFailed": "La cattura Gmail non è riuscita a salvare in modo sicuro. Controlla l’archivio sicuro e lo spazio libero su disco.",
     "settings.gmailCaptureReceiptsReset": "La cattura Gmail è disattivata perché l’elenco delle email salvate era danneggiato ed è stato azzerato. Scegli un’etichetta e ricomincia.",
     "settings.gmailCaptureCancelled": "Connessione a Gmail annullata.",
+    "settings.gmailCaptureUnreadable": "Mindwtr non è riuscito a leggere il testo di questa email. Apri l’email in Gmail per leggerla.",
     "attachments.webUploadRequiresCloud": "I caricamenti dal browser richiedono la sincronizzazione Cloud self-hosted.",
     "attachments.webUploadEncrypted": "I caricamenti dal browser richiedono la disattivazione della crittografia di sincronizzazione.",
     "attachments.webUploadOffline": "Non è possibile caricare file offline.",

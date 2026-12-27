@@ -2267,6 +2267,7 @@ export const trOverrides: Record<string, string> = {
     "settings.gmailCaptureStorageFailed": "Gmail yakalama, verileri güvenli biçimde kaydedemedi. Güvenli depolamayı ve boş disk alanını kontrol edin.",
     "settings.gmailCaptureReceiptsReset": "Kaydedilen e-posta listesi bozulup sıfırlandığı için Gmail yakalama kapalı. Bir etiket seçip yeniden başlatın.",
     "settings.gmailCaptureCancelled": "Gmail bağlantısı iptal edildi.",
+    "settings.gmailCaptureUnreadable": "Mindwtr bu e-postanın metnini okuyamadı. Okumak için e-postayı Gmail'de açın.",
     "task.checklistItemDeleted": "Kontrol listesi öğesi silindi",
     "task.expandChecklist": "Kontrol listesi öğelerini proje görevlerine dönüştür",
     "task.keepChecklistDescription": "Orijinal görevi ve kontrol listesini projenin içinde tutun.",

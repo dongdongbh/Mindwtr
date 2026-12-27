@@ -485,7 +485,7 @@ function RootLayoutContentInner() {
   useRootLayoutPomodoro({ canonicalDataReady, disabled: sandboxMode, resolveText });
   const drainPendingCaptures = useRootLayoutPendingCaptures({ canonicalDataReady, disabled: sandboxMode });
   useRootLayoutSiriReminders({ canonicalDataReady, disabled: sandboxMode });
-  useRootLayoutGmailCapture({ canonicalDataReady, disabled: sandboxMode });
+  useRootLayoutGmailCapture({ canonicalDataReady, disabled: sandboxMode, t });
   useRootLayoutAppleRemindersAutoImport({ canonicalDataReady, disabled: sandboxMode, showToast, t });
   useRootLayoutWatch({ canonicalDataReady, disabled: sandboxMode, language, onPendingCapture: drainPendingCaptures });
 

@@ -78,6 +78,7 @@ const labels = {
     "settings.gmailCaptureStorageFailed": "Gmail capture could not save securely. Check secure storage and free disk space.",
     "settings.gmailCaptureReceiptsReset": "Gmail capture is off because its list of saved emails was damaged and had to be reset. Choose a label and start again.",
     "settings.gmailCaptureCancelled": "Gmail connection cancelled.",
+    "settings.gmailCaptureUnreadable": "Mindwtr could not read the text of this email. Open the email in Gmail to read it.",
 
     "task.addToChecklist": "Add to checklist…",
     "task.addChecklistItem": "Add checklist item…",

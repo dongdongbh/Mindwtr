@@ -1017,6 +1017,7 @@ const nativeGmail = nativeSync && typeof globalThis.__mindwtrGmailCall === 'func
 
         requireSaved: () => requireSaved(),
         sandbox: isSandboxMode,
+        translate: nativeSyncBindings.translate,
         logInfo,
         logWarn,
         statusChanged: (status) => { checked(native().hostEvent(JSON.stringify({ type: 'gmailStatus', status }))); },
@@ -1367,6 +1368,7 @@ const iosGmail = globalThis.__mindwtrHostPlatform === 'ios' && typeof globalThis
         flushPendingSave,
         requireSaved: () => requireSaved(),
         sandbox: isSandboxMode,
+        translate: nativeSyncBindings.translate,
         logInfo,
         logWarn,
         statusChanged: () => {},

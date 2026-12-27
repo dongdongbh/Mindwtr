@@ -1364,6 +1364,7 @@ export const nlOverrides: Record<string, string> = {
     "settings.gmailCaptureStorageFailed": "Vastleggen uit Gmail kon niet veilig opslaan. Controleer beveiligde opslag en vrije schijfruimte.",
     "settings.gmailCaptureReceiptsReset": "Vastleggen uit Gmail staat uit omdat de lijst met opgeslagen e-mails beschadigd was en opnieuw moest worden ingesteld. Kies een label en start opnieuw.",
     "settings.gmailCaptureCancelled": "Koppelen met Gmail geannuleerd.",
+    "settings.gmailCaptureUnreadable": "Mindwtr kon de tekst van deze e-mail niet lezen. Open de e-mail in Gmail om deze te lezen.",
     "task.checklistItemDeleted": "Checklistitem verwijderd",
     "task.expandChecklist": "Checklistitems omzetten in projecttaken",
     "task.keepChecklistDescription": "Behoud de oorspronkelijke taak en de checklist ervan in het project.",

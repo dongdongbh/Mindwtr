@@ -80,6 +80,7 @@ export const jaOverrides: Record<string, string> = {
     "settings.gmailCaptureStorageFailed": "Gmail の取り込みを安全に保存できませんでした。安全なストレージと空き容量を確認してください。",
     "settings.gmailCaptureReceiptsReset": "保存済みメールの一覧が破損してリセットされたため、Gmail の取り込みはオフです。ラベルを選んで再開してください。",
     "settings.gmailCaptureCancelled": "Gmail への接続をキャンセルしました。",
+    "settings.gmailCaptureUnreadable": "Mindwtr はこのメールの本文を読み取れませんでした。Gmail でメールを開いてお読みください。",
     'settings.importDiagnostics.unknownColumns': "不明な列 {{count}} 件を無視しました。",
     'settings.importDiagnostics.csvLocation': "{{row}} 行目、{{column}} 列目",
     'settings.importDiagnostics.csvArchiveLocation': "CSV 項目 {{entry}}、{{row}} 行目、{{column}} 列目",

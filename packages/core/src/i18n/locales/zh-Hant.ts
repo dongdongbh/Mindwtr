@@ -78,6 +78,7 @@ export const zhHant: Record<string, string> = {
     "settings.gmailCaptureStorageFailed": "Gmail 擷取無法安全儲存。檢查安全儲存與可用磁碟空間。",
     "settings.gmailCaptureReceiptsReset": "因已存郵件清單損壞並重設，Gmail 擷取已關閉。選擇標籤後重新開始。",
     "settings.gmailCaptureCancelled": "已取消 Gmail 連接。",
+    "settings.gmailCaptureUnreadable": "Mindwtr 無法讀取這封郵件的內文。請在 Gmail 中開啟郵件閱讀。",
     'contexts.new': '新增情境',
     'tags.new': '新增標籤',
     "projects.convertBlocked.destination-section-sequence": "請選擇設為「循序 → 按分區」的目標專案。新分區保留任務順序，其他分區仍可獨立推進。",

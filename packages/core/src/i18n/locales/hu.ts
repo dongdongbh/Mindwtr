@@ -80,6 +80,7 @@ export const huOverrides: Record<string, string> = {
     "settings.gmailCaptureStorageFailed": "A Gmail-begyűjtés nem tudott biztonságosan menteni. Ellenőrizze a biztonságos tárolót és a szabad tárhelyet.",
     "settings.gmailCaptureReceiptsReset": "A Gmail-begyűjtés kikapcsolt, mert a mentett e-mailek listája megsérült, és alaphelyzetbe állt. Válasszon címkét, és indítsa újra.",
     "settings.gmailCaptureCancelled": "A Gmail-csatlakozás megszakítva.",
+    "settings.gmailCaptureUnreadable": "A Mindwtr nem tudta elolvasni ennek az e-mailnek a szövegét. Az elolvasásához nyisd meg az e-mailt a Gmailben.",
     "attachments.webUploadRequiresCloud": "A böngészős feltöltéshez saját üzemeltetésű felhőszinkronizálás szükséges.",
     "attachments.webUploadEncrypted": "A böngészős feltöltéshez ki kell kapcsolni a szinkronizálás titkosítását.",
     "attachments.webUploadOffline": "Offline állapotban nem lehet fájlokat feltölteni.",

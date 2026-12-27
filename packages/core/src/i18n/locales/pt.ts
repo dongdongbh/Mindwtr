@@ -2316,6 +2316,7 @@ export const ptOverrides: Record<string, string> = {
     "settings.gmailCaptureStorageFailed": "A captura do Gmail não pôde salvar com segurança. Verifique o armazenamento seguro e o espaço livre em disco.",
     "settings.gmailCaptureReceiptsReset": "A captura do Gmail foi desativada porque sua lista de e-mails salvos foi danificada e redefinida. Escolha um marcador e comece de novo.",
     "settings.gmailCaptureCancelled": "Conexão com o Gmail cancelada.",
+    "settings.gmailCaptureUnreadable": "O Mindwtr não conseguiu ler o texto deste e-mail. Abra o e-mail no Gmail para lê-lo.",
     "task.checklistItemDeleted": "Item da lista de verificação excluído",
     "task.expandChecklist": "Transformar itens da lista de verificação em tarefas do projeto",
     "task.keepChecklistDescription": "Manter a tarefa original e a lista de verificação dentro do projeto.",

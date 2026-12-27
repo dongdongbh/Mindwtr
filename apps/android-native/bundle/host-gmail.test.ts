@@ -50,6 +50,7 @@ const harness = (options: { messages?: string[]; sandbox?: boolean } = {}) => {
     let listed = options.messages ?? ['m1'];
     const calls: string[] = [];
     let failNext: string | null = null;
+    const messageFailures = new Map<string, string>();
     const status = { available: true, connected: true, account: 'tester@example.invalid', accountId: ACCOUNT };
     const call: NativeGmailBindings['call'] = async ({ op, path }) => {
         calls.push(path ? `${op} ${path}` : op);
@@ -58,7 +59,12 @@ const harness = (options: { messages?: string[]; sandbox?: boolean } = {}) => {
         if (op === 'get' && path === 'labels') return { labels: [{ id: 'label', name: 'Mindwtr' }] };
         if (op === 'get' && path?.startsWith('labels/')) return { id: 'label' };
         if (op === 'get' && path?.startsWith('messages?')) return { messages: listed.map((id) => ({ id })) };
-        if (op === 'get' && path?.startsWith('messages/')) return message(decodeURIComponent(path.slice(9).split('?')[0]));
+        if (op === 'get' && path?.startsWith('messages/')) {
+            const id = decodeURIComponent(path.slice(9).split('?')[0]);
+            const failure = messageFailures.get(id);
+            if (failure) throw new Error(failure);
+            return message(id);
+        }
         return null;
     };
     const added: Array<{ title: string; captureId: string }> = [];
@@ -77,6 +83,7 @@ const harness = (options: { messages?: string[]; sandbox?: boolean } = {}) => {
         flushPendingSave: async () => { if (saveFails) unsaved = true; },
         requireSaved: () => { if (unsaved) throw new Error('SAVE_FAILED: Previous changes could not be saved; retry before continuing'); },
         sandbox: () => options.sandbox === true,
+        translate: (key) => key,
         logInfo: (msg, meta) => { logs.push({ level: 'info', message: msg, context: meta.context }); },
         logWarn: (msg, meta) => { logs.push({ level: 'warn', message: msg, context: meta.context }); },
         statusChanged: (next) => { statuses.push(next); },
@@ -98,7 +105,7 @@ const harness = (options: { messages?: string[]; sandbox?: boolean } = {}) => {
         expect(reply.value?.enabled).toBe(true);
     };
     return {
-        gmail, receipts, calls, added, logs, statuses, timers, advance, settle, configure,
+        gmail, messageFailures, receipts, calls, added, logs, statuses, timers, advance, settle, configure,
         fail: (code: string) => { failNext = code; },
         list: (ids: string[]) => { listed = ids; },
         failSaves: (on: boolean) => { saveFails = on; if (!on) unsaved = false; },
@@ -189,6 +196,38 @@ describe('native Gmail capture', () => {
         } finally { host.receipts.dispose(); }
     });
 
+    it('imports an email over a response limit as unreadable, together with the others', async () => {
+        const host = harness({ messages: ['m1', 'm2', 'm3'] });
+        try {
+            host.messageFailures.set('m2', 'E_GMAIL_LIMIT');
+            await host.configure();
+            host.gmail.start('active');
+            await host.advance(1_000);
+            expect(host.added.map((item) => item.title)).toEqual(['Subject m1', 'settings.gmailCaptureUnreadable', 'Subject m3']);
+            expect(host.receipts.receipts()).toEqual(['m1', 'm2', 'm3']);
+            expect(host.logs.filter((line) => line.context.releaseCheck === 'v1.4.2/gmail-unreadable-email')).toEqual([
+                { level: 'info', message: 'Gmail capture imported emails it could not read', context: { releaseCheck: 'v1.4.2/gmail-unreadable-email', count: '1' } }]);
+        } finally { host.receipts.dispose(); }
+    });
+
+    it.each([['E_GMAIL_OTHER', 'other'], ['E_GMAIL_NETWORK', 'network'], ['Gmail capture is unavailable', 'other'], ['Unterminated string at 40: "Subject: payslip', 'other']])(
+        'keeps every email for the next check after %s, and logs only the error kind', async (failure, errorKind) => {
+            const host = harness({ messages: ['m1', 'm2', 'm3'] });
+            try {
+                host.messageFailures.set('m2', failure);
+                await host.configure();
+                host.gmail.start('active');
+                await host.advance(1_000);
+                await host.advance(5 * 60 * 1000);
+                expect(host.added).toEqual([]);
+                expect(host.receipts.receipts()).toEqual([]);
+                expect(host.logs).toEqual([{ level: 'info', message: 'Gmail capture check failed', context: { errorKind } }]);
+                host.messageFailures.clear();
+                await host.advance(5 * 60 * 1000);
+                expect(host.added).toHaveLength(3);
+            } finally { host.receipts.dispose(); }
+        });
+
     it('logs the connect outcome, with no account, label or mail data', async () => {
         const host = harness();
         try {
@@ -210,7 +249,7 @@ describe('native Gmail capture', () => {
                 call: async ({ op }) => (op === 'status' ? { available: true, connected: true, account: 'tester@example.invalid', accountId: ACCOUNT } : null),
                 file: (op, name, to) => { if (op === 'open') throw new Error('disk I/O error'); return receipts.file(op, name, to); },
                 sql: receipts.sql,
-                addTasks: async () => ({ success: true }), flushPendingSave: async () => {}, requireSaved: () => {}, sandbox: () => false,
+                addTasks: async () => ({ success: true }), flushPendingSave: async () => {}, requireSaved: () => {}, sandbox: () => false, translate: (key) => key,
                 logInfo: () => {}, logWarn: (_message, meta) => { logs.push(meta.context); }, statusChanged: () => {},
             });
             expect(await gmail.request('config', {})).toEqual({ errorKey: 'settings.gmailCaptureStorageFailed' });

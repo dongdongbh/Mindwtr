@@ -3242,6 +3242,7 @@ export const koOverrides: Record<string, string> = {
     "settings.gmailCaptureStorageFailed": "Gmail 수집 데이터를 안전하게 저장하지 못했습니다. 보안 저장소와 여유 디스크 공간을 확인하세요.",
     "settings.gmailCaptureReceiptsReset": "저장된 이메일 목록이 손상되어 초기화되면서 Gmail 수집이 꺼졌습니다. 라벨을 선택하고 다시 시작하세요.",
     "settings.gmailCaptureCancelled": "Gmail 연결이 취소되었습니다.",
+    "settings.gmailCaptureUnreadable": "Mindwtr가 이 이메일의 본문을 읽지 못했습니다. Gmail에서 이메일을 열어 읽으세요.",
     "task.checklistItemDeleted": "체크리스트 항목을 삭제했습니다",
     "settings.obsidianRequiredInlineTag": "필수 인라인 할 일 태그",
     "settings.obsidianRequiredInlineTagHint": "모두 표시하려면 비워 두세요. #task는 #task/work도 찾습니다. 체크박스 줄의 태그만 인정됩니다. 새 할 일에는 이 태그가 붙습니다.",

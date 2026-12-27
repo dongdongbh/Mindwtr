@@ -2218,6 +2218,7 @@ export const ruOverrides: Record<string, string> = {
     "settings.gmailCaptureStorageFailed": "Захвату Gmail не удалось безопасно сохранить данные. Проверьте защищённое хранилище и свободное место на диске.",
     "settings.gmailCaptureReceiptsReset": "Захват Gmail выключен: список сохранённых писем был повреждён и сброшен. Выберите ярлык и начните заново.",
     "settings.gmailCaptureCancelled": "Подключение Gmail отменено.",
+    "settings.gmailCaptureUnreadable": "Mindwtr не удалось прочитать текст этого письма. Откройте письмо в Gmail, чтобы прочитать его.",
     "task.checklistItemDeleted": "Пункт контрольного списка удалён",
     "task.expandChecklist": "Превратить пункты контрольного списка в задачи проекта",
     "task.keepChecklistDescription": "Сохранить исходную задачу и её контрольный список внутри проекта.",

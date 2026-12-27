@@ -83,6 +83,7 @@ export const ukOverrides: Record<string, string> = {
     "settings.gmailCaptureStorageFailed": "Збій безпечного запису в збиранні з Gmail. Перевірте захищене сховище й вільне місце на диску.",
     "settings.gmailCaptureReceiptsReset": "Збирання з Gmail вимкнено, бо список збережених листів був пошкоджений і його скинули. Виберіть мітку й почніть знову.",
     "settings.gmailCaptureCancelled": "Підключення до Gmail скасовано.",
+    "settings.gmailCaptureUnreadable": "Mindwtr не вдалося прочитати текст цього листа. Відкрийте лист у Gmail, щоб прочитати його.",
     'projects.useAreaColor': "Використовувати колір області",
     'projects.colorSaveFailed': "Не вдалося зберегти колір.",
     'projects.sequenceMode': "Режим виконання",

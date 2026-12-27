@@ -3107,6 +3107,7 @@ export const viOverrides: Record<string, string> = {
     "settings.gmailCaptureStorageFailed": "Thu thập từ Gmail không thể lưu an toàn. Kiểm tra bộ nhớ bảo mật và dung lượng trống.",
     "settings.gmailCaptureReceiptsReset": "Thu thập từ Gmail đã tắt vì danh sách email đã lưu bị hỏng và phải đặt lại. Hãy chọn một nhãn và bắt đầu lại.",
     "settings.gmailCaptureCancelled": "Đã hủy kết nối Gmail.",
+    "settings.gmailCaptureUnreadable": "Mindwtr không thể đọc nội dung của email này. Hãy mở email trong Gmail để đọc.",
     "task.checklistItemDeleted": "Đã xóa mục danh sách kiểm tra",
     "task.expandChecklist": "Biến các mục danh sách kiểm tra thành nhiệm vụ dự án",
     "task.keepChecklistDescription": "Giữ nhiệm vụ gốc và danh sách kiểm tra của nó trong dự án.",

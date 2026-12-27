@@ -71,6 +71,7 @@ export const deOverrides: Record<string, string> = {
     "settings.gmailCaptureStorageFailed": "Die Gmail-Erfassung konnte nicht sicher speichern. Prüfe den sicheren Speicher und den freien Speicherplatz.",
     "settings.gmailCaptureReceiptsReset": "Die Gmail-Erfassung ist aus, weil ihre Liste gespeicherter E-Mails beschädigt war und zurückgesetzt wurde. Wähle ein Label und starte erneut.",
     "settings.gmailCaptureCancelled": "Die Gmail-Verbindung wurde abgebrochen.",
+    "settings.gmailCaptureUnreadable": "Mindwtr konnte den Text dieser E-Mail nicht lesen. Öffne die E-Mail in Gmail, um sie zu lesen.",
     "attachments.webUploadRequiresCloud": "Browser-Uploads erfordern die Synchronisierung mit einer selbst gehosteten Cloud.",
     "attachments.webUploadEncrypted": "Für Browser-Uploads muss die Synchronisierungsverschlüsselung ausgeschaltet sein.",
     "attachments.webUploadOffline": "Offline können keine Dateien hochgeladen werden.",

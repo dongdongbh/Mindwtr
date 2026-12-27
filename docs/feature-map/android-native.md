@@ -583,7 +583,7 @@ Every alert (questions, notices and errors) uses `ThemedAlert`, the native copy 
 - Selectors: `gmail-capture-section`, `gmail-enabled-status`, `gmail-expand`, `gmail-label-picker`, `gmail-label-sheet`, `gmail-notice`, `gmail-error`
 - Code: `apps/android-native/android/app/src/main/java/tech/dongdongbh/mindwtr/pilot/GmailCapture.kt`, `apps/android-native/android/app/src/play/java/tech/dongdongbh/mindwtr/pilot/GmailAuthorization.kt`, `apps/android-native/android/app/src/main/java/tech/dongdongbh/mindwtr/pilot/core/HostGmailReceipts.kt`, `apps/android-native/bundle/host-gmail.ts`
 - Checks: `apps/android-native/android/app/src/test/java/tech/dongdongbh/mindwtr/pilot/GmailCycleTest.kt`, `apps/android-native/android/app/src/test/java/tech/dongdongbh/mindwtr/pilot/GmailSectionTest.kt`, `apps/android-native/android/app/src/test/java/tech/dongdongbh/mindwtr/pilot/core/HostGmailReceiptsTest.kt`, `apps/android-native/android/app/src/testPlay/java/tech/dongdongbh/mindwtr/pilot/GmailFailureCodeTest.kt`
-- Notes: Only the play flavor can sign in to Gmail; the foss flavor has a stub. No device check covers this feature.
+- Notes: Only the play flavor can sign in to Gmail; the foss flavor has a stub. No device check covers this feature. An email whose text cannot be read still becomes a task, with its subject, its sender and a sentence to open it in Gmail; it does not stop the other emails.
 
 ## About and feedback
 

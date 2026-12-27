@@ -78,6 +78,7 @@ export const zhHans: Record<string, string> = {
     "settings.gmailCaptureStorageFailed": "Gmail 采集无法安全保存。检查安全存储和剩余磁盘空间。",
     "settings.gmailCaptureReceiptsReset": "因已存邮件列表损坏并重置，Gmail 采集已关闭。选择标签后重新开始。",
     "settings.gmailCaptureCancelled": "已取消 Gmail 连接。",
+    "settings.gmailCaptureUnreadable": "Mindwtr 无法读取这封邮件的正文。请在 Gmail 中打开邮件阅读。",
     'contexts.new': '新建情境',
     'tags.new': '新建标签',
     "projects.convertBlocked.destination-section-sequence": "请选择设为“顺序 → 按分区”的目标项目。新分区保留任务顺序，其他分区仍可独立推进。",

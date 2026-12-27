@@ -416,6 +416,7 @@ RN's App Intents and Siri code lives in `apps/mobile`; this client compiles only
 - Selectors: `gmail-capture-section`, `gmail-expand`, `gmail-label-picker`, `gmail-enabled-status`, `gmail-unavailable`, `gmail-error`, `gmail-notice`
 - Code: `apps/ios-native/App/SettingsScreen.swift` (GmailCaptureCard), `apps/ios-native/Sources/MindwtrNativeCore/NativeGmailCaptureModel.swift`, `apps/ios-native/Sources/MindwtrNativeCore/NativeGmailJobs.swift`, `apps/ios-native/Sources/MindwtrNativeCore/NativeGmailAuthorization.swift`
 - Checks: `apps/ios-native/Tests/MindwtrNativeCoreTests/NativeGmailHostTests.swift` (NativeGmailCaptureModelTests), `apps/ios-native/Tests/MindwtrNativeCoreTests/NativeGmailAuthorizationTests.swift`, `apps/ios-native/App/UITests/FoundationUITests.swift` (testGmailSectionHiddenWithoutConnectedAccount)
+- Notes: An email whose text cannot be read still becomes a task, with its subject, its sender and a sentence to open it in Gmail; it does not stop the other emails.
 
 ## Notifications and reminders
 

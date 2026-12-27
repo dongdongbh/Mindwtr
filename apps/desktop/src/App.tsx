@@ -1018,6 +1018,7 @@ function App() {
         const controller = createGmailCaptureController({
             addTasks: (items) => useTaskStore.getState().addTasks(items),
             flushPendingSave,
+            translate: (key) => translateOrFallbackRef.current(key, key),
             logInfo: (message, extra, force) => {
                 void logInfo(message, { scope: 'gmail-capture', extra, force });
             },

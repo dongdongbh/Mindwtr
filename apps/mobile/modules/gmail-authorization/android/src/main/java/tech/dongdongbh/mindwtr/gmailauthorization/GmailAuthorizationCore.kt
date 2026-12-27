@@ -134,7 +134,7 @@ internal fun gmailRequestPath(value: String): String {
 }
 
 internal fun readGmailBody(input: InputStream, length: Long = -1, current: () -> Unit = {}): ByteArray {
-  if (length > GMAIL_RESPONSE_LIMIT) throw GmailFailure("OTHER")
+  if (length > GMAIL_RESPONSE_LIMIT) throw GmailFailure("LIMIT")
   val output = ByteArrayOutputStream()
   val buffer = ByteArray(8192)
   while (true) {
@@ -142,7 +142,7 @@ internal fun readGmailBody(input: InputStream, length: Long = -1, current: () ->
     val count = input.read(buffer, 0, minOf(buffer.size, GMAIL_RESPONSE_LIMIT + 1 - output.size()))
     if (count < 0) break
     output.write(buffer, 0, count)
-    if (output.size() > GMAIL_RESPONSE_LIMIT) throw GmailFailure("OTHER")
+    if (output.size() > GMAIL_RESPONSE_LIMIT) throw GmailFailure("LIMIT")
   }
   return output.toByteArray()
 }
@@ -159,7 +159,7 @@ internal fun validateGmailJsonDepth(text: String) {
     } else {
       when (character) {
         '"' -> quoted = true
-        '{', '[' -> { depth += 1; if (depth > 64) throw GmailFailure("OTHER") }
+        '{', '[' -> { depth += 1; if (depth > 64) throw GmailFailure("LIMIT") }
         '}', ']' -> { depth -= 1; if (depth < 0) throw GmailFailure("OTHER") }
       }
     }

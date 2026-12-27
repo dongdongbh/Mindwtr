@@ -78,6 +78,7 @@ export const daOverrides: Record<string, string> = {
     "settings.gmailCaptureStorageFailed": "Gmail-indsamling kunne ikke gemme sikkert. Tjek sikker lagring og ledig diskplads.",
     "settings.gmailCaptureReceiptsReset": "Gmail-indsamling er slået fra, fordi listen over gemte e-mails var beskadiget og måtte nulstilles. Vælg en etiket, og start igen.",
     "settings.gmailCaptureCancelled": "Tilslutningen til Gmail blev annulleret.",
+    "settings.gmailCaptureUnreadable": "Mindwtr kunne ikke læse teksten i denne e-mail. Åbn e-mailen i Gmail for at læse den.",
     "attachments.webUploadRequiresCloud": "Upload i browseren kræver synkronisering med en selvhostet sky.",
     "attachments.webUploadEncrypted": "Upload i browseren kræver, at synkroniseringskryptering er slået fra.",
     "attachments.webUploadOffline": "Filer kan ikke uploades offline.",

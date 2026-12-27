@@ -78,6 +78,7 @@ export const svOverrides: Record<string, string> = {
     "settings.gmailCaptureStorageFailed": "Gmail-insamlingen kunde inte spara säkert. Kontrollera säker lagring och ledigt diskutrymme.",
     "settings.gmailCaptureReceiptsReset": "Gmail-insamlingen är av eftersom listan över sparade mejl var skadad och återställdes. Välj en etikett och starta igen.",
     "settings.gmailCaptureCancelled": "Gmail-anslutningen avbröts.",
+    "settings.gmailCaptureUnreadable": "Mindwtr kunde inte läsa texten i det här e-postmeddelandet. Öppna det i Gmail för att läsa det.",
     "attachments.webUploadRequiresCloud": "Uppladdning i webbläsaren kräver synkronisering med ett självhostat moln.",
     "attachments.webUploadEncrypted": "Uppladdning i webbläsaren kräver att synkroniseringskryptering är avstängd.",
     "attachments.webUploadOffline": "Filer kan inte laddas upp offline.",

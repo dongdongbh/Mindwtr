@@ -78,6 +78,7 @@ export const faOverrides: Record<string, string> = {
     "settings.gmailCaptureStorageFailed": "دریافت از Gmail موفق به ذخیره‌سازی امن نشد. فضای ذخیره‌سازی امن و فضای خالی دیسک را بررسی کنید.",
     "settings.gmailCaptureReceiptsReset": "دریافت از Gmail خاموش است چون فهرست ایمیل‌های ذخیره‌شده آسیب دید و بازنشانی شد. یک برچسب انتخاب کنید و دوباره شروع کنید.",
     "settings.gmailCaptureCancelled": "اتصال به Gmail لغو شد.",
+    "settings.gmailCaptureUnreadable": "Mindwtr نتوانست متن این ایمیل را بخواند. برای خواندن آن، ایمیل را در Gmail باز کنید.",
     "attachments.webUploadRequiresCloud": "بارگذاری در مرورگر به همگام‌سازی ابری با میزبانی شخصی نیاز دارد.",
     "attachments.webUploadEncrypted": "برای بارگذاری در مرورگر باید رمزگذاری همگام‌سازی خاموش باشد.",
     "attachments.webUploadOffline": "در حالت آفلاین نمی‌توان فایل بارگذاری کرد.",

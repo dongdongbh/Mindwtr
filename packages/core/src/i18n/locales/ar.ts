@@ -2248,6 +2248,7 @@ export const arOverrides: Record<string, string> = {
     "settings.gmailCaptureStorageFailed": "تعذّر على التقاط Gmail الحفظ بأمان. تحقق من التخزين الآمن والمساحة الخالية على القرص.",
     "settings.gmailCaptureReceiptsReset": "التقاط Gmail متوقف لأن قائمة الرسائل المحفوظة تلفت وتعيّنت إعادة ضبطها. اختر تصنيفًا وابدأ من جديد.",
     "settings.gmailCaptureCancelled": "تم إلغاء ربط Gmail.",
+    "settings.gmailCaptureUnreadable": "تعذّر على Mindwtr قراءة نص هذه الرسالة. افتح الرسالة في Gmail لقراءتها.",
     "task.checklistItemDeleted": "تم حذف عنصر قائمة التحقق",
     "task.expandChecklist": "تحويل عناصر قائمة التحقق إلى مهام في مشروع",
     "task.keepChecklistDescription": "الاحتفاظ بالمهمة الأصلية وقائمة التحقق الخاصة بها داخل المشروع.",

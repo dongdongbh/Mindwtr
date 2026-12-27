@@ -3041,6 +3041,7 @@ export const csOverrides: Record<string, string> = {
     "settings.gmailCaptureStorageFailed": "Zachytávání z Gmailu nemohlo data bezpečně uložit. Zkontrolujte bezpečné úložiště a volné místo na disku.",
     "settings.gmailCaptureReceiptsReset": "Zachytávání z Gmailu je vypnuté, protože seznam uložených e-mailů byl poškozený a musel se resetovat. Vyberte štítek a začněte znovu.",
     "settings.gmailCaptureCancelled": "Připojení Gmailu bylo zrušeno.",
+    "settings.gmailCaptureUnreadable": "Mindwtr nedokázal přečíst text tohoto e-mailu. Otevřete e-mail v Gmailu a přečtěte si ho tam.",
     "task.checklistItemDeleted": "Položka kontrolního seznamu smazána",
     "task.expandChecklist": "Převést položky kontrolního seznamu na úkoly projektu",
     "task.keepChecklistDescription": "Ponechat původní úkol i s jeho kontrolním seznamem v projektu.",

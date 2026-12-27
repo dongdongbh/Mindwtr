@@ -86,6 +86,19 @@ final class NativeGmailAuthorizationTests: XCTestCase {
         }
     }
 
+    func testOnlyAResponseNestedTooDeeplyIsOverALimit() async throws {
+        let nested = { (depth: Int) in Data((#"{"text":"[[\"[","list":"# + String(repeating: "[", count: depth - 1) + String(repeating: "]", count: depth - 1) + "}").utf8) }
+        let responses: [(Data, NativeGmailFailure?)] = [(nested(64), nil), (nested(65), .limit), (nested(5_000), .limit),
+            (Data("not json".utf8), .other), (Data("[]".utf8), .other)]
+        for (response, expected) in responses {
+            let (client, _) = await client(vault: MemoryVault(try credentials()), http: HTTPStub { _ in response })
+            do {
+                _ = try await client.get("messages/abc?format=full")
+                XCTAssertNil(expected)
+            } catch { XCTAssertEqual(error as? NativeGmailFailure, expected) }
+        }
+    }
+
     func testCallbackRequiresExactSchemePathStateAndOneCode() throws {
         let good = "\(configuration.redirect)?state=expected&code=test-code"
         XCTAssertEqual(try configuration.callbackCode(URL(string: good)!, state: "expected"), "test-code")
@@ -282,7 +295,7 @@ final class NativeGmailHTTPBoundsTests: XCTestCase {
             do {
                 _ = try await http.send(URLRequest(url: URL(string: NativeGmailConfiguration.api + "profile")!))
                 XCTFail("must refuse oversized response")
-            } catch { XCTAssertEqual(error as? NativeGmailFailure, .other) }
+            } catch { XCTAssertEqual(error as? NativeGmailFailure, .limit) }
         }
         BoundedURLProtocol.payloads = []
     }

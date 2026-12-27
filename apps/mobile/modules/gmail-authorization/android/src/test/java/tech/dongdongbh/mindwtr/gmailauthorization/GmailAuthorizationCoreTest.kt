@@ -37,8 +37,8 @@ class GmailAuthorizationCoreTest {
 
   @Test fun responseBoundDoesNotDependOnContentLengthAndChecksCancellationDuringReceipt() {
     val oversized = ByteArray(GMAIL_RESPONSE_LIMIT + 1)
-    expectFailure("OTHER") { readGmailBody(ByteArrayInputStream(oversized), oversized.size.toLong()) }
-    expectFailure("OTHER") { readGmailBody(ByteArrayInputStream(oversized)) }
+    expectFailure("LIMIT") { readGmailBody(ByteArrayInputStream(oversized), oversized.size.toLong()) }
+    expectFailure("LIMIT") { readGmailBody(ByteArrayInputStream(oversized)) }
     assertArrayEquals(byteArrayOf(1, 2), readGmailBody(ByteArrayInputStream(byteArrayOf(1, 2))))
     var reads = 0
     expectFailure("CANCELLED") {
@@ -53,8 +53,9 @@ class GmailAuthorizationCoreTest {
   @Test fun jsonDepthBoundIgnoresQuotedMimeData() {
     validateGmailJsonDepth("{\"data\":\"[[[[{{\\\"still quoted\\\"}}]]]]\"}")
     validateGmailJsonDepth("[".repeat(64) + "]".repeat(64))
-    expectFailure("OTHER") { validateGmailJsonDepth("[".repeat(65) + "]".repeat(65)) }
+    expectFailure("LIMIT") { validateGmailJsonDepth("[".repeat(65) + "]".repeat(65)) }
     expectFailure("OTHER") { validateGmailJsonDepth("{\"data\":\"unterminated}") }
+    expectFailure("OTHER") { validateGmailJsonDepth("[]]") }
   }
 
   @Test fun lateConsentAndTokenCannotRestoreAccountAfterCancelDisconnectOrNewConnect() {
