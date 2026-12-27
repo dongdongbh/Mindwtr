@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi, onTestFinished } from 'vitest';
 import { noteSyncBackendActivated } from './sync-activation-history';
 
-import type { AppData, Attachment, Project, SortField, Task } from './types';
+import type { AppData, Attachment, Project, SavedFilter, SortField, Task } from './types';
 import { normalizeFocusSortBy } from './focus-controls';
 import { FOCUS_SORT_OPTIONS } from './task-list-sort-options';
 import type {
@@ -25,6 +25,8 @@ import { TASK_SYNC_FIELD_SCHEMA } from './task-sync-schema';
 import { cloneAppData } from './sync-runtime-utils';
 import { computeRemoteSyncDocumentFingerprint, parseSyncDocument, toRemoteSyncDocument } from './sync-document';
 import { areSyncPayloadsEqual, toStableSyncJson } from './sync-helpers';
+import { getActiveSavedFilterTaskOrder } from './saved-filter-task-order';
+import { normalizeSavedFilter } from './saved-filters';
 import type { FastSyncState } from './sync-fast-sync';
 import { createSyncBackendIO, type SyncTransport } from './sync-backend-io';
 import {
@@ -997,6 +999,53 @@ describe('runSharedSyncCycle', () => {
                 expect(harness.remote?.settings.features).toEqual(expect.objectContaining(changed.features));
             });
         }
+    });
+
+    it.each(['file', 'webdav'] as const)('keeps My order of a saved filter against a 1.3.2 app that watches the same %s location, and both go quiet (#1590)', async (backend) => {
+        const filter: SavedFilter = { id: 'f1', name: 'Groceries', view: 'focus', criteria: { contexts: ['@groceries'] }, createdAt: STAMP, updatedAt: STAMP };
+        const order = {
+            id: 'task-order:f1', name: 'Groceries (order)', view: 'taskOrder', criteria: {}, active: true, taskKeys: ['b', 'a'], createdAt: STAMP, updatedAt: STAMP,
+        } as unknown as SavedFilter;
+        const { harness, io, run } = createHarness({
+            local: createData([createTask('a', 'Milk')], {
+                savedFilters: [filter, order], syncPreferences: { savedFilters: true }, syncPreferencesUpdatedAt: { savedFilters: STAMP },
+            }),
+            remote: createData(),
+            backend,
+        });
+        const asVersion132Reads = (document: AppData): AppData => ({
+            ...document,
+            settings: { ...document.settings, savedFilters: document.settings.savedFilters?.map((copy) => normalizeSavedFilter({ ...copy, view: 'focus' })!) },
+        });
+        const orderOf = (data: AppData | null) => getActiveSavedFilterTaskOrder(data?.settings.savedFilters, 'f1');
+        let olderAppWrites = 0;
+        const olderAppSyncs = (editedTitle?: string) => {
+            const read = asVersion132Reads(harness.remote as AppData);
+            const merged = editedTitle
+                ? { ...read, tasks: read.tasks.map((task) => ({ ...task, title: editedTitle, updatedAt: '2026-07-02T00:00:00.000Z', rev: 2, revBy: 'older' })) }
+                : read;
+            if (areSyncPayloadsEqual(read, merged)) return;
+            harness.remote = merged;
+            olderAppWrites += 1;
+        };
+
+        olderAppSyncs();
+        for (let round = 0; round < 6; round += 1) {
+            expect((await run()).success).toBe(true);
+            olderAppSyncs();
+        }
+        expect([io.writeRemote.mock.calls.length, olderAppWrites]).toEqual([1, 0]);
+
+        olderAppSyncs('Oat milk');
+        expect(orderOf(harness.remote)).toBeNull();
+        for (let round = 0; round < 6; round += 1) {
+            expect((await run()).success).toBe(true);
+            olderAppSyncs();
+        }
+        expect([io.writeRemote.mock.calls.length, olderAppWrites]).toEqual([2, 1]);
+        expect(harness.persisted.tasks[0]?.title).toBe('Oat milk');
+        expect(orderOf(harness.persisted)).toEqual(['b', 'a']);
+        expect(orderOf(harness.remote)).toEqual(['b', 'a']);
     });
 
     it('gives a newer device the waiting-since date a newer peer uploaded, and then settles', async () => {
