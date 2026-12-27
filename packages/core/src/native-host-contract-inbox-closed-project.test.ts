@@ -132,6 +132,32 @@ describe.each([['direct', false], ['prepared', true]] as const)('Process Inbox w
         expect(savedTask().status).toBe('inbox');
     });
 
+    it.each(['next', 'someday'])('refuses %s once when the project was deleted, and then files without it', async (choice) => {
+        const flow = chosen();
+        await flow.choose(choice);
+        expect(await useTaskStore.getState().deleteProject('p1')).toMatchObject({ success: true });
+        const refused = await flow.choose('fileIt');
+
+        expect(refused.notice).toMatchObject({ tone: 'warning', message: UNAVAILABLE });
+        expect(refused.view).toMatchObject({ taskId: 'inbox-a', draft: { projectId: null, sectionId: null }, project: { current: null, unavailable: UNAVAILABLE } });
+        expect(savedTask().status).toBe('inbox');
+
+        expect((await flow.choose('fileIt')).notice).toBeNull();
+        expect(savedTask()).toMatchObject({ status: choice, title: 'Typed title', contexts: ['@home'] });
+        expect(savedTask().projectId).toBeUndefined();
+    });
+
+    it('shows the line when the deleted project is no longer stored at all', async () => {
+        const flow = chosen();
+        await flow.choose('next');
+        useTaskStore.setState((state) => ({ _allProjects: state._allProjects.filter((project) => project.id !== 'p1'),
+            projects: state.projects.filter((project) => project.id !== 'p1') }));
+        flow.step({});
+
+        expect(flow.view.draft.projectId).toBeNull();
+        expect(flow.view.project).toMatchObject({ current: null, unavailable: UNAVAILABLE });
+    });
+
     it('files into another project at the first tap', async () => {
         const flow = chosen();
         await flow.choose('next');

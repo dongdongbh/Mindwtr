@@ -900,9 +900,10 @@ export const canProcessInboxFileIntoProject = (
     task: Pick<Task, 'projectId'>,
     projects: readonly Project[],
 ): boolean => {
-    if (!projectId || projectId === task.projectId) return true;
+    if (!projectId) return true;
     const project = projects.find((candidate) => candidate.id === projectId);
-    return !project || Boolean(project.deletedAt) || isSelectableProjectForTaskAssignment(project);
+    if (!project || project.deletedAt) return false;
+    return projectId === task.projectId || isSelectableProjectForTaskAssignment(project);
 };
 
 export type ProcessInboxNoticeReason =

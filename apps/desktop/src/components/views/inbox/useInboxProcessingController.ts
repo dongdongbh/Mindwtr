@@ -398,13 +398,16 @@ export function useInboxProcessingController({
     const [projectUnavailable, setProjectUnavailable] = useState<'none' | 'untold' | 'told'>('none');
     const projectUnavailableLine = projectUnavailable === 'none' ? null : t('process.projectUnavailable');
     const storedProjects = useTaskStore((state) => state._allProjects);
+    const canFileIntoDraftProject = useCallback((task: Task, stored: readonly Project[]) => (
+        canProcessInboxFileIntoProject(draft.projectId, task, [...stored, ...projects])
+    ), [draft.projectId, projects]);
     const processingTaskId = processingTask?.id;
     useEffect(() => setProjectUnavailable('none'), [processingTaskId]);
     useEffect(() => {
-        if (!processingTask || canProcessInboxFileIntoProject(draft.projectId, processingTask, storedProjects)) return;
+        if (!processingTask || canFileIntoDraftProject(processingTask, storedProjects)) return;
         setField('projectId', '');
         setProjectUnavailable('untold');
-    }, [draft.projectId, processingTask, setField, storedProjects]);
+    }, [canFileIntoDraftProject, processingTask, setField, storedProjects]);
     const setChosenField = useCallback<TaskDraftSetter>((field, value) => {
         if (field === 'projectId') setProjectUnavailable('none');
         setField(field, value);
@@ -430,8 +433,11 @@ export function useInboxProcessingController({
         } = {},
     ): Promise<boolean> => {
         if (!processingTask) return false;
-        const projectId = options.projectChosenNow ? options.fields?.projectId : draft.projectId;
-        const closed = !canProcessInboxFileIntoProject(projectId, processingTask, useTaskStore.getState()._allProjects);
+        const stored = useTaskStore.getState()._allProjects;
+        const chosenId = options.fields?.projectId;
+        const closed = options.projectChosenNow
+            ? stored.some((project) => project.id === chosenId) && !canProcessInboxFileIntoProject(chosenId, processingTask, stored)
+            : !canFileIntoDraftProject(processingTask, stored);
         const untold = projectUnavailable === 'untold' && !options.projectChosenNow && decision.type !== 'skip';
         if (decision.type !== 'discard' && (closed || untold)) {
             if (closed) setField('projectId', '');
@@ -486,8 +492,8 @@ export function useInboxProcessingController({
         }
     }, [
         applySessionTransition,
+        canFileIntoDraftProject,
         deleteTask,
-        draft.projectId,
         eligibleInboxTasks,
         pendingLinks,
         prepareDraftCommit,

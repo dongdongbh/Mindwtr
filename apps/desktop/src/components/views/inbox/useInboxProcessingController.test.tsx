@@ -1294,6 +1294,7 @@ describe('useInboxProcessingController when the chosen project closes', () => {
     it.each([
         ['archived', { status: 'archived' }],
         ['completed', { status: 'completed' as Project['status'] }],
+        ['deleted', { deletedAt: at }],
     ] as const)('shows the line for a project that is now %s and refuses to file once', async (_name, change) => {
         const { result, updateTask } = await open();
         act(() => setProjects([project('p-work', change), project('p-home')]));
@@ -1330,6 +1331,21 @@ describe('useInboxProcessingController when the chosen project closes', () => {
         expect(updateTask.mock.calls[0][1]).toMatchObject({ status: 'next' });
         expect(updateTask.mock.calls[0][1].projectId).toBe(choice ?? undefined);
         expect(messages()).toEqual([]);
+    });
+
+    it.each([
+        ['archived', { status: 'archived' }],
+        ['deleted', { deletedAt: at }],
+    ] as const)('does not write into a listed project that is %s in the same moment as the click on it', async (_name, change) => {
+        const { result, updateTask } = await open();
+        await act(async () => {
+            const { handleSetProject } = result.current.wizardProps;
+            setProjects([project('p-work'), project('p-home', change)]);
+            await handleSetProject('p-home');
+        });
+
+        expect(updateTask).not.toHaveBeenCalled();
+        expect(messages()).toEqual(['process.projectUnavailable']);
     });
 
     it('removes the line when the user selects another project', async () => {
