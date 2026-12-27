@@ -64,6 +64,10 @@ fun ContextsList(model: InboxViewModel) = with(model.menu) {
     val theme = LocalTheme.current
     val bulk = view.optJSONObject("bulk")
     val selected = view.optJSONArray("selectedIds").ids()
+    val taskOrder = view.optJSONObject("taskOrder")
+    if (taskOrder != null && own("contexts").optBoolean("reordering")) {
+        return TaskOrderScreen(model, contextsTaskOrderSource, shown, Modifier.fillMaxSize()) { reorderContexts(false) }
+    }
 
     BackHandler(enabled = bulk != null && dialog == null && model.failedAction == null) { endSelection(); reload() }
     LazyColumn(Modifier.fillMaxSize().testTag("contexts-list"), contentPadding = PaddingValues(bottom = 16.dp)) {
@@ -135,6 +139,11 @@ fun ContextsList(model: InboxViewModel) = with(model.menu) {
                         }
                     }
                 }
+            }
+        }
+        if (taskOrder != null && bulk == null && shown.items.isNotEmpty()) item(key = "reorder") {
+            Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp), horizontalArrangement = Arrangement.End) {
+                ReorderToggle(model, taskOrder.getString("label"), taskOrder.getString("screenHint")) { reorderContexts(true) }
             }
         }
         bulk?.let { bar -> item(key = "bulk") { ContextsBulkBar(model, bar, selected, view.optJSONObject("taskRevisions") ?: JSONObject()) } }

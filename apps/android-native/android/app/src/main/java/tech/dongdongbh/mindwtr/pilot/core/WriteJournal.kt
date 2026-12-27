@@ -61,7 +61,7 @@ class WriteJournal(
 
             "taskEditorAction" to "{requestId,taskId,kind}",
         ) + listOf("archiveAction", "contextsAction", "trashAction", "reviewAction", "reviewTask", "calendarAction", "calendarCreate", "boardAction",
-            "boardCreate", "bulkAction", "focusGroup", "focusSort", "focusSave", "focusCriterion", "focusDelete", "focusMove", "focusReorder", "bulkCreate", "mindSweepAdd", "projectNextAction", "taskCompletedAt",
+            "boardCreate", "bulkAction", "focusGroup", "focusSort", "focusSave", "focusCriterion", "focusDelete", "focusMove", "focusReorder", "savedFilterTaskOrder", "bulkCreate", "mindSweepAdd", "projectNextAction", "taskCompletedAt",
             "savedSearchDelete", "savedSearchSort", "savedSearchGroup", "generalSetting", "gtdSetting", "dataSetting", "notificationsSetting", "manageEditor", "manageDelete", "syncPreference",
             "setAISetting", "openAISettings", "calendarSetting").associateWith { "{requestId}" }
         val WRITES = SHAPES.keys

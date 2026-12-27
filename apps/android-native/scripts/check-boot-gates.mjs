@@ -1704,7 +1704,7 @@ assert.equal(coreHost.match(/debugFault\("language"\)/g).length, 2);
         'submitQuickCapture', 'submitQuickCaptureLines', 'submitQuickCapturePickerQuery', 'commitInboxProcessingStep', 'skipInboxProcessingTask', 'setAreaFilter',
         'activateProject', 'moveSomedayTasksToSection', 'moveSomedayProjectToSection', 'moveTaskToDestination', 'undoSomedaySectionMove', 'addSomedaySectionTask', 'createSomedaySection', 'setTaskListSort',
         'runArchiveAction', 'runContextsAction', 'runTrashAction', 'runReviewAction', 'runCalendarAction', 'runBoardAction', 'runBulkAction', 'setFocusGroupBy', 'setFocusSortBy',
-        'saveFocusFilter', 'removeFocusFilterCriterion', 'deleteFocusFilter', 'moveFocusFilter', 'reorderFocus', 'createBulkOrganizeDestination', 'addMindSweepItem', 'deleteSavedSearch', 'setSavedSearchSort', 'setSavedSearchGroup',
+        'saveFocusFilter', 'removeFocusFilterCriterion', 'deleteFocusFilter', 'moveFocusFilter', 'reorderFocus', 'changeSavedFilterTaskOrder', 'createBulkOrganizeDestination', 'addMindSweepItem', 'deleteSavedSearch', 'setSavedSearchSort', 'setSavedSearchGroup',
         'setGeneralSetting', 'setGtdSetting', 'setDataSetting', 'saveManageEditor', 'deleteManageItem', 'renameSomedaySection', 'reorderSomedaySections', 'deleteSomedaySection',
         'submitCaptureModal', 'submitCaptureModalLines',
 
@@ -3491,11 +3491,11 @@ assert.match(model, /val sheet = runCatching \{ menu\.readSheet\(runtime\) \}\.g
 {
 
     for (const [name, method] of [['inbox', 'getInboxView'], ['inboxTokens', 'getInboxFilterTokens'], ['archiveTokens', 'getArchiveFilterTokens'],
-        ['bulk', 'getBulkActions'], ['focusList', 'getFocusControlsList']]) {
+        ['bulk', 'getBulkActions'], ['focusList', 'getFocusControlsList'], ['savedFilterTaskOrder', 'getSavedFilterTaskOrder']]) {
         assert.match(hostEntry, new RegExp(`^\\s+${name}: \\(input\\) => contract\\.${method}\\(input\\),$`, 'm'), `menuRead ${name} is core's ${method}`);
     }
     for (const [name, method] of [['bulkAction', 'runBulkAction'], ['focusGroup', 'setFocusGroupBy'], ['focusSort', 'setFocusSortBy'], ['focusSave', 'saveFocusFilter'],
-        ['focusCriterion', 'removeFocusFilterCriterion'], ['focusDelete', 'deleteFocusFilter'], ['focusMove', 'moveFocusFilter'], ['focusReorder', 'reorderFocus']]) {
+        ['focusCriterion', 'removeFocusFilterCriterion'], ['focusDelete', 'deleteFocusFilter'], ['focusMove', 'moveFocusFilter'], ['focusReorder', 'reorderFocus'], ['savedFilterTaskOrder', 'changeSavedFilterTaskOrder']]) {
         assert.match(hostEntry, new RegExp(`^\\s+${name}: \\(input\\) => contract\\.${method}\\(input\\),$`, 'm'), `menuCommand ${name} is core's ${method}`);
     }
 
@@ -3563,7 +3563,7 @@ assert.match(model, /val sheet = runCatching \{ menu\.readSheet\(runtime\) \}\.g
 
 
     for (const key of ['focusControls', 'focusDialog', 'focusReorder']) assert.match(focusModelKt, new RegExp(`saved(\\.get<\\w+>\\("${key}"\\)|\\["${key}"\\])`), `${key} rides the Bundle`);
-    assert.match(focusModelKt, /keepState\(controls\.getJSONObject\("state"\)\)\s+if \(reordering && controls\.isNull\("reorder"\)\) keepReordering\(false\)/);
+    assert.match(focusModelKt, /keepState\(controls\.getJSONObject\("state"\)\)\s+if \(reordering && controls\.isNull\("reorder"\) && controls\.isNull\("taskOrder"\)\) keepReordering\(false\)/);
     assert.match(model, /private fun showFocus\(view: FocusView\?\) \{[\s\S]{0,400}?\n\s+focus = view\s+view\?\.let\(menu\.focusControls::adopt\)/);
     assert.match(focusControlsUi, /if \(to != index\) reorderTo\(ids\.toMutableList\(\)\.apply \{ add\(to, removeAt\(index\)\) \}, revisions\)/, 'a drop that moves nothing sends nothing; a move sends one reorderFocus');
 
@@ -10888,6 +10888,18 @@ console.log('Runner: CoreWork on the one host after the app\'s boot order, the q
     assert.match(details, /fun resetFilters\(\) \{ listFilterState = JSONObject\(\); listFilterSheet = null;/);
     assert.match(header, /testTag\("project-task-filter-button"\)/);
     assert.match(details, /"project-view-filter-option"[\s\S]{0,800}"project-view-sort-option"/);
+}
+
+
+{
+    const taskOrder = source('TaskOrder.kt'), menu = source('MenuModel.kt'), focus = source('FocusScreen.kt'), contexts = source('ContextsScreen.kt');
+    assert.match(hostEntry, /=== 'android' \? \{ boardCardOrder: false, savedFilterTaskOrder: true \} : \{\}/, 'only Android asks core for My order');
+    assert.match(taskOrder, /ReorderTaskList\(order, items, taskOrder\.movable, null, /, 'a saved filter reorders with the project list');
+    assert.match(taskOrder, /menu\.whenIdle \{\s+if \(mine == reads\) shell\.background\(/, 'a read that the write itself would refuse waits for its end');
+    assert.match(taskOrder, /moving = true\s+change\(from, taskOrderMove\(taskId, after, token\)\)/, 'no second move leaves with the order before the first');
+    assert.match(menu, /editOwn\("contexts"\) \{ if \(manual\) remove\("sortOverride"\) else put\("sortOverride", sortBy\) \}\s+taskOrder\.use\(/, 'the temporary sort is set before the write starts');
+    assert.match(menu, /if \(!next\.view\.has\("taskOrder"\)\) remove\("reordering"\)/);
+    for (const screen of [focus, contexts]) assert.match(screen, /return TaskOrderScreen\(model, /);
 }
 
 

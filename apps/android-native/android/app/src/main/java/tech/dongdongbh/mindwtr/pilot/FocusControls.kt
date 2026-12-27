@@ -211,12 +211,12 @@ private fun SavedChip(
 
 
 @Composable
-fun ReorderToggle(model: InboxViewModel, label: String, hint: String) {
+fun ReorderToggle(model: InboxViewModel, label: String, hint: String, open: () -> Unit) {
     val c = LocalTheme.current.colors
     val enabled = model.menu.idle
     Row(Modifier.heightIn(min = 36.dp).clip(RoundedCornerShape(8.dp))
-        .clearAndSetSemantics { contentDescription = "$label, $hint"; role = Role.Button; if (enabled) onClick { model.menu.focusControls.reorder(true); true } else disabled() }
-        .clickable(enabled = enabled) { model.menu.focusControls.reorder(true) }.padding(horizontal = 6.dp),
+        .clearAndSetSemantics { contentDescription = "$label, $hint"; role = Role.Button; if (enabled) onClick { open(); true } else disabled() }
+        .clickable(enabled = enabled, onClick = open).padding(horizontal = 6.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         Icon(Lucide.GripVertical, null, tint = c.secondaryText, modifier = Modifier.size(15.dp))
         Text(label, style = rnText(11, 700), color = c.secondaryText, maxLines = 1)

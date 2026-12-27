@@ -83,7 +83,7 @@ class FocusModel(private val menu: MenuModel, private val saved: SavedStateHandl
     fun adopt(view: FocusView) {
         val controls = view.controls ?: return
         keepState(controls.getJSONObject("state"))
-        if (reordering && controls.isNull("reorder")) keepReordering(false)
+        if (reordering && controls.isNull("reorder") && controls.isNull("taskOrder")) keepReordering(false)
     }
 
 
@@ -215,6 +215,8 @@ class FocusModel(private val menu: MenuModel, private val saved: SavedStateHandl
 
 
     fun reorder(on: Boolean) = keepReordering(on)
+
+    val taskOrderSource: JSONObject get() = JSONObject().put("view", "focus").put("controls", state)
 
 
     fun collection(name: String, first: JSONObject, revision: String): List<JSONObject> =

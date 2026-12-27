@@ -134,6 +134,8 @@ fun FocusList(model: InboxViewModel, modifier: Modifier) {
         val reorder = controls?.optJSONObject("reorder")?.takeIf { menu.focusControls.reordering }
         BackHandler(enabled = failedAction == null && reorder != null && menu.focusControls.dialog == null) { menu.focusControls.reorder(false) }
         if (reorder != null) return FocusReorder(model, reorder, modifier)
+        val taskOrder = controls?.optJSONObject("taskOrder")
+        if (taskOrder != null && menu.focusControls.reordering) return TaskOrderScreen(model, menu.focusControls.taskOrderSource, focus, modifier) { menu.focusControls.reorder(false) }
 
         PullToSync(model, modifier) {
             LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 12.dp)) {
@@ -181,7 +183,7 @@ fun FocusList(model: InboxViewModel, modifier: Modifier) {
                     if (section.total == 0) continue
                     val open = focusView.shows(section.key, section.keepsOpen)
 
-                    val reorderable = controls?.optJSONObject("reorder")?.takeIf { section.key == "focus" }
+                    val reorderable = if (taskOrder != null) taskOrder.takeIf { first } else controls?.optJSONObject("reorder")?.takeIf { section.key == "focus" }
                     val top = if (first) 8.dp else 18.dp
                     item(key = "title:${section.key}") {
 
@@ -189,7 +191,7 @@ fun FocusList(model: InboxViewModel, modifier: Modifier) {
                             FocusSectionTitle(section.title, section.total, open, section.countLabel, Modifier.padding(top = top, bottom = 10.dp)) {
                                 toggleFocusSection(section.key, openSections)
                             }
-                            reorderable?.let { ReorderToggle(model, it.getString("label"), it.getString("screenHint")) }
+                            reorderable?.let { ReorderToggle(model, it.getString("label"), it.getString("screenHint")) { menu.focusControls.reorder(true) } }
                         }
                     }
                     section.hiddenByAreaLabel?.let { label ->

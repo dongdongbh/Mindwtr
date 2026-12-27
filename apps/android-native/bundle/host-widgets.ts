@@ -158,8 +158,9 @@ export const createWidgetPublisher = (bridge: WidgetBridge) => {
         },
 
 
-        focusFilter(filter: { criteria: FilterCriteria; sortBy: SortField; sortOrder: 'asc' | 'desc' | null } | undefined) {
-            if (filter && setFocusWidgetFilter({ criteria: filter.criteria, sortBy: filter.sortBy, sortOrder: filter.sortOrder ?? undefined })) schedule(PUBLISH_DELAY_MS);
+        focusFilter(filter: { criteria: FilterCriteria; sortBy: SortField; sortOrder: 'asc' | 'desc' | null; savedFilterId?: string } | undefined) {
+            if (filter && setFocusWidgetFilter({ criteria: filter.criteria, sortBy: filter.sortBy, sortOrder: filter.sortOrder ?? undefined,
+                ...(filter.savedFilterId ? { savedFilterId: filter.savedFilterId } : {}) })) schedule(PUBLISH_DELAY_MS);
         },
     };
 };

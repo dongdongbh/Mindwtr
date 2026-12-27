@@ -25,7 +25,7 @@ private const val WINDOW = 100
 
 val MENU_KINDS = setOf("activateProject", "somedayMove", "somedayProjectMove", "taskDestinationMove", "taskDatesSave", "taskSwipeFocus", "taskRowChecklistEdit", "taskChecklistMove", "taskChecklistMoveUndo", "somedayUndo", "somedayTask", "somedaySection", "taskListSort", "archiveAction",
     "contextsAction", "trashAction", "reviewAction", "reviewTask", "calendarAction", "calendarCreate", "boardAction", "boardCreate",
-    "bulkAction", "focusGroup", "focusSort", "focusSave", "focusCriterion", "focusDelete", "focusMove", "focusReorder", "bulkCreate", "mindSweepAdd", "taskCompletedAt", "areaOrder", "areaColor", "areaRename", "projectNextAction", "savedSearchDelete", "savedSearchSort", "savedSearchGroup") + SETTINGS_KINDS
+    "bulkAction", "focusGroup", "focusSort", "focusSave", "focusCriterion", "focusDelete", "focusMove", "focusReorder", "savedFilterTaskOrder", "bulkCreate", "mindSweepAdd", "taskCompletedAt", "areaOrder", "areaColor", "areaRename", "projectNextAction", "savedSearchDelete", "savedSearchSort", "savedSearchGroup") + SETTINGS_KINDS
 
 
 internal fun staleMoveLine(kind: String, message: String?): String? =
@@ -230,6 +230,8 @@ class MenuModel(internal val shell: InboxViewModel, private val saved: SavedStat
     val board = BoardModel(this, saved)
 
     val focusControls = FocusModel(this, saved)
+
+    val taskOrder = TaskOrderModel(this)
 
     private val linkTitleListener: (JSONObject) -> Unit = { event -> if (event.optString("type") == "linkTitle") shell.ui { whenIdle { shell.refresh() } } }
 
@@ -649,6 +651,7 @@ class MenuModel(internal val shell: InboxViewModel, private val saved: SavedStat
                     put("selected", next.view.getJSONArray("selectedIds")).put("filters", next.params.getJSONObject("filters"))
                         .put("savedFilterId", next.params.opt("savedFilterId") ?: JSONObject.NULL)
                     if (next.params.has("preservedCriteria")) put("preservedCriteria", next.params.getJSONObject("preservedCriteria")) else remove("preservedCriteria")
+                    if (!next.view.has("taskOrder")) remove("reordering")
                 }
                 "trash" -> next.view.getJSONObject("selected").let { put("selectedTasks", it.getJSONArray("taskIds")).put("selectedProjects", it.getJSONArray("projectIds")) }
                 "review" -> put("expandedAreaIds", next.params.getJSONArray("expandedAreaIds")).put("expandedProjectIds", next.params.getJSONArray("expandedProjectIds"))
@@ -885,7 +888,18 @@ class MenuModel(internal val shell: InboxViewModel, private val saved: SavedStat
     }
 
 
+    internal val contextsTaskOrderSource: JSONObject get() = JSONObject().put("view", "contexts").put("params", page?.params ?: JSONObject())
+
+    internal fun reorderContexts(on: Boolean) = editOwn("contexts") { if (on) put("reordering", true) else remove("reordering") }
+
+    private fun changeContextsTaskOrder(sortBy: String) {
+        val manual = sortBy == "manual"
+        editOwn("contexts") { if (manual) remove("sortOverride") else put("sortOverride", sortBy) }
+        taskOrder.use(contextsTaskOrderSource, manual)
+    }
+
     fun sort(value: String) {
+        if (list == "contexts" && choosesTaskOrder(page?.view, value)) return changeContextsTaskOrder(value)
         when (val list = list ?: return) {
             "contexts" -> contextsSortOverride(page?.view, value)?.let { editOwn(list) { put("sortOverride", it) }; reload() } ?: send(FailedAction("taskListSort", value))
             "reference", "inbox" -> send(FailedAction("taskListSort", value))
@@ -1519,7 +1533,7 @@ class MenuModel(internal val shell: InboxViewModel, private val saved: SavedStat
 
         "bulkCreate", "mindSweepAdd", "savedSearchDelete", "savedSearchSort", "savedSearchGroup" -> JSONObject(action.title).put("requestId", action.id)
 
-        "projectNextAction" -> JSONObject(action.title).put("requestId", action.id)
+        "projectNextAction", "savedFilterTaskOrder" -> JSONObject(action.title).put("requestId", action.id)
 
         "taskCompletedAt" -> JSONObject(action.title).put("requestId", action.id)
 
@@ -1587,6 +1601,8 @@ class MenuModel(internal val shell: InboxViewModel, private val saved: SavedStat
                 if (action.kind == "somedayProjectMove") dialog?.takeIf { it.optString("kind") == "move" && it.optString("projectId") == action.title }?.let { keepDialog(null) }
                 shell.showToast(t("common.error"), shell.userMessage(failure), "error", durationMs = 4200)
             } }
+
+            if (refused && action.kind == "savedFilterTaskOrder") shell.ui { taskOrder.readAgain() }
 
             if (action.kind == "dataSetting") shell.ui { settings.archiveSaveFailed(true, action) }
 
@@ -1691,6 +1707,7 @@ class MenuModel(internal val shell: InboxViewModel, private val saved: SavedStat
                 }
             }
             in SETTINGS_KINDS -> settings.done(action, reply)
+            "savedFilterTaskOrder" -> taskOrder.readAgain()
 
             "bulkCreate" -> dialog?.takeIf { it.optString("kind") == "organize" }?.let { open ->
                 keepDialog(JSONObject(open.toString()).put("draft", reply.getJSONObject("draft")).apply { remove("picker"); remove("query"); remove("creating"); remove("createFailed") })

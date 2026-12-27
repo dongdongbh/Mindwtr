@@ -56,6 +56,28 @@ describe('native Android widget publisher on leaving the app', () => {
         expect(calls.builds).toBe(2);
     });
 
+    it('orders the Focus widget by My order of the saved filter that Focus shows', () => {
+        resetForTests();
+        const now = new Date().toISOString();
+        const task = (id: string) => ({ id, title: `Task ${id}`, status: 'next', tags: [], contexts: [], createdAt: now, updatedAt: now });
+        const tasks = [task('alpha'), task('beta'), task('gamma')];
+        useTaskStore.setState({
+            lastDataChangeAt: Date.now(), tasks, _allTasks: tasks,
+            settings: { savedFilters: [
+                { id: 'desk', name: 'Desk', view: 'focus', criteria: {}, createdAt: now, updatedAt: now },
+                { id: 'task-order:desk', name: 'Desk (order)', view: 'taskOrder', criteria: {}, active: true, taskKeys: ['gamma', 'alpha', 'beta'], createdAt: now, updatedAt: now },
+            ] },
+        } as never);
+        const { value, calls } = bridge();
+        const widgets = createWidgetPublisher(value);
+        widgets.focusFilter({ criteria: {}, sortBy: 'manual', sortOrder: null, savedFilterId: 'desk' });
+        widgets.publish();
+        const published = calls.published.at(-1)!;
+        const places = ['Task gamma', 'Task alpha', 'Task beta'].map((title) => published.indexOf(title));
+        expect(places.every((place) => place >= 0)).toBe(true);
+        expect(places).toEqual([...places].sort((left, right) => left - right));
+    });
+
     it('sends the last publication again when Kotlin says it never reached the widgets', () => {
         resetForTests();
         const healthy = bridge();

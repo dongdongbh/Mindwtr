@@ -318,6 +318,14 @@ Every alert (questions, notices and errors) uses `ThemedAlert`, the native copy 
 - Checks: `apps/android-native/scripts/check-menu-device.mjs`, `apps/android-native/scripts/check-journal-device.mjs`, `apps/android-native/scripts/check-toolbars-device.mjs`, `apps/android-native/android/app/src/test/java/tech/dongdongbh/mindwtr/pilot/RememberedGroupByTest.kt`, `packages/core/src/completed-date-filter.test.ts`
 - Notes: Restore puts a task back in the Inbox. History keeps its open tab through rotation and process death. Filters on Done and Archived show Completed date presets (Any time, Today, Yesterday, Last 7 days, Last 30 days, This month, Last month) from core instead of future Task dates.
 
+## My order in a saved filter
+
+- Reach: Focus or Contexts › a saved filter › Sort › My order. The choice shows only while a saved filter is on. Then Reorder above the tasks opens the order screen; Done or Back closes it.
+- Selectors: `saved-filter-task-order`, `saved-filter-task-order-done`, `project-task-reorder-row`, `project-task-drag-handle`
+- Code: `apps/android-native/android/app/src/main/java/tech/dongdongbh/mindwtr/pilot/TaskOrder.kt`, `apps/android-native/android/app/src/main/java/tech/dongdongbh/mindwtr/pilot/ProjectDetails.kt` (the shared reorder list), `packages/core/src/native-host-contract-saved-filter-task-order.ts`
+- Checks: `packages/core/src/native-host-contract-saved-filter-task-order.test.ts`, `apps/android-native/android/app/src/test/java/tech/dongdongbh/mindwtr/pilot/TaskOrderTest.kt`
+- Notes: Each saved filter keeps its own order (#1590). The order screen uses the project list's drag handle, edge scroll, and Move up and Move down actions for TalkBack. It lists all tasks of the filter in one list, without Upcoming, 500 at most. The first time, My order starts with the order on the screen. Another sort choice turns it off and keeps the places. New tasks go to the end. In Contexts, My order wins over a temporary sort. The Focus widget follows the order of the filter that Focus shows.
+
 ## Contexts
 
 - Reach: Menu › Contexts (or the quick-access tab when set to Contexts). Chips: All, No context, each context and tag, and an All/Any switch.

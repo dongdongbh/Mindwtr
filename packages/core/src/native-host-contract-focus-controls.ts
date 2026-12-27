@@ -43,13 +43,14 @@ import {
     type NativeUnsavedWrite,
 } from './native-request-receipts';
 import { isNativeJsonWithinBytes } from './native-host-contract-task-view';
+import { getNativeSavedFilterReorderLabels, type NativeSavedFilterReorderLabels } from './native-host-contract-saved-filter-task-order';
 
 import { isSavedFilterSortField, normalizeFilterCriteria } from './saved-filters';
 import { buildAdvancedFilterCriteriaChips } from './saved-filter-labels';
 import { useTaskStore } from './store';
 import { FOCUS_SORT_OPTIONS } from './task-list-sort-options';
 import { TASK_EDITOR_ENERGY_LEVEL_OPTIONS, TASK_EDITOR_PRIORITY_OPTIONS } from './task-editor-model';
-import type { FilterCriteria, FocusGroupBy, SortField, TaskEnergyLevel, TaskPriority, TimeEstimateFilterValue } from './types';
+import type { FilterCriteria, FocusGroupBy, SavedFilter, SortField, Task, TaskEnergyLevel, TaskPriority, TimeEstimateFilterValue } from './types';
 
 type Translate = (key: string) => string;
 
@@ -176,7 +177,9 @@ export type NativeFocusControls = {
 
     empty: { title: string; subtitle: string } | null;
 
-    widgetFilter: { criteria: FilterCriteria; sortBy: SortField; sortOrder: 'asc' | 'desc' | null };
+    taskOrder?: NativeSavedFilterReorderLabels;
+
+    widgetFilter: { criteria: FilterCriteria; sortBy: SortField; sortOrder: 'asc' | 'desc' | null; savedFilterId?: string };
 };
 
 export type NativeFocusFilterSheet = {
@@ -254,7 +257,11 @@ function focusLists(model: FocusControlsModel, t: Translate): { tokens: NativeFo
 }
 
 
-export function buildNativeFocusControls(model: FocusControlsModel, ctx: { t: Translate; formatDate: DateFormatter }): NativeFocusControls {
+const offeredFocusSortOptions = (model: FocusControlsModel, savedFilterTaskOrder: boolean): readonly SortField[] => (
+    getFocusSortOptions(model.prioritiesEnabled, model.options.visibility.energyLevel, savedFilterTaskOrder && model.filter.activeSavedFilter !== null)
+);
+
+export function buildNativeFocusControls(model: FocusControlsModel, ctx: { t: Translate; formatDate: DateFormatter; savedFilterTaskOrder: boolean; showsOrderedTasks: boolean }): NativeFocusControls {
     const { t } = ctx;
     const tf = (key: string, fallback: string) => tFallback(t, key, fallback);
     const { filter, perspective, lists } = model;
@@ -313,7 +320,7 @@ export function buildNativeFocusControls(model: FocusControlsModel, ctx: { t: Tr
             doneLabel: tf('common.done', 'Done'),
             sort: {
                 label: tf('sort.label', 'Sort'),
-                options: getFocusSortOptions(model.prioritiesEnabled, model.options.visibility.energyLevel).map((value) => ({
+                options: offeredFocusSortOptions(model, ctx.savedFilterTaskOrder).map((value) => ({
                     value, label: getFocusSortByLabel(value, t), selected: perspective.effectiveSortBy === value, edit: { type: 'sort', sortBy: value },
                 })),
             },
@@ -425,7 +432,11 @@ export function buildNativeFocusControls(model: FocusControlsModel, ctx: { t: Tr
             }))),
         } : null,
         empty: model.empty,
-        widgetFilter: { criteria: filter.criteria, sortBy: perspective.effectiveSortBy, sortOrder: filter.activeSavedFilter?.sortOrder ?? null },
+        ...(ctx.savedFilterTaskOrder && ctx.showsOrderedTasks && model.taskOrder ? { taskOrder: getNativeSavedFilterReorderLabels(t) } : {}),
+        widgetFilter: {
+            criteria: filter.criteria, sortBy: perspective.effectiveSortBy, sortOrder: filter.activeSavedFilter?.sortOrder ?? null,
+            ...(ctx.savedFilterTaskOrder && filter.activeSavedFilter ? { savedFilterId: filter.activeSavedFilter.id } : {}),
+        },
     };
 }
 
@@ -436,6 +447,8 @@ export type FocusControlDeps = {
 
 
     focusModel: (state: FocusControlState | null, now: Date) => { model: FocusControlsModel; revision: string };
+    shownFocusTasks: (state: FocusControlState, now: Date) => Task[];
+    savedFilterTaskOrder: boolean;
     requestIdPattern: RegExp;
 };
 
@@ -516,6 +529,22 @@ export function createFocusControlMethods(deps: FocusControlDeps) {
         });
     };
     const unchanged = (controls: FocusControlState): NativeHostResult<NativeFocusCommandResult> => ({ ok: true, value: { controls, changed: false } });
+
+    const changeTaskOrderSort = async (sortBy: SortField, state: FocusControlState, model: FocusControlsModel, filter: SavedFilter) => {
+        const keepsFilter = sortBy === 'manual' || sortBy === (filter.sortBy ?? model.filter.state.sortBy);
+        const controls = keepsFilter ? state : { ...state, savedFilterId: null, sortBy };
+        let changed = true;
+        const written = await runStoreWrite(async () => {
+            const store = useTaskStore.getState();
+            ({ changed } = await store.changeSavedFilterTaskOrder({
+                filterId: filter.id,
+                change: { type: sortBy === 'manual' ? 'activate' : 'deactivate' },
+                shownIds: deps.shownFocusTasks(state, new Date()).map(({ id }) => id),
+            }));
+            if (!keepsFilter) await store.updateSettings({ gtd: { ...(useTaskStore.getState().settings.gtd ?? {}), focusSortBy: sortBy } });
+        });
+        return settleWrite(written, { controls, changed });
+    };
 
     return {
         getFocusGroupOptions(input: { controls: NativeFocusControlsInput }): NativeHostResult<{
@@ -737,7 +766,11 @@ export function createFocusControlMethods(deps: FocusControlDeps) {
                 (value) => (typeof value.sortBy === 'string' ? ['sort', value.sortBy] : null),
                 async (value, state, model) => {
                     const sortBy = value.sortBy as SortField;
-                    if (!getFocusSortOptions(model.prioritiesEnabled, model.options.visibility.energyLevel).includes(sortBy)) return fail('INVALID_INPUT', 'That sort is not offered');
+                    if (!offeredFocusSortOptions(model, deps.savedFilterTaskOrder).includes(sortBy)) return fail('INVALID_INPUT', 'That sort is not offered');
+                    const filter = model.filter.activeSavedFilter;
+                    if (deps.savedFilterTaskOrder && filter && (sortBy === 'manual' || model.taskOrder)) {
+                        return changeTaskOrderSort(sortBy, state, model, filter);
+                    }
                     const settings = useTaskStore.getState().settings;
                     const plan = planFocusSortChange(sortBy, {
                         effectiveSortBy: model.perspective.effectiveSortBy,

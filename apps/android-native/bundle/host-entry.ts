@@ -981,7 +981,7 @@ const contract = createNativeHostContract({
         } };
     },
     projectPickerGroups: true,
-    ...(globalThis.__mindwtrHostPlatform === 'android' ? { boardCardOrder: false } : {}),
+    ...(globalThis.__mindwtrHostPlatform === 'android' ? { boardCardOrder: false, savedFilterTaskOrder: true } : {}),
     ...(globalThis.__mindwtrHostPlatform === 'android' || globalThis.__mindwtrHostPlatform === 'ios' ? { repeatingProjectCompletion: true } : {}),
     ...(nativeAbout ? { about: nativeAbout } : {}),
     ...(iosAnalyticsAbout ? { analyticsAbout: iosAnalyticsAbout } : {}),
@@ -1247,7 +1247,7 @@ const projectAttachmentInput = (json: string, withAttachmentId = false): { proje
     return input as { projectId: string; attachmentId?: string };
 };
 type MenuCommand = 'activateProject' | 'somedayMove' | 'somedayProjectMove' | 'taskDestinationMove' | 'taskDatesSave' | 'taskSwipeFocus' | 'taskRowChecklistEdit' | 'taskChecklistMove' | 'taskChecklistMoveUndo' | 'somedayUndo' | 'somedayTask' | 'somedaySection' | 'taskListSort' | 'archiveAction' | 'contextsAction' | 'trashAction' | 'reviewAction' | 'reviewTask' | 'calendarAction' | 'calendarCreate' | 'boardAction' | 'boardCreate'
-    | 'bulkAction' | 'focusGroup' | 'focusSort' | 'focusSave' | 'focusCriterion' | 'focusDelete' | 'focusMove' | 'focusReorder' | 'bulkCreate' | 'mindSweepAdd' | 'taskCompletedAt' | 'areaOrder' | 'areaColor' | 'areaRename' | 'projectNextAction' | 'savedSearchDelete' | 'savedSearchSort' | 'savedSearchGroup'
+    | 'bulkAction' | 'focusGroup' | 'focusSort' | 'focusSave' | 'focusCriterion' | 'focusDelete' | 'focusMove' | 'focusReorder' | 'savedFilterTaskOrder' | 'bulkCreate' | 'mindSweepAdd' | 'taskCompletedAt' | 'areaOrder' | 'areaColor' | 'areaRename' | 'projectNextAction' | 'savedSearchDelete' | 'savedSearchSort' | 'savedSearchGroup'
     | 'generalSetting' | 'gtdSetting' | 'manageEditor' | 'manageDelete' | 'somedayRename' | 'somedayReorder' | 'somedayDelete' | 'dataSetting'
     | 'syncPreference' | 'setAISetting' | 'notificationsSetting' | 'calendarSetting' | SyncScreenCommand | AIScreenCommand | CalendarScreenCommand | AttachmentCommand | ProjectDetailCommand | TaskEditorCommand | DataCommand | StartupPromptCommand;
 
@@ -1684,6 +1684,7 @@ const MENU_READS: Record<string, (input: never) => Reply> = {
     },
     focusSection: (input) => contract.getFocusSectionWindow(input),
     focusList: (input) => contract.getFocusControlsList(input),
+    savedFilterTaskOrder: (input) => contract.getSavedFilterTaskOrder(input),
     focusControls: (input) => contract.getFocusControlsList(input),
 
     settingsMenu: (input) => contract.getSettingsMenu(input),
@@ -1904,6 +1905,7 @@ const MENU_COMMANDS: Record<MenuCommand, (input: never) => Reply | Promise<Reply
     focusDelete: (input) => contract.deleteFocusFilter(input),
     focusMove: (input) => contract.moveFocusFilter(input),
     focusReorder: (input) => contract.reorderFocus(input),
+    savedFilterTaskOrder: (input) => contract.changeSavedFilterTaskOrder(input),
 
     bulkCreate: (input) => contract.createBulkOrganizeDestination(input),
     mindSweepAdd: (input) => contract.addMindSweepItem(input),

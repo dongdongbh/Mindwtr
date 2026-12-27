@@ -1948,169 +1948,184 @@ private fun ViewOptionsSheet(model: InboxViewModel) = with(model.projectDetails)
 
 @Composable
 internal fun ProjectReorderList(model: InboxViewModel, modifier: Modifier) = with(model.projectDetails) {
-    val theme = LocalTheme.current
-    val c = theme.colors
+    val c = LocalTheme.current.colors
     val view = orderView
     val items = remember(view) { view?.menuObjects("items").orEmpty() }
     val sectionIds = items.mapNotNull { item -> item.takeIf { it.getString("type") == "section" }?.menuText("sectionId") }
     val enabled = view?.optBoolean("canReorder") == true && !model.busy && model.failedAction == null
     Column(modifier.background(c.bg).testTag("project-reorder-list")) {
-        Row(Modifier.fillMaxWidth().heightIn(min = 44.dp).background(c.cardBg).rnBorderBottom(c.border).padding(horizontal = 16.dp, vertical = 6.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(t(if (sectionIds.size > 1) "projects.projectOrder" else "projects.taskOrder"), style = rnText(13, 700), color = c.text,
-                modifier = Modifier.weight(1f).semantics { heading() })
-            val done = t("common.done")
-            val shape = RoundedCornerShape(8.dp)
-            Box(Modifier.heightIn(min = 36.dp).clip(shape).background(c.tint).rnBorder(1.dp, c.tint, shape).clickable(role = Role.Button) { toggleReorder() }
-                .semantics { contentDescription = done }.testTag("project-task-reorder-toggle").padding(horizontal = 12.dp, vertical = 7.dp),
-                contentAlignment = Alignment.Center) { Text(done, style = rnText(13, 700), color = c.onTint) }
+        ReorderHeader(t(if (sectionIds.size > 1) "projects.projectOrder" else "projects.taskOrder"), "project-task-reorder-toggle") { toggleReorder() }
+        ReorderTaskList(view, items, enabled, viewedTaskId, Modifier.weight(1f).fillMaxWidth(), { taskId, after -> moveTask(taskId, after) }) { item, placed ->
+            val title = item.getString("title")
+            val sectionId = item.menuText("sectionId")
+            Row(placed.fillMaxWidth().padding(start = 6.dp, end = 6.dp, top = 10.dp, bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+
+                Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(title.uppercase(), style = rnText(13, 700, letterSpacing = 0.6f), color = if (item.optBoolean("muted")) c.secondaryText else c.text,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false).semantics { heading() })
+                    Text(item.optInt("count").toString(), style = rnText(11, 600), color = c.secondaryText)
+                }
+
+                val real = sectionId
+                val position = real?.let(sectionIds::indexOf) ?: -1
+                if (real != null && position >= 0 && sectionIds.size > 1) {
+                    for ((direction, icon, key) in listOf(Triple("up", Lucide.ArrowUp, "projects.moveSectionUp"), Triple("down", Lucide.ArrowDown, "projects.moveSectionDown"))) {
+                        val can = enabled && (if (direction == "up") position > 0 else position < sectionIds.size - 1)
+                        val label = "${t(key)}: $title"
+                        val shape = RoundedCornerShape(8.dp)
+                        Box(Modifier.size(32.dp).fade(if (can) 1f else 0.4f).clip(shape).background(c.filterBg).rnBorder(1.dp, c.border, shape)
+                            .clickable(enabled = can, role = Role.Button) { moveOrderSection(real, direction, sectionIds) }
+                            .semantics { contentDescription = label }, contentAlignment = Alignment.Center) {
+                            Icon(icon, null, tint = c.secondaryText, modifier = Modifier.size(16.dp))
+                        }
+                    }
+                }
+            }
         }
-        val listState = rememberLazyListState()
+    }
+}
 
-        val anchor = remember { viewedTaskId }
-        var anchored by remember { mutableStateOf(false) }
-        LaunchedEffect(items) {
-            if (anchored || items.isEmpty()) return@LaunchedEffect
-            anchored = true
-            val index = items.indexOfFirst { it.getString("type") == "task" && it.getJSONObject("row").getString("id") == anchor }
-            if (index > 0) listState.scrollToItem(index)
+
+@Composable
+internal fun ReorderHeader(title: String, doneTag: String, onDone: () -> Unit) {
+    val c = LocalTheme.current.colors
+    Row(Modifier.fillMaxWidth().heightIn(min = 44.dp).background(c.cardBg).rnBorderBottom(c.border).padding(horizontal = 16.dp, vertical = 6.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(title, style = rnText(13, 700), color = c.text, maxLines = 2, overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f).semantics { heading() })
+        val done = t("common.done")
+        val shape = RoundedCornerShape(8.dp)
+        Box(Modifier.heightIn(min = 36.dp).clip(shape).background(c.tint).rnBorder(1.dp, c.tint, shape).clickable(role = Role.Button) { onDone() }
+            .semantics { contentDescription = done }.testTag(doneTag).padding(horizontal = 12.dp, vertical = 7.dp),
+            contentAlignment = Alignment.Center) { Text(done, style = rnText(13, 700), color = c.onTint) }
+    }
+}
+
+
+@Composable
+internal fun ReorderTaskList(view: JSONObject?, items: List<JSONObject>, enabled: Boolean, anchorTaskId: String?, modifier: Modifier,
+                             onMove: (taskId: String, after: JSONObject?) -> Unit, sectionHeading: @Composable (JSONObject, Modifier) -> Unit = { _, _ -> }) {
+    val listState = rememberLazyListState()
+
+    val anchor = remember { anchorTaskId }
+    var anchored by remember { mutableStateOf(false) }
+    LaunchedEffect(items) {
+        if (anchored || items.isEmpty()) return@LaunchedEffect
+        anchored = true
+        val index = items.indexOfFirst { it.getString("type") == "task" && it.getJSONObject("row").getString("id") == anchor }
+        if (index > 0) listState.scrollToItem(index)
+    }
+
+    var local by remember(view) { mutableStateOf<List<JSONObject>?>(null) }
+    val shown = local ?: items
+
+
+    val seen = remember { arrayOfNulls<List<JSONObject>>(1) }
+    SideEffect {
+        if (seen[0] != null && seen[0] !== shown) listState.requestScrollToItem(listState.firstVisibleItemIndex, listState.firstVisibleItemScrollOffset)
+        seen[0] = shown
+    }
+
+    val moveRow = { from: Int, to: Int ->
+        val moved = shown[from]
+        val next = shown.toMutableList().apply { removeAt(from); add(to.coerceIn(0, size), moved) }
+        local = next
+        val prev = next.getOrNull(next.indexOf(moved) - 1)
+        onMove(moved.getJSONObject("row").getString("id"), prev?.let { row ->
+            if (row.getString("type") == "section") JSONObject().put("type", "section").put("id", row.getString("id"))
+            else JSONObject().put("type", "task").put("id", row.getJSONObject("row").getString("id"))
+        })
+    }
+
+    var dragFrom by remember { mutableIntStateOf(-1) }
+    var dragSize by remember { mutableFloatStateOf(0f) }
+    var dragTop by remember { mutableFloatStateOf(0f) }
+    val target = if (dragFrom < 0) -1 else dropTarget(listState.layoutInfo, dragFrom, dragTop, dragSize)
+
+
+    val threshold = with(LocalDensity.current) { 80.dp.toPx() }
+    val speed = with(LocalDensity.current) { 120.dp.toPx() }
+    LaunchedEffect(dragFrom >= 0) {
+        if (dragFrom < 0) return@LaunchedEffect
+        while (dragFrom >= 0) {
+            val height = listState.layoutInfo.viewportSize.height.toFloat()
+            val toTop = maxOf(0f, dragTop)
+            val toBottom = maxOf(0f, height - dragTop - dragSize)
+            val step = when {
+                toTop <= threshold && listState.canScrollBackward -> -(1 - toTop / threshold) * speed
+                toBottom <= threshold && listState.canScrollForward -> (1 - toBottom / threshold) * speed
+                else -> 0f
+            }
+            if (step != 0f) listState.animateScrollBy(step) else withFrameNanos { }
         }
+    }
+    Box(modifier.pointerInput(enabled, shown) {
+        if (!enabled) return@pointerInput
+        val inset = 12.dp.toPx()
+        val handle = 44.dp.toPx()
+        val gap = 8.dp.toPx()
 
-        var local by remember(view) { mutableStateOf<List<JSONObject>?>(null) }
-        val shown = local ?: items
-
-
-        val seen = remember { arrayOfNulls<List<JSONObject>>(1) }
-        SideEffect {
-            if (seen[0] != null && seen[0] !== shown) listState.requestScrollToItem(listState.firstVisibleItemIndex, listState.firstVisibleItemScrollOffset)
-            seen[0] = shown
+        awaitEachGesture {
+            val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+            val hit = listState.layoutInfo.visibleItemsInfo.firstOrNull { item ->
+                shown.getOrNull(item.index)?.getString("type") == "task" && down.position.x in (size.width - inset - handle)..(size.width - inset)
+                    && down.position.y >= item.offset && down.position.y < item.offset + item.size - gap
+            } ?: return@awaitEachGesture
+            down.consume()
+            val start = hit.offset.toFloat()
+            dragSize = hit.size.toFloat(); dragTop = start; dragFrom = hit.index
+            try {
+                while (true) {
+                    val change = awaitPointerEvent(PointerEventPass.Initial).changes.firstOrNull { it.id == down.id } ?: break
+                    change.consume()
+                    if (!change.pressed) {
+                        val to = dropTarget(listState.layoutInfo, dragFrom, dragTop, dragSize)
+                        val from = dragFrom
+                        dragFrom = -1
+                        if (to != from) moveRow(from, to)
+                        break
+                    }
+                    dragTop = (start + change.position.y - down.position.y).coerceIn(0f, maxOf(0f, size.height - dragSize))
+                }
+            } finally {
+                dragFrom = -1
+            }
         }
+    }) {
+        LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 24.dp)) {
+            itemsIndexed(shown, key = { _, item -> reorderKey(item) }) { index, item ->
 
-        val moveRow = { from: Int, to: Int ->
-            val moved = shown[from]
-            val next = shown.toMutableList().apply { removeAt(from); add(to.coerceIn(0, size), moved) }
-            local = next
-            val prev = next.getOrNull(next.indexOf(moved) - 1)
-            moveTask(moved.getJSONObject("row").getString("id"), prev?.let { row ->
-                if (row.getString("type") == "section") JSONObject().put("type", "section").put("id", row.getString("id"))
-                else JSONObject().put("type", "task").put("id", row.getJSONObject("row").getString("id"))
-            })
-        }
-
-        var dragFrom by remember { mutableIntStateOf(-1) }
-        var dragSize by remember { mutableFloatStateOf(0f) }
-        var dragTop by remember { mutableFloatStateOf(0f) }
-        val target = if (dragFrom < 0) -1 else dropTarget(listState.layoutInfo, dragFrom, dragTop, dragSize)
-
-
-        val threshold = with(LocalDensity.current) { 80.dp.toPx() }
-        val speed = with(LocalDensity.current) { 120.dp.toPx() }
-        LaunchedEffect(dragFrom >= 0) {
-            if (dragFrom < 0) return@LaunchedEffect
-            while (dragFrom >= 0) {
-                val height = listState.layoutInfo.viewportSize.height.toFloat()
-                val toTop = maxOf(0f, dragTop)
-                val toBottom = maxOf(0f, height - dragTop - dragSize)
-                val step = when {
-                    toTop <= threshold && listState.canScrollBackward -> -(1 - toTop / threshold) * speed
-                    toBottom <= threshold && listState.canScrollForward -> (1 - toBottom / threshold) * speed
+                val shift by animateFloatAsState(when {
+                    dragFrom < 0 || index == dragFrom -> 0f
+                    dragFrom < index && index <= target -> -dragSize
+                    target <= index && index < dragFrom -> dragSize
                     else -> 0f
+                }, if (dragFrom < 0) snap() else spring(dampingRatio = 2.33f, stiffness = 1600f), label = "reorder-shift")
+                val placed = Modifier.graphicsLayer { translationY = shift; alpha = if (index == dragFrom) 0f else 1f }
+                if (item.getString("type") == "section") {
+                    sectionHeading(item, placed)
+                } else {
+                    val row = item.getJSONObject("row")
+                    val title = row.getString("title")
+
+
+                    val canUp = index > 0 && (shown[index - 1].getString("type") == "task" || index - 1 > 0)
+                    val moves = listOfNotNull(
+                        CustomAccessibilityAction(t("projects.moveUp")) { if (enabled) moveRow(index, index - 1); enabled }.takeIf { canUp },
+                        CustomAccessibilityAction(t("projects.moveDown")) { if (enabled) moveRow(index, index + 1); enabled }.takeIf { index < shown.size - 1 },
+                    )
+                    val handle = "${t("board.dragTask")}: $title"
+                    ReorderTaskRow(row, false, placed.testTag("project-task-reorder-row"), Modifier
+                        .semantics { contentDescription = handle; role = Role.Button; if (enabled) customActions = moves else disabled() }
+                        .testTag("project-task-drag-handle"))
                 }
-                if (step != 0f) listState.animateScrollBy(step) else withFrameNanos { }
             }
         }
-        Box(Modifier.weight(1f).fillMaxWidth().pointerInput(enabled, shown) {
-            if (!enabled) return@pointerInput
-            val inset = 12.dp.toPx()
-            val handle = 44.dp.toPx()
-            val gap = 8.dp.toPx()
 
-            awaitEachGesture {
-                val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-                val hit = listState.layoutInfo.visibleItemsInfo.firstOrNull { item ->
-                    shown.getOrNull(item.index)?.getString("type") == "task" && down.position.x in (size.width - inset - handle)..(size.width - inset)
-                        && down.position.y >= item.offset && down.position.y < item.offset + item.size - gap
-                } ?: return@awaitEachGesture
-                down.consume()
-                val start = hit.offset.toFloat()
-                dragSize = hit.size.toFloat(); dragTop = start; dragFrom = hit.index
-                try {
-                    while (true) {
-                        val change = awaitPointerEvent(PointerEventPass.Initial).changes.firstOrNull { it.id == down.id } ?: break
-                        change.consume()
-                        if (!change.pressed) {
-                            val to = dropTarget(listState.layoutInfo, dragFrom, dragTop, dragSize)
-                            val from = dragFrom
-                            dragFrom = -1
-                            if (to != from) moveRow(from, to)
-                            break
-                        }
-                        dragTop = (start + change.position.y - down.position.y).coerceIn(0f, maxOf(0f, size.height - dragSize))
-                    }
-                } finally {
-                    dragFrom = -1
-                }
-            }
-        }) {
-            LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 24.dp)) {
-                itemsIndexed(shown, key = { _, item -> reorderKey(item) }) { index, item ->
-
-                    val shift by animateFloatAsState(when {
-                        dragFrom < 0 || index == dragFrom -> 0f
-                        dragFrom < index && index <= target -> -dragSize
-                        target <= index && index < dragFrom -> dragSize
-                        else -> 0f
-                    }, if (dragFrom < 0) snap() else spring(dampingRatio = 2.33f, stiffness = 1600f), label = "reorder-shift")
-                    val placed = Modifier.graphicsLayer { translationY = shift; alpha = if (index == dragFrom) 0f else 1f }
-                    if (item.getString("type") == "section") {
-                        val title = item.getString("title")
-                        val sectionId = item.menuText("sectionId")
-                        Row(placed.fillMaxWidth().padding(start = 6.dp, end = 6.dp, top = 10.dp, bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalAlignment = Alignment.CenterVertically) {
-
-                            Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Text(title.uppercase(), style = rnText(13, 700, letterSpacing = 0.6f), color = if (item.optBoolean("muted")) c.secondaryText else c.text,
-                                    maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false).semantics { heading() })
-                                Text(item.optInt("count").toString(), style = rnText(11, 600), color = c.secondaryText)
-                            }
-
-                            val real = sectionId
-                            val position = real?.let(sectionIds::indexOf) ?: -1
-                            if (real != null && position >= 0 && sectionIds.size > 1) {
-                                for ((direction, icon, key) in listOf(Triple("up", Lucide.ArrowUp, "projects.moveSectionUp"), Triple("down", Lucide.ArrowDown, "projects.moveSectionDown"))) {
-                                    val can = enabled && (if (direction == "up") position > 0 else position < sectionIds.size - 1)
-                                    val label = "${t(key)}: $title"
-                                    val shape = RoundedCornerShape(8.dp)
-                                    Box(Modifier.size(32.dp).fade(if (can) 1f else 0.4f).clip(shape).background(c.filterBg).rnBorder(1.dp, c.border, shape)
-                                        .clickable(enabled = can, role = Role.Button) { moveOrderSection(real, direction, sectionIds) }
-                                        .semantics { contentDescription = label }, contentAlignment = Alignment.Center) {
-                                        Icon(icon, null, tint = c.secondaryText, modifier = Modifier.size(16.dp))
-                                    }
-                                }
-                            }
-                        }
-                    } else {
-                        val row = item.getJSONObject("row")
-                        val title = row.getString("title")
-
-
-                        val canUp = index > 0 && (shown[index - 1].getString("type") == "task" || index - 1 > 0)
-                        val moves = listOfNotNull(
-                            CustomAccessibilityAction(t("projects.moveUp")) { if (enabled) moveRow(index, index - 1); enabled }.takeIf { canUp },
-                            CustomAccessibilityAction(t("projects.moveDown")) { if (enabled) moveRow(index, index + 1); enabled }.takeIf { index < shown.size - 1 },
-                        )
-                        val handle = "${t("board.dragTask")}: $title"
-                        ReorderTaskRow(row, false, placed.testTag("project-task-reorder-row"), Modifier
-                            .semantics { contentDescription = handle; role = Role.Button; if (enabled) customActions = moves else disabled() }
-                            .testTag("project-task-drag-handle"))
-                    }
-                }
-            }
-
-            if (dragFrom >= 0) shown.getOrNull(dragFrom)?.takeIf { it.getString("type") == "task" }?.let { item ->
-                ReorderTaskRow(item.getJSONObject("row"), true, Modifier.padding(horizontal = 12.dp).offset { IntOffset(0, dragTop.roundToInt()) }
-                    .fade(0.92f), Modifier)
-            }
+        if (dragFrom >= 0) shown.getOrNull(dragFrom)?.takeIf { it.getString("type") == "task" }?.let { item ->
+            ReorderTaskRow(item.getJSONObject("row"), true, Modifier.padding(horizontal = 12.dp).offset { IntOffset(0, dragTop.roundToInt()) }
+                .fade(0.92f), Modifier)
         }
     }
 }
