@@ -87,6 +87,15 @@ describe('TaskInput autocomplete', () => {
         }
     });
 
+    it('keeps text selections out of the suggestion list, because WebKitGTK crashes on them (#1721)', () => {
+        const { getByRole } = render(<TaskInputHarness contexts={['@home']} />);
+        const input = getByRole('combobox');
+        fireEvent.change(input, { target: { value: '@ho', selectionStart: 3 } });
+        fireEvent.click(input);
+
+        expect(getByRole('listbox')).toHaveClass('select-none');
+    });
+
     it('suggests custom contexts for @ trigger', () => {
         const onChange = vi.fn();
         const { getByRole } = render(

@@ -238,7 +238,7 @@ export function TokenAutocompleteInput({
                 <div
                     id={listboxId}
                     role="listbox"
-                    className={cn('absolute z-20 mt-2 w-64 rounded-md border border-border bg-popover shadow-lg p-1 text-xs', dropdownClassName)}
+                    className={cn('absolute z-20 mt-2 w-64 select-none rounded-md border border-border bg-popover shadow-lg p-1 text-xs', dropdownClassName)}
                 >
                     {options.map((option, index) => (
                         <button

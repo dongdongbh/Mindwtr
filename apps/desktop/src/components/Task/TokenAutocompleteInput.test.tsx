@@ -45,6 +45,15 @@ describe('TokenAutocompleteInput', () => {
         expect(onKeyDown).toHaveBeenCalledOnce();
     });
 
+    it('keeps text selections out of the suggestion list, because WebKitGTK crashes on them (#1721)', () => {
+        const { getByRole } = render(
+            <TokenAutocompleteInput value="@ho" suggestions={['@home']} prefix="@" ariaLabel="Contexts" onChange={vi.fn()} />
+        );
+        fireEvent.keyUp(getByRole('combobox'), { key: 'o' });
+
+        expect(getByRole('listbox')).toHaveClass('select-none');
+    });
+
     it('does not accept a substring match on Enter until an option is selected', async () => {
         const onChange = vi.fn();
         const onKeyDown = vi.fn();
