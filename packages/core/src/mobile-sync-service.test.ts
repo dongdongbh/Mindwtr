@@ -10,10 +10,10 @@ import { SyncRemoteMutationFenceBusyError } from './sync-remote-fence';
 import { SyncRemoteWriteConflict } from './sync-run-ports';
 import { performSyncCycle } from './sync';
 import { createSyncEncryptionStateStore, readSyncLocationScope } from './sync-encryption-local-state';
-import { defaultSyncCryptoPrimitives, deriveSyncKeyMaterial, encryptSyncArtifact } from './sync-crypto';
+import { defaultSyncCryptoPrimitives, deriveSyncKeyMaterial, encryptSyncArtifact, inspectSyncArtifact } from './sync-crypto';
 import { assertSyncAttachmentEncryptionPosture } from './sync-encryption';
 import { createSyncEncryptionService } from './sync-encryption-service';
-import { createMobileAttachmentBackends } from './mobile-attachment-backends';
+import { createMobileAttachmentBackends, type MobileAttachmentBackendsCoreFunctions } from './mobile-attachment-backends';
 import { createMobileAttachmentCommon } from './mobile-attachment-common';
 import { createMobileAttachmentFiles } from './mobile-attachment-files';
 import { createMemoryFileSystem, createRecordingLog, MANAGED } from './__fixtures__/mobile-attachment-fakes';
@@ -186,6 +186,41 @@ const createFakeHost = (options: FakeOptions = {}) => {
     },
   };
   return { host, values, secrets, logs, syncErrors, store, remote, fenceOwners, saved, encryption };
+};
+
+const useRealAttachmentBackends = <Lease>(host: MobileSyncServiceHost<Lease>, uri: string, onFilePublished: () => void, core: Partial<MobileAttachmentBackendsCoreFunctions> = {}) => {
+  const memory = createMemoryFileSystem({});
+  memory.put(uri, new Uint8Array([1, 2, 3]));
+  const { log } = createRecordingLog();
+  const files = createMobileAttachmentFiles({ fs: memory.fs, storage: host.storage, getSecureConfigValue: host.getSecureConfigValue, log,
+    fetch: host.fetch, dropboxAuth: host.dropboxAuth, core: { isSandboxMode: () => false } });
+  const installer = {
+    installAttachmentFileGeneration: async () => ({ status: 'installed' as const }),
+    recoverFileSyncAttachmentPublications: async () => undefined,
+    reserveFileSyncAttachmentPublication: async (targetPath: string) => ({ operationId: 'op-1', stagedPath: `${targetPath}.stage`, targetPath }),
+    claimFileSyncAttachmentPublication: async () => undefined,
+    publishImmutableAttachmentFileGeneration: async (stagedPath: string, targetPath: string) => {
+      onFilePublished();
+      await memory.fs.move(stagedPath, targetPath);
+      return { status: 'published' as const };
+    },
+    completeFileSyncAttachmentPublication: async () => undefined,
+    abandonFileSyncAttachmentPublication: async () => undefined,
+    retainFileSyncAttachmentPublicationForInvalidTarget: async () => undefined,
+    clearFileSyncAttachmentPublicationRecovery: async () => undefined,
+    hashAttachmentFileGeneration: async () => { throw new Error('native hash not configured'); },
+  };
+  const common = createMobileAttachmentCommon({ fs: memory.fs, files, crypto: defaultSyncCryptoPrimitives, encryption: host.encryption, installer,
+    installerMayBeMissing: () => false, timersPaused: () => true, uploads: { createUploadTask: () => null } });
+  const backends = createMobileAttachmentBackends({ fs: memory.fs, files, common, installer, log, core: { withRetry: (operation) => operation(), ...core } });
+  host.attachments = {
+    ...host.attachments,
+    syncWebdav: (data, config, signal, options) => backends.syncWebdavAttachments(data, config, getBaseSyncUrl(config.url), signal, options),
+    syncCloud: (data, config, options) => backends.syncCloudAttachments(data, config, getCloudBaseUrl(config.url), options),
+    syncDropbox: backends.syncDropboxAttachments,
+    syncFile: backends.syncFileAttachments,
+    hasPendingWork: (data, options) => files.hasPendingAttachmentSyncWork(data, options),
+  };
 };
 
 const WEBDAV_VALUES = {
@@ -1773,7 +1808,7 @@ describe('a device that encrypts keeps its choice when the encrypted library at 
 
   const createWebdavServer = () => {
     const files = new Map<string, { bytes: Uint8Array; etag: string }>();
-    const uploads: { name: string; text: string }[] = [];
+    const uploads: { name: string; text: string; bytes: Uint8Array }[] = [];
     let generation = 0;
     const put = (name: string, bytes: Uint8Array) => { files.set(name, { bytes, etag: `"${++generation}"` }); };
     const fetcher = (async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -1789,7 +1824,7 @@ describe('a device that encrypts keeps its choice when the encrypted library at 
           return new Response(null, { status: 412, headers: date });
         }
         const bytes = new Uint8Array(await new Response(init!.body).arrayBuffer());
-        uploads.push({ name, text: new TextDecoder().decode(bytes) });
+        uploads.push({ name, text: new TextDecoder().decode(bytes), bytes });
         put(name, bytes);
         return new Response(null, { status: file ? 204 : 201, headers: { ...date, etag: files.get(name)!.etag } });
       }
@@ -1805,6 +1840,7 @@ describe('a device that encrypts keeps its choice when the encrypted library at 
     return {
       fetcher, put, files,
       remove: (name: string) => { files.delete(name); },
+      attachmentKinds: () => uploads.filter(({ name }) => name.startsWith('attachments/')).map(({ bytes }) => inspectSyncArtifact(bytes).kind),
       readableUploads: () => uploads.filter(({ text }) => text.includes(TASK_TITLE)).map(({ name }) => name),
     };
   };
@@ -1820,12 +1856,13 @@ describe('a device that encrypts keeps its choice when the encrypted library at 
 
   type Stored = { values: Map<string, string>; secrets: Map<string, string> };
 
-  const openDevice = async (server: ReturnType<typeof createWebdavServer>, stored?: Stored) => {
+  const openDevice = async (server: ReturnType<typeof createWebdavServer>, stored?: Stored, attachments?: Attachment[]) => {
     const fake = createFakeHost({
       values: stored ? Object.fromEntries(stored.values) : WEBDAV_VALUES,
       secrets: stored ? Object.fromEntries(stored.secrets) : { [WEBDAV_PASSWORD_KEY]: 'made-up' },
     });
     let local = library(TASK_TITLE);
+    local.tasks[0].attachments = attachments;
     const readActiveScope = () => readSyncLocationScope(fake.host.storage);
     const state = createSyncEncryptionStateStore({
       storage: fake.host.storage,
@@ -1845,6 +1882,10 @@ describe('a device that encrypts keeps its choice when the encrypted library at 
     fake.host.crypto = defaultSyncCryptoPrimitives;
     fake.host.encryption = state;
     fake.host.fetch = server.fetcher;
+    if (attachments) {
+      vi.stubGlobal('fetch', server.fetcher);
+      useRealAttachmentBackends(fake.host, attachments[0].uri, () => undefined);
+    }
     const sync = createMobileSyncService(fake.host);
     const encryption = createSyncEncryptionService({
       storage: fake.host.storage, state, crypto: defaultSyncCryptoPrimitives, fetch: server.fetcher,
@@ -1943,6 +1984,30 @@ describe('a device that encrypts keeps its choice when the encrypted library at 
     expect(result, String(result.error)).toMatchObject({ success: true });
     expect(server.readableUploads()).toEqual(['data.json']);
   });
+
+  it.each([['encrypt this location', 'encrypted'], ['turn encryption off here', 'plaintext']] as const)(
+    'after a lock by an earlier version, "%s" uploads the waiting attachment once, as %s', async (answer, kind) => {
+      const { server, device: first } = await lockByReplacedLibrary();
+      lockAsEarlierVersionDid(first);
+      const device = await openDevice(server, first, [
+        { id: 'att-1', kind: 'file', title: 'att-1.txt', uri: `${MANAGED}att-1.txt`, localStatus: 'available', createdAt: at, updatedAt: at },
+      ]);
+      server.remove('data.json.enc');
+
+      expect(String((await device.syncNow()).error)).toContain('Enter the sync passphrase to continue');
+      expect(await device.encryption.provideSyncEncryptionPassphrase('any passphrase')).toBe('no-encrypted-remote');
+      expect(await device.status()).toMatchObject({ state: 'remote-plaintext' });
+      expect(String((await device.syncNow()).error)).toContain('Choose an option in the Encryption card');
+      expect(server.attachmentKinds()).toEqual([]);
+
+      await (answer === 'encrypt this location' ? device.encryption.enableSyncEncryption('new passphrase') : device.encryption.disableSyncEncryption());
+      const result = await device.syncNow();
+      await device.syncNow();
+
+      expect(result, String(result.error)).toMatchObject({ success: true });
+      expect(server.attachmentKinds()).toEqual([kind]);
+    },
+  );
 
   it('continues after another device changed the passphrase', async () => {
     const { server, device } = await lockByReplacedLibrary();
@@ -2067,46 +2132,14 @@ describe('a readable attachment on a phone that an earlier version locked', () =
     host.fileSync.readVersioned = async () => ({ data: remote ?? emptyData(), fingerprint: 'file:v1:absent', needsRepair: false });
     host.fileSync.write = async (_path, data) => { writeDocument(data); };
 
-    const memory = createMemoryFileSystem({});
-    memory.put(uri, new Uint8Array([1, 2, 3]));
-    const { log } = createRecordingLog();
-    const files = createMobileAttachmentFiles({ fs: memory.fs, storage: host.storage, getSecureConfigValue: host.getSecureConfigValue, log,
-      fetch: host.fetch, dropboxAuth: host.dropboxAuth, core: { isSandboxMode: () => false } });
-    const installer = {
-      installAttachmentFileGeneration: async () => ({ status: 'installed' as const }),
-      recoverFileSyncAttachmentPublications: async () => undefined,
-      reserveFileSyncAttachmentPublication: async (targetPath: string) => ({ operationId: 'op-1', stagedPath: `${targetPath}.stage`, targetPath }),
-      claimFileSyncAttachmentPublication: async () => undefined,
-      publishImmutableAttachmentFileGeneration: async (stagedPath: string, targetPath: string) => {
-        attachments.push('File');
-        await memory.fs.move(stagedPath, targetPath);
-        return { status: 'published' as const };
-      },
-      completeFileSyncAttachmentPublication: async () => undefined,
-      abandonFileSyncAttachmentPublication: async () => undefined,
-      retainFileSyncAttachmentPublicationForInvalidTarget: async () => undefined,
-      clearFileSyncAttachmentPublicationRecovery: async () => undefined,
-      hashAttachmentFileGeneration: async () => { throw new Error('native hash not configured'); },
-    };
-    const common = createMobileAttachmentCommon({ fs: memory.fs, files, crypto: defaultSyncCryptoPrimitives, encryption: host.encryption, installer,
-      installerMayBeMissing: () => false, timersPaused: () => true, uploads: { createUploadTask: () => null } });
-    const absent = async () => ({ exists: false, fingerprint: null, etag: null, lastModified: null, contentLength: null });
-    const backends = createMobileAttachmentBackends({ fs: memory.fs, files, common, installer, log, core: {
-      withRetry: (operation) => operation(),
-      webdavMakeDirectory: async () => undefined, webdavHeadFile: absent as never,
+    useRealAttachmentBackends(host, uri, () => { attachments.push('File'); }, {
+      webdavMakeDirectory: async () => undefined,
+      webdavHeadFile: (async () => ({ exists: false, fingerprint: null, etag: null, lastModified: null, contentLength: null })) as never,
       webdavPutFileVersioned: (async () => { attachments.push('WebDAV'); }) as never,
       cloudPutFile: (async () => { attachments.push('self-hosted'); }) as never,
       getDropboxFileMetadata: async () => ({ rev: null }),
       uploadDropboxFileVersioned: async () => { attachments.push('Dropbox'); return { rev: '1' }; },
-    } });
-    host.attachments = {
-      ...host.attachments,
-      syncWebdav: (data, config, signal, options) => backends.syncWebdavAttachments(data, config, getBaseSyncUrl(config.url), signal, options),
-      syncCloud: (data, config, options) => backends.syncCloudAttachments(data, config, getCloudBaseUrl(config.url), options),
-      syncDropbox: backends.syncDropboxAttachments,
-      syncFile: backends.syncFileAttachments,
-      hasPendingWork: (data, options) => files.hasPendingAttachmentSyncWork(data, options),
-    };
+    });
     const sync = createMobileSyncService(host);
     for (let run = 0; run < 2; run += 1) {
       await sync.performMobileSync(undefined, { manual: true });

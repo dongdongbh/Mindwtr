@@ -98,6 +98,7 @@ import {
     type RemoteJsonWriteResult,
     type SyncBackendContext,
     type SyncBackendIO,
+    type SyncRunAttachmentHelpers,
     type SyncRunCycleSetup,
     type SyncRunResult,
     type SyncTransport,
@@ -2716,6 +2717,11 @@ export class SyncService {
             presenceScope: desktopSyncLocationScope(context),
         };
 
+        const askBeforeUploadingToUnencryptedLocation = async (phase: SyncRunAttachmentHelpers['phase']) => {
+            const remoteWasRead = phase === 'post-merge';
+            if (remoteWasRead) await assertPlainSyncDocumentAllowed(desktopSyncLocationScope(context));
+        };
+
         const transport: SyncTransport = {
 
 
@@ -2962,6 +2968,7 @@ export class SyncService {
                 );
             },
             syncWebdavAttachments: async (data, helpers) => {
+                await askBeforeUploadingToUnencryptedLocation(helpers.phase);
                 const baseUrl = getBaseSyncUrl(context.webdavConfig!.url);
                 return syncAttachments(data, context.webdavConfig!, baseUrl, cycleAttachmentDeps, helpers);
             },
@@ -2970,23 +2977,29 @@ export class SyncService {
                 cycleAttachmentDeps,
                 helpers,
             ),
-            syncFileAttachments: async (data, helpers) => syncFileAttachments(
-                data,
-                context.fileBaseDir,
-                cycleAttachmentDeps,
-                helpers,
-                context.fileSyncLeaseToken ?? undefined,
-            ),
+            syncFileAttachments: async (data, helpers) => {
+                await askBeforeUploadingToUnencryptedLocation(helpers.phase);
+                return syncFileAttachments(
+                    data,
+                    context.fileBaseDir,
+                    cycleAttachmentDeps,
+                    helpers,
+                    context.fileSyncLeaseToken ?? undefined,
+                );
+            },
             syncCloudAttachments: async (data, helpers) => {
                 const baseUrl = getCloudBaseUrl(context.cloudConfig!.url);
                 return syncCloudAttachments(data, context.cloudConfig!, baseUrl, cycleAttachmentDeps, helpers);
             },
-            syncDropboxAttachments: async (data, helpers) => syncDropboxAttachments(
-                data,
-                (forceRefresh) => resolveDropboxAccessTokenForContext(context, forceRefresh),
-                cycleAttachmentDeps,
-                helpers,
-            ),
+            syncDropboxAttachments: async (data, helpers) => {
+                await askBeforeUploadingToUnencryptedLocation(helpers.phase);
+                return syncDropboxAttachments(
+                    data,
+                    (forceRefresh) => resolveDropboxAccessTokenForContext(context, forceRefresh),
+                    cycleAttachmentDeps,
+                    helpers,
+                );
+            },
         };
 
         return createSyncBackendIO(ctx, transport, encryptionPosture);

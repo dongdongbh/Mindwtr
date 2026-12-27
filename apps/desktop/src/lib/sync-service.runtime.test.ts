@@ -3,7 +3,7 @@ import {
     clearAttachmentPresenceStamp,
     markAttachmentPresenceReconciled,
 } from './attachment-presence-scope';
-import { computeStableValueFingerprint, computeSyncPayloadFingerprint, consoleLogger, deriveSyncKeyMaterial, encryptSyncArtifact, getInMemoryAppDataSnapshot, performSyncCycle, setLogger, useTaskStore, type AppData, type Attachment, type LogPayload, buildSyncLocationScope, syncEncryptionScopeLabel } from '@mindwtr/core';
+import { computeStableValueFingerprint, computeSyncPayloadFingerprint, consoleLogger, deriveSyncKeyMaterial, encryptSyncArtifact, getInMemoryAppDataSnapshot, inspectSyncArtifact, performSyncCycle, setLogger, useTaskStore, type AppData, type Attachment, type LogPayload, buildSyncLocationScope, syncEncryptionScopeLabel } from '@mindwtr/core';
 import { clearSyncEncryptionMaterialCache } from './sync-encryption-service';
 import { setNativeInvokeTransport } from './tauri-invoke';
 import { rememberWebdavCapabilityProof } from './webdav-capability-proof';
@@ -3223,15 +3223,15 @@ describe('desktop sync-service runtime', () => {
         const TITLE = 'made-up private title';
         const OWN_SALT = '07'.repeat(16);
 
-        const openDevice = async (keyIsAvailable = true) => {
+        const openDevice = async (keyIsAvailable = true, attachments?: Attachment[]) => {
             const { SyncService, __syncServiceTestUtils } = await syncServiceModulePromise;
             const own = await deriveSyncKeyMaterial('made-up passphrase', new Uint8Array(16).fill(7), PARAMS);
             const other = await deriveSyncKeyMaterial('another passphrase', new Uint8Array(16).fill(9), PARAMS);
             const files = new Map<string, Uint8Array>();
-            const uploads: { path: string; text: string }[] = [];
+            const uploads: { path: string; text: string; bytes: Uint8Array }[] = [];
             const native = { state: 'enabled', holdsKey: undefined as boolean | undefined, keyIsStored: true };
             clearSyncEncryptionMaterialCache();
-            const holdsKey = () => native.state !== 'remote-encrypted-no-key' || native.holdsKey === true;
+            const holdsKey = () => native.state !== 'off' && (native.state !== 'remote-encrypted-no-key' || native.holdsKey === true);
             setNativeInvokeTransport(async <T,>(command: string): Promise<T> => {
                 if (command === 'get_sync_encryption_status') {
                     return { ...native, kdfParams: PARAMS, hasKey: holdsKey() && keyIsAvailable } as T;
@@ -3240,12 +3240,15 @@ describe('desktop sync-service runtime', () => {
                     return (holdsKey() && keyIsAvailable
                         ? { key: btoa(String.fromCharCode(...own.key)), salt: OWN_SALT, kdfParams: PARAMS } : null) as T;
                 }
+                if (command === 'derive_sync_encryption_key') return { key: btoa(String.fromCharCode(...own.key)) } as T;
+                if (command === 'set_sync_encryption_key_material') native.state = 'enabled';
+                if (command === 'clear_sync_encryption_key_material') native.state = 'off';
                 if (command === 'mark_sync_encryption_remote_discovered') Object.assign(native, { state: 'remote-encrypted-no-key', holdsKey: true });
                 if (command === 'mark_sync_encryption_remote_plaintext' && native.keyIsStored) Object.assign(native, { state: 'remote-plaintext', holdsKey: undefined });
                 return null as T;
             });
             vi.stubGlobal('__TAURI_INTERNALS__', {});
-            let local = { ...structuredClone(localData), tasks: [{ ...localData.tasks[0], title: TITLE, attachments: undefined }] } as AppData;
+            let local = { ...structuredClone(localData), tasks: [{ ...localData.tasks[0], title: TITLE, attachments }] } as AppData;
             storeStateRef.current = { ...storeStateRef.current, _allTasks: structuredClone(local.tasks) };
             invokeMock.mockImplementation(async (command: string, args?: Record<string, unknown>) => {
                 if (command === 'get_sync_backend') return 'cloud';
@@ -3264,7 +3267,7 @@ describe('desktop sync-service runtime', () => {
                 const { path } = JSON.parse(arg ?? String(init?.body)) as { path: string };
                 if (url.endsWith('/upload')) {
                     const bytes = new Uint8Array(await new Response(init!.body).arrayBuffer());
-                    uploads.push({ path, text: new TextDecoder().decode(bytes) });
+                    uploads.push({ path, text: new TextDecoder().decode(bytes), bytes });
                     files.set(path, bytes);
                     return new Response('{"rev":"next"}', { status: 200 });
                 }
@@ -3309,6 +3312,27 @@ describe('desktop sync-service runtime', () => {
             expect(native.state).toBe(keyIsStored ? 'remote-plaintext' : 'remote-encrypted-no-key');
         });
 
+        it.each([
+            ['encrypt this location', 'encrypted', '/data.json.enc'],
+            ['turn encryption off here', 'plaintext', '/data.json'],
+        ] as const)('after an earlier version locked it, "%s" uploads the waiting attachment once, as %s', async (answer, kind, document) => {
+            fsMocks.stat.mockResolvedValue({ mtime: new Date('2026-01-01T00:00:00.000Z'), size: 3 });
+            const { SyncService, uploads, native } = await openDevice(true, structuredClone(localData.tasks[0].attachments));
+            native.state = 'remote-encrypted-no-key';
+            await SyncService.performSync({ manual: true });
+            expect({ state: native.state, uploads }).toEqual({ state: 'remote-plaintext', uploads: [] });
+
+            await (answer === 'encrypt this location' ? SyncService.enableSyncEncryption('new passphrase') : SyncService.disableSyncEncryption());
+            vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + 10 * 60_000 });
+            onTestFinished(() => { vi.useRealTimers(); });
+            await SyncService.performSync({ manual: true });
+            await SyncService.performSync({ manual: true });
+
+            const kinds = uploads.filter(({ path }) => path.startsWith('/attachments/')).map(({ bytes }) => inspectSyncArtifact(bytes).kind);
+            expect(kinds).toEqual([kind]);
+            expect([...new Set(uploads.map(({ path }) => path).filter((path) => !path.startsWith('/attachments/')))]).toEqual([document]);
+        });
+
         it('uploads nothing while its key store does not answer', async () => {
             const { SyncService, uploads } = await openDevice(false);
 
@@ -3328,7 +3352,12 @@ describe('desktop sync-service runtime', () => {
             vi.restoreAllMocks();
         });
 
-        const syncOnce = async (backend: typeof BACKENDS[number], library: typeof LIBRARIES[number], startState: 'off' | 'remote-encrypted-no-key' | 'remote-plaintext', keyIsStored = true) => {
+        const syncOnce = async (
+            backend: typeof BACKENDS[number],
+            library: typeof LIBRARIES[number] | 'encrypted',
+            startState: 'off' | 'remote-encrypted-no-key' | 'remote-plaintext',
+            { keyIsStored = true, attachmentWaits = true, answer }: { keyIsStored?: boolean; attachmentWaits?: boolean; answer?: 'enabled' | 'off' } = {},
+        ) => {
             const { SyncService, __syncServiceTestUtils } = await syncServiceModulePromise;
             clearSyncEncryptionMaterialCache();
             const native = { state: startState as string };
@@ -3340,12 +3369,13 @@ describe('desktop sync-service runtime', () => {
             const attachmentUploads: string[] = [];
             const documentUploads: string[] = [];
             let local = structuredClone(localData);
+            if (!attachmentWaits) local.tasks[0].attachments = undefined;
             if (!keyIsStored) local.tasks[0].attachments![0].cloudKey = 'attachments/att-1.txt';
-            let remote: AppData | null = library === 'missing' ? null
+            let remote: AppData | null = library === 'missing' || library === 'encrypted' ? null
                 : library === 'readable' ? { ...structuredClone(localData), tasks: [{ ...localData.tasks[0], id: 'other', attachments: undefined }] }
                     : structuredClone(localData);
             const writeDocument = (data: AppData) => {
-                if (keyIsStored && native.state !== 'off') {
+                if (keyIsStored && native.state !== 'off' && native.state !== 'enabled') {
                     native.state = 'remote-plaintext';
                     throw new Error('SYNC_ENCRYPTION_REMOTE_PLAINTEXT');
                 }
@@ -3356,15 +3386,28 @@ describe('desktop sync-service runtime', () => {
             vi.stubGlobal('__TAURI_INTERNALS__', {});
             setNativeInvokeTransport(async <T,>(command: string): Promise<T> => {
                 if (command === 'get_sync_encryption_status') return { ...native, hasKey: false, ...(native.state === 'off' ? {} : { discoveredScopeLabel }) } as T;
-                if (command === 'get_sync_encryption_key_material' && keyIsStored && native.state !== 'off') return { key: btoa('k'.repeat(32)) } as T;
-                if (command === 'mark_sync_encryption_remote_plaintext') native.state = 'remote-plaintext';
+                if (command === 'get_sync_encryption_key_material' && keyIsStored && native.state !== 'off') {
+                    return { key: btoa('k'.repeat(32)), ...(native.state === 'enabled' ? { salt: '07'.repeat(16), kdfParams: { mKib: 8, t: 1, p: 1 } } : {}) } as T;
+                }
+                if (command === 'mark_sync_encryption_remote_plaintext' && keyIsStored) native.state = 'remote-plaintext';
                 return null as T;
             });
             fsMocks.stat.mockResolvedValue({ mtime: new Date('2026-01-01T00:00:00.000Z'), size: 3 });
+            const recordAttachment = (bytes: Uint8Array) => {
+                attachmentUploads.push(inspectSyncArtifact(bytes).kind === 'plaintext' ? backend : `${backend}, encrypted`);
+            };
+            const openLocalFile = fsMocks.open.getMockImplementation()!;
+            let scratch = new Uint8Array();
+            fsMocks.open.mockImplementation(async (path: string, options?: { write?: boolean }) => options?.write
+                ? { write: async (bytes: Uint8Array) => { scratch = bytes.slice(); return bytes.byteLength; }, close: async () => undefined }
+                : openLocalFile(path, options));
             syncFsMocks.publishAttachmentGeneration.mockImplementation(async () => {
-                attachmentUploads.push('File');
+                recordAttachment(scratch);
                 return { status: 'published' };
             });
+            const refuseEncryptedLibrary = () => {
+                if (library === 'encrypted') throw new Error(`SYNC_ENCRYPTION_REMOTE_ENCRYPTED:${'09'.repeat(16)}:8:1:1`);
+            };
             invokeMock.mockImplementation(async (command: string, args?: Record<string, unknown>) => {
                 if (command === 'get_sync_backend') return { File: 'file', WebDAV: 'webdav', Dropbox: 'cloud', 'self-hosted': 'cloud' }[backend];
                 if (command === 'get_sync_path') return '/sync/data.json';
@@ -3379,14 +3422,18 @@ describe('desktop sync-service runtime', () => {
                 if (command === 'save_data') { local = structuredClone(args!.data as AppData); return undefined; }
                 if (command === 'cloud_get_json') return structuredClone(remote);
                 if (command === 'read_sync_file_versioned') {
+                    refuseEncryptedLibrary();
                     return { data: structuredClone(remote), fingerprint: 'file:v1:sha256=data-v1', source: 'primary', needsRepair: false };
                 }
+                if (command === 'webdav_get_json') refuseEncryptedLibrary();
                 if (command === 'webdav_get_json') return { data: structuredClone(remote), exists: remote !== null, strongEtag: remote && '"data-v1"' };
                 if (command === 'cloud_put_json' || command === 'webdav_put_json' || command === 'write_sync_file') return writeDocument(args!.data as AppData);
                 throw new Error(`Unexpected command: ${command}`);
             });
             rememberWebdavCapabilityProof({ url: 'https://dav.example.com/data.json', username: 'user', allowInsecureHttp: false });
             vi.spyOn(SyncService, 'getDropboxAppKey').mockResolvedValue('dropbox-app-key');
+            const sealedByOther = await encryptSyncArtifact(new TextEncoder().encode('{}'),
+                await deriveSyncKeyMaterial('another passphrase', new Uint8Array(16).fill(9), { mKib: 8, t: 1, p: 1 }), undefined, { kind: 'document' });
             const notFound = () => buildResponse(409, '{"error_summary":"path/not_found/","error":{".tag":"path","path":{".tag":"not_found"}}}');
             const server = withRemoteMutationFence(async (input, init) => {
                 const url = String(input);
@@ -3394,7 +3441,7 @@ describe('desktop sync-service runtime', () => {
                 const target = url + (new Headers(init?.headers).get('Dropbox-API-Arg') ?? '');
                 const uploads = method === 'PUT' || url.endsWith('/files/upload');
                 if (uploads && target.includes('attachments/')) {
-                    attachmentUploads.push(backend);
+                    recordAttachment(new Uint8Array(init!.body as ArrayBuffer));
                     return buildResponse(200, '{"rev":"file-v1"}', { etag: '"file-v1"' });
                 }
                 if (uploads) {
@@ -3404,14 +3451,24 @@ describe('desktop sync-service runtime', () => {
                 if (url.endsWith('/files/download') && remote && !target.includes('.enc')) {
                     return buildResponse(200, JSON.stringify(remote), { 'dropbox-api-result': '{"rev":"data-v1"}' });
                 }
+                if (library === 'encrypted' && url.endsWith('/files/download') && target.includes('.enc')) return new Response(sealedByOther.slice(), { headers: { 'dropbox-api-result': '{"rev":"data-v1"}' } });
                 if (url.includes('dropboxapi.com')) return notFound();
                 return buildResponse(method === 'MKCOL' ? 201 : 404, '');
             });
             __syncServiceTestUtils.setDependenciesForTests({ performSyncCycle, getTauriFetch: async () => server as unknown as typeof fetch });
 
+            const { error } = await SyncService.performSync({ manual: true });
+            const afterFirstSync = { state: native.state, error };
             await SyncService.performSync({ manual: true });
-            await SyncService.performSync({ manual: true });
-            return { attachmentUploads, documentUploads, state: native.state };
+            if (answer) {
+                native.state = answer;
+                clearSyncEncryptionMaterialCache();
+                vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + 10 * 60_000 });
+                onTestFinished(() => { vi.useRealTimers(); });
+                await SyncService.performSync({ manual: true });
+                await SyncService.performSync({ manual: true });
+            }
+            return { attachmentUploads, documentUploads, afterFirstSync };
         };
 
         describe.each(BACKENDS)('on %s', (backend) => {
@@ -3424,7 +3481,7 @@ describe('desktop sync-service runtime', () => {
             });
 
             it('is never uploaded again when the server lost it and the stored secret is gone', async () => {
-                expect((await syncOnce(backend, 'missing', 'remote-encrypted-no-key', false)).attachmentUploads).toEqual([]);
+                expect((await syncOnce(backend, 'missing', 'remote-encrypted-no-key', { keyIsStored: false })).attachmentUploads).toEqual([]);
             });
 
             it.each(LIBRARIES)('is uploaded without encryption when the library there is %s', async (library) => {
@@ -3432,7 +3489,27 @@ describe('desktop sync-service runtime', () => {
             });
 
             it('is uploaded again without encryption when the server lost it', async () => {
-                expect((await syncOnce(backend, 'missing', 'off', false)).attachmentUploads).toContain(backend);
+                expect((await syncOnce(backend, 'missing', 'off', { keyIsStored: false })).attachmentUploads).toContain(backend);
+            });
+        });
+
+        describe.each(['File', 'WebDAV', 'Dropbox'] as const)('on %s, where the person can choose', (backend) => {
+            it.each([true, false])('the first sync asks how to continue, also when an attachment waits (%s)', async (attachmentWaits) => {
+                for (const library of LIBRARIES) {
+                    const { afterFirstSync } = await syncOnce(backend, library, 'remote-encrypted-no-key', { attachmentWaits });
+                    expect(afterFirstSync, library).toEqual({ state: 'remote-plaintext', error: expect.stringMatching(/SYNC_ENCRYPTION_REMOTE_PLAINTEXT|no longer encrypted/) });
+                }
+            });
+
+            it.each([true, false])('no question comes while the library is encrypted by another device (attachment waits: %s)', async (attachmentWaits) => {
+                const { attachmentUploads, afterFirstSync } = await syncOnce(backend, 'encrypted', 'remote-encrypted-no-key', { attachmentWaits });
+                expect(afterFirstSync).toMatchObject({ state: 'remote-encrypted-no-key', error: expect.stringContaining('SYNC_ENCRYPTION_REMOTE_ENCRYPTED') });
+                expect(attachmentUploads).toEqual([]);
+            });
+
+            it.each([['enabled', `${backend}, encrypted`], ['off', backend]] as const)('the answer "%s" uploads the attachment once, as %s', async (answer, upload) => {
+                const { attachmentUploads } = await syncOnce(backend, 'missing', 'remote-encrypted-no-key', { answer });
+                expect(attachmentUploads).toEqual([upload]);
             });
         });
     });
