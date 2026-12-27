@@ -1181,34 +1181,11 @@ export function WeeklyReviewGuideModal({ onClose }: WeeklyReviewGuideModalProps)
                                 return (
                                     <div key={project.id} className="border border-border rounded-lg p-4">
                                         <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
-                                            <div className="flex items-center gap-2">
-                                                <div className="w-3 h-3 rounded-full" style={{ backgroundColor: getProjectAccentColor(project, areaById, settings?.theme) || einkSafeColor(DEFAULT_AREA_COLOR, settings?.theme) }} />
-                                                <h3 className="font-semibold">{project.title}</h3>
+                                            <div className="flex min-w-0 items-center gap-2">
+                                                <div className="w-3 h-3 shrink-0 rounded-full" style={{ backgroundColor: getProjectAccentColor(project, areaById, settings?.theme) || einkSafeColor(DEFAULT_AREA_COLOR, settings?.theme) }} />
+                                                <h3 className="min-w-0 break-words font-semibold">{project.title}</h3>
                                             </div>
                                             <div className="flex flex-wrap items-center gap-2">
-                                                <button
-                                                    type="button"
-                                                    onClick={() => setProjectTaskPrompt({ projectId: project.id, projectTitle: project.title })}
-                                                    className="px-2.5 py-1 rounded-md border border-border text-xs text-foreground hover:bg-muted/40 transition-colors"
-                                                >
-                                                    {t('projects.addTask')}
-                                                </button>
-                                                <button
-                                                    type="button"
-                                                    aria-label={formatI18nTemplate(t('task.aria.openProject'), { name: project.title })}
-                                                    onClick={() => openProject(project.id)}
-                                                    className="px-2.5 py-1 rounded-md border border-border text-xs text-foreground hover:bg-muted/40 transition-colors"
-                                                >
-                                                    {t('common.open')}
-                                                </button>
-                                                <button
-                                                    type="button"
-                                                    disabled={completingProjectId !== null}
-                                                    onClick={() => void completeProject(project.id)}
-                                                    className="px-2.5 py-1 rounded-md border border-border text-xs text-foreground hover:bg-muted/40 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-                                                >
-                                                    {t('projects.nextActionPromptComplete')}
-                                                </button>
                                                 <div
                                                     className={cn(
                                                         "text-xs px-2 py-1 rounded-full",
@@ -1229,13 +1206,38 @@ export function WeeklyReviewGuideModal({ onClose }: WeeklyReviewGuideModalProps)
                                                                     ? getProjectCalendarReferenceSummary(project.calendarReference, t)
                                                                     : t('review.needsAction')}
                                                 </div>
-                                                <ReviewProjectMenu
-                                                    project={project}
-                                                    areas={sortedAreas}
-                                                    onRename={() => setProjectRenamePrompt({ projectId: project.id, title: project.title })}
-                                                    onMoveToSomeday={() => void moveProjectToSomeday(project.id)}
-                                                    onAreaChange={(areaId) => void changeProjectArea(project.id, areaId)}
-                                                />
+                                                <button
+                                                    type="button"
+                                                    onClick={() => setProjectTaskPrompt({ projectId: project.id, projectTitle: project.title })}
+                                                    className="px-2.5 py-1 rounded-md border border-border text-xs text-foreground hover:bg-muted/40 transition-colors"
+                                                >
+                                                    {t('projects.addTask')}
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    aria-label={formatI18nTemplate(t('task.aria.openProject'), { name: project.title })}
+                                                    onClick={() => openProject(project.id)}
+                                                    className="px-2.5 py-1 rounded-md border border-border text-xs text-foreground hover:bg-muted/40 transition-colors"
+                                                >
+                                                    {t('common.open')}
+                                                </button>
+                                                <div className="flex items-center gap-2">
+                                                    <button
+                                                        type="button"
+                                                        disabled={completingProjectId !== null}
+                                                        onClick={() => void completeProject(project.id)}
+                                                        className="px-2.5 py-1 rounded-md border border-border text-xs text-foreground hover:bg-muted/40 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                                                    >
+                                                        {t('projects.nextActionPromptComplete')}
+                                                    </button>
+                                                    <ReviewProjectMenu
+                                                        project={project}
+                                                        areas={sortedAreas}
+                                                        onRename={() => setProjectRenamePrompt({ projectId: project.id, title: project.title })}
+                                                        onMoveToSomeday={() => void moveProjectToSomeday(project.id)}
+                                                        onAreaChange={(areaId) => void changeProjectArea(project.id, areaId)}
+                                                    />
+                                                </div>
                                             </div>
                                         </div>
                                         <div className="space-y-2 pl-5">

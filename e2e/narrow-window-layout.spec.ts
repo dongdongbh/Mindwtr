@@ -5,8 +5,8 @@ const LONG_PROJECT = { id: 'move', title: 'Move the consulting business to the n
 const LONG_WORD = 'Donaudampfschifffahrtsgesellschaftskapitänskajütenschlüsselanhängerbeschriftung';
 
 const texts = {
-    en: { filters: 'Filters', details: 'Show details' },
-    de: { filters: 'Filter', details: 'Details anzeigen' },
+    en: { startReview: 'Start weekly review', next: 'Next Step', complete: 'Complete project', filters: 'Filters', details: 'Show details' },
+    de: { startReview: 'Wochendurchsicht starten', next: 'Nächster Schritt', complete: 'Projekt abschließen', filters: 'Filter', details: 'Details anzeigen' },
 };
 
 const open = async (page: Page, language: 'en' | 'de', view: string, width: number) => {
@@ -66,6 +66,22 @@ for (const language of ['en', 'de'] as const) {
             const panel = (await page.locator('#agenda-filters-panel').boundingBox())!;
             const statuses = page.locator('#agenda-filters-panel').locator('xpath=following::button[@aria-pressed]').first();
             expect((await statuses.boundingBox())!.y - panel.y - panel.height).toBeGreaterThanOrEqual(12);
+        });
+
+        test(`the projects of the weekly review fit the window (${language}, ${width} px)`, async ({ page }) => {
+            await open(page, language, 'review', width);
+            await page.getByRole('button', { name: t.startReview, exact: true }).click();
+            const dialog = page.getByRole('dialog').first();
+            await expect(async () => {
+                if (!await dialog.locator('[data-review-project-menu]').first().isVisible()) {
+                    await dialog.getByRole('button', { name: t.next, exact: true }).click();
+                }
+                await expect(dialog.locator('[data-review-project-menu]').first()).toBeVisible({ timeout: 300 });
+            }).toPass();
+            expect(await widerThanItsBox(dialog)).toEqual([]);
+            const menu = (await dialog.locator('[data-review-project-menu="move"]').boundingBox())!;
+            const complete = (await dialog.getByRole('button', { name: t.complete, exact: true }).first().boundingBox())!;
+            expect(Math.abs(menu.y + menu.height / 2 - complete.y - complete.height / 2)).toBeLessThan(3);
         });
     }
 }
