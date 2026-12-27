@@ -61,6 +61,7 @@ mod mcp_tools;
 mod local_query;
 mod logging;
 mod macos_widget;
+mod merged_row;
 mod obsidian_paths;
 mod obsidian_watcher;
 mod obsidian_writer;

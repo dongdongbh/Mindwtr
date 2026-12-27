@@ -69,3 +69,23 @@ export const nextRevision = (value?: unknown, options?: { warn?: boolean }): num
     }
     return next;
 };
+
+const CARRIED_REVISION_MARK = /^!(\d+):/;
+
+type RevisionStamp = { rev?: number; revBy?: string };
+
+export const revisionWriter = (revBy: string | undefined): string | undefined => (
+    revBy?.replace(CARRIED_REVISION_MARK, '')
+);
+
+export const textRevisionOf = ({ rev, revBy }: RevisionStamp): number => {
+    const carried = CARRIED_REVISION_MARK.exec(revBy ?? '');
+    return carried ? Number(carried[1]) : rev ?? 0;
+};
+
+export const withCarriedRevision = <T extends RevisionStamp>(row: T, other: RevisionStamp): T => {
+    if ((other.rev ?? 0) <= (row.rev ?? 0)) return row;
+    if (row.revBy === SYNC_BACKUP_RESTORE_REV_BY) return { ...row, rev: other.rev };
+    const textRevision = String(textRevisionOf(row)).padStart(16, '0');
+    return { ...row, rev: other.rev, revBy: `!${textRevision}:${revisionWriter(row.revBy) ?? ''}` };
+};

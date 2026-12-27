@@ -10,7 +10,7 @@ type ArbitrationParityCase = {
     nowIso: string;
     left: Task;
     right: Task;
-    expected: { forward: Side; reverse: Side; converges: boolean };
+    expected: { forward: Side; reverse: Side; converges: boolean; settledFields?: Partial<Task> };
 };
 type ArbitrationParityFixture = { version: number; cases: ArbitrationParityCase[] };
 
@@ -20,10 +20,12 @@ const fixture = JSON.parse(
 
 const PINNED_CATEGORY_COUNTS = {
     'backup-resurrection': 1,
+    'carried-revision': 2,
     'comparable-signature-tie': 1,
     'date-only-timestamp': 1,
     'delete-live': 3,
     'exact-signature-tie': 1,
+    'far-ahead': 2,
     'future-clamping': 1,
     'invalid-timestamp': 1,
     'purged-at': 1,
@@ -32,6 +34,7 @@ const PINNED_CATEGORY_COUNTS = {
     'revision-dominance': 1,
     'revision-vs-delete-window': 2,
     'revisionless-skew': 2,
+    'settled-row': 2,
     'timestamp-offset-equivalence': 1,
 } as const;
 
@@ -47,7 +50,7 @@ const appData = (task?: Task): AppData => ({
 const normalizedSide = (testCase: ArbitrationParityCase, side: Side): Task => {
     const merged = mergeAppData(appData(testCase[side]), appData(), { nowIso: testCase.nowIso });
     expect(merged.tasks).toHaveLength(1);
-    return merged.tasks[0];
+    return { ...merged.tasks[0], ...testCase.expected.settledFields };
 };
 
 const mergeDirection = (testCase: ArbitrationParityCase, localSide: Side, incomingSide: Side): Task => {
@@ -60,12 +63,12 @@ const mergeDirection = (testCase: ArbitrationParityCase, localSide: Side, incomi
 
 describe('shared entity-arbitration parity fixture', () => {
     it('pins the fixture version, cardinality, and category coverage', () => {
-        expect(fixture.version).toBe(1);
+        expect(fixture.version).toBe(2);
         const counts = fixture.cases.reduce<Record<string, number>>((result, testCase) => {
             result[testCase.category] = (result[testCase.category] ?? 0) + 1;
             return result;
         }, {});
-        expect(fixture.cases).toHaveLength(18);
+        expect(fixture.cases).toHaveLength(24);
         expect(counts).toEqual(PINNED_CATEGORY_COUNTS);
     });
 

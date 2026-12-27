@@ -18,6 +18,7 @@ use time::OffsetDateTime;
 use unicode_normalization::UnicodeNormalization;
 
 use crate::config::write_config_files;
+use crate::merged_row::{settle_merged_row, text_revision};
 use crate::stale_task_merge::{
     is_edit_of_an_outdated_row, is_sync_edit_racing_an_outside_edit, merge_outdated_task_edit,
     merge_sync_edit_with_outside_edit, SyncFieldMergeTally,
@@ -1989,13 +1990,14 @@ fn upsert_task_row_at(conn: &Connection, task: &Value, merge_now: i128) -> Resul
         )
         .optional()
         .map_err(|e| e.to_string())?;
-    if current
-        .as_ref()
-        .is_some_and(|current| !incoming_entity_wins_at(current, task, merge_now))
-    {
+    let Some(current) = current else {
+        return replace_task_row(conn, task);
+    };
+    let settled = merge_entity_copies(&current, task, false, merge_now);
+    if settled == current {
         return Ok(());
     }
-    replace_task_row(conn, task)
+    replace_task_row(conn, &settled)
 }
 
 fn replace_task_row(conn: &Connection, task: &Value) -> Result<(), String> {
@@ -2979,7 +2981,7 @@ fn take_orphan_section_tombstones(data: &mut Value) -> Vec<Value> {
     orphaned
 }
 
-fn entity_revision(value: &Value) -> i64 {
+pub(crate) fn entity_revision(value: &Value) -> i64 {
     const MAX_CORE_REVISION: i64 = 2_147_483_647;
     value
         .get("rev")
@@ -3019,9 +3021,9 @@ fn normalized_rev_by(value: Option<&Value>) -> Option<String> {
 
 const DELETE_VS_LIVE_AMBIGUOUS_WINDOW_NANOS: i128 = 30_000_000_000;
 const CLOCK_SKEW_THRESHOLD_NANOS: i128 = 5 * 60 * 1_000_000_000;
-const SYNC_BACKUP_RESTORE_REV_BY: &str = "backup-restore";
+pub(crate) const SYNC_BACKUP_RESTORE_REV_BY: &str = "backup-restore";
 
-fn entity_has_revision(value: &Value) -> bool {
+pub(crate) fn entity_has_revision(value: &Value) -> bool {
     entity_revision(value) > 0
         || value
             .get("revBy")
@@ -3029,7 +3031,7 @@ fn entity_has_revision(value: &Value) -> bool {
             .is_some_and(|rev_by| !rev_by.trim().is_empty())
 }
 
-fn entity_is_deleted(value: &Value) -> bool {
+pub(crate) fn entity_is_deleted(value: &Value) -> bool {
     ["deletedAt", "purgedAt"].iter().any(|key| {
         value
             .get(*key)
@@ -3038,7 +3040,7 @@ fn entity_is_deleted(value: &Value) -> bool {
     })
 }
 
-fn parse_entity_timestamp(value: Option<&Value>) -> Option<i128> {
+pub(crate) fn parse_entity_timestamp(value: Option<&Value>) -> Option<i128> {
     value
         .and_then(Value::as_str)
         .and_then(|timestamp| {
@@ -3061,13 +3063,13 @@ fn parse_entity_timestamp(value: Option<&Value>) -> Option<i128> {
 }
 
 #[derive(Clone, Copy)]
-struct EntityTimestampInfo {
+pub(crate) struct EntityTimestampInfo {
     raw: Option<i128>,
     safe: Option<i128>,
     was_clamped: bool,
 }
 
-fn entity_timestamp_info(value: Option<&Value>, merge_now: i128) -> EntityTimestampInfo {
+pub(crate) fn entity_timestamp_info(value: Option<&Value>, merge_now: i128) -> EntityTimestampInfo {
     let raw = parse_entity_timestamp(value);
     let future_limit = merge_now.saturating_add(CLOCK_SKEW_THRESHOLD_NANOS);
     let was_clamped = raw.is_some_and(|timestamp| timestamp > future_limit);
@@ -3078,7 +3080,7 @@ fn entity_timestamp_info(value: Option<&Value>, merge_now: i128) -> EntityTimest
     }
 }
 
-fn entity_timestamp_order(
+pub(crate) fn entity_timestamp_order(
     current: EntityTimestampInfo,
     incoming: EntityTimestampInfo,
 ) -> std::cmp::Ordering {
@@ -3091,10 +3093,39 @@ fn entity_timestamp_order(
     })
 }
 
-fn entity_operation_time(value: &Value, merge_now: i128) -> Option<i128> {
+#[derive(Clone, Copy)]
+pub(crate) struct MergeClock {
+    pub(crate) merge_now: i128,
+    compares_times_as_written: bool,
+}
+
+impl MergeClock {
+    pub(crate) fn for_copies(left: &Value, right: &Value, merge_now: i128) -> Self {
+        let is_far_ahead = |row: &Value| {
+            ["updatedAt", "deletedAt"]
+                .iter()
+                .any(|key| entity_timestamp_info(row.get(*key), merge_now).was_clamped)
+        };
+        Self {
+            merge_now,
+            compares_times_as_written: (entity_has_revision(left) || entity_has_revision(right))
+                && is_far_ahead(left)
+                && is_far_ahead(right),
+        }
+    }
+}
+
+pub(crate) fn entity_operation_time(value: &Value, clock: MergeClock) -> Option<i128> {
     ["updatedAt", "deletedAt", "purgedAt"]
         .iter()
-        .filter_map(|key| entity_timestamp_info(value.get(*key), merge_now).safe)
+        .filter_map(|key| {
+            let time = entity_timestamp_info(value.get(*key), clock.merge_now);
+            if clock.compares_times_as_written {
+                time.raw
+            } else {
+                time.safe
+            }
+        })
         .max()
 }
 
@@ -3109,8 +3140,9 @@ fn incoming_delete_vs_live_wins_at(
         return None;
     }
 
-    let current_operation_time = entity_operation_time(current, merge_now);
-    let incoming_operation_time = entity_operation_time(incoming, merge_now);
+    let clock = MergeClock::for_copies(current, incoming, merge_now);
+    let current_operation_time = entity_operation_time(current, clock);
+    let incoming_operation_time = entity_operation_time(incoming, clock);
     let current_is_backup_restore = !current_deleted
         && current
             .get("revBy")
@@ -3320,8 +3352,20 @@ fn incoming_entity_wins_at(current: &Value, incoming: &Value, merge_now: i128) -
         }
         _ => raw_timestamp_order,
     };
-    let order = entity_revision(incoming)
-        .cmp(&entity_revision(current))
+    let revision_order = entity_revision(incoming).cmp(&entity_revision(current));
+    let text_order = if entity_is_deleted(current) {
+        std::cmp::Ordering::Equal
+    } else {
+        text_revision(incoming)
+            .cmp(&text_revision(current))
+            .then(if revision_order.is_eq() {
+                std::cmp::Ordering::Equal
+            } else {
+                timestamp_order
+            })
+    };
+    let order = text_order
+        .then(revision_order)
         .then(timestamp_order)
         .then_with(
             || match (current_rev_by.is_empty(), incoming_rev_by.is_empty()) {
@@ -3332,6 +3376,20 @@ fn incoming_entity_wins_at(current: &Value, incoming: &Value, merge_now: i128) -
         .then_with(|| entity_tie_break_order(current, incoming));
 
     !order.is_lt()
+}
+
+fn merge_entity_copies(
+    current: &Value,
+    incoming: &Value,
+    carries_project_archive_marks: bool,
+    merge_now: i128,
+) -> Value {
+    let (winner, loser) = if incoming_entity_wins_at(current, incoming, merge_now) {
+        (incoming, current)
+    } else {
+        (current, incoming)
+    };
+    settle_merged_row(winner, loser, carries_project_archive_marks, merge_now)
 }
 
 fn entities_by_id(entities: &[Value]) -> HashMap<&str, &Value> {
@@ -3360,6 +3418,7 @@ fn merge_entity_snapshots(
     observed_ids: &HashSet<&str>,
     referenced_ids: &HashSet<String>,
     task_field_merge: TaskFieldMerge,
+    carries_project_archive_marks: bool,
     sync_tally: &mut SyncFieldMergeTally,
     merge_now: i128,
 ) -> (Vec<Value>, usize) {
@@ -3371,6 +3430,7 @@ fn merge_entity_snapshots(
         .collect();
     let mut merged = Vec::with_capacity(current.len().max(incoming.len()));
     let mut kept_live = 0;
+    let mut combined_copies = 0;
 
     for canonical in current {
         let Some(id) = canonical.get("id").and_then(Value::as_str) else {
@@ -3413,13 +3473,22 @@ fn merge_entity_snapshots(
                     canonical,
                     target,
                     incoming_entity_wins_at(canonical, target, merge_now),
+                    merge_now,
                     sync_tally,
                 ))
             }
-            Some(target) if incoming_entity_wins_at(canonical, target, merge_now) => {
-                merged.push((*target).clone())
+            Some(target) => {
+                let settled = merge_entity_copies(
+                    canonical,
+                    target,
+                    carries_project_archive_marks,
+                    merge_now,
+                );
+                if settled != *canonical && settled != **target {
+                    combined_copies += 1;
+                }
+                merged.push(settled)
             }
-            Some(_) => merged.push(canonical.clone()),
 
             None if baseline_matches
                 && entity_is_deleted(canonical)
@@ -3444,6 +3513,11 @@ fn merge_entity_snapshots(
         {
             merged.push(entity.clone());
         }
+    }
+    if combined_copies > 0 {
+        log::info!(
+            "Save kept the highest revision and the last delete or edit of two copies extra.releaseCheck=v1.4.2/merged-row-keeps-order count={combined_copies}"
+        );
     }
     (merged, kept_live)
 }
@@ -3539,6 +3613,7 @@ fn merge_data_snapshots_reporting_kept_at(
             } else {
                 TaskFieldMerge::Off
             },
+            key == "sections",
             &mut sync_tally,
             merge_now,
         );
@@ -13244,7 +13319,9 @@ mod tests {
 
         let merged = merge_data_snapshots(&current, &incoming, Some(&baseline_entities));
 
-        assert_eq!(merged["tasks"][0], current["tasks"][0]);
+        let mut expected = current["tasks"][0].clone();
+        expected["updatedAt"] = incoming["tasks"][0]["updatedAt"].clone();
+        assert_eq!(merged["tasks"][0], expected);
     }
 
     fn snapshot_with_task(conn: &Connection, task: &Value) -> Value {
@@ -14293,19 +14370,21 @@ mod tests {
             "../../../../packages/core/src/sync-entity-arbitration-parity.fixtures.json"
         ))
         .expect("valid entity arbitration parity fixture");
-        assert_eq!(fixture.get("version").and_then(Value::as_u64), Some(1));
+        assert_eq!(fixture.get("version").and_then(Value::as_u64), Some(2));
         let cases = fixture
             .get("cases")
             .and_then(Value::as_array)
             .expect("fixture cases");
-        assert_eq!(cases.len(), 18, "fixture cardinality is pinned");
+        assert_eq!(cases.len(), 24, "fixture cardinality is pinned");
 
         let expected_category_counts = HashMap::from([
             ("backup-resurrection", 1),
+            ("carried-revision", 2),
             ("comparable-signature-tie", 1),
             ("date-only-timestamp", 1),
             ("delete-live", 3),
             ("exact-signature-tie", 1),
+            ("far-ahead", 2),
             ("future-clamping", 1),
             ("invalid-timestamp", 1),
             ("purged-at", 1),
@@ -14314,6 +14393,7 @@ mod tests {
             ("revision-dominance", 1),
             ("revision-vs-delete-window", 2),
             ("revisionless-skew", 2),
+            ("settled-row", 2),
             ("timestamp-offset-equivalence", 1),
         ]);
         let mut category_counts = HashMap::new();
@@ -14362,11 +14442,20 @@ mod tests {
                     .get(direction)
                     .and_then(Value::as_str)
                     .unwrap_or_else(|| panic!("missing {direction} winner for {name}"));
-                match side {
-                    "left" => left,
-                    "right" => right,
+                let mut task = match side {
+                    "left" => left.clone(),
+                    "right" => right.clone(),
                     _ => panic!("invalid {direction} winner for {name}"),
-                }
+                };
+                let settled_fields = expected
+                    .get("settledFields")
+                    .and_then(Value::as_object)
+                    .cloned()
+                    .unwrap_or_default();
+                task.as_object_mut()
+                    .expect("fixture task")
+                    .extend(settled_fields);
+                task
             };
 
             let forward =
@@ -14375,12 +14464,12 @@ mod tests {
                 merge_data_snapshots_at(&snapshot(right), &snapshot(left), None, merge_now);
             assert_eq!(
                 forward["tasks"][0],
-                *expected_task("forward"),
+                expected_task("forward"),
                 "forward arbitration for {name}"
             );
             assert_eq!(
                 reverse["tasks"][0],
-                *expected_task("reverse"),
+                expected_task("reverse"),
                 "reverse arbitration for {name}"
             );
             if expected
