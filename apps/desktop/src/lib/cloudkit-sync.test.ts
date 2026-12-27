@@ -554,6 +554,7 @@ describe("desktop CloudKit transport", () => {
     let failTaskSaveCall: number | null = null;
     let failDeletes = false;
     let taskSaveCalls = 0;
+    let libraryChange: string | null = null;
 
     const installServer = () => {
       failTaskSaveCall = null;
@@ -566,6 +567,7 @@ describe("desktop CloudKit transport", () => {
       expireToken = false;
       zoneGone = false;
       ensureZoneFailures = 0;
+      libraryChange = null;
       invoke.mockImplementation(async (command: string, args?: Record<string, unknown>) => {
         if (command === "cloudkit_fetch_changes") {
           if (expireToken && args?.changeToken) return { ...emptyChanges(), tokenExpired: true };
@@ -582,7 +584,7 @@ describe("desktop CloudKit transport", () => {
           zoneGone = false;
           return null;
         }
-        if (command === "data_folder_library_change") return null;
+        if (command === "data_folder_library_change") return libraryChange;
         if (command === "cloudkit_ensure_subscription" || command === "cloudkit_register_for_notifications") return null;
         if (command === "cloudkit_fetch_all_records" && zoneGone) throw new Error("CloudKit error: Zone does not exist");
         if (command === "cloudkit_fetch_all_records") return remoteRows[String(args?.recordType)] ?? [];
@@ -857,6 +859,58 @@ describe("desktop CloudKit transport", () => {
       await syncWith(library([row("task-1"), row("task-2", 2), row("task-3", 1, { purgedAt: stamp(1) })]));
 
       expect(savedRows()).toEqual([{ recordType: RECORD_TYPES.task, ids: ["task-2"] }]);
+    });
+
+    describe("after another library was opened (#1617)", () => {
+      const remoteTasks = () => (remoteRows[RECORD_TYPES.task] ?? []).map((task) => `${task.id}@${task.rev}`).sort();
+      const openAnotherLibrary = async () => {
+        libraryChange = "change-1";
+        localStorage.setItem("@mindwtr_cloudkit_zone_created", "1");
+        await ensureCloudKitReady();
+        expect(localStorage.getItem(CLOUDKIT_WRITE_BASELINE_STORAGE_KEY)).toContain("task-1");
+        invoke.mockClear();
+        return await readRemoteCloudKit();
+      };
+
+      it("gives an empty library every record back and deletes none that is only missing on this computer", async () => {
+        vi.useFakeTimers({ toFake: ["Date"], now: new Date(stamp(20)) });
+        try {
+          await syncWith(library([row("task-1"), row("task-2"), row("task-3", 1, { purgedAt: stamp(1) })]));
+          vi.setSystemTime(new Date("2027-05-01T10:00:00.000Z"));
+          remoteRows[RECORD_TYPES.task] = [row("task-1"), row("task-2"), row("task-3", 9)];
+
+          const remote = await openAnotherLibrary();
+          expect(remote?.tasks.map((task) => task.id)).toEqual(["task-1", "task-2", "task-3"]);
+          await writeRemoteCloudKit({ tasks: [], projects: [], sections: [], areas: [], people: [], settings: {} } as unknown as AppData);
+
+          expect(invoke.mock.calls.filter(([command]) => command === "cloudkit_delete_records")).toEqual([]);
+          expect(remoteTasks()).toEqual(["task-1@1", "task-2@1", "task-3@9"]);
+          expect(remoteRows[RECORD_TYPES.project]).toHaveLength(1);
+        } finally {
+          vi.useRealTimers();
+        }
+      });
+
+      it("uploads what iCloud does not have yet, also for a task it knew before", async () => {
+        await syncWith(library([row("task-1"), row("task-2")]));
+        remoteRows[RECORD_TYPES.task] = [row("task-1"), row("task-2", 5)];
+
+        await openAnotherLibrary();
+        await writeRemoteCloudKit(library([row("task-1", 3), row("task-2", 6), row("task-new")]));
+
+        expect(remoteTasks()).toEqual(["task-1@3", "task-2@6", "task-new@1"]);
+        expect(invoke.mock.calls.filter(([command]) => command === "cloudkit_delete_records")).toEqual([]);
+      });
+
+      it("uploads a task again when iCloud holds other content than the last upload", async () => {
+        await syncWith(library([row("task-1")]));
+        remoteRows[RECORD_TYPES.task] = [row("task-1", 5)];
+
+        await openAnotherLibrary();
+        await writeRemoteCloudKit(library([row("task-1")]));
+
+        expect(remoteTasks()).toEqual(["task-1@1"]);
+      });
     });
 
     it("sends every record after the sync backend was switched", async () => {
