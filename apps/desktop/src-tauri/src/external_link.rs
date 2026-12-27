@@ -193,6 +193,24 @@ fn encode_for_question(href: &str) -> Option<String> {
     Some(encoded)
 }
 
+fn opens_without_question(href: &str) -> bool {
+    KNOWN_LINK_STARTS.iter().any(|start| {
+        href.get(..start.len())
+            .is_some_and(|head| head.eq_ignore_ascii_case(start))
+    })
+}
+
+fn is_web_link_without_site(href: &str, link_type: &str) -> bool {
+    let site = href[link_type.len() + 1..].trim_start_matches(['/', '\\']);
+    ["http", "https"].contains(&link_type) && (site.is_empty() || site.starts_with(['?', '#']))
+}
+
+fn lacks_target(href: &str, link_type: &str) -> bool {
+    href.len() == link_type.len() + 1
+        || (opens_without_question(&format!("{link_type}://"))
+            && (!opens_without_question(href) || is_web_link_without_site(href, link_type)))
+}
+
 fn classify_external_link(raw: &str) -> LinkDecision {
     let href = raw.trim_matches(is_trimmed);
     let Some(link_type) = link_type(href) else {
@@ -201,11 +219,8 @@ fn classify_external_link(raw: &str) -> LinkDecision {
     if is_host_with_port(href, &link_type) {
         return LinkDecision::NoLink;
     }
-    let is_known = KNOWN_LINK_STARTS.iter().any(|start| {
-        href.get(..start.len())
-            .is_some_and(|head| head.eq_ignore_ascii_case(start))
-    });
-    if is_known {
+    let incomplete = lacks_target(href, &link_type);
+    if !incomplete && opens_without_question(href) {
         return LinkDecision::Open;
     }
     if OWN_LINK_TYPES.contains(&link_type.as_str()) {
@@ -218,6 +233,7 @@ fn classify_external_link(raw: &str) -> LinkDecision {
         return LinkDecision::Refuse;
     }
     match encode_for_question(href) {
+        Some(_) if incomplete => LinkDecision::NoLink,
         Some(href) => LinkDecision::Ask { link_type, href },
         None => LinkDecision::Refuse,
     }

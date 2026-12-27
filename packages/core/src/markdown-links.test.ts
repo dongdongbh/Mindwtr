@@ -17,9 +17,12 @@ describe('Markdown external links', () => {
         expect(isSafeMarkdownExternalHref(href)).toBe(false);
         expect(resolveMarkdownInline(`[Label](${href})`, lookup).every((node) => node.type !== 'link')).toBe(true);
     });
-    it.each(['obsidian:open', 'custom://open', 'upnote:open', 'message:open', 'x-devonthink-item:open', 'x-devonthink:open'])('asks before %s', (href) => {
+    it.each(['custom://open', 'x-devonthink:open', 'things://'])('asks before %s', (href) => {
         expect(isSafeMarkdownExternalHref(href)).toBe(false);
         expect(resolveMarkdownInline(`[Label](${href})`, lookup)).toMatchObject([{ target: { kind: 'askExternal', href } }]);
+    });
+    it.each(['https:', 'https://', 'http:example.com', 'mailto:', 'tel:', 'obsidian:', 'obsidian:open', 'things:', 'mindwtr:', 'javascript:'])('shows the text of the incomplete link %s without a link', (href) => {
+        expect(resolveMarkdownInline(`[Label](${href})`, lookup).every((node) => node.type !== 'link')).toBe(true);
     });
     it('does not trim or otherwise normalize targets in the external predicate', () => {
         expect(isSafeMarkdownExternalHref(' https://example.com')).toBe(false);

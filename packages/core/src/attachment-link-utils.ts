@@ -1,4 +1,5 @@
 import type { Attachment, AttachmentKind } from './types';
+import { isIncompleteExternalLink } from './external-link-policy';
 import { generateUUID } from './uuid';
 
 const FILE_URI_PREFIX = /^file:\/\//i;
@@ -212,15 +213,30 @@ export function normalizeAttachmentInput(input: string): NormalizedAttachmentInp
     return normalizeLinkAttachmentInput(trimmed);
 }
 
-export function parseAttachmentLinkBatch(input: string, allowFilePaths = false):
+type AttachmentLinkBatch =
     | { entries: NormalizedAttachmentInput[]; invalidLine: null }
-    | { entries: []; invalidLine: number } {
+    | { entries: []; invalidLine: number };
+
+export function parseAttachmentLinkBatch(input: string, allowFilePaths = false): AttachmentLinkBatch {
+    return readAttachmentLinkBatch(input, { allowFilePaths, allowIncompleteLinks: false });
+}
+
+export function parseSavedAttachmentLinkBatch(input: string): AttachmentLinkBatch {
+    return readAttachmentLinkBatch(input, { allowFilePaths: false, allowIncompleteLinks: true });
+}
+
+function readAttachmentLinkBatch(
+    input: string,
+    { allowFilePaths, allowIncompleteLinks }: { allowFilePaths: boolean; allowIncompleteLinks: boolean },
+): AttachmentLinkBatch {
     const entries: NormalizedAttachmentInput[] = [];
     for (const [index, raw] of input.split(/\r\n|\n|\r/).entries()) {
         const line = raw.trim();
         if (!line) continue;
         const entry = allowFilePaths ? normalizeAttachmentInput(line) : normalizeLinkAttachmentInput(line);
-        if (!entry.uri || (!(allowFilePaths && isLikelyFilePath(entry.uri)) && !isLikelyLinkUri(entry.uri))) {
+        const isFilePath = allowFilePaths && isLikelyFilePath(entry.uri);
+        const isLink = isLikelyLinkUri(entry.uri) && (allowIncompleteLinks || !isIncompleteExternalLink(entry.uri));
+        if (!entry.uri || (!isFilePath && !isLink)) {
             return { entries: [], invalidLine: index + 1 };
         }
         entries.push(entry);

@@ -79,7 +79,7 @@ const addedIds = (request: NativeProjectAttachmentWriteRequest, now: string): st
     if (request.intent.kind === 'remove') return [request.intent.attachmentId];
     let index = 0;
     const batch = planAttachmentLinkBatch(request.intent.text, {
-        newId: () => requestRowId(request.requestId, `link:${index++}`), now, t: (key) => key,
+        newId: () => requestRowId(request.requestId, `link:${index++}`), now, t: (key) => key, acceptedBefore: true,
     });
     return batch.kind === 'add' ? batch.added.map((attachment) => attachment.id) : null;
 };

@@ -125,15 +125,13 @@
  },
  {
   "link": "obsidian:open",
-  "desktop": "ask",
-  "phone": "ask",
-  "href": "obsidian:open"
+  "desktop": "none",
+  "phone": "none"
  },
  {
   "link": "http:example.com",
-  "desktop": "ask",
-  "phone": "ask",
-  "href": "http:example.com"
+  "desktop": "none",
+  "phone": "none"
  },
  {
   "link": "THINGS:///show",
@@ -609,7 +607,7 @@
  {
   "link": "ms-windows-store:open",
   "desktop": "refuse",
-  "phone": "ask"
+  "phone": "none"
  },
  {
   "link": "mindwtr://open?task=a",
@@ -695,5 +693,323 @@
   "link": "th\u0456ngs://a",
   "desktop": "none",
   "phone": "none"
+ },
+ {
+  "link": "https:",
+  "desktop": "none",
+  "phone": "none"
+ },
+ {
+  "link": "http:",
+  "desktop": "none",
+  "phone": "none"
+ },
+ {
+  "link": "HTTPS:",
+  "desktop": "none",
+  "phone": "none"
+ },
+ {
+  "link": "  https:  ",
+  "desktop": "none",
+  "phone": "none"
+ },
+ {
+  "link": "https:\n",
+  "desktop": "none",
+  "phone": "none"
+ },
+ {
+  "link": "https:/",
+  "desktop": "none",
+  "phone": "none"
+ },
+ {
+  "link": "https://",
+  "desktop": "none",
+  "phone": "none"
+ },
+ {
+  "link": "http://",
+  "desktop": "none",
+  "phone": "none"
+ },
+ {
+  "link": "  https://  ",
+  "desktop": "none",
+  "phone": "none"
+ },
+ {
+  "link": "https:////",
+  "desktop": "none",
+  "phone": "none"
+ },
+ {
+  "link": "https://\\",
+  "desktop": "none",
+  "phone": "none"
+ },
+ {
+  "link": "https://?a=b",
+  "desktop": "none",
+  "phone": "none"
+ },
+ {
+  "link": "https://#a",
+  "desktop": "none",
+  "phone": "none"
+ },
+ {
+  "link": "https:/example.com",
+  "desktop": "none",
+  "phone": "none"
+ },
+ {
+  "link": "https:example.com",
+  "desktop": "none",
+  "phone": "none"
+ },
+ {
+  "link": "mailto:",
+  "desktop": "none",
+  "phone": "none"
+ },
+ {
+  "link": "tel:",
+  "desktop": "none",
+  "phone": "none"
+ },
+ {
+  "link": "mid:",
+  "desktop": "none",
+  "phone": "none"
+ },
+ {
+  "link": "MAILTO:",
+  "desktop": "none",
+  "phone": "none"
+ },
+ {
+  "link": " tel: ",
+  "desktop": "none",
+  "phone": "none"
+ },
+ {
+  "link": "obsidian:",
+  "desktop": "none",
+  "phone": "none"
+ },
+ {
+  "link": "upnote:",
+  "desktop": "none",
+  "phone": "none"
+ },
+ {
+  "link": "joplin:",
+  "desktop": "none",
+  "phone": "none"
+ },
+ {
+  "link": "message:",
+  "desktop": "none",
+  "phone": "none"
+ },
+ {
+  "link": "x-devonthink-item:",
+  "desktop": "none",
+  "phone": "none"
+ },
+ {
+  "link": "upnote:open",
+  "desktop": "none",
+  "phone": "none"
+ },
+ {
+  "link": "joplin:open",
+  "desktop": "none",
+  "phone": "none"
+ },
+ {
+  "link": "message:open",
+  "desktop": "none",
+  "phone": "none"
+ },
+ {
+  "link": "x-devonthink-item:open",
+  "desktop": "none",
+  "phone": "none"
+ },
+ {
+  "link": "obsidian:/open",
+  "desktop": "none",
+  "phone": "none"
+ },
+ {
+  "link": "things:",
+  "desktop": "none",
+  "phone": "none"
+ },
+ {
+  "link": "  things:  ",
+  "desktop": "none",
+  "phone": "none"
+ },
+ {
+  "link": "example.com:",
+  "desktop": "none",
+  "phone": "none"
+ },
+ {
+  "link": "localhost:",
+  "desktop": "none",
+  "phone": "none"
+ },
+ {
+  "link": "x-devonthink:",
+  "desktop": "none",
+  "phone": "none"
+ },
+ {
+  "link": "https:///example.com",
+  "desktop": "open",
+  "phone": "open"
+ },
+ {
+  "link": "https://a",
+  "desktop": "open",
+  "phone": "open"
+ },
+ {
+  "link": "mailto:?subject=a",
+  "desktop": "open",
+  "phone": "open"
+ },
+ {
+  "link": "obsidian://",
+  "desktop": "open",
+  "phone": "open"
+ },
+ {
+  "link": "upnote://",
+  "desktop": "open",
+  "phone": "open"
+ },
+ {
+  "link": "message://",
+  "desktop": "open",
+  "phone": "open"
+ },
+ {
+  "link": "things://",
+  "desktop": "ask",
+  "phone": "ask",
+  "href": "things://"
+ },
+ {
+  "link": "things:/",
+  "desktop": "ask",
+  "phone": "ask",
+  "href": "things:/"
+ },
+ {
+  "link": "x-devonthink:open",
+  "desktop": "ask",
+  "phone": "ask",
+  "href": "x-devonthink:open"
+ },
+ {
+  "link": "javascript:",
+  "desktop": "refuse",
+  "phone": "refuse"
+ },
+ {
+  "link": "vbscript:",
+  "desktop": "refuse",
+  "phone": "refuse"
+ },
+ {
+  "link": "data:",
+  "desktop": "refuse",
+  "phone": "refuse"
+ },
+ {
+  "link": "about:",
+  "desktop": "refuse",
+  "phone": "refuse"
+ },
+ {
+  "link": "file:",
+  "desktop": "refuse",
+  "phone": "refuse"
+ },
+ {
+  "link": "content:",
+  "desktop": "refuse",
+  "phone": "refuse"
+ },
+ {
+  "link": "intent:",
+  "desktop": "refuse",
+  "phone": "refuse"
+ },
+ {
+  "link": "package:",
+  "desktop": "refuse",
+  "phone": "refuse"
+ },
+ {
+  "link": "prefs:",
+  "desktop": "refuse",
+  "phone": "refuse"
+ },
+ {
+  "link": "itms-services:",
+  "desktop": "refuse",
+  "phone": "refuse"
+ },
+ {
+  "link": "  JavaScript:  ",
+  "desktop": "refuse",
+  "phone": "refuse"
+ },
+ {
+  "link": "ms-settings:",
+  "desktop": "refuse",
+  "phone": "none"
+ },
+ {
+  "link": "ms-windows-store:",
+  "desktop": "refuse",
+  "phone": "none"
+ },
+ {
+  "link": "ssh:",
+  "desktop": "refuse",
+  "phone": "none"
+ },
+ {
+  "link": "search-ms:",
+  "desktop": "refuse",
+  "phone": "none"
+ },
+ {
+  "link": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:",
+  "desktop": "refuse",
+  "phone": "refuse"
+ },
+ {
+  "link": "https:\u200b",
+  "desktop": "refuse",
+  "phone": "refuse"
+ },
+ {
+  "link": "mindwtr:",
+  "desktop": "own",
+  "phone": "own"
+ },
+ {
+  "link": "mindwtr://",
+  "desktop": "own",
+  "phone": "own"
  }
 ]

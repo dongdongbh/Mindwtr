@@ -532,7 +532,7 @@ export const projectAttachmentWriteEffect = (project: Project, intent: ProjectAt
     let attachments: NonNullable<Project['attachments']>;
     if (intent.kind === 'add') {
         let index = 0;
-        const batch = planAttachmentLinkBatch(intent.text, { newId: () => ids[index++] ?? '', now, t: (key) => key });
+        const batch = planAttachmentLinkBatch(intent.text, { newId: () => ids[index++] ?? '', now, t: (key) => key, acceptedBefore: true });
         if (batch.kind !== 'add' || index !== ids.length || ids.some((id) => (project.attachments ?? []).some((row) => row.id === id))) return null;
         attachments = [...(project.attachments ?? []), ...batch.added];
     } else {

@@ -19,6 +19,9 @@ describe('buildManagePersonRow', () => {
         expect(buildManagePersonRow(person(), new Map([['dee', 3]]), t).detail).toBeNull();
         expect(buildManagePersonRow(person({ note: ' QA ', referenceLink: 'tel:1' }), new Map(), t).detail).toBe('QA');
         expect(buildManagePersonRow(person({ referenceLink: ' tel:1 ' }), new Map(), t).detail).toBe('tel:1');
+        for (const referenceLink of ['https:', 'mailto:', 'things:']) {
+            expect(buildManagePersonRow(person({ referenceLink }), new Map(), t)).toMatchObject({ detail: referenceLink, referenceLink: null, askReferenceLink: null });
+        }
     });
 });
 

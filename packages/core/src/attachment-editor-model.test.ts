@@ -5,6 +5,8 @@ import {
     findTaskDraftAttachmentForIdentity,
     getAttachmentRowState,
     mergeTaskDraftAttachments,
+    planAttachmentLinkBatch,
+    planAttachmentLinkEdit,
     planAttachmentOpen,
     preparePickedAttachment,
     persistPreparedPickedAttachment,
@@ -12,6 +14,7 @@ import {
     type PickedAttachmentAsset,
 } from './attachment-editor-model';
 import { getAttachmentDownloadIdentity, hasAttachmentDownloadIdentity } from './mobile-attachment-availability';
+import { readNativeTaskLinkHalf } from './native-host-contract-attachments';
 import { rememberUnreachableAttachments } from './unreachable-attachments';
 import { clearAttachmentUploadGiveUps, recordNeverUploadedAttachmentRefusal } from './attachment-upload-refusal';
 import { consoleLogger, setLogger } from './logger';
@@ -319,10 +322,24 @@ describe('attachment editor model', () => {
     it.each([
         'com.evil.app:1/do', 'x:do', 'android.resource:1', 'x-apple.systempreferences:1',
         'example.com', 'example.com:8080/path', 'localhost:3000', '192.168.1.5:8080/path',
+        'https:', 'https://', 'http:example.com', 'obsidian:', 'things:',
     ])('hands %s to no app, because it is not a complete link', (uri) => {
         expect(planAttachmentOpen({ ...file('l'), kind: 'link', uri }, { audio: true, t })).toEqual({
             kind: 'alert', message: 'Could not open this link.',
         });
+    });
+
+    it.each(['https:', 'https://', 'obsidian:', ' things: ', 'mailto:', 'http:example.com', 'Plan | obsidian:', '[Plan](things:)'])('does not add %s, because it is not a complete link', (text) => {
+        const input = { newId: () => 'l', now: '2026-12-27T00:00:00.000Z', t: (key: string) => key };
+        expect(planAttachmentLinkBatch(`https://a.example\n${text}`, input)).toEqual({ kind: 'refused', message: 'attachments.invalidLinkLine' });
+        expect(planAttachmentLinkEdit(text, input.now, input.t)).toEqual({ kind: 'refused', message: 'attachments.invalidLink' });
+    });
+
+    it('still reads an incomplete link that an older version accepted', () => {
+        const input = { newId: () => 'l', now: '2026-12-27T00:00:00.000Z', t: (key: string) => key };
+        expect(planAttachmentLinkBatch('obsidian:', { ...input, acceptedBefore: true })).toMatchObject({ kind: 'add', added: [{ uri: 'obsidian:' }] });
+        const added = { id: '00000000-0000-4000-8000-000000000001', kind: 'link', title: 'obsidian:', uri: 'obsidian:', createdAt: input.now, updatedAt: input.now };
+        expect(readNativeTaskLinkHalf({ base: [], value: [added] })).toEqual({ base: [], value: [added] });
     });
 
     it('opens a web link directly and asks before other apps', () => {

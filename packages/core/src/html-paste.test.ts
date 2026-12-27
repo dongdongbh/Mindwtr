@@ -90,6 +90,10 @@ describe('convertHtmlPasteToMarkdown', () => {
         expect(result.markdown).not.toMatch(/alert|script|javascript|iframe|color/);
     });
 
+    it.each(['https:', ' https: ', 'https://', 'obsidian:', 'things:', 'mailto:'])('pastes a link that is only a type, %s, as plain text', (href) => {
+        expect(convert(`<p><b>See</b> <a href="${href}">the plan</a></p>`).markdown).toBe('**See** the plan');
+    });
+
     it('keeps remote images as links, never as embedded images, and drops hidden or tiny ones', () => {
         const result = convert('<p>Logo <img src="https://cdn.example.com/logo (1).png" alt="Company logo"> <img src="https://cdn.example.com/x.png"><img src="https://t.example.com/p.gif" style="width:1px;height:1px"><img src="https://t.example.com/q.gif" style="display:none"></p>');
         expect(result.markdown).toBe('Logo [Company logo](https://cdn.example.com/logo%20%281%29.png) [Image](https://cdn.example.com/x.png)');

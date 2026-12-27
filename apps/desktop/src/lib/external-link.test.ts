@@ -95,6 +95,11 @@ describe('external links', () => {
         expect(mocks.invoke).toHaveBeenCalledTimes(offered ? 1 : 0);
         mocks.asksOnWindows.windows = true;
     });
+    it.each(['https:', ' https: ', 'https://', 'obsidian:', 'mailto:', 'things:'])('offers no link and asks nothing for %s', async (href) => {
+        expect(isExternalLinkOffered(href)).toBe(false);
+        await expect(openExternalLink(href, 'attachment')).rejects.toThrow('External link refused.');
+        expect(mocks.invoke).not.toHaveBeenCalled();
+    });
     it('shows useful copy failure feedback', async () => {
         Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: vi.fn().mockRejectedValue(new Error('denied')) } });
         showExternalLinkFailure(uri, (key) => key);

@@ -3,8 +3,8 @@
 
 import type { Attachment, Project } from './types';
 import type { AttachmentAvailabilityOutcome } from './mobile-attachment-availability';
-import { getAttachmentDisplayTitle, normalizeLinkAttachmentInput, parseAttachmentLinkBatch } from './attachment-link-utils';
-import { classifyExternalLink, externalLinkTypeForLog } from './external-link-policy';
+import { getAttachmentDisplayTitle, normalizeLinkAttachmentInput, parseAttachmentLinkBatch, parseSavedAttachmentLinkBatch } from './attachment-link-utils';
+import { classifyExternalLink, externalLinkTypeForLog, isIncompleteExternalLink } from './external-link-policy';
 import { validateAttachmentForUpload } from './attachment-validation';
 import { formatI18nTemplate, tFallback } from './i18n';
 import { isLikelyFilePath } from './mobile-sync-utils';
@@ -203,16 +203,16 @@ export function planAttachmentLinkEdit(text: string, now: string, t: Translate):
     | { kind: 'refused'; message: string }
     | { kind: 'edit'; patch: Pick<Attachment, 'kind' | 'title' | 'uri' | 'updatedAt'> } {
     const normalized = normalizeLinkAttachmentInput(text);
-    if (!normalized.uri || !isValidLinkUri(normalized.uri)) return { kind: 'refused', message: t('attachments.invalidLink') };
+    if (!normalized.uri || !isValidLinkUri(normalized.uri) || isIncompleteExternalLink(normalized.uri)) return { kind: 'refused', message: t('attachments.invalidLink') };
     return { kind: 'edit', patch: { kind: 'link', title: normalized.title, uri: normalized.uri, updatedAt: now } };
 }
 
 
-export function planAttachmentLinkBatch(text: string, input: { newId: () => string; now: string; t: Translate }):
+export function planAttachmentLinkBatch(text: string, input: { newId: () => string; now: string; t: Translate; acceptedBefore?: boolean }):
     | { kind: 'refused'; message: string }
     | { kind: 'nothing' }
     | { kind: 'add'; added: Attachment[] } {
-    const batch = parseAttachmentLinkBatch(text);
+    const batch = input.acceptedBefore ? parseSavedAttachmentLinkBatch(text) : parseAttachmentLinkBatch(text);
     if (batch.invalidLine !== null) {
         return { kind: 'refused', message: formatI18nTemplate(input.t('attachments.invalidLinkLine'), { line: batch.invalidLine }) };
     }

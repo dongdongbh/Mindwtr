@@ -24,7 +24,7 @@ import {
     describeAttachmentUriForLog,
 } from './attachment-editor-model';
 import { isAttachmentFileInUse, planAttachmentDraftSettlement } from './attachment-draft-settlement';
-import { parseAttachmentLinkBatch } from './attachment-link-utils';
+import { parseAttachmentLinkBatch, parseSavedAttachmentLinkBatch } from './attachment-link-utils';
 import { formatI18nTemplate, type TranslateFn } from './i18n';
 import { globalProgressTracker } from './attachment-progress';
 import { logWarn } from './logger';
@@ -158,7 +158,7 @@ const ISO = (value: string): boolean => Number.isFinite(Date.parse(value)) && ne
 const same = taskEditValuesEqual;
 const linkTextValid = (attachment: Attachment): boolean => {
     if (attachment.kind !== 'link' || /[\r\n]/.test(attachment.uri)) return false;
-    const parsed = parseAttachmentLinkBatch(attachment.uri);
+    const parsed = parseSavedAttachmentLinkBatch(attachment.uri);
     return parsed.invalidLine === null && parsed.entries.length === 1 && parsed.entries[0].uri === attachment.uri
         && (attachment.title === attachment.title.trim().replace(/\s+/g, ' ')
             || attachment.title === parsed.entries[0].title);

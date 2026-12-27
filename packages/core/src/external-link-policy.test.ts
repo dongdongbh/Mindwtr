@@ -33,6 +33,14 @@ describe('external link policy', () => {
         expect(refusedOnDesktop).toEqual(expect.arrayContaining([...NEVER_OPENED_LINK_TYPES, ...NEVER_OPENED_ON_DESKTOP_LINK_TYPES]));
     });
 
+    it.each(['http', 'https', 'mailto', 'tel', 'mid', 'obsidian', 'upnote', 'joplin', 'message', 'x-devonthink-item', 'ms-windows-store'])('never asks about %s, a type that opens without a question', (type) => {
+        for (const rest of ['', ' ', '/', '//', '///', '//?', '//#', '//\\', 'a', '/a', '?a', '#a', '//a']) {
+            for (const platform of ['desktop', 'phone'] as const) {
+                expect(classifyExternalLink(`${type}:${rest}`, platform).action).not.toBe('ask');
+            }
+        }
+    });
+
     it('names only types of its own lists in the log', () => {
         expect(['javascript', 'ssh', 'ms-secret-word', 'my-secret-word'].map(externalLinkTypeForLog)).toEqual(['javascript', 'ssh', 'ms-*', 'other']);
     });
