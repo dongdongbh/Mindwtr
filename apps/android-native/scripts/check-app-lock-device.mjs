@@ -6,6 +6,7 @@ import { createHash } from 'node:crypto';
 import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
+import { cleanupOnExit } from './check-net-device.mjs';
 import { button, check, connect, evidenced, fail, inboxCount, inEditor, Stopped, switchOn, tab, tabSelected, tagged, withDescription } from './device.mjs';
 
 const [serial, apkArg] = process.argv.slice(2);
@@ -35,6 +36,21 @@ const { en } = await import(resolve(coreSrc, 'i18n/locales/en.ts'));
 
 const device = connect({ serial, pkg: PKG, uiFile: UI_FILE, adb: adbBin });
 const { adbRaw, sh, home, front, requireAppFront, pid, screen, waitFor, tap, tapExpecting } = device;
+const THROWAWAY_PIN = '4826';
+const onEmulator = /^emulator-\d+$/.test(serial) && sh('getprop ro.boot.qemu') === '1';
+const requireEmulator = () => {
+    if (!onEmulator) throw new Stopped('the rest of this check needs a screen lock. It sets one only on an emulator, and it refuses to change the screen lock of a real phone');
+};
+const setScreenLock = () => {
+    requireEmulator();
+    const answer = sh(`locksettings set-pin ${THROWAWAY_PIN}`);
+    if (!answer.includes('Pin set')) fail(`the emulator did not take the throwaway PIN: ${answer}`);
+};
+const removeScreenLock = () => { if (onEmulator) sh(`locksettings clear --old ${THROWAWAY_PIN} || true`); };
+const requireNoScreenLock = () => {
+    const answer = sh('locksettings verify || true');
+    if (!answer.includes('verified successfully')) fail(`the emulator still has a screen lock: ${answer}`);
+};
 const phoneLocale = (sh('getprop persist.sys.locale') || sh('getprop ro.product.locale')).trim();
 const setProp = (name, value) => sh(`setprop debug.mindwtr.native.${name} '${value}'`);
 const runAs = (command) => sh(`run-as ${PKG} ${command}`);
@@ -85,7 +101,7 @@ const core = (mode, db = pullDatabase(), on = false, delay = null) => JSON.parse
         row: { label: row.label, description: row.description, value: row.value, unavailable: row.errors.unavailable },
         settingsTile: [...more.primary, ...more.utilities].find((item) => item.id === 'settings').label,
         generalRow: menu.groups.flat().find((item) => item.id === 'general').accessibilityLabel,
-        strings: value(host.getStrings({ keys: ['tab.menu', 'appLock.title', 'appLock.unavailable', 'appLock.unlock'] })).strings,
+        strings: value(host.getStrings({ keys: ['tab.menu', 'appLock.title', 'appLock.cancelled', 'appLock.unlock'] })).strings,
     };
     db.exec('PRAGMA wal_checkpoint(TRUNCATE)');
     db.close();
@@ -148,11 +164,35 @@ const openGeneral = async (seen) => {
     return tapExpecting(withDescription(nodes, seen.generalRow) ?? fail('no General row'), (current) => Boolean(withDescription(current, seen.row.label)), 'Settings › General');
 };
 
-const lockScreen = (seen) => (nodes) => {
-    if (promptUp(nodes)) closePromptAndStop();
-    return locked(nodes) && nodes.some((node) => node.text === seen.strings['appLock.title']) && tagged(nodes, 'app-lock-message')?.text === seen.strings['appLock.unavailable']
-        && !tab(nodes, seen.strings['tab.menu']);
+const lockScreen = (seen) => (nodes) => locked(nodes) && nodes.some((node) => node.text === seen.strings['appLock.title']) && tagged(nodes, 'app-lock-message')?.text === seen.strings['appLock.cancelled']
+    && !tab(nodes, seen.strings['tab.menu']);
+const unlockPrompt = (nodes) => nodes.some((node) => node.package !== PKG && node.text === en['appLock.prompt']);
+const cancelledLockScreen = async (what, seen, timeoutMs) => {
+    await waitFor(`the PIN prompt over ${what}`, unlockPrompt, timeoutMs);
+    sh('input keyevent KEYCODE_BACK');
+    return waitFor(what, lockScreen(seen), 20_000);
 };
+const SKIPPED = 'Native Android App lock skipped without a device lock releaseCheck=v1.4.0/app-lock-device-local';
+const openUnlocked = async (what) => {
+    await waitFor(`the tabs ${what}`, (nodes) => { if (unlockPrompt(nodes)) closePromptAndStop(); return onTabs(nodes); }, 60_000);
+    await sleep(3000);
+    if (!onTabs(await screen())) fail(`the lock screen showed ${what}`);
+    check(device.logs(pid(), TAG).includes(SKIPPED), `(b) ${what}, a phone without a screen lock opens on its tabs, and the log says App lock was skipped`);
+};
+const goHome = async () => {
+    requireAppFront();
+    sh('input keyevent KEYCODE_HOME');
+    await waitFor('home screen', () => front().includes(`${home}/`), 10_000);
+};
+const killInBackground = async () => {
+    const processId = pid();
+    await goHome();
+    await sleep(1500);
+    sh(`run-as ${PKG} kill -9 ${processId}`);
+    await waitFor('process death', () => pid() !== processId, 10_000);
+};
+
+const removeScreenLockOnce = cleanupOnExit([removeScreenLock]);
 
 let original = null;
 let originalDelay = 0;
@@ -205,6 +245,7 @@ try {
     console.log(`device: ${sh('getprop ro.product.model')} / Android ${sh('getprop ro.build.version.release')} (API ${sh('getprop ro.build.version.sdk')})`);
     console.log(`apk: ${apk}\napk sha256: ${createHash('sha256').update(readFileSync(apk)).digest('hex')}`);
     for (const name of PROPS) setProp(name, '');
+    if (onEmulator) { removeScreenLock(); requireNoScreenLock(); }
     const beforeInstall = front();
     if (!beforeInstall.includes(`${PKG}/`) && !beforeInstall.includes(`${home}/`)) throw new Stopped(`another app is in front: ${beforeInstall.trim()}`);
     execFileSync(adbBin, ['-s', serial, 'install', '-r', apk], { stdio: 'inherit' });
@@ -241,37 +282,43 @@ try {
 
 
     seen = await setLock(true);
-    check(seen.stored === true && seen.row.value === true, '(b) core\'s setGeneralSetting stores settings.security.mobileAppLockEnabled = true, as RN\'s switch does after a yes');
-    nodes = await waitFor('the lock screen with its no-screen-lock line', lockScreen(seen), 60_000);
-    check(!Number.isFinite(inboxCount(nodes)), `(b) the app opens on "${seen.strings['appLock.title']}" instead of its tabs, and its own prompt answers "${seen.strings['appLock.unavailable']}"`);
+    check(seen.stored === true && seen.row.value === true, '(b) core\'s setGeneralSetting stores settings.security.mobileAppLockEnabled = true');
+    await openUnlocked('with App lock on');
+    await killInBackground();
+    device.launch(ACTIVITY);
+    await openUnlocked('after process death');
+
+
+    await device.stopApp();
+    setScreenLock();
+    device.launch(ACTIVITY);
+    nodes = await cancelledLockScreen('the lock screen', seen, 60_000);
+    check(!Number.isFinite(inboxCount(nodes)), `(b) with a PIN on the emulator, the app opens on "${seen.strings['appLock.title']}" instead of its tabs, asks for the PIN, and a cancelled prompt says "${seen.strings['appLock.cancelled']}"`);
     const unlock = tagged(nodes, 'app-lock-unlock') ?? fail('no Unlock button');
     check(unlock['content-desc'] === seen.strings['appLock.unlock'], `(b) the lock screen offers core's "${seen.strings['appLock.unlock']}"`);
     await tap(unlock);
-    await sleep(1500);
-    await waitFor('the app still locked after Unlock', lockScreen(seen), 15_000);
-    check(true, '(b) Unlock without a screen lock keeps the app locked');
+    await cancelledLockScreen('the app still locked after Unlock', seen, 15_000);
+    check(true, '(b) Unlock asks for the PIN again, and a cancelled prompt keeps the app locked');
 
 
     sh('settings put system user_rotation 1');
     await waitFor('the lock screen in landscape', lockScreen(seen), 20_000);
     sh('settings put system user_rotation 0');
     await waitFor('the lock screen in portrait', lockScreen(seen), 20_000);
-    requireAppFront();
-    sh('input keyevent KEYCODE_HOME');
-    await waitFor('home screen', () => front().includes(`${home}/`), 10_000);
+    await goHome();
     await sleep(1000);
     device.launch(ACTIVITY);
-    await waitFor('the lock screen after the home screen', lockScreen(seen), 30_000);
-    const processId = pid();
-    requireAppFront();
-    sh('input keyevent KEYCODE_HOME');
-    await waitFor('home screen', () => front().includes(`${home}/`), 10_000);
-    await sleep(1500);
-    sh(`run-as ${PKG} kill -9 ${processId}`);
-    await waitFor('process death', () => pid() !== processId, 10_000);
+    await cancelledLockScreen('the lock screen after the home screen', seen, 30_000);
+    await killInBackground();
     device.launch(ACTIVITY);
-    await waitFor('the lock screen after process death', lockScreen(seen), 60_000);
+    await cancelledLockScreen('the lock screen after process death', seen, 60_000);
     check(true, '(c) rotation, the home screen and back, and process death keep the app locked (the setting survives a restart)');
+    await tap(tagged(await screen(), 'app-lock-unlock') ?? fail('no Unlock button'));
+    await waitFor('the PIN prompt', unlockPrompt, 15_000);
+    sh(`input text ${THROWAWAY_PIN}`);
+    sh('input keyevent KEYCODE_ENTER');
+    await waitFor('the tabs after the PIN', onTabs, 30_000);
+    check(true, '(c) the right PIN opens the app');
 
 
     seen = await setLock(false);
@@ -314,7 +361,7 @@ try {
         '(e) with "After 5 minutes", 65 seconds away comes back on General, open, without asking');
     await choose('settings.mobile.appLockRelockAfter5', 'settings.mobile.appLockRelockAfter1', 1);
     await away();
-    await waitFor('the lock screen after 65 seconds away', lockScreen(seen), 30_000);
+    await cancelledLockScreen('the lock screen after 65 seconds away', seen, 30_000);
     check(true, '(e) with "After 1 minute", 65 seconds away comes back on the lock screen');
     await sleep(1500);
     const lockReference = resolve(work, 'grace-lock-reference.png');
@@ -333,7 +380,7 @@ try {
     await sleep(3000);
     const clip = '/sdcard/mindwtr-app-lock-grace.mp4';
     sh(`rm -f ${clip}`);
-    const recording = spawn(adbBin, ['-s', serial, 'shell', 'screenrecord', '--time-limit', '6', clip]);
+    const recording = spawn(adbBin, ['-s', serial, 'shell', 'screenrecord', '--time-limit', '20', clip]);
     const recorded = new Promise((done) => recording.on('exit', done));
     await sleep(1000);
     device.launch(ACTIVITY);
@@ -342,7 +389,7 @@ try {
     const video = resolve(work, 'grace-return.mp4');
     writeFileSync(video, adbRaw('exec-out', 'cat', clip));
     sh(`rm -f ${clip}`);
-    const gray = (file) => execFileSync('ffmpeg', ['-v', 'error', '-i', file, '-vf', 'scale=72:160,format=gray', '-f', 'rawvideo', '-'], { maxBuffer: 256 << 20 });
+    const gray = (file) => execFileSync('ffmpeg', ['-v', 'error', '-i', file, '-vf', 'crop=iw*0.6:ih*0.3:iw*0.2:ih*0.35,scale=72:78,format=gray', '-f', 'rawvideo', '-'], { maxBuffer: 256 << 20 });
     const lockPixels = gray(lockReference);
     const openPixels = gray(openReference);
     const frames = gray(video);
@@ -353,15 +400,18 @@ try {
         return sum / size;
     };
     const panelFrames = [];
+    const generalFrames = [];
     const nearest = [];
     for (let offset = 0, index = 0; offset + size <= frames.length; offset += size, index += 1) {
         const toLock = distance(offset, lockPixels);
         const toOpen = distance(offset, openPixels);
         nearest.push(`${index}:${toLock.toFixed(1)}/${toOpen.toFixed(1)}`);
         if (toLock < 12 && toLock < toOpen) panelFrames.push(index);
+        if (toOpen < 5) generalFrames.push(index);
     }
     writeFileSync(resolve(work, 'grace-return-distances.txt'), `${nearest.join('\n')}\n`);
-    console.log(`observed - grace return: ${frames.length / size} frames, unlock panel in frames [${panelFrames.join(', ')}]`);
+    console.log(`observed - grace return: ${frames.length / size} frames, unlock panel in frames [${panelFrames.join(', ')}], General in ${generalFrames.length}`);
+    if (generalFrames.length === 0) fail('(g) the recording ended before General was drawn, so it proves nothing');
     nodes = await screen();
     check(!locked(nodes) && Boolean(relockRow(nodes, 'settings.mobile.appLockRelockAfter1')) && panelFrames.length === 0,
         '(g) a return within the relock delay shows General again and never draws the unlock panel on the way (RN 80690c7eb, #1423)');
@@ -375,7 +425,7 @@ try {
     const linkProcess = pid();
     const readsBefore = entryReads();
     sh(`am start -W -a android.intent.action.VIEW -d 'mindwtr-native-dev://open?task=${taskId}' ${PKG}`);
-    await waitFor('the lock screen after the task link', lockScreen(seen), 30_000);
+    await cancelledLockScreen('the lock screen after the task link', seen, 30_000);
     for (let sample = 0; sample < 8; sample += 1) {
         const current = await screen();
         if (!locked(current) || inEditor(current)) fail(`sample ${sample}: the lock screen did not stay (the app or the editor showed)`);
@@ -399,5 +449,6 @@ try {
     console.error(error instanceof Stopped ? `STOPPED: ${error.message}` : `FAIL: ${error.message}`);
     process.exitCode = error instanceof Stopped ? 3 : 1;
 } finally {
-    await restore();
+    try { await restore(); } finally { removeScreenLockOnce(); }
+    if (onEmulator) { requireNoScreenLock(); console.log('restored - the emulator has no screen lock'); }
 }

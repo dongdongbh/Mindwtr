@@ -28,7 +28,7 @@ const ACTIVITY = `${PKG}/${PKG}.MainActivity`;
 const TAG = 'MindwtrNativeDev';
 const UI_FILE = '/data/local/tmp/mindwtr-native-dev-ui.xml';
 
-const PROPS = ['fail_commit', 'delay_before_ms', 'delay_after_ms', 'language'];
+const PROPS = ['fail_commit', 'delay_before_ms', 'delay_after_ms', 'language', 'journal_stop'];
 const work = resolve(app, 'android/build/lifecycle-check');
 
 
@@ -174,7 +174,8 @@ try {
     check(hasText(await reveal(titles.b), titles.b), '(b) the recreated Activity shows the saved task');
 
 
-    setProp('delay_before_ms', '8000');
+    setProp('delay_before_ms', '60000');
+    setProp('journal_stop', 'before:captureSubmit');
     await type(titles.c1);
     await tapAdd();
     check(busyField(await screen()), '(c1) save is in flight');
@@ -182,9 +183,10 @@ try {
     sh('input keyevent KEYCODE_HOME');
     await waitFor('home screen', () => front().includes(`${home}/`), 10_000);
     await sleep(1500);
-    sh(`run-as ${PKG} kill -9 ${processId}`);
+    sh(`run-as ${PKG} kill -9 ${processId} || true`);
     await waitFor('process death', () => pid() !== processId, 10_000);
     setProp('delay_before_ms', '');
+    setProp('journal_stop', '');
     check(rowsTitled(titles.c1) === 0, '(c1) no row before the retry (killed before commit)');
     const c1Id = owedCaptureId();
     launch();
