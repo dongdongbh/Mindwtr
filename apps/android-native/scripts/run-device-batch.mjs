@@ -8,7 +8,7 @@ import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export const SERIAL = 'RFCW10JBP0Y';
-const LOCK = '/home/dd/scratch/s23.lock';
+export const batchLock = (serial) => (serial === SERIAL ? '/home/dd/scratch/s23.lock' : `/home/dd/scratch/device-batch-${serial.replace(/[^\w.-]/g, '_')}.lock`);
 const ADB = '/opt/android-sdk/platform-tools/adb';
 const ADB_PORT = '5038';
 const SDK = '/home/dd/Android/Sdk';
@@ -47,7 +47,7 @@ export function staleEntryProblem(check, entry) {
 export const staleProblems = (stale = KNOWN_STALE) => Object.entries(stale).map(([check, entry]) => staleEntryProblem(check, entry)).filter(Boolean);
 
 export function parseArgs(argv) {
-    const opts = { tree: resolve(here, '../../..'), harness: null, log: null, build: true, detach: false, unit: null, checks: [] };
+    const opts = { tree: resolve(here, '../../..'), harness: null, log: null, build: true, detach: false, unit: null, serial: SERIAL, checks: [] };
     for (let i = 0; i < argv.length; i++) {
         const a = argv[i];
         const value = () => {
@@ -59,6 +59,7 @@ export function parseArgs(argv) {
         else if (a === '--harness') opts.harness = resolve(value());
         else if (a === '--log') opts.log = resolve(value());
         else if (a === '--unit') opts.unit = value();
+        else if (a === '--serial') opts.serial = value();
         else if (a === '--no-build') opts.build = false;
         else if (a === '--detach') opts.detach = true;
         else if (a.startsWith('--')) throw new Error(`unknown option ${a}`);
@@ -83,9 +84,9 @@ export function withAdbPort(env) {
 export const setenvArgs = (env) => ['PATH', 'JAVA_HOME', 'HOME', 'ANDROID_ADB_SERVER_PORT', 'PARITY_ONLY', 'MINDWTR_UPGRADE_ONLY', 'DROPBOX_APP_KEY', 'MINDWTR_WHISPER_WAV'].filter((k) => env[k]).map((k) => `--setenv=${k}=${env[k]}`);
 
 
-export function unreachable(result, port, total) {
+export function unreachable(result, port, total, serial = SERIAL) {
     const state = result.stdout?.trim() || result.stderr?.trim().split('\n').pop() || result.error?.message || `exit ${result.status}`;
-    return state === 'device' ? null : `VERDICT FAIL 0/${total}: not run, ${SERIAL} not reachable on adb port ${port} (${state})`;
+    return state === 'device' ? null : `VERDICT FAIL 0/${total}: not run, ${serial} not reachable on adb port ${port} (${state})`;
 }
 
 export function staleLines(results, stale = KNOWN_STALE) {
@@ -207,7 +208,7 @@ function main() {
         process.exit(2);
     }
     mkdirSync(opts.log, { recursive: true });
-    const self = [fileURLToPath(import.meta.url), '--tree', opts.tree, '--log', opts.log, ...(opts.harness ? ['--harness', opts.harness] : []),
+    const self = [fileURLToPath(import.meta.url), '--tree', opts.tree, '--log', opts.log, '--serial', opts.serial, ...(opts.harness ? ['--harness', opts.harness] : []),
         ...(opts.build ? [] : ['--no-build']), ...opts.checks];
 
     if (opts.detach) {
@@ -222,10 +223,11 @@ function main() {
     }
 
 
+    const lock = batchLock(opts.serial);
     if (!process.env.S23_LOCKED) {
-        const run = spawnSync('flock', ['-o', '-E', String(LOCK_TIMED_OUT), '-w', '43200', LOCK, process.execPath, ...self],
+        const run = spawnSync('flock', ['-o', '-E', String(LOCK_TIMED_OUT), '-w', '43200', lock, process.execPath, ...self],
             { stdio: 'inherit', env: { ...process.env, S23_LOCKED: '1' } });
-        if (run.status === LOCK_TIMED_OUT) console.error(`STOP: ${LOCK} stayed busy for 4 hours`);
+        if (run.status === LOCK_TIMED_OUT) console.error(`STOP: ${lock} stayed busy for 4 hours`);
         process.exit(run.status ?? 1);
     }
 
@@ -244,8 +246,8 @@ function main() {
             closeSync(fd);
         }
     };
-    const adb = (...args) => spawnSync(ADB, ['-s', SERIAL, 'shell', ...args], { encoding: 'utf8', maxBuffer: 1 << 26 }).stdout?.trim() ?? '';
-    const pastOnboarding = () => run(process.execPath, [`${scriptsDir}/past-onboarding-device.mjs`, SERIAL], 'past-onboarding.log');
+    const adb = (...args) => spawnSync(ADB, ['-s', opts.serial, 'shell', ...args], { encoding: 'utf8', maxBuffer: 1 << 26 }).stdout?.trim() ?? '';
+    const pastOnboarding = () => run(process.execPath, [`${scriptsDir}/past-onboarding-device.mjs`, opts.serial], 'past-onboarding.log');
     const finish = (results) => {
         adb('settings', 'put', 'system', 'accelerometer_rotation', '1');
         say(`end ${new Date().toString()} rotation=${adb('settings', 'get', 'system', 'accelerometer_rotation')}`);
@@ -257,7 +259,7 @@ function main() {
     const head = spawnSync('git', ['rev-parse', '--short', 'HEAD'], { cwd: opts.tree, encoding: 'utf8' }).stdout.trim();
     say(`start ${new Date().toString()} tree ${opts.tree} head ${head} harness ${opts.harness ?? env.MINDWTR_HARNESS_DIR ?? '(default)'}`);
 
-    const stop = unreachable(spawnSync(ADB, ['-s', SERIAL, 'get-state'], { encoding: 'utf8' }), process.env.ANDROID_ADB_SERVER_PORT, checks.length);
+    const stop = unreachable(spawnSync(ADB, ['-s', opts.serial, 'get-state'], { encoding: 'utf8' }), process.env.ANDROID_ADB_SERVER_PORT, checks.length, opts.serial);
     if (stop) {
         say(stop);
         process.exit(1);
@@ -322,7 +324,7 @@ function main() {
             adb('settings', 'put', 'system', 'accelerometer_rotation', '1');
         },
         run: (check) => {
-            const code = run('timeout', ['3600', process.execPath, `${scriptsDir}/${check}.mjs`, SERIAL, ...checkArgs(check, apksOf.get(check).map((apk) => pinnedPath.get(apk)))], `${check}.log`);
+            const code = run('timeout', ['3600', process.execPath, `${scriptsDir}/${check}.mjs`, opts.serial, ...checkArgs(check, apksOf.get(check).map((apk) => pinnedPath.get(apk)))], `${check}.log`);
             say(`EXIT=${code} rotation=${adb('settings', 'get', 'system', 'accelerometer_rotation')}`);
             return code;
         },

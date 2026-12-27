@@ -5,7 +5,7 @@ import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSyn
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
-import { apkDrift, buildSteps, checkApks, checkArgs, closingLines, defaultChecks, DISPOSABLE_PACKAGES, eachCheck, harnessChecks, KNOWN_STALE, parseArgs, pinApks, resetLibrary, setenvArgs, staleEntryProblem, staleLines, staleProblems, unreachable, verdict,
+import { apkDrift, batchLock, buildSteps, checkApks, checkArgs, closingLines, defaultChecks, DISPOSABLE_PACKAGES, eachCheck, harnessChecks, KNOWN_STALE, parseArgs, pinApks, resetLibrary, setenvArgs, staleEntryProblem, staleLines, staleProblems, unreachable, verdict,
     withAdbPort } from './run-device-batch.mjs';
 import { DEFAULT_ADB, pendingAlarms } from './device.mjs';
 
@@ -22,6 +22,8 @@ test('parses options and check names', () => {
     assert.equal(parseArgs(['--detach', '--unit', 'p3-phone-1']).unit, 'p3-phone-1');
     assert.throws(() => parseArgs(['--log']), /--log needs a value/);
     assert.throws(() => parseArgs(['--log', '--no-build']), /--log needs a value/);
+    assert.equal(parseArgs([]).serial, 'RFCW10JBP0Y');
+    assert.equal(parseArgs(['--serial', 'emulator-5590']).serial, 'emulator-5590');
     assert.throws(() => parseArgs(['--bogus']), /unknown option --bogus/);
 });
 
@@ -185,6 +187,13 @@ test('a phone that is not "device" stops the batch with one line naming the port
         'VERDICT FAIL 0/1: not run, RFCW10JBP0Y not reachable on adb port 5037 (unauthorized)');
     assert.equal(unreachable({ status: null, error: new Error('spawnSync adb ENOENT') }, '5038', 2),
         'VERDICT FAIL 0/2: not run, RFCW10JBP0Y not reachable on adb port 5038 (spawnSync adb ENOENT)');
+    assert.equal(unreachable({ status: 0, stdout: 'offline\n', stderr: '' }, '5037', 1, 'emulator-5590'),
+        'VERDICT FAIL 0/1: not run, emulator-5590 not reachable on adb port 5037 (offline)');
+});
+
+test('a batch on an emulator does not take the lock of the test phone', () => {
+    assert.equal(batchLock('RFCW10JBP0Y'), '/home/dd/scratch/s23.lock');
+    assert.equal(batchLock('emulator-5590'), '/home/dd/scratch/device-batch-emulator-5590.lock');
 });
 
 
