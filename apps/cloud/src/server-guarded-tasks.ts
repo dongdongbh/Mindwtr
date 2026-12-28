@@ -40,8 +40,8 @@ export const buildGuardedTaskId = (
     requestBody: Record<string, unknown>,
 ): string => {
     const keyDigest = sha256(`${accountKey}\n${idempotencyKey}`);
-    const requestText = JSON.stringify(canonicalize(requestBody, (field) => !FIELDS_NEW_ON_EVERY_ATTEMPT.has(field)));
-    const requestDigest = sha256(`${idempotencyKey}\n${requestText}`);
+    const request = canonicalize(requestBody, (field) => !FIELDS_NEW_ON_EVERY_ATTEMPT.has(field));
+    const requestDigest = sha256(JSON.stringify([accountKey, idempotencyKey, request]));
     const variant = (8 + Number.parseInt(keyDigest[15], 16) % 4).toString(16);
     return [
         keyDigest.slice(0, 8),

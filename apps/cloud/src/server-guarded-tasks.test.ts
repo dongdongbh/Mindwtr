@@ -113,9 +113,20 @@ describe('guarded task addresses', () => {
 
     test('a key belongs to one account', async () => {
         const first = await create('shared', { title: 'Same' });
-        const second = await create('shared', { title: 'Same' }, { Authorization: `Bearer ${otherToken}` });
+        const otherAccount = { Authorization: `Bearer ${otherToken}` };
+        const second = await create('shared', { title: 'Same' }, otherAccount);
         expect([first.status, second.status]).toEqual([201, 201]);
-        expect(second.body.task.id).not.toBe(first.body.task.id);
+        const idParts = (task: Task) => task.id.split('-');
+        for (const [position, part] of idParts(first.body.task).entries()) {
+            expect(idParts(second.body.task)[position]).not.toBe(part);
+        }
+
+        const repeats = [await create('shared', { title: 'Same' }), await create('shared', { title: 'Same' }, otherAccount)];
+        expect(repeats.map((repeat) => [repeat.status, repeat.body.task.id])).toEqual([
+            [200, first.body.task.id],
+            [200, second.body.task.id],
+        ]);
+        expect(storedTasks()).toHaveLength(1);
     });
 
     test('a retry after a device edited or deleted the task returns the task as it is now', async () => {
