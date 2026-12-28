@@ -187,7 +187,7 @@ impl StartWindow {
     }
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn data_folder_start(state: tauri::State<'_, StartWindow>) -> Start {
     Start {
         screen: locked(&state.screen).clone(),

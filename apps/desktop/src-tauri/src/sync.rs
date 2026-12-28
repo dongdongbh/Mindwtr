@@ -11646,6 +11646,11 @@ mod tests {
             ),
             ("is_database_damaged", "one in-memory atomic read, no I/O"),
             (
+                "data_folder_cancel",
+                "one in-memory atomic update; the copy runs on another thread and \
+                 must see the stop at once",
+            ),
+            (
                 "acknowledge_quit_request",
                 "one in-memory atomic update; a delayed answer would let the native \
                  quit fallback exit while the page still asks about unsaved edits",
