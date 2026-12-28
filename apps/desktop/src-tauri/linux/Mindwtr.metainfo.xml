@@ -91,8 +91,8 @@
     <release version="1.4.2-rc.1" date="2026-12-27">
       <url type="details">https://github.com/dongdongbh/Mindwtr/releases/tag/v1.4.2-rc.1</url>
       <description>
-        <p>Mindwtr 1.4.2-rc.1 fixes problems found in 1.4.1 and includes security fixes.</p>
-        <p xml:lang="de">Mindwtr 1.4.2-rc.1 behebt Probleme aus 1.4.1 und enthält Sicherheitskorrekturen.</p>
+        <p>Mindwtr 1.4.2-rc.1 fixes problems found in 1.4.1, adds features that you asked for and includes security fixes.</p>
+        <p xml:lang="de">Mindwtr 1.4.2-rc.1 behebt Probleme aus 1.4.1, bringt gewünschte Funktionen und enthält Sicherheitskorrekturen.</p>
         <ul>
           <li>Keep working when the system password store does not answer, and see the window load again after a WebKit crash.</li>
           <li xml:lang="de">Weiterarbeiten, wenn der Passwortspeicher des Systems nicht antwortet; nach einem WebKit-Absturz lädt das Fenster neu.</li>
@@ -106,6 +106,12 @@
           <li xml:lang="de">Die Sync-Verschlüsselung bleibt an, wenn die verschlüsselte Bibliothek am Sync-Ziel fehlt, und die Verbindung mit Dropbox ist zuverlässiger.</li>
           <li>Test a network proxy before you save it.</li>
           <li xml:lang="de">Einen Netzwerk-Proxy testen, bevor du ihn speicherst.</li>
+          <li>Rename or move projects in the Weekly Review, group lists by due date, and hide later steps in Contexts.</li>
+          <li xml:lang="de">Projekte in der Wochendurchsicht umbenennen oder verschieben, Listen nach Fälligkeit gruppieren und spätere Schritte in Kontexten ausblenden.</li>
+          <li>Open links to other apps after a question, and open a task for editing with Ctrl+Enter.</li>
+          <li xml:lang="de">Links zu anderen Apps nach einer Rückfrage öffnen und eine Aufgabe mit Strg+Enter bearbeiten.</li>
+          <li>Move your data folder to another folder or drive, undo a quick date change, and keep your own task order in a saved filter.</li>
+          <li xml:lang="de">Den Datenordner in einen anderen Ordner oder auf ein anderes Laufwerk verschieben, eine schnelle Datumsänderung rückgängig machen und in einem gespeicherten Filter eine eigene Reihenfolge behalten.</li>
         </ul>
       </description>
     </release>
