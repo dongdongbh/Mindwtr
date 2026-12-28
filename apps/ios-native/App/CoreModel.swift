@@ -47838,6 +47838,11 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         await applyCaptureEdit(edit, clearContextQuery: clearContextQuery, closeContextPicker: closeContextPicker)
     }
 
+    func keepCaptureDateAsText(_ text: String) async {
+        await editCapture(["type": "keepDateText", "value": text])
+        captureTitleSelectionRevision &+= 1
+    }
+
     func submitContextQuery() async {
         guard contextPickerPresented, capturePickerKind == "context" else { return }
         await applyCaptureEdit(nil, clearContextQuery: true)

@@ -48142,3 +48142,32 @@ extension FoundationUITests {
         let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = name; shot.lifetime = .keepAlways; add(shot)
     }
 }
+
+extension FoundationUITests {
+    func testCaptureKeepsADetectedDateAsText() throws {
+        continueAfterFailure = false
+        let app = uiApp()
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seedDocument(settings: ["language": "en"])),
+                               "-AppleLanguages", "(en-US)", "-AppleLocale", "en_US"]
+        app.launch(); defer { app.terminate() }
+        boardEnabled(app.buttons["capture-open"], timeout: 40); boardTap(app, "capture-open")
+        let input = app.textViews["capture-input"], keep = app.buttons["capture-keep-date-text"]
+        let due = app.scrollViews["capture-preview"].staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Due Date:")).firstMatch
+        boardEnabled(input); input.typeText("Call Sam /due:friday")
+        XCTAssertTrue(due.waitForExistence(timeout: 20)); XCTAssertFalse(keep.exists, "A typed command has no remove button")
+        replaceProjectNotesText(input, with: "Call Sam on Friday")
+        XCTAssertTrue(keep.waitForExistence(timeout: 20)); boardEnabled(keep)
+        XCTAssertTrue(keep.label.hasPrefix("Keep") && keep.label.contains("Friday"), keep.label)
+        XCTAssertGreaterThanOrEqual(keep.frame.width, 43.99); XCTAssertGreaterThanOrEqual(keep.frame.height, 44)
+        let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = "Detected date with its remove button"; shot.lifetime = .keepAlways; add(shot)
+        keep.tap()
+        XCTAssertTrue(keep.waitForNonExistence(timeout: 20)); XCTAssertTrue(due.waitForNonExistence(timeout: 20))
+        XCTAssertEqual(input.value as? String, "Call Sam on Friday")
+        expectation(for: NSPredicate(format: "hasKeyboardFocus == true"), evaluatedWith: input); waitForExpectations(timeout: 20)
+        input.typeText(" at the office")
+        XCTAssertEqual(input.value as? String, "Call Sam on Friday at the office", "Typing goes on at the end of the title")
+        boardTap(app, "capture-save"); XCTAssertTrue(input.waitForNonExistence(timeout: 20))
+        task736OpenInbox(app)
+        XCTAssertTrue(app.buttons["Call Sam on Friday at the office"].waitForExistence(timeout: 20))
+    }
+}

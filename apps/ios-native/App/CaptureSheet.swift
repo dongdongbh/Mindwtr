@@ -203,16 +203,28 @@ struct CaptureSheet: View {
 
             if !model.capture.objects("preview").isEmpty {
                 ScrollView(.horizontal, showsIndicators: false) {
+                    let preview = model.capture.objects("preview")
                     HStack(spacing: 6) {
-                        let preview = model.capture.objects("preview")
                         ForEach(preview.indices, id: \.self) { index in
-                            let entry = preview[index]
-                            Text((entry.text("label").isEmpty ? "" : entry.text("label") + ": ") + entry.text("value"))
-                                .rnFont(12, .medium).foregroundStyle(entry.text("tone") == "warning" ? palette.warning : palette.secondary)
-                                .padding(.horizontal, 8).padding(.vertical, 5)
-                                .background(palette.filter, in: Capsule())
+                            let entry = preview[index], keep = entry.object("keepAsText")
+                            HStack(spacing: 0) {
+                                Text((entry.text("label").isEmpty ? "" : entry.text("label") + ": ") + entry.text("value"))
+                                    .rnFont(12, .medium).foregroundStyle(entry.text("tone") == "warning" ? palette.warning : palette.secondary)
+                                    .padding(.leading, 8).padding(.trailing, keep.isEmpty ? 8 : 0).padding(.vertical, 5)
+                                if !keep.isEmpty {
+                                    Button { Task { await model.keepCaptureDateAsText(keep.text("text")) } } label: {
+                                        Image(systemName: "xmark").font(.system(size: 11, weight: .semibold)).foregroundStyle(palette.secondary)
+                                            .frame(width: 44, height: 44).contentShape(Rectangle())
+                                    }
+                                    .buttonStyle(.plain).padding(.vertical, -9)
+                                    .modifier(ModelDisabled { model.busy || model.retryNeeded })
+                                    .accessibilityLabel(keep.text("label")).accessibilityIdentifier("capture-keep-date-text")
+                                }
+                            }
+                            .background(palette.filter, in: Capsule())
                         }
                     }
+                    .frame(minHeight: preview.contains { !$0.object("keepAsText").isEmpty } ? 44 : nil)
                 }
                 .padding(.top, 8).accessibilityIdentifier("capture-preview")
             }
@@ -1001,6 +1013,7 @@ private struct CaptureTextInput: UIViewRepresentable {
         if context.coordinator.selectionRevision != selectionRevision {
             context.coordinator.selectionRevision = selectionRevision
             view.selectedRange = selection
+            context.coordinator.requestedInitialFocus = view.isFirstResponder
         }
         if view.isEditable != enabled || !context.coordinator.requestedInitialFocus {
             DispatchQueue.main.async { [weak view, weak coordinator = context.coordinator] in

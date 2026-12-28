@@ -331,6 +331,28 @@ final class CoreHostTests: XCTestCase {
         XCTAssertEqual(saved["status"] as? String, "next")
     }
 
+    func testCaptureKeepsADetectedDateAsText() async throws {
+        let core = host()
+        _ = try await core.start()
+        let text = "Call Sam on Friday"
+        func due(_ view: [String: Any]) -> [String: Any]? {
+            (view["preview"] as? [[String: Any]])?.first { $0["kind"] as? String == "due" }
+        }
+        let opened = try object(await core.call("captureOpenContext", argumentsJSON: json([json([String: Any]())])))
+        let view = try object(await core.call("captureView", argumentsJSON: json([json(["text": text, "options": try XCTUnwrap(opened["options"])])])))
+        let keep = try XCTUnwrap(due(view)?["keepAsText"] as? [String: Any])
+        XCTAssertEqual(Set(keep.keys), Set(["text", "label"]))
+        let edited = try object(await core.call("captureEdit", argumentsJSON: json([json(["text": text, "options": try XCTUnwrap(view["options"]),
+            "edit": ["type": "keepDateText", "value": try XCTUnwrap(keep["text"])]])])))
+        let kept = try XCTUnwrap(edited["view"] as? [String: Any]), options = try XCTUnwrap(kept["options"] as? [String: Any])
+        XCTAssertNil(due(kept)); XCTAssertEqual(options["keptDateText"] as? String, keep["text"] as? String)
+        let id = UUID().uuidString.lowercased()
+        _ = try await core.call("captureSubmit", argumentsJSON: json([json(["text": text, "options": options, "captureId": id, "openAfterSave": false])]))
+        await core.close()
+        let saved = try storedTask(id)
+        XCTAssertEqual(saved["title"] as? String, text); XCTAssertTrue(saved["dueDate"] is NSNull)
+    }
+
     func testProjectCaptureTakesItsStatusFromTheSettingAndKeepsItThroughAnEdit() async throws {
         _ = try await seedDestinationTask()
         let core = host()
