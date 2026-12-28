@@ -778,8 +778,8 @@ private struct CalendarAnchoredScroll<Content: View>: View {
                     }
 
 
-                    if maximum > 0, abs(position.offset - offset) <= 1,
-                       let previous = lastOffset, previous != offset {
+                    guard abs(position.offset - offset) <= 1 else { return }
+                    if maximum > 0, let previous = lastOffset, previous != offset {
                         anchor = Double(offset / position.pointsPerUnit)
                     }
                     lastOffset = offset
