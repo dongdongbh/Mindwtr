@@ -157,6 +157,9 @@ struct InboxScreen: View {
                     .accessibilityIdentifier("visible-busy-probe")
                     .frame(maxWidth: .infinity, alignment: .trailing).allowsHitTesting(false)
             }
+            if let element = SpokenActionProbe.element {
+                SpokenActionProbe(element: element).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+            }
             #endif
         })
     }
@@ -927,6 +930,39 @@ final class KeptTabListAccessibilityView: UIView {
 enum VisibleBusyProbe {
     static let enabled = ProcessInfo.processInfo.arguments.contains("--native-ui-test-visible-busy-probe")
 }
+
+private struct SpokenActionProbe: View {
+    static let element: String? = {
+        let arguments = ProcessInfo.processInfo.arguments
+        guard let flag = arguments.firstIndex(of: "--native-ui-test-spoken-actions"), flag + 1 < arguments.count else { return nil }
+        return arguments[flag + 1]
+    }()
+
+    let element: String
+    @State private var names: [String] = []
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Text("spoken=" + names.joined(separator: ",")).accessibilityIdentifier("spoken-actions-probe")
+            ForEach(names, id: \.self) { name in
+                Button(name) { perform(name) }.frame(minWidth: 44, minHeight: 44).accessibilityIdentifier("spoken-action-" + name)
+            }
+        }
+        .task {
+            while true {
+                let next = KeptTabAccessibilityProbe.spokenActions(of: element).map(\.name).sorted()
+                if next != names { names = next }
+                do { try await Task.sleep(nanoseconds: 500_000_000) } catch { return }
+            }
+        }
+    }
+
+    private func perform(_ name: String) {
+        guard let action = KeptTabAccessibilityProbe.spokenActions(of: element).first(where: { $0.name == name }) else { return }
+        if let handler = action.actionHandler { _ = handler(action) }
+        else { UIApplication.shared.sendAction(action.selector, to: action.target, from: action, for: nil) }
+    }
+}
 #endif
 
 @MainActor enum KeptTabAccessibilityProbe {
@@ -951,6 +987,25 @@ enum VisibleBusyProbe {
         if node.isAccessibilityElement { return }
         for child in children(of: node) { visit(child, into: &found, depth: depth + 1) }
     }
+
+    #if DEBUG || NATIVE_DEVICE_TEST
+    static func spokenActions(of identifier: String) -> [UIAccessibilityCustomAction] {
+        for case let scene as UIWindowScene in UIApplication.shared.connectedScenes {
+            if let window = scene.keyWindow, let actions = spokenActions(of: identifier, under: window, depth: 0) { return actions }
+        }
+        return []
+    }
+
+    private static func spokenActions(of identifier: String, under node: NSObject, depth: Int) -> [UIAccessibilityCustomAction]? {
+        guard depth < 400, !node.accessibilityElementsHidden else { return nil }
+        if let view = node as? UIView, view.isHidden { return nil }
+        if self.identifier(of: node) == identifier, node.isAccessibilityElement { return node.accessibilityCustomActions ?? [] }
+        for child in children(of: node) {
+            if let actions = spokenActions(of: identifier, under: child, depth: depth + 1) { return actions }
+        }
+        return nil
+    }
+    #endif
 
     static func identifier(of node: NSObject) -> String? {
         guard node.responds(to: #selector(getter: UIAccessibilityIdentification.accessibilityIdentifier)),

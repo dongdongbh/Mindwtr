@@ -22114,14 +22114,13 @@ final class FoundationUITests: XCTestCase {
     }
 
     private func myOrderOpenContexts(_ app: XCUIApplication) {
-        boardEnabled(app.buttons["tab-menu"], timeout: 30)
-        boardTap(app, "tab-menu")
+        boardEnabled(app.buttons["tab-focus"], timeout: 30)
+        if !app.scrollViews["window-sidebar"].exists { boardTap(app, "tab-menu") }
         let contexts = app.buttons["menu-contexts"]
         boardEnabled(contexts)
-        if !contexts.isHittable {
-            revealPagedElement(app, contexts, in: app.scrollViews.containing(.button, identifier: "menu-contexts").firstMatch)
-        }
-        contexts.tap()
+        let menuScroll = app.scrollViews.containing(.button, identifier: "menu-contexts").firstMatch
+        if !contexts.isHittable && menuScroll.exists { revealPagedElement(app, contexts, in: menuScroll, requireHittable: false) }
+        boardTap(app, "menu-contexts")
         let chip = app.buttons["contexts-saved-filter-myorder-contexts"]
         boardEnabled(chip, timeout: 30)
         if !chip.isSelected { chip.tap() }
@@ -22173,6 +22172,7 @@ final class FoundationUITests: XCTestCase {
 
     func testMyOrderOfAFocusSavedFilter() { myOrderFocusFlow() }
     func testMyOrderOfAFocusSavedFilterLargestText() { myOrderFocusFlow() }
+    func testMyOrderOfAFocusSavedFilterLandscape() throws { try myOrderLandscape(myOrderFocusFlow) }
 
     private func myOrderFocusFlow() {
         continueAfterFailure = false
@@ -22188,6 +22188,7 @@ final class FoundationUITests: XCTestCase {
         XCTAssertFalse(app.buttons["focus-reorder-toggle"].exists)
         myOrderFocusSort(app, "manual")
         XCTAssertTrue(app.buttons["focus-saved-myorder-focus"].isSelected)
+        if name.contains("Landscape") { XCTAssertGreaterThan(app.frame.width, app.frame.height) }
         myOrderShot(app, "Focus My order on")
         myOrderOpenReorder(app, "focus-reorder-toggle")
         XCTAssertEqual(app.staticTexts["focus-reorder-title"].label, "Desk focus")
@@ -22209,6 +22210,41 @@ final class FoundationUITests: XCTestCase {
 
     func testMyOrderOfAContextsSavedFilter() { myOrderContextsFlow() }
     func testMyOrderOfAContextsSavedFilterLargestText() { myOrderContextsFlow() }
+    func testMyOrderOfAContextsSavedFilterLandscape() throws { try myOrderLandscape(myOrderContextsFlow) }
+
+    private func myOrderLandscape(_ flow: () -> Void) throws {
+        try XCTSkipIf(UIDevice.current.userInterfaceIdiom != .pad, "Needs an iPad")
+        XCUIDevice.shared.orientation = .landscapeLeft
+        defer { XCUIDevice.shared.orientation = .portrait }
+        flow()
+    }
+
+    func testMyOrderSpokenMoveActionsMoveTheTask() {
+        continueAfterFailure = false
+        let app = uiApp()
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, myOrderSeed()),
+                               "--native-ui-test-spoken-actions", "focus-reorder-row-" + Self.myOrderTasks[1].0,
+                               "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        app.launch(); defer { app.terminate() }
+        myOrderOpenContexts(app); myOrderContextsSort(app, "title"); myOrderContextsSort(app, "manual")
+        myOrderOpenReorder(app, "contexts-reorder-toggle")
+        myOrderPlace(app, 2, 2); myOrderSpoken(app, ["Move up", "Move down"])
+        app.buttons["spoken-action-Move up"].tap()
+        myOrderPlace(app, 2, 1); myOrderPlace(app, 1, 2); myOrderSpoken(app, ["Move down"])
+        app.buttons["spoken-action-Move down"].tap()
+        myOrderPlace(app, 2, 2); myOrderSpoken(app, ["Move up", "Move down"])
+        app.buttons["spoken-action-Move down"].tap()
+        myOrderPlace(app, 2, 3); myOrderPlace(app, 3, 2); myOrderSpoken(app, ["Move up"])
+        XCTAssertFalse(app.staticTexts["focus-reorder-error"].exists)
+        myOrderShot(app, "My order after spoken moves")
+        boardTap(app, "focus-reorder-done")
+        myOrderShown(app, [1, 3, 2])
+    }
+
+    private func myOrderSpoken(_ app: XCUIApplication, _ names: [String]) {
+        expectation(for: NSPredicate(format: "label == %@", "spoken=" + names.sorted().joined(separator: ",")), evaluatedWith: app.staticTexts["spoken-actions-probe"])
+        waitForExpectations(timeout: 15)
+    }
 
     private func myOrderContextsFlow() {
         continueAfterFailure = false
@@ -22218,6 +22254,7 @@ final class FoundationUITests: XCTestCase {
         myOrderOpenContexts(app)
         XCTAssertFalse(app.buttons["contexts-reorder-toggle"].exists)
         myOrderContextsSort(app, "manual")
+        if name.contains("Landscape") { XCTAssertGreaterThan(app.frame.width, app.frame.height) }
         myOrderShot(app, "Contexts My order on")
         myOrderOpenReorder(app, "contexts-reorder-toggle")
         XCTAssertEqual(app.staticTexts["focus-reorder-title"].label, "Desk contexts")
@@ -22230,7 +22267,8 @@ final class FoundationUITests: XCTestCase {
         boardTap(app, "contexts-sort")
         boardEnabled(app.buttons["contexts-sort-manual"]); XCTAssertTrue(app.buttons["contexts-sort-manual"].isSelected)
         myOrderShot(app, "Contexts sort menu")
-        boardTap(app, "contexts-sort-close")
+        let closeSort = app.buttons["contexts-sort-close"]
+        boardEnabled(closeSort); closeSort.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         XCTAssertTrue(app.buttons["contexts-sort-close"].waitForNonExistence(timeout: 20))
         if name.contains("Largest") { return }
         myOrderShown(app, [2, 3, 1])
