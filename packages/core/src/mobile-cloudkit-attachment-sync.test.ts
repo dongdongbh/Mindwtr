@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AppData, Attachment } from './types';
 import { holdRestoreUndoAttachments, resetRestoreUndoAttachmentHold, settingsWithPurgedParentAttachmentDeletes } from './attachment-cleanup';
 import { runMobileAttachmentCleanup } from './mobile-attachment-cleanup';
@@ -304,7 +304,8 @@ describe('iCloud attachment deletes in a full sync', () => {
         return { ...f, disk, cloud, events, run, pending, cleanup, cleanupIsDue };
     };
 
-    afterEach(() => resetRestoreUndoAttachmentHold());
+    beforeEach(() => { vi.useFakeTimers({ toFake: ['Date'], now: new Date(SYNC_AT) }); });
+    afterEach(() => { vi.useRealTimers(); resetRestoreUndoAttachmentHold(); });
 
     it.each([
         ['edited', editedElsewhere, 'Edited later'],
