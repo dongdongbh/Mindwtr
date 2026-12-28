@@ -11,6 +11,7 @@ const holdsOnlyStrings = (xml, names) => {
 
 const PLANNED = {
     'shared_prefs/workspace-boot.xml': isEmptyMap,
+    'shared_prefs/kvaesitso.xml': isEmptyMap,
     'shared_prefs/mindwtr_reminder_strings.xml': (xml) => holdsOnlyStrings(xml, ['channelName', 'actions']),
 };
 
