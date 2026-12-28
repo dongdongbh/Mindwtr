@@ -10,16 +10,16 @@ const openView = async (page: Page, view: string, width: number) => {
     await page.setViewportSize({ width, height: 800 });
 };
 
-const seedLists = async (page: Page, count: number) => {
+const seedLists = async (page: Page, count: number, presentation: 'inline' | 'modal' = 'inline') => {
     await dismissOnboarding(page);
     await seedAppData(page, {
         tasks: [
             ...seedTasks('Inbox task', count, { status: 'inbox' }),
             ...seedTasks('Waiting task', count, { status: 'waiting' }),
-            ...seedTasks('Garden task', count, { status: 'next', projectId: PROJECT.id }),
+            ...seedTasks('Garden task', count, { status: 'next', projectId: PROJECT.id }).map((task, order) => ({ ...task, order })),
         ],
         projects: [PROJECT],
-        settings: { gtd: { taskEditor: { presentation: 'inline' } } },
+        settings: { gtd: { taskEditor: { presentation } } },
     });
 };
 
@@ -88,4 +88,49 @@ for (const width of [1200, 480]) {
             });
         });
     }
+}
+
+const saveAndEditInProject = async (page: Page, width: number) => {
+    await page.setViewportSize({ width: 1200, height: 800 });
+    await page.goto('/?view=projects');
+    await page.getByText(PROJECT.title, { exact: true }).first().click();
+    await expect(page.getByText('Garden task 1', { exact: true })).toBeVisible();
+    await expect(page.locator('[data-virtualized-task-list="true"]')).toBeVisible();
+    await page.setViewportSize({ width, height: 800 });
+    await page.locator('[data-project-workspace]').getByRole('button', { name: 'Add Task', exact: true }).first().click();
+    const dialog = page.getByRole('dialog');
+    await dialog.getByRole('combobox').first().fill('Order the seeds');
+    await dialog.getByRole('button', { name: 'Save & edit', exact: true }).click();
+    await expect(dialog.getByRole('button', { name: 'Save & edit', exact: true })).toHaveCount(0);
+    await expect(page.locator('[data-index="130"] [data-task-id]')).toBeVisible();
+};
+
+for (const width of [1200, 480]) {
+    test(`Save & edit in a project with 130 tasks shows the title at ${width} px`, async ({ page }) => {
+        await seedLists(page, 130);
+        await saveAndEditInProject(page, width);
+        await expectTitleStaysVisible(page);
+        await expect(page.locator('main form').getByRole('combobox', { name: 'Title', exact: true })).toHaveValue('Order the seeds');
+    });
+}
+
+for (const [place, presentation, width] of [['side pane', 'inline', 1700], ['dialog', 'modal', 1200]] as const) {
+    test.describe(`a new task that opens in the ${place}`, () => {
+        test.beforeEach(({ page }) => seedLists(page, 130, presentation));
+
+        test('has its row in view in a long project', async ({ page }) => {
+            await saveAndEditInProject(page, width);
+            await expect(page.getByRole('combobox', { name: 'Title', exact: true })).toHaveValue('Order the seeds');
+            await expect(page.locator('main [data-task-id]', { hasText: 'Order the seeds' })).toBeInViewport({ ratio: 0.9 });
+        });
+
+        test('has its row in view in a long Inbox', async ({ page }) => {
+            await openView(page, 'inbox', width);
+            const field = page.locator('main form').getByRole('combobox').first();
+            await field.fill('Order the seeds');
+            await field.press('Control+Enter');
+            await expect(page.getByRole('combobox', { name: 'Title', exact: true })).toHaveValue('Order the seeds');
+            await expect(page.locator('main [data-task-id]', { hasText: 'Order the seeds' })).toBeInViewport({ ratio: 0.9 });
+        });
+    });
 }

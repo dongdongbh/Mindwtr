@@ -25,6 +25,7 @@ export type SeedTask = {
     attachments?: Attachment[];
     timeEstimate?: TimeEstimate;
     priority?: TaskPriority;
+    order?: number;
 };
 
 export type SeedProject = {
@@ -95,6 +96,7 @@ export const seedAppData = async (page: Page, data: SeedData): Promise<void> => 
             ...(task.attachments ? { attachments: task.attachments } : {}),
             ...(task.timeEstimate ? { timeEstimate: task.timeEstimate } : {}),
             ...(task.priority ? { priority: task.priority } : {}),
+            ...(task.order === undefined ? {} : { order: task.order, orderNum: task.order }),
         })),
         projects: (data.projects ?? []).map((project) => ({
             ...project,

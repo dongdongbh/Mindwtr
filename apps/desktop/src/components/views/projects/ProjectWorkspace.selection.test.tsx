@@ -627,7 +627,10 @@ describe('ProjectWorkspace Select mode', () => {
         window.removeEventListener('mindwtr:quick-add', quickAddListener);
     });
 
-    it('renders a newly created save-and-edit task outside the initial virtualized project rows', () => {
+    it.each([
+        { state: 'open in the editor', isEdited: true },
+        { state: 'only highlighted', isEdited: false },
+    ])('renders a new task outside the initial virtualized project rows and centers it unless it is edited: $state', ({ isEdited }) => {
         const originalScrollIntoView = HTMLElement.prototype.scrollIntoView;
         const scrollIntoView = vi.fn();
         const existingTasks = Array.from({ length: 130 }, (_, index) => {
@@ -643,7 +646,7 @@ describe('ProjectWorkspace Select mode', () => {
         });
         const tasks = [...existingTasks, createdTask];
         act(() => {
-            useUiStore.setState({ editingTaskId: createdTask.id });
+            useUiStore.setState({ editingTaskId: isEdited ? createdTask.id : null });
         });
         HTMLElement.prototype.scrollIntoView = scrollIntoView;
 
@@ -656,7 +659,8 @@ describe('ProjectWorkspace Select mode', () => {
             expect(container.querySelector('[data-virtualized-task-list="true"]')).toBeInTheDocument();
             expect(container.querySelector('[data-index="130"]')).toBeInTheDocument();
             expect(getByText('New project task')).toBeInTheDocument();
-            expect(scrollIntoView).toHaveBeenCalledWith({ block: 'center', behavior: 'smooth' });
+            if (isEdited) expect(scrollIntoView).not.toHaveBeenCalled();
+            else expect(scrollIntoView).toHaveBeenCalledWith({ block: 'center', behavior: 'smooth' });
         } finally {
             HTMLElement.prototype.scrollIntoView = originalScrollIntoView;
         }
