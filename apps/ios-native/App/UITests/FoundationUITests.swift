@@ -48171,3 +48171,43 @@ extension FoundationUITests {
         XCTAssertTrue(app.buttons["Call Sam on Friday at the office"].waitForExistence(timeout: 20))
     }
 }
+
+extension FoundationUITests {
+    func testRowDatesUndoBringsBackTheOldDateWithItsTime() throws {
+        continueAfterFailure = false
+        let app = uiApp()
+        app.launchArguments = task191LaunchArguments(seedLibrary(app, seedDocument(tasks: [
+            seedTask("dates-undo-next", "Dates undo next", status: "next", ["dueDate": "2027-11-06T09:30"]),
+            seedTask("dates-undo-linked", "Dates undo linked", status: "next", ["startTime": "2026-11-05", "dueDate": "2026-11-06", "relativeStartOffset": ["amount": -1, "unit": "day"]]),
+            seedTask("dates-undo-inbox", "Dates undo inbox")])))
+        app.launch(); defer { app.terminate() }
+        let notice = app.staticTexts["task-rowDates-notice"], undo = app.buttons["task-rowDates-undo"], due = app.buttons["row-dates-dueDate"]
+        func open(_ id: String, _ scroll: String) {
+            let status = task192Reveal(app, "task-status-" + id, buttons: true, scrollID: scroll, scans: 60)
+            boardEnabled(status); status.tap(); boardTap(app, "task-status-dates"); boardEnabled(app.buttons["row-dates-save"], timeout: 30)
+        }
+        func save(_ preset: String?) {
+            if let preset {
+                let chip = app.buttons["row-dates-dueDate-quick-" + preset]
+                revealPagedElement(app, chip, in: app.scrollViews["row-dates-scroll"], outerEdge: true); boardEnabled(chip); chip.tap()
+                expectation(for: NSPredicate(format: "selected == true"), evaluatedWith: chip); waitForExpectations(timeout: 20)
+            }
+            boardTap(app, "row-dates-save"); XCTAssertTrue(app.buttons["row-dates-save"].waitForNonExistence(timeout: 30))
+        }
+        boardEnabled(app.buttons["tab-focus"], timeout: 40); boardTap(app, "tab-focus")
+        open("dates-undo-next", "focus-scroll"); let before = due.value as? String
+        save(nil); XCTAssertFalse(notice.waitForExistence(timeout: 2), "Nothing changed, so there is no message")
+        open("dates-undo-next", "focus-scroll"); save("tomorrow")
+        XCTAssertTrue(undo.waitForExistence(timeout: 5)); XCTAssertEqual(notice.label, "Dates updated")
+        let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = "Undo after a quick date change"; shot.lifetime = .keepAlways; add(shot)
+        undo.tap(); XCTAssertTrue(notice.waitForNonExistence(timeout: 20))
+        open("dates-undo-next", "focus-scroll"); XCTAssertEqual(due.value as? String, before); boardTap(app, "row-dates-cancel")
+        open("dates-undo-linked", "focus-scroll"); save("tomorrow")
+        XCTAssertTrue(notice.waitForExistence(timeout: 5)); XCTAssertFalse(undo.exists, "A linked start date has no exact Undo")
+        task736OpenInbox(app)
+        XCTAssertTrue(notice.waitForNonExistence(timeout: 20))
+        open("dates-undo-inbox", "inbox-scroll"); save("tomorrow")
+        XCTAssertTrue(notice.waitForExistence(timeout: 5)); XCTAssertFalse(undo.exists, "An Inbox task has no Undo")
+        XCTAssertFalse(app.buttons["persistence-retry"].exists)
+    }
+}

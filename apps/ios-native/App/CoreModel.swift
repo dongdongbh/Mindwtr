@@ -21116,7 +21116,16 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     private struct RowTaskDatesOwner {
         let context: RowTaskDatesContext
         let request: String
+        let opening: CoreObject?
     }
+    private struct RowTaskDatesUndoOrigin {
+        let context: RowTaskDatesContext
+        let oldDates: CoreObject
+        let savedScheduleBase: CoreObject
+        let noticeGeneration: Int
+    }
+    private var rowTaskDatesUndoOrigin: RowTaskDatesUndoOrigin?
+    private var rowTaskDatesOpening: CoreObject = [:]
     private(set) var rowTaskDatesPresented = false
     private(set) var rowTaskDatesModel: CoreObject = [:]
     private(set) var rowTaskDatesReading = false
@@ -21189,7 +21198,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
     private func presentRowTaskDates(_ context: RowTaskDatesContext) {
         rowTaskDatesContext = context; rowTaskDatesPresentationID = context.presentation
-        rowTaskDatesError = nil; rowTaskDatesFailureContext = nil; rowTaskDatesModel = [:]; rowTaskDatesScheduleBase = [:]
+        rowTaskDatesError = nil; rowTaskDatesFailureContext = nil; rowTaskDatesModel = [:]; rowTaskDatesScheduleBase = [:]; rowTaskDatesOpening = [:]
         rowTaskDatesPresented = true; readRowTaskDates()
     }
     func retireRowTaskDatesPresentation() {
@@ -21260,7 +21269,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 let value = try await query("editorModel", [context.row.text("id")], beforeDispatch: current)
                 guard current() else { return }
                 try validateRowTaskDatesModel(value, context: context)
-                rowTaskDatesScheduleBase = value.object("scheduleBase"); rowTaskDatesModel = value
+                rowTaskDatesScheduleBase = value.object("scheduleBase"); rowTaskDatesOpening = value; rowTaskDatesModel = value
             } catch {
                 if current() { rowTaskDatesError = self.userMessage(error) }
             }
@@ -21336,7 +21345,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 "taskRevision": context.row.text("taskRevision"), "source": "row",
                 "draft": rowTaskDatesModel.object("draft"), "scheduleBase": rowTaskDatesScheduleBase])
             guard request.utf8.count <= 2_100_000 else { throw CocoaError(.coderReadCorrupt) }
-            let owner = RowTaskDatesOwner(context: context, request: request)
+            let owner = RowTaskDatesOwner(context: context, request: request, opening: rowTaskDatesOpening)
             rowTaskDatesOwner = owner; busy = true; rowTaskDatesError = nil; rowTaskDatesFailureContext = nil; invalidatePreview()
             defer { if host === context.host { finishOperation() } }
             var dispatched = false
@@ -21403,8 +21412,74 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         rowTaskDatesOwner = nil; releaseRowTaskDatesRetry(owner.request); rowTaskDatesError = nil; rowTaskDatesFailureContext = nil
         if rowTaskDatesContext?.presentation == owner.context.presentation { retireRowTaskDatesPresentation() }
         guard rowTaskDatesWarm(owner.context) else { return }
+        var saved: CoreObject?
+        if owner.opening != nil { saved = try? await query("editorModel", [owner.context.row.text("id")]) }
+        else if rowTaskDatesUndoNoticeShown { taskActionNotice = [:] }
         do { try await readSelectedSurface() }
         catch { if rowTaskDatesWarm(owner.context), self.error == nil { self.error = self.userMessage(error) } }
+        guard rowTaskDatesWarm(owner.context), let opening = owner.opening, let saved else { return }
+        showRowTaskDatesNotice(opening: opening, saved: saved, context: owner.context)
+    }
+    private func showRowTaskDatesNotice(opening: CoreObject, saved: CoreObject, context: RowTaskDatesContext) {
+        let before = opening.object("draft"), after = saved.object("draft"), base = saved.object("scheduleBase")
+        guard ["startTime", "dueDate"].contains(where: { before.text($0) != after.text($0) }) else { return }
+        let exact = before.text("status") != "inbox" && before.text("status") == after.text("status")
+            && before.flag("focusedToday") == after.flag("focusedToday")
+            && opening.object("scheduleBase")["relativeStartOffset"] is NSNull && !base.isEmpty
+        showRowTaskDatesMessage(label("timeline.datesUpdated"), undoEnabled: exact)
+        rowTaskDatesUndoOrigin = exact ? .init(context: context, oldDates: before, savedScheduleBase: base,
+                                               noticeGeneration: taskActionNoticeGeneration) : nil
+    }
+    private func showRowTaskDatesMessage(_ message: String, undoEnabled: Bool = false) {
+        showTaskActionNotice(["operation": "rowDates", "source": "rowDates", "message": message,
+                              "undoLabel": label("common.undo"), "undoEnabled": undoEnabled])
+    }
+    private var rowTaskDatesUndoNoticeShown: Bool {
+        taskActionNotice.text("source") == "rowDates" && taskActionNotice.flag("undoEnabled")
+            && rowTaskDatesUndoOrigin?.noticeGeneration == taskActionNoticeGeneration
+    }
+    var rowTaskDatesUndoEnabled: Bool {
+        guard taskActionNotice.text("source") == "rowDates" else { return true }
+        guard rowTaskDatesUndoNoticeShown, let origin = rowTaskDatesUndoOrigin else { return false }
+        return host === origin.context.host && ready && !busy && !retryNeeded && !rowTaskDatesPending && !rowTaskDatesPresented
+            && workspaceAdmissionsOpen && !appLockConcealed && !appLockAuthenticating && applicationActive
+            && notificationResponseContextIsClean(allowingReviewGuide: true, allowingProjectNotes: selectedSurface == .project)
+    }
+    private func undoRowTaskDates() async {
+        guard rowTaskDatesUndoEnabled, let origin = rowTaskDatesUndoOrigin else { return }
+        if selectedSurface == .project { guard await flushProjectNotesEdit(), rowTaskDatesUndoEnabled else { return } }
+        let context = RowTaskDatesContext(host: origin.context.host, presentation: UUID(), context: taskCardPresentationContext,
+                                          foreground: foregroundSyncGeneration, row: origin.context.row)
+        let id = context.row.text("id")
+        @MainActor func warm() -> Bool { rowTaskDatesWarm(context) }
+        busy = true; invalidatePreview()
+        defer { if host === context.host { finishOperation() } }
+        var owner: RowTaskDatesOwner?, dispatched = false
+        do {
+            var latest = try await query("editorModel", [id], beforeDispatch: warm)
+            let revision = latest.text("taskRevision")
+            for field in ["startTime", "dueDate"] where latest.object("draft").text(field) != origin.oldDates.text(field) {
+                latest = try await query("editDraft", [try json(["id": id, "draft": latest.object("draft"),
+                    "edit": ["type": "date", "field": field, "value": origin.oldDates.text(field)]])], beforeDispatch: warm)
+            }
+            let reversed = RowTaskDatesOwner(context: context, request: try json(["id": id, "requestId": UUID().uuidString.lowercased(),
+                "taskRevision": revision, "source": "row", "draft": latest.object("draft"),
+                "scheduleBase": origin.savedScheduleBase]), opening: nil)
+            owner = reversed; rowTaskDatesOwner = reversed; rowTaskDatesError = nil; rowTaskDatesFailureContext = nil
+            let result = try await query("rowTaskDates", [reversed.request], beforeDispatch: {
+                guard self.rowTaskDatesOwned(reversed), warm() else { return false }
+                dispatched = true; return true
+            })
+            try await acknowledgeRowTaskDates(result, owner: reversed)
+        } catch {
+            if let owner, rowTaskDatesOwned(owner) {
+                guard !dispatched || isDefiniteRejection(error) else { handleRowTaskDatesError(error, owner: owner); return }
+                rowTaskDatesOwner = nil; releaseRowTaskDatesRetry(owner.request)
+            }
+            guard warm() else { return }
+            showRowTaskDatesMessage(label(error.localizedDescription.hasPrefix("STALE_REVISION:")
+                ? "timeline.dateUndoConflict" : "timeline.dateUndoFailed"))
+        }
     }
     private func settleRowTaskDatesReceipt(on receiptHost: CoreHost) async throws -> Bool {
         guard let owner = rowTaskDatesOwner else { return false }
@@ -43458,6 +43533,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             await undoRowTaskDelete(); return
         }
         if taskActionNotice.text("operation") == "checklistMove" { await undoTaskChecklistMove(); return }
+        if taskActionNotice.text("source") == "rowDates" { await undoRowTaskDates(); return }
         if taskActionNotice.text("source") == "project", taskActionNotice.text("operation") == "projectBulkDelete" {
             await undoProjectTaskDelete(); return
         }

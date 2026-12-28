@@ -42983,6 +42983,36 @@ extension CoreHostTests {
         await replacement.close()
     }
 
+    func testOrdinaryRowDatesHostUndoIsTheReverseSaveAndKeepsALaterChange() async throws {
+        let id = try await seedDestinationTask(), seed = try SQLiteBridge(url: database)
+        _ = try seed.execute("UPDATE tasks SET status='next',startTime=NULL,dueDate='2026-11-06T09:30',relativeStartOffset=NULL,recurrence=NULL,showFutureRecurrence=0 WHERE id=?",
+            parametersJSON: json([id])); seed.close()
+        let core = host(bundleURL: try dateBundle(at: "2026-10-02T13:00:00.000Z")); _ = try await core.start()
+        func model() async throws -> [String: Any] { try object(await core.call("editorModel", argumentsJSON: json([id]))) }
+        func save(start: String, due: String, base: Any? = nil) async throws {
+            var opening = try await model()
+            var draft = try XCTUnwrap(opening["draft"] as? [String: Any])
+            for (field, value) in [("startTime", start), ("dueDate", due)] where draft[field] as? String != value {
+                let edited = try object(await core.call("editDraft", argumentsJSON: json([json(["id": id, "draft": draft,
+                    "edit": ["type": "date", "field": field, "value": value]])])))
+                draft = try XCTUnwrap(edited["draft"] as? [String: Any])
+            }
+            if let base { opening["scheduleBase"] = base }
+            _ = try await core.call("rowTaskDates", argumentsJSON: json([json(ordinaryRowDatesHostRequest(id: id, opening: opening, draft: draft))]))
+        }
+        try await save(start: "2026-11-04", due: "2026-11-08")
+        let saved = try await model()
+        try await save(start: "", due: "2026-11-06T09:30", base: XCTUnwrap(saved["scheduleBase"]))
+        let undone = try storedTask(id)
+        XCTAssertEqual(undone["dueDate"] as? String, "2026-11-06T09:30"); XCTAssertTrue(undone["startTime"] is NSNull)
+        try await save(start: "", due: "2026-11-08")
+        let changed = try await model(), kept = try XCTUnwrap(changed["scheduleBase"])
+        try await save(start: "", due: "2026-11-20")
+        await expectFailure("STALE_REVISION") { try await save(start: "", due: "2026-11-06T09:30", base: kept) }
+        await core.close()
+        XCTAssertEqual(try storedTask(id)["dueDate"] as? String, "2026-11-20")
+    }
+
     func testOrdinaryRowDatesHostEditedDraftFailedCommitWarmColdKeepsExactDates() async throws {
         let id = try await seedDestinationTask(), seed = try SQLiteBridge(url: database)
         _ = try seed.execute("UPDATE tasks SET status='inbox',startTime=NULL,dueDate=NULL,relativeStartOffset=NULL,recurrence=NULL,showFutureRecurrence=0,createdAt=?,updatedAt=? WHERE id=?",

@@ -111,6 +111,7 @@ RN's App Intents and Siri code lives in `apps/mobile`; this client compiles only
 - Code: `apps/ios-native/App/InboxScreen.swift`, `apps/ios-native/App/ListFilterControls.swift`
 - Checks: `apps/ios-native/App/UITests/FoundationUITests.swift` (testInboxSort…, testInboxFilters…, testTask157InboxCompletion…)
 - Notes: Inbox filters last for the session only and reset on restart. The Group choice stays after a restart, on this device only (`mindwtr:view:inbox:groupBy:v1`, as on Android; RN forgets it). Swiping a task row shows Done and Focus on one side and Organize, Dates and Delete on the other; Done uses an empty circle, as in RN (#1480). While the app is open, the shown task list reads again at the first minute after a row's due colour or age changes (core `meta.validUntil`), so a timed due date turns overdue on time (#1360).
+- Dates (#1728): after a save that changed Start or Due, a message says "Dates updated" and offers Undo (`task-rowDates-notice`, `task-rowDates-undo`). Undo brings back the old dates with their times. If a date of the task changed again meanwhile, Undo changes nothing and says so. There is no Undo when the task was in Inbox, when the save also changed the status or the star, or when Start was linked to Due. Checks: testRowDatesUndoBringsBackTheOldDateWithItsTime, `CoreHostTests` testOrdinaryRowDatesHostUndoIsTheReverseSaveAndKeepsALaterChange.
 
 ## Task row status symbol
 

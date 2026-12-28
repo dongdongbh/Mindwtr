@@ -418,7 +418,7 @@ struct InboxScreen: View {
                     .safeAreaInset(edge: .top) {
                         VStack(spacing: 0) {
                             TaskRowMutationRetryBanners(model: model, palette: palette)
-                            if model.taskActionNotice.text("source") == "rowDelete" { taskActionNoticeView }
+                            if ["rowDelete", "rowDates"].contains(model.taskActionNotice.text("source")) { taskActionNoticeView }
                         }
                     }
                     .disabled(model.rowTaskDatesPresented || model.rowTaskDestinationPresented || model.taskChecklistMovePresented || model.rowTaskBackdatePresented || model.mindSweepPresented || model.processInboxPresented)
@@ -576,7 +576,7 @@ struct InboxScreen: View {
                                         Text(model.taskActionNotice.text("undoLabel"))
                                             .frame(minWidth: 44, minHeight: 44)
                                             .contentShape(Rectangle())
-                                    }.modifier(ModelDisabled { model.busy || model.retryNeeded || model.referenceProjectNextActionPending || !model.projectTaskActionUndoEnabled || !model.taskChecklistMoveUndoEnabled || !model.rowTaskDeleteUndoEnabled })
+                                    }.modifier(ModelDisabled { model.busy || model.retryNeeded || model.referenceProjectNextActionPending || !model.projectTaskActionUndoEnabled || !model.taskChecklistMoveUndoEnabled || !model.rowTaskDeleteUndoEnabled || !model.rowTaskDatesUndoEnabled })
                                         .accessibilityIdentifier("task-" + model.taskActionNotice.text("operation") + "-undo")
                                 }
                             }.padding(12).frame(maxWidth: .infinity, alignment: .leading)
