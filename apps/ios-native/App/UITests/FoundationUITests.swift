@@ -4789,11 +4789,12 @@ final class FoundationUITests: XCTestCase {
         try super.setUpWithError()
         continueAfterFailure = false
         XCUIDevice.shared.orientation = .portrait
-        restoreLightAppearance()
+        restoreAppearance()
     }
 
-    private func restoreLightAppearance() {
-        if XCUIDevice.shared.appearance != .light { XCUIDevice.shared.appearance = .light }
+    private func restoreAppearance() {
+        let look: XCUIDevice.Appearance = ProcessInfo.processInfo.environment["MINDWTR_UI_DARK"] == "1" ? .dark : .light
+        if XCUIDevice.shared.appearance != look { XCUIDevice.shared.appearance = look }
     }
 
     private func screenLuminance(_ app: XCUIApplication) -> Double? {
@@ -4842,7 +4843,7 @@ final class FoundationUITests: XCTestCase {
         task701Application?.terminate(); task701Application = nil
         task586Application?.terminate()
         task586Application = nil
-        restoreLightAppearance()
+        restoreAppearance()
         try super.tearDownWithError()
     }
 
