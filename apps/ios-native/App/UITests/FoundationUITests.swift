@@ -48589,6 +48589,21 @@ extension FoundationUITests {
         XCTAssertTrue(app.buttons["process-inbox-close"].waitForNonExistence(timeout: 20))
     }
 
+    func testClosingProcessInboxAfterAProjectVisitSavesTheTypedTitle() throws {
+        let app = projectVisitApp(); defer { app.terminate() }
+        app.launch(); boardEnabled(app.buttons["inbox-process-primary"], timeout: 40)
+        boardTap(app, "inbox-process-primary")
+        let first = projectVisitChoose(app)
+        projectVisitOpen(app)
+        boardTap(app, "project-back")
+        projectVisitExpectChoices(app)
+        boardTap(app, "process-inbox-close")
+        XCTAssertTrue(app.buttons["process-inbox-close"].waitForNonExistence(timeout: 20), "The first Close saves the title and closes")
+        let row = app.buttons["task-title-" + first]
+        XCTAssertTrue(row.waitForExistence(timeout: 20))
+        XCTAssertTrue(row.label.contains("Typed before the visit"), row.label)
+    }
+
     func testLargeProjectVisitWaitsBehindATabAndOffersTypedTextWhenTheItemIsDone() throws {
         try XCTSkipIf(UIDevice.current.userInterfaceIdiom == .phone, "A phone shows no tab bar on the project page")
         XCUIDevice.shared.orientation = .landscapeLeft
