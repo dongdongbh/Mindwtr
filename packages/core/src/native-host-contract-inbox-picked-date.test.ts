@@ -1,4 +1,5 @@
 import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
+import savedBy141 from './saved-inbox-journals-v1.4.1.fixtures.json';
 import { consoleLogger, setLogger, type LogPayload } from './logger';
 import { createNativeHostContract } from './native-host-contract';
 import type { ProcessInboxDraftEdit } from './process-inbox-model';
@@ -17,10 +18,14 @@ const reply = <T,>(result: { ok: true; value: T } | { ok: false; error: { messag
 type App = 'iPhone' | 'Android';
 type Setup = { app?: App; scheduleEnabled?: boolean; defaultScheduleTime?: string };
 
-const openInbox = async ({ app = 'iPhone', scheduleEnabled = false, defaultScheduleTime }: Setup = {}) => {
+const emptyStore = async () => {
     await flushPendingSave();
     resetForTests();
     useTaskStore.setState({ _allTasks: [], _allProjects: [], _allSections: [], _allAreas: [] });
+};
+
+const openInbox = async ({ app = 'iPhone', scheduleEnabled = false, defaultScheduleTime }: Setup = {}) => {
+    await emptyStore();
     const gtd = { ...(defaultScheduleTime ? { defaultScheduleTime } : {}), ...(scheduleEnabled ? { inboxProcessing: { scheduleEnabled } } : {}) };
     let durable: AppData = {
         tasks: [{ id: 'item', title: 'Item', status: 'inbox', reviewAt: '2026-12-01', contexts: [], tags: [],
@@ -210,5 +215,45 @@ describe('Process Inbox after a date was picked and the person chose something e
         expect(left).toHaveLength(1);
         expect(left[0]).toMatchObject({ message: 'Process Inbox left a picked date out', context: { step: 'later', action: 'skip' } });
         expect(JSON.stringify(left)).not.toMatch(/Typed|2026-12-28/);
+    });
+
+    describe.each(['startTime', 'reviewAt'] as const)('an unfinished 1.4.1 save after %s was picked and cleared', (field) => {
+        const openLibrary = async () => {
+            await emptyStore();
+            let durable = structuredClone(savedBy141.library) as unknown as AppData;
+            setStorageAdapter({ getData: async () => structuredClone(durable), saveData: async (data) => { durable = structuredClone(data); } });
+            const host = createNativeHostContract();
+            reply(await host.activate({ writeSafetyReady: true }));
+            return { host, saved: () => durable.tasks.find((task) => task.id === `cleared-${field}`) };
+        };
+        const journal = () => structuredClone(savedBy141.journals[field]) as unknown as Parameters<
+            ReturnType<typeof createNativeHostContract>['inboxPreparedCommit']>[0];
+
+        it('is accepted at start and finished as 1.4.1 prepared it', async () => {
+            const lines: LogPayload[] = [];
+            const { host, saved } = await openLibrary();
+            setLogger((payload) => lines.push(payload));
+            expect(host.inboxPreparedValidate(journal())).toMatchObject({ ok: true });
+            expect(lines.filter((line) => line.context?.releaseCheck === 'v1.4.1/ios-save-journal-older-version')).toHaveLength(1);
+            reply(await host.inboxPreparedCommit(journal()));
+            await flushPendingSave();
+            expect(saved()).toMatchObject({ title: 'Typed title', rev: 2 });
+            expect(saved()?.startTime).toBeUndefined();
+            expect(saved()?.reviewAt).toBe(field === 'reviewAt' ? undefined : '2026-12-01');
+        });
+
+        it('is still refused when the request holds a date or never cleared one', async () => {
+            const { host } = await openLibrary();
+            const withDate = journal();
+            const event = withDate.prepared.witness.preparedDecision!;
+            if (!event.ok || !('fields' in event.event)) throw new Error('Expected fields');
+            event.event.fields = { ...event.event.fields, [field]: '2030-01-01' };
+            withDate.prepared.effect.tasks[0].after[field] = '2030-01-01';
+            const neverCleared = journal();
+            neverCleared.prepared.witness.draft.dirtyScheduleFields = [];
+            for (const forged of [withDate, neverCleared]) {
+                expect(host.inboxPreparedValidate(forged)).toMatchObject({ ok: false, error: { code: 'INVALID_INPUT' } });
+            }
+        });
     });
 });

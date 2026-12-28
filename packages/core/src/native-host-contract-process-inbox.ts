@@ -1,4 +1,4 @@
-import { matchesSavedJournal } from './saved-journal-match';
+import { acceptOlderSavedJournal, matchesSavedJournal } from './saved-journal-match';
 import { DEFAULT_PROJECT_COLOR } from './color-constants';
 import { logInfo } from './logger';
 import { normalizeFocusTaskLimit } from './focus-utils';
@@ -229,6 +229,12 @@ const dateRequest = (witness: NativeInboxWitness, kind: ProcessInboxCommitKind) 
     now: new Date(witness.preparedAt),
 });
 
+const clearsOnlyOlderVersionsWrote = ({ draft, undefinedFields: saved }: NativeInboxWitness, planned: PreparedProcessInboxCommit) => {
+    const writes = (paths: string[][], field: string) => paths.some((path) => path.join('.') === `event.fields.${field}`);
+    return (['startTime', 'dueDate', 'reviewAt'] as const).filter((field) => draft[field] === null
+        && draft.dirtyScheduleFields.includes(field) && writes(saved, field) && !writes(undefinedFields(planned), field));
+};
+
 const planWrite = ({ request, witness, parseTitle, nextId, allowMembershipDiscovery = false, taskReminderDefault }: PlanningContext): Planned | Refused => {
     const { source, draft, plan, lists } = witness;
     const kind: NativeInboxDurableResult['kind'] = witness.decisionKind === null ? 'projectCreate'
@@ -305,8 +311,13 @@ const planWrite = ({ request, witness, parseTitle, nextId, allowMembershipDiscov
             if (witness.decisionRequest && !same(withFrozenDateValues(dateRequest(witness, witness.decisionKind!)),
                 withFrozenDateValues(witness.decisionRequest))) throw new Error('Invalid Inbox decision request');
         }
-        const computed = prepareProcessInboxDraftDecision({ task: source, draft: draftForDecision,
-            plan, settings: witness.settings, parseTitle }, decision, options);
+        const decide = (fields = options.fields) => prepareProcessInboxDraftDecision({ task: source, draft: draftForDecision,
+            plan, settings: witness.settings, parseTitle }, decision, { ...options, fields });
+        const planned = decide();
+        const olderClears = clearsOnlyOlderVersionsWrote(witness, planned);
+        const computed = olderClears.length > 0
+            ? decide({ ...options.fields, ...Object.fromEntries(olderClears.map((field) => [field, undefined])) }) : planned;
+        if (olderClears.length > 0) acceptOlderSavedJournal();
         if (!computed.ok) return { reason: computed.reason,
             ...(computed.reason === 'invalid-date-command' ? { invalidDateCommands: computed.invalidDateCommands } : {}) };
         if (witness.preparedDecision) {
