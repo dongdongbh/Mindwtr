@@ -324,6 +324,17 @@ describe('native host contract: More sheet and list views', () => {
         expect(archived?.type === 'task' && archived.row.readOnly).toBe(true);
     });
 
+    it('offers no Due date group in Reference, where core clears every due date', async () => {
+        freezeClock();
+        const { host } = await openHost(scenario('someday', 'sections'));
+        const view = value(host.getReferenceView({ offset: 0, limit: 100 }));
+        expect(view.group.options.map((option) => option.value)).toEqual(['none', 'context', 'area', 'project', 'tag']);
+        for (const groupBy of ['none', 'context', 'area', 'project', 'tag'] as const) {
+            expect(value(host.getReferenceView({ groupBy, offset: 0, limit: 100 })).groupBy).toBe(groupBy);
+        }
+        expect(host.getReferenceView({ groupBy: 'dueDate', offset: 0, limit: 100 })).toMatchObject({ ok: false, error: { code: 'INVALID_INPUT' } });
+    });
+
     it('accepts each list header token chip edit for Someday, Reference, and Done', async () => {
         freezeClock();
         const { host } = await openHost(scenario('someday', 'sections'));

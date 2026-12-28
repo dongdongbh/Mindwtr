@@ -31503,7 +31503,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
 
             inboxFoldPreferenceWritable = stored == nil && raw == nil
         }
-        if let groupBy = preferenceDefaults.string(forKey: inboxGroupPreference), validReferenceGroup(groupBy) {
+        if let groupBy = preferenceDefaults.string(forKey: inboxGroupPreference), validInboxGroup(groupBy) {
             inboxParams["groupBy"] = groupBy
         }
         inboxParams["collapsedGroupIds"] = inboxFoldIDs(inboxCollapsedGroups[inboxParams.text("groupBy")]) ?? []
@@ -31533,7 +31533,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         guard inboxGroupActionsEnabled,
               let choice = inbox.object("toolbar").object("group").objects("options").first(where: { $0.text("value") == axis }),
               Set(choice.object("edit").keys) == Set(["groupBy"]),
-              choice.object("edit").text("groupBy") == axis, validReferenceGroup(axis) else { return }
+              choice.object("edit").text("groupBy") == axis, validInboxGroup(axis) else { return }
         preferenceDefaults.set(axis, forKey: inboxGroupPreference)
         inboxParams["groupBy"] = axis
         inboxParams["collapsedGroupIds"] = inboxFoldIDs(inboxCollapsedGroups[axis]) ?? []
@@ -31553,7 +31553,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
               let section = items.first(where: {
                   $0.text("type") == "section" && $0.text("id").utf8.elementsEqual(id.utf8) && $0.flag("collapsible")
               }), Set(section.object("collapseEdit").keys) == Set(["collapsedGroupIds"]),
-              validReferenceGroup(inboxParams.text("groupBy")),
+              validInboxGroup(inboxParams.text("groupBy")),
               let ids = inboxFoldIDs(section.object("collapseEdit")["collapsedGroupIds"]) else { return }
         inboxParams["collapsedGroupIds"] = ids
         inboxPendingFold = (inboxParams.text("groupBy"), ids)
@@ -34602,7 +34602,11 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
 
 
     private func validReferenceGroup(_ value: String) -> Bool {
-        ["none", "dueDate", "context", "area", "project", "tag"].contains(value)
+        ["none", "context", "area", "project", "tag"].contains(value)
+    }
+
+    private func validInboxGroup(_ value: String) -> Bool {
+        value == "dueDate" || validReferenceGroup(value)
     }
 
     private func referenceFoldMap(_ value: Any?, preserveEmpty: Bool) -> [String: [String]] {
@@ -42073,7 +42077,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
               let returnedTotal = page["total"] as? Int, returnedTotal == total,
               let taskCount = page["count"] as? Int, taskCount >= 0,
               let rows = page["items"] as? [CoreObject], rows.count == count,
-              validReferenceGroup(page.text("groupBy")), inboxFoldIDs(page["collapsedGroupIds"]) != nil,
+              validInboxGroup(page.text("groupBy")), inboxFoldIDs(page["collapsedGroupIds"]) != nil,
               page.object("filters")["state"] is CoreObject, !page.text("sortBy").isEmpty else {
             throw CocoaError(.coderReadCorrupt)
         }

@@ -131,6 +131,10 @@ describe('useUiStore list options', () => {
         expect(options.nextGroupBy).toBe('none');
         expect(options.referenceGroupBy).toBe('area');
     });
+
+    it('falls back for a stored Due date group in Reference only', async () => {
+        expect(await hydrate({ nextGroupBy: 'dueDate', referenceGroupBy: 'dueDate' })).toMatchObject({ nextGroupBy: 'dueDate', referenceGroupBy: 'area' });
+    });
 });
 
 describe('useUiStore per-view grouping axes (#1063)', () => {

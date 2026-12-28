@@ -4065,6 +4065,9 @@ final class CoreHostTests: XCTestCase {
         XCTAssertEqual(view["total"] as? Int, 102)
         XCTAssertEqual(view["includeArchivedProjects"] as? Bool, false)
         XCTAssertEqual((view["archivedProjectsToggle"] as? [String: Any])?["value"] as? Bool, false)
+        XCTAssertEqual(((view["group"] as? [String: Any])?["options"] as? [[String: Any]])?.compactMap { $0["value"] as? String },
+                       ["none", "context", "area", "project", "tag"])
+        await expectFailure("INVALID_INPUT") { _ = try await read("reference", ["groupBy": "dueDate", "offset": 0, "limit": 50]) }
         var items = try XCTUnwrap(view["items"] as? [[String: Any]])
         for offset in [50, 100] {
             let page = try await read("reference", ["offset": offset, "limit": 50, "revision": revision])

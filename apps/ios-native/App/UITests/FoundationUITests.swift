@@ -12206,14 +12206,14 @@ final class FoundationUITests: XCTestCase {
         #else
         let mail = "message://%3Cid%40mail.example%3E", item = "x-devonthink-item://7AECE09A-FCC7-4193-BE9E-2D7461715306"
         let app = uiApp(), library = seedLibrary(app, seedDocument(tasks: [seedTask("app-links", "App links", status: "next",
-            ["isFocusedToday": true, "description": "[mail](\(mail)) and [item](\(item))\n\n[script](javascript:alert(1)) and [file](file:///etc/hosts)"])]))
+            ["isFocusedToday": true, "description": "[mail](\(mail)) and [item](\(item))\n\n[script](javascript:alert(1)) and [file](file:///etc/hosts) and [bare](obsidian:)"])]))
         app.launchArguments = ["--native-ui-test-library", library]
         app.launch(); boardEnabled(app.buttons["tab-focus"], timeout: 30); boardTap(app, "tab-focus")
         boardEnabled(app.buttons["task-title-app-links"]); app.buttons["task-title-app-links"].tap()
         boardEnabled(app.buttons["task-view-close"])
         XCTAssertTrue(app.links["mail"].waitForExistence(timeout: 10))
         XCTAssertEqual(app.links.allElementsBoundByIndex.map(\.label), ["mail", "item"])
-        for word in ["script", "file"] {
+        for word in ["script", "file", "bare"] {
             XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", word)).firstMatch.exists, word)
         }
         let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = "app-links"; shot.lifetime = .keepAlways; add(shot)
@@ -21680,6 +21680,33 @@ final class FoundationUITests: XCTestCase {
         referenceGroup(app, "area"); referenceFold(app, "task75-area-a", open: false)
         let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = "Reference restored grouping and folds"
         shot.lifetime = .keepAlways; add(shot); app.terminate()
+    }
+
+    func testReferenceHasNoDueDateGroupAndAStoredOneShowsAreasWhileInboxKeepsIt() {
+        let app = uiApp()
+        let library = ["--native-ui-test-library", seedLibrary(app, referenceViewSeed()), "-AppleLanguages", "(en-US)", "-AppleLocale", "en_US"]
+        func open(storedGroup: String) {
+            app.launchArguments = library + ["-nativeFoundation.reference.view", "{ groupBy = \(storedGroup); }"]
+            app.launch(); openReferenceSortTest(app)
+        }
+        open(storedGroup: "tag")
+        referenceFold(app, "tag:Task75 B", open: true)
+        app.terminate()
+        open(storedGroup: "dueDate")
+        referenceFold(app, "task75-area-a", open: true)
+        XCTAssertFalse(app.staticTexts["reference-error"].exists)
+        boardTap(app, "reference-overflow-button"); boardTap(app, "reference-group-action")
+        for group in ["none", "context", "area", "project", "tag"] {
+            XCTAssertTrue(app.buttons["reference-group-" + group].waitForExistence(timeout: 10), group)
+        }
+        XCTAssertTrue(app.buttons["reference-group-area"].isSelected)
+        XCTAssertFalse(app.buttons["reference-group-dueDate"].exists)
+        let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = "Reference group choices"
+        shot.lifetime = .keepAlways; add(shot)
+        app.terminate()
+        app.launchArguments = library; app.launch()
+        task736OpenInbox(app); task737ChooseGroup(app, "dueDate"); app.terminate()
+        app.launch(); task736OpenInbox(app); task737SelectedGroup(app, "dueDate"); app.terminate()
     }
 
     func testReferenceViewReadFailureAndColdRestart() {

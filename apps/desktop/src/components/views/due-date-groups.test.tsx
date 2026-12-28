@@ -103,7 +103,7 @@ describe('saved search grouped by due date (#1621)', () => {
 });
 
 const list = (status: TaskStatus) => <ListView title={status} statusFilter={status} />;
-const groupList = (key: 'nextGroupBy' | 'waitingGroupBy' | 'referenceGroupBy') => useUiStore.setState((state) => ({ listOptions: { ...state.listOptions, [key]: 'dueDate' } }));
+const groupList = (key: 'nextGroupBy' | 'waitingGroupBy') => useUiStore.setState((state) => ({ listOptions: { ...state.listOptions, [key]: 'dueDate' } }));
 
 describe('due date groups follow the day', () => {
     const screens: Array<[string, () => ReactNode]> = [
@@ -132,10 +132,10 @@ describe('due date groups follow the day', () => {
 });
 
 describe('due date groups in other lists', () => {
-    it('Reference shows a past date as Earlier, never as Overdue', () => {
-        setLibrary([makeTask('minutes', '2026-12-01', { status: 'reference' }), makeTask('agenda', '2026-12-30', { status: 'reference' })]);
-        groupList('referenceGroupBy');
-        expect(headings(renderScreen(list('reference')).container)).toEqual(['Tomorrow1', 'Earlier1']);
+    it.each([['reference', false], ['next', true], ['inbox', true]] as const)('the Group menu of %s offers Due date: %s', (status, offered) => {
+        const menu = renderScreen(list(status)).getByRole('combobox', { name: 'Group' });
+        fireEvent.click(menu);
+        expect(document.body.textContent?.includes('Due date')).toBe(offered);
     });
 
     it('a task completed in this visit stays under Overdue', async () => {

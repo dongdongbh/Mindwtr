@@ -454,6 +454,7 @@ export function buildSomedayViewModel(input: {
 
 export type StatusListKind = 'inbox' | 'reference' | 'done';
 export const TASK_LIST_GROUP_OPTIONS = ['none', 'dueDate', 'context', 'area', 'project', 'tag'] as const satisfies readonly TaskGroupBy[];
+export const REFERENCE_LIST_GROUP_OPTIONS = ['none', 'context', 'area', 'project', 'tag'] as const satisfies readonly TaskGroupBy[];
 
 export const DONE_LIST_GROUP_OPTIONS = ['none', 'completedDate', 'context', 'area', 'project', 'tag'] as const satisfies readonly TaskGroupBy[];
 export const REFERENCE_LIST_DEFAULT_GROUP_BY: TaskGroupBy = 'area';
@@ -634,7 +635,8 @@ export function buildStatusListModel(input: {
             ? { type: 'section', id: item.id, title: item.title, count: item.count, muted: item.muted === true, collapsible: item.collapsible === true, collapsed: item.collapsed === true }
             : { type: 'task', task: item.task, groupId: item.groupId ?? null }))
         : orderedTasks.map((task) => ({ type: 'task', task, groupId: null }));
-    const groupOptions: readonly TaskGroupBy[] = kind === 'done' ? DONE_LIST_GROUP_OPTIONS : TASK_LIST_GROUP_OPTIONS;
+    const groupOptions: readonly TaskGroupBy[] = kind === 'done' ? DONE_LIST_GROUP_OPTIONS
+        : kind === 'reference' ? REFERENCE_LIST_GROUP_OPTIONS : TASK_LIST_GROUP_OPTIONS;
     return {
         orderedTasks,
         items,

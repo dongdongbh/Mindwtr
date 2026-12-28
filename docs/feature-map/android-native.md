@@ -45,7 +45,7 @@ Every alert (questions, notices and errors) uses `ThemedAlert`, the native copy 
 
 - Reach: Inbox, Someday/Maybe, Reference, Done, Archived or Focus › Group › Project, Area, Context or Tags.
 - Code: `packages/core/src/task-row-meta.ts`, `packages/core/src/task-group-sections.ts`, `packages/core/src/native-host-contract.ts`, `packages/core/src/native-host-contract-menu-views.ts`, `packages/core/src/native-host-contract-inbox-view.ts`, `apps/android-native/android/app/src/main/java/tech/dongdongbh/mindwtr/pilot/TaskRowView.kt`
-- Due date (#1621): Inbox and Reference also have Group › Due date, with the same day headings as saved searches. Core gives a dated row a `validUntil` at midnight, so the headings change with the day while the list is open.
+- Due date (#1621): Inbox also has Group › Due date, with the same day headings as saved searches. Reference does not offer it, because core clears the due date of a Reference task; a stored Due date choice there shows areas. Core gives a dated row a `validUntil` at midnight, so the headings change with the day while the list is open.
 - Checks: `packages/core/src/native-host-contract-grouped-row-chips.test.ts`, `packages/core/src/native-host-contract-focus-controls.test.ts`
 - Notes: Core leaves out the row part that repeats the group heading: the project under its project (a task in a section keeps a section-only part in the same style), the area under its area, and only that group's context or tag, so the next context or tag moves up and its +N count drops by one (#1703). Rows in "No …" groups and ungrouped lists keep every part. `TaskRowItem` draws whatever parts core sends, so the Kotlin code did not change.
 

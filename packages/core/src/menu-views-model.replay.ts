@@ -24,7 +24,7 @@ import {
     getStatusListScreenText,
     REFERENCE_ARCHIVED_CHIP_ID,
     REFERENCE_LIST_DEFAULT_GROUP_BY,
-    TASK_LIST_GROUP_OPTIONS,
+    REFERENCE_LIST_GROUP_OPTIONS,
     selectSomedayTasks,
     selectStatusListTasks,
     type SomedayGroupBy,
@@ -748,7 +748,7 @@ export async function replayMenuViewsScenario(options: {
 
     const kind: StatusListKind = scenario.screen === 'reference' ? 'reference' : 'done';
     let storedReferenceGroupBy = scenario.storage?.[REFERENCE_GROUP_BY_KEY] ?? null;
-    const initialReferenceGroupBy = (TASK_LIST_GROUP_OPTIONS as readonly string[]).includes(storedReferenceGroupBy ?? '')
+    const initialReferenceGroupBy = (REFERENCE_LIST_GROUP_OPTIONS as readonly string[]).includes(storedReferenceGroupBy ?? '')
         ? storedReferenceGroupBy as TaskGroupBy : REFERENCE_LIST_DEFAULT_GROUP_BY;
     const storedDone = scenario.storage?.['mindwtr:view:done:v1'];
     const parsedDone = storedDone ? JSON.parse(storedDone) as { groupBy?: TaskGroupBy; sortBy?: TaskSortBy } : {};

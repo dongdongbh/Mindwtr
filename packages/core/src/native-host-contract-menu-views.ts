@@ -32,7 +32,7 @@ import {
     selectStatusListTasks,
     SOMEDAY_ATTRIBUTE_GROUP_PREFIX,
     SOMEDAY_GROUP_OPTIONS,
-    TASK_LIST_GROUP_OPTIONS,
+    REFERENCE_LIST_GROUP_OPTIONS,
     type DeferredProjectsSection,
     type ListFilterOptions,
     type SomedayGroupBy,
@@ -701,7 +701,7 @@ export function createMenuViewMethods(deps: MenuViewDeps) {
     };
 
     const readStatusParams = (kind: MenuStatusListKind, input: Record<string, unknown>) => {
-        const groupOptions: readonly string[] = kind === 'done' ? DONE_LIST_GROUP_OPTIONS : TASK_LIST_GROUP_OPTIONS;
+        const groupOptions: readonly string[] = kind === 'done' ? DONE_LIST_GROUP_OPTIONS : REFERENCE_LIST_GROUP_OPTIONS;
         const filters = readFilterState(input.filters);
         if (!filters
             || (input.groupBy !== undefined && !groupOptions.includes(input.groupBy as string))

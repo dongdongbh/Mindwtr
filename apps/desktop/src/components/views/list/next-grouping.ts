@@ -26,7 +26,7 @@ export type AgendaGroupBy = typeof AGENDA_AXES[number];
 export const SOMEDAY_AXES = [...FOCUS_AXES, 'viewSection'] as const;
 export type SomedayGroupBy = typeof SOMEDAY_AXES[number];
 
-export const REFERENCE_AXES = ['none', 'dueDate', 'context', 'area', 'project', 'tag'] as const;
+export const REFERENCE_AXES = ['none', 'context', 'area', 'project', 'tag'] as const;
 export type ReferenceGroupBy = typeof REFERENCE_AXES[number];
 
 

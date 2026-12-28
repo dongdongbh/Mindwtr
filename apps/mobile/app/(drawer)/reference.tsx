@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { View, StyleSheet, Platform } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { getStatusListScreenText, REFERENCE_LIST_DEFAULT_GROUP_BY, TASK_LIST_GROUP_OPTIONS } from '@mindwtr/core';
+import { getStatusListScreenText, REFERENCE_LIST_DEFAULT_GROUP_BY, REFERENCE_LIST_GROUP_OPTIONS } from '@mindwtr/core';
 import { workspaceSessionStorage } from '@/lib/workspace-session-storage';
 
 import { TaskList, type TaskListGroupBy } from '../../components/task-list';
@@ -19,7 +19,7 @@ export default function ReferenceScreen() {
   useEffect(() => {
     let active = true;
     void workspaceSessionStorage.getItem(GROUP_BY_STORAGE_KEY).then((saved) => {
-      if (active && !groupByTouched.current && TASK_LIST_GROUP_OPTIONS.some((option) => option === saved)) {
+      if (active && !groupByTouched.current && REFERENCE_LIST_GROUP_OPTIONS.some((option) => option === saved)) {
         setGroupBy(saved as TaskListGroupBy);
       }
     }).catch(() => undefined);
