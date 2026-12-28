@@ -44376,7 +44376,7 @@ extension FoundationUITests {
             projects: [seedProject(fixture.projectID, "UI13 Sequence", ["isSequential": true, "sequentialScope": "project"].merging(stamps) { $1 }),
                        seedProject(fixture.sectionProjectID, "UI13 Sections", ["order": 1, "isSequential": false, "perSectionFlow": true].merging(stamps) { $1 })],
             sections: [section(first, "First chain", 0), section(second, "Second chain", 1)],
-            settings: ["language": "en", "theme": "light", "taskSortBy": "default", "ai": ["enabled": false], "features": ["projects": true]])
+            settings: ["language": "en", "theme": "system", "taskSortBy": "default", "ai": ["enabled": false], "features": ["projects": true]])
     }
 
     private func reviewLaterOpenOverview(_ app: XCUIApplication) {
