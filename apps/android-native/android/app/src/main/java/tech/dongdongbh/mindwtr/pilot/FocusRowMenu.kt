@@ -6,6 +6,7 @@ import androidx.compose.ui.platform.LocalContext
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.GregorianCalendar
+import java.util.UUID
 
 
 data class FocusMenuIds(val defer: List<String>, val review: List<String>)
@@ -59,24 +60,31 @@ internal fun InboxViewModel.readFocusRowMenus(ids: FocusMenuIds, apply: (FocusRo
     }
 
 
-private fun datesSave(taskId: String, base: JSONObject, draft: JSONObject, refocus: Boolean) = JSONObject().put("taskId", taskId)
-    .put("base", base).put("draft", draft).put("defer", JSONObject().put("refocus", refocus))
-
-
-internal fun InboxViewModel.deferFocusTask(taskId: String, deferMenu: JSONObject, option: JSONObject) {
-    val base = deferMenu.getJSONObject("base")
-    val draft = option.getJSONObject("draft")
-    menu.command("taskDatesSave", datesSave(taskId, base, draft, refocus = false))
-    menu.whenIdle {
-        background(emptyList(), { runtime -> runtime.menuRead("taskDates", JSONObject().put("taskId", taskId).toString()).getJSONObject("sheet") }) { sheet, _ ->
-            if (sheet.getJSONObject("base").toString() != draft.toString()) return@background
-            val toast = option.getJSONObject("toast")
-            showToast(toast.getString("title"), toast.getString("message"), "info", t("common.undo"), 5_200) {
-                menu.whenIdle { menu.command("taskDatesSave", datesSave(taskId, draft, base, option.getBoolean("refocus"))) }
-            }
-        }
-    }
+internal fun deferSave(requestId: String, taskId: String, deferMenu: JSONObject, option: JSONObject): FailedAction {
+    val toast = option.getJSONObject("toast")
+    return FailedAction("taskDatesSave", requestId, JSONObject().put("taskId", taskId).put("base", deferMenu.getJSONObject("base"))
+        .put("draft", option.getJSONObject("draft")).put("defer", JSONObject().put("refocus", false)).toString(),
+        patch = mapOf("title" to toast.getString("title"), "message" to toast.getString("message")))
 }
+
+
+data class DatesToast(val title: String?, val message: String, val undoLabel: String?)
+
+
+internal fun datesToast(action: FailedAction, reply: JSONObject): DatesToast? {
+    if (!reply.optBoolean("changed")) return null
+    val offer = reply.optJSONObject("toast")
+    val message = action.patch["message"] ?: offer?.getString("message") ?: return null
+    return DatesToast(action.patch["title"] ?: offer?.getString("title"), message, offer?.getString("undoLabel"))
+}
+
+
+internal fun datesUndo(saved: FailedAction): JSONObject =
+    JSONObject().put("taskId", JSONObject(saved.title).getString("taskId")).put("undoOf", saved.id)
+
+
+internal fun InboxViewModel.deferFocusTask(taskId: String, deferMenu: JSONObject, option: JSONObject) =
+    menu.command(deferSave(UUID.randomUUID().toString(), taskId, deferMenu, option))
 
 
 internal fun InboxViewModel.pickFocusDefer(open: FocusRowMenu.Custom, day: String) =

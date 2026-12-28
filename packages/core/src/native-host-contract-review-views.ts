@@ -1149,10 +1149,11 @@ export function createReviewViewMethods(deps: ReviewViewDeps) {
                 const reviewAt = action.advance ? getAdvancedReviewDate(task.reviewAt, now) : undefined;
                 return refuseStaleTask(task.id, action.taskRevision) ?? written(
                     () => store.updateTask(task.id, { reviewAt }),
-                    { tone: 'success', title: task.title, message: t(action.advance ? 'review.advanceWeekDone' : 'review.markReviewedDone'), undo: {
-                        label: tFallback(t, 'common.undo', 'Undo'),
-                        action: { type: 'restoreTaskReview', taskId: task.id, reviewAt: task.reviewAt ?? null, expectedReviewAt: reviewAt ?? null },
-                    } },
+                    { tone: 'success', title: task.title, message: t(action.advance ? 'review.advanceWeekDone' : 'review.markReviewedDone'),
+                        undo: store.settings.undoNotificationsEnabled === false ? null : {
+                            label: tFallback(t, 'common.undo', 'Undo'),
+                            action: { type: 'restoreTaskReview', taskId: task.id, reviewAt: task.reviewAt ?? null, expectedReviewAt: reviewAt ?? null },
+                        } },
                 );
             }
             case 'restoreTaskReview': {

@@ -1187,6 +1187,8 @@ class MenuModel(internal val shell: InboxViewModel, private val saved: SavedStat
     }
 
 
+    internal fun command(action: FailedAction) = send(action)
+
     internal fun command(kind: String, input: JSONObject) = send(FailedAction(kind, UUID.randomUUID().toString(), input.toString()))
 
 
@@ -1627,6 +1629,9 @@ class MenuModel(internal val shell: InboxViewModel, private val saved: SavedStat
     private fun finish(action: FailedAction, reply: JSONObject) {
         when (action.kind) {
             "taskSwipeFocus" -> reply.optString("blocked").takeIf { it.isNotEmpty() }?.let { shell.showToast(reply.getString("blockedTitle"), it) }
+            "taskDatesSave" -> datesToast(action, reply)?.let { toast ->
+                shell.showToast(toast.title, toast.message, "info", toast.undoLabel) { whenIdle { command("taskDatesSave", datesUndo(action)) } }
+            }
             "taskChecklistMove" -> JSONObject(action.title).let { input -> shell.checklistMoved(input.getString("sourceId"), input.getString("targetId"), reply.getJSONObject("toast")) }
             "taskRowChecklistEdit" -> shell.rowChecklistSettled(JSONObject(action.title).getString("taskId"), RowChecklistOutcome.Written)
             "projectNextAction" -> shell.nextAction.done(reply)
