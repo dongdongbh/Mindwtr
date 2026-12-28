@@ -50,6 +50,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import org.json.JSONArray
 import org.json.JSONObject
@@ -208,7 +209,7 @@ fun ListSearchField(value: String, placeholder: String, modifier: Modifier, onCh
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search), modifier = modifier.semantics { contentDescription = placeholder }.testTag("list-search"),
         decorationBox = { inner ->
             Box(Modifier.height(40.dp).clip(shape).background(c.inputBg).padding(horizontal = 12.dp), contentAlignment = Alignment.CenterStart) {
-                if (value.isEmpty()) Text(placeholder, style = rnText(16, 400), color = c.secondaryText)
+                if (value.isEmpty()) Text(placeholder, style = rnText(16, 400), color = c.secondaryText, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 inner()
             }
         })

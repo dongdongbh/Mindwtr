@@ -69,3 +69,4 @@ Changes collected since the latest stable release.
 - Android: in Process Inbox, the Contexts and Tags fields are empty again after you add a value with + or with the Done key. Before, the text stayed in the field until you left it.
 - iPhone and Android: in Process Inbox, "More" no longer shows when it has nothing to show. Before, for example with Delegate it could open to an empty space.
 - Android: in Process Inbox, the counter at the top, such as "0/2 tasks", no longer breaks inside a word at a large text size. When it has too little room between the buttons, it stands below them.
+- Android: at a large text size, the hint in the search field of Contexts now ends with "…" when it is too long. Before, words of it were missing without a sign.
