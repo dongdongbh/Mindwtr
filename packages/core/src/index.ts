@@ -208,6 +208,7 @@ export * from './reference';
 export * from './project-grouping';
 export * from './focus-utils';
 export * from './undo-task-completion';
+export * from './undo-task-dates';
 export * from './undo-task-status-move';
 export { configureTaskReopenSnapshotStorage, TASK_REOPEN_FALLBACK_STATUS, type TaskReopenSnapshotStorage } from './task-reopen-snapshots';
 export * from './recently-completed-rows';

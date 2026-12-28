@@ -18,6 +18,7 @@ import {
 } from './task-editor-schedule';
 import { buildTaskRowSwipeActions, type TaskRowSwipeActions } from './task-row-swipe-actions';
 import type { Task, TaskStatus } from './types';
+import { undoTaskDates, updateTaskDatesWithUndo, type TaskDatesUndo } from './undo-task-dates';
 
 type Translate = (key: string) => string;
 
@@ -25,6 +26,12 @@ const STATUSES: readonly TaskStatus[] = ['inbox', 'next', 'waiting', 'someday', 
 const DATE_FIELDS = ['startTime', 'dueDate'] as const;
 type DateField = typeof DATE_FIELDS[number];
 export type NativeTaskDates = Record<DateField, string>;
+
+export type NativeTaskDatesSaved = {
+    id: string;
+    changed: boolean;
+    toast?: { title: string; message: string; undoLabel: string };
+};
 
 export type NativeTaskDeferOption = {
     id: 'today' | 'tomorrow' | 'nextWeek' | 'custom';
@@ -124,6 +131,11 @@ export function createTaskSwipeMethods(deps: {
             return deps.save();
         },
     });
+    const undoBySave = new Map<string, { taskId: string; undo: TaskDatesUndo }>();
+    const rememberUndo = (requestId: string, taskId: string, undo: TaskDatesUndo) => {
+        undoBySave.set(requestId, { taskId, undo });
+        if (undoBySave.size > 50) undoBySave.delete(undoBySave.keys().next().value!);
+    };
     const liveTask = (taskId: string): Task | null => {
         const task = useTaskStore.getState()._tasksById.get(taskId);
         return task && !task.deletedAt ? task : null;
@@ -270,7 +282,7 @@ export function createTaskSwipeMethods(deps: {
         },
 
         async saveTaskDates(input: { requestId: string; taskId: string; base: NativeTaskDates; draft: NativeTaskDates; defer?: { refocus: boolean } }):
-            Promise<NativeHostResult<{ id: string; changed: boolean }>> {
+            Promise<NativeHostResult<NativeTaskDatesSaved>> {
             const ready = deps.readiness();
             if (!ready.ok) return ready;
             const base = isObjectRecord(input) ? readDates(input.base) : null;
@@ -283,14 +295,47 @@ export function createTaskSwipeMethods(deps: {
                 return fail('INVALID_INPUT', 'A request UUID, a task and its base and new dates are required');
             }
             const { requestId, ...rest } = input;
-            return receipts.run<{ id: string; changed: boolean }>(requestId, JSON.stringify(['taskDatesSave', rest]), async () => {
+            return receipts.run<NativeTaskDatesSaved>(requestId, JSON.stringify(['taskDatesSave', rest]), async () => {
                 const task = liveTask(input.taskId);
                 if (!task) return fail('TASK_NOT_FOUND', 'Task not found');
                 if (!sameDates(datesOf(createTaskDraft(task)), base)) return fail('STALE_REVISION', 'The task\'s dates changed since the sheet opened');
                 const patch = defer ? deferPatch(task, dates.startTime, defer.refocus) : taskDraftToChangedUpdatePatch(editedDraft(task, base, dates), task);
                 if (!patch || Object.keys(patch).length === 0) return { ok: true, value: { id: task.id, changed: false } };
-                const written = await runStoreWrite(() => useTaskStore.getState().updateTask(task.id, patch));
-                return settleWrite(written, { id: task.id, changed: true });
+                let undo: TaskDatesUndo | undefined;
+                const written = await runStoreWrite(async () => {
+                    const result = await updateTaskDatesWithUndo(task.id, patch);
+                    undo = result.undo;
+                    return result;
+                });
+                if (undo) rememberUndo(requestId, task.id, undo);
+                const t = deps.t();
+                return settleWrite<NativeTaskDatesSaved>(written, { id: task.id, changed: true,
+                    ...(undo && useTaskStore.getState().settings.undoNotificationsEnabled !== false ? { toast: {
+                        title: task.title,
+                        message: tFallback(t, 'timeline.datesUpdated', 'Dates updated'),
+                        undoLabel: tFallback(t, 'common.undo', 'Undo'),
+                    } } : {}) });
+            });
+        },
+
+        async undoTaskDates(input: { requestId: string; saveRequestId: string }): Promise<NativeHostResult<{ id: string }>> {
+            const ready = deps.readiness();
+            if (!ready.ok) return ready;
+            const isRequestId = (value: unknown): value is string => typeof value === 'string' && deps.requestIdPattern.test(value);
+            if (!isObjectRecord(input) || !isRequestId(input.requestId) || !isRequestId(input.saveRequestId) || input.requestId === input.saveRequestId) {
+                return fail('INVALID_INPUT', 'A new request UUID and the request ID of the save are required');
+            }
+            return receipts.run<{ id: string }>(input.requestId, JSON.stringify(['taskDatesUndo', input.saveRequestId]), async () => {
+                const saved = undoBySave.get(input.saveRequestId);
+                if (!saved) return fail('STALE_REVISION', 'That date change can no longer be undone');
+                let refused: string | undefined;
+                const written = await runStoreWrite(async () => {
+                    const result = await undoTaskDates(saved.taskId, saved.undo);
+                    refused = result.success ? undefined : result.error;
+                    return result;
+                });
+                if (refused?.startsWith('STALE_REVISION')) return fail('STALE_REVISION', 'The dates changed after this edit');
+                return settleWrite(written, { id: saved.taskId });
             });
         },
 

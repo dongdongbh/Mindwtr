@@ -119,8 +119,46 @@ describe('native host contract: swipe tray', () => {
         const tomorrow = sheet.fields[0].quickDates.find((q) => q.label === 'Tomorrow')!.value;
         await useTaskStore.getState().updateTask('a', { title: 'Renamed elsewhere' });
         expect(value(await host.saveTaskDates({ requestId: generateUUID(), taskId: 'a', base: sheet.base, draft: { startTime: tomorrow, dueDate: '' } })))
-            .toEqual({ id: 'a', changed: true });
+            .toMatchObject({ id: 'a', changed: true });
         expect(stored('a')).toMatchObject({ title: 'Renamed elsewhere', startTime: tomorrow, status: 'next' });
+    });
+
+    it('a save offers Undo, which restores the dates and what they changed, once (#1728)', async () => {
+        const host = await openHost({ tasks: [task('a', 'inbox', { dueDate: '2030-05-10T09:30' })] });
+        const { sheet } = value(host.getTaskDatesSheet({ taskId: 'a' }));
+        const saveRequestId = generateUUID();
+        const saved = value(await host.saveTaskDates({ requestId: saveRequestId, taskId: 'a', base: sheet.base, draft: { startTime: '2030-05-01', dueDate: '2030-05-12' } }));
+        expect(saved).toEqual({ id: 'a', changed: true, toast: { title: 'Title a', message: 'Dates updated', undoLabel: 'Undo' } });
+        expect(stored('a').status).toBe('next');
+        const request = { requestId: generateUUID(), saveRequestId };
+        expect(value(await host.undoTaskDates(request))).toEqual({ id: 'a' });
+        expect(stored('a')).toMatchObject({ status: 'inbox', dueDate: '2030-05-10T09:30' });
+        expect(stored('a').startTime).toBeUndefined();
+        const undone = taskRevisionOf(stored('a'));
+        expect(value(await host.undoTaskDates(request))).toEqual({ id: 'a' });
+        expect(taskRevisionOf(stored('a'))).toBe(undone);
+    });
+
+    it('Undo is refused after that date changed again, for an unknown save, and for a bad request (#1728)', async () => {
+        const host = await openHost({ tasks: [task('a', 'next', { dueDate: '2030-05-10' })] });
+        const { sheet } = value(host.getTaskDatesSheet({ taskId: 'a' }));
+        const saveRequestId = generateUUID();
+        value(await host.saveTaskDates({ requestId: saveRequestId, taskId: 'a', base: sheet.base, draft: { startTime: '', dueDate: '2030-05-12' } }));
+        await useTaskStore.getState().updateTask('a', { dueDate: '2030-07-01' });
+        const code = async (input: { requestId: string; saveRequestId: string }) => {
+            const result = await host.undoTaskDates(input);
+            return result.ok ? '' : result.error.code;
+        };
+        expect(await code({ requestId: generateUUID(), saveRequestId })).toBe('STALE_REVISION');
+        expect(await code({ requestId: generateUUID(), saveRequestId: generateUUID() })).toBe('STALE_REVISION');
+        expect(await code({ requestId: saveRequestId, saveRequestId })).toBe('INVALID_INPUT');
+        expect(stored('a').dueDate).toBe('2030-07-01');
+    });
+
+    it('a save sends no message while Undo notifications are off (#1728)', async () => {
+        const host = await openHost({ tasks: [task('a', 'next')], settings: { deviceId: 'device-a', undoNotificationsEnabled: false } as AppData['settings'] });
+        expect(value(await host.saveTaskDates({ requestId: generateUUID(), taskId: 'a', base: { startTime: '', dueDate: '' }, draft: { startTime: '', dueDate: '2030-05-12' } })))
+            .toEqual({ id: 'a', changed: true });
     });
 
     it('Save with no change writes nothing; dates changed since the sheet opened are refused', async () => {
@@ -222,11 +260,11 @@ describe('native host contract: Focus row Start Date menu (RN focus.tsx openDefe
         const tomorrow = menu.options.find((o) => o.id === 'tomorrow')!;
         const draft = tomorrow.draft;
         expect(value(await host.saveTaskDates({ requestId: generateUUID(), taskId: 'w', base: menu.base, draft, defer: { refocus: false } })))
-            .toEqual({ id: 'w', changed: true });
+            .toMatchObject({ id: 'w', changed: true });
         expect(stored('w')).toMatchObject({ startTime: dayOf(offset(1)), isFocusedToday: false });
         expect(stored('w').relativeStartOffset).toBeUndefined();
         expect(value(await host.saveTaskDates({ requestId: generateUUID(), taskId: 'w', base: draft, draft: menu.base, defer: { refocus: tomorrow.refocus } })))
-            .toEqual({ id: 'w', changed: true });
+            .toMatchObject({ id: 'w', changed: true });
         expect(stored('w')).toMatchObject({ startTime: dayOf(offset(0)), isFocusedToday: true });
         for (const defer of [{ refocus: 'yes' }, { refocus: true, extra: 1 }, null]) {
             const refused = await host.saveTaskDates({ requestId: generateUUID(), taskId: 'w', base: menu.base, draft, defer } as never);
