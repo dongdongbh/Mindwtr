@@ -42839,9 +42839,13 @@ extension FoundationUITests {
         XCTAssertTrue(copy.waitForExistence(timeout: 10))
         copy.tap()
         XCTAssertTrue(app.buttons["process-inbox-close"].waitForNonExistence(timeout: 20))
-        let copied = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in UIPasteboard.general.string == refused + "\n\nTyped note" }, object: nil)
-        XCTAssertEqual(XCTWaiter.wait(for: [copied], timeout: 10), .completed)
         openProcessInboxWithNote(app, title: "Close original", note: "")
+        let notes = processInboxText(app, "process-inbox-notes")
+        notes.tap(); notes.press(forDuration: 1.2)
+        let paste = app.menuItems["Paste"].exists ? app.menuItems["Paste"] : app.buttons["Paste"]
+        XCTAssertTrue(paste.waitForExistence(timeout: 5)); paste.tap()
+        expectation(for: NSPredicate(format: "value == %@", refused + "\n\nTyped note"), evaluatedWith: notes)
+        waitForExpectations(timeout: 10)
     }
 
     func testClosingProcessInboxAsksBeforeTypedActionsOrANameAreLost() throws {
