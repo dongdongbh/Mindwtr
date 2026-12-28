@@ -8,6 +8,8 @@ import { ProjectNextActionPromptHost } from '../components/Task/ProjectNextActio
 import { Area, Project, QUICK_ADD_STATUS_COMMANDS, Section, Task, configureDateFormatting, safeFormatDate, useTaskStore } from '@mindwtr/core';
 import { LanguageProvider } from '../contexts/language-context';
 import { useUiStore } from '../store/ui-store';
+import { updateTaskDatesOfferingUndo } from '../lib/undo-task-dates';
+import { takeUndoableAction } from '../lib/undo-registry';
 import { holdSyncSave } from '../test/hold-sync-save';
 
 const mockTask: Task = {
@@ -101,6 +103,53 @@ describe('TaskItem', () => {
         await act(async () => { write.resolve(); });
         expect(useUiStore.getState().editingTaskId).toBe(second.id);
         expect(view.getByRole('combobox', { name: 'Title' })).toHaveValue(second.title);
+    });
+
+    describe('Undo of a quick date change while the task is open (#1728)', () => {
+        const dated: Task = { ...mockTask, id: 'open-while-undone', title: 'Call Bob', status: 'next', dueDate: '2026-11-10T09:30' };
+
+        const changeDateWithTaskOpen = async (typedTitle?: string) => {
+            useTaskStore.setState({ _allTasks: [dated], _tasksById: new Map([[dated.id, dated]]) });
+            function StoredTask() {
+                const task = useTaskStore((state) => state._tasksById.get(dated.id));
+                return task ? <TaskItem task={task} enableDoubleClickEdit /> : null;
+            }
+            const view = render(<LanguageProvider><StoredTask /></LanguageProvider>);
+            await act(() => updateTaskDatesOfferingUndo(dated.id, { dueDate: '2026-11-20' }, (key) => key));
+            fireEvent.doubleClick(view.getByText('Call Bob'));
+            const title = view.getByRole('combobox', { name: 'Title' });
+            expect(dueRow(view)).toHaveTextContent(safeFormatDate('2026-11-20', 'P'));
+            if (typedTitle) fireEvent.change(title, { target: { value: typedTitle } });
+            await act(async () => { takeUndoableAction()?.(); });
+            await waitFor(() => expect(storedTask()?.dueDate).toBe(dated.dueDate));
+            return view;
+        };
+        const storedTask = () => useTaskStore.getState()._tasksById.get(dated.id);
+        const dueRow = (view: ReturnType<typeof render>) => view.getByRole('button', { name: /^Due Date/ });
+
+        it('the editor shows the old date again, and closing it keeps the old date', async () => {
+            const view = await changeDateWithTaskOpen();
+            expect(dueRow(view)).toHaveTextContent(safeFormatDate(dated.dueDate, 'P'));
+            fireEvent.click(view.getByRole('button', { name: 'Cancel' }));
+            await waitFor(() => expect(view.queryByRole('combobox', { name: 'Title' })).not.toBeInTheDocument());
+            expect(storedTask()?.dueDate).toBe(dated.dueDate);
+        });
+
+        it('saving a title typed before Undo keeps the old date', async () => {
+            const view = await changeDateWithTaskOpen('Call Bob and Eve');
+            expect(view.getByRole('combobox', { name: 'Title' })).toHaveValue('Call Bob and Eve');
+            fireEvent.click(view.getByRole('button', { name: 'Save' }));
+            await waitFor(() => expect(storedTask()?.title).toBe('Call Bob and Eve'));
+            expect(storedTask()?.dueDate).toBe(dated.dueDate);
+        });
+
+        it('saving a title typed after Undo keeps the old date', async () => {
+            const view = await changeDateWithTaskOpen();
+            fireEvent.change(view.getByRole('combobox', { name: 'Title' }), { target: { value: 'Call Eve' } });
+            fireEvent.click(view.getByRole('button', { name: 'Save' }));
+            await waitFor(() => expect(storedTask()?.title).toBe('Call Eve'));
+            expect(storedTask()?.dueDate).toBe(dated.dueDate);
+        });
     });
 
     describe('a wrong time in the editor (#1717)', () => {
