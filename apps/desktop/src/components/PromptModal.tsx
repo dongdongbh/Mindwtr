@@ -116,7 +116,7 @@ export function PromptModal({
             return;
         }
         if (event.key !== 'Enter') return;
-        if (multiline && event.currentTarget instanceof HTMLTextAreaElement) return;
+        if (multiline && event.currentTarget instanceof HTMLTextAreaElement && (event.repeat || !(event.ctrlKey || event.metaKey))) return;
         event.preventDefault();
         if (canConfirm) {
             confirmWithValue();

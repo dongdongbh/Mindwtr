@@ -105,6 +105,21 @@ describe('PromptModal multiline', () => {
         fireEvent.click(screen.getByRole('button', { name: 'Save' }));
         expect(onConfirm).toHaveBeenCalledWith('https://a.test\nhttps://b.test');
     });
+
+    it.each([['Ctrl', { ctrlKey: true }], ['Cmd', { metaKey: true }]])('confirms a textarea with %s+Enter, and not while the value is refused', (_name, modifier) => {
+        const onConfirm = vi.fn();
+        render(<PromptModal {...baseProps} multiline onConfirm={onConfirm} validate={(value) => (value.includes('refused') ? 'Not a link' : null)} />);
+        const input = screen.getByRole('textbox');
+        fireEvent.change(input, { target: { value: 'refused' } });
+        fireEvent.keyDown(input, { key: 'Enter', ...modifier });
+        expect(onConfirm).not.toHaveBeenCalled();
+        fireEvent.change(input, { target: { value: 'https://a.test\nhttps://b.test' } });
+        fireEvent.keyDown(input, { key: 'Enter', repeat: true, ...modifier });
+        expect(onConfirm).not.toHaveBeenCalled();
+        fireEvent.keyDown(input, { key: 'Enter', ...modifier });
+        expect(onConfirm).toHaveBeenCalledTimes(1);
+        expect(onConfirm).toHaveBeenCalledWith('https://a.test\nhttps://b.test');
+    });
 });
 
 describe('PromptModal datetime-local field', () => {
