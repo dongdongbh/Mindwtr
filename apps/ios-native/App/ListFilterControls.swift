@@ -124,7 +124,7 @@ struct ListFilterControls: View {
             let archived = data.object("archivedProjectsToggle")
             if !archived.isEmpty {
                 Toggle(archived.text("label"), isOn: Binding(get: { archived.flag("value") }, set: onArchived))
-                    .rnFont(14).frame(minHeight: 44).disabled(!enabled)
+                    .rnFont(14).padding(.trailing, 2).frame(minHeight: 44).disabled(!enabled)
                     .accessibilityIdentifier(prefix + "-include-archived-projects")
             }
             VStack(alignment: .leading, spacing: 8) {
@@ -137,7 +137,7 @@ struct ListFilterControls: View {
                 let laterSteps = filters.object("hideLaterSteps")
                 if !laterSteps.isEmpty {
                     Toggle(laterSteps.text("label"), isOn: Binding(get: { laterSteps.flag("selected") }, set: { _ in apply(laterSteps.object("edit")) }))
-                        .rnFont(14).frame(minHeight: 44).disabled(!enabled)
+                        .rnFont(14).padding(.trailing, 2).frame(minHeight: 44).disabled(!enabled)
                         .accessibilityIdentifier(prefix + "-filter-hideLaterSteps")
                 }
                 if !taskDates.isEmpty {
