@@ -1,6 +1,6 @@
 import { StrictMode } from 'react';
 import ReactDOM from 'react-dom/client';
-import { invoke } from '@tauri-apps/api/core';
+import { invokeNative } from '../lib/tauri-invoke';
 import { getSystemDefaultLanguage, isSupportedLanguage, loadTranslations } from '@mindwtr/core';
 import '../index.css';
 import { applyDesktopTextSize, coerceDesktopTextSize } from '../lib/text-size';
@@ -14,7 +14,7 @@ type Start = {
 };
 
 async function start() {
-    const { screen, look } = await invoke<Start>('data_folder_start');
+    const { screen, look } = await invokeNative<Start>('data_folder_start');
     const language = look && isSupportedLanguage(look.language) ? look.language : getSystemDefaultLanguage();
     applyThemeMode(coerceDesktopThemeMode(look?.theme) ?? 'system');
     applyDesktopTextSize(coerceDesktopTextSize(look?.textSize));

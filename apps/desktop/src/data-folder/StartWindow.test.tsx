@@ -8,7 +8,7 @@ const native = vi.hoisted(() => ({
     invoke: vi.fn(async () => undefined as unknown),
     show: (_: unknown) => {},
 }));
-vi.mock('@tauri-apps/api/core', () => ({ invoke: native.invoke }));
+vi.mock('../lib/tauri-invoke', () => ({ invokeNative: native.invoke }));
 vi.mock('@tauri-apps/api/event', () => ({
     listen: async (_: string, handler: (event: { payload: unknown }) => void) => {
         native.show = (payload) => handler({ payload });

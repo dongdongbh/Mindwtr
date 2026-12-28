@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { invoke } from '@tauri-apps/api/core';
+import { invokeNative } from '../lib/tauri-invoke';
 import { listen } from '@tauri-apps/api/event';
 import { getTranslator } from '@mindwtr/core';
 import { DataFolderWindow } from './DataFolderWindow';
@@ -24,7 +24,7 @@ export function StartWindow({ first, language }: { first: StartScreen | null; la
         isRunning.current = true;
         setIsBusy(true);
         try {
-            await invoke(command, args);
+            await invokeNative(command, args);
         } finally {
             isRunning.current = false;
             setIsBusy(false);
@@ -44,7 +44,7 @@ export function StartWindow({ first, language }: { first: StartScreen | null; la
             findFolder={() => void run('data_folder_find')}
             cancel={() => {
                 setIsStopping(true);
-                void invoke('data_folder_cancel');
+                void invokeNative('data_folder_cancel');
             }}
         />
     );
