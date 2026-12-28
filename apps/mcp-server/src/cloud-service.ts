@@ -75,7 +75,7 @@ type SoftDeleted = { deletedAt?: string | null };
 const CLOUD_ATTACHMENT_PATCH_ATTEMPTS = 3;
 const CLOUD_ENTITY_ETAG_REQUIRED_ERROR = 'Attachment link updates require Mindwtr Cloud 1.2.8 or newer; this server did not return a strong entity ETag.';
 
-const CLOUD_TOO_OLD_ERROR = 'This Mindwtr Cloud server is too old for idempotencyKey and expectedVersion. Nothing was changed. Update the server to 1.4.3 or newer.';
+const CLOUD_TOO_OLD_ERROR = 'This Mindwtr Cloud server is too old for idempotencyKey and expectedVersion. Nothing was changed. Update the server to 1.4.2 or newer.';
 
 type CloudTaskAnswer = { task: AppData['tasks'][number]; version?: unknown };
 

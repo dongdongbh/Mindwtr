@@ -97,7 +97,7 @@ describe('Cloud writes that are safe to repeat', () => {
     for (const write of writes) {
       await expect(write()).rejects.toMatchObject({
         code: 'validation_error',
-        message: 'This Mindwtr Cloud server is too old for idempotencyKey and expectedVersion. Nothing was changed. Update the server to 1.4.3 or newer.',
+        message: 'This Mindwtr Cloud server is too old for idempotencyKey and expectedVersion. Nothing was changed. Update the server to 1.4.2 or newer.',
       });
     }
     await expect(service.updateTask({ id: 'task-1', attachments: [], expectedVersion: version } as UpdateTaskInput)).rejects.toMatchObject({ code: 'validation_error' });

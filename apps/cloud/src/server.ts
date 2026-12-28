@@ -1212,7 +1212,7 @@ const ENTITY_ROUTES: Array<EntityRouteDefinition<any>> = [
 const TASK_ROUTE: EntityRouteDefinition<Task> = ENTITY_ROUTES.find((route) => route.path === '/v1/tasks')!;
 
 const logGuardedCreate = (outcome: 'created' | 'replayed' | 'conflict'): void => logInfo('Cloud guarded task create answered', {
-    releaseCheck: 'v1.4.3/cloud-guarded-create',
+    releaseCheck: 'v1.4.2/cloud-guarded-create',
     outcome,
 });
 
@@ -1273,7 +1273,7 @@ const editGuardedTask = async (
     const response = answer.status === 404 ? entityChangedResponse() : answer;
     if (response.ok || response.status === 412) {
         logInfo('Cloud guarded task edit answered', {
-            releaseCheck: 'v1.4.3/cloud-guarded-edit',
+            releaseCheck: 'v1.4.2/cloud-guarded-edit',
             outcome: response.ok ? 'saved' : 'conflict',
         });
     }

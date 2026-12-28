@@ -164,14 +164,14 @@ describe('guarded task addresses', () => {
         const log = lines.join('');
         expect(log).not.toContain('private-request-name');
         expect(log).not.toContain('Private');
-        const outcomes = lines.flatMap((line) => line.split('\n')).filter((line) => line.includes('v1.4.3/'))
+        const outcomes = lines.flatMap((line) => line.split('\n')).filter((line) => line.includes('v1.4.2/'))
             .map((line) => JSON.parse(line).context);
         expect(outcomes).toEqual([
-            { releaseCheck: 'v1.4.3/cloud-guarded-create', outcome: 'created' },
-            { releaseCheck: 'v1.4.3/cloud-guarded-create', outcome: 'replayed' },
-            { releaseCheck: 'v1.4.3/cloud-guarded-create', outcome: 'conflict' },
-            { releaseCheck: 'v1.4.3/cloud-guarded-edit', outcome: 'saved' },
-            { releaseCheck: 'v1.4.3/cloud-guarded-edit', outcome: 'conflict' },
+            { releaseCheck: 'v1.4.2/cloud-guarded-create', outcome: 'created' },
+            { releaseCheck: 'v1.4.2/cloud-guarded-create', outcome: 'replayed' },
+            { releaseCheck: 'v1.4.2/cloud-guarded-create', outcome: 'conflict' },
+            { releaseCheck: 'v1.4.2/cloud-guarded-edit', outcome: 'saved' },
+            { releaseCheck: 'v1.4.2/cloud-guarded-edit', outcome: 'conflict' },
         ]);
         expect(log).toContain('"/v1/guarded/tasks"');
         expect(log).toContain('"/v1/guarded/tasks/:id"');

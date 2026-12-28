@@ -69,7 +69,7 @@ const libraryLimitForApiWrites = (deviceLimitBytes: number): number => (
 const refuseLibraryGrowth = (deviceLimitBytes: number): Response => {
     const limitBytes = libraryLimitForApiWrites(deviceLimitBytes);
     logWarn('Cloud refused a write over the library size limit', {
-        releaseCheck: 'v1.4.3/cloud-library-size-limit',
+        releaseCheck: 'v1.4.2/cloud-library-size-limit',
         outcome: 'refused',
     });
     return jsonResponse({
