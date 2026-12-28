@@ -272,6 +272,7 @@ export const ruOverrides: Record<string, string> = {
         'quickAdd.audioErrorTitle': 'Запись не удалась',
         'quickAdd.audioErrorBody': 'Нам не удалось записать звук. Пожалуйста, попробуйте еще раз.',
         'quickAdd.bulkConfirmOneTask': 'Создать одной задачей',
+        'quickAdd.keepDateText': 'Оставить «{text}» как текст',
         'quickAdd.invalidDateCommand': 'Недопустимая команда даты',
         'quickAdd.saveAndEdit': 'Сохранить и редактировать',
         'quickDate.today': 'Сегодня',

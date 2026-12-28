@@ -452,6 +452,7 @@ export const itOverrides: Record<string, string> = {
         'quickAdd.audioPermissionBody': 'Abilita l\'accesso al microfono per registrare audio.',
         'quickAdd.audioErrorTitle': 'Registrazione non riuscita',
         'quickAdd.audioErrorBody': 'Non è stato possibile registrare l\'audio. Riprova.',
+        'quickAdd.keepDateText': 'Mantieni “{text}” come testo',
         'quickAdd.invalidDateCommand': 'Comando data non valido',
         'quickAdd.bulkConfirmTitle': 'Creare {{count}} attività?',
         "quickAdd.bulkConfirmBody": "Le righe vuote verranno ignorate. Ogni riga usa la sintassi della cattura rapida.",

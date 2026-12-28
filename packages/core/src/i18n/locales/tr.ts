@@ -278,6 +278,7 @@ export const trOverrides: Record<string, string> = {
         'quickAdd.audioErrorTitle': 'Kayıt başarısız oldu',
         'quickAdd.audioErrorBody': 'Ses kaydedemedik. Lütfen tekrar deneyin.',
         'quickAdd.bulkConfirmOneTask': 'Tek görev olarak oluştur',
+        'quickAdd.keepDateText': '“{text}” metin olarak kalsın',
         'quickAdd.invalidDateCommand': 'Geçersiz tarih komutu',
         'quickAdd.saveAndEdit': 'Kaydet ve düzenle',
         'quickDate.today': 'Bugün',

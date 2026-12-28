@@ -345,6 +345,7 @@ export const huOverrides: Record<string, string> = {
     'quickAdd.audioPermissionBody': 'Engedélyezze a mikrofonhozzáférést a hangrögzítéshez.',
     'quickAdd.audioErrorTitle': 'A felvétel sikertelen',
     'quickAdd.audioErrorBody': 'Nem sikerült rögzíteni a hangot. Próbálja meg újra.',
+    'quickAdd.keepDateText': '„{text}” megtartása szövegként',
     'quickAdd.invalidDateCommand': 'Érvénytelen dátumparancs',
     'quickAdd.bulkConfirmTitle': 'Létrehoz {{count}} feladatot?',
     'quickAdd.bulkConfirmBody': 'Az üres sorok kimaradnak. Minden sor a gyors hozzáadás szintaxisát használja.',

@@ -345,6 +345,7 @@ export const esOverrides: Record<string, string> = {
 'quickAdd.audioPermissionBody': "Habilita el acceso al micrófono para grabar capturas de audio.",
 'quickAdd.audioErrorTitle': "No se pudo grabar",
 'quickAdd.audioErrorBody': "No pudimos grabar el audio. Inténtalo de nuevo.",
+'quickAdd.keepDateText': "Mantener “{text}” como texto",
 'quickAdd.invalidDateCommand': "Comando de fecha no válido",
 'quickAdd.bulkConfirmTitle': "¿Crear {{count}} tareas?",
 'quickAdd.bulkConfirmBody': "Las líneas en blanco se omitirán. Cada línea usa la sintaxis de captura rápida.",

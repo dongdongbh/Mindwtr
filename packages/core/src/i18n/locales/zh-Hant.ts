@@ -430,6 +430,7 @@ export const zhHant: Record<string, string> = {
         'quickAdd.audioPermissionBody': '請允許麥克風權限以錄製語音捕捉。',
         'quickAdd.audioErrorTitle': '錄音失敗',
         'quickAdd.audioErrorBody': '無法錄製語音，請重試。',
+        'quickAdd.keepDateText': '將「{text}」保留為文字',
         'quickAdd.invalidDateCommand': '無效的日期命令',
         'quickAdd.bulkConfirmTitle': '建立 {{count}} 個任務？',
         'quickAdd.bulkConfirmBody': '空行會被跳過。每一行都會使用快速新增語法。',

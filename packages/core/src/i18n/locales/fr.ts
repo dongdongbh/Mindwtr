@@ -311,6 +311,7 @@ export const frOverrides: Record<string, string> = {
         'quickAdd.audioErrorTitle': 'L’enregistrement a échoué',
         'quickAdd.audioErrorBody': 'Nous n’avons pas pu enregistrer l’audio. Veuillez réessayer.',
         'quickAdd.bulkConfirmOneTask': 'Créer une seule tâche',
+        'quickAdd.keepDateText': 'Garder « {text} » comme texte',
         'quickAdd.invalidDateCommand': 'Commande de date invalide.',
         'quickAdd.saveAndEdit': 'Enregistrer et modifier',
 

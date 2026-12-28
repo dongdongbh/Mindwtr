@@ -330,6 +330,7 @@ export const viOverrides: Record<string, string> = {
         'quickAdd.audioPermissionBody': 'Bật quyền truy cập micrô để ghi âm.',
         'quickAdd.audioErrorTitle': 'Ghi âm thất bại',
         'quickAdd.audioErrorBody': 'Không thể ghi âm. Vui lòng thử lại.',
+        'quickAdd.keepDateText': 'Giữ “{text}” dưới dạng văn bản',
         'quickAdd.invalidDateCommand': 'Lệnh ngày không hợp lệ',
         'quickAdd.bulkConfirmTitle': 'Tạo {{count}} nhiệm vụ?',
         'quickAdd.bulkConfirmBody': 'Dòng trống sẽ bị bỏ qua. Mỗi dòng dùng cú pháp Thêm nhanh.',

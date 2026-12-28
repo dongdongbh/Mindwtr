@@ -273,6 +273,7 @@ export const plOverrides: Record<string, string> = {
         'quickAdd.audioErrorTitle': 'Nagrywanie nie powiodło się',
         'quickAdd.audioErrorBody': 'Nie udało się nagrać dźwięku. Spróbuj ponownie.',
         'quickAdd.bulkConfirmOneTask': 'Utwórz jako jedno zadanie',
+        'quickAdd.keepDateText': 'Zostaw „{text}” jako tekst',
         'quickAdd.invalidDateCommand': 'Nieprawidłowe polecenie daty',
         'quickAdd.saveAndEdit': 'Zapisz i edytuj',
         'quickDate.today': 'Dzisiaj',

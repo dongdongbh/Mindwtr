@@ -347,6 +347,7 @@ export const daOverrides: Record<string, string> = {
     'quickAdd.audioPermissionBody': 'Aktiver mikrofonadgang for at optage lydoptagelser.',
     'quickAdd.audioErrorTitle': 'Optagelse mislykkedes',
     'quickAdd.audioErrorBody': 'Vi kunne ikke optage lyd. Prøv venligst igen.',
+    'quickAdd.keepDateText': 'Behold “{text}” som tekst',
     'quickAdd.invalidDateCommand': 'Ugyldig datokommando',
     'quickAdd.bulkConfirmTitle': 'Opret {{count}} opgaver?',
     'quickAdd.bulkConfirmBody': 'Tomme linjer springes over. Hver linje bruger syntaksen til hurtig tilføjelse.',

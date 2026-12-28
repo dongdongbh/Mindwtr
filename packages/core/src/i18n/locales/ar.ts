@@ -252,6 +252,7 @@ export const arOverrides: Record<string, string> = {
         'quickAdd.audioErrorTitle': 'فشل التسجيل',
         'quickAdd.audioErrorBody': 'لم نتمكن من تسجيل الصوت. يرجى المحاولة مرة أخرى.',
         'quickAdd.bulkConfirmOneTask': 'إنشاء كمهمة واحدة',
+        'quickAdd.keepDateText': 'إبقاء “{text}” كنص',
         'quickAdd.invalidDateCommand': 'أمر تاريخ غير صالح',
         'quickAdd.saveAndEdit': 'حفظ وتحرير',
         'quickDate.today': 'اليوم',

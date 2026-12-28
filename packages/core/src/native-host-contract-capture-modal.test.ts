@@ -120,7 +120,7 @@ function screenOf(view: NativeCaptureModalView, question: Question | null): Scre
             { placeholder: view.input.placeholder, value: view.input.value },
             ...(view.description ? [{ placeholder: view.description.placeholder, value: view.description.value }] : []),
         ],
-        preview: view.preview,
+        preview: view.preview.map(({ keepAsText: _keepAsText, ...entry }) => entry),
         controls: [
             view.help.toggle,
             ...(copilot.suggested ? [...copilot.suggested.parts.map((part) => part.label), ...(copilot.suggested.applyAll ? [copilot.suggested.applyAll.label] : [])] : []),

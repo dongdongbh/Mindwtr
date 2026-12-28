@@ -376,6 +376,7 @@ export const ukOverrides: Record<string, string> = {
     "quickAdd.audioPermissionBody": "Увімкніть доступ до мікрофона для запису аудіо.",
     "quickAdd.audioErrorTitle": "Помилка запису",
     "quickAdd.audioErrorBody": "Не вдалося записати аудіо. Спробуйте ще раз.",
+    "quickAdd.keepDateText": "Залишити «{text}» як текст",
     "quickAdd.invalidDateCommand": "Недійсна команда дати",
     "quickAdd.bulkConfirmTitle": "Створити {{count}} завдань?",
     "quickAdd.bulkConfirmBody": "Порожні рядки будуть пропущені. Кожен рядок використовує синтаксис швидкого додавання.",

@@ -31,6 +31,7 @@ export interface QuickAddPreviewEntry {
     label?: string;
     value: string;
     tone: 'default' | 'warning';
+    keepAsText?: { text: string; label: string };
 }
 
 
@@ -109,6 +110,10 @@ export function buildQuickAddPreviewEntries(
             label: tFallback(t, 'taskEdit.dueDateLabel', 'Due Date'),
             value: formatPreviewDate(dueValue, formatDate),
             tone: 'default',
+            ...(appliesDetectedDate && detectedDate && !rawInput?.trim().includes('\n') ? { keepAsText: {
+                text: detectedDate.matchedText,
+                label: tFallback(t, 'quickAdd.keepDateText', 'Keep “{text}” as text').replace('{text}', () => detectedDate.matchedText),
+            } } : {}),
         });
     }
     const startValue = overrides?.startTime ?? props.startTime;

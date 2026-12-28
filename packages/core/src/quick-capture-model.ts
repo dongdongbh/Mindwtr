@@ -24,7 +24,7 @@ import { canStarNewCapture } from './focus-star';
 import { formatFocusTaskLimitText, normalizeFocusTaskLimit } from './focus-utils';
 import { tFallback, type TranslateFn } from './i18n';
 import { groupProjectsForPicker, isSelectableProjectForTaskAssignment } from './project-utils';
-import { buildQuickAddPreviewEntries, formatQuickAddHelp, parseQuickAdd, splitQuickAddBulkLines, type QuickAddParseOptions, type QuickAddPreviewEntry } from './quick-add';
+import { buildQuickAddPreviewEntries, formatQuickAddHelp, keepQuickAddDateText, parseQuickAdd, splitQuickAddBulkLines, type QuickAddParseOptions, type QuickAddPreviewEntry } from './quick-add';
 import { resolveFeatureFlags } from './resolve-feature-flags';
 import type { StoreActionResult } from './store-types';
 import { getQuickDateLabel } from './task-editor-schedule';
@@ -37,6 +37,7 @@ export type QuickCaptureOptions = {
     audioDestination?: CaptureDestinationSnapshot;
     sectionId?: string;
     status?: DefaultProjectTaskStatus;
+    keptDateText?: string;
 
     note: string;
 
@@ -204,6 +205,7 @@ export type QuickCaptureEdit =
     | { type: 'setDueDay'; day: string }
 
     | { type: 'setDueTime'; time: string }
+    | { type: 'keepDateText'; value: string }
     | { type: 'clearDueDate' }
     | { type: 'clearDueTime' };
 
@@ -297,6 +299,8 @@ export function applyQuickCaptureEdit(
             combined.setHours(Number(match[1]), Number(match[2]), 0, 0);
             return done({ ...options, dueDate: combined.toISOString(), dueDateHasTime: true });
         }
+        case 'keepDateText':
+            return done({ ...options, keptDateText: edit.value });
         case 'clearDueDate':
             return done({ ...options, dueDate: null, dueDateHasTime: false });
         case 'clearDueTime': {
@@ -325,14 +329,14 @@ export function getQuickCapturePickedDueDate(
 
 export function buildQuickCapturePreview(
     text: string,
-    options: Pick<QuickCaptureOptions, 'projectId' | 'destination' | 'dueDate' | 'dueDateHasTime' | 'startTime'>,
+    options: Pick<QuickCaptureOptions, 'projectId' | 'destination' | 'dueDate' | 'dueDateHasTime' | 'startTime' | 'keptDateText'>,
     context: Pick<QuickCaptureContext, 'projects' | 'areas' | 'parseOptions' | 't' | 'formatDate' | 'now'>,
 ): QuickAddPreviewEntry[] {
     const trimmed = text.trim();
     if (!trimmed) return [];
     const parsed = parseQuickAdd(trimmed, [...context.projects], context.now, [...context.areas], context.parseOptions);
     return buildQuickAddPreviewEntries(
-        parsed,
+        keepQuickAddDateText(parsed, options.keptDateText),
         {
             t: context.t,
             projects: context.projects,
@@ -513,7 +517,7 @@ export function buildQuickCaptureRequest(
     const projects = input.projects ?? context.projects;
     const trimmed = input.text.trim();
     const parsed = trimmed
-        ? parseQuickAdd(trimmed, projects as Project[], context.now, context.areas as Area[], context.parseOptions)
+        ? keepQuickAddDateText(parseQuickAdd(trimmed, projects as Project[], context.now, context.areas as Area[], context.parseOptions), options.keptDateText)
         : { title: '', props: {}, projectTitle: undefined, detectedDate: undefined, invalidDateCommands: undefined };
     const resolvedDestination = resolveQuickCaptureDestination(input.text, options, { ...context, projects });
     if (options.audioDestination) {
@@ -714,8 +718,22 @@ export type QuickCaptureView = {
 };
 
 
-export function buildQuickCaptureView(text: string, options: QuickCaptureOptions, context: QuickCaptureContext): QuickCaptureView {
+export const dropKeptDateText = <T extends { keptDateText?: string }>(options: T): Omit<T, 'keptDateText'> => {
+    const { keptDateText: _keptDateText, ...rest } = options;
+    return rest;
+};
+
+const dropStaleKeptDateText = (text: string, options: QuickCaptureOptions, context: QuickCaptureContext): QuickCaptureOptions => {
+    if (options.keptDateText === undefined) return options;
+    const plan = planQuickCaptureSave(text);
+    const parsed = plan.kind === 'single'
+        ? parseQuickAdd(plan.text, [...context.projects], context.now, [...context.areas], context.parseOptions) : null;
+    return parsed?.detectedDate?.matchedText === options.keptDateText ? options : dropKeptDateText(options);
+};
+
+export function buildQuickCaptureView(text: string, sentOptions: QuickCaptureOptions, context: QuickCaptureContext): QuickCaptureView {
     const { t } = context;
+    const options = dropStaleKeptDateText(text, sentOptions, context);
     const labels = getQuickCaptureLabels(options, context);
     const copy = getQuickCaptureText(t, { priorities: labels.prioritiesEnabled, timeEstimates: resolveFeatureFlags(context.settings).timeEstimates, matrix: resolveFeatureFlags(context.settings).matrix });
     const dueDate = options.dueDate ? new Date(options.dueDate) : null;

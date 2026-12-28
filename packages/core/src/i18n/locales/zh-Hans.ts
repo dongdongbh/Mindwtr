@@ -430,6 +430,7 @@ export const zhHans: Record<string, string> = {
         'quickAdd.audioPermissionBody': '请允许麦克风权限以录制语音捕捉。',
         'quickAdd.audioErrorTitle': '录音失败',
         'quickAdd.audioErrorBody': '无法录制语音，请重试。',
+        'quickAdd.keepDateText': '将“{text}”保留为文字',
         'quickAdd.invalidDateCommand': '无效的日期命令',
         'quickAdd.bulkConfirmTitle': '创建 {{count}} 个任务？',
         'quickAdd.bulkConfirmBody': '空行会被跳过。每一行都会使用快速添加语法。',

@@ -1184,6 +1184,11 @@ export function parseQuickAdd(
 }
 
 
+export function keepQuickAddDateText<T extends Pick<QuickAddResult, 'detectedDate'>>(parsed: T, keptDateText: string | undefined): T {
+    return keptDateText && parsed.detectedDate?.matchedText === keptDateText ? { ...parsed, detectedDate: undefined } : parsed;
+}
+
+
 const QUICK_ADD_PRIORITY_HELP_TOKEN = /\/priority:<[^>]*>(?:\s*[,،、]\s*|\s+)?/u;
 const QUICK_ADD_ESTIMATE_HELP_TOKEN = /\/estimate:45m(?:\s*[,،、]\s*|\s+)?/u;
 

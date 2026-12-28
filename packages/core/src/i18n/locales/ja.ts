@@ -349,6 +349,7 @@ export const jaOverrides: Record<string, string> = {
         'quickAdd.audioPermissionBody': '音声で記録するには、マイクへのアクセスを許可してください。',
         'quickAdd.audioErrorTitle': '録音に失敗しました',
         'quickAdd.audioErrorBody': '音声を録音できませんでした。もう一度お試しください。',
+        'quickAdd.keepDateText': '「{text}」を文字のまま残す',
         'quickAdd.invalidDateCommand': '日付コマンドの書き方が正しくありません',
         'quickAdd.bulkConfirmTitle': '{{count}}件のタスクを作成しますか？',
         'quickAdd.bulkConfirmBody': '空行は読み飛ばされます。1行ごとにクイック追加の記法が使えます。',

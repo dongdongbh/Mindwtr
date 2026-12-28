@@ -250,6 +250,7 @@ export const ptOverrides: Record<string, string> = {
         'quickAdd.audioErrorTitle': 'Falha na gravação',
         'quickAdd.audioErrorBody': 'Não foi possível gravar áudio. Por favor, tente novamente.',
         'quickAdd.bulkConfirmOneTask': 'Criar como uma única tarefa',
+        'quickAdd.keepDateText': 'Manter “{text}” como texto',
         'quickAdd.invalidDateCommand': 'Comando de data inválido',
         'quickAdd.saveAndEdit': 'Salvar e editar',
         'quickDate.today': 'Hoje',

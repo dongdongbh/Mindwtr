@@ -351,6 +351,7 @@ export const svOverrides: Record<string, string> = {
         'quickAdd.audioPermissionBody': 'Aktivera mikrofonåtkomst för att spela in ljudanteckningar.',
         'quickAdd.audioErrorTitle': 'Inspelningen misslyckades',
         'quickAdd.audioErrorBody': 'Vi kunde inte spela in ljud. Försök igen.',
+        'quickAdd.keepDateText': 'Behåll ”{text}” som text',
         'quickAdd.invalidDateCommand': 'Ogiltigt datumkommando',
         'quickAdd.bulkConfirmTitle': 'Skapa {{count}} uppgifter?',
         'quickAdd.bulkConfirmBody': 'Tomma rader hoppas över. Varje rad använder Snabbtillägg-syntax.',

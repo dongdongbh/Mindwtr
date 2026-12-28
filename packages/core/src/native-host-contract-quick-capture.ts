@@ -27,6 +27,7 @@ import {
     QUICK_CAPTURE_PRIORITY_OPTIONS,
     resolveQuickCaptureDefaultAreaId,
     saveQuickCapture,
+    dropKeptDateText,
     saveQuickCaptureBulk,
     type QuickCaptureContext,
     type QuickCaptureEdit,
@@ -175,9 +176,10 @@ const readOptionDate = (value: unknown): string | null | undefined => {
     if (DAY_PATTERN.test(value)) return safeParseDate(value)?.toISOString();
     return INSTANT_PATTERN.test(value) && !Number.isNaN(Date.parse(value)) && new Date(value).toISOString() === value ? value : undefined;
 };
+export const isKeptDateText = (value: unknown): value is string => isText(value) && value.length > 0;
 const isId = (value: unknown) => value === null || (isText(value) && value.length > 0);
 
-const OPTION_CHECKS: Record<Exclude<keyof QuickCaptureOptions, 'destination' | 'sectionId' | 'audioDestination' | 'status'>, (value: unknown) => boolean> = {
+const OPTION_CHECKS: Record<Exclude<keyof QuickCaptureOptions, 'destination' | 'sectionId' | 'audioDestination' | 'status' | 'keptDateText'>, (value: unknown) => boolean> = {
     note: (value) => isText(value, NOTE_LIMIT),
     dueDate: (value) => readOptionDate(value) !== undefined,
     dueDateHasTime: (value) => typeof value === 'boolean',
@@ -196,8 +198,9 @@ const isProjectTaskStatus = (value: unknown): value is DefaultProjectTaskStatus 
 const readOptions = (value: unknown): QuickCaptureOptions | null => {
     if (!isObjectRecord(value)) return null;
     const keys = Object.keys(OPTION_CHECKS) as (keyof typeof OPTION_CHECKS)[];
-    if (!hasKeys(value, keys, ['destination', 'sectionId', 'audioDestination', 'status']) || !keys.every((key) => key in value && OPTION_CHECKS[key](value[key]))
+    if (!hasKeys(value, keys, ['destination', 'sectionId', 'audioDestination', 'status', 'keptDateText']) || !keys.every((key) => key in value && OPTION_CHECKS[key](value[key]))
         || (value.status !== undefined && !isProjectTaskStatus(value.status))
+        || (value.keptDateText !== undefined && !isKeptDateText(value.keptDateText))
         || (value.destination !== undefined && !readCaptureDestination(value.destination))
         || (value.audioDestination !== undefined && !readCaptureDestinationSnapshot(value.audioDestination))) return null;
     if (value.sectionId !== undefined && (!isText(value.sectionId) || !value.sectionId || !value.projectId)) return null;
@@ -237,8 +240,9 @@ const isNonemptyText = (value: unknown): value is string => isText(value, TEXT_L
 const readOriginalOptions = (value: unknown): QuickCaptureOptions | null => {
     if (!isObjectRecord(value)) return null;
     const keys = Object.keys(OPTION_CHECKS) as (keyof typeof OPTION_CHECKS)[];
-    if (!hasKeys(value, keys, ['destination', 'sectionId', 'audioDestination', 'status'])
+    if (!hasKeys(value, keys, ['destination', 'sectionId', 'audioDestination', 'status', 'keptDateText'])
         || (value.status !== undefined && !isProjectTaskStatus(value.status))
+        || (value.keptDateText !== undefined && !isKeptDateText(value.keptDateText))
         || (value.destination !== undefined && !readCaptureDestination(value.destination))
         || (value.audioDestination !== undefined && !readCaptureDestinationSnapshot(value.audioDestination)) || !keys.every((key) => key === 'dueDate' || key === 'startTime'
         ? value[key] === null || isCaptureDate(value[key]) : OPTION_CHECKS[key](value[key]))) return null;
@@ -248,7 +252,8 @@ const readOriginalOptions = (value: unknown): QuickCaptureOptions | null => {
         ...(value.destination !== undefined ? { destination: readCaptureDestination(value.destination)! } : {}),
         ...(value.audioDestination !== undefined ? { audioDestination: readCaptureDestinationSnapshot(value.audioDestination)! } : {}),
         ...(typeof value.sectionId === 'string' ? { sectionId: value.sectionId } : {}),
-        ...(isProjectTaskStatus(value.status) ? { status: value.status } : {}) } as QuickCaptureOptions;
+        ...(isProjectTaskStatus(value.status) ? { status: value.status } : {}),
+        ...(isKeptDateText(value.keptDateText) ? { keptDateText: value.keptDateText } : {}) } as QuickCaptureOptions;
 };
 
 const readCaptureRequest = (value: unknown): NativeQuickCaptureInput | null => {
@@ -550,6 +555,8 @@ const isEdit = (edit: unknown): edit is QuickCaptureEdit => {
             const destination = readCaptureDestination(edit.destination);
             return destination !== null;
         }
+        case 'keepDateText':
+            return isKeptDateText(edit.value);
         case 'setNote':
             return isText(edit.value, NOTE_LIMIT);
         case 'selectProject': {
@@ -873,7 +880,7 @@ export function createQuickCaptureMethods(deps: QuickCaptureDeps) {
             if (!ready.ok) return ready;
             const request = readLinesRequest(input);
             if (!request) return fail('INVALID_INPUT', 'A bounded multiline request and ordered lowercase UUIDs are required');
-            const options = readOptions(request.options)!;
+            const options = dropKeptDateText(readOptions(request.options)!);
             const plan = planQuickCaptureSave(request.text);
             if (plan.kind !== 'bulk') return fail('INVALID_INPUT', 'Several lines are required');
 
@@ -1216,7 +1223,8 @@ export function createQuickCaptureMethods(deps: QuickCaptureDeps) {
         }): Promise<NativeHostResult<NativeQuickCaptureLinesResult>> {
             const draft = readDraft(input);
             if (!draft.ok) return draft;
-            const { text, options } = draft.value;
+            const { text } = draft.value;
+            const options = dropKeptDateText(draft.value.options);
             const plan = planQuickCaptureSave(text);
             if (plan.kind !== 'bulk') return fail('INVALID_INPUT', 'text must hold several lines');
             const ids = input.captureIds;

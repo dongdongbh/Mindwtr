@@ -316,6 +316,7 @@ export const csOverrides: Record<string, string> = {
         'quickAdd.audioPermissionBody': 'Povolte přístup k mikrofonu pro nahrávání hlasových záznamů.',
         'quickAdd.audioErrorTitle': 'Nahrávání selhalo',
         'quickAdd.audioErrorBody': 'Zvuk se nepodařilo nahrát. Zkuste to prosím znovu.',
+        'quickAdd.keepDateText': 'Ponechat „{text}“ jako text',
         'quickAdd.invalidDateCommand': 'Neplatný datumový příkaz',
         'quickAdd.bulkConfirmTitle': 'Vytvořit {{count}} úkolů?',
         'quickAdd.bulkConfirmBody': 'Prázdné řádky budou přeskočeny. Každý řádek používá syntaxi rychlého přidání.',

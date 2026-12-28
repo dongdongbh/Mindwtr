@@ -388,6 +388,7 @@ export const koOverrides: Record<string, string> = {
         'quickAdd.audioPermissionBody': '음성 입력을 사용하려면 마이크 접근 권한을 허용해 주세요.',
         'quickAdd.audioErrorTitle': '녹음 실패',
         'quickAdd.audioErrorBody': '녹음할 수 없습니다. 다시 시도해 주세요.',
+        'quickAdd.keepDateText': '“{text}”을(를) 텍스트로 유지',
         'quickAdd.invalidDateCommand': '잘못된 날짜 명령어',
         'quickAdd.bulkConfirmTitle': '{{count}}개의 할 일을 생성하시겠습니까?',
         'quickAdd.bulkConfirmBody': '빈 줄은 무시됩니다. 각 줄은 빠른 추가 문법을 사용합니다.',

@@ -30,11 +30,11 @@ import type { DateFormatter } from './date';
 import type { TranslateFn } from './i18n';
 import { NATIVE_HOST_CONTRACT_VERSION, type NativeHostResult } from './native-host-contract';
 import { fail, isObjectRecord, isText, isTimeEstimate } from './native-host-contract-menu-views';
-import { captureProjectId, captureProjects, isTaskOfPlan, readNewProjectTask, type NativeNewProjectTask } from './native-host-contract-quick-capture';
+import { captureProjectId, captureProjects, isKeptDateText, isTaskOfPlan, readNewProjectTask, type NativeNewProjectTask } from './native-host-contract-quick-capture';
 import { createNativeRequestReceipts, withRequestProject } from './native-request-receipts';
-import { buildQuickAddParseOptions, parseQuickAdd, splitQuickAddBulkLines, type QuickAddParseOptions } from './quick-add';
+import { buildQuickAddParseOptions, keepQuickAddDateText, parseQuickAdd, splitQuickAddBulkLines, type QuickAddParseOptions } from './quick-add';
 import { buildQuickCaptureDestinationPicker, buildQuickCaptureView, createQuickCaptureOptions,
-    getQuickCaptureInvalidDateNotice, resolveQuickCaptureDefaultAreaId, type QuickCaptureContext, type QuickCaptureNotice } from './quick-capture-model';
+    dropKeptDateText, getQuickCaptureInvalidDateNotice, resolveQuickCaptureDefaultAreaId, type QuickCaptureContext, type QuickCaptureNotice } from './quick-capture-model';
 import { captureDestinationProps, readCaptureDestination, resolveCaptureDestination, type CaptureDestination } from './capture-destination';
 import { resolveNewProjectTaskStatus } from './project-task-status';
 import { resolveFeatureFlags } from './resolve-feature-flags';
@@ -124,12 +124,13 @@ const isCopilotRecord = (value: unknown, tagsRequired: boolean): boolean => {
         && (tagsRequired ? isTagList(value.tags) : value.tags === undefined || isTagList(value.tags));
 };
 const readDraftValue = (value: unknown): NativeCaptureModalDraft | null => {
-    if (!isObjectRecord(value) || Object.keys(value).some(key => !DRAFT_KEYS.includes(key) && key !== 'destination' && key !== 'initialDestination')
+    if (!isObjectRecord(value) || Object.keys(value).some(key => !DRAFT_KEYS.includes(key) && key !== 'destination' && key !== 'initialDestination' && key !== 'keptDateText')
         || !DRAFT_KEYS.every((key) => key in value)) return null;
     const valid = isText(value.text, TEXT_LIMIT) && isText(value.description, NOTE_LIMIT)
         && typeof value.showHelp === 'boolean' && typeof value.failed === 'boolean'
         && (value.suggestion === null || isCopilotRecord(value.suggestion, false))
         && isCopilotRecord(value.applied, true)
+        && (value.keptDateText === undefined || isKeptDateText(value.keptDateText))
         && (value.destination === undefined || readCaptureDestination(value.destination) !== null)
         && (value.initialDestination === undefined || readCaptureDestination(value.initialDestination) !== null);
     return valid ? value as NativeCaptureModalDraft : null;
@@ -157,6 +158,8 @@ const isEdit = (edit: unknown): edit is NativeCaptureModalEdit => {
             return isText(edit.value, TEXT_LIMIT);
         case 'setDescription':
             return isText(edit.value, NOTE_LIMIT);
+        case 'keepDateText':
+            return isKeptDateText(edit.value);
         case 'toggleHelp':
             return true;
         case 'applyCopilot':
@@ -204,10 +207,12 @@ export function createCaptureModalMethods(deps: CaptureModalDeps) {
     const parse = (text: string, projects: readonly Project[]) => (
         parseQuickAdd(text, projects as Project[], new Date(), useTaskStore.getState().areas, parseOptions())
     );
+    const keepsDateText = ({ text, keptDateText }: NativeCaptureModalDraft) => keptDateText === undefined
+        || (splitQuickAddBulkLines(text).length <= 1 && parse(text, useTaskStore.getState().projects).detectedDate?.matchedText === keptDateText);
     const requestFor = (params: CaptureModalParams, draft: NativeCaptureModalDraft, text: string, projects: readonly Project[]) => {
         const state = useTaskStore.getState();
         const request = buildCaptureModalRequest({
-            parsed: parse(text, projects),
+            parsed: keepQuickAddDateText(parse(text, projects), draft.keptDateText),
             text,
             projects,
             initialProps: { ...presetOf(params), ...(draft.initialDestination ? captureDestinationProps(draft.initialDestination) : {}) },
@@ -277,7 +282,7 @@ export function createCaptureModalMethods(deps: CaptureModalDeps) {
                 areas: state.areas,
                 tasks: state.tasks,
                 initialProps: presetOf(params),
-                parsed: parse(draft.text, state.projects),
+                parsed: keepQuickAddDateText(parse(draft.text, state.projects), draft.keptDateText),
                 formatDate: deps.formatDate(),
                 aiKey: { required: ai.keyRequired, available: ai.hasKey },
             }),
@@ -345,9 +350,10 @@ export function createCaptureModalMethods(deps: CaptureModalDeps) {
             const read = readScreen(input);
             if (!read.ok) return read;
             if (!isEdit(input.edit)) return fail('INVALID_INPUT', 'edit is not a valid capture screen edit');
-            const draft = input.edit.type === 'selectDestination' ? { ...read.value.draft, destination: input.edit.destination }
+            const edited = input.edit.type === 'selectDestination' ? { ...read.value.draft, destination: input.edit.destination }
                 : applyCaptureModalEdit(read.value.draft, input.edit, copilotSettings());
-            if (!draft) return fail('INVALID_INPUT', 'edit names a copilot part the screen does not show');
+            if (!edited) return fail('INVALID_INPUT', 'edit names a copilot part the screen does not show');
+            const draft = keepsDateText(edited) ? edited : dropKeptDateText(edited);
             return { ok: true, value: { draft, view: view(read.value.params, draft) } };
         },
 
@@ -381,7 +387,8 @@ export function createCaptureModalMethods(deps: CaptureModalDeps) {
             const result = await receipts.run<NativeCaptureModalSubmitResult>(
                 captureId,
                 JSON.stringify(['captureModal', params, draft.text, draft.description, draft.applied, openAfterSave,
-                    ...(draft.initialDestination || draft.destination ? [draft.initialDestination ?? null, draft.destination ?? null] : [])]),
+                    ...(draft.initialDestination || draft.destination ? [draft.initialDestination ?? null, draft.destination ?? null] : []),
+                    ...(draft.keptDateText ? [{ keptDateText: draft.keptDateText }] : [])]),
                 async () => {
                     const saved = (taskId: string, projectId: string | undefined): NativeHostResult<NativeCaptureModalSubmitResult> => {
                         const after = resolveCaptureModalAfterSave({
@@ -439,7 +446,8 @@ export function createCaptureModalMethods(deps: CaptureModalDeps) {
         }): Promise<NativeHostResult<NativeCaptureModalLinesResult>> {
             const read = readScreen(input);
             if (!read.ok) return read;
-            const { params, draft } = read.value;
+            const { params } = read.value;
+            const draft = dropKeptDateText(read.value.draft);
             const lines = splitQuickAddBulkLines(draft.text);
             if (lines.length < 2) return fail('INVALID_INPUT', 'text must hold several lines');
             const ids = input.captureIds;

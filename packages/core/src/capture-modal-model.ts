@@ -470,6 +470,7 @@ export type CaptureModalDraft = {
     applied: CaptureModalCopilotApplied;
 
     failed: boolean;
+    keptDateText?: string;
 };
 
 
@@ -479,6 +480,7 @@ export type CaptureModalEdit =
     | { type: 'setDescription'; value: string }
 
     | { type: 'toggleHelp' }
+    | { type: 'keepDateText'; value: string }
 
     | { type: 'applyCopilot'; parts: CaptureModalCopilotPart[] }
 
@@ -512,6 +514,8 @@ export function applyCaptureModalEdit(draft: CaptureModalDraft, edit: CaptureMod
             };
         case 'setDescription':
             return { ...draft, description: edit.value };
+        case 'keepDateText':
+            return { ...draft, keptDateText: edit.value };
         case 'toggleHelp':
             return { ...draft, showHelp: !draft.showHelp };
         case 'applyCopilot': {

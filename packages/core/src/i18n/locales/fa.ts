@@ -351,6 +351,7 @@ export const faOverrides: Record<string, string> = {
         'quickAdd.audioPermissionBody': 'برای ضبط صدا، دسترسی به میکروفون را فعال کنید.',
         'quickAdd.audioErrorTitle': 'ضبط ناموفق بود',
         'quickAdd.audioErrorBody': 'نتوانستیم صدا را ضبط کنیم. لطفاً دوباره امتحان کنید.',
+        'quickAdd.keepDateText': '«{text}» به‌صورت متن بماند',
         'quickAdd.invalidDateCommand': 'دستور تاریخ نامعتبر',
         'quickAdd.bulkConfirmTitle': '{{count}} کار ایجاد شود؟',
         'quickAdd.bulkConfirmBody': 'خطوط خالی نادیده گرفته می‌شوند. هر خط از نحو افزودن سریع استفاده می‌کند.',

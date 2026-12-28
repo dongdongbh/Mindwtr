@@ -317,6 +317,7 @@ export const deOverrides: Record<string, string> = {
         'quickAdd.audioPermissionBody': 'Mikrofonzugriff erlauben, um Sprachnotizen aufzunehmen.',
         'quickAdd.audioErrorTitle': 'Aufnahme fehlgeschlagen',
         'quickAdd.audioErrorBody': 'Wir konnten nichts aufnehmen. Bitte versuche es nochmals.',
+        'quickAdd.keepDateText': '„{text}“ als Text behalten',
         'quickAdd.invalidDateCommand': 'Ungültiger Datumsbefehl',
         'quickAdd.saveAndEdit': 'Speichern und bearbeiten',
         'quickDate.today': 'Heute',

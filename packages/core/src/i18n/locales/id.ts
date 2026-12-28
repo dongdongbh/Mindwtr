@@ -340,6 +340,7 @@ export const idOverrides: Record<string, string> = {
     'quickAdd.audioPermissionBody': 'Aktifkan akses mikrofon untuk merekam tangkapan audio.',
     'quickAdd.audioErrorTitle': 'Rekaman gagal',
     'quickAdd.audioErrorBody': 'Tidak dapat merekam audio. Silakan coba lagi.',
+    'quickAdd.keepDateText': 'Biarkan “{text}” sebagai teks',
     'quickAdd.invalidDateCommand': 'Perintah tanggal tidak valid',
     'quickAdd.bulkConfirmTitle': 'Buat {{count}} tugas?',
     'quickAdd.bulkConfirmBody': 'Baris kosong akan dilewati. Setiap baris menggunakan sintaks Tambah Cepat.',

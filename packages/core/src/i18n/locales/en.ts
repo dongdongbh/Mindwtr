@@ -345,6 +345,7 @@ const labels = {
         'quickAdd.audioPermissionBody': 'Enable microphone access to record audio captures.',
         'quickAdd.audioErrorTitle': 'Recording failed',
         'quickAdd.audioErrorBody': 'We could not record audio. Please try again.',
+        'quickAdd.keepDateText': 'Keep “{text}” as text',
         'quickAdd.invalidDateCommand': 'Invalid date command',
         'quickAdd.bulkConfirmTitle': 'Create {{count}} tasks?',
         'quickAdd.bulkConfirmBody': 'Blank lines will be skipped. Each line uses Quick Add syntax.',
