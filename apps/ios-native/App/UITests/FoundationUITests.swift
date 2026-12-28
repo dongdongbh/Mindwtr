@@ -21952,6 +21952,35 @@ final class FoundationUITests: XCTestCase {
         app.terminate(); app.launch(); openFocusSavedFilterTest(app); XCTAssertTrue(saved.exists); app.terminate()
     }
 
+    func testToolbarIconButtonsFillTheirTapArea() {
+        let app = uiApp()
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, myOrderSeed())]
+        app.launch()
+        openFocusSavedFilterTest(app)
+        func fillsTapArea(_ id: String) {
+            let button = app.buttons[id]
+            boardEnabled(button)
+            XCTAssertGreaterThanOrEqual(button.frame.width, 44 - 0.01, id)
+            XCTAssertGreaterThanOrEqual(button.frame.height, 44 - 0.01, id)
+        }
+        fillsTapArea("focus-view-options"); fillsTapArea("focus-filters-open")
+        XCTAssertGreaterThanOrEqual(app.buttons["focus-toggle-sections"].frame.width, 44 - 0.01)
+        XCTAssertGreaterThanOrEqual(app.buttons["focus-toggle-sections"].frame.height, 44 - 0.01)
+        myOrderOpenContexts(app); fillsTapArea("contexts-back")
+    }
+
+    func testGtdSettingsRowOpensFromTheSpaceBesideItsText() {
+        let app = uiApp()
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, focusOrderSeed())]
+        app.launch(); task103Open(app)
+        let row = app.buttons["gtd-autoArchive"]
+        revealPagedElement(app, row, in: app.scrollViews["gtd-scroll"]); boardEnabled(row)
+        let besideTitle = row.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0)).withOffset(CGVector(dx: 0, dy: 24))
+        let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = "GTD settings rows"; shot.lifetime = .keepAlways; add(shot)
+        besideTitle.tap()
+        boardEnabled(app.buttons["gtd-archive-back"])
+    }
+
     func testFocusOrderNormal() { focusOrderFlow() }
     func testFocusOrderLargestText() { focusOrderFlow() }
 

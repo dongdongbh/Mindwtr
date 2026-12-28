@@ -2118,7 +2118,7 @@ struct SettingsScreen: View {
                             .fixedSize(horizontal: false, vertical: true)
                     }.frame(maxWidth: .infinity, alignment: .leading)
                     Image(systemName: "chevron.right").foregroundStyle(palette.secondary).accessibilityHidden(true)
-                }.padding(14).frame(minHeight: 48)
+                }.padding(14).frame(minHeight: 48).contentShape(Rectangle())
             }.buttonStyle(.plain).disabled(!["review", "inbox", "capture", "taskEditor", "autoArchive", "pomodoroSettings"].contains(field) || !model.gtdWorkflowEnabled)
                 .opacity(["review", "inbox", "capture", "taskEditor", "autoArchive", "pomodoroSettings"].contains(field) ? 1 : 0.55).accessibilityIdentifier("gtd-" + field)
         }

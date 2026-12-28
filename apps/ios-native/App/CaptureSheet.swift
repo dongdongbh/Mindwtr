@@ -270,7 +270,7 @@ struct CaptureSheet: View {
                             AppIcon(name: "chevron", size: 14).rotationEffect(.degrees(showSyntax ? 180 : 0))
                             Text(copy.text("syntaxHelp")).rnFont(11, .semibold)
                         }
-                        .foregroundStyle(palette.secondary).frame(minHeight: 44)
+                        .foregroundStyle(palette.secondary).frame(minHeight: 44).contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
                     if showSyntax { Text(copy.text("syntaxHelpText")).rnFont(11, .medium).foregroundStyle(palette.secondary) }
@@ -863,7 +863,7 @@ private struct ContextPicker: View {
                         Text(picker.object("add").text("label")).rnFont(14, .semibold)
                     }
                     .foregroundStyle(palette.tint).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                    .padding(.horizontal, 12)
+                    .padding(.horizontal, 12).contentShape(Rectangle())
                 }
                 .buttonStyle(.plain).modifier(ModelDisabled { !model.contextPickerReady })
                 .accessibilityLabel(picker.object("add").text("accessibilityLabel"))

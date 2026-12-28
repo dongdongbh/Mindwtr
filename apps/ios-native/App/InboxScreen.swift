@@ -743,7 +743,7 @@ struct InboxScreen: View {
                 model.endContextsInput()
                 Task { await menuListGoBack() }
             } label: {
-                AppIcon(name: "chevron", size: 24).rotationEffect(.degrees(90)).frame(width: 44, height: 44)
+                AppIcon(name: "chevron", size: 24).rotationEffect(.degrees(90)).frame(width: 44, height: 44).contentShape(Rectangle())
             }
             .buttonStyle(.plain).modifier(ModelDisabled { model.busy || model.retryNeeded })
             .accessibilityLabel(model.label("common.back"))
@@ -1504,7 +1504,7 @@ private struct FocusSurface: View {
                 Button { model.openFocusPanel("view") } label: {
                     Settings2Glyph()
                         .foregroundStyle(controls.object("viewOptions").flag("active") || model.focusShowDetails ? palette.tint : palette.secondary)
-                        .frame(width: 44, height: 44)
+                        .frame(width: 44, height: 44).contentShape(Rectangle())
                         .accessibilityHidden(true)
                 }
                 .buttonStyle(.plain).modifier(ModelDisabled { !model.focusControlsShown }).accessibilityLabel(controls.object("viewOptions").text("label"))
@@ -1534,7 +1534,7 @@ private struct FocusSurface: View {
                         .frame(width: 24, height: 24).scaleEffect(20.0 / 24).frame(width: 20, height: 20)
                         .rotationEffect(.degrees(otherFocusSectionsOpen ? 0 : 180))
                         .foregroundStyle(otherFocusSectionsOpen ? palette.secondary : palette.tint)
-                        .frame(width: 44, height: 44).opacity(otherFocusKeys.isEmpty ? 0.4 : 1)
+                        .frame(width: 44, height: 44).contentShape(Rectangle()).opacity(otherFocusKeys.isEmpty ? 0.4 : 1)
                         .accessibilityHidden(true)
                 }
                 .buttonStyle(.plain).modifier(ModelDisabled { otherFocusKeys.isEmpty || !model.focusControlsShown })
