@@ -2,6 +2,7 @@
 
 Changes collected since the latest stable release.
 
+- Linux: an unusual message from another program on the same desktop session could cut Mindwtr off from the desktop until you restarted it. Reminders then stopped, and starting Mindwtr again opened a second copy. The updated D-Bus library now ignores such messages.
 - Linux: Mindwtr no longer stops working when the password store of the system (GNOME Keyring or KWallet) does not answer, for example because its unlock window is hidden behind other windows. It waits 20 seconds and then goes on. Sync says that the password is not available and works again after you unlock the store. If you save a password or key meanwhile, Mindwtr saves nothing and asks you to unlock the store and try again.
 - iPhone: a file above 8 MB no longer stops sync with Dropbox. Without sync encryption, one such file could end every sync with "Response exceeds the 8388608 byte download limit". WebDAV servers that always send the whole file had the same problem, and it is fixed for them too.
 - All apps: before you restore a backup or a recovery snapshot, or undo an import, Mindwtr now tells you what happens on your other devices when sync is on. It also says how many tasks and projects the restore deletes on all of them.
