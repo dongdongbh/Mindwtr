@@ -2915,6 +2915,8 @@ for (const opener of ['openTile', 'openSyncSettings', 'openSettingsScreen', 'ope
 }
 assert.match(menuModel, /shell\.leaveScreens \{ open\(target, tab\) \}/);
 assert.match(model, /storedProcessing\?\.takeIf \{ saved\.get<Boolean>\("processing"\) == true \|\| \(!it\.hidden && it\.failedToLeave\) \}/, 'an item whose last save on leaving failed opens again with its text');
+assert.match(processUi, /val progressBelow = widestWord\(progress\.getString\("label"\), rnText\(12, 400\)\) > roomBetweenButtons/, 'the counter of Process Inbox stands below the buttons when a word of it has too little room');
+assert.match(processUi, /if \(progressBelow\) Progress\(progress, Modifier\.fillMaxWidth\(\)/);
 assert.match(processUi, /ProgressHeader\(model, flow, canAnswer\("inboxSkip", ""\), locked, !busy\)/, 'a failed save never locks the user in Process Inbox');
 assert.match(processUi, /BackHandler \{ if \(!busy\) leaveProcessing\(\) \}/, 'Back leaves as Close does, and asks after a refusal or a failed save');
 assert.match(processUi, /clickable\(enabled = canLeave, role = Role\.Button\) \{ leaveProcessing\(\) \}/);

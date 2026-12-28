@@ -8,6 +8,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -70,6 +71,8 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import org.json.JSONArray
 import org.json.JSONObject
@@ -333,40 +336,58 @@ private fun ProgressHeader(model: InboxViewModel, flow: InboxProcessing, canSkip
     val c = LocalTheme.current.colors
     val view = flow.view
     val progress = view.getJSONObject("progress")
+    val skip = view.getString("skip")
     val statusTop = with(LocalDensity.current) { WindowInsets.statusBars.getTop(this).toDp().value }
-    Row(Modifier.fillMaxWidth().heightIn(min = headerMinHeight(statusTop).dp).rnBorderBottom(c.border)
+    BoxWithConstraints(Modifier.fillMaxWidth().heightIn(min = headerMinHeight(statusTop).dp).rnBorderBottom(c.border)
         .padding(start = 20.dp, end = 20.dp, top = headerTopPadding(statusTop).dp, bottom = 10.dp),
-        verticalAlignment = Alignment.CenterVertically) {
-        val close = t("common.close")
-        Box(Modifier.widthIn(min = 72.dp).heightIn(min = 44.dp).clickable(enabled = canLeave, role = Role.Button) { leaveProcessing() }
-            .semantics { contentDescription = close }, contentAlignment = Alignment.CenterStart) {
-            Icon(Lucide.X, null, tint = c.text, modifier = Modifier.size(22.dp).fade(if (canLeave) 1f else 0.5f))
-        }
-        Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(progress.getString("label"), style = rnText(12, 400), color = c.secondaryText, modifier = Modifier.padding(bottom = 4.dp))
-            val total = progress.getInt("total")
-            val done = if (total > 0) progress.getInt("processed").toFloat() / total else 0f
-            Box(Modifier.fillMaxWidth(0.7f).height(4.dp).clip(RoundedCornerShape(2.dp)).background(c.border)) {
-                Box(Modifier.fillMaxWidth(done).fillMaxHeight().clip(RoundedCornerShape(2.dp)).background(c.tint))
+        contentAlignment = Alignment.CenterStart) {
+        val roomBetweenButtons = maxWidth - 72.dp - 44.dp - 44.dp - maxOf(72.dp, widestWord(skip, rnText(16, 600)))
+        val progressBelow = widestWord(progress.getString("label"), rnText(12, 400)) > roomBetweenButtons
+        Column {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                val close = t("common.close")
+                Box(Modifier.widthIn(min = 72.dp).heightIn(min = 44.dp).clickable(enabled = canLeave, role = Role.Button) { leaveProcessing() }
+                    .semantics { contentDescription = close }, contentAlignment = Alignment.CenterStart) {
+                    Icon(Lucide.X, null, tint = c.text, modifier = Modifier.size(22.dp).fade(if (canLeave) 1f else 0.5f))
+                }
+                if (progressBelow) Spacer(Modifier.weight(1f)) else Progress(progress, Modifier.weight(1f))
+                val edit = t("common.edit")
+                Box(Modifier.size(44.dp).clickable(enabled = !locked, role = Role.Button) { openEditor(flow.taskId, "task") }
+                    .semantics { contentDescription = edit }, contentAlignment = Alignment.Center) {
+                    Icon(Lucide.Pencil, null, tint = c.tint, modifier = Modifier.size(20.dp))
+                }
+                val quick = view.getString("mode") == "quick"
+                val modeLabel = view.text("modeToggleLabel")
+                if (modeLabel == null) Spacer(Modifier.size(44.dp))
+                else Box(Modifier.size(44.dp).clickable(enabled = !locked, role = Role.Button) { switchProcessingMode(if (quick) "guided" else "quick") }
+                    .semantics { contentDescription = modeLabel }.testTag("process-inbox-mode"), contentAlignment = Alignment.Center) {
+                    Icon(if (quick) Lucide.LayoutList else Lucide.Layers, null, tint = c.tint, modifier = Modifier.size(20.dp))
+                }
+                Box(Modifier.widthIn(min = 72.dp).heightIn(min = 44.dp).clickable(enabled = canSkip, role = Role.Button) { answer("inboxSkip", "") }
+                    .semantics { contentDescription = skip }, contentAlignment = Alignment.CenterEnd) {
+                    Text(skip, style = rnText(16, 600), color = c.tint, modifier = Modifier.fade(if (canSkip) 1f else 0.5f))
+                }
             }
+            if (progressBelow) Progress(progress, Modifier.fillMaxWidth().padding(top = 4.dp))
         }
+    }
+}
 
-        val edit = t("common.edit")
-        Box(Modifier.size(44.dp).clickable(enabled = !locked, role = Role.Button) { openEditor(flow.taskId, "task") }
-            .semantics { contentDescription = edit }, contentAlignment = Alignment.Center) {
-            Icon(Lucide.Pencil, null, tint = c.tint, modifier = Modifier.size(20.dp))
-        }
-        val quick = view.getString("mode") == "quick"
-        val modeLabel = view.text("modeToggleLabel")
-        if (modeLabel == null) Spacer(Modifier.size(44.dp))
-        else Box(Modifier.size(44.dp).clickable(enabled = !locked, role = Role.Button) { switchProcessingMode(if (quick) "guided" else "quick") }
-            .semantics { contentDescription = modeLabel }.testTag("process-inbox-mode"), contentAlignment = Alignment.Center) {
-            Icon(if (quick) Lucide.LayoutList else Lucide.Layers, null, tint = c.tint, modifier = Modifier.size(20.dp))
-        }
-        val skip = view.getString("skip")
-        Box(Modifier.widthIn(min = 72.dp).heightIn(min = 44.dp).clickable(enabled = canSkip, role = Role.Button) { answer("inboxSkip", "") }
-            .semantics { contentDescription = skip }, contentAlignment = Alignment.CenterEnd) {
-            Text(skip, style = rnText(16, 600), color = c.tint, modifier = Modifier.fade(if (canSkip) 1f else 0.5f))
+@Composable
+private fun widestWord(text: String, style: TextStyle): Dp {
+    val measurer = rememberTextMeasurer()
+    return with(LocalDensity.current) { text.split(' ').maxOf { measurer.measure(it, style, maxLines = 1).size.width }.toDp() }
+}
+
+@Composable
+private fun Progress(progress: JSONObject, modifier: Modifier) {
+    val c = LocalTheme.current.colors
+    val total = progress.getInt("total")
+    val done = if (total > 0) progress.getInt("processed").toFloat() / total else 0f
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(progress.getString("label"), style = rnText(12, 400), color = c.secondaryText, textAlign = TextAlign.Center, modifier = Modifier.padding(bottom = 4.dp))
+        Box(Modifier.fillMaxWidth(0.7f).height(4.dp).clip(RoundedCornerShape(2.dp)).background(c.border)) {
+            Box(Modifier.fillMaxWidth(done).fillMaxHeight().clip(RoundedCornerShape(2.dp)).background(c.tint))
         }
     }
 }

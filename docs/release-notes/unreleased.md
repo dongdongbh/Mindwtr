@@ -68,3 +68,4 @@ Changes collected since the latest stable release.
 - Android: in the filter sheet, a long name of an active filter now ends with "…", so the X that removes the filter always stays visible. Before, a long name pushed the X out of the button. The X is also easier to tap. At a large text size, fewer filters stand on one line, so their names no longer break inside a word.
 - Android: in Process Inbox, the Contexts and Tags fields are empty again after you add a value with + or with the Done key. Before, the text stayed in the field until you left it.
 - iPhone and Android: in Process Inbox, "More" no longer shows when it has nothing to show. Before, for example with Delegate it could open to an empty space.
+- Android: in Process Inbox, the counter at the top, such as "0/2 tasks", no longer breaks inside a word at a large text size. When it has too little room between the buttons, it stands below them.
