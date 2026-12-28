@@ -107,6 +107,25 @@ describe('undo a quick date change (#1728)', () => {
         expect(stored('b').isFocusedToday).toBe(true);
     });
 
+    it('restores the date without the star when a deferred starred task gave its Focus place away', async () => {
+        await load([task({ isFocusedToday: true, focusOrder: 3 }), task({}, 'b')], { gtd: { focusTaskLimit: 1 } } as AppData['settings']);
+        const undo = await change({ startTime: day(1) });
+        expect(stored().isFocusedToday).toBe(true);
+        expect(await useTaskStore.getState().updateTask('b', { isFocusedToday: true })).toMatchObject({ success: true });
+        expect(await undoTaskDates('a', undo)).toEqual({ success: true });
+        expect(stored().startTime).toBeUndefined();
+        expect(stored().isFocusedToday).toBe(false);
+        expect(stored().focusOrder).toBeUndefined();
+        expect(stored('b').isFocusedToday).toBe(true);
+    });
+
+    it('keeps the star of a task that waits for its start date when Focus is full', async () => {
+        await load([task({ isFocusedToday: true, startTime: day(1) }), task({ isFocusedToday: true }, 'b')], { gtd: { focusTaskLimit: 1 } } as AppData['settings']);
+        const undo = await change({ startTime: day(4) });
+        expect(await undoTaskDates('a', undo)).toEqual({ success: true });
+        expect(stored()).toMatchObject({ startTime: day(1), isFocusedToday: true });
+    });
+
     it('writes nothing and offers no Undo when the value stays the same', async () => {
         await load([task({ dueDate: day(3) })]);
         const before = stored();

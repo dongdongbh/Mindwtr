@@ -1,3 +1,4 @@
+import { resolveTaskFocusUpdate } from './focus-star';
 import { normalizeFocusTaskLimit } from './focus-utils';
 import { taskEditValuesEqual } from './json-value-equality';
 import { useTaskStore } from './store';
@@ -27,7 +28,7 @@ function captureTaskDatesUndo(before: Task, after: Task, requested: readonly Tas
     return { dateFields, before: pick(before), after: pick(after) };
 }
 
-function planTaskDatesUndo(current: Task, undo: TaskDatesUndo, canStar: boolean): Partial<Task> | null {
+function planTaskDatesUndo(current: Task, undo: TaskDatesUndo, focus: Parameters<typeof resolveTaskFocusUpdate>[2]): Partial<Task> | null {
     const { dateFields, before, after } = undo;
     if (dateFields.every((field) => same(current[field], before[field]))) return {};
     if (!dateFields.every((field) => same(current[field], after[field]))) return null;
@@ -39,11 +40,8 @@ function planTaskDatesUndo(current: Task, undo: TaskDatesUndo, canStar: boolean)
 
     const { startTime, dueDate, relativeStartOffset } = { ...current, ...restore };
     if (relativeStartOffset && computeRelativeStartTime(dueDate, relativeStartOffset) !== startTime) delete restore.relativeStartOffset;
-    if (restore.isFocusedToday === true && !canStar) {
-        delete restore.isFocusedToday;
-        delete restore.focusOrder;
-    }
-    return restore;
+    const focusIsFull = resolveTaskFocusUpdate(current, { ...current, ...restore }, focus).outcome === 'refused-limit';
+    return focusIsFull ? { ...restore, isFocusedToday: false, focusOrder: undefined } : restore;
 }
 
 export function updateTaskDatesWithUndo(
@@ -67,8 +65,12 @@ export function undoTaskDates(taskId: string, undo: TaskDatesUndo): Promise<Stor
     return runStoreCommand(async () => {
         const state = useTaskStore.getState();
         const current = state._tasksById.get(taskId);
-        const canStar = state.getFocusedCount() < normalizeFocusTaskLimit(state.settings.gtd?.focusTaskLimit);
-        const restore = current && !current.deletedAt ? planTaskDatesUndo(current, undo, canStar) : null;
+        const focus = {
+            focusedCount: state.getFocusedCount(),
+            focusTaskLimit: normalizeFocusTaskLimit(state.settings.gtd?.focusTaskLimit),
+            now: new Date(),
+        };
+        const restore = current && !current.deletedAt ? planTaskDatesUndo(current, undo, focus) : null;
         if (!restore) return { success: false, error: STALE_DATES };
         return Object.keys(restore).length ? state.updateTask(taskId, restore) : { success: true };
     });
