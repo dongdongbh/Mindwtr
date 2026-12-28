@@ -48520,3 +48520,153 @@ extension FoundationUITests {
         XCTAssertFalse(app.buttons["persistence-retry"].exists)
     }
 }
+
+
+extension FoundationUITests {
+    private func projectVisitApp(theme: String = "light") -> XCUIApplication {
+        continueAfterFailure = false
+        let app = uiApp()
+        let section: [String: Any] = ["id": "visit-section", "projectId": "visit-project", "title": "Visit section", "order": 0,
+                                      "createdAt": Self.seedTimestamp, "updatedAt": Self.seedTimestamp]
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seedDocument(
+            tasks: [seedTask("visit-a", "Visit a"), seedTask("visit-b", "Visit b")],
+            projects: [seedProject("visit-project", "Visit project with a long name")], sections: [section], settings: ["language": "en", "theme": theme])),
+            "-AppleLanguages", "(en-US)", "-AppleLocale", "en_US"]
+        return app
+    }
+
+    @discardableResult
+    private func projectVisitChoose(_ app: XCUIApplication) -> String {
+        let title = processInboxText(app, "process-inbox-title")
+        boardEnabled(title, timeout: 30)
+        let first = title.value as? String == "Visit a" ? "visit-a" : "visit-b"
+        replaceTextView(title, with: "Typed before the visit")
+        processEditorTap(app, "process-inbox-choice-later")
+        processEditorTap(app, "process-inbox-date-startTime-preset-1")
+        processEditorTap(app, "process-inbox-project-1")
+        boardEnabled(app.buttons["process-inbox-project-current"], timeout: 20)
+        processEditorTap(app, "process-inbox-section-1")
+        expectation(for: NSPredicate(format: "selected == true"), evaluatedWith: app.buttons["process-inbox-section-1"])
+        waitForExpectations(timeout: 20)
+        return first
+    }
+
+    private func projectVisitOpen(_ app: XCUIApplication) {
+        processEditorTap(app, "process-inbox-open-project")
+        boardEnabled(app.buttons["project-back"], timeout: 30)
+        XCTAssertFalse(app.buttons["process-inbox-close"].exists)
+    }
+
+    private func projectVisitExpectChoices(_ app: XCUIApplication) {
+        boardEnabled(app.buttons["process-inbox-close"], timeout: 30)
+        boardEnabled(app.buttons["process-inbox-open-project"], timeout: 20)
+        XCTAssertTrue(app.buttons["process-inbox-project-current"].label.contains("Visit project"))
+        XCTAssertTrue(app.buttons["process-inbox-section-1"].isSelected)
+        XCTAssertEqual(processInboxText(app, "process-inbox-title").value as? String, "Typed before the visit")
+        XCTAssertNotEqual(app.buttons["process-inbox-date-startTime"].label, "Start Date: Not set")
+        XCTAssertFalse(app.buttons["process-inbox-read-retry"].exists)
+    }
+
+    func testProjectVisitFromProcessInboxReturnsToTheSameItemChoicesAndPlace() throws {
+        let app = projectVisitApp(); defer { app.terminate() }
+        app.launch(); boardEnabled(app.buttons["inbox-process-primary"], timeout: 40)
+        boardTap(app, "inbox-process-primary"); projectVisitChoose(app)
+        let open = app.buttons["process-inbox-open-project"]
+        revealPagedElement(app, open, in: app.scrollViews["process-inbox-scroll"], outerEdge: true, settle: true)
+        XCTAssertEqual(open.label, "Open project Visit project with a long name")
+        XCTAssertGreaterThanOrEqual(open.frame.height, 44)
+        let before = open.frame.minY
+        processEditorObserve(app, "Project link in Process Inbox")
+        projectVisitOpen(app)
+        boardTap(app, "project-back")
+        projectVisitExpectChoices(app)
+        XCTAssertTrue(open.isHittable)
+        XCTAssertEqual(open.frame.minY, before, accuracy: 4)
+        processEditorObserve(app, "Process Inbox after the project visit")
+        processEditorTap(app, "process-inbox-file")
+        XCTAssertTrue(app.buttons["process-inbox-project-current"].waitForNonExistence(timeout: 20))
+        boardTap(app, "process-inbox-close")
+        XCTAssertTrue(app.buttons["process-inbox-close"].waitForNonExistence(timeout: 20))
+    }
+
+    func testLargeProjectVisitWaitsBehindATabAndOffersTypedTextWhenTheItemIsDone() throws {
+        try XCTSkipIf(UIDevice.current.userInterfaceIdiom == .phone, "A phone shows no tab bar on the project page")
+        XCUIDevice.shared.orientation = .landscapeLeft
+        let app = projectVisitApp(); defer { app.terminate() }
+        app.launch(); boardEnabled(app.buttons["inbox-process-primary"], timeout: 40)
+        boardTap(app, "inbox-process-primary")
+        let first = projectVisitChoose(app)
+        projectVisitOpen(app)
+        boardTap(app, "tab-focus"); boardTap(app, "tab-inbox")
+        boardEnabled(app.buttons["inbox-process-primary"], timeout: 30)
+        XCTAssertFalse(app.buttons["process-inbox-close"].exists, "The item waits and does not open by itself")
+        boardTap(app, "inbox-process-primary")
+        projectVisitExpectChoices(app)
+        projectVisitOpen(app)
+        boardTap(app, "tab-inbox")
+        boardTap(app, "task-status-" + first); boardTap(app, "task-complete")
+        XCTAssertTrue(app.buttons["task-title-" + first].waitForNonExistence(timeout: 20))
+        boardTap(app, "inbox-process-primary")
+        let discard = app.buttons["process-inbox-kept-discard"].firstMatch
+        XCTAssertTrue(discard.waitForExistence(timeout: 15), "The typed text of the finished item is offered")
+        XCTAssertFalse(app.buttons["process-inbox-kept-use"].firstMatch.exists)
+        discard.tap()
+        XCTAssertEqual(processInboxText(app, "process-inbox-title").value as? String, first == "visit-a" ? "Visit b" : "Visit a")
+        XCTAssertFalse(app.buttons["process-inbox-project-current"].exists)
+        XCTAssertFalse(app.buttons["process-inbox-read-retry"].exists)
+    }
+
+    func testProjectVisitDeletingTheProjectShowsUndoAndTheLineInProcessInbox() throws {
+        let app = projectVisitApp(); defer { app.terminate() }
+        app.launch(); boardEnabled(app.buttons["inbox-process-primary"], timeout: 40)
+        boardTap(app, "inbox-process-primary"); projectVisitChoose(app); projectVisitOpen(app)
+        boardTap(app, "project-actions-menu"); boardTap(app, "project-delete-button")
+        let confirm = app.alerts.buttons.matching(identifier: "project-delete-confirm").firstMatch
+        boardEnabled(confirm); confirm.tap()
+        boardEnabled(app.buttons["process-inbox-close"], timeout: 30)
+        let undo = app.buttons["project-delete-undo"], line = app.staticTexts["process-inbox-project-unavailable"]
+        XCTAssertTrue(undo.waitForExistence(timeout: 5))
+        XCTAssertTrue(undo.isHittable)
+        XCTAssertTrue(line.waitForExistence(timeout: 10))
+        XCTAssertFalse(app.buttons["process-inbox-open-project"].exists)
+        undo.tap()
+        XCTAssertTrue(undo.waitForNonExistence(timeout: 20))
+        XCTAssertFalse(app.buttons["process-inbox-project-current"].exists, "The restored project is not chosen without a tap")
+        XCTAssertEqual(processInboxText(app, "process-inbox-title").value as? String, "Typed before the visit")
+        processEditorObserve(app, "Closed project line in Process Inbox")
+    }
+
+    func testProjectVisitFromWeeklyReviewReturnsThroughProcessInbox() throws {
+        let app = projectVisitApp(); defer { app.terminate() }
+        app.launch(); boardEnabled(app.buttons["inbox-process-primary"], timeout: 40)
+        if app.buttons["tab-review"].exists { boardTap(app, "tab-review") }
+        else { boardTap(app, "tab-menu"); boardTap(app, "menu-review") }
+        boardTap(app, "review-start"); boardTap(app, "review-start-weekly")
+        boardEnabled(app.buttons["review-guide-close"], timeout: 30)
+        let entry = app.buttons["review-weekly-process-inbox"]
+        for _ in 0..<8 where !entry.exists { boardTap(app, "review-guide-next") }
+        revealPagedElement(app, entry, in: app.scrollViews["review-guide-content-inbox"], outerEdge: true)
+        boardTap(app, entry.identifier)
+        projectVisitChoose(app); projectVisitOpen(app)
+        boardTap(app, "project-back")
+        projectVisitExpectChoices(app)
+        boardTap(app, "process-inbox-close")
+        boardEnabled(app.buttons["review-guide-close"], timeout: 30)
+        XCTAssertTrue(entry.exists)
+    }
+
+    func testProjectVisitLinkWrapsBelowTheProjectAtLargestText() throws {
+        let app = projectVisitApp(theme: "dark"); defer { app.terminate() }
+        app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
+        app.launch(); boardEnabled(app.buttons["inbox-process-primary"], timeout: 40)
+        boardTap(app, "inbox-process-primary"); projectVisitChoose(app)
+        let open = app.buttons["process-inbox-open-project"], chosen = app.buttons["process-inbox-project-current"]
+        revealPagedElement(app, open, in: app.scrollViews["process-inbox-scroll"], outerEdge: true, settle: true)
+        XCTAssertGreaterThanOrEqual(open.frame.minY, chosen.frame.maxY - 1)
+        XCTAssertLessThanOrEqual(open.frame.maxX, app.frame.maxX)
+        processEditorObserve(app, "Project link at the largest text")
+        projectVisitOpen(app)
+        boardTap(app, "project-back")
+        projectVisitExpectChoices(app)
+    }
+}

@@ -31,21 +31,24 @@ struct ProcessInboxSheet: View {
         VStack(spacing: 0) {
             ProcessInboxHeader(ui: ui)
             if !model.processInboxUndoLabel.isEmpty { ProcessInboxUndo(ui: ui) }
+            if !model.projectDeleteNotice.isEmpty { ProjectDeleteNoticeRow(model: model, palette: palette) }
             if model.processInboxError != nil || model.retryNeeded { ProcessInboxSaveFailure(ui: ui) }
-            ScrollView {
-                VStack(alignment: .leading, spacing: 18) {
-                    if view.isEmpty { ProcessInboxCompleted(ui: ui) }
-                    else { ProcessInboxSteps(ui: ui, notesOpen: $notesOpen) }
-                    ProcessInboxMessages(ui: ui)
-                    if model.busy { ProgressView().frame(maxWidth: .infinity).padding(12) }
+            ScrollViewReader { scroll in
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 18) {
+                        if view.isEmpty { ProcessInboxCompleted(ui: ui) }
+                        else { ProcessInboxSteps(ui: ui.scrolling(scroll), notesOpen: $notesOpen) }
+                        ProcessInboxMessages(ui: ui)
+                        if model.busy { ProgressView().frame(maxWidth: .infinity).padding(12) }
+                    }
+                    .frame(maxWidth: 640, alignment: .leading)
+                    .frame(maxWidth: .infinity)
+                    .padding(20)
                 }
-                .frame(maxWidth: 640, alignment: .leading)
-                .frame(maxWidth: .infinity)
-                .padding(20)
+                .id(view.text("taskId"))
+                .scrollDismissesKeyboard(.interactively)
+                .accessibilityIdentifier("process-inbox-scroll")
             }
-            .id(view.text("taskId"))
-            .scrollDismissesKeyboard(.interactively)
-            .accessibilityIdentifier("process-inbox-scroll")
         }
         .background(palette.bg.ignoresSafeArea())
         .alert(model.label("taskRecovery.title"), isPresented: Binding(
@@ -70,7 +73,7 @@ struct ProcessInboxSheet: View {
         .onChange(of: view.text("taskId")) { _ in notesOpen = false; pickingField = nil }
         .onChange(of: pickingField) { field in if field != nil { model.retireProcessInboxAI() } }
         .onDisappear { model.retireProcessInboxAI() }
-        .task(id: view.text("taskId")) { await model.restoreInboxDraft() }
+        .task(id: view.text("sessionId") + view.text("taskId")) { await model.restoreInboxDraft() }
         .sheet(isPresented: Binding(get: { pickingField != nil }, set: { if !$0 { pickingField = nil } })) {
             datePickerSheet
         }
@@ -154,6 +157,13 @@ private struct ProcessInboxUI {
     let palette: AppPalette
     let focus: FocusState<String?>.Binding
     let pickDate: (CoreObject, Bool) -> Void
+    var scroll: ScrollViewProxy?
+
+    func scrolling(_ scroll: ScrollViewProxy) -> ProcessInboxUI {
+        var ui = self
+        ui.scroll = scroll
+        return ui
+    }
 }
 
 @MainActor private protocol ProcessInboxPart: View {
@@ -646,8 +656,10 @@ private struct ProcessInboxProjectSection: ProcessInboxPart {
                 } else {
                     Text(project.text("projectsLabel")).rnFont(13, .semibold).foregroundStyle(palette.secondary)
                         .accessibilityAddTraits(.isHeader)
+                    if !project.object("current").isEmpty || !project.text("unavailable").isEmpty {
+                        ProcessInboxChosenProject(ui: ui, project: project)
+                    }
                     if !project.object("current").isEmpty {
-                        ProcessInboxOption(ui: ui, value: project.object("current"), id: "process-inbox-project-current")
                         let sections = project.object("sections")
                         if !sections.isEmpty {
                             VStack(alignment: .leading, spacing: 8) {
@@ -928,6 +940,65 @@ private struct ProcessInboxMessages: ProcessInboxPart {
                     Task { await model.retryProcessInboxRead() }
                 }
             }
+        }
+    }
+}
+
+private struct ProcessInboxChosenProject: ProcessInboxPart {
+    static let scrollID = "process-inbox-chosen-project"
+    let ui: ProcessInboxUI
+    let project: CoreObject
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @AccessibilityFocusState private var returnFocused: Bool
+    @State private var place = Place()
+
+    private struct Place: Equatable {
+        var offset: CGFloat = 0
+        var travel: CGFloat = 0
+    }
+
+    var body: some View {
+        let unavailable = project.text("unavailable")
+        VStack(alignment: .leading, spacing: 8) {
+            if !project.object("current").isEmpty {
+                let layout = dynamicTypeSize.isAccessibilitySize
+                    ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+                    : AnyLayout(HStackLayout(spacing: 8))
+                layout {
+                    ProcessInboxOption(ui: ui, value: project.object("current"), id: "process-inbox-project-current")
+                    let open = project.object("open")
+                    if !open.isEmpty {
+                        actionButton(open.text("label"), id: "process-inbox-open-project") {
+                            Task { await model.openProcessInboxProject(offset: place.offset) }
+                        }
+                        .accessibilityLabel(open.text("accessibilityLabel"))
+                        .accessibilityFocused($returnFocused)
+                    }
+                }
+            }
+            if !unavailable.isEmpty {
+                Text(unavailable).rnFont(13).foregroundStyle(palette.text)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("process-inbox-project-unavailable")
+                    .accessibilityFocused($returnFocused)
+                    .onAppear {
+                        if model.processInboxReturnOffset == nil { UIAccessibility.post(notification: .announcement, argument: unavailable) }
+                    }
+            }
+        }
+        .id(Self.scrollID)
+        .onGeometryChange(for: Place.self, of: { proxy in
+            let viewport = proxy.bounds(of: .scrollView) ?? .zero
+            return Place(offset: -viewport.minY, travel: viewport.height - proxy.size.height)
+        }) { place = $0 }
+        .task(id: model.processInboxReturnOffset) {
+            guard let offset = model.processInboxReturnOffset else { return }
+            await Task.yield()
+            let anchor = place.travel > 0 ? min(max(offset / place.travel, 0), 1) : 0
+            ui.scroll?.scrollTo(Self.scrollID, anchor: UnitPoint(x: 0.5, y: anchor))
+            do { try await Task.sleep(nanoseconds: 600_000_000) } catch { return }
+            returnFocused = true
+            model.processInboxReturnOffset = nil
         }
     }
 }

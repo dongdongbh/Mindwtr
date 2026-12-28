@@ -513,10 +513,14 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         }
     }
     private var processInboxAIOwner: ProcessInboxAIOwner?
-    private struct ProcessInboxAISettingsVisit {
-        let host: CoreHost, startup: UUID, caller: Surface, session: String, taskID: String
+    private struct ProcessInboxVisit {
+        enum Place { case aiSettings, project }
+        let place: Place, host: CoreHost, startup: UUID, caller: Surface, session: String, taskID: String
     }
-    private var processInboxAISettingsVisit: ProcessInboxAISettingsVisit?
+    private var processInboxVisit: ProcessInboxVisit?
+    @ObservationIgnored private var projectReturnsToProcessInbox = false
+    @ObservationIgnored private var processInboxProjectOffset: CGFloat = 0
+    var processInboxReturnOffset: CGFloat?
     private(set) var mindSweepGuide: CoreObject = [:]
     private(set) var mindSweepPresented = false {
         didSet {
@@ -3457,7 +3461,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 retireReferenceProjectNextActionOffer()
                 suspendNavigationReplay()
                 retireReviewAI()
-                retireProcessInboxAI(); processInboxAISettingsVisit = nil; processInboxEditorReturn = nil
+                retireProcessInboxAI(); processInboxVisit = nil; processInboxEditorReturn = nil
                 retireTaskAI(clearOptions: true)
                 retireCaptureCopilot(clearApplied: true)
                 retireVoiceForLifecycle()
@@ -13803,7 +13807,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         invalidateAboutLinkOpening()
         selectedSurface = settingsCaller
         if busy { refreshRequested = true; return }
-        if processInboxAISettingsVisit != nil { await resumeProcessInboxAISettingsVisit(); return }
+        if processInboxVisit?.place == .aiSettings { await resumeProcessInboxAISettingsVisit(); return }
         busy = true
         defer { finishOperation() }
         do { try await readSelectedSurface() }
@@ -16429,7 +16433,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
 
     var settingsCanLeaveWhileSyncRuns: Bool {
         busy && settingsSyncDetached != nil && selectedSurface == .settings && !settingsSyncPresented
-            && !settingsSyncRestartRequired && !appLock.concealed && !retryNeeded && processInboxAISettingsVisit == nil
+            && !settingsSyncRestartRequired && !appLock.concealed && !retryNeeded && processInboxVisit?.place != .aiSettings
     }
 
     private func switchSurfaceWhileSyncRuns(_ surface: Surface) -> Bool {
@@ -38860,8 +38864,9 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         await presentProject(row, caller: selectedSurface)
     }
 
-    private func presentProject(_ row: CoreObject, caller: Surface, ownedGuard: (() -> Bool)? = nil) async {
+    private func presentProject(_ row: CoreObject, caller: Surface, fromProcessInbox: Bool = false, ownedGuard: (() -> Bool)? = nil) async {
         guard ownedGuard?() != false else { return }
+        if fromProcessInbox || selectedSurface != .project { projectReturnsToProcessInbox = fromProcessInbox }
         projectAreaReturnsToList = false
         projectTaskOrderPresented = false
         projectTaskOrderView = [:]
@@ -39060,6 +39065,11 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         projectError = nil
         projectDuplicateError = nil
         projectLifecycleError = nil
+        if projectReturnsToProcessInbox {
+            busy = true
+            defer { finishOperation() }
+            if await returnFromProjectToProcessInbox() { return }
+        }
         await refresh()
     }
 
@@ -39090,6 +39100,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             projectFilterSession += 1
             projectFilterReadTask?.cancel()
             resetProjectAttachments()
+            if await returnFromProjectToProcessInbox() { return }
             do { try await readSelectedSurface() } catch { self.error = self.userMessage(error) }
         } catch {
             if isDefiniteRejection(error) { projectDeleteRequest = nil }
@@ -46532,7 +46543,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     func openProcessInbox() async {
         if heldWhileBusy(navigates: true, { [weak self] in await self?.openProcessInbox() }) { return }
         if heldForOpenTask(navigates: true, { await $0.openProcessInbox() }) { return }
-        if processInboxAISettingsVisit != nil { await resumeProcessInboxAISettingsVisit(); return }
+        if processInboxVisit?.place == .aiSettings { await resumeProcessInboxAISettingsVisit(); return }
 
         guard !inboxBulkCompositionBlocked && !projectBulkCompositionBlocked else { return }
         observeDiagnosticsConcealment()
@@ -46550,6 +46561,11 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
               fromInbox || fromReview else { return }
         busy = true
         defer { finishOperation() }
+        if await resumeProcessInboxProjectVisit(caller: caller) { return }
+        await startProcessInbox(caller: caller)
+    }
+
+    private func startProcessInbox(caller: Surface) async {
         do {
             let started = try await query("inboxStartDetailed", [savedInboxProcessingMode])
             guard selectedSurface == caller,
@@ -46807,7 +46823,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     func openProcessInboxAISettings() {
         guard let owner = processInboxAIOwner, processInboxAICurrent(owner), !busy,
               processInboxAIAnswer.text("kind") == "toast", processInboxAISettingsTask == nil else { return }
-        let visit = ProcessInboxAISettingsVisit(host: owner.host, startup: owner.startup, caller: owner.caller,
+        let visit = ProcessInboxVisit(place: .aiSettings, host: owner.host, startup: owner.startup, caller: owner.caller,
             session: owner.session, taskID: owner.taskID)
         retireProcessInboxAI()
         let retirements = Array(processInboxAIRetirements.values)
@@ -46817,21 +46833,21 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             guard self.host === visit.host, self.completedStartupToken == visit.startup, self.processInboxAIAvailable,
                   self.processInboxSessionID == visit.session, self.processInboxView.text("taskId") == visit.taskID,
                   !Task.isCancelled else { return }
-            self.processInboxAISettingsVisit = visit
+            self.processInboxVisit = visit
             self.processInboxPresented = false
             await self.openSettings()
             guard self.host === visit.host, self.completedStartupToken == visit.startup, self.selectedSurface == .settings,
-                  self.processInboxSessionID == visit.session, self.processInboxAISettingsVisit != nil else { return }
+                  self.processInboxSessionID == visit.session, self.processInboxVisit != nil else { return }
             self.openAdvancedSettings(); self.openAISettingsSummary()
         }
     }
     private func resumeProcessInboxAISettingsVisit() async {
-        guard let visit = processInboxAISettingsVisit, host === visit.host, completedStartupToken == visit.startup,
+        guard let visit = processInboxVisit, visit.place == .aiSettings, host === visit.host, completedStartupToken == visit.startup,
               processInboxSessionID == visit.session, processInboxView.text("taskId") == visit.taskID,
               ready, workspaceAdmissionsOpen, !busy, !retryNeeded, !appLock.concealed else { return }
         retireAISettingsPage(); settingsAdvancedPresented = false
         selectedSurface = visit.caller; processInboxCaller = visit.caller; processInboxPresented = true
-        processInboxAISettingsVisit = nil
+        processInboxVisit = nil
         busy = true; defer { finishOperation() }
         do {
             let view = try await query("inboxStep", [try processInboxStepInput()])
@@ -46839,6 +46855,67 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                   processInboxPresented else { return }
             processInboxView = view; processInboxReadError = nil
         } catch { processInboxReadError = label("task.updateFailed") }
+    }
+
+    func openProcessInboxProject(offset: CGFloat) async {
+        let current = processInboxView.object("project")
+        let id = current.object("open").text("projectId")
+        guard processInboxControlsEnabled, !id.isEmpty, let owner = host, let startup = completedStartupToken,
+              let caller = processInboxCaller, let session = processInboxSessionID else { return }
+        retireProcessInboxAI()
+        processInboxTransitioning = true
+        busy = true
+        let saved = await waitForProcessInboxEdits()
+        processInboxTransitioning = false
+        guard saved, host === owner, completedStartupToken == startup, processInboxPresented, processInboxSessionID == session else {
+            finishOperation()
+            return
+        }
+        processInboxVisit = ProcessInboxVisit(place: .project, host: owner, startup: startup, caller: caller,
+            session: session, taskID: processInboxView.text("taskId"))
+        processInboxProjectOffset = offset
+        processInboxPresented = false
+        await presentProject(["id": id, "title": current.object("current").text("label")], caller: caller, fromProcessInbox: true)
+    }
+
+    private func returnFromProjectToProcessInbox() async -> Bool {
+        guard projectReturnsToProcessInbox else { return false }
+        return await resumeProcessInboxProjectVisit(caller: projectCaller)
+    }
+
+    private func resumeProcessInboxProjectVisit(caller: Surface) async -> Bool {
+        guard let visit = processInboxVisit, visit.place == .project, host === visit.host, completedStartupToken == visit.startup,
+              processInboxSessionID == visit.session, processInboxView.text("taskId") == visit.taskID else { return false }
+        projectReturnsToProcessInbox = false
+        processInboxVisit = nil
+        selectedSurface = caller
+        processInboxCaller = caller
+        processInboxPresented = true
+        do {
+            let view = try await query("inboxStep", [try processInboxStepInput(refresh: true)])
+            guard host === visit.host, processInboxPresented, processInboxSessionID == visit.session else { return true }
+            guard view.text("sessionId") == visit.session, view.text("taskId") == visit.taskID else { throw CocoaError(.coderReadCorrupt) }
+            processInboxView = view
+            processInboxSavedText.merge(view.object("session").object("opened")
+                .filter { ["title", "description", "assignedTo"].contains($0.key) }) { _, opened in opened }
+            processInboxReadError = nil
+            syncProcessInboxInputs()
+            processInboxReturnOffset = processInboxProjectOffset
+        } catch {
+            guard host === visit.host, processInboxPresented, processInboxSessionID == visit.session else { return true }
+            guard isDefiniteRejection(error) else { processInboxReadError = self.userMessage(error); return true }
+            await replaceLostProcessInboxItem(caller: caller, reason: self.userMessage(error))
+        }
+        return true
+    }
+
+    private func replaceLostProcessInboxItem(caller: Surface, reason: String) async {
+        let lost = processInboxSessionID, typed = processInboxTextUnsaved
+        if typed { keepInboxDraft() }
+        await startProcessInbox(caller: caller)
+        guard let lost, processInboxSessionID != lost else { processInboxReadError = reason; return }
+        if !typed { processInboxToast = reason }
+        _ = try? await query("inboxEnd", [lost])
     }
 
     private func syncProcessInboxInputs() {
@@ -46875,7 +46952,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         scheduleProcessInboxEdits()
     }
 
-    private func processInboxStepInput(edit: CoreObject? = nil, mode: String? = nil) throws -> String {
+    private func processInboxStepInput(edit: CoreObject? = nil, mode: String? = nil, refresh: Bool = false) throws -> String {
         guard let session = processInboxSessionID, session == processInboxView.text("sessionId"),
               !processInboxView.text("taskId").isEmpty, !processInboxView.text("step").isEmpty else {
             throw CocoaError(.coderReadCorrupt)
@@ -46884,6 +46961,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                                  "step": processInboxView.text("step")]
         if let edit { input["edit"] = edit }
         if let mode { input["mode"] = mode }
+        if refresh { input["refresh"] = true }
         return try json(input)
     }
 
@@ -47284,7 +47362,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
 
     func closeProcessInbox(confirmed: Bool = false) async {
         retireProcessInboxAI()
-        processInboxAISettingsVisit = nil
+        processInboxVisit = nil
         guard processInboxCloseEnabled else { return }
         if processInboxEditorReturn?.pending == true {
             await resumeProcessInboxTaskEditor()
@@ -48870,6 +48948,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                     projectFilterSession += 1
                     projectFilterReadTask?.cancel()
                     resetProjectAttachments()
+                    if await returnFromProjectToProcessInbox() { return }
                 }
                 do { try await readSelectedSurface() } catch { self.error = self.userMessage(error) }
                 return

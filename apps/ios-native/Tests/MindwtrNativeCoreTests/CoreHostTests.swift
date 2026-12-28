@@ -11112,6 +11112,28 @@ final class CoreHostTests: XCTestCase {
         XCTAssertEqual(((fresh["view"] as? [String: Any])?["progress"] as? [String: Any])?["processed"] as? Int, 0)
     }
 
+    func testProcessInboxRefreshKeepsTypedTextAndTakesOnlyABoolean() async throws {
+        let core = host()
+        _ = try await core.start()
+        let id = UUID().uuidString.lowercased()
+        _ = try await core.call("mindSweepAdd", argumentsJSON: json([json(["requestId": id, "title": "Visited project"])]))
+        let opened = try object(await core.call("inboxStartDetailed", argumentsJSON: json(["quick"])))
+        let session = try XCTUnwrap(opened["sessionId"] as? String)
+        let step = try XCTUnwrap((opened["view"] as? [String: Any])?["step"] as? String)
+        _ = try await core.call("inboxStep", argumentsJSON: json([json([
+            "sessionId": session, "taskId": id, "step": step, "edit": ["type": "set", "field": "description", "value": "Typed before the visit"],
+        ])]))
+        let returned = try object(await core.call("inboxStep", argumentsJSON: json([json([
+            "sessionId": session, "taskId": id, "step": step, "refresh": true,
+        ])])))
+        XCTAssertEqual((returned["draft"] as? [String: Any])?["description"] as? String, "Typed before the visit")
+        for refused in ["true" as Any, 1 as Any] {
+            await expectFailure("INVALID_INPUT") { _ = try await core.call("inboxStep", argumentsJSON: json([json([
+                "sessionId": session, "taskId": id, "step": step, "refresh": refused,
+            ])])) }
+        }
+    }
+
     func testProcessInboxSameHostFailedCommitAndForgedTerminalStaySafe() async throws {
         let faults = HostIOFaults()
         let core = host(faults)

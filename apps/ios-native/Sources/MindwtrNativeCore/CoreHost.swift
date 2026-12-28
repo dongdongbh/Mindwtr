@@ -28394,12 +28394,13 @@ private final class Engine: @unchecked Sendable {
         if method == "inboxStep" {
             guard let encoded = args.first as? String, encoded.utf8.count <= 2_000_000,
                   let input = try NativeJSON.jsonObject(with: Data(encoded.utf8)) as? [String: Any],
-                  Set(input.keys).isSubset(of: Set(["sessionId", "taskId", "step", "edit", "mode"])),
+                  Set(input.keys).isSubset(of: Set(["sessionId", "taskId", "step", "edit", "mode", "refresh"])),
                   ["sessionId", "taskId", "step"].allSatisfy({ field in
                       guard let value = input[field] as? String else { return false }
                       return !value.isEmpty && value.utf16.count <= 500
                   }),
                   (input["edit"] == nil || input["edit"] is [String: Any]),
+                  (input["refresh"] == nil || Self.isBoolean(input["refresh"])),
                   (input["mode"] == nil || (input["mode"] as? String).map({ $0.utf16.count <= 32 }) == true) else {
                 throw HostFailure("INVALID_INPUT: Process Inbox needs a bounded step object")
             }

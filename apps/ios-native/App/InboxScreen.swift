@@ -173,24 +173,8 @@ struct InboxScreen: View {
                     .foregroundStyle(palette.text).background(palette.filter)
                     .accessibilityIdentifier("task-copy-notice")
             }
-            if !model.projectDeleteNotice.isEmpty && !model.taskCoversList {
-                HStack(spacing: 12) {
-                    Text(model.projectDeleteNotice.text("message")).rnFont(14)
-                        .accessibilityIdentifier("project-delete-notice")
-                    Spacer(minLength: 0)
-                    if model.projectDeleteNotice.flag("undoEnabled") {
-                        Button {
-                            Task { await model.undoProjectDelete() }
-                        } label: {
-                            Text(model.projectDeleteNotice.text("undoLabel"))
-                                .frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
-                        }
-                        .modifier(ModelDisabled { model.busy || model.retryNeeded })
-                        .accessibilityIdentifier("project-delete-undo")
-                    }
-                }
-                .padding(12).frame(maxWidth: .infinity, alignment: .leading)
-                .foregroundStyle(palette.text).background(palette.filter)
+            if !model.projectDeleteNotice.isEmpty && !model.taskCoversList && !model.processInboxPresented {
+                ProjectDeleteNoticeRow(model: model, palette: palette)
             }
             if !model.linkNotice.isEmpty && !model.taskCoversList {
                 VStack(alignment: .leading, spacing: 2) {
@@ -4804,5 +4788,30 @@ struct Settings2Glyph: View {
         }
             .stroke(style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
             .frame(width: 24, height: 24).scaleEffect(20.0 / 24).frame(width: 20, height: 20)
+    }
+}
+
+struct ProjectDeleteNoticeRow: View {
+    let model: CoreModel
+    let palette: AppPalette
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Text(model.projectDeleteNotice.text("message")).rnFont(14)
+                .accessibilityIdentifier("project-delete-notice")
+            Spacer(minLength: 0)
+            if model.projectDeleteNotice.flag("undoEnabled") {
+                Button {
+                    Task { await model.undoProjectDelete() }
+                } label: {
+                    Text(model.projectDeleteNotice.text("undoLabel"))
+                        .frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
+                }
+                .modifier(ModelDisabled { model.busy || model.retryNeeded })
+                .accessibilityIdentifier("project-delete-undo")
+            }
+        }
+        .padding(12).frame(maxWidth: .infinity, alignment: .leading)
+        .foregroundStyle(palette.text).background(palette.filter)
     }
 }
