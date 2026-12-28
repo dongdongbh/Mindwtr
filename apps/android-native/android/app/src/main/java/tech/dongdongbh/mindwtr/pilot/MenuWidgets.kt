@@ -60,6 +60,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Size
@@ -854,9 +855,9 @@ internal fun SheetChip(label: String, selected: Boolean, excluded: Boolean, remo
         .padding(horizontal = 10.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically) {
         Text(label, style = rnText(12, 600).copy(textDecoration = if (excluded) TextDecoration.LineThrough else null), color = color,
-            textAlign = TextAlign.Center, maxLines = 2)
+            textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = if (remove == null) Modifier else Modifier.weight(1f, fill = false))
         remove?.let { spoken ->
-            Box(Modifier.size(28.dp).clickable(enabled = enabled, role = Role.Button, onClick = onClick).semantics { contentDescription = spoken },
+            Box(Modifier.size(28.dp).requiredSize(48.dp).clickable(enabled = enabled, role = Role.Button, onClick = onClick).semantics { contentDescription = spoken },
                 contentAlignment = Alignment.Center) { Icon(Lucide.X, null, tint = color, modifier = Modifier.size(16.dp)) }
         }
     }

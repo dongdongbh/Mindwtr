@@ -1025,6 +1025,8 @@ for (const [file, opener] of [['TaskRowView.kt', /private fun DatesSheet[\s\S]{0
     assert.doesNotMatch(focus, /fun GrowingChipRows\(/, 'one growing chip row, shared from MenuWidgets.kt');
     assert.match(menuWidgets, /internal fun SheetChip\([^\n]*\n[^\n]*\n[^\n]*\n[^\n]*\n\s+Row\(Modifier\.heightIn\(min = 44\.dp\)\.clip\(shape\)/,
         'a strip chip (Focus active filters, Contexts saved filters) fits its text, as RN\'s FilterChip does in a horizontal scroll; growing rows set the 104 dp basis themselves');
+    assert.match(menuWidgets, /overflow = TextOverflow\.Ellipsis, modifier = if \(remove == null\) Modifier else Modifier\.weight\(1f, fill = false\)\)\s+remove\?\.let \{ spoken ->\s+Box\(Modifier\.size\(28\.dp\)\.requiredSize\(48\.dp\)\.clickable\(/,
+        'a long name in an active filter chip ends with an ellipsis and never pushes its remove button away, which keeps a 48 dp touch area');
     assert.doesNotMatch(menuWidgets, /widthIn\(min = 104\.dp\)/, 'no chip carries its own 104 dp minimum width');
     assert.match(menuWidgets, /internal fun ChipFlow\(options: List<JSONObject>, enabled: Boolean, onEdit: \(JSONObject\) -> Unit\) = GrowingChipRows\(options\.size\)/,
         'filter sheet chips (status, task dates, time, energy, priority) grow like RN\'s FilterChip, not fit their text');
