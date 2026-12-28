@@ -73,7 +73,10 @@ const core = (mode, db = pullDatabase(mode)) => JSON.parse(execFileSync('bun', [
         }
         const filtered = await host.setAreaFilter({ included: [], excluded: [] });
         if (!filtered.ok) throw new Error(filtered.error.message);
-        if (store().settings.appearance?.mobileQuickAccessView !== 'projects') await store().updateSettings({ appearance: { mobileQuickAccessView: 'projects' } });
+    }
+    const wantedQuickView = { inject: 'review', tab: 'projects' }[process.env.CHECK_MODE];
+    if (wantedQuickView) {
+        await store().updateSettings({ appearance: { ...store().settings.appearance, mobileQuickAccessView: wantedQuickView } });
         await flushPendingSave();
         if (store().persistenceFailure) throw new Error('save failed: ' + store().persistenceFailure.message);
     }
@@ -108,7 +111,7 @@ const projectTitled = (seen, title) => seen.projects.find((entry) => entry.title
 const canonical = (seen) => {
     const workArea = areaNamed(seen, NAMES.work);
     const [one, two] = [projectTitled(seen, NAMES.one), projectTitled(seen, NAMES.two)];
-    return Boolean(seen.quickView === 'projects' && workArea && areaNamed(seen, NAMES.home) && !areaNamed(seen, NAMES.office) && one && two
+    return Boolean(seen.quickView === 'review' && workArea && areaNamed(seen, NAMES.home) && !areaNamed(seen, NAMES.office) && one && two
         && one.areaId === workArea.id && two.areaId === workArea.id && one.order < two.order && one.status === 'active' && two.status === 'active');
 };
 
@@ -197,7 +200,11 @@ try {
     const workId = areaNamed(seen, NAMES.work).id;
     const homeId = areaNamed(seen, NAMES.home).id;
 
-    let nodes = await tapExpecting(tab(await screen(), en['projects.title']) ?? fail('no Projects tab'), (current) => tabSelected(current, en['projects.title']), 'the Projects tab');
+    let nodes = await screen();
+    check(!tab(nodes, en['nav.projects']), 'the bottom bar has no Projects, so Projects opens from Menu');
+    nodes = await tapExpecting(tab(nodes, en['tab.menu']) ?? fail('no Menu tab'), (current) => Boolean(tagged(current, 'more-sheet')), 'the More sheet');
+    nodes = await device.settle(nodes);
+    nodes = await tapExpecting(withDescription(nodes, en['nav.projects']) ?? fail('no Projects in Menu'), (current) => Boolean(tagged(current, 'menu-screen')), 'Projects from Menu');
     const openRowMenu = async (title) => {
         nodes = await device.reveal(title, 60);
         nodes = await device.settle(nodes);
@@ -266,9 +273,12 @@ try {
     check(seen.areas.filter((entry) => entry.name === NAMES.office).length === 1 && areaNamed(seen, NAMES.work)?.id === workId && areaNamed(seen, NAMES.home)?.id === homeId,
         `Save stores ${NAMES.office} once and moves ${NAMES.two} into it; ${NAMES.work} and ${NAMES.home} are untouched`);
 
+    await rewrite('tab');
     sh('cmd uimode night yes');
     await sleep(2500);
+    nodes = await tapExpecting(tab(await screen(), en['nav.projects']) ?? fail('no Projects tab'), (current) => tabSelected(current, en['nav.projects']), 'the Projects tab');
     nodes = await openRowMenu(NAMES.two);
+    check(true, `the "…" menu opens from the bottom tab too`);
     shot('row-menu-dark');
     await back();
     nodes = await openRowMenu(NAMES.two);
