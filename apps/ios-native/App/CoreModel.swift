@@ -46903,7 +46903,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             processInboxReturnOffset = processInboxProjectOffset
         } catch {
             guard host === visit.host, processInboxPresented, processInboxSessionID == visit.session else { return true }
-            guard isDefiniteRejection(error) else { processInboxReadError = self.userMessage(error); return true }
+            guard error.localizedDescription.hasPrefix("STALE_REVISION:") else { processInboxReadError = self.userMessage(error); return true }
             await replaceLostProcessInboxItem(caller: caller, reason: self.userMessage(error))
         }
         return true
