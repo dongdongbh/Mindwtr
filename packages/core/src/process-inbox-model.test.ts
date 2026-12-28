@@ -165,6 +165,15 @@ describe('Process Inbox steps', () => {
         expect(view('quick', { actionability: 'actionable', twoMinute: 'no', execution: 'defer', oneActionAnswered: true })).toMatchObject({ step: 'file', modeToggleLabel: null });
     });
 
+    it('keeps typed text as it is until it is added', () => {
+        const draft = createProcessInboxDraft({ id: 'inbox', title: 'Inbox', status: 'inbox' } as Task);
+        for (const field of ['title', 'description', 'delegateWho', 'assignedTo', 'nextAction', 'projectSearch', 'tokenInput'] as const) {
+            for (const value of ['home ', 'home,work', ' ']) {
+                expect(applyProcessInboxDraftEdit(draft, { type: 'set', field, value }, plan({}))[field]).toBe(value);
+            }
+        }
+    });
+
     it('opens the file step for quick "I\'ll do it" instead of filing to Next at once (#1445)', () => {
         const base = plan({});
         const task = { id: 't1', title: 'Call bank', status: 'inbox', createdAt: '', updatedAt: '' } as Task;

@@ -2950,8 +2950,9 @@ assert.match(processUi, /FileOutputStream\(partial\)\.use \{ out -> out\.write\(
 
 assert.match(model, /current\.copy\(edits = current\.edits\.withEdit\(input, stepInFlight\), leaveRefused = false, discarding = false\)/, 'a new letter replaces the waiting edit of the same field, never the one in flight');
 assert.match(model, /val now = processing\?\.takeIf \{ it\.sessionId == current\.sessionId && it\.edits\.firstOrNull\(\) === next \}/);
-assert.match(processUi, /LaunchedEffect\(key, coreValue, typing, pending\) \{ if \(!typing && !pending && field\.text != coreValue\)/);
+assert.match(processUi, /val drawn = field\.text[\s\S]{0,200}?val shown = shownDraft\(field\.text, drawn, coreValue, pending, typing, emptiesWhileTyping\)/);
 assert.match(processUi, /\.onFocusChanged \{ typing = it\.isFocused \}/, 'a focused draft input keeps its typing over core replies');
+assert.equal(code(processUi).match(/emptiesWhileTyping = true/g).length, 1, 'only the context and tag field empties with core while it has the focus');
 
 assert.match(processUi, /DayPickerDialog\(row\?\.text\("date"\)/, 'the picker starts on core\'s date and hands core only the picked day');
 assert.doesNotMatch(code(processUi), /"(inbox|next|waiting|someday|reference|done)"\s*->/, 'no status decides a Process Inbox control');

@@ -372,18 +372,24 @@ private fun ProgressHeader(model: InboxViewModel, flow: InboxProcessing, canSkip
 }
 
 
+internal fun shownDraft(text: String, drawn: String, core: String, pending: Boolean, typing: Boolean, emptiesWhileTyping: Boolean): String = when {
+    pending || text != drawn -> text
+    !typing || (emptiesWhileTyping && core.isEmpty() && text.isNotBlank()) -> core
+    else -> text
+}
+
 @Composable
 private fun DraftInput(key: String, coreValue: String, pending: Boolean, placeholder: String?, description: String, enabled: Boolean,
                        modifier: Modifier, style: TextStyle, singleLine: Boolean = true, minLines: Int = 1,
-                       onDone: (() -> Unit)? = null, send: (String) -> Unit) {
+                       onDone: (() -> Unit)? = null, emptiesWhileTyping: Boolean = false, send: (String) -> Unit) {
     val c = LocalTheme.current.colors
     var field by remember(key) { mutableStateOf(TextFieldValue(coreValue, TextRange(coreValue.length))) }
-
-
+    val drawn = field.text
     var typing by remember(key) { mutableStateOf(false) }
-
-
-    LaunchedEffect(key, coreValue, typing, pending) { if (!typing && !pending && field.text != coreValue) field = TextFieldValue(coreValue, TextRange(coreValue.length)) }
+    LaunchedEffect(key, coreValue, pending, drawn, typing) {
+        val shown = shownDraft(field.text, drawn, coreValue, pending, typing, emptiesWhileTyping)
+        if (field.text != shown) field = TextFieldValue(shown, TextRange(shown.length))
+    }
     BasicTextField(field, { typed -> val changed = typed.text != field.text; field = typed; if (changed) send(typed.text) },
         enabled = enabled, singleLine = singleLine, minLines = minLines, textStyle = style.copy(color = if (enabled) c.text else c.secondaryText),
         cursorBrush = SolidColor(c.tint),
@@ -808,7 +814,7 @@ private fun TokenSection(flow: InboxProcessing, tokens: JSONObject, kind: String
     Row(Modifier.padding(bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
         val placeholder = tokens.getString("placeholder")
         DraftInput("${flow.taskId}:tokenInput", flow.view.getJSONObject("draft").getString("tokenInput"), flow.edits.isNotEmpty(), placeholder,
-            tokens.getString("title"), !locked, Modifier.weight(1f).inputBox(c), rnText(14, 400), onDone = { if (canAdd) send(add.getJSONObject("edit")) }) {
+            tokens.getString("title"), !locked, Modifier.weight(1f).inputBox(c), rnText(14, 400), onDone = { if (canAdd) send(add.getJSONObject("edit")) }, emptiesWhileTyping = true) {
             send(JSONObject().put("type", "set").put("field", "tokenInput").put("value", it))
         }
         val addLabel = add.getString("label")

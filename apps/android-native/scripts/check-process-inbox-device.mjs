@@ -228,6 +228,20 @@ try {
     sh('input keyevent KEYCODE_DEL');
     check((await plus('cleared', (fill) => fill === emptyPlus.fill)).fill === emptyPlus.fill, '(e) the + dims again once the letter is gone');
 
+    const added = `@check${Date.now() % 100_000}`;
+    const chips = (current) => current.filter((node) => node.text === added && node['content-desc'] !== contexts.field);
+    for (const [way, add] of [['the + button', async () => { const [left, top, right, bottom] = box(plusNode(await screen())); sh(`input tap ${(left + right) >> 1} ${(top + bottom) >> 1}`); }],
+        ['the Done key', async () => sh('input keyevent KEYCODE_ENTER')]]) {
+        requireAppFront();
+        sh(`input text '${added}'`);
+        await plus('context', (fill) => fill !== emptyPlus.fill);
+        await add();
+        nodes = await waitFor(`the added context after ${way}`, (current) => chips(current).length > 0);
+        check((await plus('added', (fill) => fill === emptyPlus.fill)).fill === emptyPlus.fill && !chips(await screen()).some((node) => node.class?.endsWith('EditText')),
+            `(e) the Contexts field is empty after ${way} added the context, with the cursor still in it`);
+        nodes = await tapExpecting(chips(await screen())[0], (current) => chips(current).length === 0, 'the context removed again');
+    }
+
     if (/mInputShown=true/.test(sh('dumpsys input_method'))) { requireAppFront(); sh('input keyevent KEYCODE_BACK'); await sleep(600); }
     const untouched = storedTask(guided.taskId);
     nodes = await tapExpecting(withDescription(await screen(), en['common.close']) ?? fail('no Close'), onInbox, 'the Inbox');
