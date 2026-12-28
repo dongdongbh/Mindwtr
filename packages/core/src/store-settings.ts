@@ -1036,7 +1036,7 @@ export const createSettingsActions = ({
             scope: 'saved-filters',
             category: 'storage',
             force: true,
-            context: { releaseCheck: 'v1.4.3/saved-filter-task-order', count: plan.record.taskKeys.length, outcome: change.type },
+            context: { releaseCheck: 'v1.4.2/saved-filter-task-order', count: plan.record.taskKeys.length, outcome: change.type },
         });
         return { changed: true };
     },
