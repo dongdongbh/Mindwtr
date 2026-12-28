@@ -218,7 +218,7 @@ const observeView = (
         note: options.note,
         saveEnabled: view.canSave,
         saveAndEditEnabled: view.canSave,
-        preview: view.preview.map(({ keepAsText: _keepAsText, ...entry }) => entry),
+        preview: view.preview,
         dueDate: options.dueDate,
         projectSelected: view.project.selected,
         prioritiesEnabled: view.priority !== null,

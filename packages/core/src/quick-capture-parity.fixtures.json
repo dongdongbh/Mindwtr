@@ -51,6 +51,14 @@
      "an unavailable archived contextual project is retained and capture cannot save",
      "an unavailable deleted contextual project is retained and capture cannot save"
     ]
+   },
+   {
+    "commit": "d878df52850275c3c45a8b222e1d1d57a2dd399d",
+    "reason": "The preview entry of a date that core detected by itself has keepAsText (#1727); the React Native screens ignore it.",
+    "scenarios": [
+     "date commands and a bare natural-language date",
+     "a picked due date alone saves date-only and outranks a bare date"
+    ]
    }
   ],
   "amendments": [
@@ -2331,7 +2339,11 @@
        "kind": "due",
        "label": "Due Date",
        "value": "09/24/2026, 4:00 PM",
-       "tone": "default"
+       "tone": "default",
+       "keepAsText": {
+        "text": "tomorrow at 4pm",
+        "label": "Keep “tomorrow at 4pm” as text"
+       }
       }
      ],
      "labels": {
@@ -10538,7 +10550,11 @@
        "kind": "due",
        "label": "Due Date",
        "value": "09/30/2026",
-       "tone": "default"
+       "tone": "default",
+       "keepAsText": {
+        "text": "next week",
+        "label": "Keep “next week” as text"
+       }
       }
      ],
      "labels": {
@@ -10594,7 +10610,11 @@
        "kind": "due",
        "label": "Due Date",
        "value": "09/30/2026",
-       "tone": "default"
+       "tone": "default",
+       "keepAsText": {
+        "text": "next week",
+        "label": "Keep “next week” as text"
+       }
       }
      ],
      "labels": {

@@ -20,6 +20,14 @@
     "scenarios": [
      "the syntax help and the fixed default area"
     ]
+   },
+   {
+    "commit": "d878df52850275c3c45a8b222e1d1d57a2dd399d",
+    "reason": "The preview entry of a date that core detected by itself has keepAsText (#1727); the React Native screens ignore it.",
+    "scenarios": [
+     "the copilot: one part, then all, typing clears what was applied",
+     "the copilot with time estimates off: an estimate alone suggests nothing"
+    ]
    }
   ]
  },
@@ -4724,7 +4732,11 @@
        "kind": "due",
        "label": "Due Date",
        "value": "09/28/2026",
-       "tone": "default"
+       "tone": "default",
+       "keepAsText": {
+        "text": "today",
+        "label": "Keep “today” as text"
+       }
       }
      ],
      "controls": [
@@ -4777,7 +4789,11 @@
        "kind": "due",
        "label": "Due Date",
        "value": "09/28/2026",
-       "tone": "default"
+       "tone": "default",
+       "keepAsText": {
+        "text": "today",
+        "label": "Keep “today” as text"
+       }
       }
      ],
      "controls": [
@@ -5226,7 +5242,11 @@
        "kind": "due",
        "label": "Due Date",
        "value": "09/28/2026, 2:00 PM",
-       "tone": "default"
+       "tone": "default",
+       "keepAsText": {
+        "text": "now",
+        "label": "Keep “now” as text"
+       }
       }
      ],
      "controls": [
@@ -5279,7 +5299,11 @@
        "kind": "due",
        "label": "Due Date",
        "value": "09/28/2026, 2:00 PM",
-       "tone": "default"
+       "tone": "default",
+       "keepAsText": {
+        "text": "now",
+        "label": "Keep “now” as text"
+       }
       }
      ],
      "controls": [
