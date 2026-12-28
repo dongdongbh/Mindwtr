@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -22,7 +21,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
@@ -57,7 +55,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -74,7 +71,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import org.json.JSONObject
 import java.util.UUID
 
@@ -584,9 +580,6 @@ private fun ContextCard(model: InboxViewModel, shown: MenuPage, card: JSONObject
 }
 
 
-private const val PROJECT_NAME_SIZE = 16
-private const val READABLE_NAME_EMS = 5.75f
-
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ProjectCard(model: InboxViewModel, project: JSONObject, labels: JSONObject, rowMenu: Boolean) {
@@ -598,25 +591,9 @@ private fun ProjectCard(model: InboxViewModel, project: JSONObject, labels: JSON
     val shape = RoundedCornerShape(8.dp)
     Column(Modifier.padding(bottom = 8.dp).fillMaxWidth().clip(shape).background(c.cardBg).rnBorder(1.dp, c.border, shape)
         .clickable(enabled = menu.idle, role = Role.Button) { menu.expandProject(id) }.semantics { contentDescription = title }.padding(12.dp)) {
-        val readableName = with(LocalDensity.current) { PROJECT_NAME_SIZE.sp.toDp() * READABLE_NAME_EMS }
-        FlowRow(Modifier.padding(bottom = 4.dp).fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalArrangement = Arrangement.spacedBy(8.dp),
-            itemVerticalAlignment = Alignment.CenterVertically) {
-            Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.padding(end = 8.dp).size(12.dp).clip(CircleShape).background(LocalTheme.current.identityColorOrNull(project.menuText("areaColor")) ?: c.tint))
-                Text(title, style = rnText(PROJECT_NAME_SIZE, 600), color = c.text, modifier = Modifier.weight(1f).widthIn(min = readableName))
-            }
-            FlowRow(Modifier.width(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End), verticalArrangement = Arrangement.spacedBy(8.dp),
-                itemVerticalAlignment = Alignment.CenterVertically) {
-                val small = RoundedCornerShape(8.dp)
-                Text(labels.getString("addTask"), style = rnText(12, 600), color = c.text, modifier = Modifier.clip(small).rnBorder(1.dp, c.border, small)
-                    .clickable(enabled = menu.idle, role = Role.Button) { menu.openProjectTask(id, title) }.padding(horizontal = 8.dp, vertical = 4.dp))
-                val badge = project.getJSONObject("badge")
-                Text(badge.getString("label"), style = rnText(12, 500), color = coreColorOrNull(badge.getString("color")) ?: c.text,
-                    modifier = Modifier.clip(RoundedCornerShape(12.dp)).background(coreColorOrNull(badge.getString("background")) ?: c.filterBg).padding(horizontal = 8.dp, vertical = 4.dp))
-            }
-        }
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(project.getString("countLabel"), style = rnText(14, 400), color = c.secondaryText, modifier = Modifier.weight(1f).padding(start = 20.dp))
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.padding(end = 8.dp).size(12.dp).clip(CircleShape).background(LocalTheme.current.identityColorOrNull(project.menuText("areaColor")) ?: c.tint))
+            Text(title, style = rnText(16, 600), color = c.text, modifier = Modifier.weight(1f))
             if (rowMenu) {
                 val more = "${t("common.more")}: $title"
                 Box(Modifier.size(48.dp).clickable(enabled = menu.idle, role = Role.Button) { menu.openWeeklyProject(WEEKLY_PROJECT_DIALOG, id, title) }
@@ -624,6 +601,18 @@ private fun ProjectCard(model: InboxViewModel, project: JSONObject, labels: JSON
                     Icon(Lucide.MoreHorizontal, null, tint = c.secondaryText, modifier = Modifier.size(18.dp))
                 }
             }
+        }
+        FlowRow(Modifier.padding(start = 20.dp, top = 4.dp, bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp),
+            itemVerticalAlignment = Alignment.CenterVertically) {
+            val small = RoundedCornerShape(8.dp)
+            Text(labels.getString("addTask"), style = rnText(12, 600), color = c.text, modifier = Modifier.clip(small).rnBorder(1.dp, c.border, small)
+                .clickable(enabled = menu.idle, role = Role.Button) { menu.openProjectTask(id, title) }.padding(horizontal = 8.dp, vertical = 4.dp))
+            val badge = project.getJSONObject("badge")
+            Text(badge.getString("label"), style = rnText(12, 500), color = coreColorOrNull(badge.getString("color")) ?: c.text,
+                modifier = Modifier.clip(RoundedCornerShape(12.dp)).background(coreColorOrNull(badge.getString("background")) ?: c.filterBg).padding(horizontal = 8.dp, vertical = 4.dp))
+        }
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(project.getString("countLabel"), style = rnText(14, 400), color = c.secondaryText, modifier = Modifier.weight(1f).padding(start = 20.dp))
             Text(if (expanded) "▾" else "▸", style = rnText(12, 400), color = c.secondaryText, modifier = Modifier.padding(start = 8.dp))
         }
     }

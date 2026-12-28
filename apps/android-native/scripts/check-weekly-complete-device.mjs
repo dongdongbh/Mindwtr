@@ -212,14 +212,18 @@ try {
     await sleep(1500);
     check(core('read', pullDatabase('row-area')).idleArea === ids.area && stays(nodes), `(c) More > Area moves ${names.idle} to ${names.area} and the review stays on the step (#1459)`);
 
-    sh('settings put system font_scale 2.0');
-    nodes = await device.revealNode((current) => tagged(current, `review-project-menu-${ids.busy}`), "the project's More at 200 % text").then(screen);
-    shoot('row-large-text');
-    const name = nodes.find((node) => node.text === names.busy) ?? fail('no project name at 200 % text');
-    const [nameLeft, nameTop, nameRight, nameBottom] = box(name);
-    const [cardLeft, , cardRight] = box(withDescription(nodes, names.busy));
-    const addTask = nodes.filter((node) => node.text === en['nav.addTask'] && box(node)[1] > nameTop).sort((a, b) => box(a)[1] - box(b)[1])[0] ?? fail('no Add Task at 200 % text');
-    check(nameRight - nameLeft > (cardRight - cardLeft) * 0.8 && box(addTask)[1] >= nameBottom, '(f) at 200 % text the project name has the width of the card, and Add Task is below it');
+    for (const [scale, percent] of [['1.0', 100], ['2.0', 200]]) {
+        sh(`settings put system font_scale ${scale}`);
+        await sleep(2500);
+        nodes = await device.revealNode((current) => tagged(current, `review-project-menu-${ids.busy}`), `the project's More at ${percent} % text`).then(screen);
+        shoot(`row-text-${percent}`);
+        const [nameLeft, nameTop, nameRight, nameBottom] = box(nodes.find((node) => node.text === names.busy) ?? fail(`no project name at ${percent} % text`));
+        const [moreLeft, moreTop, , moreBottom] = box(tagged(nodes, `review-project-menu-${ids.busy}`));
+        const [cardLeft, , cardRight] = box(withDescription(nodes, names.busy));
+        const addTask = nodes.filter((node) => node.text === en['nav.addTask'] && box(node)[3] > nameTop).sort((a, b) => box(a)[1] - box(b)[1])[0] ?? fail(`no Add Task at ${percent} % text`);
+        check(nameRight - nameLeft > (cardRight - cardLeft) * 0.7 && nameRight <= moreLeft && moreTop < nameBottom && moreBottom > nameTop && box(addTask)[1] >= nameBottom,
+            `(f) at ${percent} % text the project name has the width of the card beside More, and Add Task is below it`);
+    }
     sh(`settings put system font_scale ${originalFontScale === 'null' ? '1.0' : originalFontScale}`);
     await waitFor('the step at the first text size', stays, 20_000);
 
