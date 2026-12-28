@@ -788,7 +788,6 @@ test('all registered tools expose exact MCP annotations, including Local API reo
   const { server, tools } = createMockServer();
   registerMindwtrTools(server, createMockService(), false, { localApi: true });
   const expected = [
-    // Name, title, read-only, destructive, idempotent.
     ['mindwtr_list_tasks', 'List Tasks', true, false, true],
     ['mindwtr_list_projects', 'List Projects', true, false, true],
     ['mindwtr_get_project', 'Get Project', true, false, true],
@@ -799,7 +798,7 @@ test('all registered tools expose exact MCP annotations, including Local API reo
     ['mindwtr_list_people', 'List People', true, false, true],
     ['mindwtr_get_person', 'Get Person', true, false, true],
     ['mindwtr_add_task', 'Add Task', false, false, false],
-    ['mindwtr_update_task', 'Update Task', false, false, true],
+    ['mindwtr_update_task', 'Update Task', false, true, true],
     ['mindwtr_complete_task', 'Complete Task', false, false, true],
     ['mindwtr_reopen_task', 'Reopen Task', false, false, true],
     ['mindwtr_delete_task', 'Delete Task', false, true, true],
@@ -807,17 +806,17 @@ test('all registered tools expose exact MCP annotations, including Local API reo
     ['mindwtr_get_review_summary', 'Get Review Summary', true, false, true],
     ['mindwtr_restore_task', 'Restore Task', false, false, true],
     ['mindwtr_add_project', 'Add Project', false, false, false],
-    ['mindwtr_update_project', 'Update Project', false, false, true],
+    ['mindwtr_update_project', 'Update Project', false, true, true],
     ['mindwtr_delete_project', 'Delete Project', false, true, true],
     ['mindwtr_add_section', 'Add Section', false, false, false],
-    ['mindwtr_update_section', 'Update Section', false, false, true],
+    ['mindwtr_update_section', 'Update Section', false, true, true],
     ['mindwtr_delete_section', 'Delete Section', false, true, true],
     ['mindwtr_add_area', 'Add Area', false, false, true],
-    ['mindwtr_update_area', 'Update Area', false, false, true],
+    ['mindwtr_update_area', 'Update Area', false, true, true],
     ['mindwtr_delete_area', 'Delete Area', false, true, true],
     ['mindwtr_add_person', 'Add Person', false, false, true],
-    ['mindwtr_update_person', 'Update Person', false, false, true],
-    ['mindwtr_rename_person', 'Rename Person', false, false, true],
+    ['mindwtr_update_person', 'Update Person', false, true, true],
+    ['mindwtr_rename_person', 'Rename Person', false, true, true],
     ['mindwtr_delete_person', 'Delete Person', false, true, true],
   ] as const;
 

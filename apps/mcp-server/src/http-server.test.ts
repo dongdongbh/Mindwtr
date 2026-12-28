@@ -294,7 +294,7 @@ describe('HTTP MCP transport (integration, real listening server)', () => {
       for (const [name, title, readOnlyHint, destructiveHint, idempotentHint] of [
         ['mindwtr_list_tasks', 'List Tasks', true, false, true],
         ['mindwtr_add_task', 'Add Task', false, false, false],
-        ['mindwtr_update_task', 'Update Task', false, false, true],
+        ['mindwtr_update_task', 'Update Task', false, true, true],
         ['mindwtr_delete_task', 'Delete Task', false, true, true],
       ] as const) {
         expect(tools.find((tool) => tool.name === name)?.annotations).toEqual({

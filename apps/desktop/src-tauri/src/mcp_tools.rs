@@ -54,7 +54,7 @@ enum ToolEffect {
     ReadOnly,
     Create,
     IdempotentWrite,
-    Delete,
+    OverwriteOrDelete,
 }
 
 const TOOLS: &[(&str, &str, ToolEffect, &str)] = &[
@@ -68,15 +68,15 @@ const TOOLS: &[(&str, &str, ToolEffect, &str)] = &[
     ("mindwtr_list_people", "List People", ToolEffect::ReadOnly, "List managed people, optionally including deleted people."),
     ("mindwtr_add_task", "Add Task", ToolEffect::Create, "Add a task with an explicit title. Quick-add is unavailable."),
     ("mindwtr_attach_file", "Attach File", ToolEffect::Create, "Attach a copy of a file on this computer to a task. Give the absolute path and the version from get_task. Existing attachments stay. Needs the setting Allow attaching local files."),
-    ("mindwtr_update_task", "Update Task", ToolEffect::IdempotentWrite, "Update a task. Attachment replacement and done/archived transitions are unavailable; use complete_task for completion."),
+    ("mindwtr_update_task", "Update Task", ToolEffect::OverwriteOrDelete, "Update a task. Attachment replacement and done/archived transitions are unavailable; use complete_task for completion."),
     ("mindwtr_complete_task", "Complete Task", ToolEffect::IdempotentWrite, "Mark a task done."),
     ("mindwtr_archive_task", "Archive Task", ToolEffect::IdempotentWrite, "Archive a task without generating a recurring follow-up; preserve existing completion history."),
-    ("mindwtr_delete_task", "Delete Task", ToolEffect::Delete, "Soft-delete a task."),
+    ("mindwtr_delete_task", "Delete Task", ToolEffect::OverwriteOrDelete, "Soft-delete a task."),
     ("mindwtr_get_task", "Get Task", ToolEffect::ReadOnly, "Get a task by ID."),
     ("mindwtr_restore_task", "Restore Task", ToolEffect::IdempotentWrite, "Restore a soft-deleted task."),
     ("mindwtr_add_project", "Add Project", ToolEffect::Create, "Add a project with title, color, status, areaId and isSequential."),
-    ("mindwtr_update_project", "Update Project", ToolEffect::IdempotentWrite, "Update a project with title, color, status, areaId and isSequential. Setting isSequential true makes a Per section project Sequential; perSectionFlow and section flow choices are managed by the apps and are read-only here."),
-    ("mindwtr_delete_project", "Delete Project", ToolEffect::Delete, "Soft-delete a project."),
+    ("mindwtr_update_project", "Update Project", ToolEffect::OverwriteOrDelete, "Update a project with title, color, status, areaId and isSequential. Setting isSequential true makes a Per section project Sequential; perSectionFlow and section flow choices are managed by the apps and are read-only here."),
+    ("mindwtr_delete_project", "Delete Project", ToolEffect::OverwriteOrDelete, "Soft-delete a project."),
 ];
 
 pub(crate) fn tools() -> Vec<Value> {
@@ -115,7 +115,7 @@ pub(crate) fn tools() -> Vec<Value> {
             "annotations": {
                 "title": title,
                 "readOnlyHint": matches!(effect, ToolEffect::ReadOnly),
-                "destructiveHint": matches!(effect, ToolEffect::Delete),
+                "destructiveHint": matches!(effect, ToolEffect::OverwriteOrDelete),
                 "idempotentHint": !matches!(effect, ToolEffect::Create),
                 "openWorldHint": false,
             },
@@ -681,7 +681,6 @@ mod tests {
     fn all_tools_expose_mcp_annotations() {
         let tools = tools();
         let expected = [
-            // Name, title, read-only, destructive, idempotent.
             ("mindwtr_list_tasks", "List Tasks", true, false, true),
             ("mindwtr_list_projects", "List Projects", true, false, true),
             ("mindwtr_get_project", "Get Project", true, false, true),
@@ -692,15 +691,27 @@ mod tests {
             ("mindwtr_list_people", "List People", true, false, true),
             ("mindwtr_add_task", "Add Task", false, false, false),
             ("mindwtr_attach_file", "Attach File", false, false, false),
-            ("mindwtr_update_task", "Update Task", false, false, true),
+            ("mindwtr_update_task", "Update Task", false, true, true),
             ("mindwtr_complete_task", "Complete Task", false, false, true),
             ("mindwtr_archive_task", "Archive Task", false, false, true),
             ("mindwtr_delete_task", "Delete Task", false, true, true),
             ("mindwtr_get_task", "Get Task", true, false, true),
             ("mindwtr_restore_task", "Restore Task", false, false, true),
             ("mindwtr_add_project", "Add Project", false, false, false),
-            ("mindwtr_update_project", "Update Project", false, false, true),
-            ("mindwtr_delete_project", "Delete Project", false, true, true),
+            (
+                "mindwtr_update_project",
+                "Update Project",
+                false,
+                true,
+                true,
+            ),
+            (
+                "mindwtr_delete_project",
+                "Delete Project",
+                false,
+                true,
+                true,
+            ),
         ];
         assert_eq!(tools.len(), expected.len());
         for (name, title, read_only, destructive, idempotent) in expected {

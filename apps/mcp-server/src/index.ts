@@ -703,7 +703,7 @@ const createHints = {
 const idempotentWriteHints = {
   readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false,
 };
-const deleteHints = {
+const overwriteOrDeleteHints = {
   readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false,
 };
 
@@ -880,7 +880,7 @@ export const registerMindwtrTools = (
   editToolServer?.registerTool(
     'mindwtr_update_task',
     {
-      annotations: { title: 'Update Task', ...idempotentWriteHints },
+      annotations: { title: 'Update Task', ...overwriteOrDeleteHints },
       description: options.localApi ? 'Update a task through the desktop Local API. Set expectedVersion from get_task to reject stale edits. Attachment replacement is unavailable; use the complete tool for completion. Unsupported lifecycle changes are rejected.' : 'Update a task in the configured Mindwtr backend.',
       inputSchema: options.localApi ? updateTaskSchema.omit({ attachments: true }).extend({ expectedVersion: localApiTaskVersionSchema.optional() }).strict() : updateTaskSchema.strict(),
     },
@@ -921,7 +921,7 @@ export const registerMindwtrTools = (
   editToolServer?.registerTool(
     'mindwtr_delete_task',
     {
-      annotations: { title: 'Delete Task', ...deleteHints },
+      annotations: { title: 'Delete Task', ...overwriteOrDeleteHints },
       description: 'Soft-delete a task in the configured Mindwtr backend.',
       inputSchema: deleteTaskSchema,
     },
@@ -987,7 +987,7 @@ export const registerMindwtrTools = (
   editToolServer?.registerTool(
     'mindwtr_update_project',
     {
-      annotations: { title: 'Update Project', ...idempotentWriteHints },
+      annotations: { title: 'Update Project', ...overwriteOrDeleteHints },
       description: options.localApi
         ? 'Update a project through the desktop Local API. Attachment replacement is unavailable. Setting isSequential true makes a Per section project Sequential; perSectionFlow and section flow choices are managed by the apps and are read-only here.'
         : 'Update a project in the configured Mindwtr backend. Setting isSequential true makes a Per section project Sequential; perSectionFlow and section flow choices are managed by the apps and are read-only here.',
@@ -1002,7 +1002,7 @@ export const registerMindwtrTools = (
   editToolServer?.registerTool(
     'mindwtr_delete_project',
     {
-      annotations: { title: 'Delete Project', ...deleteHints },
+      annotations: { title: 'Delete Project', ...overwriteOrDeleteHints },
       description: 'Soft-delete a project in the configured Mindwtr backend.',
       inputSchema: deleteProjectSchema,
     },
@@ -1031,7 +1031,7 @@ export const registerMindwtrTools = (
     editToolServer?.registerTool(
       'mindwtr_update_section',
       {
-        annotations: { title: 'Update Section', ...idempotentWriteHints },
+        annotations: { title: 'Update Section', ...overwriteOrDeleteHints },
         description: 'Update a project section in the configured Mindwtr backend.',
         inputSchema: updateSectionSchema,
       },
@@ -1046,7 +1046,7 @@ export const registerMindwtrTools = (
     editToolServer?.registerTool(
       'mindwtr_delete_section',
       {
-        annotations: { title: 'Delete Section', ...deleteHints },
+        annotations: { title: 'Delete Section', ...overwriteOrDeleteHints },
         description: 'Soft-delete a project section in the configured Mindwtr backend. Tasks in the section are kept and moved to no section by core.',
         inputSchema: deleteSectionSchema,
       },
@@ -1074,7 +1074,7 @@ export const registerMindwtrTools = (
     editToolServer?.registerTool(
       'mindwtr_update_area',
       {
-        annotations: { title: 'Update Area', ...idempotentWriteHints },
+        annotations: { title: 'Update Area', ...overwriteOrDeleteHints },
         description: 'Update an area in the configured Mindwtr backend.',
         inputSchema: updateAreaSchema,
       },
@@ -1089,7 +1089,7 @@ export const registerMindwtrTools = (
     editToolServer?.registerTool(
       'mindwtr_delete_area',
       {
-        annotations: { title: 'Delete Area', ...deleteHints },
+        annotations: { title: 'Delete Area', ...overwriteOrDeleteHints },
         description: 'Soft-delete an area in the configured Mindwtr backend.',
         inputSchema: deleteAreaSchema,
       },
@@ -1119,7 +1119,7 @@ export const registerMindwtrTools = (
     editToolServer?.registerTool(
       'mindwtr_update_person',
       {
-        annotations: { title: 'Update Person', ...idempotentWriteHints },
+        annotations: { title: 'Update Person', ...overwriteOrDeleteHints },
         description: 'Update managed person metadata in the configured Mindwtr backend.',
         inputSchema: updatePersonSchema,
       },
@@ -1134,7 +1134,7 @@ export const registerMindwtrTools = (
     editToolServer?.registerTool(
       'mindwtr_rename_person',
       {
-        annotations: { title: 'Rename Person', ...idempotentWriteHints },
+        annotations: { title: 'Rename Person', ...overwriteOrDeleteHints },
         description: 'Rename a managed person. By default, matching task assignees are updated too.',
         inputSchema: renamePersonSchema,
       },
@@ -1149,7 +1149,7 @@ export const registerMindwtrTools = (
     editToolServer?.registerTool(
       'mindwtr_delete_person',
       {
-        annotations: { title: 'Delete Person', ...deleteHints },
+        annotations: { title: 'Delete Person', ...overwriteOrDeleteHints },
         description: 'Soft-delete a managed person in the configured Mindwtr backend.',
         inputSchema: deletePersonSchema,
       },
