@@ -736,6 +736,31 @@ fn an_unfinished_copy_stays_when_the_old_folder_is_gone() {
 }
 
 #[test]
+fn a_power_loss_while_the_link_was_made_leaves_every_way_open() {
+    for cancel in [false, true] {
+        let lab = Lab::new();
+        let before = library_contents(&lab.places.standard);
+        lab.prepare(Journey::ToFolder);
+        crash_at(
+            &lab,
+            &event_name(Event::Reached(Step::DestinationNamed)),
+            true,
+        );
+        let staging = lab.places.link_staging(&lab.state().pending.unwrap().id);
+        fs::create_dir(&staging).unwrap();
+        if cancel {
+            lab.places.cancel_move().unwrap();
+        } else {
+            lab.run().unwrap();
+        }
+        assert_eq!(lab.places.check_at_startup(), StartupCheck::Ready);
+        assert_eq!(library_contents(&lab.places.standard), before);
+        assert_eq!(is_link(&lab.places.standard), !cancel);
+        assert!(path_is_free(&staging));
+    }
+}
+
+#[test]
 fn a_program_that_writes_to_the_old_copy_stops_continue_and_cancel() {
     let lab = Lab::new();
     lab.prepare(Journey::ToFolder);
@@ -1139,6 +1164,109 @@ fn a_library_with_a_link_inside_is_not_moved() {
     assert_eq!(lab.run(), Err(MoveError::SourceHasLink));
     assert_eq!(lab.places.check_at_startup(), StartupCheck::Ready);
     assert!(lab.drive("two").join("photo.jpg").is_file());
+}
+
+#[cfg(windows)]
+const DOWNLOADED_MARK: &[u8] = b"[ZoneTransfer]\r\nZoneId=3";
+
+#[cfg(windows)]
+fn marked_files() -> [PathBuf; 2] {
+    let attachments = Path::new("attachments");
+    [
+        attachments.join("a1.png"),
+        Path::new("workspaces")
+            .join(WORKSPACE)
+            .join("attachments")
+            .join("b1.txt"),
+    ]
+}
+
+#[cfg(windows)]
+fn marked_lab(journey: Journey) -> Lab {
+    let lab = Lab::new();
+    for file in marked_files() {
+        fs::write(
+            downloaded_mark_path(&lab.places.standard.join(file)),
+            DOWNLOADED_MARK,
+        )
+        .unwrap();
+    }
+    lab.prepare(journey);
+    lab
+}
+
+#[cfg(windows)]
+fn assert_marked(folder: &Path) {
+    for file in marked_files() {
+        assert_eq!(
+            read_downloaded_mark(&folder.join(file)).unwrap().as_deref(),
+            Some(DOWNLOADED_MARK)
+        );
+    }
+    assert_eq!(
+        read_downloaded_mark(&folder.join("data.json")).unwrap(),
+        None
+    );
+}
+
+#[cfg(windows)]
+#[test]
+fn originals_and_downloaded_marks_survive_every_move() {
+    for journey in ALL_JOURNEYS {
+        let lab = marked_lab(journey);
+        lab.run().unwrap();
+        let old_copy = lab.state().old_copies.last().unwrap().folder.clone();
+        for folder in [&lab.places.standard, &lab.library(), &old_copy] {
+            assert_marked(folder);
+        }
+        let file = &marked_files()[1];
+        let original = fs::read(old_copy.join(file)).unwrap();
+        fs::write(lab.places.standard.join(file), b"new").unwrap();
+        assert_eq!(fs::read(lab.library().join(file)).unwrap(), b"new");
+        assert_eq!(fs::read(old_copy.join(file)).unwrap(), original);
+    }
+}
+
+#[cfg(windows)]
+#[test]
+fn a_copy_without_the_right_downloaded_mark_is_never_used() {
+    let spoil: [fn(&Path); 3] = [
+        |file| fs::remove_file(downloaded_mark_path(file)).unwrap(),
+        |file| fs::write(downloaded_mark_path(file), b"other").unwrap(),
+        |file| {
+            let unmarked = file.with_file_name("r\u{e9}sum\u{e9} \u{6587}.pdf");
+            fs::write(downloaded_mark_path(&unmarked), DOWNLOADED_MARK).unwrap()
+        },
+    ];
+    for spoil in spoil {
+        let lab = marked_lab(Journey::ToFolder);
+        let id = lab.state().pending.unwrap().id;
+        let copy = lab.drive("one").join(format!("Mindwtr.partial-{id}"));
+        let result = lab.places.run_move(&lab.rules(), &mut |event| {
+            if event == Event::Reached(Step::FilesCopied) {
+                spoil(&copy.join(&marked_files()[0]));
+            }
+            Ok(())
+        });
+        assert_eq!(result, Err(MoveError::CopyDiffers));
+        assert_eq!(lab.places.check_at_startup(), StartupCheck::Ready);
+        assert_marked(&lab.places.standard);
+    }
+}
+
+#[cfg(windows)]
+#[test]
+fn a_downloaded_mark_that_cannot_be_read_stops_the_move() {
+    use std::os::windows::fs::OpenOptionsExt;
+
+    let lab = marked_lab(Journey::ToFolder);
+    let mark = downloaded_mark_path(&lab.places.standard.join(&marked_files()[0]));
+    let held = File::options().read(true).share_mode(0).open(mark).unwrap();
+    assert!(matches!(lab.run(), Err(MoveError::Io(_))));
+    drop(held);
+    assert_eq!(lab.places.check_at_startup(), StartupCheck::Ready);
+    assert_marked(&lab.places.standard);
+    lab.assert_works_at_the_standard_path();
 }
 
 #[test]

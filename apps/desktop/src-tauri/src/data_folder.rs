@@ -393,6 +393,18 @@ impl Places {
         with_suffix(&self.standard, &format!(".link-{id}"))
     }
 
+    fn prepare_link_to(&self, folder: &Path, id: &str) -> Result<PathBuf, MoveError> {
+        let staging = self.link_staging(id);
+        if is_link(&staging) {
+            remove_folder_link(&staging)?;
+        } else {
+            remove_empty_folder(&staging)?;
+        }
+        create_folder_link(folder, &staging)?;
+        sync_parent(&staging);
+        Ok(staging)
+    }
+
     pub(crate) fn library_folder(&self, state: &DataFolderState) -> PathBuf {
         state
             .current
@@ -692,11 +704,7 @@ impl Places {
         if is_link(&self.standard) && same_folder(&self.standard, folder) {
             return Ok(());
         }
-        let staging = self.link_staging(id);
-        if is_link(&staging) {
-            remove_folder_link(&staging)?;
-        }
-        create_folder_link(folder, &staging)?;
+        let staging = self.prepare_link_to(folder, id)?;
         self.clear_standard_path(id)?;
         rename_folder(&staging, &self.standard)?;
         Ok(())
@@ -832,11 +840,7 @@ impl Places {
                 rename_folder(&plan.partial(), &plan.destination)?;
             }
             observe(Event::Reached(Step::DestinationNamed))?;
-            let staging = self.link_staging(&plan.id);
-            if !is_link(&staging) {
-                create_folder_link(&plan.destination, &staging)?;
-                sync_parent(&staging);
-            }
+            self.prepare_link_to(&plan.destination, &plan.id)?;
             observe(Event::Reached(Step::LinkPrepared))?;
         }
 
@@ -973,6 +977,8 @@ impl Places {
         let staging = self.link_staging(&plan.id);
         if is_link(&staging) {
             remove_folder_link(&staging)?;
+        } else {
+            let _ = fs::remove_dir(&staging);
         }
         if plan.linked
             && is_real_dir(&plan.destination)
@@ -1334,6 +1340,58 @@ fn copy_tree(
     Ok(())
 }
 
+#[cfg(windows)]
+fn downloaded_mark_path(file: &Path) -> PathBuf {
+    let mut name = file.as_os_str().to_os_string();
+    name.push(":Zone.Identifier");
+    name.into()
+}
+
+#[cfg(windows)]
+fn read_downloaded_mark(file: &Path) -> io::Result<Option<Vec<u8>>> {
+    use windows_sys::Win32::Foundation::ERROR_INVALID_NAME;
+
+    match fs::read(downloaded_mark_path(file)) {
+        Ok(mark) => Ok(Some(mark)),
+        Err(error)
+            if error.kind() == io::ErrorKind::NotFound
+                || error.raw_os_error() == Some(ERROR_INVALID_NAME as i32) =>
+        {
+            Ok(None)
+        }
+        Err(error) => Err(error),
+    }
+}
+
+#[cfg(not(windows))]
+fn read_downloaded_mark(_file: &Path) -> io::Result<Option<Vec<u8>>> {
+    Ok(None)
+}
+
+#[cfg(windows)]
+fn copy_downloaded_mark(from: &Path, to: &Path) -> Result<(), MoveError> {
+    use windows_sys::Win32::Foundation::ERROR_INVALID_NAME;
+
+    let Some(mark) = read_downloaded_mark(from)? else {
+        return Ok(());
+    };
+    let mut copy = File::create_new(downloaded_mark_path(to)).map_err(|error| {
+        if error.raw_os_error() == Some(ERROR_INVALID_NAME as i32) {
+            MoveError::Refused(Refusal::UnsupportedName)
+        } else {
+            error.into()
+        }
+    })?;
+    copy.write_all(&mark)?;
+    copy.sync_all()?;
+    Ok(())
+}
+
+#[cfg(not(windows))]
+fn copy_downloaded_mark(_from: &Path, _to: &Path) -> Result<(), MoveError> {
+    Ok(())
+}
+
 fn copy_file(
     from: &Path,
     to: &Path,
@@ -1342,6 +1400,7 @@ fn copy_file(
 ) -> Result<(), MoveError> {
     let mut reader = File::open(from)?;
     let mut writer = OpenOptions::new().write(true).create_new(true).open(to)?;
+    copy_downloaded_mark(from, to)?;
     let mut buffer = vec![0u8; COPY_BUFFER_BYTES];
     loop {
         let read = reader.read(&mut buffer)?;
@@ -1524,7 +1583,10 @@ fn check_copy_with(
     }
     for entry in entries.iter().filter(|entry| !entry.is_dir) {
         before_each()?;
-        if hash_file(&source.join(&entry.relative))? != hash_file(&copy.join(&entry.relative))? {
+        let (original, copied) = (source.join(&entry.relative), copy.join(&entry.relative));
+        if hash_file(&original)? != hash_file(&copied)?
+            || read_downloaded_mark(&original)? != read_downloaded_mark(&copied)?
+        {
             return Err(MoveError::CopyDiffers);
         }
     }

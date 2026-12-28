@@ -35,6 +35,18 @@ fn a_missing_link_or_an_empty_folder_in_its_place_is_repaired() {
 }
 
 #[test]
+fn a_power_loss_while_the_link_was_made_does_not_block_the_repair() {
+    let (lab, folder) = moved_lab();
+    remove_folder_link(&lab.places.standard).unwrap();
+    let staging = lab.places.link_staging(&lab.state().current.unwrap().id);
+    fs::create_dir(&staging).unwrap();
+    assert_eq!(lab.places.repair_link(), Ok(LinkRepair::Repaired));
+    assert_eq!(lab.places.check_at_startup(), StartupCheck::Ready);
+    assert_eq!(lab.library(), folder);
+    assert!(path_is_free(&staging));
+}
+
+#[test]
 fn a_folder_without_a_library_in_place_of_the_link_is_kept_and_listed() {
     for name in ["notes.txt", "data.json", "mindwtr.db-wal", "snapshots/a"] {
         let (lab, _) = moved_lab();

@@ -241,8 +241,10 @@ fn a_path_near_the_windows_limit_is_refused() {
 fn a_drive_root_gets_its_own_folder_and_is_not_a_network_drive() {
     let system = PathBuf::from(std::env::var("SystemDrive").unwrap() + "\\");
     assert!(is_volume_root(&system));
-    assert!(!is_on_network(&system));
-    assert!(is_on_network(Path::new("\\\\server\\share\\folder")));
+    assert!(!is_not_a_lasting_local_drive(&system));
+    assert!(is_not_a_lasting_local_drive(Path::new(
+        "\\\\server\\share\\folder"
+    )));
 }
 
 #[cfg(windows)]

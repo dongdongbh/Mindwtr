@@ -126,7 +126,7 @@ pub(crate) fn check_placement(destination: &Path, rules: &TargetRules) -> Result
     {
         return Err(Refusal::SyncFolder);
     }
-    if is_on_network(parent) {
+    if is_not_a_lasting_local_drive(parent) {
         return Err(Refusal::NetworkDrive);
     }
     if let Some(service) = cloud_service(destination, rules) {
@@ -331,7 +331,7 @@ fn dropbox_folders(info: &str) -> Vec<PathBuf> {
 }
 
 #[cfg(target_os = "linux")]
-fn is_on_network(folder: &Path) -> bool {
+fn is_not_a_lasting_local_drive(folder: &Path) -> bool {
     let folder = fs::canonicalize(folder).unwrap_or_else(|_| folder.to_path_buf());
     fs::read_to_string("/proc/self/mountinfo")
         .is_ok_and(|mounts| is_network_mount(&mounts, &folder))
@@ -375,7 +375,7 @@ fn unescape_mount(text: &str) -> String {
 }
 
 #[cfg(target_os = "macos")]
-fn is_on_network(folder: &Path) -> bool {
+fn is_not_a_lasting_local_drive(folder: &Path) -> bool {
     use std::os::unix::ffi::OsStrExt;
 
     let Ok(path) = std::ffi::CString::new(folder.as_os_str().as_bytes()) else {
@@ -423,14 +423,16 @@ fn volume_root(folder: &Path) -> Option<Vec<u16>> {
 }
 
 #[cfg(windows)]
-fn is_on_network(folder: &Path) -> bool {
+fn is_not_a_lasting_local_drive(folder: &Path) -> bool {
     use windows_sys::Win32::Storage::FileSystem::GetDriveTypeW;
-    use windows_sys::Win32::System::WindowsProgramming::DRIVE_REMOTE;
+    use windows_sys::Win32::System::WindowsProgramming::{DRIVE_FIXED, DRIVE_REMOVABLE};
 
-    volume_root(folder).map_or(
-        true,
-        |root| unsafe { GetDriveTypeW(root.as_ptr()) } == DRIVE_REMOTE,
-    )
+    volume_root(folder).map_or(true, |root| {
+        !matches!(
+            unsafe { GetDriveTypeW(root.as_ptr()) },
+            DRIVE_FIXED | DRIVE_REMOVABLE
+        )
+    })
 }
 
 #[cfg(windows)]
