@@ -70,6 +70,8 @@ mod quick_add_placement;
 mod stale_task_merge;
 mod storage;
 mod storage_layout;
+#[cfg(target_os = "windows")]
+mod data_location;
 mod sync;
 mod sync_crypto;
 mod sync_encryption;
@@ -2057,6 +2059,8 @@ pub fn run() {
             }
         })
         .setup(move |app| {
+            #[cfg(target_os = "windows")]
+            data_location::apply_pending(app.handle())?;
             let diagnostics_enabled = diagnostics_enabled();
             let plugin_logger = if cfg!(debug_assertions) || diagnostics_enabled {
                 let (plugin, _, logger) = tauri_plugin_log::Builder::default()
@@ -2448,6 +2452,10 @@ pub fn run() {
         .manage(LinuxNotificationState::default())
         .manage(ObsidianWatcherState::default())
         .invoke_handler(tauri::generate_handler![
+            #[cfg(target_os = "windows")]
+            crate::data_location::data_location_status,
+            #[cfg(target_os = "windows")]
+            crate::data_location::choose_data_location,
             notify_ui_ready,
             set_window_decorations,
             list_system_fonts,
