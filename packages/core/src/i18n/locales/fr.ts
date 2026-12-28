@@ -3562,7 +3562,7 @@ export const frOverrides: Record<string, string> = {
     "settings.defaultScheduleTime": "Heure de planification par défaut",
     "settings.defaultScheduleTimeDesc": "Prérempli quand vous choisissez une date. Laissez vide pour une date seule.",
     "settings.undoNotifications": "Notifications d’annulation",
-    "settings.undoNotificationsDesc": "Afficher une action Annuler après avoir terminé, supprimé ou annulé des tâches.",
+    "settings.undoNotificationsDesc": "Afficher « Annuler » après avoir terminé, supprimé ou annulé une tâche, ou après un changement rapide de date.",
     "settings.globalQuickAddFlatpakDesc": "Flatpak ne permet pas à Mindwtr de définir ce raccourci lui-même.",
     "settings.globalQuickAddFlatpakCommand": "Commande de raccourci personnalisé Flatpak",
     "settings.globalQuickAddFlatpakCommandDesc": "Associez cette commande dans les paramètres de raccourcis de votre bureau.",

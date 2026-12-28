@@ -3182,7 +3182,7 @@ export const faOverrides: Record<string, string> = {
         'settings.defaultScheduleTime': 'ساعت پیش‌فرض زمان‌بندی',
         'settings.defaultScheduleTimeDesc': 'هنگام انتخاب تاریخ پر می‌شود. اگر زمان نمی‌خواهید خالی بگذارید.',
         'settings.undoNotifications': 'اعلان‌های واگرد',
-        'settings.undoNotificationsDesc': 'پس از تکمیل، حذف یا لغو کارها، گزینهٔ واگرد را نشان بده.',
+        'settings.undoNotificationsDesc': 'پس از تکمیل، حذف یا لغو یک کار، یا تغییر سریع تاریخ، واگرد را نشان بده.',
         'settings.globalQuickAddFlatpakDesc': 'Flatpak اجازه نمی‌دهد Mindwtr خودش این میان‌بر را تنظیم کند.',
         'settings.globalQuickAddFlatpakCommand': 'دستور میان‌بر سفارشی Flatpak',
         'settings.globalQuickAddFlatpakCommandDesc': 'این دستور را در تنظیمات میان‌بر دسکتاپ خود متصل کنید.',

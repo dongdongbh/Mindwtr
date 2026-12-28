@@ -3173,7 +3173,7 @@ export const idOverrides: Record<string, string> = {
     'settings.defaultScheduleTime': 'Waktu jadwal bawaan',
     'settings.defaultScheduleTimeDesc': 'Terisi saat Anda memilih tanggal. Biarkan kosong jika tanpa waktu.',
     'settings.undoNotifications': 'Notifikasi urungkan',
-    'settings.undoNotificationsDesc': 'Tampilkan tindakan Urungkan setelah menyelesaikan, menghapus, atau membatalkan tugas.',
+    'settings.undoNotificationsDesc': 'Tampilkan Urungkan setelah menyelesaikan, menghapus, atau membatalkan tugas, atau perubahan tanggal cepat.',
     'settings.globalQuickAddFlatpakDesc': 'Flatpak tidak mengizinkan Mindwtr mengatur pintasan ini sendiri.',
     'settings.globalQuickAddFlatpakCommand': 'Perintah pintasan kustom Flatpak',
     'settings.globalQuickAddFlatpakCommandDesc': 'Tetapkan perintah ini di pengaturan pintasan desktop Anda.',

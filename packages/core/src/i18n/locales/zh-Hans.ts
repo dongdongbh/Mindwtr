@@ -3132,7 +3132,7 @@ export const zhHans: Record<string, string> = {
         'settings.defaultScheduleTime': '默认安排时间',
         'settings.defaultScheduleTimeDesc': '选择日期时自动填入。留空则不设时间。',
         'settings.undoNotifications': '撤销通知',
-        'settings.undoNotificationsDesc': '完成、删除或取消任务后显示可撤销操作。',
+        'settings.undoNotificationsDesc': '完成、删除、取消任务或快速更改日期后显示“撤销”。',
         'settings.globalQuickAddFlatpakDesc': 'Flatpak 不允许 Mindwtr 自行设置此快捷键。',
         'settings.globalQuickAddFlatpakCommand': 'Flatpak 自定义快捷键命令',
         'settings.globalQuickAddFlatpakCommandDesc': '请在桌面环境的快捷键设置中绑定这个命令。',

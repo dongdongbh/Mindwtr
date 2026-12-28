@@ -3135,7 +3135,7 @@ export const ukOverrides: Record<string, string> = {
     "settings.defaultScheduleTime": "Час розкладу за замовчуванням",
     "settings.defaultScheduleTimeDesc": "Заповнюється під час вибору дати. Залиште порожнім, щоб не вказувати час.",
     "settings.undoNotifications": "Сповіщення про скасування",
-    "settings.undoNotificationsDesc": "Показувати дію «Скасувати» після виконання, видалення або скасування завдань.",
+    "settings.undoNotificationsDesc": "Показувати «Скасувати» після виконання, видалення, скасування завдання або швидкої зміни дати.",
     "settings.globalQuickAddFlatpakDesc": "Flatpak не дозволяє Mindwtr призначити цей ярлик самостійно.",
     "settings.globalQuickAddFlatpakCommand": "Спеціальна команда швидкого доступу Flatpak",
     "settings.globalQuickAddFlatpakCommandDesc": "Прив’яжіть цю команду до параметрів швидкого доступу на робочому столі.",

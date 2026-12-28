@@ -3132,7 +3132,7 @@ export const zhHant: Record<string, string> = {
         'settings.defaultScheduleTime': '預設安排時間',
         'settings.defaultScheduleTimeDesc': '選擇日期時自動填入。留空則不設時間。',
         'settings.undoNotifications': '撤銷通知',
-        'settings.undoNotificationsDesc': '完成、刪除或取消任務後顯示可復原操作。',
+        'settings.undoNotificationsDesc': '完成、刪除、取消任務或快速變更日期後顯示「撤銷」。',
         'settings.globalQuickAddFlatpakDesc': 'Flatpak 不允許 Mindwtr 自行設定此快捷鍵。',
         'settings.globalQuickAddFlatpakCommand': 'Flatpak 自定義快捷鍵命令',
         'settings.globalQuickAddFlatpakCommandDesc': '請在桌面環境的快捷鍵設定中繫結這個命令。',

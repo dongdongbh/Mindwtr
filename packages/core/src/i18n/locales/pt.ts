@@ -3401,7 +3401,7 @@ export const ptOverrides: Record<string, string> = {
     "settings.defaultScheduleTime": "Horário padrão de agendamento",
     "settings.defaultScheduleTimeDesc": "Preenchido quando você escolhe uma data. Deixe em branco para não definir hora.",
     "settings.undoNotifications": "Notificações de desfazer",
-    "settings.undoNotificationsDesc": "Mostra uma ação Desfazer depois de concluir, excluir ou cancelar tarefas.",
+    "settings.undoNotificationsDesc": "Mostra Desfazer depois de concluir, excluir ou cancelar uma tarefa, ou após uma alteração rápida de data.",
     "settings.globalQuickAddFlatpakDesc": "O Flatpak não permite que o Mindwtr defina este atalho sozinho.",
     "settings.globalQuickAddFlatpakCommand": "Comando do atalho personalizado do Flatpak",
     "settings.globalQuickAddFlatpakCommandDesc": "Associe este comando nas configurações de atalhos do seu desktop.",

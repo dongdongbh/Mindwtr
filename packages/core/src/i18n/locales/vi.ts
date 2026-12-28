@@ -1694,7 +1694,7 @@ export const viOverrides: Record<string, string> = {
         'settings.defaultScheduleTime': 'Giờ lên lịch mặc định',
         'settings.defaultScheduleTimeDesc': 'Điền sẵn khi bạn chọn ngày. Để trống nếu không đặt giờ.',
         'settings.undoNotifications': 'Thông báo hoàn tác',
-        'settings.undoNotificationsDesc': 'Hiện thao tác Hoàn tác sau khi hoàn thành, xóa hoặc hủy nhiệm vụ.',
+        'settings.undoNotificationsDesc': 'Hiện Hoàn tác sau khi hoàn thành, xóa hoặc hủy nhiệm vụ, hoặc đổi ngày nhanh.',
         'settings.globalQuickAddFlatpakDesc': 'Flatpak không cho phép Mindwtr tự đặt phím tắt này.',
         'settings.globalQuickAddFlatpakCommand': 'Lệnh phím tắt tùy chỉnh cho Flatpak',
         'settings.globalQuickAddFlatpakCommandDesc': 'Gán lệnh này trong cài đặt phím tắt của môi trường máy tính.',

@@ -3357,7 +3357,7 @@ export const arOverrides: Record<string, string> = {
     "settings.defaultScheduleTime": "وقت الجدولة الافتراضي",
     "settings.defaultScheduleTimeDesc": "يُملأ عند اختيار تاريخ. اتركه فارغًا لعدم تحديد وقت.",
     "settings.undoNotifications": "إشعارات التراجع",
-    "settings.undoNotificationsDesc": "إظهار إجراء «تراجع» بعد إكمال المهام أو حذفها أو إلغائها.",
+    "settings.undoNotificationsDesc": "إظهار «تراجع» بعد إكمال مهمة أو حذفها أو إلغائها، أو تغيير التاريخ سريعًا.",
     "settings.globalQuickAddFlatpakDesc": "لا يسمح Flatpak لـ Mindwtr بتعيين هذا الاختصار بنفسه.",
     "settings.globalQuickAddFlatpakCommand": "أمر الاختصار المخصص في Flatpak",
     "settings.globalQuickAddFlatpakCommandDesc": "اربط هذا الأمر في إعدادات اختصارات سطح المكتب.",

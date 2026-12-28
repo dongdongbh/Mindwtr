@@ -3213,7 +3213,7 @@ export const jaOverrides: Record<string, string> = {
         'settings.defaultScheduleTime': '既定の時刻',
         'settings.defaultScheduleTimeDesc': '日付を選んだときに自動で入ります。時刻を入れない場合は空欄にします。',
         'settings.undoNotifications': '取り消しの通知',
-        'settings.undoNotificationsDesc': 'タスクの完了、削除、取り消しの後に「元に戻す」操作を表示します。',
+        'settings.undoNotificationsDesc': 'タスクの完了、削除、取り消し、または日付のクイック変更の後に「取り消す」を表示します。',
         'settings.globalQuickAddFlatpakDesc': 'Flatpak では Mindwtr 自身でこのショートカットを設定できません。',
         'settings.globalQuickAddFlatpakCommand': 'Flatpak 用のショートカットコマンド',
         'settings.globalQuickAddFlatpakCommandDesc': 'デスクトップ環境のショートカット設定で、このコマンドを割り当ててください。',

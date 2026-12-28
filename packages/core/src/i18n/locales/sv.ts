@@ -3176,7 +3176,7 @@ export const svOverrides: Record<string, string> = {
         'settings.defaultScheduleTime': 'Standardtid för schemaläggning',
         'settings.defaultScheduleTimeDesc': 'Fylls i när du väljer ett datum. Lämna tomt för att inte ange någon tid.',
         'settings.undoNotifications': 'Ångra-aviseringar',
-        'settings.undoNotificationsDesc': 'Visa en Ångra-åtgärd efter att uppgifter slutförts, tagits bort eller avbrutits.',
+        'settings.undoNotificationsDesc': 'Visa Ångra efter att en uppgift slutförts, tagits bort eller avbrutits, eller efter en snabb datumändring.',
         'settings.globalQuickAddFlatpakDesc': 'Flatpak låter inte Mindwtr ställa in den här genvägen självt.',
         'settings.globalQuickAddFlatpakCommand': 'Anpassat genvägskommando för Flatpak',
         'settings.globalQuickAddFlatpakCommandDesc': 'Bind det här kommandot i skrivbordets genvägsinställningar.',

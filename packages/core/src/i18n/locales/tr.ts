@@ -3362,7 +3362,7 @@ export const trOverrides: Record<string, string> = {
     "settings.defaultScheduleTime": "Varsayılan plan saati",
     "settings.defaultScheduleTimeDesc": "Bir tarih seçtiğinizde doldurulur. Saat olmaması için boş bırakın.",
     "settings.undoNotifications": "Geri alma bildirimleri",
-    "settings.undoNotificationsDesc": "Görevleri tamamladıktan, sildikten veya iptal ettikten sonra bir Geri al eylemi gösterin.",
+    "settings.undoNotificationsDesc": "Bir görevi tamamladıktan, sildikten veya iptal ettikten ya da hızlı tarih değişikliğinden sonra \"Geri al\"ı gösterin.",
     "settings.globalQuickAddFlatpakDesc": "Flatpak, Mindwtr'ın bu kısayolu kendisinin ayarlamasına izin vermez.",
     "settings.globalQuickAddFlatpakCommand": "Flatpak özel kısayol komutu",
     "settings.globalQuickAddFlatpakCommandDesc": "Bu komutu masaüstü kısayol ayarlarınızda bir kısayola atayın.",

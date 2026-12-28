@@ -2516,7 +2516,7 @@ export const csOverrides: Record<string, string> = {
         'settings.defaultScheduleTime': 'Výchozí čas plánování',
         'settings.defaultScheduleTimeDesc': 'Vyplní se, když vyberete datum. Pro datum bez času nechte prázdné.',
         'settings.undoNotifications': 'Oznámení o vrácení zpět',
-        'settings.undoNotificationsDesc': 'Po dokončení, smazání nebo zrušení úkolů zobrazit akci Zpět.',
+        'settings.undoNotificationsDesc': 'Po dokončení, smazání nebo zrušení úkolu či po rychlé změně data zobrazit „Zpět“.',
         'settings.globalQuickAddFlatpakDesc': 'Flatpak neumožňuje, aby si Mindwtr tuto zkratku nastavil sám.',
         'settings.globalQuickAddFlatpakCommand': 'Příkaz pro vlastní zkratku ve Flatpaku',
         'settings.globalQuickAddFlatpakCommandDesc': 'Přiřaďte tento příkaz zkratce v nastavení klávesových zkratek svého prostředí.',

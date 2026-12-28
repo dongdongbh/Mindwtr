@@ -3126,7 +3126,7 @@ export const esOverrides: Record<string, string> = {
 'settings.defaultScheduleTime': "Hora de programación predeterminada",
 'settings.defaultScheduleTimeDesc': "Se rellena al elegir una fecha. Déjalo en blanco para no poner hora.",
 'settings.undoNotifications': "Notificaciones de deshacer",
-'settings.undoNotificationsDesc': 'Muestra una opción para deshacer después de completar, eliminar o cancelar tareas.',
+'settings.undoNotificationsDesc': 'Muestra Deshacer después de completar, eliminar o cancelar una tarea, o tras un cambio rápido de fecha.',
 'settings.globalQuickAddFlatpakDesc': "Flatpak no permite que Mindwtr configure este atajo por sí mismo.",
 'settings.globalQuickAddFlatpakCommand': "Comando personalizado del atajo de Flatpak",
 'settings.globalQuickAddFlatpakCommandDesc': "Asocia este comando en los ajustes de atajos de tu escritorio.",

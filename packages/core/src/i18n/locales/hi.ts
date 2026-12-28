@@ -3356,7 +3356,7 @@ export const hiOverrides: Record<string, string> = {
     "settings.defaultScheduleTime": "डिफ़ॉल्ट निर्धारित समय",
     "settings.defaultScheduleTimeDesc": "तारीख चुनने पर अपने आप भर जाता है। समय न रखने के लिए खाली छोड़ें।",
     "settings.undoNotifications": "पूर्ववत सूचनाएँ",
-    "settings.undoNotificationsDesc": "कार्य पूरा करने, हटाने या रद्द करने के बाद \"पूर्ववत करें\" कार्रवाई दिखाएँ।",
+    "settings.undoNotificationsDesc": "कार्य पूरा करने, हटाने या रद्द करने, या तारीख में त्वरित बदलाव के बाद \"पूर्ववत करें\" दिखाएँ।",
     "settings.globalQuickAddFlatpakDesc": "Flatpak, Mindwtr को यह शॉर्टकट खुद सेट करने नहीं देता।",
     "settings.globalQuickAddFlatpakCommand": "Flatpak कस्टम शॉर्टकट कमांड",
     "settings.globalQuickAddFlatpakCommandDesc": "इस कमांड को अपनी डेस्कटॉप शॉर्टकट सेटिंग्स में किसी शॉर्टकट से जोड़ें।",

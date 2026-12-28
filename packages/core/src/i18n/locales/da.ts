@@ -3379,7 +3379,7 @@ export const daOverrides: Record<string, string> = {
     'settings.defaultScheduleTimeDesc':
         'Udfyldes, når du vælger en dato. Lad feltet stå tomt for at udelade klokkeslæt.',
     'settings.undoNotifications': 'Fortryd notifikationer',
-    'settings.undoNotificationsDesc': 'Vis en Fortryd-handling, når opgaver fuldføres, slettes eller annulleres.',
+    'settings.undoNotificationsDesc': 'Vis Fortryd, når en opgave fuldføres, slettes eller annulleres, eller ved en hurtig datoændring.',
     'settings.globalQuickAddFlatpakDesc': 'Flatpak lader ikke Mindwtr oprette denne genvej selv.',
     'settings.globalQuickAddFlatpakCommand': 'Flatpak brugerdefineret genvejskommando',
     'settings.globalQuickAddFlatpakCommandDesc': 'Bind denne kommando i dine skrivebordsgenvejsindstillinger.',

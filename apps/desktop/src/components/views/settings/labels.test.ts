@@ -35,7 +35,7 @@ const reportedZhHantLabels = {
     defaultScheduleTime: '預設安排時間',
     defaultScheduleTimeDesc: '選擇日期時自動填入。留空則不設時間。',
     undoNotifications: '撤銷通知',
-    undoNotificationsDesc: '完成、刪除或取消任務後顯示可復原操作。',
+    undoNotificationsDesc: '完成、刪除、取消任務或快速變更日期後顯示「撤銷」。',
     launchAtStartup: '開機自動啟動',
     launchAtStartupDesc: '登入此電腦時開啟 Mindwtr。',
     localApiServer: '啟用本機 API 伺服器',

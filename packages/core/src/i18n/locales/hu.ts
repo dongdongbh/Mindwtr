@@ -3134,7 +3134,7 @@ export const huOverrides: Record<string, string> = {
     'settings.defaultScheduleTime': 'Alapértelmezett ütemezési időpont',
     'settings.defaultScheduleTimeDesc': 'Dátum választásakor töltődik ki. Ha nem szeretne időpontot, hagyja üresen.',
     'settings.undoNotifications': 'Visszavonási értesítések',
-    'settings.undoNotificationsDesc': 'Visszavonási lehetőség megjelenítése feladatok befejezése, törlése vagy megszakítása után.',
+    'settings.undoNotificationsDesc': 'Visszavonás megjelenítése egy feladat befejezése, törlése vagy megszakítása, illetve gyors dátummódosítás után.',
     'settings.globalQuickAddFlatpakDesc': 'A Flatpak nem engedi, hogy a Mindwtr maga állítsa be ezt a gyorsbillentyűt.',
     'settings.globalQuickAddFlatpakCommand': 'Flatpak egyéni billentyűparancs-parancs',
     'settings.globalQuickAddFlatpakCommandDesc': 'Rendelje hozzá ezt a parancsot az asztali billentyűparancs-beállításaiban.',

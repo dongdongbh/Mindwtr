@@ -3352,7 +3352,7 @@ export const nlOverrides: Record<string, string> = {
     "settings.defaultScheduleTime": "Standaard planningstijd",
     "settings.defaultScheduleTimeDesc": "Wordt ingevuld wanneer je een datum kiest. Laat leeg om geen tijd in te stellen.",
     "settings.undoNotifications": "Meldingen voor ongedaan maken",
-    "settings.undoNotificationsDesc": "Een actie Ongedaan maken tonen na het voltooien, verwijderen of annuleren van taken.",
+    "settings.undoNotificationsDesc": "Ongedaan maken tonen na het voltooien, verwijderen of annuleren van een taak, of na een snelle datumwijziging.",
     "settings.globalQuickAddFlatpakDesc": "Flatpak laat Mindwtr deze sneltoets niet zelf instellen.",
     "settings.globalQuickAddFlatpakCommand": "Opdracht voor aangepaste Flatpak-sneltoets",
     "settings.globalQuickAddFlatpakCommandDesc": "Koppel deze opdracht in de sneltoetsinstellingen van je bureaublad.",

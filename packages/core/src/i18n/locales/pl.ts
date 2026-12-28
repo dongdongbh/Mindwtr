@@ -3356,7 +3356,7 @@ export const plOverrides: Record<string, string> = {
     "settings.defaultScheduleTime": "Domyślna godzina planowania",
     "settings.defaultScheduleTimeDesc": "Uzupełniane po wybraniu daty. Zostaw puste, aby nie ustawiać godziny.",
     "settings.undoNotifications": "Powiadomienia o cofnięciu",
-    "settings.undoNotificationsDesc": "Pokazuj działanie Cofnij po ukończeniu, usunięciu lub anulowaniu zadań.",
+    "settings.undoNotificationsDesc": "Pokazuj „Cofnij” po ukończeniu, usunięciu lub anulowaniu zadania lub po szybkiej zmianie daty.",
     "settings.globalQuickAddFlatpakDesc": "Flatpak nie pozwala Mindwtr samodzielnie ustawić tego skrótu.",
     "settings.globalQuickAddFlatpakCommand": "Polecenie własnego skrótu Flatpak",
     "settings.globalQuickAddFlatpakCommandDesc": "Przypisz to polecenie w ustawieniach skrótów pulpitu.",

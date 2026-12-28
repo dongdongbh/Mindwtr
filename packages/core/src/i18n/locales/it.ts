@@ -3140,7 +3140,7 @@ export const itOverrides: Record<string, string> = {
     "settings.defaultScheduleTime": "Orario predefinito di pianificazione",
     "settings.defaultScheduleTimeDesc": "Precompilato quando scegli una data. Lascia vuoto per non impostare un orario.",
     "settings.undoNotifications": "Notifiche di annullamento",
-    "settings.undoNotificationsDesc": "Mostra un’azione Annulla dopo aver completato, eliminato o annullato attività.",
+    "settings.undoNotificationsDesc": "Mostra Annulla dopo aver completato, eliminato o annullato un’attività, o dopo una modifica rapida della data.",
     "settings.globalQuickAddFlatpakDesc": "Flatpak non consente a Mindwtr di impostare da solo questa scorciatoia.",
     "settings.globalQuickAddFlatpakCommand": "Comando per la scorciatoia personalizzata Flatpak",
     "settings.globalQuickAddFlatpakCommandDesc": "Associa questo comando nelle impostazioni delle scorciatoie del tuo desktop.",

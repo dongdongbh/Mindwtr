@@ -3356,7 +3356,7 @@ export const ruOverrides: Record<string, string> = {
     "settings.defaultScheduleTime": "Время по умолчанию",
     "settings.defaultScheduleTimeDesc": "Заполняется при выборе даты. Оставьте пустым, чтобы не указывать время.",
     "settings.undoNotifications": "Уведомления об отмене",
-    "settings.undoNotificationsDesc": "Показывать действие «Отменить» после выполнения, удаления или отмены задач.",
+    "settings.undoNotificationsDesc": "Показывать «Отменить» после выполнения, удаления, отмены задачи или быстрого изменения даты.",
     "settings.globalQuickAddFlatpakDesc": "Flatpak не позволяет Mindwtr задать это сочетание клавиш самому.",
     "settings.globalQuickAddFlatpakCommand": "Команда для своего сочетания клавиш во Flatpak",
     "settings.globalQuickAddFlatpakCommandDesc": "Назначьте эту команду в настройках сочетаний клавиш рабочего стола.",

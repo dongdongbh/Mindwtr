@@ -2724,7 +2724,7 @@ export const koOverrides: Record<string, string> = {
         'settings.defaultScheduleTime': '기본 일정 시간',
         'settings.defaultScheduleTimeDesc': '날짜를 선택하면 자동으로 채워집니다. 시간을 지정하지 않으려면 비워 두세요.',
         'settings.undoNotifications': '실행 취소 알림',
-        'settings.undoNotificationsDesc': '할 일을 완료, 삭제 또는 취소한 후 실행 취소 작업을 표시합니다.',
+        'settings.undoNotificationsDesc': '할 일을 완료, 삭제 또는 취소하거나 날짜를 빠르게 변경한 후 실행 취소를 표시합니다.',
         'settings.globalQuickAddFlatpakDesc': 'Flatpak에서는 Mindwtr가 이 단축키를 직접 설정할 수 없습니다.',
         'settings.globalQuickAddFlatpakCommand': 'Flatpak 사용자 지정 단축키 명령',
         'settings.globalQuickAddFlatpakCommandDesc': '이 명령을 데스크톱 단축키 설정에 바인딩하세요.',

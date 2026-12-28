@@ -3216,7 +3216,7 @@ const labels = {
         'settings.defaultScheduleTime': 'Default schedule time',
         'settings.defaultScheduleTimeDesc': 'Filled in when you pick a date. Leave blank for no time.',
         'settings.undoNotifications': 'Undo notifications',
-        'settings.undoNotificationsDesc': 'Show an Undo action after completing, deleting, or cancelling tasks.',
+        'settings.undoNotificationsDesc': 'Show Undo after completing, deleting, or cancelling a task, or a quick date change.',
         'settings.globalQuickAddFlatpakDesc': 'Flatpak does not let Mindwtr set this shortcut itself.',
         'settings.globalQuickAddFlatpakCommand': 'Flatpak custom shortcut command',
         'settings.globalQuickAddFlatpakCommandDesc': 'Bind this command in your desktop shortcut settings.',

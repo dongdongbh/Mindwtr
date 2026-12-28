@@ -3131,7 +3131,7 @@ export const deOverrides: Record<string, string> = {
         'settings.undoImportConfirm': 'Schnappschuss von vor dieser Änderung wiederherstellen ({{snapshotName}})? Du verlierst auch alles, was du seitdem geändert hast.',
         'settings.undoImportConfirmTitle': 'Diese Änderung rückgängig machen?',
         'settings.undoNotifications': 'Rückgängig-Benachrichtigungen',
-        'settings.undoNotificationsDesc': 'Zeigt eine Rückgängig-Aktion, nachdem Aufgaben erledigt, gelöscht oder abgebrochen wurden.',
+        'settings.undoNotificationsDesc': 'Zeigt „Rückgängig“ an, nachdem eine Aufgabe erledigt, gelöscht oder abgebrochen wurde, oder nach einer schnellen Datumsänderung.',
         'settings.updateRateLimited': 'Zu viele Update-Prüfungen. Versuche es später erneut oder öffne die Releases-Seite.',
         'settings.version': 'Version',
         'settings.videoTutorials': 'Video-Tutorials',
