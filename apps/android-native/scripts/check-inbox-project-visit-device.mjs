@@ -253,10 +253,13 @@ try {
     await visit();
     nodes = await projectAction(en['common.delete'], (now) => Boolean(button(now, en['common.cancel'])), 'the delete question');
     const confirm = nodes.filter((node) => node['content-desc'] === en['common.delete'] || node.text === en['common.delete']).pop();
-    nodes = await tapExpecting(confirm, inProcess, 'Process Inbox after Delete');
-    nodes = await waitFor('the line about the project and Undo', (now) => unavailable(now) && Boolean(button(now, en['common.undo'])), 5_000);
+    await device.tap(confirm);
+    await sleep(800);
+    nodes = await screen();
+    const undo = button(nodes, en['common.undo']);
+    if (undo) await device.tap(undo);
+    check(inProcess(nodes) && unavailable(nodes) && Boolean(undo), '(f) Delete shows Process Inbox again while its notice can still be undone');
     check(itemTitle(nodes) === undefined || itemTitle(nodes) === `${names.item}${TYPED}`, '(f) Delete returns to the item with Undo and the line that the project is no longer available');
-    await tapExpecting(button(nodes, en['common.undo']), (now) => !button(now, en['common.undo']), 'the Undo');
     await sleep(1500);
     check(!core('read', pullDatabase('undo')).projectDeleted, '(f) Undo restores the project');
     check(!link(await screen()), '(f) Undo does not choose the project by itself');
