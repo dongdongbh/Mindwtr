@@ -1,5 +1,2 @@
 [install]
 linker = "hoisted"
-
-[test]
-preload = ["./bun-test.setup.ts"]
