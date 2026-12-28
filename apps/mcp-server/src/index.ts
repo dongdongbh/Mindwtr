@@ -694,6 +694,19 @@ const deletePersonSchema = z.object({
   id: z.string(),
 });
 
+const readOnlyHints = {
+  readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false,
+};
+const createHints = {
+  readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false,
+};
+const idempotentWriteHints = {
+  readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false,
+};
+const overwriteOrDeleteHints = {
+  readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false,
+};
+
 export const registerMindwtrTools = (
   server: McpServer,
   service: MindwtrService,
@@ -719,6 +732,7 @@ export const registerMindwtrTools = (
   server.registerTool(
     'mindwtr_list_tasks',
     {
+      annotations: { title: 'List Tasks', ...readOnlyHints },
       description: options.localApi ? 'List tasks through the desktop Local API. Supports rich search operators, status, project, date range, focus, sorting and pagination. GTD availability view is unavailable.' : "List tasks from the configured Mindwtr backend. Filter by status, project, date range, today's focus (isFocusedToday), and GTD availability (view). `search` accepts the documented operator language (status:, context:, tag:, project:, due:<=7d, \"quoted phrases\", -negation) as well as plain text; note that a search always excludes deleted tasks, so includeDeleted has no effect when search is set. Supports sorting by various fields.",
       inputSchema: options.localApi ? listTasksSchema.omit({ view: true }).strict() : listTasksSchema,
     },
@@ -738,6 +752,7 @@ export const registerMindwtrTools = (
   server.registerTool(
     'mindwtr_list_projects',
     {
+      annotations: { title: 'List Projects', ...readOnlyHints },
       description: 'List projects from the configured Mindwtr backend.',
       inputSchema: listProjectsSchema,
     },
@@ -750,6 +765,7 @@ export const registerMindwtrTools = (
   server.registerTool(
     'mindwtr_get_project',
     {
+      annotations: { title: 'Get Project', ...readOnlyHints },
       description: 'Get a single project by ID from the configured Mindwtr backend.',
       inputSchema: getProjectSchema,
     },
@@ -762,13 +778,18 @@ export const registerMindwtrTools = (
   if (supports('mindwtr_list_view_sections')) {
     server.registerTool(
       'mindwtr_list_view_sections',
-      { description: 'List view section IDs, titles and order for Someday, Waiting or Focus. These are separate from project sections. Read-only; create or rename view sections in the app.', inputSchema: listViewSectionsSchema },
+      {
+        annotations: { title: 'List View Sections', ...readOnlyHints },
+        description: 'List view section IDs, titles and order for Someday, Waiting or Focus. These are separate from project sections. Read-only; create or rename view sections in the app.',
+        inputSchema: listViewSectionsSchema,
+      },
       withMcpErrorHandling('mindwtr_list_view_sections', async (input) => createMcpTextResponse({ viewSections: await service.listViewSections(input) })),
     );
   }
   server.registerTool(
     'mindwtr_list_sections',
     {
+      annotations: { title: 'List Sections', ...readOnlyHints },
       description: 'List project sections from the configured Mindwtr backend. Optionally filter by projectId.',
       inputSchema: options.localApi ? listSectionsSchema.strict() : listSectionsSchema,
     },
@@ -782,6 +803,7 @@ export const registerMindwtrTools = (
     server.registerTool(
       'mindwtr_get_section',
       {
+        annotations: { title: 'Get Section', ...readOnlyHints },
         description: 'Get a single project section by ID from the configured Mindwtr backend.',
         inputSchema: getSectionSchema,
       },
@@ -795,6 +817,7 @@ export const registerMindwtrTools = (
   server.registerTool(
     'mindwtr_list_areas',
     {
+      annotations: { title: 'List Areas', ...readOnlyHints },
       description: 'List areas from the configured Mindwtr backend.',
       inputSchema: listAreasSchema,
     },
@@ -807,6 +830,7 @@ export const registerMindwtrTools = (
   server.registerTool(
     'mindwtr_list_people',
     {
+      annotations: { title: 'List People', ...readOnlyHints },
       description: 'List managed people from the configured Mindwtr backend.',
       inputSchema: options.localApi ? listPeopleSchema.strict() : listPeopleSchema,
     },
@@ -820,6 +844,7 @@ export const registerMindwtrTools = (
     server.registerTool(
       'mindwtr_get_person',
       {
+        annotations: { title: 'Get Person', ...readOnlyHints },
         description: 'Get a single managed person by ID from the configured Mindwtr backend.',
         inputSchema: getPersonSchema,
       },
@@ -833,6 +858,7 @@ export const registerMindwtrTools = (
   server.registerTool(
     'mindwtr_add_task',
     {
+      annotations: { title: 'Add Task', ...createHints },
       description: options.inboxOnly
         ? 'Add a task to the Inbox. This server only captures: it cannot set a status, file the task into a project, section or area, or change existing items.'
         : options.localApi ? 'Add a task through the desktop Local API. Provide a title and explicit fields; quickAdd is unavailable. Set idempotencyKey to retry the same creation safely with identical input.' : 'Add a task to the configured Mindwtr backend.',
@@ -854,6 +880,7 @@ export const registerMindwtrTools = (
   editToolServer?.registerTool(
     'mindwtr_update_task',
     {
+      annotations: { title: 'Update Task', ...overwriteOrDeleteHints },
       description: options.localApi ? 'Update a task through the desktop Local API. Set expectedVersion from get_task to reject stale edits. Attachment replacement is unavailable; use the complete tool for completion. Unsupported lifecycle changes are rejected.' : 'Update a task in the configured Mindwtr backend.',
       inputSchema: options.localApi ? updateTaskSchema.omit({ attachments: true }).extend({ expectedVersion: localApiTaskVersionSchema.optional() }).strict() : updateTaskSchema.strict(),
     },
@@ -869,6 +896,7 @@ export const registerMindwtrTools = (
   editToolServer?.registerTool(
     'mindwtr_complete_task',
     {
+      annotations: { title: 'Complete Task', ...idempotentWriteHints },
       description: options.localApi ? 'Mark a task done through the desktop Local API. Set expectedVersion from a task read to reject concurrent edits.' : 'Mark a task as done in the configured Mindwtr backend.',
       inputSchema: options.localApi ? completeTaskSchema.extend({ expectedVersion: localApiTaskVersionSchema.optional() }).strict() : completeTaskSchema.strict(),
     },
@@ -881,6 +909,7 @@ export const registerMindwtrTools = (
 
   if (options.localApi) {
     editToolServer?.registerTool('mindwtr_reopen_task', {
+      annotations: { title: 'Reopen Task', ...idempotentWriteHints },
       description: 'Reopen an ordinary done or archived task through the desktop Local API. Recurring history requires the app. Set expectedVersion to reject concurrent edits.',
       inputSchema: z.object({ id: z.string().min(1), status: z.enum(['inbox', 'next', 'waiting', 'someday']).optional(), expectedVersion: localApiTaskVersionSchema.optional() }).strict(),
     }, withReadonlyMcpErrorHandling('mindwtr_reopen_task', async (input) => {
@@ -892,6 +921,7 @@ export const registerMindwtrTools = (
   editToolServer?.registerTool(
     'mindwtr_delete_task',
     {
+      annotations: { title: 'Delete Task', ...overwriteOrDeleteHints },
       description: 'Soft-delete a task in the configured Mindwtr backend.',
       inputSchema: deleteTaskSchema,
     },
@@ -904,6 +934,7 @@ export const registerMindwtrTools = (
   server.registerTool(
     'mindwtr_get_task',
     {
+      annotations: { title: 'Get Task', ...readOnlyHints },
       description: 'Get a single task by ID from the configured Mindwtr backend.',
       inputSchema: getTaskSchema,
     },
@@ -916,6 +947,7 @@ export const registerMindwtrTools = (
   server.registerTool(
     'mindwtr_get_review_summary',
     {
+      annotations: { title: 'Get Review Summary', ...readOnlyHints },
       description: "Weekly review digest using the app's Weekly and Daily Review rules: tasks completed since the start of this week (the Week starts on setting), overdue open tasks, Waiting For tasks unchanged for more than 14 days, active projects with no next or waiting step, and due or start dates from today through the next 6 days. Read-only; dates use the server's local time zone.",
       inputSchema: options.localApi ? reviewSummarySchema.strict() : reviewSummarySchema,
     },
@@ -928,6 +960,7 @@ export const registerMindwtrTools = (
     editToolServer?.registerTool(
       'mindwtr_restore_task',
       {
+        annotations: { title: 'Restore Task', ...idempotentWriteHints },
         description: 'Restore a soft-deleted task in the configured Mindwtr backend.',
         inputSchema: restoreTaskSchema,
       },
@@ -941,6 +974,7 @@ export const registerMindwtrTools = (
   editToolServer?.registerTool(
     'mindwtr_add_project',
     {
+      annotations: { title: 'Add Project', ...createHints },
       description: options.localApi ? 'Add a project through the desktop Local API with title, color, status, areaId and isSequential.' : 'Add a project to the configured Mindwtr backend.',
       inputSchema: options.localApi ? addProjectSchema.pick({ title: true, color: true, colorOverride: true, status: true, areaId: true, isSequential: true }).strict() : addProjectSchema,
     },
@@ -953,6 +987,7 @@ export const registerMindwtrTools = (
   editToolServer?.registerTool(
     'mindwtr_update_project',
     {
+      annotations: { title: 'Update Project', ...overwriteOrDeleteHints },
       description: options.localApi
         ? 'Update a project through the desktop Local API. Attachment replacement is unavailable. Setting isSequential true makes a Per section project Sequential; perSectionFlow and section flow choices are managed by the apps and are read-only here.'
         : 'Update a project in the configured Mindwtr backend. Setting isSequential true makes a Per section project Sequential; perSectionFlow and section flow choices are managed by the apps and are read-only here.',
@@ -967,6 +1002,7 @@ export const registerMindwtrTools = (
   editToolServer?.registerTool(
     'mindwtr_delete_project',
     {
+      annotations: { title: 'Delete Project', ...overwriteOrDeleteHints },
       description: 'Soft-delete a project in the configured Mindwtr backend.',
       inputSchema: deleteProjectSchema,
     },
@@ -980,6 +1016,7 @@ export const registerMindwtrTools = (
     editToolServer?.registerTool(
       'mindwtr_add_section',
       {
+        annotations: { title: 'Add Section', ...createHints },
         description: 'Add a project-scoped section to the configured Mindwtr backend.',
         inputSchema: addSectionSchema,
       },
@@ -994,6 +1031,7 @@ export const registerMindwtrTools = (
     editToolServer?.registerTool(
       'mindwtr_update_section',
       {
+        annotations: { title: 'Update Section', ...overwriteOrDeleteHints },
         description: 'Update a project section in the configured Mindwtr backend.',
         inputSchema: updateSectionSchema,
       },
@@ -1008,6 +1046,7 @@ export const registerMindwtrTools = (
     editToolServer?.registerTool(
       'mindwtr_delete_section',
       {
+        annotations: { title: 'Delete Section', ...overwriteOrDeleteHints },
         description: 'Soft-delete a project section in the configured Mindwtr backend. Tasks in the section are kept and moved to no section by core.',
         inputSchema: deleteSectionSchema,
       },
@@ -1021,6 +1060,7 @@ export const registerMindwtrTools = (
   editToolServer?.registerTool(
     'mindwtr_add_area',
     {
+      annotations: { title: 'Add Area', ...idempotentWriteHints },
       description: 'Add an area to the configured Mindwtr backend. On the local backend, a name a live area already has (any case) creates nothing: the result is that area, unchanged, with existing: true.',
       inputSchema: options.localApi ? addAreaSchema.extend({ name: z.string().trim().min(1).max(MAX_AREA_NAME_LENGTH) }).strict() : addAreaSchema,
     },
@@ -1034,6 +1074,7 @@ export const registerMindwtrTools = (
     editToolServer?.registerTool(
       'mindwtr_update_area',
       {
+        annotations: { title: 'Update Area', ...overwriteOrDeleteHints },
         description: 'Update an area in the configured Mindwtr backend.',
         inputSchema: updateAreaSchema,
       },
@@ -1048,6 +1089,7 @@ export const registerMindwtrTools = (
     editToolServer?.registerTool(
       'mindwtr_delete_area',
       {
+        annotations: { title: 'Delete Area', ...overwriteOrDeleteHints },
         description: 'Soft-delete an area in the configured Mindwtr backend.',
         inputSchema: deleteAreaSchema,
       },
@@ -1062,6 +1104,7 @@ export const registerMindwtrTools = (
     editToolServer?.registerTool(
       'mindwtr_add_person',
       {
+        annotations: { title: 'Add Person', ...idempotentWriteHints },
         description: 'Add a managed person to the configured Mindwtr backend.',
         inputSchema: addPersonSchema,
       },
@@ -1076,6 +1119,7 @@ export const registerMindwtrTools = (
     editToolServer?.registerTool(
       'mindwtr_update_person',
       {
+        annotations: { title: 'Update Person', ...overwriteOrDeleteHints },
         description: 'Update managed person metadata in the configured Mindwtr backend.',
         inputSchema: updatePersonSchema,
       },
@@ -1090,6 +1134,7 @@ export const registerMindwtrTools = (
     editToolServer?.registerTool(
       'mindwtr_rename_person',
       {
+        annotations: { title: 'Rename Person', ...overwriteOrDeleteHints },
         description: 'Rename a managed person. By default, matching task assignees are updated too.',
         inputSchema: renamePersonSchema,
       },
@@ -1104,6 +1149,7 @@ export const registerMindwtrTools = (
     editToolServer?.registerTool(
       'mindwtr_delete_person',
       {
+        annotations: { title: 'Delete Person', ...overwriteOrDeleteHints },
         description: 'Soft-delete a managed person in the configured Mindwtr backend.',
         inputSchema: deletePersonSchema,
       },

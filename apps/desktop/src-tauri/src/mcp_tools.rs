@@ -48,32 +48,43 @@ const PROJECT_FIELDS: &[&str] = &[
     "areaId",
     "isSequential",
 ];
-const TOOL_NAMES: &[(&str, &str)] = &[
-    ("mindwtr_list_tasks", "List tasks with rich search, status, project, dates, focus, sorting and pagination. Availability views are unavailable."),
-    ("mindwtr_list_projects", "List live projects."),
-    ("mindwtr_get_project", "Get a project by ID."),
-    ("mindwtr_list_areas", "List live areas."),
-    ("mindwtr_add_area", "Find, restore or create an area by name. A live same-name area is returned unchanged."),
-    ("mindwtr_reopen_task", "Reopen an ordinary done or archived task. Recurring history requires the app."),
-    ("mindwtr_list_sections", "List project sections, optionally including deleted sections or filtering by project ID."),
-    ("mindwtr_list_people", "List managed people, optionally including deleted people."),
-    ("mindwtr_add_task", "Add a task with an explicit title. Quick-add is unavailable."),
-    ("mindwtr_update_task", "Update a task. Attachment replacement and done/archived transitions are unavailable; use complete_task for completion."),
-    ("mindwtr_complete_task", "Mark a task done."),
-    ("mindwtr_archive_task", "Archive a task without generating a recurring follow-up; preserve existing completion history."),
-    ("mindwtr_delete_task", "Soft-delete a task."),
-    ("mindwtr_get_task", "Get a task by ID."),
-    ("mindwtr_restore_task", "Restore a soft-deleted task."),
-    ("mindwtr_add_project", "Add a project with title, color, status, areaId and isSequential."),
-    ("mindwtr_update_project", "Update a project with title, color, status, areaId and isSequential. Setting isSequential true makes a Per section project Sequential; perSectionFlow and section flow choices are managed by the apps and are read-only here."),
-    ("mindwtr_delete_project", "Soft-delete a project."),
+const ATTACH_FILE_FIELDS: &[&str] = &["id", "expectedVersion", "path"];
+
+enum ToolEffect {
+    ReadOnly,
+    Create,
+    IdempotentWrite,
+    OverwriteOrDelete,
+}
+
+const TOOLS: &[(&str, &str, ToolEffect, &str)] = &[
+    ("mindwtr_list_tasks", "List Tasks", ToolEffect::ReadOnly, "List tasks with rich search, status, project, dates, focus, sorting and pagination. Availability views are unavailable."),
+    ("mindwtr_list_projects", "List Projects", ToolEffect::ReadOnly, "List live projects."),
+    ("mindwtr_get_project", "Get Project", ToolEffect::ReadOnly, "Get a project by ID."),
+    ("mindwtr_list_areas", "List Areas", ToolEffect::ReadOnly, "List live areas."),
+    ("mindwtr_add_area", "Add Area", ToolEffect::IdempotentWrite, "Find, restore or create an area by name. A live same-name area is returned unchanged."),
+    ("mindwtr_reopen_task", "Reopen Task", ToolEffect::IdempotentWrite, "Reopen an ordinary done or archived task. Recurring history requires the app."),
+    ("mindwtr_list_sections", "List Sections", ToolEffect::ReadOnly, "List project sections, optionally including deleted sections or filtering by project ID."),
+    ("mindwtr_list_people", "List People", ToolEffect::ReadOnly, "List managed people, optionally including deleted people."),
+    ("mindwtr_add_task", "Add Task", ToolEffect::Create, "Add a task with an explicit title. Quick-add is unavailable."),
+    ("mindwtr_attach_file", "Attach File", ToolEffect::Create, "Attach a copy of a file on this computer to a task. Give the absolute path and the version from get_task. Existing attachments stay. Needs the setting Allow attaching local files."),
+    ("mindwtr_update_task", "Update Task", ToolEffect::OverwriteOrDelete, "Update a task. Attachment replacement and done/archived transitions are unavailable; use complete_task for completion."),
+    ("mindwtr_complete_task", "Complete Task", ToolEffect::IdempotentWrite, "Mark a task done."),
+    ("mindwtr_archive_task", "Archive Task", ToolEffect::IdempotentWrite, "Archive a task without generating a recurring follow-up; preserve existing completion history."),
+    ("mindwtr_delete_task", "Delete Task", ToolEffect::OverwriteOrDelete, "Soft-delete a task."),
+    ("mindwtr_get_task", "Get Task", ToolEffect::ReadOnly, "Get a task by ID."),
+    ("mindwtr_restore_task", "Restore Task", ToolEffect::IdempotentWrite, "Restore a soft-deleted task."),
+    ("mindwtr_add_project", "Add Project", ToolEffect::Create, "Add a project with title, color, status, areaId and isSequential."),
+    ("mindwtr_update_project", "Update Project", ToolEffect::OverwriteOrDelete, "Update a project with title, color, status, areaId and isSequential. Setting isSequential true makes a Per section project Sequential; perSectionFlow and section flow choices are managed by the apps and are read-only here."),
+    ("mindwtr_delete_project", "Delete Project", ToolEffect::OverwriteOrDelete, "Soft-delete a project."),
 ];
 
 pub(crate) fn tools() -> Vec<Value> {
-    TOOL_NAMES.iter().map(|(name, description)| {
+    TOOLS.iter().map(|(name, title, effect, description)| {
         let fields: Vec<&str> = match *name {
             "mindwtr_list_tasks" => crate::local_query::TASK_QUERY_FIELDS.to_vec(),
             "mindwtr_add_task" => TASK_FIELDS.iter().copied().chain(["idempotencyKey"]).collect(),
+            "mindwtr_attach_file" => ATTACH_FILE_FIELDS.to_vec(),
             "mindwtr_update_task" => ["id", "expectedVersion"].into_iter().chain(TASK_FIELDS.iter().copied().filter(|field| *field != "attachments")).collect(),
             "mindwtr_complete_task" | "mindwtr_archive_task" => vec!["id", "expectedVersion"],
             "mindwtr_reopen_task" => vec!["id", "status", "expectedVersion"],
@@ -97,15 +108,26 @@ pub(crate) fn tools() -> Vec<Value> {
             }
             properties.insert(field.to_string(), schema);
         }
-        let required = if *name == "mindwtr_add_area" { vec!["name"] } else if name.starts_with("mindwtr_add_") { vec!["title"] }
+        let required = if *name == "mindwtr_attach_file" { ATTACH_FILE_FIELDS.to_vec() }
+            else if *name == "mindwtr_add_area" { vec!["name"] } else if name.starts_with("mindwtr_add_") { vec!["title"] }
             else if name.starts_with("mindwtr_list_") { vec![] } else { vec!["id"] };
         json!({"name": name, "description": description,
+            "annotations": {
+                "title": title,
+                "readOnlyHint": matches!(effect, ToolEffect::ReadOnly),
+                "destructiveHint": matches!(effect, ToolEffect::OverwriteOrDelete),
+                "idempotentHint": !matches!(effect, ToolEffect::Create),
+                "openWorldHint": false,
+            },
             "inputSchema": {"type":"object", "properties":properties, "required":required, "additionalProperties":false}})
     }).collect()
 }
 
 fn field_schema(field: &str, project: bool) -> Value {
     match field {
+        "path" => {
+            json!({"type":"string", "minLength":1, "description":"Absolute path of a file on this computer, up to 50 MB"})
+        }
         "expectedVersion" => json!({"type":"string", "pattern":"^sha256-[0-9a-f]{64}$"}),
         "idempotencyKey" => {
             json!({"type":"string", "minLength":1, "maxLength":128, "pattern":"^[!-~]+$"})
@@ -214,6 +236,21 @@ pub(crate) fn operation(name: &str, input: &Map<String, Value>) -> Result<LocalO
             .map(|value| value.unwrap_or(false))
     };
     Ok(match name {
+        "mindwtr_attach_file" => {
+            only(ATTACH_FILE_FIELDS)?;
+            let text = |field| input.get(field).and_then(Value::as_str);
+            LocalOperation::AttachFile {
+                id: id()?,
+                version: text("expectedVersion")
+                    .filter(|version| local_api::valid_task_version(version))
+                    .ok_or_else(invalid)?
+                    .to_string(),
+                path: text("path")
+                    .filter(|path| !path.is_empty())
+                    .ok_or_else(invalid)?
+                    .to_string(),
+            }
+        }
         "mindwtr_list_tasks" => {
             crate::local_query::validate_query(input)?;
             LocalOperation::QueryTasks(input.clone())
@@ -639,6 +676,59 @@ pub(crate) fn error_response(code: &str, message: &str) -> Value {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn all_tools_expose_mcp_annotations() {
+        let tools = tools();
+        let expected = [
+            ("mindwtr_list_tasks", "List Tasks", true, false, true),
+            ("mindwtr_list_projects", "List Projects", true, false, true),
+            ("mindwtr_get_project", "Get Project", true, false, true),
+            ("mindwtr_list_areas", "List Areas", true, false, true),
+            ("mindwtr_add_area", "Add Area", false, false, true),
+            ("mindwtr_reopen_task", "Reopen Task", false, false, true),
+            ("mindwtr_list_sections", "List Sections", true, false, true),
+            ("mindwtr_list_people", "List People", true, false, true),
+            ("mindwtr_add_task", "Add Task", false, false, false),
+            ("mindwtr_attach_file", "Attach File", false, false, false),
+            ("mindwtr_update_task", "Update Task", false, true, true),
+            ("mindwtr_complete_task", "Complete Task", false, false, true),
+            ("mindwtr_archive_task", "Archive Task", false, false, true),
+            ("mindwtr_delete_task", "Delete Task", false, true, true),
+            ("mindwtr_get_task", "Get Task", true, false, true),
+            ("mindwtr_restore_task", "Restore Task", false, false, true),
+            ("mindwtr_add_project", "Add Project", false, false, false),
+            (
+                "mindwtr_update_project",
+                "Update Project",
+                false,
+                true,
+                true,
+            ),
+            (
+                "mindwtr_delete_project",
+                "Delete Project",
+                false,
+                true,
+                true,
+            ),
+        ];
+        assert_eq!(tools.len(), expected.len());
+        for (name, title, read_only, destructive, idempotent) in expected {
+            let tool = tools.iter().find(|tool| tool["name"] == name).expect(name);
+            assert_eq!(
+                tool["annotations"],
+                json!({
+                    "title": title,
+                    "readOnlyHint": read_only,
+                    "destructiveHint": destructive,
+                    "idempotentHint": idempotent,
+                    "openWorldHint": false,
+                }),
+                "{name}"
+            );
+        }
+    }
 
     #[test]
     fn mcp_tool_schemas_expose_per_operation_statuses_and_typed_recurrence() {

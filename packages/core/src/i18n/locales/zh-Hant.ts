@@ -141,6 +141,8 @@ export const zhHant: Record<string, string> = {
     "settings.mcpAllowArchiveDesc": "AI 用戶端可封存任務與專案，但無法刪除它們。",
     "settings.mcpAllowDelete": "允許刪除",
     "settings.mcpAllowDeleteDesc": "允許連接的 AI 用戶端刪除任務和專案。",
+    "settings.mcpAllowAttachFiles": "允許附加本機檔案",
+    "settings.mcpAllowAttachFilesDesc": "AI 用戶端可以將此電腦上的檔案（包括私人檔案）複製到任務中。如果你使用同步，副本也會進入你的同步儲存空間。還需要開啟「允許編輯任務和專案」。",
     "settings.mcpPort": "MCP 連接埠",
     "settings.mcpPortDesc": "範圍 1024 到 65535。儲存會重新啟動伺服器，你的 AI 用戶端需改用新位址。",
     "settings.mcpCopyHint": "詳情含私密訪問權杖，僅分享給你信任的 AI 用戶端。",

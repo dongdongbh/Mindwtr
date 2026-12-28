@@ -15,7 +15,9 @@
 
 ---
 
-> **This wiki has moved.** All documentation now lives at **[docs.mindwtr.app](https://docs.mindwtr.app/)** — searchable, always current, and mobile-friendly.
+> **This wiki has moved.** All documentation now lives at **[docs.mindwtr.app](https://docs.mindwtr.app/)**, where you can search it and read it on your phone.
+>
+> **Other languages:** [Deutsch](https://docs.mindwtr.app/de/) · [Español](https://docs.mindwtr.app/es/) · [Français](https://docs.mindwtr.app/fr/) · [简体中文](https://docs.mindwtr.app/zh-Hans/) · [繁體中文](https://docs.mindwtr.app/zh-Hant/)
 >
 > **Main website:** [mindwtr.app](https://mindwtr.app/)
 
@@ -23,11 +25,14 @@ Use the table of contents below to jump straight to the page you need.
 
 ## 🚀 Getting Started
 
+- [What Mindwtr Is](https://docs.mindwtr.app/start/what-mindwtr-is)
 - [Getting Started](https://docs.mindwtr.app/start/getting-started)
 - [Desktop Installation](https://docs.mindwtr.app/start/desktop-installation)
 - [Mobile Installation](https://docs.mindwtr.app/start/mobile-installation)
+- [Video Library](https://docs.mindwtr.app/start/videos)
 - [Beta Channels](https://docs.mindwtr.app/start/beta-channels)
 - [FAQ](https://docs.mindwtr.app/start/faq)
+- [What You Can Count On](https://docs.mindwtr.app/start/commitments)
 
 ## ✅ Using Mindwtr
 
@@ -46,6 +51,7 @@ Use the table of contents below to jump straight to the page you need.
 - [Daily Review](https://docs.mindwtr.app/use/daily-review)
 - [Weekly Review](https://docs.mindwtr.app/use/weekly-review)
 - [Pomodoro & Focus](https://docs.mindwtr.app/use/pomodoro-focus)
+- [Eisenhower Matrix](https://docs.mindwtr.app/use/eisenhower-matrix)
 
 ## 🔄 Data & Sync
 
@@ -65,16 +71,22 @@ Use the table of contents below to jump straight to the page you need.
 - [Import Overview](https://docs.mindwtr.app/import/)
 - [Todoist](https://docs.mindwtr.app/import/todoist)
 - [TickTick](https://docs.mindwtr.app/import/ticktick)
+- [Microsoft To Do](https://docs.mindwtr.app/import/microsoft-to-do)
 - [OmniFocus](https://docs.mindwtr.app/import/omnifocus)
 - [DGT GTD](https://docs.mindwtr.app/import/dgt-gtd)
+- [Mindwtr CSV](https://docs.mindwtr.app/import/mindwtr-csv)
 
 ## ⚡ Power Users
 
+- [Integrations Overview](https://docs.mindwtr.app/power-users/)
 - [AI Assistant](https://docs.mindwtr.app/power-users/ai-assistant)
 - [MCP Server](https://docs.mindwtr.app/power-users/mcp)
 - [Local API](https://docs.mindwtr.app/power-users/local-api)
 - [Apple Shortcuts](https://docs.mindwtr.app/power-users/apple-shortcuts)
 - [Obsidian Integration](https://docs.mindwtr.app/power-users/obsidian)
+- [Email Capture](https://docs.mindwtr.app/power-users/email-capture)
+- [Capture Webhook](https://docs.mindwtr.app/power-users/capture-webhook)
+- [Jira Capture](https://docs.mindwtr.app/power-users/jira-capture)
 - [Docker Deployment](https://docs.mindwtr.app/power-users/docker-deployment)
 - [Web App / PWA](https://docs.mindwtr.app/power-users/web-app-pwa)
 
@@ -91,3 +103,11 @@ Use the table of contents below to jump straight to the page you need.
 - [Release Process](https://docs.mindwtr.app/developers/release-process)
 - [Troubleshooting](https://docs.mindwtr.app/developers/troubleshooting)
 - [Contributing](https://docs.mindwtr.app/developers/contributing)
+
+## 💬 Help & Community
+
+- [Report a bug or request a feature](https://github.com/dongdongbh/Mindwtr/issues/new/choose)
+- [Discussions](https://github.com/dongdongbh/Mindwtr/discussions)
+- [Discord](https://discord.gg/gc4h5t58PR)
+- [Downloads and release notes](https://github.com/dongdongbh/Mindwtr/releases)
+- [Privacy policy](https://mindwtr.app/privacy)

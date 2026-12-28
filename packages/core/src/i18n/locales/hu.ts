@@ -148,6 +148,8 @@ export const huOverrides: Record<string, string> = {
     "settings.mcpAllowArchiveDesc": "Az AI-kliensek archiválhatják a feladatokat és projekteket, de nem törölhetik őket.",
     "settings.mcpAllowDelete": "Törlés engedélyezése",
     "settings.mcpAllowDeleteDesc": "A csatlakoztatott MI-kliensek törölhetik a feladatokat és projekteket.",
+    "settings.mcpAllowAttachFiles": "Helyi fájlok csatolásának engedélyezése",
+    "settings.mcpAllowAttachFilesDesc": "Az AI-kliensek fájlokat másolhatnak erről a számítógépről egy feladatba, a személyes fájlokat is. Ha szinkronizálsz, a másolat a szinkronizálási tárhelyedre is felkerül. A(z) „Feladatok és projektek szerkesztésének engedélyezése” beállításnak is bekapcsolva kell lennie.",
     "settings.mcpPort": "MCP-port",
     "settings.mcpPortDesc": "1024 és 65535 között. A mentés újraindítja a szervert, és az AI-kliensnek szüksége lesz az új címre.",
     "settings.mcpCopyHint": "Az adatok privát hozzáférési tokent tartalmaznak. Csak megbízható AI-klienssel ossza meg őket.",

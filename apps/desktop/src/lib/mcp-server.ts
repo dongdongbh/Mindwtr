@@ -10,6 +10,7 @@ export type McpServerStatus = {
     allowWrite: boolean;
     allowArchive: boolean;
     allowDelete: boolean;
+    allowAttachFiles: boolean;
     port: number;
     url: string | null;
     token: string | null;
@@ -20,6 +21,7 @@ export type McpServerConfig = {
     allowWrite: boolean;
     allowArchive?: boolean;
     allowDelete?: boolean;
+    allowAttachFiles?: boolean;
     port?: number;
     regenerateToken?: boolean;
 };

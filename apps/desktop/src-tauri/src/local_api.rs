@@ -894,6 +894,13 @@ pub(crate) fn api_error_response(error: String) -> ApiResponse {
             etag: None,
         };
     }
+    if let Some(message) = crate::agent_file_attachment::refusal_message(&error) {
+        return ApiResponse {
+            status: 400,
+            body: json!({"error": message, "code": error}),
+            etag: None,
+        };
+    }
     if error == RECURRENCE_REQUIRES_APP {
         return recurrence_app_refusal_response();
     }
@@ -1139,6 +1146,11 @@ pub(crate) enum LocalOperation {
         body: Map<String, Value>,
         receipt: TaskCreateReceipt,
     },
+    AttachFile {
+        id: String,
+        version: String,
+        path: String,
+    },
     ConditionalPatchTask {
         id: String,
         body: Map<String, Value>,
@@ -1177,6 +1189,7 @@ impl LocalOperation {
                 | Self::ProjectLifecycle { .. }
                 | Self::CreateTask(_)
                 | Self::CreateTaskWithReceipt { .. }
+                | Self::AttachFile { .. }
                 | Self::ConditionalPatchTask { .. }
                 | Self::PatchTask { .. }
                 | Self::DeleteTask(_)
@@ -1412,6 +1425,33 @@ fn route_api_operation(
         status: if created { 201 } else { 200 },
         body: if deleted { json!({ "ok": true }) } else { body },
         etag: None,
+    })
+}
+
+fn append_task_attachment(
+    data: &mut Value,
+    id: &str,
+    version: &str,
+    attachment: &Value,
+) -> Result<Value, String> {
+    let task = find_task(data, id).ok_or("Task not found")?;
+    if has_string_field(&task, "deletedAt") || has_string_field(&task, "purgedAt") {
+        return Err("Task not found".into());
+    }
+    if task_version(&task) != version {
+        return Err("task_version_conflict".into());
+    }
+    let mut attachments = match task.get("attachments") {
+        None | Some(Value::Null) => vec![],
+        Some(Value::Array(items)) => items.clone(),
+        _ => return Err("Invalid task attachments".into()),
+    };
+    attachments.push(attachment.clone());
+    let device_id = writer_id_from_data(data);
+    update_task_in_data(data, id, |task| {
+        task.insert("attachments".into(), Value::Array(attachments));
+        stamp_entity(task, &now_iso(), &device_id);
+        Ok(())
     })
 }
 
@@ -1666,6 +1706,25 @@ pub(crate) fn execute_operation(
             );
             }
             return Ok(response);
+        }
+        LocalOperation::AttachFile { id, version, path } => {
+            let attachments_folder = crate::storage::get_data_dir(app).join("attachments");
+            let own_folders = crate::storage::own_storage_folders(app);
+            let ((_, persisted), size) = crate::agent_file_attachment::with_copied_file(
+                &attachments_folder,
+                &own_folders,
+                &path,
+                |attachment| {
+                    let _guard = access.lock_write(write_lock)?;
+                    let scope = task_patch_read_scope(&id, &Map::new());
+                    mutate_task_rows_with_retries(app, scope, |data| {
+                        let changed = append_task_attachment(data, &id, &version, attachment)?;
+                        Ok(((), vec![changed]))
+                    })
+                },
+            )?;
+            log::info!("MCP attached a file extra.releaseCheck=v1.4.2/mcp-attach-file size={size}");
+            return Ok(task_response(persisted_task(&persisted, &id)?));
         }
         operation @ (LocalOperation::PatchTask { .. }
         | LocalOperation::ConditionalPatchTask { .. }) => {
@@ -7087,6 +7146,7 @@ mod tests {
             allow_write: true,
             allow_archive: true,
             allow_delete: true,
+            allow_attach_files: true,
         });
         let task = json!({"task": {"id": "task", "title": "Task"}});
         let add_task = || mcp_tool_request("mindwtr_add_task", json!({"title": "Task"}));
@@ -9258,6 +9318,7 @@ mod tests {
                         allow_write: !allowed,
                         allow_archive: allowed,
                         allow_delete: false,
+                        allow_attach_files: false,
                     },
                     9123,
                     request,
@@ -9297,6 +9358,76 @@ mod tests {
             find_task(&reopened, "history").unwrap()["completedAt"],
             completed_at
         );
+    }
+
+    #[test]
+    fn an_attached_file_is_appended_and_every_stored_attachment_stays() {
+        use crate::storage::{local_operation_test_commit, read_sqlite_data};
+        let mut conn = rusqlite::Connection::open_in_memory().unwrap();
+        let mut data = empty_local_api_data();
+        let stored = json!([
+            {"id":"link","kind":"link","title":"Site","uri":"https://example.com",
+                "createdAt":"2026-01-01T00:00:00Z","updatedAt":"2026-01-01T00:00:00Z"},
+            {"id":"synced","kind":"file","title":"scan.pdf","uri":"/data/attachments/synced.pdf",
+                "cloudKey":"attachments/synced.pdf","fileHash":"abc","contentRev":2,"size":4,
+                "localStatus":"available","mimeType":"application/pdf",
+                "createdAt":"2026-01-01T00:00:00Z","updatedAt":"2026-01-01T00:00:00Z"},
+            {"id":"removed","kind":"file","title":"old.txt","uri":"","deletedAt":"2026-01-02T00:00:00Z",
+                "createdAt":"2026-01-01T00:00:00Z","updatedAt":"2026-01-02T00:00:00Z"}
+        ]);
+        data["tasks"] = json!([
+            {"id":"a","title":"Task","status":"next","tags":[],"contexts":[],"rev":1,
+                "attachments":stored,
+                "createdAt":"2026-01-01T00:00:00Z","updatedAt":"2026-01-01T00:00:00Z"},
+            {"id":"empty","title":"No files","status":"done","tags":[],"contexts":[],"rev":1,
+                "createdAt":"2026-01-01T00:00:00Z","updatedAt":"2026-01-01T00:00:00Z"},
+            {"id":"gone","title":"Deleted","status":"next","tags":[],"contexts":[],"rev":1,
+                "deletedAt":"2026-01-02T00:00:00Z",
+                "createdAt":"2026-01-01T00:00:00Z","updatedAt":"2026-01-02T00:00:00Z"}
+        ]);
+        crate::storage::local_operation_test_seed(&mut conn, &data).unwrap();
+        let file = json!({"id":"new","kind":"file","title":"note.txt",
+            "uri":"/data/attachments/new.txt","size":4,"localStatus":"available",
+            "mimeType":"text/plain","createdAt":"2026-12-27T00:00:00Z","updatedAt":"2026-12-27T00:00:00Z"});
+        let version_of =
+            |id: &str| task_version(&find_task(&read_sqlite_data(&conn).unwrap(), id).unwrap());
+        let attach = |id: &str, version: &str| {
+            local_operation_test_commit(&conn, task_patch_read_scope(id, &Map::new()), |data| {
+                let changed = append_task_attachment(data, id, version, &file)?;
+                Ok((id.to_string(), vec![changed]))
+            })
+        };
+
+        let first_version = version_of("a");
+        let saved = find_task(&attach("a", &first_version).unwrap(), "a").unwrap();
+        let mut expected = stored.as_array().unwrap().clone();
+        expected.push(file.clone());
+        assert_eq!(saved["attachments"], Value::Array(expected));
+        assert_eq!(saved["rev"], 2);
+        assert_eq!(saved["title"], "Task");
+        assert_ne!(version_of("a"), first_version);
+
+        assert_eq!(
+            attach("a", &first_version).unwrap_err(),
+            "task_version_conflict"
+        );
+        assert_eq!(
+            attach("gone", &version_of("gone")).unwrap_err(),
+            "Task not found"
+        );
+        assert_eq!(
+            attach("missing", &first_version).unwrap_err(),
+            "Task not found"
+        );
+        assert_eq!(
+            find_task(&read_sqlite_data(&conn).unwrap(), "a").unwrap(),
+            saved
+        );
+
+        let first_file =
+            find_task(&attach("empty", &version_of("empty")).unwrap(), "empty").unwrap();
+        assert_eq!(first_file["attachments"], json!([file]));
+        assert_eq!(first_file["status"], "done");
     }
 
     #[test]

@@ -449,6 +449,22 @@ pub(crate) fn get_data_dir(app: &tauri::AppHandle) -> PathBuf {
     )
 }
 
+pub(crate) fn own_storage_folders(app: &tauri::AppHandle) -> Vec<PathBuf> {
+    let paths = app.path();
+    [
+        paths.app_config_dir(),
+        paths.app_data_dir(),
+        paths.app_local_data_dir(),
+        paths.resolve(APP_NAME, BaseDirectory::Config),
+        paths.resolve(APP_NAME, BaseDirectory::Data),
+    ]
+    .into_iter()
+    .flatten()
+    .chain([get_device_config_dir(app), get_device_data_dir(app)])
+    .chain(portable_webview_data_dir())
+    .collect()
+}
+
 pub(crate) fn get_config_path(app: &tauri::AppHandle) -> PathBuf {
     get_config_dir(app).join(CONFIG_FILE_NAME)
 }
