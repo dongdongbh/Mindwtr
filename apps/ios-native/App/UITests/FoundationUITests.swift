@@ -11415,6 +11415,35 @@ final class FoundationUITests: XCTestCase {
         selected(initialMode)
     }
 
+    func testCalendarWeekStaysAtItsFirstAndLastDayAfterSearch() {
+        continueAfterFailure = false
+        let (app, _) = seededApp(seedDocument(tasks: [seedTask("week-edge", "Week edge task")]))
+        app.launch(); defer { app.terminate() }
+        boardEnabled(app.buttons["capture-open"], timeout: 30)
+        if app.buttons["tab-calendar"].exists { boardTap(app, "tab-calendar") }
+        else { boardTap(app, "tab-menu"); boardTap(app, "menu-calendar") }
+        boardTap(app, "calendar-mode-week")
+        boardTap(app, "calendar-week-density-3")
+        let columns = app.scrollViews["calendar-week-columns"]
+        XCTAssertTrue(columns.waitForExistence(timeout: 10))
+        let days = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "calendar-week-day-")).allElementsBoundByIndex
+        XCTAssertEqual(days.count, 7)
+        for (name, day, start, end) in [("last", days[6], 0.9, 0.2), ("first", days[0], 0.3, 0.95)] {
+            for _ in 0..<3 {
+                columns.coordinate(withNormalizedOffset: CGVector(dx: start, dy: 0.06)).press(forDuration: 0.05,
+                    thenDragTo: columns.coordinate(withNormalizedOffset: CGVector(dx: end, dy: 0.06)), withVelocity: .fast, thenHoldForDuration: 0)
+            }
+            Thread.sleep(forTimeInterval: 1)
+            let before = day.frame.minX
+            XCTAssertTrue(columns.frame.contains(CGPoint(x: day.frame.midX, y: day.frame.midY)), "The \(name) day is on the screen")
+            boardTap(app, "search-open")
+            boardTap(app, "search-close")
+            boardEnabled(app.buttons["calendar-today"])
+            Thread.sleep(forTimeInterval: 1)
+            XCTAssertEqual(day.frame.minX, before, accuracy: 1.5, "The \(name) day stays at its place after Search")
+        }
+    }
+
     func testCalendarPreferencesPersistCompletedVisibilityDensityAndMode() {
         let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", UUID().uuidString.lowercased()]
