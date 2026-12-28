@@ -28,6 +28,7 @@ import { getSystemDefaultLocale } from '../../lib/system-locale';
 import { reportError } from '../../lib/report-error';
 import { registerUndoableAction, settleUndo } from '../../lib/undo-registry';
 import { undoTaskCompletion } from '../../lib/undo-task-completion';
+import { updateTaskDatesOfferingUndo } from '../../lib/undo-task-dates';
 import { statusMoveRedoPlan, undoTaskStatusMoveOrReport } from '../../lib/undo-task-status-move';
 import { openProjectNextActionPrompt } from './ProjectNextActionPromptHost';
 import { useUiStore } from '../../store/ui-store';
@@ -223,10 +224,14 @@ export function useTaskQuickActionMenuProps(
     }, [areas, projects, t, task.areaId, task.projectId]);
 
     const onUpdateTask = useCallback(
-        (updates: Partial<Task>, base?: Task) => (base
-            ? updateTaskFromDraft(task.id, base, updates)
-            : useTaskStore.getState().updateTask(task.id, updates)),
-        [task.id],
+        (updates: Partial<Task>, base?: Task) => {
+            if (base) return updateTaskFromDraft(task.id, base, updates);
+            if ('startTime' in updates || 'dueDate' in updates || 'reviewAt' in updates) {
+                return updateTaskDatesOfferingUndo(task.id, updates, t);
+            }
+            return useTaskStore.getState().updateTask(task.id, updates);
+        },
+        [t, task.id],
     );
 
     const onDuplicate = useCallback(

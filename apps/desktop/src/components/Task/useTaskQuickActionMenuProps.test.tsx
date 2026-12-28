@@ -4,6 +4,7 @@ import { useTaskStore, type Area, type Project, type Task } from '@mindwtr/core'
 
 import { logInfo } from '../../lib/app-log';
 import { reportError } from '../../lib/report-error';
+import { clearUndoableAction, takeRedoableAction, takeUndoableAction } from '../../lib/undo-registry';
 import { useUiStore } from '../../store/ui-store';
 import { TaskQuickActionMenuHost, useTaskQuickActionMenuProps } from './useTaskQuickActionMenuProps';
 import { holdSyncSave } from '../../test/hold-sync-save';
@@ -17,6 +18,7 @@ vi.mock('@mindwtr/core', async (importOriginal) => {
 });
 
 vi.mock('../../contexts/language-context', () => ({
+    getCurrentUiLanguage: () => 'en',
     useLanguage: () => ({ language: 'en', t: (key: string) => key }),
 }));
 
@@ -363,5 +365,125 @@ describe('status change quick action Undo', () => {
             recurrence: expect.objectContaining({ rule: 'weekly' }), isFocusedToday: true, focusOrder: 2, boardOrder: 4,
         }));
         expect(vi.mocked(reportError).mock.calls.map(([label, error]) => [label, String(error)])).toEqual([]);
+    });
+});
+
+describe('date quick action Undo (#1728)', () => {
+    const dated: Task = {
+        ...task, rev: 1, isFocusedToday: true, focusOrder: 2,
+        startTime: '2026-09-01T08:30', dueDate: '2026-09-10T17:00', reviewAt: '2026-09-05',
+    };
+    const saved = () => useTaskStore.getState()._tasksById.get(task.id)!;
+    const setup = (value: Task = dated, undoNotificationsEnabled = true) => {
+        const showToast = vi.fn();
+        act(() => {
+            useTaskStore.setState({ _allTasks: [value], settings: { ...initialTaskState.settings, undoNotificationsEnabled } });
+            useUiStore.setState({ showToast });
+        });
+        const { result } = renderHook(() => useTaskQuickActionMenuProps(value));
+        const change = (updates: Partial<Task>) => act(async () => { expect(await result.current.onUpdateTask(updates)).toMatchObject({ success: true }); });
+        return { showToast, change };
+    };
+    const run = (action: (() => void) | null) => act(async () => {
+        expect(action).not.toBeNull();
+        action!();
+        await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+
+    beforeEach(() => {
+        clearUndoableAction();
+        vi.mocked(reportError).mockReset();
+        logInfoMock.mockResolvedValue(null);
+    });
+
+    afterEach(() => {
+        act(() => {
+            useTaskStore.setState(initialTaskState, true);
+            useUiStore.setState(initialUiState, true);
+        });
+    });
+
+    it.each<[string, Partial<Task>]>([
+        ['start', { startTime: '2999-01-02' }],
+        ['cleared start', { startTime: undefined }],
+        ['due', { dueDate: '2026-09-20' }],
+        ['cleared due', { dueDate: undefined }],
+        ['review', { reviewAt: '2026-09-12T09:00' }],
+        ['cleared review', { reviewAt: undefined }],
+    ])('brings back the old value after a changed %s date, from the message and with redo', async (_name, updates) => {
+        const { showToast, change } = setup();
+        await change(updates);
+        const changed = saved();
+        expect(changed).toMatchObject(updates);
+        expect(showToast).toHaveBeenCalledExactlyOnceWith('timeline.datesUpdated', 'info', 5000, expect.objectContaining({ label: 'Undo' }));
+
+        await run(showToast.mock.calls[0][3].onClick);
+        const { startTime, dueDate, reviewAt, status, isFocusedToday, focusOrder } = dated;
+        expect(saved()).toMatchObject({ startTime, dueDate, reviewAt, status, isFocusedToday, focusOrder });
+
+        await run(takeRedoableAction());
+        expect(saved()).toMatchObject({ ...updates, isFocusedToday: changed.isFocusedToday });
+        await run(takeUndoableAction());
+        expect(saved()).toMatchObject({ startTime, dueDate, reviewAt, status, isFocusedToday, focusOrder });
+        expect(reportError).not.toHaveBeenCalled();
+    });
+
+    it('brings back an empty date and the Inbox status', async () => {
+        const { change } = setup({ ...task, rev: 1, status: 'inbox' });
+        await change({ startTime: '2999-01-02' });
+        await run(takeUndoableAction());
+        expect(saved().startTime).toBeUndefined();
+        expect(saved().status).toBe('inbox');
+    });
+
+    it('changes nothing and says so when the date changed again', async () => {
+        const { change } = setup();
+        await change({ dueDate: '2026-09-20' });
+        await act(async () => { await useTaskStore.getState().updateTask(task.id, { dueDate: '2026-09-25' }); });
+        await run(takeUndoableAction());
+        expect(saved().dueDate).toBe('2026-09-25');
+        expect(reportError).toHaveBeenCalledExactlyOnceWith(expect.any(String), expect.any(Error), { userMessage: 'timeline.dateUndoConflict' });
+        expect(takeRedoableAction()).toBeNull();
+    });
+
+    it('offers Undo again when its save fails', async () => {
+        const { showToast, change } = setup();
+        await change({ dueDate: '2026-09-20' });
+        const { updateTask } = useTaskStore.getState();
+        useTaskStore.setState({ updateTask: vi.fn(async () => ({ success: false, error: 'disk full' })) });
+        await run(takeUndoableAction());
+        expect(showToast).toHaveBeenLastCalledWith('timeline.dateUndoFailed', 'info', 5000, expect.objectContaining({ label: 'Undo' }));
+        useTaskStore.setState({ updateTask });
+        await run(showToast.mock.lastCall![3].onClick);
+        expect(saved().dueDate).toBe(dated.dueDate);
+    });
+
+    it('shows no message when undo messages are off, and Ctrl+Z still works', async () => {
+        const { showToast, change } = setup(dated, false);
+        await change({ dueDate: '2026-09-20' });
+        expect(showToast).not.toHaveBeenCalled();
+        await run(takeUndoableAction());
+        expect(saved().dueDate).toBe(dated.dueDate);
+    });
+
+    it.each<[string, Partial<Task>]>([
+        ['the same date', { dueDate: dated.dueDate }],
+        ['another field', { contexts: ['@home'] }],
+    ])('offers nothing after a save of %s', async (_name, updates) => {
+        const { showToast, change } = setup();
+        await change(updates);
+        expect(showToast).not.toHaveBeenCalled();
+        expect(takeUndoableAction()).toBeNull();
+    });
+
+    it('works from the menu: Mark reviewed', async () => {
+        const due: Task = { ...dated, reviewAt: '2020-01-01' };
+        const { showToast } = setup(due);
+        render(<TaskQuickActionMenuHost task={due} x={0} y={0} onClose={vi.fn()} />);
+        fireEvent.click(screen.getByRole('menuitem', { name: /Mark reviewed/i }));
+        await vi.waitFor(() => expect(showToast).toHaveBeenCalledOnce());
+        expect(saved().reviewAt).toBeUndefined();
+        await run(showToast.mock.calls[0][3].onClick);
+        expect(saved().reviewAt).toBe('2020-01-01');
     });
 });
