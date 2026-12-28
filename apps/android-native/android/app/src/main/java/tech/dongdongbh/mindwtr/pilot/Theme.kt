@@ -436,6 +436,8 @@ fun Modifier.rnBorderTop(color: Color): Modifier = drawBehind {
 const val COMPACT_TEXT_MAX_SCALE = 1.2f
 
 
+internal fun Density.grownWithText(size: Dp, text: TextUnit): Dp = size * (text.toDp().value / text.value).coerceAtLeast(1f)
+
 fun compactFontFactor(fontScale: Float, maxScale: Float = COMPACT_TEXT_MAX_SCALE): Float = if (fontScale <= maxScale) 1f else maxScale / fontScale
 
 

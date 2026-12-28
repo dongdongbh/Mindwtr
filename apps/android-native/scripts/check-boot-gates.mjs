@@ -998,6 +998,7 @@ for (const [file, opener] of [['TaskRowView.kt', /private fun DatesSheet[\s\S]{0
         assert.doesNotMatch(source(file), /windowScrim\(theme\.settingsScrim\)[\s\S]{0,300}?screenHeightDp \* 0\.7f/, `${file}: a settings picker caps at 70% of the padded overlay, as RN's pickerCard does`);
     }
     assert.match(source('CaptureScreen.kt'), /val sheetMax = max\(260\.dp, maxHeight - max\(statusTop, 12\.dp\) - 8\.dp\)/, 'quick capture caps its sheet like RN: window height minus the status bar and 8 dp');
+    assert.match(source('CaptureScreen.kt'), /val clearOfStatusBar = if \(!landscape && sheetAlignment\(\) == Alignment\.BottomCenter\) max\(statusTop, 12\.dp\) \+ 8\.dp else 0\.dp\n\s+[^\n]*\n\s+[^\n]*\n\s+Column\(Modifier\.align\(sheetAlignment\(\)\)\.windowImePadding\(\)\.padding\(top = clearOfStatusBar\)/, 'quick capture stays below the status bar while the keyboard is open');
 }
 {
     const capture = source('CaptureScreen.kt');
@@ -1012,7 +1013,7 @@ for (const [file, opener] of [['TaskRowView.kt', /private fun DatesSheet[\s\S]{0
     const rnTitleInput = readFileSync(resolve(app, '../mobile/components/quick-capture-sheet/QuickCaptureTitleInput.tsx'), 'utf8');
     assert.match(rnTitleInput, /<View style=\{\{ flex: 1, minWidth: 0 \}\}>\s+<CompactTextInput \{\.\.\.props\} ref=\{inputRef\} value=\{value\} style=\{style\}/,
         'RN wraps its flex: 1 title input in a column, so Yoga keeps it at its 44 dp minHeight and the text scrolls inside');
-    assert.match(capture, /\}\.fillMaxWidth\(\)\.height\(44\.dp\)\.clip\(shape\)\.background\(c\.inputBg\)/, 'the capture title field stays 44 dp and scrolls a long title, as RN\'s does on the phone');
+    assert.match(capture, /\}\.fillMaxWidth\(\)\.height\(LocalDensity\.current\.grownWithText\(24\.dp, 15\.sp\) \+ 20\.dp\)\.clip\(shape\)\.background\(c\.inputBg\)/, 'the capture title field stays 44 dp at normal text size, holds one whole line at large text and scrolls a long title');
     assert.doesNotMatch(capture, /heightIn\(min = 44\.dp, max = 120\.dp\)/, 'the capture title field does not grow with its text');
     assert.match(capture, /Row\(Modifier\.padding\(top = 8\.dp\)\) \{\s+OptionChip\(Lucide\.Folder,[^\n]*\n[^\n]*fill = false,/, 'the Destination chip fits its text, as RN\'s destinationChip (alignSelf flex-start) does');
     const focus = source('FocusControls.kt');
@@ -3031,8 +3032,13 @@ assert.deepEqual([...new Set([...code(captureUi).matchAll(/put\("type", "(\w+)"\
 assert.match(captureUi, /DayPickerDialog\(due\.getJSONObject\("custom"\)\.getString\("startDay"\), \{ pickDay = false \}\) \{ day ->\s+editCapture\(JSONObject\(\)\.put\("type", "setDueDay"\)\.put\("day", day\)\)\s+\}/);
 assert.match(captureUi, /due\.child\("time"\)\?\.getString\("start"\)/);
 
-assert.match(captureUi, /if \(landscape\) Modifier\.weight\(1f, fill = false\)\.verticalScroll\(rememberScrollState\(\)\)\.testTag\("capture-scroll"\)/);
-assert.match(captureUi, /if \(landscape\) footer\(\)\s+\}\s+if \(!landscape\) footer\(\)/);
+assert.match(captureUi, /val optionsScroll = landscape \|\| LocalDensity\.current\.fontScale >= 1\.3f\n/);
+assert.match(captureUi, /if \(optionsScroll\) Modifier\.weight\(1f, fill = false\)\.verticalScroll\(rememberScrollState\(\)\)\.testTag\("capture-scroll"\)/);
+assert.match(captureUi, /FlowRow\(Modifier\.fillMaxWidth\(\)[^\n]*\n\s+val pill = [^\n]*\n\s+val saveAndEdit = copy\.getString\("saveAndEdit"\)/, 'Save and edit and Save go to the next line as a whole');
+assert.match(captureModalUi, /FlowRow\(Modifier\.fillMaxWidth\(\)[^\n]*\n\s+val button = [^\n]*\n\s+Box\([^\n]*"capture-modal-cancel"/, 'Cancel, Save and edit and Save go to the next line as a whole');
+assert.match(captureModalUi, /size\(LocalDensity\.current\.grownWithText\(28\.dp, 14\.sp\)\)[^\n]*\n[^\n]*"capture-modal-help"/, 'the ? is not cut in its circle at large text sizes');
+assert.match(captureUi, /val footerScrolls = landscape \|\| optionsScroll && maxHeight - keyboardTop < 440\.dp\n/, 'with little room above the keyboard the Save buttons scroll with the options, so the title stays visible');
+assert.match(captureUi, /if \(footerScrolls\) footer\(\)\s+\}\s+if \(!footerScrolls\) footer\(\)/);
 
 
 assert.match(model, /storedCapture\?\.takeIf \{ saved\.get<Boolean>\("capturing"\) == true \|\| it\.pending != null \}/);

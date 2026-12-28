@@ -41,6 +41,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -60,6 +61,7 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import org.json.JSONObject
 import androidx.compose.foundation.text.KeyboardOptions
@@ -123,7 +125,7 @@ fun CaptureModalScreen(model: InboxViewModel, modal: CaptureModal) = with(model.
                                     }
                                 }
                                 val help = view.getJSONObject("help")
-                                Box(Modifier.size(28.dp).clip(CircleShape).background(c.inputBg).rnBorder(1.dp, c.border, CircleShape)
+                                Box(Modifier.size(LocalDensity.current.grownWithText(28.dp, 14.sp)).clip(CircleShape).background(c.inputBg).rnBorder(1.dp, c.border, CircleShape)
                                     .control(help.getString("toggle"), "capture-modal-help", !locked) { edit(help.getJSONObject("edit")) },
                                     contentAlignment = Alignment.Center) {
                                     Text(help.getString("toggle"), style = rnText(14, 700), color = c.secondaryText)
@@ -178,7 +180,7 @@ fun CaptureModalScreen(model: InboxViewModel, modal: CaptureModal) = with(model.
                             modifier = Modifier.semantics { liveRegion = LiveRegionMode.Assertive })
                         val actions = view.getJSONObject("actions")
 
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
+                        FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             val button = RoundedCornerShape(8.dp)
                             Box(Modifier.clip(button).background(c.inputBg).control(actions.getString("cancel"), "capture-modal-cancel", !model.busy) { cancel() }
                                 .padding(horizontal = 14.dp, vertical = 11.dp)) {

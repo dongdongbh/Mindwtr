@@ -73,6 +73,7 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
@@ -98,6 +99,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import org.json.JSONObject
 import java.io.File
@@ -290,12 +292,16 @@ fun CapturePopup(model: InboxViewModel, draft: CaptureDraft) = with(model) {
     }
 
     val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+    val optionsScroll = landscape || LocalDensity.current.fontScale >= 1.3f
+    val keyboardTop = WindowInsets.ime.asPaddingValues().calculateBottomPadding()
     val statusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val navigation = windowNavigationBottom()
     BoxWithConstraints(Modifier.fillMaxSize().windowScrim(theme.scrim).testTag("quick-capture")) {
         val sheetMax = max(260.dp, maxHeight - max(statusTop, 12.dp) - 8.dp)
+        val clearOfStatusBar = if (!landscape && sheetAlignment() == Alignment.BottomCenter) max(statusTop, 12.dp) + 8.dp else 0.dp
+        val footerScrolls = landscape || optionsScroll && maxHeight - keyboardTop < 440.dp
         Box(Modifier.fillMaxSize().pointerInput(closable) { detectTapGestures { if (closable) closeCapture() } })
-        Column(Modifier.align(sheetAlignment()).windowImePadding().widthIn(max = 860.dp).fillMaxWidth().heightIn(max = sheetMax)
+        Column(Modifier.align(sheetAlignment()).windowImePadding().padding(top = clearOfStatusBar).widthIn(max = 860.dp).fillMaxWidth().heightIn(max = sheetMax)
             .clip(sheetShape(20.dp)).background(c.cardBg).pointerInput(Unit) { detectTapGestures { } }
             .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = if (draft.expanded) max(20.dp, navigation + 12.dp) else max(12.dp, navigation + 6.dp))) {
             Row(Modifier.fillMaxWidth().padding(bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -316,26 +322,26 @@ fun CapturePopup(model: InboxViewModel, draft: CaptureDraft) = with(model) {
                         RnSwitch(on, enabled = !locked, label = label, props = theme.captureSwitch) { setCaptureAddAnother(addAnother) }
                         Text(label, style = rnText(12, 600), color = c.text, maxLines = 2, modifier = Modifier.padding(start = 8.dp))
                     }
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End), verticalAlignment = Alignment.CenterVertically) {
+                    FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         val pill = RoundedCornerShape(999.dp)
                         val saveAndEdit = copy.getString("saveAndEdit")
 
                         Box(Modifier.fade(if (canSave) 1f else 0.5f).widthIn(min = 112.dp).heightIn(min = 48.dp).clip(pill).rnBorder(1.dp, c.border, pill)
                             .clickable(enabled = canSave, role = Role.Button) { focusManager.clearFocus(); saveCapture(openAfterSave = true) }
                             .padding(horizontal = 16.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
-                            Text(saveAndEdit, style = rnText(13, 700), color = c.text, maxLines = 1)
+                            Text(saveAndEdit, style = rnText(13, 700), color = c.text, textAlign = TextAlign.Center)
                         }
                         Box(Modifier.fade(if (canSave) 1f else 0.5f).widthIn(min = 104.dp).heightIn(min = 48.dp).clip(pill).background(theme.filledBg)
                             .clickable(enabled = canSave, role = Role.Button) { saveCapture(openAfterSave = false) }
                             .padding(horizontal = 16.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
-                            Text(copy.getString("save"), style = rnText(13, 700), color = theme.filledText, maxLines = 1)
+                            Text(copy.getString("save"), style = rnText(13, 700), color = theme.filledText)
                         }
                     }
                 }
             }
 
 
-            Column(if (landscape) Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).testTag("capture-scroll")
+            Column(if (optionsScroll) Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).testTag("capture-scroll").padding(top = 2.dp)
                 else Modifier.weight(1f, fill = false)) {
 
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -377,7 +383,7 @@ fun CapturePopup(model: InboxViewModel, draft: CaptureDraft) = with(model) {
                         Icon(if (draft.expanded) Lucide.ChevronUp else Lucide.ChevronDown, null, tint = c.secondaryText, modifier = Modifier.size(16.dp))
                     }
                 }
-                if (draft.expanded) Column(if (landscape) Modifier else Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
+                if (draft.expanded) Column(if (optionsScroll) Modifier else Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
                     FlowRow(Modifier.padding(top = 10.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         FocusChip(model, view, collapsed = false, locked = locked)
                         view.getJSONObject("due").child("time")?.let { time ->
@@ -410,12 +416,11 @@ fun CapturePopup(model: InboxViewModel, draft: CaptureDraft) = with(model) {
                     DueDates(view.getJSONObject("due"), !locked, { editCapture(it) }) { focusManager.clearFocus(); pickDay = true }
                 }
 
-                if (landscape) footer()
+                if (footerScrolls) footer()
             }
-            if (!landscape) footer()
+            if (!footerScrolls) footer()
         }
 
-        val keyboardTop = WindowInsets.ime.asPaddingValues().calculateBottomPadding()
         ToastCard(model, Modifier.align(Alignment.BottomCenter).windowImePadding().padding(bottom = 16.dp + (navigation - keyboardTop).coerceAtLeast(0.dp)))
         draft.picker?.let { picker -> view.child("picker")?.takeIf { it.getString("kind") == picker.getString("kind") }?.let { CapturePicker(model, draft, it, locked) } }
         draft.confirm?.let { LinesConfirm(model, it, locked) }
@@ -496,7 +501,7 @@ private fun InboxViewModel.TitleField(value: String, label: String, enabled: Boo
                 val enter = event.key == Key.Enter || event.key == Key.NumPadEnter
                 if (enter && event.type == KeyEventType.KeyDown) saveCapture(openAfterSave = false)
                 enter
-            }.fillMaxWidth().height(44.dp).clip(shape).background(c.inputBg).rnBorder(1.dp, c.border, shape)
+            }.fillMaxWidth().height(LocalDensity.current.grownWithText(24.dp, 15.sp) + 20.dp).clip(shape).background(c.inputBg).rnBorder(1.dp, c.border, shape)
                 .testTag("capture-title").semantics { contentDescription = label },
             decorationBox = { inner ->
                 Box(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), contentAlignment = Alignment.CenterStart) {

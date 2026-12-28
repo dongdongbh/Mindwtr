@@ -4,6 +4,7 @@ import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -31,6 +32,12 @@ class CompactTextTest {
             val small = 10f * fontScale
             return (if (value <= small) value / fontScale else 10f + (value - small) / (1f + (fontScale - 1f) / 2f)).sp
         }
+    }
+
+    @Test fun aBoxThatHoldsTextGrowsWithTheTextAndNeverShrinks() {
+        assertEquals(28f, NonlinearDensity(0.85f).grownWithText(28.dp, 14.sp).value, 0.01f)
+        assertEquals(28f, NonlinearDensity(1f).grownWithText(28.dp, 14.sp).value, 0.01f)
+        assertEquals(52f, NonlinearDensity(2f).grownWithText(28.dp, 14.sp).value, 0.01f)
     }
 
     @Test fun theLineHeightIsRnsUncappedSpLineHeight() {
