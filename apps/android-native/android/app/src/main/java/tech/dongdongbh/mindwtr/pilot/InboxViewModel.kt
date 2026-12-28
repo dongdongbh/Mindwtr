@@ -1617,6 +1617,8 @@ class InboxViewModel(app: Application, private val saved: SavedStateHandle) : An
         }
     }
 
+    internal fun showUndoneDates(taskId: String) = menu.whenIdle { if (editor?.id == taskId && !editsPending) reloadEditor() }
+
     fun reloadEditor() {
         val id = editor?.id ?: return
         perform { runtime ->

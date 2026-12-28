@@ -33,4 +33,10 @@ class DatesUndoTest {
         assertEquals("request-1", undo.getString("undoOf"))
         assertEquals(2, undo.length())
     }
+
+    @Test fun onlyAnUndoAsksForTheOpenTaskToBeReadAgain() {
+        assertNull(undoneDatesTask(sheetSave))
+        assertEquals("a", undoneDatesTask(FailedAction("taskDatesSave", "request-3", datesUndo(sheetSave).toString())))
+        assertNull(undoneDatesTask(FailedAction("taskDestinationMove", "request-4", JSONObject().put("taskId", "a").put("undoOf", "b").toString())))
+    }
 }

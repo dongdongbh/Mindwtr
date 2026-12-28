@@ -83,6 +83,10 @@ internal fun datesUndo(saved: FailedAction): JSONObject =
     JSONObject().put("taskId", JSONObject(saved.title).getString("taskId")).put("undoOf", saved.id)
 
 
+internal fun undoneDatesTask(action: FailedAction): String? =
+    action.takeIf { it.kind == "taskDatesSave" }?.let { JSONObject(it.title) }?.takeIf { it.has("undoOf") }?.getString("taskId")
+
+
 internal fun InboxViewModel.deferFocusTask(taskId: String, deferMenu: JSONObject, option: JSONObject) =
     menu.command(deferSave(UUID.randomUUID().toString(), taskId, deferMenu, option))
 
