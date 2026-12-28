@@ -11,5 +11,9 @@
         <item name="postSplashScreenTheme">@style/Theme.NativeDev</item>
         <item name="android:windowSplashScreenBehavior" tools:targetApi="33">icon_preferred</item>
     </style>
+    <style name="Theme.KvaesitsoSettings" parent="Theme.NativeDev">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+    </style>
     <color name="splashscreen_background">#f4f6fb</color>
 </resources>

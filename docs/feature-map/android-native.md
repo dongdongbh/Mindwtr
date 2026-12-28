@@ -494,6 +494,13 @@ Every alert (questions, notices and errors) uses `ThemedAlert`, the native copy 
 - Checks: `apps/android-native/scripts/check-app-search-device.mjs`
 - Notes: Mark Done removes a task from the index. Turning the setting off empties the index.
 
+## Kvaesitso launcher search
+
+- Reach: Needs Android 12 or later, Expose to system search on, and Kvaesitso as the default home app. In Kvaesitso, open Settings › Plugins › Mindwtr and turn on the main switch; the Mindwtr dialog asks for permission. Then turn on Mindwtr under Files. The gear on that page opens the same dialog, where Turn off ends the access.
+- Code: `apps/android-native/android/app/src/main/java/tech/dongdongbh/mindwtr/pilot/KvaesitsoProvider.kt`, `apps/android-native/android/app/src/main/java/tech/dongdongbh/mindwtr/pilot/core/AppSearchIndex.kt`
+- Checks: `apps/android-native/android/app/src/test/java/tech/dongdongbh/mindwtr/pilot/KvaesitsoTest.kt`
+- Notes: Finds tasks and projects by title in the system search index; a tap opens the item. Kvaesitso gets titles, links and whether an item is a task or a project. The permission is for the installed Kvaesitso with its signing certificate, so a Kvaesitso with another certificate must ask again. Without the permission or for another app, it gets nothing, also for a pinned item. Kvaesitso removes a pinned item for good when Mindwtr returns no row, so while the index is empty, being filled or not answering (right after a restart), a pinned item comes back without its title, as "Task" or "Project" with its link. It is removed when the complete index no longer has the item; the index counts as complete from the end of a full refill until the next wipe. When Android stops the Mindwtr process at its 10-second start limit before any Mindwtr code runs, which can happen on a very busy phone right after a restart, Kvaesitso gets no answer and removes the pinned item. The dialog follows the phone's language and dark theme.
+
 ## Sync
 
 - Reach: Settings › Sync. Backends: WebDAV, self-hosted cloud, and File Sync (Select Folder). Test connection and the first Save say when no Mindwtr data was found at the location (`settings.syncNoDataFound`; it never blocks). It has Test connection, Allow insecure connections (HTTP), Save, Sync now, sync history, and Recovery snapshots.

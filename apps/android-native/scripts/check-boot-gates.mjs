@@ -4262,6 +4262,7 @@ assert.match(model, /val sheet = runCatching \{ menu\.readSheet\(runtime\) \}\.g
     assert.doesNotMatch(shortcutStrings.values['mindwtr_shortcuts_strings.xml'], /<string name="shortcut_[a-z_]+" translatable="false">/, 'shortcut labels are translatable');
     assert.match(shortcutStrings.values['mindwtr_shortcuts_strings.xml'], /<string name="shortcut_add_task_long">Quick capture to Inbox<\/string>/);
     assert.match(shortcutStrings.values['mindwtr_os_strings.xml'], /<string name="export_backup_chooser_title">Export Mindwtr Backup<\/string>/);
+    assert.match(shortcutStrings.values['mindwtr_os_strings.xml'], /<string name="kvaesitso_message">With your permission, Kvaesitso can read the titles of your tasks and projects, and the links that open them\. It cannot read anything else\.<\/string>/);
     assert.equal(shortcutStrings.localized.size, 23, 'every core locale but English gets shortcut labels');
     assert.match(shortcutStrings.localized.get('values-de'), /<string name="shortcut_add_task_long">Schnelleingabe in den Eingang<\/string>/);
     assert.match(shortcutStrings.localized.get('values-b+zh+Hans'), /<string name="export_backup_chooser_title">导出 Mindwtr 备份<\/string>/);
@@ -4693,8 +4694,21 @@ assert.match(model, /val sheet = runCatching \{ menu\.readSheet\(runtime\) \}\.g
 
 
     const exported = [...manifest.matchAll(/<(?:activity-alias|activity|receiver|service|provider)\s[^>]*?android:name="([^"]+)"[^>]*?android:exported="true"/g)].map((m) => m[1]).sort();
-    assert.deepEqual(exported.filter((name) => !/Widget|TasksWidget|CaptureTileService/.test(name)), ['${applicationId}.MainActivity', '.ReminderRescheduleReceiver', 'tech.dongdongbh.mindwtr.androidwidget.CaptureIntentReceiver',
-        'tech.dongdongbh.mindwtr.contextautomation.ContextAutomationReceiver'], 'only RN\'s exported components');
+    assert.deepEqual(exported.filter((name) => !/Widget|TasksWidget|CaptureTileService/.test(name)), ['${applicationId}.MainActivity', '.KvaesitsoProvider', '.KvaesitsoSettings', '.ReminderRescheduleReceiver', 'tech.dongdongbh.mindwtr.androidwidget.CaptureIntentReceiver',
+        'tech.dongdongbh.mindwtr.contextautomation.ContextAutomationReceiver'], 'only RN\'s exported components and the Kvaesitso search');
+    const kvaesitso = (tag, name) => manifest.match(new RegExp(`<${tag}\\s+android:name="\\.${name}"[\\s\\S]*?</${tag}>`))?.[0] ?? assert.fail(`no ${name}`);
+    const searchProvider = kvaesitso('provider', 'KvaesitsoProvider');
+    const searchSettings = kvaesitso('activity', 'KvaesitsoSettings');
+    const actionsOf = (component) => [...component.matchAll(/<action android:name="([^"]+)"/g)].map((m) => m[1]);
+    assert.deepEqual(actionsOf(searchProvider), ['de.mm20.launcher2.action.PLUGIN']);
+    assert.deepEqual(actionsOf(searchSettings), ['de.mm20.launcher2.plugin.REQUEST_PERMISSION', 'de.mm20.launcher2.action.PLUGIN_SETTINGS']);
+    assert.doesNotMatch(searchProvider, /grantUriPermissions/);
+    assert.match(manifest, /<queries>[\s\S]*?<action android:name="android\.intent\.action\.MAIN" \/>\s+<category android:name="android\.intent\.category\.HOME" \/>[\s\S]*?<\/queries>/,
+        'Mindwtr sees every home app, so it knows when Kvaesitso is not the default one');
+    for (const component of [searchProvider, searchSettings]) assert.match(component, /android:enabled="@bool\/system_search_supported"/, 'the Kvaesitso search does not exist below Android 12');
+    for (const [directory, supported] of [['values', false], ['values-v31', true]]) {
+        assert.match(readFileSync(resolve(app, 'android/app/src/main/res', directory, 'system_search.xml'), 'utf8'), new RegExp(`<bool name="system_search_supported">${supported}</bool>`));
+    }
     const receiver = (name) => manifest.match(new RegExp(`<receiver\\s+android:name="${name.replace(/\./g, '\\.')}"[\\s\\S]*?</receiver>`))?.[0] ?? assert.fail(`no ${name}`);
     const rnPlugin = readFileSync(resolve(app, '../mobile/plugins/android-widget.js'), 'utf8');
     const rnFixes = readFileSync(resolve(app, '../mobile/plugins/android-manifest-fixes.js'), 'utf8');
@@ -4860,11 +4874,11 @@ assert.match(model, /val sheet = runCatching \{ menu\.readSheet\(runtime\) \}\.g
     const { buildShortcutsManifest } = await import('./build-shortcuts.mjs');
     const merged = readFileSync(resolve(app, 'android/app/src/main/AndroidManifest.xml'), 'utf8') + overlay + buildShortcutsManifest();
     const exportedNames = (text) => [...text.matchAll(/<(?:activity-alias|activity|receiver|service|provider)\s[^>]*?android:name="([^"]+)"[^>]*?android:exported="true"/g)].map((m) => m[1]).sort();
-    assert.deepEqual(exportedNames(merged), ['${applicationId}.MainActivity', '.ReminderRescheduleReceiver', 'tech.dongdongbh.mindwtr.androidwidget.CaptureIntentReceiver',
+    assert.deepEqual(exportedNames(merged), ['${applicationId}.MainActivity', '.KvaesitsoProvider', '.KvaesitsoSettings', '.ReminderRescheduleReceiver', 'tech.dongdongbh.mindwtr.androidwidget.CaptureIntentReceiver',
         'tech.dongdongbh.mindwtr.androidwidget.CompactWidgetProvider', 'tech.dongdongbh.mindwtr.androidwidget.QuickCaptureWidgetProvider',
         'tech.dongdongbh.mindwtr.androidwidget.TasksWidgetProvider', 'tech.dongdongbh.mindwtr.androidwidget.WidgetConfigureActivity',
         'tech.dongdongbh.mindwtr.contextautomation.ContextAutomationReceiver', 'tech.dongdongbh.mindwtr.nativeclient.dev.widget.TasksWidget',
-        'tech.dongdongbh.mindwtr.quicksettings.CaptureTileService'], 'only RN\'s exported components');
+        'tech.dongdongbh.mindwtr.quicksettings.CaptureTileService'], 'only RN\'s exported components and the Kvaesitso search');
     const debugManifest = readFileSync(resolve(app, 'android/app/src/debug/AndroidManifest.xml'), 'utf8');
     assert.deepEqual(exportedNames(debugManifest), ['${applicationId}.DebugQuickCapture', 'tech.dongdongbh.mindwtr.pilot.ShareTestProvider',
         'tech.dongdongbh.mindwtr.pilot.ShareTestSender', 'tech.dongdongbh.mindwtr.pilot.SyncLockHolder', 'tech.dongdongbh.mindwtr.pilot.SyncLockProbe',

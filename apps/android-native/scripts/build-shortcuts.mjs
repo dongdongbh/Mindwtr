@@ -26,11 +26,12 @@ export function buildShortcuts(scheme, applicationId) {
 
 export const SHORTCUT_LABELS = ['add_task', 'add_task_details', 'open_focus', 'open_search', 'open_calendar']
     .flatMap((id) => [`shortcut_${id}_long`, `shortcut_${id}_short`]);
-const SHORTCUT_OS_STRINGS = [...SHORTCUT_LABELS, 'export_backup_chooser_title'];
+const APP_OS_STRINGS = ['export_backup_chooser_title', ...['title', 'message', 'allow', 'turn_off', 'home_first', 'expose_first', 'task', 'project'].map((id) => `kvaesitso_${id}`)];
+const SHORTCUT_OS_STRINGS = [...SHORTCUT_LABELS, ...APP_OS_STRINGS];
 
 
 export const buildShortcutStrings = (strings) => ({
-    values: { 'mindwtr_shortcuts_strings.xml': translatableEnglish(strings, SHORTCUT_LABELS), 'mindwtr_os_strings.xml': englishResourcesXml(['export_backup_chooser_title']) },
+    values: { 'mindwtr_shortcuts_strings.xml': translatableEnglish(strings, SHORTCUT_LABELS), 'mindwtr_os_strings.xml': englishResourcesXml(APP_OS_STRINGS) },
     localized: localizedResources(SHORTCUT_OS_STRINGS),
 });
 
