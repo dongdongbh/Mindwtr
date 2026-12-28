@@ -51,6 +51,7 @@ struct HostMethod: Equatable {
         "projectFocusOptions": .readText, "projectFocusWrite": .writeText, "projectFocusRetryOutcome": .readText,
         "focusGroupOptions": .readText, "focusGroupWrite": .writeText, "focusGroupRetryOutcome": .readText,
         "focusSortOptions": .readText, "focusSortWrite": .writeText, "focusSortRetryOutcome": .readText,
+        "savedFilterTaskOrderWrite": .writeText, "savedFilterTaskOrderRetryOutcome": .readText,
         "taskListSortOptions": .readText, "taskListSortWrite": .writeText, "taskListSortRetryOutcome": .readText,
         "unassignedAreaColorOptions": .readText, "unassignedAreaColorWrite": .writeText, "unassignedAreaColorRetryOutcome": .readText,
         "somedaySectionCreateOptions": .readText, "somedaySectionCreateWrite": .writeText, "somedaySectionCreateRetryOutcome": .readText,

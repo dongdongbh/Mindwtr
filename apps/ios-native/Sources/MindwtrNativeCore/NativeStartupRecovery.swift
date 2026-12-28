@@ -32,7 +32,7 @@ struct NativeStartupRecovery: Equatable {
         "referenceTaskDestinationCommit", "referenceTasksAddTagCommit", "referenceTasksMoveCommit",
         "referenceTasksRemoveTagCommit", "reminderCompletionCommit", "reminderSnoozeCommit", "rowQuickStatusCommit",
         "rowTaskBackdateCommit", "rowTaskDatesCommit", "rowTaskDestinationCommit", "rowTaskFocusCommit",
-        "savedSearchCommit", "somedaySectionCreateWrite", "somedaySectionDeleteWrite", "somedaySectionOrderWrite",
+        "savedFilterTaskOrderWrite", "savedSearchCommit", "somedaySectionCreateWrite", "somedaySectionDeleteWrite", "somedaySectionOrderWrite",
         "somedaySectionRenameWrite", "somedayProjectSectionMoveWrite", "somedaySectionTaskCommit", "taskChecklistMoveCommit", "taskChecklistMoveUndoCommit",
         "taskCompletionCommit", "taskCompletionUndoCommit", "taskDeleteCommit", "taskFocusCommit", "taskListSortWrite",
         "taskPromoteCommit", "taskPromoteUndoCommit", "trashItemsPurgeCommit", "trashItemsRestoreCommit",
@@ -59,7 +59,7 @@ struct NativeStartupRecovery: Equatable {
         "referenceTaskDestinationCommit", "referenceProjectNextActionCommit", "doneTaskCompletedAtCommit",
         "archiveTaskCompletedAtCommit", "trashTaskRestoreCommit", "trashProjectRestoreCommit", "calendarComposerCreateCommit",
         "calendarComposerCommit", "calendarEventTaskCommit", "mindSweepCommit", "weeklyReviewProjectTaskCommit",
-        "inboxPreparedCommit", "inboxUndoCommit", "checklistPreparedCommit", "focusGroupWrite", "focusSortWrite", "deviceCalendarSettingCommit",
+        "inboxPreparedCommit", "inboxUndoCommit", "checklistPreparedCommit", "focusGroupWrite", "focusSortWrite", "savedFilterTaskOrderWrite", "deviceCalendarSettingCommit",
         "calendarSubscriptionSettingCommit", "calendarSubscriptionAddCommit",
     ]
 

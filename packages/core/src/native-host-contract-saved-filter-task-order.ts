@@ -2,6 +2,7 @@ import { tFallback } from './i18n';
 import type { NativeHostResult } from './native-host-contract';
 import type { NativeFocusControlsInput } from './native-host-contract-focus-controls';
 import { fail, isObjectRecord } from './native-host-contract-menu-views';
+import { isNativeJsonWithinBytes } from './native-json';
 import { createNativeRequestReceipts, runStoreWrite, settleWrite } from './native-request-receipts';
 import {
     SAVED_FILTER_TASK_ORDER_LIMIT,
@@ -22,6 +23,18 @@ export type NativeSavedFilterTaskOrderChange =
     | { type: 'deactivate' }
     | { type: 'move'; taskId: string; after: string | null; expected: string };
 
+export type NativeSavedFilterTaskOrderRequest = {
+    requestId: string;
+    source: NativeSavedFilterTaskOrderSource;
+    change: NativeSavedFilterTaskOrderChange;
+};
+
+export type NativeSavedFilterTaskOrderAcknowledgment = {
+    type: NativeSavedFilterTaskOrderChange['type'];
+    view: NativeSavedFilterTaskOrderSource['view'];
+    savedFilterId: string;
+};
+
 export type NativeSavedFilterTasks = { filter: SavedFilter | null; tasks: Task[] };
 
 export type NativeSavedFilterTaskOrderView = {
@@ -35,6 +48,7 @@ export type NativeSavedFilterReorderLabels = { label: string; screenHint: string
 export type NativeSavedFilterTaskOrderDeps = {
     readiness: () => NativeHostResult<null>;
     save: () => Promise<NativeHostResult<null>>;
+    requestIdPattern: RegExp;
     enabled: boolean;
     focusTasks: (controls: unknown) => NativeSavedFilterTasks | null;
     contextsTasks: (params: Record<string, unknown>) => NativeHostResult<NativeSavedFilterTasks>;
@@ -53,6 +67,21 @@ const readChange = (value: unknown): NativeSavedFilterTaskOrderChange | null => 
     if (value.type !== 'move' || !isTaskId(value.taskId) || (value.after !== null && !isTaskId(value.after))
         || value.taskId === value.after || typeof value.expected !== 'string') return null;
     return { type: 'move', taskId: value.taskId, after: value.after, expected: value.expected };
+};
+
+const CHANGE_KEYS: Record<NativeSavedFilterTaskOrderChange['type'], readonly string[]> = {
+    activate: ['type'], deactivate: ['type'], move: ['type', 'taskId', 'after', 'expected'],
+};
+
+const hasExactKeys = (value: Record<string, unknown>, keys: readonly string[]): boolean => (
+    Object.keys(value).length === keys.length && keys.every((key) => Object.prototype.hasOwnProperty.call(value, key))
+);
+
+const readSourceFilterId = (source: unknown): string | null => {
+    if (!isObjectRecord(source)) return null;
+    const [listKey, list] = source.view === 'focus' ? ['controls', source.controls] : ['params', source.params];
+    if ((source.view !== 'focus' && source.view !== 'contexts') || !hasExactKeys(source, ['view', listKey as string])) return null;
+    return isObjectRecord(list) && isTaskId(list.savedFilterId) ? list.savedFilterId : null;
 };
 
 const savedFilters = () => useTaskStore.getState().settings.savedFilters;
@@ -82,6 +111,45 @@ export function createSavedFilterTaskOrderMethods(deps: NativeSavedFilterTaskOrd
         sortTasksBySavedFilterOrder([...new Map(tasks.map((task) => [task.id, task])).values()], taskOrder)
     );
 
+    const isInPlace = (source: unknown, change: NativeSavedFilterTaskOrderChange): boolean => {
+        const shown = shownTasks(source);
+        if (!shown.ok || !shown.value.filter) return false;
+        const taskOrder = getActiveSavedFilterTaskOrder(savedFilters(), shown.value.filter.id);
+        if (change.type !== 'move') return (taskOrder !== null) === (change.type === 'activate');
+        if (!taskOrder) return false;
+        const ids = inOrder(shown.value.tasks, taskOrder).map(({ id }) => id);
+        const place = ids.indexOf(change.taskId);
+        return place >= 0 && (change.after === null ? place === 0 : place > 0 && ids[place - 1] === change.after);
+    };
+
+    const writeChange = async <T,>(source: unknown, change: NativeSavedFilterTaskOrderChange, reply: (changed: boolean) => T) => {
+        const shown = shownTasks(source);
+        if (!shown.ok) return shown;
+        const { filter, tasks } = shown.value;
+        if (!filter) return fail('INVALID_INPUT', 'My order needs a saved filter');
+        let stored: SavedFilterTaskOrderChange;
+        if (change.type === 'move') {
+            const taskOrder = getActiveSavedFilterTaskOrder(savedFilters(), filter.id);
+            const ids = taskOrder ? inOrder(tasks, taskOrder).map(({ id }) => id) : [];
+            if (change.expected !== orderTokenOf(filter.id) || !ids.includes(change.taskId)
+                || (change.after !== null && !ids.includes(change.after))) {
+                return fail('STALE_REVISION', 'My order changed; read it again');
+            }
+            const orderedIds = ids.filter((id) => id !== change.taskId);
+            orderedIds.splice(change.after === null ? 0 : orderedIds.indexOf(change.after) + 1, 0, change.taskId);
+            stored = { type: 'move', orderedIds };
+        } else {
+            stored = change;
+        }
+        let changed = true;
+        const written = await runStoreWrite(async () => {
+            ({ changed } = await useTaskStore.getState().changeSavedFilterTaskOrder({
+                filterId: filter.id, change: stored, shownIds: tasks.map(({ id }) => id),
+            }));
+        });
+        return settleWrite(written, reply(changed));
+    };
+
     return {
         getSavedFilterTaskOrder(input: { source: NativeSavedFilterTaskOrderSource }): NativeHostResult<{ order: NativeSavedFilterTaskOrderView | null }> {
             const ready = deps.readiness();
@@ -104,42 +172,44 @@ export function createSavedFilterTaskOrderMethods(deps: NativeSavedFilterTaskOrd
             };
         },
 
-        async changeSavedFilterTaskOrder(input: {
-            requestId: string;
-            source: NativeSavedFilterTaskOrderSource;
-            change: NativeSavedFilterTaskOrderChange;
-        }): Promise<NativeHostResult<{ changed: boolean }>> {
+        async changeSavedFilterTaskOrder(input: NativeSavedFilterTaskOrderRequest): Promise<NativeHostResult<{ changed: boolean }>> {
             const ready = deps.readiness();
             if (!ready.ok) return ready;
             const change = isObjectRecord(input) ? readChange(input.change) : null;
             if (!deps.enabled || !change) return fail('INVALID_INPUT', 'A request UUID, the list and a change of its order are required');
-            return receipts.run(input.requestId, JSON.stringify(['savedFilterTaskOrder', input.source, change]), async () => {
-                const shown = shownTasks(input.source);
-                if (!shown.ok) return shown;
-                const { filter, tasks } = shown.value;
-                if (!filter) return fail('INVALID_INPUT', 'My order needs a saved filter');
-                let stored: SavedFilterTaskOrderChange;
-                if (change.type === 'move') {
-                    const taskOrder = getActiveSavedFilterTaskOrder(savedFilters(), filter.id);
-                    const ids = taskOrder ? inOrder(tasks, taskOrder).map(({ id }) => id) : [];
-                    if (change.expected !== orderTokenOf(filter.id) || !ids.includes(change.taskId)
-                        || (change.after !== null && !ids.includes(change.after))) {
-                        return fail('STALE_REVISION', 'My order changed; read it again');
-                    }
-                    const orderedIds = ids.filter((id) => id !== change.taskId);
-                    orderedIds.splice(change.after === null ? 0 : orderedIds.indexOf(change.after) + 1, 0, change.taskId);
-                    stored = { type: 'move', orderedIds };
-                } else {
-                    stored = change;
-                }
-                let changed = true;
-                const written = await runStoreWrite(async () => {
-                    ({ changed } = await useTaskStore.getState().changeSavedFilterTaskOrder({
-                        filterId: filter.id, change: stored, shownIds: tasks.map(({ id }) => id),
-                    }));
-                });
-                return settleWrite(written, { changed });
-            });
+            return receipts.run(input.requestId, JSON.stringify(['savedFilterTaskOrder', input.source, change]), async () => (
+                writeChange(input.source, change, (changed) => ({ changed }))
+            ));
+        },
+
+        validateSavedFilterTaskOrderWrite(input: unknown): NativeHostResult<NativeSavedFilterTaskOrderAcknowledgment> {
+            const change = isObjectRecord(input) ? readChange(input.change) : null;
+            const savedFilterId = isObjectRecord(input) ? readSourceFilterId(input.source) : null;
+            if (!deps.enabled || !isObjectRecord(input) || !hasExactKeys(input, ['requestId', 'source', 'change'])
+                || typeof input.requestId !== 'string' || !deps.requestIdPattern.test(input.requestId)
+                || !change || !hasExactKeys(input.change as Record<string, unknown>, CHANGE_KEYS[change.type])
+                || savedFilterId === null || !isNativeJsonWithinBytes(input)) {
+                return fail('INVALID_INPUT', 'A request UUID, the list of a saved filter and a change of its order are required');
+            }
+            return { ok: true, value: { type: change.type, view: (input.source as NativeSavedFilterTaskOrderSource).view, savedFilterId } };
+        },
+
+        probeSavedFilterTaskOrderOutcome(input: NativeSavedFilterTaskOrderRequest): NativeHostResult<NativeSavedFilterTaskOrderAcknowledgment> {
+            const checked = this.validateSavedFilterTaskOrderWrite(input);
+            if (!checked.ok) return checked;
+            const ready = deps.readiness();
+            if (!ready.ok) return ready;
+            return isInPlace(input.source, input.change) ? checked : fail('STALE_REVISION', 'The change of My order is not present');
+        },
+
+        async writeSavedFilterTaskOrder(input: NativeSavedFilterTaskOrderRequest): Promise<NativeHostResult<NativeSavedFilterTaskOrderAcknowledgment>> {
+            const checked = this.validateSavedFilterTaskOrderWrite(input);
+            if (!checked.ok) return checked;
+            const ready = deps.readiness();
+            if (!ready.ok) return ready;
+            return receipts.run(input.requestId, JSON.stringify(['checkedSavedFilterTaskOrder', input]), async () => (
+                isInPlace(input.source, input.change) ? checked : writeChange(input.source, input.change, () => checked.value)
+            ));
         },
     };
 }

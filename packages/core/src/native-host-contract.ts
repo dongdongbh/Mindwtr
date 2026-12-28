@@ -2033,6 +2033,7 @@ export function createNativeHostContract(options: {
         ...createSavedFilterTaskOrderMethods({
             readiness,
             save,
+            requestIdPattern: CAPTURE_ID_PATTERN,
             enabled: savedFilterTaskOrder,
             focusTasks: (input) => {
                 const now = new Date();

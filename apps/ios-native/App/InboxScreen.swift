@@ -65,6 +65,8 @@ struct InboxScreen: View {
             }
         } else if model.selectedSurface == .project {
             ProjectDetailScreen(model: model, palette: palette)
+        } else if model.selectedSurface == .contexts && model.focusOrderPresented {
+            focusOrderContent
         } else if model.selectedSurface == .contexts {
             menuListHeader
             ContextsScreen(model: model, palette: palette)
@@ -625,11 +627,12 @@ struct InboxScreen: View {
     }
 
     private var focusOrderContent: some View {
-        let labels = model.focus.object("controls").object("reorder")
+        let labels = model.focusOrderLabels
         return VStack(spacing: 0) {
             HStack(spacing: 12) {
-                Text(labels.text("title").uppercased()).rnFont(13, .bold, maxScale: 1.2).tracking(1).lineLimit(1)
-                    .foregroundStyle(palette.text).accessibilityAddTraits(.isHeader)
+                Text(model.savedFilterOrderPresented ? labels.text("title") : labels.text("title").uppercased())
+                    .rnFont(13, .bold, maxScale: 1.2).tracking(model.savedFilterOrderPresented ? 0 : 1).lineLimit(1)
+                    .foregroundStyle(palette.text).accessibilityAddTraits(.isHeader).accessibilityIdentifier("focus-reorder-title")
                 Spacer(minLength: 4)
                 Button { model.closeFocusOrder() } label: {
                     Text(model.label("common.done")).rnFont(14, .bold)
@@ -665,20 +668,20 @@ struct InboxScreen: View {
                         }
                     }
                     .frame(maxWidth: .infinity, minHeight: 72, alignment: .leading)
-                    .listRowInsets(EdgeInsets(top: 4, leading: 26, bottom: 4, trailing: 14))
+                    .listRowInsets(EdgeInsets(top: 4, leading: 14, bottom: 4, trailing: 14))
                     .listRowSeparator(.hidden)
                     .listRowBackground(RoundedRectangle(cornerRadius: 12).fill(palette.card)
                         .overlay(RoundedRectangle(cornerRadius: 12).stroke(palette.border, lineWidth: 0.5))
-                        .padding(.horizontal, 12).padding(.vertical, 4))
+                        .padding(.vertical, 4))
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel(row.text("positionLabel"))
                     .accessibilityHint(labels.text("hint"))
                     .accessibilityIdentifier("focus-reorder-row-" + row.text("id"))
                     .accessibilityActions {
-                        if row["moveUp"] is [String] {
+                        if row["moveUp"] is [String] || row.flag("moveUp") {
                             Button(labels.text("moveUpLabel")) { Task { await model.moveFocusTask(row, up: true) } }
                         }
-                        if row["moveDown"] is [String] {
+                        if row["moveDown"] is [String] || row.flag("moveDown") {
                             Button(labels.text("moveDownLabel")) { Task { await model.moveFocusTask(row, up: false) } }
                         }
                     }
@@ -690,7 +693,7 @@ struct InboxScreen: View {
                         .listRowBackground(Color.clear).listRowSeparator(.hidden)
                 }
             }
-            .listStyle(.plain).scrollContentBackground(.hidden)
+            .listStyle(.plain).scrollContentBackground(.hidden).padding(.horizontal, 12)
             .environment(\.editMode, .constant(.active))
             .accessibilityIdentifier("focus-reorder-list")
             .modifier(ModelDisabled { !model.focusOrderInputEnabled })
@@ -1560,28 +1563,11 @@ private struct FocusSurface: View {
             .accessibilityValue(model.label(open ? "markdown.collapse" : "markdown.expand"))
             .accessibilityAddTraits(.isHeader)
             .accessibilityIdentifier("focus-section-" + key)
-            let reorder = model.focus.object("controls").object("reorder")
-            if key == "focus" && !reorder.isEmpty {
-                Button { Task { await model.openFocusOrder() } } label: {
-                    HStack(spacing: 4) {
-
-                        Path { path in
-                            for x in [9.0, 15.0] {
-                                for y in [5.0, 12.0, 19.0] {
-                                    path.addEllipse(in: CGRect(x: x - 1, y: y - 1, width: 2, height: 2))
-                                }
-                            }
-                        }
-                        .stroke(style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
-                        .frame(width: 24, height: 24).scaleEffect(15.0 / 24).frame(width: 15, height: 15)
-                        .accessibilityHidden(true)
-                        Text(reorder.text("label")).rnFont(11, .bold, maxScale: 1.2)
-                    }
-                    .foregroundStyle(palette.secondary).frame(minHeight: 44).padding(.horizontal, 6)
-                }
-                .buttonStyle(.plain).modifier(ModelDisabled { !model.focusActionsShown })
-                .accessibilityHint(reorder.text("screenHint"))
-                .accessibilityIdentifier("focus-reorder-toggle")
+            let taskOrder = model.focus.object("controls").object("taskOrder")
+            let reorder = taskOrder.isEmpty ? model.focus.object("controls").object("reorder") : taskOrder
+            if (taskOrder.isEmpty ? key == "focus" : first) && !reorder.isEmpty {
+                ReorderToggle(palette: palette, labels: reorder, identifier: "focus-reorder-toggle") { Task { await model.openFocusOrder() } }
+                    .modifier(ModelDisabled { !model.focusActionsShown })
             }
         }
         .padding(.top, first ? 8 : 18).padding(.bottom, 10)
@@ -3862,6 +3848,35 @@ struct DiagnosticsFailureAction: View {
     }
 }
 
+struct ReorderToggle: View {
+    let palette: AppPalette
+    let labels: CoreObject
+    let identifier: String
+    let open: () -> Void
+
+    var body: some View {
+        Button(action: open) {
+            HStack(spacing: 4) {
+                Path { path in
+                    for x in [9.0, 15.0] {
+                        for y in [5.0, 12.0, 19.0] {
+                            path.addEllipse(in: CGRect(x: x - 1, y: y - 1, width: 2, height: 2))
+                        }
+                    }
+                }
+                .stroke(style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
+                .frame(width: 24, height: 24).scaleEffect(15.0 / 24).frame(width: 15, height: 15)
+                .accessibilityHidden(true)
+                Text(labels.text("label")).rnFont(11, .bold, maxScale: 1.2)
+            }
+            .foregroundStyle(palette.secondary).frame(minHeight: 44).padding(.horizontal, 6).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityHint(labels.text("screenHint"))
+        .accessibilityIdentifier(identifier)
+    }
+}
+
 private struct FocusOrderItem: Identifiable {
     let row: CoreObject
     var id: String { row.text("id") }
@@ -4011,10 +4026,10 @@ private struct TaskListSortPanel: View {
                     ViewThatFits(in: .vertical) {
                         TaskListSortChoices(model: model, palette: palette, caller: caller).fixedSize(horizontal: false, vertical: true)
                         ScrollView { TaskListSortChoices(model: model, palette: palette, caller: caller) }
-                            .accessibilityIdentifier(prefix + "-sort-scroll")
+                            .scrollIndicatorsFlash(onAppear: true).accessibilityIdentifier(prefix + "-sort-scroll")
                     }
                 }
-                .padding(12).frame(maxWidth: 440, maxHeight: geometry.size.height * 0.82, alignment: .top)
+                .padding(12).frame(maxWidth: 440, maxHeight: geometry.size.height * 0.9, alignment: .top)
                 .fixedSize(horizontal: false, vertical: true)
                 .background(palette.card, in: RoundedRectangle(cornerRadius: 16))
                 .overlay(RoundedRectangle(cornerRadius: 16).stroke(palette.border, lineWidth: 1))

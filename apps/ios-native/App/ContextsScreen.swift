@@ -63,6 +63,13 @@ struct ContextsScreen: View {
 
                     if !model.contexts.isEmpty {
                         let rows = model.contexts.objects("rows")
+                        let taskOrder = model.contexts.object("taskOrder")
+                        if !taskOrder.isEmpty && !rows.isEmpty && !model.statusListSelectionMode {
+                            ReorderToggle(palette: palette, labels: taskOrder, identifier: "contexts-reorder-toggle") {
+                                endInput(); Task { await model.openContextsOrder() }
+                            }
+                            .disabled(!model.contextsActionsEnabled).frame(maxWidth: .infinity, alignment: .trailing)
+                        }
                         ForEach(rows.map(ContextsTaskRow.init)) { entry in
                             let row = entry.row
                             let selecting = model.statusListSelectionMode

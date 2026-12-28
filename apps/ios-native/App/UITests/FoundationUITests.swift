@@ -22049,6 +22049,226 @@ final class FoundationUITests: XCTestCase {
         boardTap(app, "focus-reorder-done"); app.terminate()
     }
 
+    private static let myOrderTasks = (1...3).map { ("f1590000-0000-4000-8000-00000000000\($0)", "My order \($0)") }
+
+    private func myOrderSeed(extraTasks: Int = 0) -> String {
+        let shop: [String: Any] = ["contexts": ["@myorder"]]
+        let extra = (0..<extraTasks).map { index in
+            seedTask(String(format: "f1590000-0000-4000-9000-%012d", index), String(format: "My order extra %02d", index), status: "next", shop)
+        }
+        let filters = ["focus", "contexts"].map { view -> [String: Any] in
+            ["id": "myorder-" + view, "name": "Desk " + view, "view": view, "criteria": ["contexts": ["@myorder"]],
+             "createdAt": Self.seedTimestamp, "updatedAt": Self.seedTimestamp]
+        }
+        return seedDocument(tasks: Self.myOrderTasks.map { seedTask($0.0, $0.1, status: "next", shop) } + extra
+            + [seedTask("f1590000-0000-4000-8000-000000000009", "My order other context", status: "next")],
+            settings: ["savedFilters": filters])
+    }
+
+    private func myOrderOpenFocus(_ app: XCUIApplication) {
+        openFocusSavedFilterTest(app)
+        let chip = app.buttons["focus-saved-myorder-focus"]
+        boardEnabled(chip)
+        if !chip.isSelected { savedFilterTap(app, chip) }
+        expectation(for: NSPredicate(format: "selected == true"), evaluatedWith: chip); waitForExpectations(timeout: 15)
+    }
+
+    private func myOrderFocusSort(_ app: XCUIApplication, _ sort: String) {
+        boardTap(app, "focus-view-options")
+        let choice = app.buttons["focus-sort-" + sort]
+        boardEnabled(choice)
+        if !choice.isHittable { revealPagedElement(app, choice, in: app.scrollViews["focus-controls-scroll"]) }
+        choice.tap()
+        expectation(for: NSPredicate(format: "selected == true"), evaluatedWith: choice); waitForExpectations(timeout: 15)
+        XCTAssertFalse(app.staticTexts["focus-group-error"].exists)
+        boardTap(app, "focus-controls-close")
+    }
+
+    private func myOrderOpenContexts(_ app: XCUIApplication) {
+        boardEnabled(app.buttons["tab-menu"], timeout: 30)
+        boardTap(app, "tab-menu")
+        let contexts = app.buttons["menu-contexts"]
+        boardEnabled(contexts)
+        if !contexts.isHittable {
+            revealPagedElement(app, contexts, in: app.scrollViews.containing(.button, identifier: "menu-contexts").firstMatch)
+        }
+        contexts.tap()
+        let chip = app.buttons["contexts-saved-filter-myorder-contexts"]
+        boardEnabled(chip, timeout: 30)
+        if !chip.isSelected { chip.tap() }
+        expectation(for: NSPredicate(format: "selected == true"), evaluatedWith: chip); waitForExpectations(timeout: 15)
+        boardEnabled(app.buttons["contexts-sort"])
+    }
+
+    private func myOrderContextsSort(_ app: XCUIApplication, _ sort: String) {
+        boardTap(app, "contexts-sort")
+        let choice = app.buttons["contexts-sort-" + sort]
+        boardEnabled(choice)
+        if !choice.isHittable { revealPagedElement(app, choice, in: app.scrollViews["contexts-sort-scroll"]) }
+        choice.tap()
+        XCTAssertTrue(app.buttons["contexts-sort-close"].waitForNonExistence(timeout: 30))
+        boardEnabled(app.buttons["contexts-sort"])
+    }
+
+    private func myOrderOpenReorder(_ app: XCUIApplication, _ id: String) {
+        let toggle = app.buttons[id]
+        boardEnabled(toggle)
+        if !toggle.isHittable {
+            revealPagedElement(app, toggle, in: id.hasPrefix("contexts") ? app.scrollViews["contexts-scroll"]
+                : app.scrollViews.containing(.button, identifier: "focus-view-options").firstMatch)
+        }
+        XCTAssertTrue(toggle.isHittable); XCTAssertGreaterThanOrEqual(toggle.frame.height, 44 - 0.01)
+        toggle.tap(); boardEnabled(app.buttons["focus-reorder-done"])
+    }
+
+    private func myOrderPlace(_ app: XCUIApplication, _ task: Int, _ position: Int, of count: Int = 3) {
+        let row = focusOrderRow(app, Self.myOrderTasks[task - 1].0)
+        expectation(for: NSPredicate(format: "label CONTAINS %@", "Position \(position) of \(count)"), evaluatedWith: row)
+        waitForExpectations(timeout: 15)
+        boardEnabled(app.buttons["focus-reorder-done"])
+    }
+
+    private func myOrderShown(_ app: XCUIApplication, _ tasks: [Int]) {
+        let rows = tasks.map { app.buttons["task-title-" + Self.myOrderTasks[$0 - 1].0] }
+        for row in rows { XCTAssertTrue(row.waitForExistence(timeout: 20)) }
+        for (upper, lower) in zip(rows, rows.dropFirst()) { XCTAssertLessThan(upper.frame.minY, lower.frame.minY) }
+    }
+
+    private func myOrderDrag(_ app: XCUIApplication, _ task: Int, below other: Int) {
+        dragFocusOrder(app, Self.myOrderTasks[task - 1].0, below: Self.myOrderTasks[other - 1].0)
+    }
+
+    private func myOrderShot(_ app: XCUIApplication, _ name: String) {
+        let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = name; shot.lifetime = .keepAlways; add(shot)
+    }
+
+    func testMyOrderOfAFocusSavedFilter() { myOrderFocusFlow() }
+    func testMyOrderOfAFocusSavedFilterLargestText() { myOrderFocusFlow() }
+
+    private func myOrderFocusFlow() {
+        continueAfterFailure = false
+        let app = uiApp()
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, myOrderSeed())]
+        app.launch(); defer { app.terminate() }
+        openFocusSavedFilterTest(app)
+        boardTap(app, "focus-view-options")
+        XCTAssertTrue(app.buttons["focus-sort-default"].waitForExistence(timeout: 15))
+        XCTAssertFalse(app.buttons["focus-sort-manual"].exists, "My order needs a saved filter")
+        boardTap(app, "focus-controls-close")
+        myOrderOpenFocus(app)
+        XCTAssertFalse(app.buttons["focus-reorder-toggle"].exists)
+        myOrderFocusSort(app, "manual")
+        XCTAssertTrue(app.buttons["focus-saved-myorder-focus"].isSelected)
+        myOrderShot(app, "Focus My order on")
+        myOrderOpenReorder(app, "focus-reorder-toggle")
+        XCTAssertEqual(app.staticTexts["focus-reorder-title"].label, "Desk focus")
+        XCTAssertFalse(focusOrderRow(app, "f1590000-0000-4000-8000-000000000009").exists)
+        myOrderPlace(app, 1, 1); myOrderDrag(app, 1, below: 3); myOrderPlace(app, 1, 3)
+        myOrderDrag(app, 2, below: 3); myOrderPlace(app, 3, 1); myOrderPlace(app, 2, 2)
+        XCTAssertFalse(app.staticTexts["focus-reorder-error"].exists)
+        myOrderShot(app, "Focus My order reorder")
+        boardTap(app, "focus-reorder-done")
+        if name.contains("Largest") { boardEnabled(app.buttons["focus-reorder-toggle"]); return }
+        myOrderShown(app, [3, 2, 1])
+        app.terminate(); app.launch()
+        myOrderOpenFocus(app); myOrderShown(app, [3, 2, 1])
+        myOrderFocusSort(app, "default")
+        XCTAssertTrue(app.buttons["focus-reorder-toggle"].waitForNonExistence(timeout: 15))
+        myOrderShown(app, [1, 2, 3])
+        myOrderOpenFocus(app); myOrderFocusSort(app, "manual"); myOrderShown(app, [3, 2, 1])
+    }
+
+    func testMyOrderOfAContextsSavedFilter() { myOrderContextsFlow() }
+    func testMyOrderOfAContextsSavedFilterLargestText() { myOrderContextsFlow() }
+
+    private func myOrderContextsFlow() {
+        continueAfterFailure = false
+        let app = uiApp()
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, myOrderSeed())]
+        app.launch(); defer { app.terminate() }
+        myOrderOpenContexts(app)
+        XCTAssertFalse(app.buttons["contexts-reorder-toggle"].exists)
+        myOrderContextsSort(app, "manual")
+        myOrderShot(app, "Contexts My order on")
+        myOrderOpenReorder(app, "contexts-reorder-toggle")
+        XCTAssertEqual(app.staticTexts["focus-reorder-title"].label, "Desk contexts")
+        myOrderPlace(app, 1, 1); myOrderDrag(app, 1, below: 3); myOrderPlace(app, 1, 3)
+        myOrderPlace(app, 2, 1); myOrderPlace(app, 3, 2)
+        XCTAssertFalse(app.staticTexts["focus-reorder-error"].exists)
+        myOrderShot(app, "Contexts My order reorder")
+        boardTap(app, "focus-reorder-done")
+        boardEnabled(app.buttons["contexts-sort"])
+        boardTap(app, "contexts-sort")
+        boardEnabled(app.buttons["contexts-sort-manual"]); XCTAssertTrue(app.buttons["contexts-sort-manual"].isSelected)
+        myOrderShot(app, "Contexts sort menu")
+        boardTap(app, "contexts-sort-close")
+        XCTAssertTrue(app.buttons["contexts-sort-close"].waitForNonExistence(timeout: 20))
+        if name.contains("Largest") { return }
+        myOrderShown(app, [2, 3, 1])
+        app.terminate(); app.launch()
+        myOrderOpenContexts(app); myOrderShown(app, [2, 3, 1])
+        myOrderContextsSort(app, "title"); myOrderShown(app, [1, 2, 3])
+        XCTAssertFalse(app.buttons["contexts-reorder-toggle"].exists)
+        XCTAssertTrue(app.buttons["contexts-saved-filter-myorder-contexts"].isSelected)
+        myOrderContextsSort(app, "manual"); myOrderShown(app, [2, 3, 1])
+    }
+
+    func testMyOrderLongListScrollsAndMovesATask() {
+        continueAfterFailure = false
+        let app = uiApp()
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, myOrderSeed(extraTasks: 27))]
+        app.launch(); defer { app.terminate() }
+        myOrderOpenContexts(app); myOrderContextsSort(app, "title"); myOrderContextsSort(app, "manual")
+        myOrderOpenReorder(app, "contexts-reorder-toggle")
+        myOrderPlace(app, 1, 1, of: 30)
+        let list = app.descendants(matching: .any).matching(identifier: "focus-reorder-list").firstMatch
+        let last = focusOrderRow(app, "f1590000-0000-4000-9000-000000000026")
+        for _ in 0..<8 where !(last.exists && last.isHittable) { list.swipeUp() }
+        XCTAssertTrue(last.isHittable, "A swipe on the rows scrolls the order list")
+        for _ in 0..<8 where !focusOrderRow(app, Self.myOrderTasks[0].0).isHittable { list.swipeDown() }
+        myOrderDrag(app, 1, below: 3); myOrderPlace(app, 1, 3, of: 30); myOrderPlace(app, 2, 1, of: 30)
+        boardTap(app, "focus-reorder-done")
+        myOrderShown(app, [2, 3, 1])
+    }
+
+    func testMyOrderFailureKeepsExactRequestInFocus() { myOrderFailure(contexts: false) }
+    func testMyOrderFailureAndColdRecoveryInContexts() { myOrderFailure(contexts: true) }
+
+    private func myOrderFailure(contexts: Bool) {
+        continueAfterFailure = false
+        let app = uiApp()
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, myOrderSeed())]
+        app.launch()
+        if contexts { myOrderOpenContexts(app); myOrderContextsSort(app, "manual") }
+        else { myOrderOpenFocus(app); myOrderFocusSort(app, "manual") }
+        app.terminate()
+        failCommit(app, "savedFilterTaskOrderWrite", count: 3)
+        app.launch()
+        if contexts { myOrderOpenContexts(app) } else { myOrderOpenFocus(app) }
+        myOrderOpenReorder(app, contexts ? "contexts-reorder-toggle" : "focus-reorder-toggle")
+        myOrderPlace(app, 1, 1); myOrderDrag(app, 1, below: 3)
+        XCTAssertTrue(app.staticTexts["focus-reorder-error"].waitForExistence(timeout: 15))
+        for _ in 0..<2 {
+            XCTAssertFalse(app.buttons["focus-reorder-done"].isEnabled)
+            let retry = app.buttons["focus-reorder-retry"]
+            boardEnabled(retry); XCTAssertTrue(retry.isHittable); XCTAssertGreaterThanOrEqual(retry.frame.height, 44 - 0.01)
+            retry.tap(); boardEnabled(retry)
+        }
+        myOrderShot(app, "My order exact retry")
+        if !contexts {
+            boardTap(app, "focus-reorder-retry")
+            XCTAssertTrue(app.staticTexts["focus-reorder-error"].waitForNonExistence(timeout: 20))
+            myOrderPlace(app, 1, 3); boardTap(app, "focus-reorder-done"); myOrderShown(app, [2, 3, 1])
+            app.terminate()
+            return
+        }
+        app.terminate(); clearFailCommit(app)
+        app.launch(); defer { app.terminate() }
+        let chip = app.buttons["contexts-saved-filter-myorder-contexts"]
+        boardEnabled(chip, timeout: 30); XCTAssertTrue(chip.isSelected)
+        myOrderShown(app, [2, 3, 1])
+    }
+
     func testPullToSyncKeepsFocusScreen() {
         let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seedDocument(tasks: [
@@ -44731,9 +44951,7 @@ extension FoundationUITests {
             XCTAssertFalse(app.buttons["persistence-retry"].exists)
         }
         func sort(_ value: String) {
-            boardTap(app, "contexts-sort")
-            boardTap(app, "contexts-sort-" + value)
-            XCTAssertTrue(app.buttons["contexts-sort-close"].waitForNonExistence(timeout: 30))
+            myOrderContextsSort(app, value)
         }
         func selectedSort(_ value: String) {
             boardTap(app, "contexts-sort")

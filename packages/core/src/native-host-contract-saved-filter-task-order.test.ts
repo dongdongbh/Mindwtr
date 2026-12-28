@@ -228,4 +228,61 @@ describe('native host contract: My order of a saved filter', () => {
         expect(getSavedFilterTaskOrderId('shop-contexts')).toBe('task-order:shop-contexts');
         expect(order('shop-contexts')).toEqual(['soap', 'milk', 'bread']);
     });
+
+    describe('checked writes for a host with a journal', () => {
+        const checked = (source: typeof focusSource | typeof contextsSource, change: Record<string, unknown>) => (
+            { requestId: generateUUID(), source, change } as never
+        );
+
+        it('answers every write with what validate says before it, for both lists', async () => {
+            const { host } = await open();
+            for (const [source, view, savedFilterId] of [[focusSource, 'focus', 'shop'], [contextsSource, 'contexts', 'shop-contexts']] as const) {
+                for (const change of [{ type: 'activate' }, { type: 'move', taskId: 'soap', after: null, expected: '' }, { type: 'deactivate' }]) {
+                    const request = checked(source, change.type === 'move' ? { ...change, expected: reorderView(host, source)!.orderToken } : change);
+                    const promised = value(host.validateSavedFilterTaskOrderWrite(request));
+                    expect(promised).toEqual({ type: change.type, view, savedFilterId });
+                    expect(host.probeSavedFilterTaskOrderOutcome(request)).toMatchObject({ ok: false, error: { code: 'STALE_REVISION' } });
+                    expect(value(await host.writeSavedFilterTaskOrder(request))).toEqual(promised);
+                    expect(value(host.probeSavedFilterTaskOrderOutcome(request))).toEqual(promised);
+                    if (change.type === 'move') expect(shownIds(host, source)).toEqual(['soap', 'bread', 'milk']);
+                }
+                expect(order(savedFilterId)).toBeNull();
+            }
+        });
+
+        it('accepts a stored move again after a restart, and refuses it when the order changed since', async () => {
+            const { host, restart, saves } = await open();
+            value(await changeContexts(host, 'activate'));
+            const move1 = checked(contextsSource, { type: 'move', taskId: 'bread', after: 'soap', expected: reorderView(host, contextsSource)!.orderToken });
+            value(await host.writeSavedFilterTaskOrder(move1));
+            expect(shownIds(host, contextsSource)).toEqual(['milk', 'soap', 'bread']);
+            const restarted = await restart();
+            const written = saves();
+            value(await restarted.writeSavedFilterTaskOrder(move1));
+            expect(saves()).toBe(written);
+            await new Promise((resolve) => { setTimeout(resolve, 5); });
+            value(await move(restarted, contextsSource, 'bread', null));
+            const again = await restart();
+            expect(await again.writeSavedFilterTaskOrder(move1)).toMatchObject({ ok: false, error: { code: 'STALE_REVISION' } });
+            expect(shownIds(again, contextsSource)).toEqual(['bread', 'milk', 'soap']);
+        });
+
+        it('refuses a request with other keys, no saved filter or no UUID', async () => {
+            const { host } = await open();
+            const good = { requestId: generateUUID(), source: contextsSource, change: { type: 'activate' } };
+            expect(host.validateSavedFilterTaskOrderWrite(good)).toMatchObject({ ok: true });
+            for (const bad of [
+                { ...good, extra: 1 },
+                { ...good, requestId: 'one' },
+                { ...good, change: { type: 'activate', taskId: 'soap' } },
+                { ...good, source: { ...contextsSource, controls: {} } },
+                { ...good, source: { view: 'contexts', params: contexts({ savedFilterId: null }) } },
+                { ...good, source: { view: 'other', params: contexts() } },
+            ]) {
+                expect(host.validateSavedFilterTaskOrderWrite(bad)).toMatchObject({ ok: false, error: { code: 'INVALID_INPUT' } });
+                expect(await host.writeSavedFilterTaskOrder(bad as never)).toMatchObject({ ok: false, error: { code: 'INVALID_INPUT' } });
+            }
+            expect((await open({})).host.validateSavedFilterTaskOrderWrite(good)).toMatchObject({ ok: false });
+        });
+    });
 });

@@ -5998,6 +5998,121 @@ final class CoreHostTests: XCTestCase {
         await reopened.close()
     }
 
+    func testMyOrderOfASavedFilterIsOfferedWrittenCheckedAndSurvivesARestart() async throws {
+        let seed = host()
+        _ = try await seed.start()
+        for title in ["Bread @shop /next", "Milk @shop /next", "Soap @shop /next"] {
+            _ = try await seed.call("captureSubmit", argumentsJSON: capture(seed, title: title))
+        }
+        await seed.close()
+        let stamp = "2026-09-01T12:00:00.000Z"
+        var settings = try calendarPreferenceSettings()
+        settings["savedFilters"] = [("desk", "focus"), ("shop", "contexts")].map { id, view -> [String: Any] in
+            ["id": id, "name": id, "view": view, "criteria": ["contexts": ["@shop"]], "createdAt": stamp, "updatedAt": stamp]
+        }
+        try writeCalendarPreferenceSettings(settings)
+        do {
+            let sqlite = try SQLiteBridge(url: database)
+            defer { sqlite.close() }
+            _ = try sqlite.execute("UPDATE tasks SET isFocusedToday = 1", parametersJSON: "[]")
+        }
+
+        let core = host()
+        _ = try await core.start()
+        let focusSource: [String: Any] = ["view": "focus", "controls": ["savedFilterId": "desk"]]
+        let contextsParams: [String: Any] = ["filters": [String: Any](), "tokens": [String](), "matchMode": "all",
+                                             "savedFilterId": "shop", "searchQuery": "", "sortOverride": NSNull()]
+        let contextsSource: [String: Any] = ["view": "contexts", "params": contextsParams]
+        let read = { (core: CoreHost, name: String, input: [String: Any]) async throws -> [String: Any] in
+            try self.object(await core.call("menuRead", argumentsJSON: self.json([name, self.json(input)])))
+        }
+        let payload = { (source: [String: Any], change: [String: Any]) throws -> String in
+            try self.json([self.json(["requestId": UUID().uuidString.lowercased(), "source": source, "change": change] as [String: Any])])
+        }
+        let order = { (core: CoreHost, source: [String: Any]) async throws -> (token: String, ids: [String], titles: [String]) in
+            let reply = try await read(core, "savedFilterTaskOrder", ["source": source])
+            let view = try XCTUnwrap(reply["order"] as? [String: Any])
+            XCTAssertEqual(Set(view.keys), ["title", "orderToken", "items"])
+            let rows = try XCTUnwrap(view["items"] as? [[String: Any]]).compactMap { $0["row"] as? [String: Any] }
+            return (try XCTUnwrap(view["orderToken"] as? String), rows.compactMap { $0["id"] as? String }, rows.compactMap { $0["title"] as? String })
+        }
+        let selected = { (options: Any?) in ((options as? [[String: Any]]) ?? []).filter { $0["selected"] as? Bool == true }.compactMap { $0["value"] as? String } }
+        let contexts = { (core: CoreHost) async throws -> [String: Any] in
+            try await read(core, "contexts", contextsParams.merging(["offset": 0, "limit": 50]) { _, new in new })
+        }
+        let focusControls = { (core: CoreHost) async throws -> [String: Any] in
+            let reply = try await read(core, "focus", ["limit": 50, "controls": ["savedFilterId": "desk"]])
+            return try XCTUnwrap(reply["controls"] as? [String: Any])
+        }
+        let focusSort = { (controls: [String: Any]) in ((controls["view"] as? [String: Any])?["sort"] as? [String: Any])?["options"] }
+
+        for (source, id, view) in [(focusSource, "desk", "focus"), (contextsSource, "shop", "contexts")] {
+            let none = try await read(core, "savedFilterTaskOrder", ["source": source])
+            XCTAssertTrue(none["order"] is NSNull)
+            let on = try payload(source, ["type": "activate"])
+            await expectFailure("STALE_REVISION") { _ = try await core.call("savedFilterTaskOrderRetryOutcome", argumentsJSON: on) }
+            let answer = try object(await core.call("savedFilterTaskOrderWrite", argumentsJSON: on))
+            XCTAssertEqual(try json(answer), try json(["type": "activate", "view": view, "savedFilterId": id]))
+            let before = try await order(core, source)
+            XCTAssertEqual(before.ids.count, 3)
+            let moved = before.ids[0]
+            let move = try payload(source, ["type": "move", "taskId": moved, "after": before.ids[2], "expected": before.token])
+            let written = try object(await core.call("savedFilterTaskOrderWrite", argumentsJSON: move))
+            let checked = try object(await core.call("savedFilterTaskOrderRetryOutcome", argumentsJSON: move))
+            XCTAssertEqual(try json(written), try json(checked))
+            let after = try await order(core, source)
+            XCTAssertEqual(after.ids, [before.ids[1], before.ids[2], moved])
+            let stale = try payload(source, ["type": "move", "taskId": moved, "after": NSNull(), "expected": before.token])
+            await expectFailure("STALE_REVISION") { _ = try await core.call("savedFilterTaskOrderWrite", argumentsJSON: stale) }
+            let kept = try await order(core, source)
+            XCTAssertEqual(kept.ids, after.ids)
+        }
+        let list = try await contexts(core)
+        XCTAssertEqual(selected((list["sort"] as? [String: Any])?["options"]), ["manual"])
+        XCTAssertNotNil(list["taskOrder"] as? [String: Any])
+        let controls = try await focusControls(core)
+        XCTAssertEqual(selected(focusSort(controls)), ["manual"])
+        XCTAssertNotNil(controls["taskOrder"] as? [String: Any])
+
+        let widgetArguments = try json([json(["systemColorScheme": "light"])])
+        let families = try object(await core.call("iosWidgetFamilySnapshot", argumentsJSON: widgetArguments))
+        let widgetJSON = try XCTUnwrap((families["payloads"] as? [String: Any])?["extraLarge"] as? String)
+        let widget = try object(widgetJSON)
+        let widgetIDs = { (id: String) in
+            (((widget["lists"] as? [String: Any])?[id] as? [String: Any])?["items"] as? [[String: Any]] ?? []).compactMap { $0["id"] as? String }
+        }
+        let contextsOrder = try await order(core, contextsSource), focusOrder = try await order(core, focusSource)
+        XCTAssertEqual(widgetIDs("filter:shop"), contextsOrder.ids)
+        XCTAssertEqual(widgetIDs("filter:desk"), focusOrder.ids)
+        XCTAssertEqual(widgetIDs("focus"), focusOrder.ids)
+
+        for change: [String: Any] in [["type": "activate", "taskId": "x"], ["type": "move", "taskId": "x", "after": NSNull()], ["type": "sort"]] {
+            let bad = try payload(contextsSource, change)
+            await expectFailure("INVALID_INPUT") { _ = try await core.call("savedFilterTaskOrderWrite", argumentsJSON: bad) }
+        }
+        for source: [String: Any] in [["view": "contexts", "params": ["filters": [String: Any]()]],
+                                      ["view": "focus", "controls": ["savedFilterId": "desk"], "params": contextsParams]] {
+            await expectFailure("INVALID_INPUT") { _ = try await read(core, "savedFilterTaskOrder", ["source": source]) }
+        }
+        let last = try await order(core, contextsSource)
+        await core.close()
+        let shared = try String(contentsOf: directory.appendingPathComponent("logs/mindwtr.log"), encoding: .utf8)
+        XCTAssertTrue(shared.contains("v1.4.2/saved-filter-task-order"), "The log that testers share shows the saved order")
+        for title in last.titles { XCTAssertFalse(shared.contains(title)) }
+
+        let reopened = host()
+        _ = try await reopened.start()
+        let again = try await order(reopened, contextsSource)
+        XCTAssertEqual(again.titles, last.titles)
+        let reread = try await contexts(reopened)
+        let rows = try XCTUnwrap(reread["rows"] as? [[String: Any]])
+        XCTAssertEqual(rows.compactMap { $0["id"] as? String }, last.ids)
+        _ = try await reopened.call("savedFilterTaskOrderWrite", argumentsJSON: payload(contextsSource, ["type": "deactivate"]))
+        let off = try await read(reopened, "savedFilterTaskOrder", ["source": contextsSource])
+        XCTAssertTrue(off["order"] is NSNull)
+        await reopened.close()
+    }
+
     func testEnergySortIsOfferedOnFocusAndTaskListsOnlyWhileATaskHasAnEnergyLevel() async throws {
         try await seedCalendarPreferenceTask()
         let core = host()

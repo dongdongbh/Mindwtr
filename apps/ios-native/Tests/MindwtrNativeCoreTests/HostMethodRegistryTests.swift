@@ -30,7 +30,7 @@ final class HostMethodRegistryTests: XCTestCase {
             "projectTasksRemoveTagWrite", "projectToSectionUndoWrite", "projectToSectionWrite", "referenceProjectNextAction", "referenceTaskBackdate",
             "referenceTaskDestination", "referenceTasksAddTagWrite", "referenceTasksMoveWrite", "referenceTasksRemoveTagWrite",
             "reminderCompletionCommit", "reminderSnoozeCommit", "reviewAISuggestionsWrite", "reviewTaskWrite", "rowQuickStatusWrite", "rowTaskBackdate",
-            "rowTaskDates", "rowTaskDestination", "rowTaskFocus", "saveDraft", "savedSearchWrite", "sectionToProjectUndoWrite", "sectionToProjectWrite",
+            "rowTaskDates", "rowTaskDestination", "rowTaskFocus", "saveDraft", "savedFilterTaskOrderWrite", "savedSearchWrite", "sectionToProjectUndoWrite", "sectionToProjectWrite",
             "setAreaFilter", "shareCaptureSubmit",
             "somedaySectionBulkMoveUndo", "somedaySectionBulkMoveWrite", "somedaySectionCreateWrite", "somedaySectionDeleteWrite",
             "somedayProjectSectionMoveWrite", "somedaySectionMoveUndo", "somedaySectionMoveWrite", "somedaySectionOrderWrite", "somedaySectionRenameWrite", "somedaySectionTaskCommit", "supportPromptShown",

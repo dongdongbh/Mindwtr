@@ -6161,6 +6161,10 @@ private final class Engine: @unchecked Sendable {
             try validateFocusSortJournal(command)
             if case .success(let value) = command.terminal { try validateFocusSortAcknowledgment(command, value: value) }
         }
+        if let command = pending, command.method == "savedFilterTaskOrderWrite" {
+            try validateSavedFilterTaskOrderJournal(command)
+            if case .success(let value) = command.terminal { try validateSavedFilterTaskOrderAcknowledgment(command, value: value) }
+        }
         if let command = pending, command.method == "taskListSortWrite" {
             try validateTaskListSortJournal(command)
             if case .success(let value) = command.terminal { try validateTaskListSortAcknowledgment(command, value: value) }
@@ -15148,7 +15152,7 @@ private final class Engine: @unchecked Sendable {
             if ["gtdArchiveOptions", "gtdTaskEditorFieldOptions", "archiveRetentionOptions", "archiveRetentionReview", "captureCopilotEdit", "captureCopilotSubmit"].contains(method), pending == nil {
                 throw CoreHostRejection(error)
             }
-            if ["mindSweepAdd", "weeklyReviewProjectTaskWrite", "inboxCommit", "inboxSkip", "inboxUndo", "checklistSave", "checklistReset", "projectCreate", "projectCreateRetryOutcome", "projectSectionOptions", "projectSectionCreate", "projectSectionCreateRetryOutcome", "projectSectionRenameOptions", "projectSectionRename", "projectSectionRenameRetryOutcome", "projectSectionDeleteOptions", "projectSectionDelete", "projectSectionDeleteRetryOutcome", "projectSectionOrderOptions", "projectSectionOrder", "projectSectionOrderRetryOutcome", "projectMoveWrite", "projectMoveRetryOutcome", "notificationSetting", "deviceCalendarSetting", "appLockOptions", "appLock", "appLockRetryOutcome", "gtdWorkflowOptions", "gtdPomodoroOptions", "gtdReviewOptions", "gtdInboxOptions", "gtdCaptureAreaOptions", "gtdCaptureParseOptions", "gtdCaptureAudioOptions", "gtdTaskEditorOpenOptions", "gtdTaskEditorPresetOptions", "gtdTaskEditorFieldOptions", "gtdWorkflowDraft", "gtdWorkflow", "gtdWorkflowRetryOutcome", "generalPreferenceOptions", "manageTaxonomyOptions", "managePersonEditOptions", "generalPreference", "manageTaxonomy", "managePersonEdit", "generalPreferenceRetryOutcome", "manageTaxonomyRetryOutcome", "managePersonEditRetryOutcome", "managePersonDeleteOptions", "managePersonDelete", "managePersonDeleteRetryOutcome", "managePersonCreateResolve", "managePersonCreate", "managePersonCreateRetryOutcome", "areaCreateResolve", "areaCreate", "manageAreaCreate", "areaCreateRetryOutcome", "areaColor", "areaColorRetryOutcome", "areaRename", "areaRenameRetryOutcome", "manageAreaEdit", "manageAreaEditRetryOutcome", "areaOrder", "areaOrderRetryOutcome", "areaDelete", "areaDeleteRetryOutcome", "manageAreaDelete", "manageAreaDeleteRetryOutcome", "focusGroupOptions", "focusGroupWrite", "focusGroupRetryOutcome", "focusSortOptions", "focusSortWrite", "focusSortRetryOutcome", "taskListSortOptions", "taskListSortWrite", "taskListSortRetryOutcome", "somedaySectionCreateOptions", "somedaySectionCreateWrite", "somedaySectionCreateRetryOutcome", "somedaySectionRenameOptions", "somedaySectionRenameWrite", "somedaySectionRenameRetryOutcome", "somedayProjectSectionMoveWrite", "somedayProjectSectionMoveRetryOutcome", "somedaySectionDeleteOptions", "somedaySectionDeleteWrite", "somedaySectionDeleteRetryOutcome", "somedaySectionTaskOptions", "somedaySectionTaskPrepare", "somedaySectionTaskCommit", "somedaySectionTaskRetryOutcome", "projectFocusOptions", "projectFocusWrite", "projectFocusRetryOutcome", "taskFocusOptions", "taskFocusWrite", "taskFocusRetryOutcome", "focusOrderOptions", "focusOrderWrite", "focusOrderRetryOutcome", "focusSavedFilterOptions", "savedSearchOptions", "focusSavedFilterWrite", "savedSearchWrite", "focusSavedFilterRetryOutcome", "savedSearchRetryOutcome", "projectRenameOptions", "projectRenameWrite", "projectRenameRetryOutcome", "projectFlowOptions", "projectFlowModeOptions", "projectSectionFlowOptions", "projectFlowWrite", "projectFlowRetryOutcome", "projectTaskSortOptions", "projectTaskSortWrite", "projectTaskSortRetryOutcome", "projectTaskOrderWrite", "projectTaskOrderRetryOutcome", "projectNotesEditOptions", "projectNotesReferenceTarget", "projectNotesDraftDirection", "projectNotesWrite", "projectNotesWriteRetryOutcome", "projectTagsEditOptions", "projectTagsWrite", "projectTagsWriteRetryOutcome", "projectAttachmentEditOptions", "projectAttachmentWrite", "projectFileRemoveWrite", "projectAttachmentWriteRetryOutcome", "projectFileRemoveWriteRetryOutcome", "projectStatusOptions", "projectStatusWrite", "projectStatusRetryOutcome", "projectDateOptions", "projectDateWrite", "projectDateRetryOutcome", "projectAreaOptions", "projectAreaWrite", "projectAreaRetryOutcome", "projectCalendarReferenceOptions", "projectCalendarReferenceWrite", "projectCalendarReferenceRetryOutcome"].contains(method), pending == nil { throw CoreHostRejection(error) }
+            if ["mindSweepAdd", "weeklyReviewProjectTaskWrite", "inboxCommit", "inboxSkip", "inboxUndo", "checklistSave", "checklistReset", "projectCreate", "projectCreateRetryOutcome", "projectSectionOptions", "projectSectionCreate", "projectSectionCreateRetryOutcome", "projectSectionRenameOptions", "projectSectionRename", "projectSectionRenameRetryOutcome", "projectSectionDeleteOptions", "projectSectionDelete", "projectSectionDeleteRetryOutcome", "projectSectionOrderOptions", "projectSectionOrder", "projectSectionOrderRetryOutcome", "projectMoveWrite", "projectMoveRetryOutcome", "notificationSetting", "deviceCalendarSetting", "appLockOptions", "appLock", "appLockRetryOutcome", "gtdWorkflowOptions", "gtdPomodoroOptions", "gtdReviewOptions", "gtdInboxOptions", "gtdCaptureAreaOptions", "gtdCaptureParseOptions", "gtdCaptureAudioOptions", "gtdTaskEditorOpenOptions", "gtdTaskEditorPresetOptions", "gtdTaskEditorFieldOptions", "gtdWorkflowDraft", "gtdWorkflow", "gtdWorkflowRetryOutcome", "generalPreferenceOptions", "manageTaxonomyOptions", "managePersonEditOptions", "generalPreference", "manageTaxonomy", "managePersonEdit", "generalPreferenceRetryOutcome", "manageTaxonomyRetryOutcome", "managePersonEditRetryOutcome", "managePersonDeleteOptions", "managePersonDelete", "managePersonDeleteRetryOutcome", "managePersonCreateResolve", "managePersonCreate", "managePersonCreateRetryOutcome", "areaCreateResolve", "areaCreate", "manageAreaCreate", "areaCreateRetryOutcome", "areaColor", "areaColorRetryOutcome", "areaRename", "areaRenameRetryOutcome", "manageAreaEdit", "manageAreaEditRetryOutcome", "areaOrder", "areaOrderRetryOutcome", "areaDelete", "areaDeleteRetryOutcome", "manageAreaDelete", "manageAreaDeleteRetryOutcome", "focusGroupOptions", "focusGroupWrite", "focusGroupRetryOutcome", "focusSortOptions", "focusSortWrite", "focusSortRetryOutcome", "savedFilterTaskOrderWrite", "savedFilterTaskOrderRetryOutcome", "taskListSortOptions", "taskListSortWrite", "taskListSortRetryOutcome", "somedaySectionCreateOptions", "somedaySectionCreateWrite", "somedaySectionCreateRetryOutcome", "somedaySectionRenameOptions", "somedaySectionRenameWrite", "somedaySectionRenameRetryOutcome", "somedayProjectSectionMoveWrite", "somedayProjectSectionMoveRetryOutcome", "somedaySectionDeleteOptions", "somedaySectionDeleteWrite", "somedaySectionDeleteRetryOutcome", "somedaySectionTaskOptions", "somedaySectionTaskPrepare", "somedaySectionTaskCommit", "somedaySectionTaskRetryOutcome", "projectFocusOptions", "projectFocusWrite", "projectFocusRetryOutcome", "taskFocusOptions", "taskFocusWrite", "taskFocusRetryOutcome", "focusOrderOptions", "focusOrderWrite", "focusOrderRetryOutcome", "focusSavedFilterOptions", "savedSearchOptions", "focusSavedFilterWrite", "savedSearchWrite", "focusSavedFilterRetryOutcome", "savedSearchRetryOutcome", "projectRenameOptions", "projectRenameWrite", "projectRenameRetryOutcome", "projectFlowOptions", "projectFlowModeOptions", "projectSectionFlowOptions", "projectFlowWrite", "projectFlowRetryOutcome", "projectTaskSortOptions", "projectTaskSortWrite", "projectTaskSortRetryOutcome", "projectTaskOrderWrite", "projectTaskOrderRetryOutcome", "projectNotesEditOptions", "projectNotesReferenceTarget", "projectNotesDraftDirection", "projectNotesWrite", "projectNotesWriteRetryOutcome", "projectTagsEditOptions", "projectTagsWrite", "projectTagsWriteRetryOutcome", "projectAttachmentEditOptions", "projectAttachmentWrite", "projectFileRemoveWrite", "projectAttachmentWriteRetryOutcome", "projectFileRemoveWriteRetryOutcome", "projectStatusOptions", "projectStatusWrite", "projectStatusRetryOutcome", "projectDateOptions", "projectDateWrite", "projectDateRetryOutcome", "projectAreaOptions", "projectAreaWrite", "projectAreaRetryOutcome", "projectCalendarReferenceOptions", "projectCalendarReferenceWrite", "projectCalendarReferenceRetryOutcome"].contains(method), pending == nil { throw CoreHostRejection(error) }
             throw error
         }
         if pomodoroOwned {
@@ -15286,7 +15290,7 @@ private final class Engine: @unchecked Sendable {
                     throw CoreHostRejection(failure)
                 }
             }
-            if ["focusGroupRetryOutcome", "focusSortRetryOutcome", "taskListSortRetryOutcome", "unassignedAreaColorRetryOutcome", "somedaySectionCreateRetryOutcome", "somedaySectionRenameRetryOutcome", "somedayProjectSectionMoveRetryOutcome", "somedaySectionDeleteRetryOutcome", "somedaySectionOrderRetryOutcome", "somedaySectionTaskRetryOutcome", "projectCreateRetryOutcome", "projectSectionCreateRetryOutcome", "projectSectionRenameRetryOutcome", "projectSectionDeleteRetryOutcome", "projectSectionOrderRetryOutcome", "projectMoveRetryOutcome", "appLockRetryOutcome", "gtdWorkflowRetryOutcome", "generalPreferenceRetryOutcome", "manageTaxonomyRetryOutcome", "managePersonEditRetryOutcome", "managePersonDeleteRetryOutcome", "managePersonCreateRetryOutcome", "areaCreateRetryOutcome", "areaColorRetryOutcome", "areaRenameRetryOutcome", "manageAreaEditRetryOutcome", "areaOrderRetryOutcome", "areaDeleteRetryOutcome", "manageAreaDeleteRetryOutcome", "projectFocusRetryOutcome", "taskFocusRetryOutcome", "focusOrderRetryOutcome", "focusSavedFilterRetryOutcome", "savedSearchRetryOutcome", "projectRenameRetryOutcome", "projectFlowRetryOutcome", "projectTaskSortRetryOutcome", "projectTaskOrderRetryOutcome", "projectNotesWriteRetryOutcome", "projectTagsWriteRetryOutcome", "projectAttachmentWriteRetryOutcome", "projectFileRemoveWriteRetryOutcome", "projectStatusRetryOutcome", "projectDateRetryOutcome", "projectAreaRetryOutcome", "projectCalendarReferenceRetryOutcome"].contains(method) {
+            if ["focusGroupRetryOutcome", "focusSortRetryOutcome", "savedFilterTaskOrderRetryOutcome", "taskListSortRetryOutcome", "unassignedAreaColorRetryOutcome", "somedaySectionCreateRetryOutcome", "somedaySectionRenameRetryOutcome", "somedayProjectSectionMoveRetryOutcome", "somedaySectionDeleteRetryOutcome", "somedaySectionOrderRetryOutcome", "somedaySectionTaskRetryOutcome", "projectCreateRetryOutcome", "projectSectionCreateRetryOutcome", "projectSectionRenameRetryOutcome", "projectSectionDeleteRetryOutcome", "projectSectionOrderRetryOutcome", "projectMoveRetryOutcome", "appLockRetryOutcome", "gtdWorkflowRetryOutcome", "generalPreferenceRetryOutcome", "manageTaxonomyRetryOutcome", "managePersonEditRetryOutcome", "managePersonDeleteRetryOutcome", "managePersonCreateRetryOutcome", "areaCreateRetryOutcome", "areaColorRetryOutcome", "areaRenameRetryOutcome", "manageAreaEditRetryOutcome", "areaOrderRetryOutcome", "areaDeleteRetryOutcome", "manageAreaDeleteRetryOutcome", "projectFocusRetryOutcome", "taskFocusRetryOutcome", "focusOrderRetryOutcome", "focusSavedFilterRetryOutcome", "savedSearchRetryOutcome", "projectRenameRetryOutcome", "projectFlowRetryOutcome", "projectTaskSortRetryOutcome", "projectTaskOrderRetryOutcome", "projectNotesWriteRetryOutcome", "projectTagsWriteRetryOutcome", "projectAttachmentWriteRetryOutcome", "projectFileRemoveWriteRetryOutcome", "projectStatusRetryOutcome", "projectDateRetryOutcome", "projectAreaRetryOutcome", "projectCalendarReferenceRetryOutcome"].contains(method) {
                 do {
                     let value = try invoke(method, arguments: args)
                     if method == "appLockRetryOutcome" {
@@ -15855,6 +15859,12 @@ private final class Engine: @unchecked Sendable {
         }
         if method == "focusSortWrite" {
             do { _ = try invoke("focusSortValidate", arguments: args) }
+            catch let failure as HostFailure where failure.message.hasPrefix("INVALID_INPUT:") {
+                throw CoreHostRejection(failure)
+            }
+        }
+        if method == "savedFilterTaskOrderWrite" {
+            do { _ = try invoke("savedFilterTaskOrderValidate", arguments: args) }
             catch let failure as HostFailure where failure.message.hasPrefix("INVALID_INPUT:") {
                 throw CoreHostRejection(failure)
             }
@@ -18987,6 +18997,10 @@ private final class Engine: @unchecked Sendable {
             try validateFocusSortJournal(command)
             if case .success(let value) = terminal { try validateFocusSortAcknowledgment(command, value: value) }
         }
+        if command.method == "savedFilterTaskOrderWrite" {
+            try validateSavedFilterTaskOrderJournal(command)
+            if case .success(let value) = terminal { try validateSavedFilterTaskOrderAcknowledgment(command, value: value) }
+        }
         if command.method == "taskListSortWrite" {
             try validateTaskListSortJournal(command)
             if case .success(let value) = terminal { try validateTaskListSortAcknowledgment(command, value: value) }
@@ -19933,7 +19947,7 @@ private final class Engine: @unchecked Sendable {
             || (["reminderCompletionCommit", "reminderSnoozeCommit"].contains(method) && message.hasPrefix("STALE_REVISION:"))
             || (["rowQuickStatusCommit", "inlineChecklistCommit", "doneTaskStatusCommit", "doneTaskCompletedAtCommit", "archiveTaskCompletedAtCommit", "referenceTaskBackdateCommit", "rowTaskBackdateCommit", "referenceTaskDestinationCommit", "referenceProjectNextActionCommit"].contains(method) && message.hasPrefix("STALE_REVISION:"))
             || (["referenceTasksRemoveTagCommit", "referenceTasksAddTagCommit", "inboxTasksAddTagCommit", "projectTasksAddTagCommit", "inboxTasksRemoveTagCommit", "projectTasksRemoveTagCommit", "inboxTasksOrganizeCommit", "projectTasksOrganizeCommit", "inboxOrganizeDestinationCreateCommit", "projectOrganizeDestinationCreateCommit", "referenceTasksMoveCommit", "inboxTasksMoveCommit", "projectTasksMoveCommit", "archivedTaskRestoreCommit", "archivedTasksRestoreCommit", "trashItemsRestoreCommit", "trashItemsPurgeCommit", "archivedTasksDeleteCommit", "archivedTasksDeleteUndoCommit", "projectTasksDeleteCommit", "projectTasksDeleteUndoCommit", "taskCompletionCommit", "taskCompletionUndoCommit", "taskDeleteCommit", "taskDeleteUndoCommit", "taskPromoteCommit", "trashTaskRestoreCommit", "trashProjectRestoreCommit", "projectDeleteCommit", "projectDeleteUndoCommit", "projectDuplicateCommit", "projectLifecycleCommit"].contains(method) && message.hasPrefix("STALE_REVISION:"))
-            || (["saveDraft", "draftCommit", "calendarPreference", "focusGroupWrite", "focusSortWrite", "taskListSortWrite", "unassignedAreaColorWrite", "somedaySectionCreateWrite", "somedaySectionRenameWrite", "somedayProjectSectionMoveWrite", "somedaySectionDeleteWrite", "somedaySectionTaskCommit", "boardCommit", "calendarUnscheduleCommit", "calendarDeleteCommit", "calendarComposerCommit", "calendarComposerCreateCommit", "calendarEventTaskCommit", "mindSweepCommit", "weeklyReviewProjectTaskCommit", "inboxPreparedCommit", "inboxUndoCommit", "checklistPreparedCommit", "taskCancellationUndoCommit", "projectCreateCommit", "projectSectionCreateCommit", "projectSectionRenameCommit", "projectSectionDeleteCommit", "projectSectionOrderCommit", "projectMoveCommit", "areaCreateCommit", "manageAreaCreateCommit", "managePersonCreateCommit", "appLockCommit", "gtdWorkflowCommit", "notificationSettingCommit", "iosAITextConfigurationCommit", "iosAITextConfigurationCommitV2", "iosAIRequestTimeoutCommit", "iosAIReasoningEffortCommit", "iosAIGeminiThinkingBudgetCommit", "deviceCalendarSettingCommit", "calendarSubscriptionSettingCommit", "generalPreferenceCommit", "manageTaxonomyCommit", "managePersonEditCommit", "managePersonDeleteCommit", "areaColorCommit", "areaRenameCommit", "manageAreaEditCommit", "areaOrderCommit", "areaDeleteCommit", "manageAreaDeleteCommit", "projectFocusCommit", "taskFocusCommit", "focusOrderCommit", "focusSavedFilterCommit", "savedSearchCommit", "projectRenameCommit", "projectFlowCommit", "projectTaskSortCommit", "projectTaskOrderCommit", "projectNotesWriteCommit", "projectTagsWriteCommit", "projectAttachmentWriteCommit", "projectFileRemoveWriteCommit", "projectStatusCommit", "projectDateCommit", "projectAreaCommit", "projectCalendarReferenceCommit"].contains(method) && message.hasPrefix("STALE_REVISION:"))
+            || (["saveDraft", "draftCommit", "calendarPreference", "focusGroupWrite", "focusSortWrite", "savedFilterTaskOrderWrite", "taskListSortWrite", "unassignedAreaColorWrite", "somedaySectionCreateWrite", "somedaySectionRenameWrite", "somedayProjectSectionMoveWrite", "somedaySectionDeleteWrite", "somedaySectionTaskCommit", "boardCommit", "calendarUnscheduleCommit", "calendarDeleteCommit", "calendarComposerCommit", "calendarComposerCreateCommit", "calendarEventTaskCommit", "mindSweepCommit", "weeklyReviewProjectTaskCommit", "inboxPreparedCommit", "inboxUndoCommit", "checklistPreparedCommit", "taskCancellationUndoCommit", "projectCreateCommit", "projectSectionCreateCommit", "projectSectionRenameCommit", "projectSectionDeleteCommit", "projectSectionOrderCommit", "projectMoveCommit", "areaCreateCommit", "manageAreaCreateCommit", "managePersonCreateCommit", "appLockCommit", "gtdWorkflowCommit", "notificationSettingCommit", "iosAITextConfigurationCommit", "iosAITextConfigurationCommitV2", "iosAIRequestTimeoutCommit", "iosAIReasoningEffortCommit", "iosAIGeminiThinkingBudgetCommit", "deviceCalendarSettingCommit", "calendarSubscriptionSettingCommit", "generalPreferenceCommit", "manageTaxonomyCommit", "managePersonEditCommit", "managePersonDeleteCommit", "areaColorCommit", "areaRenameCommit", "manageAreaEditCommit", "areaOrderCommit", "areaDeleteCommit", "manageAreaDeleteCommit", "projectFocusCommit", "taskFocusCommit", "focusOrderCommit", "focusSavedFilterCommit", "savedSearchCommit", "projectRenameCommit", "projectFlowCommit", "projectTaskSortCommit", "projectTaskOrderCommit", "projectNotesWriteCommit", "projectTagsWriteCommit", "projectAttachmentWriteCommit", "projectFileRemoveWriteCommit", "projectStatusCommit", "projectDateCommit", "projectAreaCommit", "projectCalendarReferenceCommit"].contains(method) && message.hasPrefix("STALE_REVISION:"))
             || (Self.somedayMoveCommits.contains(method)
                 && message.hasPrefix("STALE_REVISION:"))
             || (["somedaySectionOrderWrite", "backupDocumentCommit", "captureLinesCommit"].contains(method) && message.hasPrefix("STALE_REVISION:"))
@@ -21367,6 +21381,20 @@ private final class Engine: @unchecked Sendable {
               try JSONSerialization.data(withJSONObject: result, options: [.sortedKeys])
                 == JSONSerialization.data(withJSONObject: canonical, options: [.sortedKeys]) else {
             throw HostFailure("Malformed Focus sort acknowledgment")
+        }
+    }
+
+    private func validateSavedFilterTaskOrderJournal(_ command: PendingCommand) throws {
+        _ = try invoke("savedFilterTaskOrderValidate", arguments: journalArguments(command))
+    }
+
+    private func validateSavedFilterTaskOrderAcknowledgment(_ command: PendingCommand, value: String) throws {
+        let expected = try invoke("savedFilterTaskOrderValidate", arguments: journalArguments(command))
+        guard let result = try NativeJSON.jsonObject(with: Data(value.utf8)) as? [String: Any],
+              Set(result.keys) == Set(["type", "view", "savedFilterId"]),
+              let canonical = try NativeJSON.jsonObject(with: Data(expected.utf8)) as? [String: Any],
+              Self.equalJSON(result, canonical) else {
+            throw HostFailure("Malformed saved filter order acknowledgment")
         }
     }
 
@@ -26856,7 +26884,7 @@ private final class Engine: @unchecked Sendable {
     private func journalLegacyAndCaptureArguments(_ command: PendingCommand, retainedOrdinary: Bool = false) throws -> [Any] {
 
 
-        if ["complete", "setAreaFilter", "supportPromptShown", "saveDraft", "calendarPreference", "focusGroupWrite", "focusSortWrite", "taskListSortWrite", "unassignedAreaColorWrite", "somedaySectionCreateWrite", "somedaySectionRenameWrite", "somedayProjectSectionMoveWrite", "somedaySectionDeleteWrite", "somedaySectionOrderWrite", "somedaySectionTaskCommit"].contains(command.method) {
+        if ["complete", "setAreaFilter", "supportPromptShown", "saveDraft", "calendarPreference", "focusGroupWrite", "focusSortWrite", "savedFilterTaskOrderWrite", "taskListSortWrite", "unassignedAreaColorWrite", "somedaySectionCreateWrite", "somedaySectionRenameWrite", "somedayProjectSectionMoveWrite", "somedaySectionDeleteWrite", "somedaySectionOrderWrite", "somedaySectionTaskCommit"].contains(command.method) {
 
 
             guard !retainedOrdinary || ["complete", "saveDraft"].contains(command.method) else { throw Self.retainedOrdinaryFailure }
@@ -27833,6 +27861,9 @@ private final class Engine: @unchecked Sendable {
         if ["focusSortOptions", "focusSortWrite", "focusSortRetryOutcome"].contains(method) && json.utf8.count > 2_000_000 {
             throw HostFailure("INVALID_INPUT: Focus sort transport is too large")
         }
+        if ["savedFilterTaskOrderWrite", "savedFilterTaskOrderRetryOutcome"].contains(method) && json.utf8.count > 2_000_000 {
+            throw HostFailure("INVALID_INPUT: Saved filter order transport is too large")
+        }
         if ["taskListSortOptions", "taskListSortWrite", "taskListSortRetryOutcome"].contains(method) && json.utf8.count > 4_096 {
             throw HostFailure("INVALID_INPUT: Task list sort transport is too large")
         }
@@ -28052,6 +28083,17 @@ private final class Engine: @unchecked Sendable {
                     throw HostFailure("INVALID_INPUT: Focus sort needs an exact choice, raw token, and lowercase UUID")
                 }
             }
+        }
+        if ["savedFilterTaskOrderWrite", "savedFilterTaskOrderRetryOutcome"].contains(method) {
+            guard let encoded = args.first as? String, encoded.utf8.count <= 1_000_000,
+                  (try? NativeJSON.hasUniqueObjectKeys(encoded)) == true,
+                  let input = try NativeJSON.jsonObject(with: Data(encoded.utf8)) as? [String: Any],
+                  Set(input.keys) == Set(["requestId", "source", "change"]),
+                  let id = input["requestId"] as? String, id == UUID(uuidString: id)?.uuidString.lowercased(),
+                  let change = input["change"] as? [String: Any], Self.isSavedFilterTaskOrderChange(change) else {
+                throw HostFailure("INVALID_INPUT: Saved filter order needs a list, an exact change, and a lowercase UUID")
+            }
+            try Self.validateSavedFilterTaskOrderSource(input["source"])
         }
         if ["taskListSortOptions", "taskListSortWrite", "taskListSortRetryOutcome"].contains(method) {
             guard let encoded = args.first as? String, encoded.utf8.count <= 4_096,
@@ -29995,6 +30037,62 @@ private final class Engine: @unchecked Sendable {
         }
     }
 
+    private static func isSavedFilterTaskOrderChange(_ change: [String: Any]) -> Bool {
+        let isTaskID: (Any?) -> Bool = { ($0 as? String).map { !$0.isEmpty && $0.utf16.count <= 200 } == true }
+        switch change["type"] as? String {
+        case "activate", "deactivate":
+            return change.count == 1
+        case "move":
+            return Set(change.keys) == Set(["type", "taskId", "after", "expected"]) && isTaskID(change["taskId"])
+                && (change["after"] is NSNull || isTaskID(change["after"]))
+                && (change["expected"] as? String).map { $0.utf16.count <= 100 } == true
+        default:
+            return false
+        }
+    }
+
+    private static func validateSavedFilterTaskOrderSource(_ value: Any?) throws {
+        guard let source = value as? [String: Any], let view = source["view"] as? String,
+              let list = source[view == "focus" ? "controls" : "params"] as? [String: Any],
+              Set(source.keys) == Set(["view", view == "focus" ? "controls" : "params"]), ["focus", "contexts"].contains(view),
+              (list["savedFilterId"] as? String).map({ !$0.isEmpty && $0.utf16.count <= 200 }) == true else {
+            throw HostFailure("INVALID_INPUT: Saved filter order needs a Focus or Contexts list with a saved filter")
+        }
+        if view == "contexts" { try validateContextsBrowsing(list) }
+    }
+
+    private static func validateContextsBrowsing(_ input: [String: Any]) throws {
+        let legacyFields: Set<String> = ["tokens", "matchMode", "searchQuery", "offset", "limit", "revision"]
+        let enhancedFields: Set<String> = ["filters", "filterEdit", "savedFilterId", "preservedCriteria", "filterSheetOpen", "filterPicker", "savedFiltersWindow", "sortOverride"]
+        let enhanced = input["filters"] != nil
+        guard Set(input.keys).isSubset(of: enhanced ? legacyFields.union(enhancedFields) : legacyFields),
+              !enhanced || input["filters"] is [String: Any],
+              input["filterEdit"] == nil || input["filterEdit"] is [String: Any],
+              input["preservedCriteria"] == nil || input["preservedCriteria"] is [String: Any],
+              input["savedFilterId"] == nil || input["savedFilterId"] is NSNull
+                || (input["savedFilterId"] as? String).map({ !$0.isEmpty && $0.utf16.count <= 200 }) == true,
+              input["filterSheetOpen"] == nil || Self.isBoolean(input["filterSheetOpen"]),
+              input["sortOverride"] == nil || input["sortOverride"] is NSNull
+                || (input["sortOverride"] as? String).map({ !$0.isEmpty && $0.utf16.count <= 100 }) == true else {
+            throw HostFailure("Unsupported native Contexts browsing input")
+        }
+        if let filters = input["filters"] { try Self.validateContextsFilters(filters) }
+        for name in ["filterPicker", "savedFiltersWindow"] {
+            guard let raw = input[name] else { continue }
+            guard let window = raw as? [String: Any],
+                  Set(window.keys).isSubset(of: name == "filterPicker" ? ["name", "query", "offset", "limit", "revision"] : ["offset", "limit", "revision"]),
+                  window["offset"] == nil || (Self.isInteger(window["offset"]) && (0...9_007_199_254_740_991).contains((window["offset"] as? NSNumber)?.doubleValue ?? -1)),
+                  window["limit"] == nil || (Self.isInteger(window["limit"]) && (1...100).contains((window["limit"] as? NSNumber)?.doubleValue ?? 0)),
+                  window["revision"] == nil || window["revision"] is String,
+                  ((window["offset"] as? NSNumber)?.doubleValue ?? 0) == 0 || window["revision"] is String,
+                  name != "filterPicker" || ["projects", "tokens"].contains(window["name"] as? String ?? ""),
+                  window["query"] == nil || (window["query"] as? String).map({ $0.utf16.count <= 500 }) == true,
+                  name != "savedFiltersWindow" || (window["offset"] != nil && window["limit"] != nil) else {
+                throw HostFailure("Unsupported native Contexts filter window")
+            }
+        }
+    }
+
     private func validateMenuAndDraftArguments(_ method: String, _ args: [Any], _ json: String, allowPreparedDates: Bool) throws {
         if ["doneBulkTagInput", "referenceBulkTagInput", "inboxBulkTagInput"].contains(method) {
             guard let tag = args.first as? String, tag.utf16.count <= 2_000 else {
@@ -30002,7 +30100,7 @@ private final class Engine: @unchecked Sendable {
             }
         }
         if method == "menuRead" {
-            guard let name = args[0] as? String, ["more", "savedSearch", "widgetList", "projects", "projectOpenTasks", "projectDetailView", "projectTaskOrderView", "projectDetailFilterView", "projectDetailFilterOptions", "waiting", "someday", "reference", "history", "done", "bulk", "archive", "archiveTokens", "inboxTokens", "trash", "contexts", "focus", "focusSection", "focusControls", "collection", "reviewOverview", "reviewProjectCompletionOptions", "dailyReview", "weeklyReview", "weeklyReviewList", "calendar", "calendarItem", "calendarPreferences", "board", "boardList", "settingsMenu", "dataSettings", "dataBackup", "dataCsvExport", "dataTaskNotesExport", "generalSettings", "manageSettings", "manageAreas", "managePeople", "manageContexts", "manageTags", "managePersonCreateCheck", "manageTaxonomyCheck", "managePersonEditCheck", "somedaySections", "markdownToolbarActions", "markdownToolbarApply", "markdownTextChange", "markdownReferences", "htmlPaste", "projectRepeatOptions", "linkTitleTarget", "syncBadge", "moveDialog", "focusRowMenus", "captureOneTask"].contains(name),
+            guard let name = args[0] as? String, ["more", "savedSearch", "widgetList", "projects", "projectOpenTasks", "projectDetailView", "projectTaskOrderView", "projectDetailFilterView", "projectDetailFilterOptions", "waiting", "someday", "reference", "history", "done", "bulk", "archive", "archiveTokens", "inboxTokens", "trash", "contexts", "focus", "focusSection", "focusControls", "savedFilterTaskOrder", "collection", "reviewOverview", "reviewProjectCompletionOptions", "dailyReview", "weeklyReview", "weeklyReviewList", "calendar", "calendarItem", "calendarPreferences", "board", "boardList", "settingsMenu", "dataSettings", "dataBackup", "dataCsvExport", "dataTaskNotesExport", "generalSettings", "manageSettings", "manageAreas", "managePeople", "manageContexts", "manageTags", "managePersonCreateCheck", "manageTaxonomyCheck", "managePersonEditCheck", "somedaySections", "markdownToolbarActions", "markdownToolbarApply", "markdownTextChange", "markdownReferences", "htmlPaste", "projectRepeatOptions", "linkTitleTarget", "syncBadge", "moveDialog", "focusRowMenus", "captureOneTask"].contains(name),
                   let json = args[1] as? String else {
                 throw HostFailure("Unsupported native menu read or JSON object input")
             }
@@ -30310,36 +30408,17 @@ private final class Engine: @unchecked Sendable {
                 }
             }
             if name == "contexts" {
-                let legacyFields: Set<String> = ["tokens", "matchMode", "searchQuery", "offset", "limit", "revision"]
-                let enhancedFields: Set<String> = ["filters", "filterEdit", "savedFilterId", "preservedCriteria", "filterSheetOpen", "filterPicker", "savedFiltersWindow", "sortOverride"]
-                let enhanced = input["filters"] != nil
-                guard json.utf8.count <= 2_000_000, (try? NativeJSON.hasUniqueObjectKeys(json)) == true,
-                      Set(input.keys).isSubset(of: enhanced ? legacyFields.union(enhancedFields) : legacyFields),
-                      !enhanced || input["filters"] is [String: Any],
-                      input["filterEdit"] == nil || input["filterEdit"] is [String: Any],
-                      input["preservedCriteria"] == nil || input["preservedCriteria"] is [String: Any],
-                      input["savedFilterId"] == nil || input["savedFilterId"] is NSNull
-                        || (input["savedFilterId"] as? String).map({ !$0.isEmpty && $0.utf16.count <= 200 }) == true,
-                      input["filterSheetOpen"] == nil || Self.isBoolean(input["filterSheetOpen"]),
-                      input["sortOverride"] == nil || input["sortOverride"] is NSNull
-                        || (input["sortOverride"] as? String).map({ !$0.isEmpty && $0.utf16.count <= 100 }) == true else {
+                guard json.utf8.count <= 2_000_000, (try? NativeJSON.hasUniqueObjectKeys(json)) == true else {
                     throw HostFailure("Unsupported native Contexts browsing input")
                 }
-                if let filters = input["filters"] { try Self.validateContextsFilters(filters) }
-                for name in ["filterPicker", "savedFiltersWindow"] {
-                    guard let raw = input[name] else { continue }
-                    guard let window = raw as? [String: Any],
-                          Set(window.keys).isSubset(of: name == "filterPicker" ? ["name", "query", "offset", "limit", "revision"] : ["offset", "limit", "revision"]),
-                          window["offset"] == nil || (Self.isInteger(window["offset"]) && (0...9_007_199_254_740_991).contains((window["offset"] as? NSNumber)?.doubleValue ?? -1)),
-                          window["limit"] == nil || (Self.isInteger(window["limit"]) && (1...100).contains((window["limit"] as? NSNumber)?.doubleValue ?? 0)),
-                          window["revision"] == nil || window["revision"] is String,
-                          ((window["offset"] as? NSNumber)?.doubleValue ?? 0) == 0 || window["revision"] is String,
-                          name != "filterPicker" || ["projects", "tokens"].contains(window["name"] as? String ?? ""),
-                          window["query"] == nil || (window["query"] as? String).map({ $0.utf16.count <= 500 }) == true,
-                          name != "savedFiltersWindow" || (window["offset"] != nil && window["limit"] != nil) else {
-                        throw HostFailure("Unsupported native Contexts filter window")
-                    }
+                try Self.validateContextsBrowsing(input)
+            }
+            if name == "savedFilterTaskOrder" {
+                guard json.utf8.count <= 1_000_000, (try? NativeJSON.hasUniqueObjectKeys(json)) == true,
+                      Set(input.keys) == Set(["source"]) else {
+                    throw HostFailure("INVALID_INPUT: Saved filter order needs exactly one list")
                 }
+                try Self.validateSavedFilterTaskOrderSource(input["source"])
             }
             let focusFields: [String: Set<String>] = [
                 "focus": ["limit", "controls", "controlEdit", "todayWidgetFilter"],

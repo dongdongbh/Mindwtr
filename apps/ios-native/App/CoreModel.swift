@@ -290,6 +290,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             }
             if referenceSortRequest == nil, let caller = taskListSortCaller,
                selectedSurface != taskListSortSurface(caller) { retireTaskListSort() }
+            if oldValue != selectedSurface, savedFilterOrderPresented, savedFilterOrderRequest == nil { dismissFocusOrder() }
             if oldValue != selectedSurface && (oldValue == .project || selectedSurface == .project) {
                 clearProjectTaskSelection()
             }
@@ -1149,6 +1150,9 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     private(set) var focusOrderError: String?
     private var focusOrderCurrent = false
     private var focusOrderRequest: String?
+    private(set) var savedFilterOrderPresented = false
+    private var savedFilterOrderRequest: String?
+    private var savedFilterOrderExpectedResult: CoreObject?
     private(set) var focusSavedFilterOperation: CoreObject = [:]
     private(set) var focusSavedFilterDialog: CoreObject = [:]
     var focusSavedFilterName = ""
@@ -4429,8 +4433,8 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             && (focusSavedFilterOperation.text("type") != "save" || !focusSavedFilterName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
     }
     var focusOrderInputEnabled: Bool {
-        ready && selectedSurface == .focus && focusOrderPresented && focusOrderCurrent
-            && focusOrderView.flag("canReorder") && !busy && !retryNeeded && focusOrderRequest == nil
+        ready && [.focus, .contexts].contains(selectedSurface) && focusOrderPresented && focusOrderCurrent
+            && focusOrderView.flag("canReorder") && !busy && !retryNeeded && focusOrderRequest == nil && savedFilterOrderRequest == nil
             && !taskCoversList && !capturePresented && !areaPickerPresented && !morePresented
     }
     var reviewActionsEnabled: Bool { reviewActions(shown: false) }
@@ -5088,7 +5092,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
     var contextsControlsEnabled: Bool {
         ready && selectedSurface == .contexts && !contexts.isEmpty && !busy && !retryNeeded && !taskCoversList && !areaPickerPresented
-            && !contextsSortPresented && !contextsFiltersPresented && !focusSavedFilterPresented && !appLockConcealed
+            && !contextsSortPresented && !contextsFiltersPresented && !focusSavedFilterPresented && !focusOrderPresented && !appLockConcealed
     }
     var contextsActionsEnabled: Bool { contextsControlsEnabled && contextsCurrent }
     var contextsFilterControlsEnabled: Bool { contextsFilterTypingOpen && textInputAdmitted }
@@ -9396,6 +9400,15 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                     selectedSurface = .focus
                     focusState = result.object("controls")
                 }
+            } else if recovery.text("method") == "savedFilterTaskOrderWrite" {
+                let result = recovery.object("result")
+                if result.text("view") == "contexts" {
+                    selectedSurface = .contexts
+                    contextsSelection = ["filters": CoreObject(), "tokens": [String](), "matchMode": "all", "savedFilterId": result.text("savedFilterId")]
+                } else {
+                    selectedSurface = .focus
+                    focusState = ["savedFilterId": result.text("savedFilterId")]
+                }
             } else if ["taskFocusCommit", "focusGroupWrite", "focusSortWrite", "focusOrderCommit"].contains(recovery.text("method")) {
                 selectedSurface = .focus
             } else if recovery.text("method") == "taskListSortWrite" {
@@ -13632,8 +13645,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
               somedayMoveCreatedSectionID == nil else { return }
         if morePresented { morePresented = false }
         if surface == .focus, selectedSurface == .focus, focusMainControls != nil {
-            if focusOrderPresented { focusOrderPresented = false }
-            if focusOrderCurrent { focusOrderCurrent = false }
+            if focusOrderPresented { dismissFocusOrder() }
             returnToMainFocusControls()
             await refresh(keepsPreferences: true)
             return
@@ -13641,8 +13653,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         guard selectedSurface != surface else { return }
         if projectTaskOrderPresented { projectTaskOrderPresented = false }
         if projectTaskOrderCurrent { projectTaskOrderCurrent = false }
-        if focusOrderPresented { focusOrderPresented = false }
-        if focusOrderCurrent { focusOrderCurrent = false }
+        if focusOrderPresented { dismissFocusOrder() }
         selectedSurface = surface
         await refresh(keepsPreferences: true, navigation: true)
     }
@@ -29983,7 +29994,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         input["filters"] = selection.object("filters")
         input["filterSheetOpen"] = contextsFiltersPresented
         if !selection.text("savedFilterId").isEmpty {
-            input["sortOverride"] = contextsSavedFilterSort.flatMap { $0.filterID == selection.text("savedFilterId") ? $0.sortBy : nil } ?? NSNull()
+            input["sortOverride"] = contextsSavedFilterSortOverride(selection)
         }
         input["searchQuery"] = search
         input["offset"] = offset
@@ -29998,6 +30009,11 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             input["savedFiltersWindow"] = ["offset": savedOffset, "limit": 100, "revision": revision as Any]
         }
         return try await query("menuRead", ["contexts", try json(input)])
+    }
+
+    private func contextsSavedFilterSortOverride(_ selection: CoreObject) -> Any {
+        guard let chosen = contextsSavedFilterSort, chosen.filterID == selection.text("savedFilterId") else { return NSNull() }
+        return chosen.sortBy
     }
 
     private func contextsCanonicalSelection(_ selection: CoreObject, from value: CoreObject) throws -> CoreObject {
@@ -30123,6 +30139,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 contexts = next
                 contextsCurrent = true
                 await pruneStatusListSelection(.contexts)
+                if savedFilterOrderPresented { await readSavedFilterOrder(allowed: allowed) }
                 return
             } catch {
                 guard allowed() else { return }
@@ -31332,6 +31349,8 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     private func retireTaskListSortHost() {
         referenceSortRequest = nil
         referenceSortExpectedResult = nil
+        savedFilterOrderRequest = nil
+        savedFilterOrderExpectedResult = nil
         retireTaskListSort()
     }
 
@@ -31466,7 +31485,26 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
 
     private func chooseContextsSavedFilterSort(_ sortBy: String, savedFilterID: String) async {
-        contextsSavedFilterSort = (savedFilterID, sortBy)
+        guard let owner = taskListSortHost else { return }
+        let manual = sortBy == "manual"
+        let ordered = referenceSortOptions.objects("choices").contains { $0.text("value") == "manual" && $0.flag("selected") }
+        let source = savedFilterOrderSource
+        if !manual { contextsSavedFilterSort = (savedFilterID, sortBy) }
+        else if !ordered { contextsSavedFilterSort = nil }
+        if manual != ordered {
+            busy = true
+            referenceSortError = nil
+            do { try await writeSavedFilterOrder(["type": manual ? "activate" : "deactivate"], source: source) }
+            catch {
+                if host === owner {
+                    await handleSavedFilterOrderError(error)
+                    finishOperation()
+                }
+                return
+            }
+            guard host === owner else { return }
+        }
+        defer { if manual != ordered, host === owner { finishOperation() } }
         retireTaskListSort()
         contextsLoadedDepth = pageSize
         await refreshTaskListSortCaller(.contexts)
@@ -31518,7 +31556,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     private func retryTaskListSort(_ caller: TaskListSortCaller) async {
         if heldWhileBusy({ [weak self] in await self?.retryTaskListSort(caller) }) { return }
         guard taskListSortCaller == caller else { return }
-        if referenceSortRequest != nil { await retry() }
+        if referenceSortRequest != nil || savedFilterOrderRequest != nil { await retry() }
         else { await readTaskListSortOptions() }
     }
 
@@ -49218,6 +49256,15 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 await readFocus(ownsOperation: true)
                 return
             }
+            if let request = savedFilterOrderRequest {
+                let result: CoreObject
+                if let acknowledgment { result = try decode(acknowledgment) }
+                else { result = try await query("savedFilterTaskOrderRetryOutcome", [request]) }
+                try acknowledgeSavedFilterOrder(result)
+                if contextsSortPresented { retireTaskListSort() }
+                await refreshSavedFilterCaller()
+                return
+            }
             if let request = referenceSortRequest {
                 let result: CoreObject
                 if let acknowledgment { result = try decode(acknowledgment) }
@@ -49899,6 +49946,10 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             }
             if focusOrderRequest != nil {
                 await handleFocusOrderError(error)
+                return
+            }
+            if savedFilterOrderRequest != nil {
+                await handleSavedFilterOrderError(error)
                 return
             }
             if referenceSortRequest != nil {
@@ -50802,7 +50853,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
 
     func openFocusOrder() async {
         if heldWhileBusy({ [weak self] in await self?.openFocusOrder() }) { return }
-        guard focusActionsEnabled, !focus.object("controls").object("reorder").isEmpty else { return }
+        guard focusActionsEnabled, !focus.object("controls").object("reorder").isEmpty || !savedFilterOrderControl.isEmpty else { return }
         busy = true
         focusOrderError = nil
         defer { finishOperation() }
@@ -50810,21 +50861,178 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         focusGeneration += 1
         await readFocus(ownsOperation: true)
         guard focusCurrent else { return }
-        focusOrderPresented = true
-        focusOrderShowHint = true
+        presentFocusOrder(savedFilter: !savedFilterOrderControl.isEmpty)
         await readFocusOrder(generation: focusGeneration, ownsOperation: true)
     }
 
-    func closeFocusOrder() {
-        if heldWhileBusy({ [weak self] in self?.closeFocusOrder() }) { return }
-        guard !busy, !retryNeeded, focusOrderRequest == nil else { return }
+    func openContextsOrder() async {
+        if heldWhileBusy({ [weak self] in await self?.openContextsOrder() }) { return }
+        if heldForOpenTask({ await $0.openContextsOrder() }) { return }
+        guard contextsActionsEnabled, !statusListSelectionMode, !savedFilterOrderControl.isEmpty else { return }
+        busy = true
+        focusOrderError = nil
+        defer { finishOperation() }
+        contextsReadTask?.cancel()
+        contextsGeneration += 1
+        await readContexts(ownsOperation: true)
+        guard contextsCurrent, !savedFilterOrderControl.isEmpty else { return }
+        presentFocusOrder(savedFilter: true)
+        let generation = contextsGeneration
+        await readSavedFilterOrder(allowed: { self.contextsReadAllowed(generation, ownsOperation: true) })
+    }
+
+    private func presentFocusOrder(savedFilter: Bool) {
+        focusOrderView = [:]
+        focusOrderCurrent = false
+        savedFilterOrderPresented = savedFilter
+        focusOrderPresented = true
+        focusOrderShowHint = true
+    }
+
+    private func dismissFocusOrder() {
         focusOrderPresented = false
+        savedFilterOrderPresented = false
         focusOrderCurrent = false
         focusOrderView = [:]
         focusOrderError = nil
     }
 
+    var savedFilterOrderControl: CoreObject {
+        selectedSurface == .contexts ? contexts.object("taskOrder") : focus.object("controls").object("taskOrder")
+    }
+
+    var focusOrderLabels: CoreObject {
+        guard savedFilterOrderPresented else { return focus.object("controls").object("reorder") }
+        return ["title": focusOrderView.text("title"), "hint": label("focus.reorderHint"),
+                "moveUpLabel": label("projects.moveUp"), "moveDownLabel": label("projects.moveDown")]
+    }
+
+    private var savedFilterOrderSource: CoreObject {
+        guard selectedSurface == .contexts else { return ["view": "focus", "controls": focusState] }
+        var params = contextsSelection.filter { ["tokens", "matchMode", "filters", "savedFilterId", "preservedCriteria"].contains($0.key) }
+        params["searchQuery"] = contextsSearchText
+        params["sortOverride"] = contextsSavedFilterSortOverride(contextsSelection)
+        return ["view": "contexts", "params": params]
+    }
+
+    private func readSavedFilterOrder(allowed: () -> Bool) async {
+        guard savedFilterOrderPresented, savedFilterOrderRequest == nil else { return }
+        focusOrderCurrent = false
+        do {
+            let reply = try await query("menuRead", ["savedFilterTaskOrder", try json(["source": savedFilterOrderSource])])
+            guard allowed(), savedFilterOrderPresented, savedFilterOrderRequest == nil else { return }
+            guard Set(reply.keys) == Set(["order"]) else { throw CocoaError(.coderReadCorrupt) }
+            if reply["order"] is NSNull { dismissFocusOrder(); return }
+            let order = reply.object("order")
+            let items = order.objects("items")
+            guard Set(order.keys) == Set(["title", "orderToken", "items"]), !order.text("title").isEmpty,
+                  !order.text("orderToken").isEmpty, order["items"] is [CoreObject], items.count <= 500,
+                  items.allSatisfy({ Set($0.keys) == Set(["type", "row"]) && $0.text("type") == "task"
+                      && Set($0.object("row").keys) == Set(["id", "title", "status"]) && !$0.object("row").text("id").isEmpty }),
+                  Set(items.map { Data($0.object("row").text("id").utf8) }).count == items.count else {
+                throw CocoaError(.coderReadCorrupt)
+            }
+            if items.isEmpty { dismissFocusOrder(); return }
+            focusOrderView = ["canReorder": true, "title": order.text("title"), "orderToken": order.text("orderToken"),
+                              "rows": savedFilterOrderRows(items.map { $0.object("row") })]
+            focusOrderCurrent = true
+            focusOrderError = nil
+        } catch {
+            guard allowed(), savedFilterOrderPresented else { return }
+            focusOrderError = label("settings.feedback.actionFailed")
+        }
+    }
+
+    private func savedFilterOrderRows(_ rows: [CoreObject]) -> [CoreObject] {
+        let position = label("focus.reorderPosition").replacingOccurrences(of: "{{count}}", with: String(rows.count))
+        return rows.enumerated().map { index, row -> CoreObject in
+            let title = row.text("title")
+            let place = position.replacingOccurrences(of: "{{position}}", with: String(index + 1))
+                .replacingOccurrences(of: "{{title}}", with: title)
+            return ["id": row.text("id"), "title": title, "positionLabel": place, "moveUp": index > 0, "moveDown": index < rows.count - 1]
+        }
+    }
+
+    private func cancelSavedFilterCallerReads() {
+        if selectedSurface == .contexts {
+            contextsReadTask?.cancel()
+            contextsGeneration += 1
+        } else {
+            focusReadTask?.cancel()
+            focusGeneration += 1
+        }
+    }
+
+    private func saveSavedFilterOrder(_ rows: [CoreObject], movedTo place: Int) async {
+        guard focusOrderInputEnabled, rows.indices.contains(place) else { return }
+        let after: Any = place == 0 ? NSNull() : rows[place - 1].text("id")
+        let move: CoreObject = ["type": "move", "taskId": rows[place].text("id"), "after": after,
+                                "expected": focusOrderView.text("orderToken")]
+        focusOrderShowHint = false
+        busy = true
+        focusOrderError = nil
+        cancelSavedFilterCallerReads()
+        defer { finishOperation() }
+        focusOrderView["rows"] = savedFilterOrderRows(rows)
+        do {
+            try await writeSavedFilterOrder(move, source: savedFilterOrderSource)
+            UISelectionFeedbackGenerator().selectionChanged()
+            await refreshSavedFilterCaller()
+        } catch { await handleSavedFilterOrderError(error) }
+    }
+
+    private func writeSavedFilterOrder(_ change: CoreObject, source: CoreObject) async throws {
+        let view = source.text("view")
+        savedFilterOrderExpectedResult = ["type": change.text("type"), "view": view,
+                                          "savedFilterId": source.object(view == "focus" ? "controls" : "params").text("savedFilterId")]
+        let request = try json(["requestId": UUID().uuidString.lowercased(), "source": source, "change": change])
+        savedFilterOrderRequest = request
+        try acknowledgeSavedFilterOrder(await query("savedFilterTaskOrderWrite", [request]))
+    }
+
+    private func acknowledgeSavedFilterOrder(_ result: CoreObject) throws {
+        guard savedFilterOrderRequest != nil, let expected = savedFilterOrderExpectedResult,
+              try json(result).utf8.elementsEqual(json(expected).utf8) else { throw CocoaError(.coderReadCorrupt) }
+        savedFilterOrderRequest = nil
+        savedFilterOrderExpectedResult = nil
+        focusOrderCurrent = false
+        focusOrderError = nil
+        focusGroupError = nil
+        referenceSortError = nil
+        if selectedSurface == .focus {
+            focusCurrent = false
+            focusLoadedDepth = [:]
+        }
+        retryNeeded = false
+        error = nil
+    }
+
+    private func handleSavedFilterOrderError(_ failure: Error) async {
+        let reordering = savedFilterOrderPresented
+        if savedFilterOrderRequest != nil && isDefiniteRejection(failure) {
+            savedFilterOrderRequest = nil
+            savedFilterOrderExpectedResult = nil
+            retryNeeded = false
+            if contextsSortPresented { referenceSortOptions = [:] }
+            await refreshSavedFilterCaller()
+        } else { retryNeeded = savedFilterOrderRequest != nil }
+        let message = label(retryNeeded ? "settings.feedback.saveFailed" : "settings.feedback.actionFailed")
+        if reordering { focusOrderError = savedFilterOrderPresented ? message : nil }
+        else if selectedSurface == .focus { focusGroupError = message }
+        else { referenceSortError = message }
+    }
+
+    func closeFocusOrder() {
+        if heldWhileBusy({ [weak self] in self?.closeFocusOrder() }) { return }
+        guard !busy, !retryNeeded, focusOrderRequest == nil, savedFilterOrderRequest == nil else { return }
+        dismissFocusOrder()
+    }
+
     private func readFocusOrder(generation: Int, ownsOperation: Bool) async {
+        if savedFilterOrderPresented {
+            await readSavedFilterOrder(allowed: { self.focusReadAllowed(generation, ownsOperation: ownsOperation) })
+            return
+        }
         guard focusOrderPresented, focusOrderRequest == nil else { return }
         focusOrderCurrent = false
         do {
@@ -50853,12 +51061,11 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     func retryFocusOrder() async {
         if heldWhileBusy({ [weak self] in await self?.retryFocusOrder() }) { return }
         if retryNeeded { await retry(); return }
-        guard !busy, focusOrderPresented, selectedSurface == .focus else { return }
+        guard !busy, focusOrderPresented, [.focus, .contexts].contains(selectedSurface) else { return }
         busy = true
         defer { finishOperation() }
-        focusReadTask?.cancel()
-        focusGeneration += 1
-        await readFocus(ownsOperation: true)
+        cancelSavedFilterCallerReads()
+        await refreshSavedFilterCaller()
     }
 
     func moveFocusTask(from source: IndexSet, to destination: Int) async {
@@ -50866,6 +51073,12 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         var ids = focusOrderView.objects("rows").map { $0.text("id") }
         guard ids.indices.contains(index), (0...ids.count).contains(destination),
               destination != index, destination != index + 1 else { return }
+        if savedFilterOrderPresented {
+            var rows = focusOrderView.objects("rows")
+            rows.move(fromOffsets: source, toOffset: destination)
+            await saveSavedFilterOrder(rows, movedTo: destination > index ? destination - 1 : destination)
+            return
+        }
         ids.move(fromOffsets: source, toOffset: destination)
         await saveFocusOrder(ids)
     }
@@ -50873,6 +51086,11 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     func moveFocusTask(_ row: CoreObject, up: Bool) async {
         if heldWhileBusy({ [weak self] in await self?.moveFocusTask(row, up: up) }) { return }
         if heldForOpenTask({ await $0.moveFocusTask(row, up: up) }) { return }
+        if savedFilterOrderPresented {
+            guard let index = focusOrderView.objects("rows").firstIndex(where: { $0.text("id") == row.text("id") }) else { return }
+            await moveFocusTask(from: IndexSet(integer: index), to: up ? index - 1 : index + 2)
+            return
+        }
         guard focusOrderInputEnabled, let ids = row[up ? "moveUp" : "moveDown"] as? [String] else { return }
         await saveFocusOrder(ids)
     }
@@ -51280,7 +51498,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
 
     func setFocusSort(_ sortBy: String) async {
-        guard focusControlsEnabled, focusPanel == "view", focusGroupRequest == nil, focusSortRequest == nil else { return }
+        guard focusControlsEnabled, focusPanel == "view", focusGroupRequest == nil, focusSortRequest == nil, savedFilterOrderRequest == nil else { return }
         busy = true
         focusGroupError = nil
         defer { finishOperation() }
@@ -51289,6 +51507,14 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             focusGeneration += 1
             await readFocus(ownsOperation: true)
             guard focusCurrent else { throw CocoaError(.fileReadUnknown) }
+            let ordered = focusSortSelected("manual")
+            if sortBy == "manual" || ordered {
+                guard sortBy != "manual" || !ordered else { return }
+                try await writeSavedFilterOrder(["type": ordered ? "deactivate" : "activate"], source: savedFilterOrderSource)
+                await readFocus(ownsOperation: true)
+                guard focusCurrent else { throw CocoaError(.fileReadUnknown) }
+                if sortBy == "manual" || focusSortSelected(sortBy) { return }
+            }
             let options = try await query("focusSortOptions", [try json(["controls": focusState])])
             let controls = options.object("controls")
             let expected = options.object("expected")
@@ -51309,7 +51535,14 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             focusSortRequest = request
             try acknowledgeFocusSort(await query("focusSortWrite", [request]))
             await readFocus(ownsOperation: true)
-        } catch { await handleFocusSortWriteError(error) }
+        } catch {
+            if savedFilterOrderRequest != nil { await handleSavedFilterOrderError(error) }
+            else { await handleFocusSortWriteError(error) }
+        }
+    }
+
+    private func focusSortSelected(_ sortBy: String) -> Bool {
+        focus.object("controls").object("view").object("sort").objects("options").contains { $0.text("value") == sortBy && $0.flag("selected") }
     }
 
     private func acknowledgeFocusSort(_ result: CoreObject) throws {

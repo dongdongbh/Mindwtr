@@ -171,6 +171,14 @@ RN's App Intents and Siri code lives in `apps/mobile`; this client compiles only
 - Notes: Reorder refuses more than 100 displayed rows; its button carries RN's translated VoiceOver hint (`focus.reorderScreenHint`). Filters reset on restart, but section folds and Show details persist on the device.
 - Notes: Focus task dates show Today, Tomorrow, or a full localized weekday for the next six days, with explicit times retained. Start uses an arrow and Due a calendar; accessible labels retain the field and exact date. Past dates and dates at least seven days away stay exact. Labels refresh at local midnight and when the app returns to the foreground.
 
+## My order in a saved filter
+
+- Reach: Focus or Contexts › a saved filter › Sort (in Focus: view options) › My order. The choice shows only while a saved filter is on. Then Reorder opens the order screen; Done closes it. In Focus, Reorder sits next to the first section title. In Contexts it sits above the rows, and is hidden while you select tasks.
+- Selectors: `focus-sort-manual`, `contexts-sort-manual`, `focus-reorder-toggle`, `contexts-reorder-toggle`, `focus-reorder-title`, `focus-reorder-list`, `focus-reorder-row-` (+ task ID), `focus-reorder-done`
+- Code: `apps/ios-native/App/CoreModel.swift`, `apps/ios-native/App/InboxScreen.swift`, `apps/ios-native/App/ContextsScreen.swift`, `apps/ios-native/Sources/MindwtrNativeCore/CoreHost.swift`, `packages/core/src/native-host-contract-saved-filter-task-order.ts`
+- Checks: `apps/ios-native/App/UITests/FoundationUITests.swift` (testMyOrder…), `apps/ios-native/Tests/MindwtrNativeCoreTests/CoreHostTests.swift` (testMyOrderOfASavedFilterIsOfferedWrittenCheckedAndSurvivesARestart), `packages/core/src/native-host-contract-saved-filter-task-order.test.ts`, `apps/android-native/bundle/host-ios-focus-widget-filter.test.ts`
+- Notes: Each saved filter keeps its own order (#1590). The order screen is the one of Today's Focus: drag handles, and Move up and Move down actions for VoiceOver. It lists all tasks of the filter in one list, without Upcoming, 500 at most. The first time, My order starts with the order on the screen. Another sort choice turns it off and keeps the places. New tasks go to the end. The list widget of the filter, and the Today widget while Focus shows the filter, use the same order. A write that fails stays in the journal, and Retry sends the same move again.
+
 ## Eisenhower matrix
 
 - Reach: Settings › GTD › Features › Eisenhower matrix (shown while Priorities is on; stored as `features.matrix`). Then Tab bar › Focus › view options › Group › Eisenhower matrix. The choice chip is `focus-group-matrix`; group headers are `focus-group-header-matrix:<quadrant>`.

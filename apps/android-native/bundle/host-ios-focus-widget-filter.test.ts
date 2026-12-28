@@ -23,6 +23,18 @@ const focusRead = () => {
     return { read, contractInputs, cached };
 };
 
+const cacheStart = entry.indexOf('const cacheIOSFocusWidgetFilter = ');
+const cacheSource = new Bun.Transpiler({ loader: 'ts' }).transformSync(
+    `${entry.slice(cacheStart, entry.indexOf('\n};', cacheStart) + 3)}\nglobalThis.cache = cacheIOSFocusWidgetFilter;`,
+);
+const cachedFilter = (widgetFilter: Record<string, unknown>) => {
+    const filters: unknown[] = [];
+    const context = { __mindwtrHostPlatform: 'ios', setFocusWidgetFilter: (filter: unknown) => filters.push(filter) } as Record<string, unknown>;
+    vm.runInNewContext(cacheSource, context);
+    (context.cache as (focus: unknown) => void)({ controls: { widgetFilter } });
+    return filters[0];
+};
+
 describe('native iOS Today widget filter hold', () => {
     it('keeps the Today widget filter while a widget saved list is open on Focus', () => {
         const { read, contractInputs, cached } = focusRead();
@@ -36,5 +48,11 @@ describe('native iOS Today widget filter hold', () => {
         read({ limit: 50, controls: { savedFilterId: null } });
         expect(contractInputs).toEqual([{ limit: 50, controls: { savedFilterId: null } }]);
         expect(cached).toHaveLength(1);
+    });
+
+    it('tells the Today widget which saved filter owns the order', () => {
+        expect(cachedFilter({ criteria: {}, sortBy: 'manual', sortOrder: null, savedFilterId: 'desk' }))
+            .toEqual({ criteria: {}, sortBy: 'manual', sortOrder: undefined, savedFilterId: 'desk' });
+        expect(Object.keys(cachedFilter({ criteria: {}, sortBy: 'due', sortOrder: 'asc' }) as object)).not.toContain('savedFilterId');
     });
 });

@@ -867,7 +867,8 @@ let todayWidgetFilterHeld = false;
 const cacheIOSFocusWidgetFilter = (focus: NativeFocusView): void => {
     if (globalThis.__mindwtrHostPlatform !== 'ios') return;
     const filter = focus.controls?.widgetFilter;
-    if (filter) setFocusWidgetFilter({ criteria: filter.criteria, sortBy: filter.sortBy, sortOrder: filter.sortOrder ?? undefined });
+    if (filter) setFocusWidgetFilter({ criteria: filter.criteria, sortBy: filter.sortBy, sortOrder: filter.sortOrder ?? undefined,
+        ...(filter.savedFilterId ? { savedFilterId: filter.savedFilterId } : {}) });
 };
 
 const whisperLine = (line: WhisperLine) => {
@@ -981,7 +982,8 @@ const contract = createNativeHostContract({
         } };
     },
     projectPickerGroups: true,
-    ...(globalThis.__mindwtrHostPlatform === 'android' ? { boardCardOrder: false, savedFilterTaskOrder: true } : {}),
+    ...(globalThis.__mindwtrHostPlatform === 'android' ? { boardCardOrder: false } : {}),
+    savedFilterTaskOrder: true,
     ...(globalThis.__mindwtrHostPlatform === 'android' || globalThis.__mindwtrHostPlatform === 'ios' ? { repeatingProjectCompletion: true } : {}),
     ...(nativeAbout ? { about: nativeAbout } : {}),
     ...(iosAnalyticsAbout ? { analyticsAbout: iosAnalyticsAbout } : {}),
@@ -4908,6 +4910,15 @@ globalThis.MindwtrHost = {
     },
     focusSortRetryOutcome(json: string): string {
         return submit(async () => { requireSaved(); return unwrap(contract.probeFocusSortOutcome(JSON.parse(json))); });
+    },
+    savedFilterTaskOrderValidate(json: string): string {
+        return submit(async () => unwrap(contract.validateSavedFilterTaskOrderWrite(JSON.parse(json))));
+    },
+    savedFilterTaskOrderWrite(json: string): string {
+        return submit(async () => unwrap(await contract.writeSavedFilterTaskOrder(JSON.parse(json))));
+    },
+    savedFilterTaskOrderRetryOutcome(json: string): string {
+        return submit(async () => { requireSaved(); return unwrap(contract.probeSavedFilterTaskOrderOutcome(JSON.parse(json))); });
     },
     projectFocusOptions(json: string): string {
         return submit(async () => {
