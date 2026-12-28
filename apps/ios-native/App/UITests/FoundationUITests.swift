@@ -6423,12 +6423,16 @@ final class FoundationUITests: XCTestCase {
         app.terminate()
     }
 
-    private func allowExternalLinkOnce(_ app: XCUIApplication, _ link: String) {
+    private func openUnknownLinkAndCancelItsFailure(_ app: XCUIApplication, _ link: String) {
         let question = app.alerts["Open this link in another app?"]
         XCTAssertTrue(question.waitForExistence(timeout: 15), "An unknown link type asks first")
         XCTAssertTrue(question.staticTexts[link].exists, "The question shows the whole link")
         question.buttons["Open"].tap()
-        XCTAssertTrue(question.waitForNonExistence(timeout: 10))
+        let failure = app.alerts.containing(.button, identifier: "Copy link").firstMatch
+        XCTAssertTrue(failure.waitForExistence(timeout: 15))
+        XCTAssertTrue(failure.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Could not open'")).firstMatch.exists)
+        failure.buttons["Cancel"].tap()
+        XCTAssertTrue(app.alerts.firstMatch.waitForNonExistence(timeout: 10))
     }
 
     private func project121AttachmentSeed() -> String {
@@ -6486,8 +6490,7 @@ final class FoundationUITests: XCTestCase {
             open(id)
             tap("project-attachment-open-task121-web"); browser()
             tap("project-attachment-open-task121-desktop"); dismiss("another device")
-            tap("project-attachment-open-task121-unsupported"); allowExternalLinkOnce(app, "mindwtr-task121-unsupported://open")
-            dismiss("Could not open")
+            tap("project-attachment-open-task121-unsupported"); openUnknownLinkAndCancelItsFailure(app, "mindwtr-task121-unsupported://open")
 
 
             tap("project-attachment-open-task121-file"); dismiss("This file could not be opened")
@@ -7047,8 +7050,7 @@ final class FoundationUITests: XCTestCase {
         task120Browser(app, returnToApp: true)
         let unavailable = app.buttons["task-attachment-open-task120-unsupported"]
         revealTask119(app, unavailable); unavailable.tap()
-        allowExternalLinkOnce(app, "mindwtr-task120-unsupported://open")
-        task120DismissAlert(app, containing: "Could not open")
+        openUnknownLinkAndCancelItsFailure(app, "mindwtr-task120-unsupported://open")
         let file = app.buttons["task-attachment-open-task120-file"]
         revealTask119(app, file); XCTAssertTrue(file.exists)
         let desktop = app.buttons["task-attachment-open-task120-desktop"]
