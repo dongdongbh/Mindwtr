@@ -10,14 +10,14 @@ const DATE_FIELDS = ['startTime', 'dueDate', 'reviewAt'] as const;
 const STAMP_FIELDS = new Set(['rev', 'revBy', 'updatedAt']);
 const LINKED_FIELDS = ['status', 'pushCount', 'relativeStartOffset'] as const;
 
-export type TaskDateField = typeof DATE_FIELDS[number];
+type TaskDateField = typeof DATE_FIELDS[number];
 export type TaskDatesUndo = { dateFields: TaskDateField[]; before: Partial<Task>; after: Partial<Task> };
 
 const STALE_DATES = 'STALE_REVISION: The dates changed after this edit; it was not undone';
 
 const same = (left: unknown, right: unknown): boolean => taskEditValuesEqual(left ?? null, right ?? null);
 
-export function captureTaskDatesUndo(before: Task, after: Task, requested: readonly TaskDateField[]): TaskDatesUndo | undefined {
+function captureTaskDatesUndo(before: Task, after: Task, requested: readonly TaskDateField[]): TaskDatesUndo | undefined {
     const dateFields = requested.filter((field) => !same(before[field], after[field]));
     if (dateFields.length === 0) return undefined;
     const changed = (Object.keys({ ...before, ...after }) as (keyof Task)[])
@@ -27,7 +27,7 @@ export function captureTaskDatesUndo(before: Task, after: Task, requested: reado
     return { dateFields, before: pick(before), after: pick(after) };
 }
 
-export function planTaskDatesUndo(current: Task, undo: TaskDatesUndo, canStar: boolean): Partial<Task> | null {
+function planTaskDatesUndo(current: Task, undo: TaskDatesUndo, canStar: boolean): Partial<Task> | null {
     const { dateFields, before, after } = undo;
     if (dateFields.every((field) => same(current[field], before[field]))) return {};
     if (!dateFields.every((field) => same(current[field], after[field]))) return null;

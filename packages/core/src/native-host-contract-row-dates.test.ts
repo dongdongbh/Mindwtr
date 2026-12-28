@@ -17,6 +17,48 @@ const request=(db:Db,edit?:Parameters<Db['host']['editTaskDraft']>[0]['edit'])=>
 const prepare=async(db:Db,input:ReturnType<typeof request>):Promise<NativeRowTaskDatesEnvelope>=>{const result=value(await db.host.prepareRowTaskDates(input));if(result.kind!=='prepared')throw new Error('Expected changed Dates');return{request:input,prepared:result.prepared};};
 afterEach(async()=>{await flushPendingSave();resetForTests();vi.restoreAllMocks();vi.useRealTimers();vi.unstubAllEnvs();});
 describe('ordinary row quick Dates',()=>{
+    describe('Undo is the same save in reverse (#1728)', () => {
+        const later = '00000000-0000-4000-8000-000000004002';
+        const edited = (db: Db, dates: { startTime: string; dueDate: string }) => {
+            const opening = value(db.host.getTaskEditorModel({ id: ID }));
+            const draft = (['startTime', 'dueDate'] as const).filter((field) => opening.draft[field] !== dates[field]).reduce((next, field) => (
+                value(db.host.editTaskDraft({ id: ID, draft: next, edit: { type: 'date', field, value: dates[field] } })).draft
+            ), opening.draft);
+            return JSON.parse(JSON.stringify({ id: ID, requestId: UUID, taskRevision: opening.taskRevision, source: 'row', draft, scheduleBase: opening.scheduleBase })) as NativeRowTaskDatesRequest;
+        };
+        const commit = async (db: Db, input: NativeRowTaskDatesRequest) => value(await db.host.commitPreparedRowTaskDates(await prepare(db, input)));
+        const stored = () => useTaskStore.getState()._tasksById.get(ID)!;
+        const change = async (db: Db) => {
+            const { startTime, dueDate } = value(db.host.getTaskEditorModel({ id: ID })).draft;
+            await commit(db, edited(db, { startTime: '2026-11-04', dueDate: '2026-11-08' }));
+            return { old: { startTime, dueDate }, savedBase: value(db.host.getTaskEditorModel({ id: ID })).scheduleBase };
+        };
+
+        it('brings back the old date with its time, and an empty date', async () => {
+            const db = await openSqliteHost(seed(task({ status: 'next', dueDate: '2026-11-06T09:30' })));
+            try {
+                const { old, savedBase } = await change(db);
+                expect(stored()).toMatchObject({ startTime: '2026-11-04', dueDate: '2026-11-08' });
+                await commit(db, { ...edited(db, old), requestId: later, scheduleBase: savedBase });
+                expect(stored().dueDate).toBe('2026-11-06T09:30');
+                expect(stored().startTime).toBeUndefined();
+            } finally { await db.close(); }
+        });
+
+        it('refuses after a later date change only when it sends the schedule base read right after the save', async () => {
+            const db = await openSqliteHost(seed(task({ status: 'next', dueDate: '2026-11-06' })));
+            try {
+                const { old, savedBase } = await change(db);
+                await useTaskStore.getState().updateTask(ID, { dueDate: '2026-11-20' });
+                await flushPendingSave();
+                const undo = { ...edited(db, old), requestId: later };
+                expect(await db.host.prepareRowTaskDates({ ...undo, scheduleBase: savedBase })).toMatchObject({ ok: false, error: { code: 'STALE_REVISION' } });
+                expect(stored().dueDate).toBe('2026-11-20');
+                expect(value(await db.host.prepareRowTaskDates(undo)).kind).toBe('prepared');
+            } finally { await db.close(); }
+        });
+    });
+
     it('reuses pure editDraft while preserving an untouched legacy invalid date',async()=>{
         vi.useFakeTimers({toFake:['Date']});vi.setSystemTime(new Date(NOW));const db=await openSqliteHost(seed(task({startTime:'legacy-invalid-date'})));
         try{const model=value(db.host.getTaskEditorModel({id:ID}));expect(model.draft.startTime).toBe('legacy-invalid-date');

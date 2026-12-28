@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createNativeHostContract, type NativeHostResult } from './native-host-contract';
+import type { NativeTaskDates } from './native-host-contract-task-swipe';
 import { taskRevisionOf } from './native-request-receipts';
 import { flushPendingSave, resetForTests, setStorageAdapter, useTaskStore } from './store';
 import type { AppData, Task } from './types';
@@ -123,36 +124,49 @@ describe('native host contract: swipe tray', () => {
         expect(stored('a')).toMatchObject({ title: 'Renamed elsewhere', startTime: tomorrow, status: 'next' });
     });
 
-    it('a save offers Undo, which restores the dates and what they changed, once (#1728)', async () => {
-        const host = await openHost({ tasks: [task('a', 'inbox', { dueDate: '2030-05-10T09:30' })] });
-        const { sheet } = value(host.getTaskDatesSheet({ taskId: 'a' }));
-        const saveRequestId = generateUUID();
-        const saved = value(await host.saveTaskDates({ requestId: saveRequestId, taskId: 'a', base: sheet.base, draft: { startTime: '2030-05-01', dueDate: '2030-05-12' } }));
-        expect(saved).toEqual({ id: 'a', changed: true, toast: { title: 'Title a', message: 'Dates updated', undoLabel: 'Undo' } });
-        expect(stored('a').status).toBe('next');
-        const request = { requestId: generateUUID(), saveRequestId };
-        expect(value(await host.undoTaskDates(request))).toEqual({ id: 'a' });
-        expect(stored('a')).toMatchObject({ status: 'inbox', dueDate: '2030-05-10T09:30' });
+    const saveDates = async (host: Awaited<ReturnType<typeof openHost>>, base: NativeTaskDates, draft: NativeTaskDates, defer?: { refocus: boolean }) => {
+        const result = await host.saveTaskDates({ requestId: generateUUID(), taskId: 'a', base, draft, ...(defer ? { defer } : {}) });
+        return result.ok ? result.value : result.error.code;
+    };
+
+    it('Undo is the same save in reverse: it brings back the old date with its time, and an empty date (#1728)', async () => {
+        const host = await openHost({ tasks: [task('a', 'next', { dueDate: '2030-05-10T09:30' })] });
+        const { base } = value(host.getTaskDatesSheet({ taskId: 'a' })).sheet;
+        const changed = { startTime: '2030-05-01', dueDate: '2030-05-12' };
+        expect(await saveDates(host, base, changed)).toEqual({ id: 'a', changed: true, toast: { title: 'Title a', message: 'Dates updated', undoLabel: 'Undo' } });
+        expect(await saveDates(host, changed, base)).toMatchObject({ id: 'a', changed: true });
+        expect(stored('a').dueDate).toBe('2030-05-10T09:30');
         expect(stored('a').startTime).toBeUndefined();
-        const undone = taskRevisionOf(stored('a'));
-        expect(value(await host.undoTaskDates(request))).toEqual({ id: 'a' });
-        expect(taskRevisionOf(stored('a'))).toBe(undone);
     });
 
-    it('Undo is refused after that date changed again, for an unknown save, and for a bad request (#1728)', async () => {
-        const host = await openHost({ tasks: [task('a', 'next', { dueDate: '2030-05-10' })] });
-        const { sheet } = value(host.getTaskDatesSheet({ taskId: 'a' }));
-        const saveRequestId = generateUUID();
-        value(await host.saveTaskDates({ requestId: saveRequestId, taskId: 'a', base: sheet.base, draft: { startTime: '', dueDate: '2030-05-12' } }));
-        await useTaskStore.getState().updateTask('a', { dueDate: '2030-07-01' });
-        const code = async (input: { requestId: string; saveRequestId: string }) => {
-            const result = await host.undoTaskDates(input);
-            return result.ok ? '' : result.error.code;
-        };
-        expect(await code({ requestId: generateUUID(), saveRequestId })).toBe('STALE_REVISION');
-        expect(await code({ requestId: generateUUID(), saveRequestId: generateUUID() })).toBe('STALE_REVISION');
-        expect(await code({ requestId: saveRequestId, saveRequestId })).toBe('INVALID_INPUT');
-        expect(stored('a').dueDate).toBe('2030-07-01');
+    it('a reverse save is refused after either date changed again, and keeps other edits (#1728)', async () => {
+        const base = { startTime: '', dueDate: '2030-05-10' };
+        const changed = { startTime: '', dueDate: '2030-05-12' };
+        for (const later of [{ dueDate: '2030-07-01' }, { startTime: '2030-05-02' }]) {
+            const host = await openHost({ tasks: [task('a', 'next', { dueDate: base.dueDate })] });
+            await saveDates(host, base, changed);
+            await useTaskStore.getState().updateTask('a', later);
+            const before = stored('a');
+            expect(await saveDates(host, changed, base)).toBe('STALE_REVISION');
+            expect(stored('a')).toBe(before);
+        }
+        const host = await openHost({ tasks: [task('a', 'next', { dueDate: base.dueDate })] });
+        await saveDates(host, base, changed);
+        await useTaskStore.getState().updateTask('a', { title: 'Renamed', reviewAt: '2030-08-01' });
+        expect(await saveDates(host, changed, base)).toMatchObject({ changed: true });
+        expect(stored('a')).toMatchObject({ title: 'Renamed', reviewAt: '2030-08-01', dueDate: base.dueDate });
+    });
+
+    it('a reverse defer that would star over the Focus limit is refused and changes nothing (#1728)', async () => {
+        const host = await openHost({ tasks: [task('a', 'waiting', { isFocusedToday: true }), task('b', 'next')],
+            settings: { deviceId: 'device-a', gtd: { focusTaskLimit: 1 } } as AppData['settings'] });
+        const base = { startTime: '', dueDate: '' };
+        const deferred = { startTime: '2030-05-01', dueDate: '' };
+        await saveDates(host, base, deferred, { refocus: false });
+        await useTaskStore.getState().updateTask('b', { isFocusedToday: true });
+        const before = stored('a');
+        expect(await saveDates(host, deferred, base, { refocus: true })).toBe('ACTION_FAILED');
+        expect(stored('a')).toBe(before);
     });
 
     it('a save sends no message while Undo notifications are off (#1728)', async () => {

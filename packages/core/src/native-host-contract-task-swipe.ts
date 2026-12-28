@@ -18,7 +18,6 @@ import {
 } from './task-editor-schedule';
 import { buildTaskRowSwipeActions, type TaskRowSwipeActions } from './task-row-swipe-actions';
 import type { Task, TaskStatus } from './types';
-import { undoTaskDates, updateTaskDatesWithUndo, type TaskDatesUndo } from './undo-task-dates';
 
 type Translate = (key: string) => string;
 
@@ -131,11 +130,6 @@ export function createTaskSwipeMethods(deps: {
             return deps.save();
         },
     });
-    const undoBySave = new Map<string, { taskId: string; undo: TaskDatesUndo }>();
-    const rememberUndo = (requestId: string, taskId: string, undo: TaskDatesUndo) => {
-        undoBySave.set(requestId, { taskId, undo });
-        if (undoBySave.size > 50) undoBySave.delete(undoBySave.keys().next().value!);
-    };
     const liveTask = (taskId: string): Task | null => {
         const task = useTaskStore.getState()._tasksById.get(taskId);
         return task && !task.deletedAt ? task : null;
@@ -301,41 +295,14 @@ export function createTaskSwipeMethods(deps: {
                 if (!sameDates(datesOf(createTaskDraft(task)), base)) return fail('STALE_REVISION', 'The task\'s dates changed since the sheet opened');
                 const patch = defer ? deferPatch(task, dates.startTime, defer.refocus) : taskDraftToChangedUpdatePatch(editedDraft(task, base, dates), task);
                 if (!patch || Object.keys(patch).length === 0) return { ok: true, value: { id: task.id, changed: false } };
-                let undo: TaskDatesUndo | undefined;
-                const written = await runStoreWrite(async () => {
-                    const result = await updateTaskDatesWithUndo(task.id, patch);
-                    undo = result.undo;
-                    return result;
-                });
-                if (undo) rememberUndo(requestId, task.id, undo);
+                const written = await runStoreWrite(() => useTaskStore.getState().updateTask(task.id, patch));
                 const t = deps.t();
                 return settleWrite<NativeTaskDatesSaved>(written, { id: task.id, changed: true,
-                    ...(undo && useTaskStore.getState().settings.undoNotificationsEnabled !== false ? { toast: {
+                    ...(!sameDates(base, dates) && useTaskStore.getState().settings.undoNotificationsEnabled !== false ? { toast: {
                         title: task.title,
                         message: tFallback(t, 'timeline.datesUpdated', 'Dates updated'),
                         undoLabel: tFallback(t, 'common.undo', 'Undo'),
                     } } : {}) });
-            });
-        },
-
-        async undoTaskDates(input: { requestId: string; saveRequestId: string }): Promise<NativeHostResult<{ id: string }>> {
-            const ready = deps.readiness();
-            if (!ready.ok) return ready;
-            const isRequestId = (value: unknown): value is string => typeof value === 'string' && deps.requestIdPattern.test(value);
-            if (!isObjectRecord(input) || !isRequestId(input.requestId) || !isRequestId(input.saveRequestId) || input.requestId === input.saveRequestId) {
-                return fail('INVALID_INPUT', 'A new request UUID and the request ID of the save are required');
-            }
-            return receipts.run<{ id: string }>(input.requestId, JSON.stringify(['taskDatesUndo', input.saveRequestId]), async () => {
-                const saved = undoBySave.get(input.saveRequestId);
-                if (!saved) return fail('STALE_REVISION', 'That date change can no longer be undone');
-                let refused: string | undefined;
-                const written = await runStoreWrite(async () => {
-                    const result = await undoTaskDates(saved.taskId, saved.undo);
-                    refused = result.success ? undefined : result.error;
-                    return result;
-                });
-                if (refused?.startsWith('STALE_REVISION')) return fail('STALE_REVISION', 'The dates changed after this edit');
-                return settleWrite(written, { id: saved.taskId });
             });
         },
 
