@@ -48612,20 +48612,27 @@ extension FoundationUITests {
         try XCTSkipIf(UIDevice.current.userInterfaceIdiom == .phone, "A phone shows no tab bar on the project page")
         XCUIDevice.shared.orientation = .landscapeLeft
         let app = projectVisitApp(); defer { app.terminate() }
+        app.launchArguments.append("--native-ui-test-kept-tab-accessibility")
         app.launch(); boardEnabled(app.buttons["inbox-process-primary"], timeout: 40)
+        let start = app.buttons["inbox-process-primary"].firstMatch, close = app.buttons["process-inbox-close"]
+        func returnToInbox() {
+            boardTap(app, "tab-inbox"); boardEnabled(start, timeout: 30)
+            let onlyInbox = NSPredicate(format: "label BEGINSWITH 'shown=inbox ' AND label CONTAINS 'inbox-process-primary' AND NOT label CONTAINS '=focus-' AND NOT label CONTAINS ',focus-'")
+            expectation(for: onlyInbox, evaluatedWith: app.staticTexts["kept-tab-accessibility-probe"])
+            waitForExpectations(timeout: 15)
+        }
         boardTap(app, "inbox-process-primary")
         let first = projectVisitChoose(app)
         projectVisitOpen(app)
-        boardTap(app, "tab-focus"); boardTap(app, "tab-inbox")
-        boardEnabled(app.buttons["inbox-process-primary"], timeout: 30)
-        XCTAssertFalse(app.buttons["process-inbox-close"].exists, "The item waits and does not open by itself")
-        boardTap(app, "inbox-process-primary")
+        boardTap(app, "tab-focus"); returnToInbox()
+        XCTAssertFalse(close.exists, "The item waits and does not open by itself")
+        provenTap(app, start, "Process Inbox after a visit", appears: close)
         projectVisitExpectChoices(app)
         projectVisitOpen(app)
-        boardTap(app, "tab-inbox")
-        boardTap(app, "task-status-" + first); boardTap(app, "task-complete")
+        returnToInbox()
+        provenTap(app, app.buttons["task-status-" + first].firstMatch, "Status after a visit", appears: app.buttons["task-complete"]); boardTap(app, "task-complete")
         XCTAssertTrue(app.buttons["task-title-" + first].waitForNonExistence(timeout: 20))
-        boardTap(app, "inbox-process-primary")
+        provenTap(app, start, "Process Inbox after the item is done", appears: close)
         let discard = app.buttons["process-inbox-kept-discard"].firstMatch
         XCTAssertTrue(discard.waitForExistence(timeout: 15), "The typed text of the finished item is offered")
         XCTAssertFalse(app.buttons["process-inbox-kept-use"].firstMatch.exists)
