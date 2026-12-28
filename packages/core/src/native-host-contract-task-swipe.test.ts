@@ -125,48 +125,78 @@ describe('native host contract: swipe tray', () => {
     });
 
     const saveDates = async (host: Awaited<ReturnType<typeof openHost>>, base: NativeTaskDates, draft: NativeTaskDates, defer?: { refocus: boolean }) => {
-        const result = await host.saveTaskDates({ requestId: generateUUID(), taskId: 'a', base, draft, ...(defer ? { defer } : {}) });
+        const requestId = generateUUID();
+        const saved = value(await host.saveTaskDates({ requestId, taskId: 'a', base, draft, ...(defer ? { defer } : {}) }));
+        expect(saved).toEqual({ id: 'a', changed: true, toast: { title: 'Title a', message: 'Dates updated', undoLabel: 'Undo' } });
+        return requestId;
+    };
+    const undoDates = async (host: Awaited<ReturnType<typeof openHost>>, undoOf: string, requestId = generateUUID()) => {
+        const result = await host.saveTaskDates({ requestId, taskId: 'a', undoOf });
         return result.ok ? result.value : result.error.code;
     };
 
-    it('Undo is the same save in reverse: it brings back the old date with its time, and an empty date (#1728)', async () => {
-        const host = await openHost({ tasks: [task('a', 'next', { dueDate: '2030-05-10T09:30' })] });
+    it('undoOf restores the dates of that save and all that the save changed, once (#1728)', async () => {
+        const host = await openHost({ tasks: [task('a', 'inbox', { dueDate: '2030-05-10T09:30' })] });
         const { base } = value(host.getTaskDatesSheet({ taskId: 'a' })).sheet;
-        const changed = { startTime: '2030-05-01', dueDate: '2030-05-12' };
-        expect(await saveDates(host, base, changed)).toEqual({ id: 'a', changed: true, toast: { title: 'Title a', message: 'Dates updated', undoLabel: 'Undo' } });
-        expect(await saveDates(host, changed, base)).toMatchObject({ id: 'a', changed: true });
-        expect(stored('a').dueDate).toBe('2030-05-10T09:30');
+        const undoOf = await saveDates(host, base, { startTime: '2030-05-01', dueDate: '2030-05-12' });
+        expect(stored('a').status).toBe('next');
+        const requestId = generateUUID();
+        expect(await undoDates(host, undoOf, requestId)).toEqual({ id: 'a', changed: true });
+        expect(stored('a')).toMatchObject({ status: 'inbox', dueDate: '2030-05-10T09:30' });
         expect(stored('a').startTime).toBeUndefined();
+        const undone = stored('a');
+        expect(await undoDates(host, undoOf, requestId)).toEqual({ id: 'a', changed: true });
+        expect(await undoDates(host, undoOf)).toEqual({ id: 'a', changed: false });
+        expect(stored('a')).toBe(undone);
     });
 
-    it('a reverse save is refused after either date changed again, and keeps other edits (#1728)', async () => {
+    it('undoOf after a defer restores the star and its place, or only the date when Focus is full (#1728)', async () => {
+        for (const focusIsFull of [false, true]) {
+            const host = await openHost({ tasks: [task('a', 'waiting', { isFocusedToday: true, focusOrder: 3 }), task('b', 'next')],
+                settings: { deviceId: 'device-a', gtd: { focusTaskLimit: 1 } } as AppData['settings'] });
+            const undoOf = await saveDates(host, { startTime: '', dueDate: '' }, { startTime: '2030-05-01', dueDate: '' }, { refocus: false });
+            expect(stored('a').isFocusedToday).toBe(false);
+            if (focusIsFull) await useTaskStore.getState().updateTask('b', { isFocusedToday: true });
+            expect(await undoDates(host, undoOf)).toEqual({ id: 'a', changed: true });
+            expect(stored('a').startTime).toBeUndefined();
+            expect(stored('a').isFocusedToday === true).toBe(!focusIsFull);
+            if (!focusIsFull) expect(stored('a').focusOrder).toBe(3);
+        }
+    });
+
+    it('undoOf is refused after that date changed again, and leaves other edits alone (#1728)', async () => {
         const base = { startTime: '', dueDate: '2030-05-10' };
         const changed = { startTime: '', dueDate: '2030-05-12' };
-        for (const later of [{ dueDate: '2030-07-01' }, { startTime: '2030-05-02' }]) {
-            const host = await openHost({ tasks: [task('a', 'next', { dueDate: base.dueDate })] });
-            await saveDates(host, base, changed);
-            await useTaskStore.getState().updateTask('a', later);
-            const before = stored('a');
-            expect(await saveDates(host, changed, base)).toBe('STALE_REVISION');
-            expect(stored('a')).toBe(before);
-        }
         const host = await openHost({ tasks: [task('a', 'next', { dueDate: base.dueDate })] });
-        await saveDates(host, base, changed);
-        await useTaskStore.getState().updateTask('a', { title: 'Renamed', reviewAt: '2030-08-01' });
-        expect(await saveDates(host, changed, base)).toMatchObject({ changed: true });
-        expect(stored('a')).toMatchObject({ title: 'Renamed', reviewAt: '2030-08-01', dueDate: base.dueDate });
+        const first = await saveDates(host, base, changed);
+        await useTaskStore.getState().updateTask('a', { description: 'Later note', startTime: '2030-05-02' });
+        expect(await undoDates(host, first)).toEqual({ id: 'a', changed: true });
+        expect(stored('a')).toMatchObject({ description: 'Later note', startTime: '2030-05-02', dueDate: base.dueDate });
+
+        const second = await saveDates(host, { ...base, startTime: '2030-05-02' }, { ...changed, startTime: '2030-05-02' });
+        await useTaskStore.getState().updateTask('a', { dueDate: '2030-07-01' });
+        const before = stored('a');
+        expect(await host.saveTaskDates({ requestId: generateUUID(), taskId: 'a', undoOf: second })).toEqual({ ok: false, error: {
+            code: 'STALE_REVISION', message: 'Dates changed since this edit. Undo was skipped.', userText: 'Dates changed since this edit. Undo was skipped.',
+        } });
+        expect(await undoDates(host, generateUUID())).toBe('STALE_REVISION');
+        expect(stored('a')).toBe(before);
     });
 
-    it('a reverse defer that would star over the Focus limit is refused and changes nothing (#1728)', async () => {
-        const host = await openHost({ tasks: [task('a', 'waiting', { isFocusedToday: true }), task('b', 'next')],
-            settings: { deviceId: 'device-a', gtd: { focusTaskLimit: 1 } } as AppData['settings'] });
-        const base = { startTime: '', dueDate: '' };
-        const deferred = { startTime: '2030-05-01', dueDate: '' };
-        await saveDates(host, base, deferred, { refocus: false });
-        await useTaskStore.getState().updateTask('b', { isFocusedToday: true });
-        const before = stored('a');
-        expect(await saveDates(host, deferred, base, { refocus: true })).toBe('ACTION_FAILED');
-        expect(stored('a')).toBe(before);
+    it('undoOf stands alone in its request, and names a save of the same task (#1728)', async () => {
+        const host = await openHost({ tasks: [task('a', 'next'), task('b', 'next')] });
+        const dates = { startTime: '', dueDate: '' };
+        const undoOf = await saveDates(host, dates, { startTime: '', dueDate: '2030-05-12' });
+        const requestId = generateUUID();
+        for (const request of [
+            { undoOf: 'not-a-uuid' }, { undoOf: requestId }, { undoOf, base: dates, draft: dates }, { undoOf, defer: { refocus: false } },
+        ]) {
+            const refused = await host.saveTaskDates({ requestId, taskId: 'a', ...request } as never);
+            expect(refused.ok ? '' : refused.error.code).toBe('INVALID_INPUT');
+        }
+        const other = await host.saveTaskDates({ requestId: generateUUID(), taskId: 'b', undoOf });
+        expect(other.ok ? '' : other.error.code).toBe('STALE_REVISION');
+        expect(stored('a').dueDate).toBe('2030-05-12');
     });
 
     it('a save sends no message while Undo notifications are off (#1728)', async () => {
