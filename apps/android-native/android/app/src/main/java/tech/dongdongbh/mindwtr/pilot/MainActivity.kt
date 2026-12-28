@@ -261,7 +261,7 @@ class MainActivity : FragmentActivity() {
 
                     if (writable) NextActionPrompt(model)
 
-                    if (writable && screen == Screen.Projects && openProjectId == null) ProjectListOverlays(model)
+                    if (writable && openProjectId == null && (menu.screen == MenuScreen.Projects || (menu.screen == null && screen == Screen.Projects))) ProjectListOverlays(model)
 
                     if (writable) newArea?.let { NewAreaSheet(model, it) }
 

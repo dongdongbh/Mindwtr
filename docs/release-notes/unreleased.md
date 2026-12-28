@@ -75,3 +75,4 @@ Changes collected since the latest stable release.
 - iPhone and Android: in Process Inbox, "More" no longer shows when it has nothing to show. Before, for example with Delegate it could open to an empty space.
 - Android: in Process Inbox, the counter at the top, such as "0/2 tasks", no longer breaks inside a word at a large text size. When it has too little room between the buttons, it stands below them.
 - Android: at a large text size, the hint in the search field of Contexts now ends with "…" when it is too long. Before, words of it were missing without a sign.
+- Android: when you open Projects from Menu, the "…" of a project now opens its menu. Before, nothing happened unless Projects was in the bottom bar. Use it to move the project up or down, or to another area.
