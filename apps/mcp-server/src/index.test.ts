@@ -1,5 +1,6 @@
 import { describe, expect, spyOn, test } from 'bun:test';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import type { ToolAnnotations } from '@modelcontextprotocol/sdk/types.js';
 import type { ZodTypeAny } from 'zod';
 import { ZodObject } from 'zod';
 
@@ -13,6 +14,7 @@ import type { MindwtrService } from './service.js';
 type RegisteredTool = {
   name: string;
   inputSchema: ZodTypeAny;
+  annotations?: ToolAnnotations;
 
   handler: (input: any) => Promise<any>;
 
@@ -30,6 +32,7 @@ const createMockServer = () => {
       tools.set(name, {
         name,
         inputSchema,
+        annotations: meta?.annotations,
         handler: async (input: any) => handler(inputSchema.parse(input ?? {})),
         rawHandler: handler,
       });
@@ -779,6 +782,51 @@ describe('mcp server index', () => {
     expect(result?.isError).toBe(true);
     expect(payload.code).toBe('not_found');
   });
+});
+
+test('all registered tools expose exact MCP annotations, including Local API reopen', () => {
+  const { server, tools } = createMockServer();
+  registerMindwtrTools(server, createMockService(), false, { localApi: true });
+  const expected = [
+    // Name, title, read-only, destructive, idempotent.
+    ['mindwtr_list_tasks', 'List Tasks', true, false, true],
+    ['mindwtr_list_projects', 'List Projects', true, false, true],
+    ['mindwtr_get_project', 'Get Project', true, false, true],
+    ['mindwtr_list_view_sections', 'List View Sections', true, false, true],
+    ['mindwtr_list_sections', 'List Sections', true, false, true],
+    ['mindwtr_get_section', 'Get Section', true, false, true],
+    ['mindwtr_list_areas', 'List Areas', true, false, true],
+    ['mindwtr_list_people', 'List People', true, false, true],
+    ['mindwtr_get_person', 'Get Person', true, false, true],
+    ['mindwtr_add_task', 'Add Task', false, false, false],
+    ['mindwtr_update_task', 'Update Task', false, false, true],
+    ['mindwtr_complete_task', 'Complete Task', false, false, true],
+    ['mindwtr_reopen_task', 'Reopen Task', false, false, true],
+    ['mindwtr_delete_task', 'Delete Task', false, true, true],
+    ['mindwtr_get_task', 'Get Task', true, false, true],
+    ['mindwtr_get_review_summary', 'Get Review Summary', true, false, true],
+    ['mindwtr_restore_task', 'Restore Task', false, false, true],
+    ['mindwtr_add_project', 'Add Project', false, false, false],
+    ['mindwtr_update_project', 'Update Project', false, false, true],
+    ['mindwtr_delete_project', 'Delete Project', false, true, true],
+    ['mindwtr_add_section', 'Add Section', false, false, false],
+    ['mindwtr_update_section', 'Update Section', false, false, true],
+    ['mindwtr_delete_section', 'Delete Section', false, true, true],
+    ['mindwtr_add_area', 'Add Area', false, false, true],
+    ['mindwtr_update_area', 'Update Area', false, false, true],
+    ['mindwtr_delete_area', 'Delete Area', false, true, true],
+    ['mindwtr_add_person', 'Add Person', false, false, true],
+    ['mindwtr_update_person', 'Update Person', false, false, true],
+    ['mindwtr_rename_person', 'Rename Person', false, false, true],
+    ['mindwtr_delete_person', 'Delete Person', false, true, true],
+  ] as const;
+
+  expect(tools.size).toBe(expected.length);
+  for (const [name, title, readOnlyHint, destructiveHint, idempotentHint] of expected) {
+    expect(tools.get(name)?.annotations).toEqual({
+      title, readOnlyHint, destructiveHint, idempotentHint, openWorldHint: false,
+    });
+  }
 });
 
 describe('registered tool input schemas', () => {

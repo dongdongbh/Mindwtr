@@ -283,7 +283,7 @@ describe('HTTP MCP transport (integration, real listening server)', () => {
     expect(res.status).toBe(413);
   });
 
-  test('initialize + tools/list exposes recurrence on both task write schemas', async () => {
+  test('initialize + tools/list exposes annotations and task recurrence schemas', async () => {
     const client = new Client({ name: 'test-client', version: '1.0.0' });
     const transport = new StreamableHTTPClientTransport(new URL(`${baseUrl}/mcp`), {
       requestInit: { headers: { Authorization: `Bearer ${VALID_TOKEN}` } },
@@ -291,6 +291,16 @@ describe('HTTP MCP transport (integration, real listening server)', () => {
     await client.connect(transport);
     try {
       const { tools } = await client.listTools();
+      for (const [name, title, readOnlyHint, destructiveHint, idempotentHint] of [
+        ['mindwtr_list_tasks', 'List Tasks', true, false, true],
+        ['mindwtr_add_task', 'Add Task', false, false, false],
+        ['mindwtr_update_task', 'Update Task', false, false, true],
+        ['mindwtr_delete_task', 'Delete Task', false, true, true],
+      ] as const) {
+        expect(tools.find((tool) => tool.name === name)?.annotations).toEqual({
+          title, readOnlyHint, destructiveHint, idempotentHint, openWorldHint: false,
+        });
+      }
       for (const name of ['mindwtr_add_task', 'mindwtr_update_task']) {
         const tool = tools.find((candidate) => candidate.name === name);
         const properties = (tool?.inputSchema as { properties?: Record<string, unknown> } | undefined)?.properties;
