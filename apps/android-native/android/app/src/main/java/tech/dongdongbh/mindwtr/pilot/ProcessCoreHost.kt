@@ -383,6 +383,7 @@ internal object ProcessCoreHost {
     private fun startAppSearch(runtime: CoreHost) {
         Thread({
             runCatching { runtime.appSearchStart() }.onFailure { Log.w(CoreHost.TAG, "Native Android system search start failed ${failureForLog(it)}") }
+            application?.let { logLauncherAnswers(it, runtime) }
         }, "mindwtr-app-search-start").start()
     }
 
@@ -477,7 +478,10 @@ internal object ProcessCoreHost {
             }
         }
         val runtime = syncHost ?: return
-        syncThread.execute { runCatching { runtime.syncAppState(state) }.onFailure { Log.w(CoreHost.TAG, "Native Android sync app state failed ${failureForLog(it)}") } }
+        syncThread.execute {
+            runCatching { runtime.syncAppState(state) }.onFailure { Log.w(CoreHost.TAG, "Native Android sync app state failed ${failureForLog(it)}") }
+            if (state == "active") application?.let { logLauncherAnswers(it, runtime) }
+        }
         if (state == "active") application?.let { drainAudio(it, runtime, resumedAt, quietSince = resumedAt) { appState != "active" } }
     }
 

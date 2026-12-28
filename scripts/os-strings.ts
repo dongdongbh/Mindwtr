@@ -238,6 +238,14 @@ const ANDROID_RESOURCES: Record<string, string> = {
     mindwtr_quick_capture_widget_label: 'os.widget.quickCaptureLabel',
     mindwtr_quick_capture_widget_description: 'os.widget.quickCaptureDescription',
     export_backup_chooser_title: 'os.exportBackupChooser',
+    kvaesitso_title: 'os.launcherSearch.title',
+    kvaesitso_message: 'os.launcherSearch.message',
+    kvaesitso_allow: 'settings.exactAlarmsAllow',
+    kvaesitso_turn_off: 'os.launcherSearch.turnOff',
+    kvaesitso_home_first: 'os.launcherSearch.homeFirst',
+    kvaesitso_expose_first: 'os.launcherSearch.exposeFirst',
+    kvaesitso_task: 'search.resultTask',
+    kvaesitso_project: 'search.resultProject',
 };
 
 export const ANDROID_OS_STRINGS_PATH = 'apps/android-native/scripts/os-strings.generated.json';

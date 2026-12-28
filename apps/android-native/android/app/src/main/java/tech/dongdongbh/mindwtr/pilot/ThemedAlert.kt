@@ -17,6 +17,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -38,6 +39,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
 
+val LocalAlertIgnoresCoveredTaps = staticCompositionLocalOf { false }
 
 data class AlertButton(val label: String, val style: String, val tag: String?, val onPress: () -> Unit) {
     constructor(label: String, style: String, onPress: () -> Unit) : this(label, style, null, onPress)
@@ -55,7 +57,11 @@ fun ThemedAlert(title: String, message: String?, buttons: List<AlertButton>, onD
     val c = theme.colors
     MindwtrDialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         val window = (LocalView.current.parent as? DialogWindowProvider)?.window
-        SideEffect { window?.setDimAmount(0f) }
+        val ignoresCoveredTaps = LocalAlertIgnoresCoveredTaps.current
+        SideEffect {
+            window?.setDimAmount(0f)
+            window?.decorView?.filterTouchesWhenObscured = ignoresCoveredTaps
+        }
         Box(Modifier.fillMaxSize().background(theme.alertScrim).clickable(role = Role.Button) { onDismiss() }.semantics { contentDescription = title; testTagsAsResourceId = true }
             .dialogFrame().padding(24.dp), contentAlignment = Alignment.Center) {
             val shape = RoundedCornerShape(18.dp)
