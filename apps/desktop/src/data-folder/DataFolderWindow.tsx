@@ -261,7 +261,7 @@ export function DataFolderWindow({
                             <p>{t('dataFolder.missingHint')}</p>
                         </>
                     ),
-                    actions: [],
+                    actions: [lookAgain],
                 };
             case 'recordUnreadable':
                 return {

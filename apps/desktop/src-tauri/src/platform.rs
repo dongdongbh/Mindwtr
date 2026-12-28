@@ -1662,6 +1662,28 @@ mod tests {
     }
 
     #[test]
+    fn icloud_attachments_stay_inside_a_linked_data_folder() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let (link, real) = crate::data_folder::linked_data_folder(dir.path());
+        let attachments = link.join("attachments");
+        fs::create_dir(&attachments).expect("attachments");
+        fs::write(attachments.join("a.pdf"), b"pdf").expect("file");
+        fs::write(real.join("mindwtr.db"), b"library").expect("library");
+        let resolve = |path: &Path, step| {
+            resolve_cloudkit_attachment_path(&path.to_string_lossy(), &attachments, step)
+        };
+        for folder in [&link, &real] {
+            let inside = folder.join("attachments");
+            assert!(resolve(&inside.join("a.pdf"), CloudKitAttachmentStep::Upload).is_ok());
+            assert!(resolve(&inside.join("new.pdf"), CloudKitAttachmentStep::Download).is_ok());
+            assert_eq!(
+                resolve(&folder.join("mindwtr.db"), CloudKitAttachmentStep::Upload),
+                Err("outside-attachments-folder")
+            );
+        }
+    }
+
+    #[test]
     fn normalize_open_path_refuses_to_rehome_outside_the_managed_data_dir() {
         let dir = tempfile::tempdir().expect("tempdir");
         let root = dir.path().join("mindwtr");

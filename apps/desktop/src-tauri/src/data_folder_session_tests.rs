@@ -212,9 +212,12 @@ fn a_link_made_by_hand_shows_its_target() {
         session.next(),
         Next::Show(View::LinkTargetMissing {
             link: lab.places.standard.clone(),
-            target: away
+            target: away.clone()
         })
     );
+    fs::rename(lab.root.join("gone"), &away).unwrap();
+    assert_eq!(choose(&session, Choice::LookAgain), Ok(Next::Open));
+    assert!(!lab.places.config_dir.join(STATE_FILE_NAME).exists());
 }
 
 #[test]
@@ -352,6 +355,49 @@ fn a_folder_that_comes_back_after_a_start_without_it_is_asked_about_once() {
         unplug(&lab, "one");
         plug_in(&lab, "one");
         assert_eq!(session.next(), Next::Open);
+    }
+}
+
+#[test]
+fn a_moved_folder_whose_database_comes_back_is_unchanged_and_can_be_used_again() {
+    for with_old_copy in [true, false] {
+        let (lab, folder) = moved_lab();
+        let before = library_contents(&folder);
+        let files = [DB_FILE_NAME, "data.json"];
+        for file in files {
+            fs::rename(folder.join(file), lab.root.join(file)).unwrap();
+        }
+        let session = session(&lab);
+        assert_eq!(
+            session.next(),
+            Next::Show(View::DatabaseMissing {
+                path: folder.clone(),
+                saved: None
+            })
+        );
+        let choice = if with_old_copy {
+            let (id, _) = lab.places.newest_old_copy().unwrap().unwrap();
+            Choice::StartWithOldCopy { id }
+        } else {
+            Choice::StartEmpty
+        };
+        assert_eq!(choose(&session, choice), Ok(Next::Open));
+        assert!(is_real_dir(&lab.places.standard));
+        assert_eq!(has_library(&lab.places.standard), with_old_copy);
+        if !with_old_copy {
+            make_database(&lab.places.standard.join(DB_FILE_NAME), 0);
+        }
+        for file in files {
+            fs::rename(lab.root.join(file), folder.join(file)).unwrap();
+        }
+        assert_eq!(library_contents(&folder), before);
+        let Next::Show(View::TwoLibraries { moved_path, .. }) = session.next() else {
+            panic!("the returned database was not shown");
+        };
+        assert_eq!(moved_path, folder);
+        assert_eq!(library_contents(&folder), before);
+        assert_eq!(choose(&session, Choice::UseMovedLibrary), Ok(Next::Open));
+        assert_eq!(library_contents(&lab.places.standard), before);
     }
 }
 

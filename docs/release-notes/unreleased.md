@@ -64,3 +64,4 @@ Changes collected since the latest stable release.
 - Self-hosted Cloud API: completing, archiving and deleting a task now respect the If-Match header. An ETag that a client read before the server update gets one 412 answer; read the task again. (#1695)
 - All apps, quick add: when Mindwtr finds a date in your title by itself, such as "on Friday", the date chip now has a small remove button. Press it to keep the words in the title and save no due date. (#1727)
 - All apps: after a quick change of a date, Mindwtr now offers Undo, which brings back the old date. (#1728)
+- Linux: you can now move your data folder to another folder or drive, in Settings, under Data. Mindwtr restarts, copies your data and checks the copy. The old folder stays until you delete it there. If the drive is not connected when you start Mindwtr, a window tells you and opens your data when the drive is back. The Flatpak and Snap versions keep their data where it is. (#1617)

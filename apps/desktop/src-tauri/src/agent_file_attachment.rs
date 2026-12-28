@@ -252,6 +252,20 @@ mod tests {
     }
 
     #[test]
+    fn a_linked_data_folder_stays_an_own_folder_and_takes_the_copy() {
+        let mut folders = folders();
+        let (link, real) = crate::data_folder::linked_data_folder(folders.root.path());
+        folders.attachments = link.join("attachments");
+        folders.own = vec![link.clone()];
+        fs::write(real.join("mindwtr.db"), b"library").unwrap();
+        for folder in [&link, &real] {
+            folders.assert_refused(folder.join("mindwtr.db").to_str().unwrap(), OWN_STORAGE);
+        }
+        folders.attach(&folders.file("plan.pdf", b"pdf")).unwrap();
+        assert_eq!(fs::read_dir(real.join("attachments")).unwrap().count(), 1);
+    }
+
+    #[test]
     fn a_copied_file_has_the_same_fields_as_add_file_plus_its_mime_type() {
         let folders = folders();
         let path = folders.file("Invoice 7.PDF", b"%PDF-1.4\n");

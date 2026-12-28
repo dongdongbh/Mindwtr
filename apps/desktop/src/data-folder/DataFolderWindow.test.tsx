@@ -45,7 +45,7 @@ describe('DataFolderWindow', () => {
         ['finish only', { state: 'finishOnly', path: PATH }, ['Finish the move'], 'Finish the move'],
         ['both folders missing', { state: 'connectForMove', old: 'C:\\a', new: PATH }, ['Start without it…', 'Find the folder…'], 'heading'],
         ['folder missing', { state: 'folderMissing', path: PATH }, ['Start without it…', 'Find the folder…'], 'heading'],
-        ['hand-made link', { state: 'linkTargetMissing', link: 'C:\\a', target: PATH }, [], 'heading'],
+        ['hand-made link', { state: 'linkTargetMissing', link: 'C:\\a', target: PATH }, ['Try again'], 'Try again'],
         ['unreadable record', { state: 'recordUnreadable' }, ['Start without it…', 'Find the folder…'], 'Find the folder…'],
         ['database missing', { state: 'databaseMissing', path: PATH, saved: null }, ['Start without it…', 'Find the folder…'], 'heading'],
         ['saved copy', { state: 'databaseMissing', path: PATH, saved: { tasks: 5, lastChange: null } }, ['Start without it…', 'Find the folder…', 'Restore from the last saved copy'], 'Restore from the last saved copy'],
@@ -59,6 +59,14 @@ describe('DataFolderWindow', () => {
         expect(document.activeElement).toBe(
             focused === 'heading' ? page.getByRole('heading') : page.getByRole('button', { name: focused }),
         );
+    });
+
+    it('names a link made by hand, and never says that Mindwtr moved the folder', async () => {
+        show({ state: 'linkTargetMissing', link: '/home/a/mindwtr', target: '/drive/library' });
+        page.getByText('/home/a/mindwtr leads to /drive/library, which cannot be found.');
+        expect(document.body.textContent).not.toMatch(/move/i);
+        await press('Try again');
+        expect(choose).toHaveBeenCalledWith({ action: 'lookAgain' });
     });
 
     it('offers to try again only when another program uses the data', async () => {
