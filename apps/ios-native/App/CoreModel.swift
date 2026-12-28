@@ -39164,7 +39164,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             projectDeleteUndoRequest = request
             let result = try await query("projectDeleteUndo", [request])
             try acknowledgeProjectDeleteUndo(result)
-            do { try await readSelectedSurface() } catch { self.error = self.userMessage(error) }
+            do { try await readSelectedSurface(); try await rereadProcessInboxStep() } catch { self.error = self.userMessage(error) }
         } catch {
             if isDefiniteRejection(error) {
                 projectDeleteUndoRequest = nil
@@ -46916,6 +46916,15 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         guard let lost, processInboxSessionID != lost else { processInboxReadError = reason; return }
         if !typed { processInboxToast = reason }
         _ = try? await query("inboxEnd", [lost])
+    }
+
+    private func rereadProcessInboxStep() async throws {
+        guard processInboxPresented, let session = processInboxSessionID, processInboxRequest == nil,
+              processInboxAfterRequestID == nil, await waitForProcessInboxEdits() else { return }
+        let view = try await query("inboxStep", [try processInboxStepInput()])
+        guard processInboxPresented, processInboxSessionID == session, view.text("sessionId") == session,
+              view.text("taskId") == processInboxView.text("taskId") else { return }
+        processInboxView = view
     }
 
     private func syncProcessInboxInputs() {

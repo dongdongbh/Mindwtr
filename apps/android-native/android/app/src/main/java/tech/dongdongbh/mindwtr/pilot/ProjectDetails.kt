@@ -809,7 +809,8 @@ class ProjectDetailsModel(private val shell: InboxViewModel) : FilterSheetHost {
             val deletion = reply.optJSONObject("reply")?.optJSONObject("deletion") ?: return@edit
             if (shell.openProjectId == id) { if (shell.projectReturn?.inbox == true) shell.backFromProject() else shell.closeProject() }
             shell.showToast(t("common.notice"), deletion.getString("message"), "info", deletion.getString("undoLabel"), 5_200) {
-                edit(id, "deleteUndo", refused = { shell.showToast(t("common.notice"), t("projects.restoreFailed"), "error") }) { put("deleteRequestId", deleteId) }
+                edit(id, "deleteUndo", refused = { shell.showToast(t("common.notice"), t("projects.restoreFailed"), "error") },
+                    answer = { if (shell.processing?.onScreen == true) shell.editStep(JSONObject()) }) { put("deleteRequestId", deleteId) }
             }
         }) ?: return
     }
