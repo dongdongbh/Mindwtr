@@ -48486,6 +48486,41 @@ extension FoundationUITests {
 }
 
 extension FoundationUITests {
+    func testRowDatesUndoAlsoChangesTheTaskThatIsOpenBesideTheList() throws {
+        try XCTSkipIf(UIDevice.current.userInterfaceIdiom == .phone, "On a phone the open task covers the message with Undo")
+        continueAfterFailure = false
+        XCUIDevice.shared.orientation = .landscapeLeft
+        let app = uiApp(), id = "dates-undo-open"
+        app.launchArguments = task191LaunchArguments(seedLibrary(app, seedDocument(tasks: [seedTask(id, "Dates undo open", status: "next", ["dueDate": "2027-11-06T09:30"])])))
+        app.launch(); defer { app.terminate() }
+        func openDates() {
+            boardTap(app, "task-status-" + id); boardTap(app, "task-status-dates"); boardEnabled(app.buttons["row-dates-save"], timeout: 30)
+        }
+        func waitUntil(_ element: XCUIElement, _ condition: String) {
+            expectation(for: NSPredicate(format: condition), evaluatedWith: element); waitForExpectations(timeout: 20)
+        }
+        boardEnabled(app.buttons["tab-focus"], timeout: 40); boardTap(app, "tab-focus")
+        openDates(); let before = app.buttons["row-dates-dueDate"].value as? String; boardTap(app, "row-dates-cancel")
+        boardTap(app, "task-title-" + id); showTaskForm(app)
+        let openDue = editorRow(app, "dueDate")
+        XCTAssertTrue(openDue.waitForExistence(timeout: 20)); let opened = openDue.value as? String ?? ""
+        openDates()
+        let tomorrow = app.buttons["row-dates-dueDate-quick-tomorrow"]
+        revealPagedElement(app, tomorrow, in: app.scrollViews["row-dates-scroll"], outerEdge: true); boardEnabled(tomorrow); tomorrow.tap()
+        waitUntil(tomorrow, "selected == true"); boardTap(app, "row-dates-save")
+        let undo = app.buttons["task-rowDates-undo"]
+        boardEnabled(undo)
+        let changed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value != %@", opened), object: openDue)
+        XCTAssertEqual(XCTWaiter.wait(for: [changed], timeout: 3), .completed, "The open task follows the change")
+        undo.tap(); XCTAssertTrue(undo.waitForNonExistence(timeout: 20))
+        expectation(for: NSPredicate(format: "value == %@", opened), evaluatedWith: openDue); waitForExpectations(timeout: 20)
+        let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = "Open task after Undo of a date"; shot.lifetime = .keepAlways; add(shot)
+        let title = app.textFields["task-editor-title"]
+        title.tap(); title.typeText(" saved"); boardTap(app, "task-editor-save")
+        waitUntil(app.buttons["task-title-" + id], "label CONTAINS 'saved'")
+        openDates(); XCTAssertEqual(app.buttons["row-dates-dueDate"].value as? String, before, "Saving the open task keeps the date that Undo brought back")
+    }
+
     func testRowDatesUndoBringsBackTheOldDateWithItsTime() throws {
         continueAfterFailure = false
         let app = uiApp()
