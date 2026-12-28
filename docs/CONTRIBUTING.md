@@ -288,6 +288,8 @@ If you use LLM/coding agents for contributions, follow these rules:
    Explicitness and clarity are good; verbosity, over-explanation, and redundancy are bad.
 8. Keep security in scope.
    Do not introduce insecure defaults, unsafe parsing, token leaks, or new attack surfaces.
+9. Do not credit AI tools in commits or PR descriptions.
+   Leave out lines such as `Co-authored-by: Claude ...` or `Generated with Claude Code`. In Claude Code, set `"attribution": {"commit": "", "pr": ""}` in your settings. People who worked on the change are welcome as co-authors. If your PR contains such a line, it is still welcome: we remove the line when we merge.
 
 ## Pull request guidelines
 
