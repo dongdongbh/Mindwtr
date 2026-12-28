@@ -10252,6 +10252,7 @@ final class FoundationUITests: XCTestCase {
         boardEnabled(matchAll)
         XCTAssertTrue(matchAll.isSelected)
         boardTap(app, "board-picker-back")
+        revealPagedElement(app, app.buttons["board-picker-projects"], in: picker)
         boardTap(app, "board-picker-projects")
         let projectOption = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@ AND label == %@", "board-filter-project-", project)).firstMatch
         revealPagedElement(app, projectOption, in: picker, more: "board-more-projects")
@@ -10284,6 +10285,7 @@ final class FoundationUITests: XCTestCase {
         XCTAssertEqual(query.value as? String, title)
         XCTAssertTrue(task.isHittable, "Global Search returns to the loaded Board anchor")
         boardTap(app, "board-filter-open")
+        revealPagedElement(app, app.buttons["board-picker-projects"], in: picker)
         boardTap(app, "board-picker-projects")
         revealPagedElement(app, projectOption, in: picker, more: "board-more-projects")
         XCTAssertTrue(projectOption.isSelected)
