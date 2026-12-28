@@ -157,6 +157,28 @@ describe('guarded task addresses', () => {
         expect(storedTasks()).toHaveLength(1);
     });
 
+    test('refuses a request with very deep nesting and changes nothing', async () => {
+        const nested = (levels: number) => `${'['.repeat(levels)}${']'.repeat(levels)}`;
+        const post = async (body: string) => {
+            const response = await fetch(`${baseUrl}/v1/guarded/tasks`, {
+                method: 'POST',
+                headers: { Authorization: `Bearer ${token}`, 'content-type': 'application/json', 'Idempotency-Key': 'nested' },
+                body,
+            });
+            return { status: response.status, body: await response.json() };
+        };
+        for (const levels of [40, 1_000, 100_000]) {
+            for (const body of [
+                `{"title":"Deep","note":${nested(levels)}}`,
+                `{"title":"Deep","props":{"checklist":${nested(levels)}}}`,
+            ]) {
+                expect(await post(body)).toEqual({ status: 400, body: { error: 'Request is nested too deeply' } });
+            }
+        }
+        expect(existsSync(join(dataDir, `${tokenToKey(token)}.json`))).toBe(false);
+        expect((await post(`{"title":"Flat","note":${nested(20)}}`)).status).toBe(201);
+    });
+
     test('writes neither the key nor the text of a task to the server log', async () => {
         const lines: string[] = [];
         const capture = (chunk: unknown) => { lines.push(String(chunk)); return true; };

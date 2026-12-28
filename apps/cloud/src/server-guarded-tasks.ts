@@ -6,6 +6,7 @@ export const IDEMPOTENCY_KEY_PATTERN = /^[\x21-\x7e]{1,128}$/;
 export const TASK_ETAG_PATTERN = /^"mindwtr-entity-sha256-[0-9a-f]{64}"$/;
 
 const KEY_PART_LENGTH = 23;
+const MAX_REQUEST_NESTING = 32;
 const FIELDS_NEW_ON_EVERY_ATTEMPT = new Set(['id', 'createdAt', 'updatedAt']);
 
 type KeepField = (field: string, value: unknown) => boolean;
@@ -19,6 +20,11 @@ const canonicalize = (value: unknown, keepField: KeepField): unknown => {
         .map(([field, fieldValue]) => [field, canonicalize(fieldValue, keepField)] as const)
         .filter(([field, fieldValue]) => keepField(field, fieldValue))
         .sort(([left], [right]) => (left < right ? -1 : 1));
+};
+
+export const isNestedTooDeeply = (value: unknown, allowedLevels = MAX_REQUEST_NESTING): boolean => {
+    if (!value || typeof value !== 'object') return false;
+    return allowedLevels === 0 || Object.values(value).some((item) => isNestedTooDeeply(item, allowedLevels - 1));
 };
 
 const isStoredDefault = (value: unknown): boolean => (

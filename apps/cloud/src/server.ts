@@ -83,6 +83,7 @@ import {
     buildEntityVersion,
     buildGuardedTaskId,
     findTaskMadeWithSameKey,
+    isNestedTooDeeply,
     GUARDED_TASKS_ROUTE_PATH,
     IDEMPOTENCY_KEY_PATTERN,
     TASK_ETAG_PATTERN,
@@ -1223,6 +1224,7 @@ const createGuardedTask = async (req: Request, context: EntityRouteContext): Pro
     }
     const bodyResult = await readEntityObjectBody(req, context.maxBodyBytes, context.signal);
     if (!bodyResult.ok) return bodyResult.response;
+    if (isNestedTooDeeply(bodyResult.body)) return errorResponse('Request is nested too deeply', 400);
     const guardedId = buildGuardedTaskId(context.key, idempotencyKey, bodyResult.body);
 
     return await changeCloudDocument(context, finalizeWith(TASK_ROUTE.finalizeOptions), (data, nowIso) => {
