@@ -1802,7 +1802,8 @@ final class FoundationUITests: XCTestCase {
         var seen = [due.frame.minY]
         for _ in 0..<4 where !strip.contains(seen.last!) {
             let start = scroll.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3)), move = bottom - 24 - seen.last!
-            start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: abs(move) < 20 ? move - 60 : move)),
+            let distance = abs(move) < 20 ? move - 60 : move, distanceBeforeScrollStarts: CGFloat = distance > 0 ? 10 : 0
+            start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: distance + distanceBeforeScrollStarts)),
                         withVelocity: .slow, thenHoldForDuration: 0.2)
             seen.append(due.frame.minY)
         }
