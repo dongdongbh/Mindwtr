@@ -2215,7 +2215,7 @@ assert.doesNotMatch(code(captureUi), /material3\.Switch|SwitchDefaults/);
     const dir = resolve(app, 'android/app/src/main/java/tech/dongdongbh/mindwtr/pilot');
 
     const composerTimeEdit = 'put("type", if (field == "start") "startTime" else "endTime")';
-    const groupByOptions = 'REMEMBERED_GROUP_BY_OPTIONS = setOf("none", "dueDate", "context", "area", "project", "tag")';
+    const groupByOptions = 'INBOX_GROUP_BY_OPTIONS = REFERENCE_GROUP_BY_OPTIONS + "dueDate"';
     for (const name of readdirSync(dir).filter((file) => file.endsWith('.kt') && file !== 'TaskEditor.kt')) {
         assert.doesNotMatch(code(readFileSync(resolve(dir, name), 'utf8')).replace(composerTimeEdit, '').replace(groupByOptions, ''), /SimpleDateFormat|DateTimeFormatter|LocalDate|java\.time|\bdueDate\b|\bstartTime\b/,
             `${name} formats, parses, or colors a date; only core's meta text is shown`);
@@ -3522,7 +3522,7 @@ assert.match(model, /val sheet = runCatching \{ menu\.readSheet\(runtime\) \}\.g
     assert.match(menuModel, /"reference", "inbox" -> send\(FailedAction\("taskListSort", value\)\)/);
     assert.match(menuModel, /"contexts" -> contextsSortOverride\(page\?\.view, value\)\?\.let \{ editOwn\(list\) \{ put\("sortOverride", it\) \}; reload\(\) \} \?: send\(FailedAction\("taskListSort", value\)\)/, 'a Contexts sort under a saved filter is a temporary override, never a global taskListSort write (#1485)');
     assert.match(menuModel, /internal fun contextsSortOverride\(view: JSONObject\?, value: String\): String\? = value\.takeIf \{ view\?\.isNull\("savedFilterId"\) == false \}/);
-    assert.match(menuModel, /"inbox" -> kept\(listOf\("filters"\)\)\.apply \{\s+val groupBy = rememberedGroupBy\(own\.optString\("groupBy"\)\.ifEmpty \{ null \}, prefs\.getString\(INBOX_GROUP_BY_KEY, null\)\)\s+groupBy\?\.let \{ put\("groupBy", it\) \}\s+put\("collapsedGroupIds", GroupCollapse\.axis\(prefs, "inbox", groupBy \?: "none", 200\)\)/, 'the Inbox reads its saved group and that group\'s folds');
+    assert.match(menuModel, /"inbox" -> kept\(listOf\("filters"\)\)\.apply \{\s+val groupBy = rememberedGroupBy\(own\.optString\("groupBy"\)\.ifEmpty \{ null \}, prefs\.getString\(INBOX_GROUP_BY_KEY, null\), INBOX_GROUP_BY_OPTIONS\)\s+groupBy\?\.let \{ put\("groupBy", it\) \}\s+put\("collapsedGroupIds", GroupCollapse\.axis\(prefs, "inbox", groupBy \?: "none", 200\)\)/, 'the Inbox reads its saved group and that group\'s folds');
     assert.match(menuModel, /"inbox" -> \{\s+prefs\.edit\(\)\.putString\(INBOX_GROUP_BY_KEY, value\)\.apply\(\)\s+editOwn\(list\) \{ put\("groupBy", value\) \}/, 'choosing an Inbox group saves it on the device');
     assert.match(menuModel, /if \(list == "inbox" && collapse != null\) GroupCollapse\.keep\(prefs, list, axis, collapse\.getJSONArray\("collapsedGroupIds"\)\)/);
     assert.match(menuUi, /Choice\(option\.getString\("label"\), option\.getBoolean\("selected"\)\) \{ sort\(option\.optJSONObject\("edit"\)\?\.getString\("sortBy"\) \?: option\.getString\("value"\)\) \}/);
