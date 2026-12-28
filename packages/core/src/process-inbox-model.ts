@@ -432,7 +432,8 @@ export function prepareProcessInboxCommit(input: {
             },
         };
     }
-    const dirty = input.dirtyScheduleFields;
+    const writtenDates = { ...input.scheduleUpdates, ...options.fields };
+    const dirty = new Set([...input.dirtyScheduleFields].filter((field) => field in writtenDates));
     const clearStaleReviewAt = options.clearStaleReviewAt && !edits?.explicitDateFields.reviewAt && !dirty.has('reviewAt');
 
 
@@ -1070,6 +1071,14 @@ export function createProcessInboxDraft(task: Task, defaultAreaId?: string | nul
         showAdvancedOptions: defaults.showAdvancedOptions,
         dirtyScheduleFields: [],
     };
+}
+
+
+export function withoutPickedDateOfStep(draft: ProcessInboxDraft, step: ProcessInboxStep, task: Task): ProcessInboxDraft {
+    const field = step === 'later' ? 'startTime' : step === 'incubate' ? 'reviewAt' : null;
+    if (!field || !draft.dirtyScheduleFields.includes(field)) return draft;
+    return { ...draft, [field]: createProcessInboxDraft(task)[field],
+        dirtyScheduleFields: draft.dirtyScheduleFields.filter((dirty) => dirty !== field) };
 }
 
 

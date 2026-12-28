@@ -42484,6 +42484,8 @@ extension FoundationUITests {
         replaceTextView(title, with: refused)
         boardTap(app, "process-inbox-close")
         XCTAssertTrue(error.waitForExistence(timeout: 20), "A refused save leaves Process Inbox open with its message")
+        XCTAssertTrue(error.isHittable, "The message is in sight without scrolling")
+        let shown = XCTAttachment(screenshot: app.screenshot()); shown.name = "Process Inbox save refused"; shown.lifetime = .keepAlways; add(shown)
         XCTAssertEqual(title.value as? String, refused)
         XCTAssertFalse(discard.exists)
         boardTap(app, "process-inbox-close")
@@ -42503,6 +42505,41 @@ extension FoundationUITests {
         discard.tap()
         XCTAssertTrue(app.buttons["process-inbox-close"].waitForNonExistence(timeout: 20))
         openProcessInboxWithNote(app, title: "Close accepted", note: "")
+    }
+
+    func testProcessInboxSavesAfterADateWasPickedForAnotherChoice() throws {
+        let app = processInboxCloseApp(); defer { app.terminate() }
+        app.launch(); boardEnabled(app.buttons["inbox-process-primary"], timeout: 40)
+        openProcessInboxWithNote(app, title: "Close original", note: "")
+        let scroll = app.scrollViews["process-inbox-scroll"]
+        replaceTextView(processInboxText(app, "process-inbox-title"), with: "Close after a date")
+        for id in ["process-inbox-choice-later", "process-inbox-date-startTime-preset-1"] {
+            revealPagedElement(app, app.buttons[id], in: scroll); boardTap(app, id)
+        }
+        let picked = XCTNSPredicateExpectation(predicate: NSPredicate(format: "selected == 1"), object: app.buttons["process-inbox-date-startTime-preset-1"])
+        XCTAssertEqual(XCTWaiter.wait(for: [picked], timeout: 10), .completed)
+        boardTap(app, "process-inbox-close")
+        XCTAssertTrue(app.buttons["process-inbox-close"].waitForNonExistence(timeout: 20), "The first Close saves the text and closes")
+        openProcessInboxWithNote(app, title: "Close after a date", note: "")
+    }
+
+    func testClosingProcessInboxCanCopyTheRefusedText() throws {
+        let app = processInboxCloseApp(); defer { app.terminate(); UIPasteboard.general.string = "" }
+        app.launch(); boardEnabled(app.buttons["inbox-process-primary"], timeout: 40)
+        openProcessInboxWithNote(app, title: "Close original", note: "")
+        let refused = "Copy refused /due:someday-maybe"
+        replaceTextView(processInboxText(app, "process-inbox-title"), with: refused)
+        replaceTextView(processInboxText(app, "process-inbox-notes"), with: "Typed note")
+        boardTap(app, "process-inbox-close")
+        XCTAssertTrue(app.staticTexts["process-inbox-error"].waitForExistence(timeout: 20))
+        boardTap(app, "process-inbox-close")
+        let copy = app.buttons["process-inbox-discard-copy"].firstMatch
+        XCTAssertTrue(copy.waitForExistence(timeout: 10))
+        copy.tap()
+        XCTAssertTrue(app.buttons["process-inbox-close"].waitForNonExistence(timeout: 20))
+        let copied = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in UIPasteboard.general.string == refused + "\n\nTyped note" }, object: nil)
+        XCTAssertEqual(XCTWaiter.wait(for: [copied], timeout: 10), .completed)
+        openProcessInboxWithNote(app, title: "Close original", note: "")
     }
 
     func testClosingProcessInboxAsksBeforeTypedActionsOrANameAreLost() throws {
@@ -42711,18 +42748,17 @@ extension FoundationUITests {
         failCommit(app, "inboxPreparedCommit", count: 2)
         app.launch(); boardEnabled(app.buttons["inbox-process-primary"], timeout: 40)
         openProcessInboxWithNote(app, title: "Close original", note: "")
-        let title = processInboxText(app, "process-inbox-title"), scroll = app.scrollViews["process-inbox-scroll"]
+        let title = processInboxText(app, "process-inbox-title")
         replaceTextView(title, with: "Close after retry")
         boardTap(app, "process-inbox-close")
         let retry = app.buttons["process-inbox-save-retry"], error = app.staticTexts["process-inbox-error"]
         XCTAssertTrue(retry.waitForExistence(timeout: 20))
         XCTAssertEqual(title.value as? String, "Close after retry")
-        revealPagedElement(app, retry, in: scroll)
+        XCTAssertTrue(retry.isHittable, "Try again is in sight at once")
         retry.tap()
         boardEnabled(retry, timeout: 20)
         XCTAssertEqual(title.value as? String, "Close after retry")
-        revealPagedElement(app, error, in: scroll); revealPagedElement(app, retry, in: scroll)
-        XCTAssertTrue(error.exists && !error.label.isEmpty, "While the save waits, its message stays on the screen")
+        XCTAssertTrue(error.isHittable && !error.label.isEmpty, "While the save waits, its message stays on the screen")
         XCTAssertTrue(retry.isHittable, "Try again can be tapped again after it failed")
         let shown = XCTAttachment(screenshot: app.screenshot()); shown.name = "Process Inbox save waits"; shown.lifetime = .keepAlways; add(shown)
         retry.tap()

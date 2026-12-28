@@ -389,6 +389,22 @@ describe('Process Inbox steps', () => {
         } finally { vi.useRealTimers(); }
     });
 
+    it.each([['a new date', '2026-10-05'], ['a cleared date', null]])('keeps the review date of the item when %s was picked for another choice', (_name, value) => {
+        const task = { id: 'inbox', title: 'Learn piano', status: 'inbox', reviewAt: '2026-09-20' } as Task;
+        const hidden = plan({ scheduleEnabled: false });
+        const dirtyScheduleFields = new Set(['reviewAt' as const]);
+        const none = { value: null, dateOnly: false };
+        const prepared = prepareProcessInboxCommit({ task, plan: hidden, decision: { type: 'skip' }, title: 'Learn the piano', description: '',
+            parseTitle: (title) => ({ title, props: {} }),
+            selection: { projectId: null, areaId: null, contexts: [], tags: [], priority: undefined,
+                energyLevel: undefined, assignedTo: '', timeEstimate: undefined },
+            scheduleUpdates: buildProcessInboxScheduleUpdates(hidden, { startTime: none, dueDate: none,
+                reviewAt: { value, dateOnly: false } }, '', task, dirtyScheduleFields),
+            dirtyScheduleFields });
+        if (!prepared.ok || prepared.event.type !== 'skip') throw new Error('Expected a Skip');
+        expect(Object.hasOwn(prepared.event.fields ?? {}, 'reviewAt')).toBe(false);
+    });
+
     it('files an unprefixed token by the section that asked for it', () => {
         const visible = { contexts: true, tags: true };
         expect(addProcessInboxToken({ tokenInput: ' focus ', kind: 'tag', visible, contexts: [], tags: [] })).toEqual({ contexts: [], tags: ['#focus'] });

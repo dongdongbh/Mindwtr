@@ -486,6 +486,22 @@ describe('useInboxProcessingController not-actionable destinations', () => {
         },
     );
 
+    it('keeps the review date when a new one was picked for another choice and date fields are off', async () => {
+        const updateTask = vi.fn(async (_id: string, _updates: Partial<Task>) => ({ success: true }));
+        const { result } = renderController(updateTask, { gtd: { inboxProcessing: { scheduleEnabled: false } } });
+        await waitFor(() => {
+            expect(result.current.wizardProps.processingTask?.id).toBe('one');
+        });
+        act(() => {
+            result.current.wizardProps.scheduleFields.review.onDateChange('2026-09-20');
+        });
+        await act(async () => {
+            await result.current.wizardProps.handleSetProject(null);
+        });
+        expect(updateTask).toHaveBeenCalledTimes(1);
+        expect(updateTask.mock.calls[0][1]).not.toHaveProperty('reviewAt');
+    });
+
     it('lets an explicitly cleared visible date control override a parsed command on Complete', async () => {
         const updateTask = vi.fn(async () => ({ success: true }));
         const { result } = renderController(updateTask, {

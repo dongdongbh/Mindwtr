@@ -2806,6 +2806,12 @@ class InboxViewModel(app: Application, private val saved: SavedStateHandle) : An
         answer("inboxSkip", LEAVE_INBOX)
     }
 
+    internal fun copyAndLeave() {
+        val current = processing ?: return
+        if (copyText(getApplication(), current.typedText(null))) discardAndLeave()
+        else showToast(null, t("list.taskCopyFailed"), "error")
+    }
+
     private fun finishLeaving() {
         val then = afterLeaving
         afterLeaving = {}

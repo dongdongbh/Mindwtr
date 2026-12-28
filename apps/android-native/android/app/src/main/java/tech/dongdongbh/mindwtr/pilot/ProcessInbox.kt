@@ -294,6 +294,7 @@ fun ProcessInboxScreen(model: InboxViewModel, flow: InboxProcessing) = with(mode
     if (flow.asking) {
         ThemedAlert(t("taskEdit.discardChanges"), t("taskEdit.discardChangesDesc"), listOf(
             AlertButton(t("common.cancel"), "cancel", model::stayInProcessing),
+            AlertButton(t("process.keptTextCopy"), "default", "process-discard-copy") { copyAndLeave() },
             AlertButton(t("common.discard"), "destructive") { discardAndLeave() },
         ), onDismiss = model::stayInProcessing)
     }

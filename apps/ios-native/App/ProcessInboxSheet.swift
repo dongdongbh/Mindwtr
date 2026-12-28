@@ -31,6 +31,7 @@ struct ProcessInboxSheet: View {
         VStack(spacing: 0) {
             ProcessInboxHeader(ui: ui)
             if !model.processInboxUndoLabel.isEmpty { ProcessInboxUndo(ui: ui) }
+            if model.processInboxError != nil || model.retryNeeded { ProcessInboxSaveFailure(ui: ui) }
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
                     if view.isEmpty { ProcessInboxCompleted(ui: ui) }
@@ -79,6 +80,8 @@ struct ProcessInboxSheet: View {
                 Task { await model.closeProcessInbox(confirmed: true) }
             }
             .accessibilityIdentifier("process-inbox-discard-confirm")
+            Button(model.label("process.keptTextCopy")) { Task { await model.copyProcessInboxTextAndClose() } }
+                .accessibilityIdentifier("process-inbox-discard-copy")
             Button(model.label("common.cancel"), role: .cancel) {}
         } message: { Text(model.label("taskEdit.discardChangesDesc")) }
     }
@@ -293,6 +296,28 @@ private struct ProcessInboxUndo: ProcessInboxPart {
             actionButton(model.processInboxUndoLabel, id: "process-inbox-undo",
                          requiresControls: false, active: model.processInboxUndoEnabled) {
                 Task { await model.undoProcessInboxDecision() }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 20).padding(.vertical, 8)
+    }
+}
+
+private struct ProcessInboxSaveFailure: ProcessInboxPart {
+    let ui: ProcessInboxUI
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            if let processError = model.processInboxError {
+                Text(processError).rnFont(13).foregroundStyle(palette.danger)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("process-inbox-error")
+            }
+            if model.retryNeeded {
+                actionButton(model.label("common.retry"), id: "process-inbox-save-retry",
+                             requiresControls: false, active: !model.busy && model.retryNeeded) {
+                    Task { await model.retry() }
+                }
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -901,16 +926,6 @@ private struct ProcessInboxMessages: ProcessInboxPart {
                 actionButton(model.label("common.retry"), id: "process-inbox-read-retry",
                              requiresControls: false, active: !model.busy && !model.retryNeeded) {
                     Task { await model.retryProcessInboxRead() }
-                }
-            }
-            if let processError = model.processInboxError {
-                Text(processError).rnFont(13).foregroundStyle(palette.danger)
-                    .accessibilityIdentifier("process-inbox-error")
-            }
-            if model.retryNeeded {
-                actionButton(model.label("common.retry"), id: "process-inbox-save-retry",
-                             requiresControls: false, active: !model.busy && model.retryNeeded) {
-                    Task { await model.retry() }
                 }
             }
         }

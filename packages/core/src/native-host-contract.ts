@@ -160,6 +160,7 @@ import {
     prepareProcessInboxProjectConversion,
     resolveProcessInboxProjectSearchSubmit,
     resolveProcessInboxStep,
+    withoutPickedDateOfStep,
     selectProcessInboxQueue,
     type ProcessInboxAnswers,
     type ProcessInboxDraft,
@@ -4141,6 +4142,14 @@ function createInboxProcessingMethods(deps: InboxProcessingDeps) {
     );
 
 
+    const draftWithoutAbandonedDate = (entry: InboxProcessingEntry, task: Task, action: 'back' | 'skip') => {
+        const step = resolveProcessInboxStep(entry.answers, entry.mode, context().plan);
+        const draft = withoutPickedDateOfStep(entry.draft, step, task);
+        if (draft !== entry.draft) logInfo('Process Inbox left a picked date out', { scope: 'native-host', category: 'storage', force: true,
+            context: { releaseCheck: 'v1.4.2/picked-date', step, action } });
+        return draft;
+    };
+
     const commitKind = async (
         entry: InboxProcessingEntry,
         task: Task,
@@ -4183,7 +4192,7 @@ function createInboxProcessingMethods(deps: InboxProcessingDeps) {
         }
         const outcome = await commitProcessInboxDecision(kind, {
             task: merged?.task ?? task,
-            draft: entry.draft,
+            draft: kind === 'skip' ? draftWithoutAbandonedDate(entry, merged?.task ?? task, 'skip') : entry.draft,
             plan,
             settings: state.settings,
             projects: named,
@@ -4222,7 +4231,7 @@ function createInboxProcessingMethods(deps: InboxProcessingDeps) {
             t,
         });
         if (projects.made.stale) return fail('STALE_REVISION', 'The project this request created is gone');
-        entry.draft = outcome.draft;
+        if (kind !== 'skip') entry.draft = outcome.draft;
         if (!outcome.ok) {
             if (outcome.reason === 'write-failed' || outcome.reason === 'project-create-failed' || outcome.reason === null) {
                 return writeFailure(outcome.notice?.message, entry);
@@ -4440,7 +4449,7 @@ function createInboxProcessingMethods(deps: InboxProcessingDeps) {
                 const outcome = answerProcessInboxStep({
                     choice: input.decision.choice,
                     answers: entry.answers,
-                    draft: entry.draft,
+                    draft: input.decision.choice === 'back' ? draftWithoutAbandonedDate(entry, task, 'back') : entry.draft,
                     mode: entry.mode,
                     plan,
                     task,
@@ -4517,7 +4526,8 @@ function createInboxProcessingMethods(deps: InboxProcessingDeps) {
                 }
             }
             const answer = answerProcessInboxStep({ choice: input.decision.choice, answers: entry.answers,
-                draft: entry.draft, mode: entry.mode, plan, task, parseTitle });
+                draft: input.decision.choice === 'back' ? draftWithoutAbandonedDate(entry, task, 'back') : entry.draft,
+                mode: entry.mode, plan, task, parseTitle });
             if (answer.type === 'invalid') return fail('INVALID_INPUT', 'This step does not offer that choice');
             if (answer.type === 'flow') {
                 entry.answers = answer.answers;
@@ -4557,7 +4567,7 @@ function createInboxProcessingMethods(deps: InboxProcessingDeps) {
             takeSyncedChanges(entry, checked.value.task);
             try {
                 const preparation = prepareNativeInboxWrite({ request: input, source: checked.value.task, state,
-                    mode: entry.mode, answers: entry.answers, draft: entry.draft, plan,
+                    mode: entry.mode, answers: entry.answers, draft: draftWithoutAbandonedDate(entry, checked.value.task, 'skip'), plan,
                     committed: null, decisionKind: 'skip', parseTitle });
                 return preparation.kind === 'prepared' ? { ok: true, value: preparation }
                     : fail('INVALID_INPUT', 'Inbox Skip could not be prepared');

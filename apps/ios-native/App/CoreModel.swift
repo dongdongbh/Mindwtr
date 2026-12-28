@@ -46943,6 +46943,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             retryNeeded = processInboxRequest != nil
             processInboxError = self.userMessage(failure)
         }
+        UIAccessibility.post(notification: .announcement, argument: processInboxError)
     }
 
     private func installProcessInboxResult(_ result: CoreObject) throws {
@@ -47190,6 +47191,14 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         guard await waitForProcessInboxEdits() else { refuseProcessInboxClose(); return }
         await writeProcessInboxSkip()
         if processInboxRequest == nil, processInboxClosing { refuseProcessInboxClose() }
+    }
+
+    func copyProcessInboxTextAndClose() async {
+        let extras = processInboxInputs.keys.filter { $0.hasPrefix("extra-") }.sorted { $0.localizedStandardCompare($1) == .orderedAscending }
+        let nextAction = processInboxInputs["nextAction"] == processInboxOfferedNextAction ? [] : ["nextAction"]
+        UIPasteboard.general.string = (["title", "description", "delegateWho"] + nextAction + extras)
+            .compactMap { processInboxInputs[$0] }.filter { !$0.isEmpty }.joined(separator: "\n\n")
+        await closeProcessInbox(confirmed: true)
     }
 
     private func endProcessInbox() async {

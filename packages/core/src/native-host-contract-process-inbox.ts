@@ -333,7 +333,7 @@ const planWrite = ({ request, witness, parseTitle, nextId, allowMembershipDiscov
                     if (!draft.dirtyScheduleFields.includes(field) && parsed !== undefined && frozen !== parsed) {
                         throw new Error('Parsed Inbox date was altered');
                     }
-                    if (selected && draft.dirtyScheduleFields.includes(field)) {
+                    if (selected && draft.dirtyScheduleFields.includes(field) && computed.event.fields?.[field] !== undefined) {
                         if (selected.time && !selected.dateOnly) {
                             if (!/^\d{4}-\d{2}-\d{2}$/.test(selected.date)
                                 || !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(selected.time)
