@@ -154,7 +154,7 @@ RN's App Intents and Siri code lives in `apps/mobile`; this client compiles only
 - Configured-provider AI Clarify can suggest an existing Area for an unassigned task. Choose the Area by name in the editor or Process Inbox to apply it to the draft.
 - Notes: Filing, completion and Trash offer Undo for about 5.2 seconds. Settings › GTD › Inbox controls the two-minute prompt and the layout. Incubate and the "Back to clarify" label use a calendar-clock icon, as in RN (#1339). The project step lists Someday and Waiting projects after the active ones, under a "Someday / Waiting" heading (`process-inbox-deferred-projects`).
 
-- Notes: The processing count includes Inbox tasks and due Someday reviews. Area appears before Projects, with the selected project’s inherited Area and indented Section controls. Browse projects offers All areas, No area and named Areas without changing task assignment; search remains global.
+- Notes: The processing count includes Inbox tasks and due Someday reviews. More shows only when it has something: a date with Allow scheduling during processing on, a visible organization field, or Tags on the File step. Area appears before Projects, with the selected project’s inherited Area and indented Section controls. Browse projects offers All areas, No area and named Areas without changing task assignment; search remains global.
 
 ## Today's Focus
 

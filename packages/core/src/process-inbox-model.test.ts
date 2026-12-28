@@ -174,6 +174,28 @@ describe('Process Inbox steps', () => {
         }
     });
 
+    it('offers More only when it has something to show', () => {
+        const task = { id: 'inbox', title: 'Inbox', status: 'inbox' } as Task;
+        const more = (execution: 'defer' | 'delegate', hidden: string[], inboxProcessing: Record<string, unknown> = {}, showAdvancedOptions = false) => buildProcessInboxStepView({
+            task, draft: { ...createProcessInboxDraft(task), showAdvancedOptions }, mode: 'quick',
+            answers: answers({ actionability: 'actionable', twoMinute: 'no', execution, oneActionAnswered: true }),
+            plan: resolveProcessInboxPlan({ gtd: { inboxProcessing, taskEditor: { hidden } } } as never),
+            settings: undefined, tasks: [task], projects: [], areas: [], people: [], similarityIndex: null,
+            t: (key) => key, formatDate: () => '', language: 'en', now: new Date(2026, 8, 23),
+        }).moreOptions;
+        const organization = ['priority', 'energyLevel', 'assignedTo', 'timeEstimate'];
+        const dates = ['startTime', 'dueDate', 'reviewAt'];
+        const scheduling = { scheduleEnabled: true };
+        for (const open of [false, true]) {
+            expect(more('delegate', organization, {}, open)).toBeNull();
+            expect(more('delegate', [...organization, ...dates], scheduling, open)).toBeNull();
+            expect(more('defer', [...organization, 'tags'], {}, open)).toBeNull();
+            expect(more('delegate', organization, scheduling, open)).toMatchObject({ open });
+            expect(more('delegate', ['priority', 'assignedTo', 'timeEstimate'], {}, open)).toMatchObject({ open });
+            expect(more('defer', organization, {}, open)).toMatchObject({ open });
+        }
+    });
+
     it('opens the file step for quick "I\'ll do it" instead of filing to Next at once (#1445)', () => {
         const base = plan({});
         const task = { id: 't1', title: 'Call bank', status: 'inbox', createdAt: '', updatedAt: '' } as Task;

@@ -1909,6 +1909,8 @@ export function buildProcessInboxStepView(input: ProcessInboxViewInput): Process
     });
 
     const people = (value: string) => getProcessInboxPersonSuggestions(input.tasks, input.people, value);
+    const hasMoreOptions = (step === 'waiting' && (sections.scheduling || sections.organization))
+        || (step === 'file' && (sections.scheduling || sections.organization || fields.tags));
     const moreOptions = (): ProcessInboxStepView['moreOptions'] => ({
         label: tf('common.more', 'More options'),
         open: draft.showAdvancedOptions,
@@ -2029,7 +2031,7 @@ export function buildProcessInboxStepView(input: ProcessInboxViewInput): Process
 
         contexts: (step === 'file' || step === 'later') && fields.contexts ? tokenRow('context') : null,
         projectFirst: plan.projectFirst && step !== 'later',
-        moreOptions: step === 'waiting' || step === 'file' ? moreOptions() : null,
+        moreOptions: hasMoreOptions ? moreOptions() : null,
     };
 }
 
