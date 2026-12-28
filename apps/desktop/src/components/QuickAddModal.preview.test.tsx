@@ -176,4 +176,75 @@ describe('QuickAddModal live preview', () => {
 
         expect(screen.getByTestId('quick-add-preview')).toHaveTextContent('/due:notaday');
     });
+
+    describe('a date that Mindwtr detected by itself (#1727)', () => {
+        const title = () => screen.getByPlaceholderText('Add Task');
+        const keepButton = () => screen.queryByRole('button', { name: 'Keep “on Friday” as text' });
+        const openWith = async (quickAddAutoClean = false) => {
+            useTaskStore.setState({ settings: { quickAddAutoClean } });
+            render(<LanguageProvider><QuickAddModal /></LanguageProvider>);
+            await act(async () => { window.dispatchEvent(new CustomEvent('mindwtr:quick-add', { detail: {} })); });
+        };
+
+        it.each([true, false])('saves the words in the title without a due date, with title cleaning %s', async (autoClean) => {
+            const user = userEvent.setup();
+            await openWith(autoClean);
+            await user.type(title(), 'Call Sam #family on Friday');
+            await user.click(keepButton()!);
+            expect(title()).toHaveFocus();
+            expect(title()).toHaveValue('Call Sam #family on Friday');
+            expect(keepButton()).toBeNull();
+            expect(screen.getByRole('status')).not.toHaveTextContent('Due Date');
+            fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+            await waitFor(() => expect(addTask).toHaveBeenCalledTimes(1));
+            const [savedTitle, props] = addTask.mock.calls[0] as unknown as [string, Record<string, unknown>];
+            expect(savedTitle).toBe('Call Sam on Friday');
+            expect(props.tags).toEqual(['#family']);
+            expect(props.dueDate).toBeUndefined();
+        });
+
+        it('works with Tab and Enter, and Enter does not save the task', async () => {
+            const user = userEvent.setup();
+            await openWith();
+            await user.type(title(), 'Call Sam on Friday');
+            for (let presses = 0; presses < 5 && document.activeElement !== keepButton(); presses += 1) await user.tab();
+            expect(keepButton()).toHaveFocus();
+            await user.keyboard('{Enter}');
+            expect(keepButton()).toBeNull();
+            expect(title()).toHaveFocus();
+            expect(addTask).not.toHaveBeenCalled();
+        });
+
+        it('detects a date again when the words change, and when the same words come back', async () => {
+            const user = userEvent.setup();
+            await openWith();
+            await user.type(title(), 'Call Sam on Friday');
+            await user.click(keepButton()!);
+            fireEvent.change(title(), { target: { value: 'Call Sam and Kim on Friday' } });
+            expect(keepButton()).toBeNull();
+            fireEvent.change(title(), { target: { value: 'Call Sam on Monday' } });
+            expect(screen.getByRole('button', { name: 'Keep “on Monday” as text' })).toBeInTheDocument();
+            fireEvent.change(title(), { target: { value: 'Call Sam on Friday' } });
+            expect(keepButton()).toBeInTheDocument();
+        });
+
+        it('starts again with the next task after Shift+Enter', async () => {
+            const user = userEvent.setup();
+            await openWith();
+            await user.type(title(), 'Call Sam on Friday');
+            await user.click(keepButton()!);
+            await user.keyboard('{Shift>}{Enter}{/Shift}');
+            await waitFor(() => expect(title()).toHaveValue(''));
+            await user.type(title(), 'Call Kim on Friday');
+            expect(keepButton()).toBeInTheDocument();
+        });
+
+        it('has no button for a typed date command', async () => {
+            const user = userEvent.setup();
+            await openWith();
+            await user.type(title(), 'Call Sam /due:friday ');
+            expect(screen.getByRole('status')).toHaveTextContent('Due Date');
+            expect(screen.queryByRole('button', { name: /^Keep/ })).toBeNull();
+        });
+    });
 });

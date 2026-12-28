@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { useTaskStore, type Task } from '@mindwtr/core';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -103,6 +104,28 @@ describe('Inbox add field keys (#1723)', () => {
         expect(useUiStore.getState().editingTaskId).toBeNull();
         expect(addField()).toHaveValue('');
         expect(addField()).toHaveFocus();
+    });
+
+    it.each(['mouse', 'keyboard'])('keeps the words of a detected date as text, by %s (#1727)', async (input) => {
+        const user = userEvent.setup();
+        renderInbox();
+        await user.type(addField(), 'Call Sam on Friday');
+        const button = screen.getByRole('button', { name: 'Keep “on Friday” as text' });
+        if (input === 'mouse') {
+            await user.click(button);
+        } else {
+            act(() => button.focus());
+            await user.keyboard('{Enter}');
+        }
+        expect(addField()).toHaveFocus();
+        expect(addField()).toHaveValue('Call Sam on Friday');
+        expect(addTask).not.toHaveBeenCalled();
+        await user.keyboard('{Enter}');
+        await waitFor(() => expect(addTask).toHaveBeenCalledOnce());
+        expect(addTask.mock.calls[0][0]).toBe('Call Sam on Friday');
+        expect(addTask.mock.calls[0][1].dueDate).toBeUndefined();
+        await user.type(addField(), 'Call Kim on Friday');
+        expect(screen.getByRole('button', { name: 'Keep “on Friday” as text' })).toBeInTheDocument();
     });
 
     it('does nothing in an empty field', async () => {

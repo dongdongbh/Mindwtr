@@ -21,6 +21,7 @@ import { buildProjectOrderMap,
     isTaskInActiveProject,
     isTaskSequenceBlocked,
     isReferenceInVisibleProject,
+    keepQuickAddDateText,
     parseQuickAdd,
     getDefaultTaskAreaMode,
     getPersonOptionNames,
@@ -60,6 +61,7 @@ import { AddFieldShortcuts } from '../Task/AddFieldShortcuts';
 import { openCreatedTaskForEditing, resolveViewForTask } from '../../lib/created-task-follow';
 import { ViewChrome } from './list/ViewChrome';
 import { QuickAddPreview } from '../QuickAddPreview';
+import { useKeptDateText } from '../../hooks/useKeptDateText';
 import { PromptModal } from '../PromptModal';
 import { SomedaySectionMoveDialog } from './list/SomedaySectionMoveDialog';
 import { DeferredProjectRow } from './list/DeferredProjectRow';
@@ -1046,13 +1048,13 @@ const ListViewContent = memo(function ListViewContent({ title, statusFilter }: L
     const handleAddTask = async ({ openAfterSave }: { openAfterSave: boolean }) => {
         if (!newTaskTitle.trim()) return;
         try {
-            const parsed = parseQuickAdd(
+            const parsed = keepQuickAddDateText(parseQuickAdd(
                 newTaskTitle,
                 projects,
                 new Date(),
                 areas,
                 quickAddParseOptions,
-            );
+            ), keptDateText);
 
 
             const transaction = await executeCaptureTransaction(
@@ -1122,13 +1124,19 @@ const ListViewContent = memo(function ListViewContent({ title, statusFilter }: L
     const showQuickAdd = isInbox;
 
 
-    const quickAddPreviewEntries = useMemo(() => {
-        if (!showQuickAdd || !newTaskTitle.trim()) return [];
-        return buildQuickAddPreviewEntries(
-            parseQuickAdd(newTaskTitle, projects, new Date(), areas, quickAddParseOptions),
-            { t, projects, areas, rawInput: newTaskTitle },
-        );
-    }, [areas, newTaskTitle, projects, quickAddParseOptions, showQuickAdd, t]);
+    const detectedQuickAdd = useMemo(
+        () => (showQuickAdd && newTaskTitle.trim()
+            ? parseQuickAdd(newTaskTitle, projects, new Date(), areas, quickAddParseOptions)
+            : undefined),
+        [areas, newTaskTitle, projects, quickAddParseOptions, showQuickAdd],
+    );
+    const { keptDateText, keepDateText } = useKeptDateText(detectedQuickAdd?.detectedDate?.matchedText);
+    const quickAddPreviewEntries = useMemo(
+        () => (detectedQuickAdd
+            ? buildQuickAddPreviewEntries(keepQuickAddDateText(detectedQuickAdd, keptDateText), { t, projects, areas, rawInput: newTaskTitle })
+            : []),
+        [areas, detectedQuickAdd, keptDateText, newTaskTitle, projects, t],
+    );
     const priorityOptions = PRIORITY_FILTER_OPTIONS;
     const timeEstimateOptions = TIME_ESTIMATE_FILTER_OPTIONS;
     const formatEstimate = (value: TimeEstimateFilterValue) => formatTimeEstimateFilterLabel(value, { t });
@@ -1582,7 +1590,14 @@ const ListViewContent = memo(function ListViewContent({ title, statusFilter }: L
                                         {
 
                                                                                       }
-                                        <QuickAddPreview entries={quickAddPreviewEntries} className="min-w-0" />
+                                        <QuickAddPreview
+                                            entries={quickAddPreviewEntries}
+                                            className="min-w-0"
+                                            onKeepDateText={(text) => {
+                                                keepDateText(text);
+                                                addInputRef.current?.focus();
+                                            }}
+                                        />
                                         {quickAddPreviewEntries.length === 0 ? (
                                             <span className="min-w-0 truncate">
                                                 {t('quickAdd.inlineHint')}

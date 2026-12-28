@@ -20,6 +20,7 @@ import {
     buildQuickAddPreviewEntries,
     getRetainedTaskContexts,
     getSavedTaxonomyTokens,
+    keepQuickAddDateText,
     parseQuickAdd,
     normalizeFocusTaskLimit,
     getDefaultTaskAreaMode,
@@ -80,6 +81,7 @@ import { TaskInput } from './Task/TaskInput';
 import { DestinationSelector } from './ui/DestinationSelector';
 import { QuickAddSyntaxHint } from './ui/QuickAddSyntaxHint';
 import { QuickAddPreview } from './QuickAddPreview';
+import { useKeptDateText } from '../hooks/useKeptDateText';
 import { FocusStarIcon } from './FocusStarIcon';
 import { isAppLocked, logLockGuard } from '../lib/app-lock';
 
@@ -269,10 +271,12 @@ export function QuickAddModal({ standaloneWindow = false }: QuickAddModalProps) 
         () => buildQuickAddParseOptions(settings, isOpen ? useTaskStore.getState() : {}),
         [isOpen, retainedTasks, settings],
     );
-    const parsedInput = useMemo(
+    const detectedInput = useMemo(
         () => parseQuickAdd(value, projects, new Date(), areas, quickAddParseOptions),
         [value, projects, areas, quickAddParseOptions],
     );
+    const { keptDateText, keepDateText } = useKeptDateText(detectedInput.detectedDate?.matchedText);
+    const parsedInput = useMemo(() => keepQuickAddDateText(detectedInput, keptDateText), [detectedInput, keptDateText]);
 
     const previewEntries = useMemo(
         () => buildQuickAddPreviewEntries(parsedInput, { t, projects, areas, rawInput: value })
@@ -1121,7 +1125,7 @@ export function QuickAddModal({ standaloneWindow = false }: QuickAddModalProps) 
             if (!submissionCoordinatorRef.current.isCurrent(session)) return;
             const savedInput = latestValueRef.current;
             const sourceUrl = getBareHttpUrl(savedInput);
-            const parsed = parseQuickAdd(savedInput, currentProjects, new Date(), currentAreas, quickAddParseOptions);
+            const parsed = keepQuickAddDateText(parseQuickAdd(savedInput, currentProjects, new Date(), currentAreas, quickAddParseOptions), keptDateText);
             if (parsed.invalidDateCommands && parsed.invalidDateCommands.length > 0) {
                 showToast(`${t('quickAdd.invalidDateCommand')}: ${parsed.invalidDateCommands.join(', ')}`, 'error');
                 return;
@@ -1529,7 +1533,13 @@ export function QuickAddModal({ standaloneWindow = false }: QuickAddModalProps) 
                                             ...(standaloneWindow ? [] : [{ keys: 'primaryEnter' as const, label: t('quickAdd.saveAndEdit') }]),
                                         ]}
                                     />
-                                    <QuickAddPreview entries={previewEntries} />
+                                    <QuickAddPreview
+                                        entries={previewEntries}
+                                        onKeepDateText={(text) => {
+                                            keepDateText(text);
+                                            titleInputRef.current?.focus();
+                                        }}
+                                    />
                                     {audioRecoveryPending ? <p role="status" className="text-xs text-muted-foreground">
                                         {t('quickAdd.audioReady')}
                                     </p> : null}
