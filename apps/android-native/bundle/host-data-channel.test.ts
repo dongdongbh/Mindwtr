@@ -79,7 +79,8 @@ const fixture = (bundle = source, onSql: (sql: string) => void = () => undefined
     vm.runInNewContext(bundle, state);
     const open = (handle: Partial<Handle> & { base64?: boolean }) => { const id = `h${next++}`; handles.set(id, { at: 0, written: [], ...handle } as Handle); return id; };
     const poll = async (ticket: string) => {
-        for (let step = 0; step < 2000; step++) {
+        const giveUpAt = Date.now() + 4000;
+        while (Date.now() < giveUpAt) {
             const answer = state.MindwtrHost.poll(ticket);
             if (answer !== null) return JSON.parse(answer);
             await new Promise((done) => setTimeout(done, 0));
