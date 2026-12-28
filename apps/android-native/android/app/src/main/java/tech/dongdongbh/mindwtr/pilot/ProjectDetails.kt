@@ -22,6 +22,8 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import kotlinx.coroutines.delay
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -2003,6 +2005,9 @@ internal fun ReorderHeader(title: String, doneTag: String, onDone: () -> Unit) {
 }
 
 
+internal fun onDragHandle(x: Float, width: Int, inset: Float, handle: Float, rtl: Boolean): Boolean =
+    (if (rtl) x else width - x) in inset..(inset + handle)
+
 @Composable
 internal fun ReorderTaskList(view: JSONObject?, items: List<JSONObject>, enabled: Boolean, anchorTaskId: String?, modifier: Modifier,
                              onMove: (taskId: String, after: JSONObject?) -> Unit, sectionHeading: @Composable (JSONObject, Modifier) -> Unit = { _, _ -> }) {
@@ -2060,7 +2065,8 @@ internal fun ReorderTaskList(view: JSONObject?, items: List<JSONObject>, enabled
             if (step != 0f) listState.animateScrollBy(step) else withFrameNanos { }
         }
     }
-    Box(modifier.pointerInput(enabled, shown) {
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    Box(modifier.pointerInput(enabled, shown, rtl) {
         if (!enabled) return@pointerInput
         val inset = 12.dp.toPx()
         val handle = 44.dp.toPx()
@@ -2069,7 +2075,7 @@ internal fun ReorderTaskList(view: JSONObject?, items: List<JSONObject>, enabled
         awaitEachGesture {
             val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
             val hit = listState.layoutInfo.visibleItemsInfo.firstOrNull { item ->
-                shown.getOrNull(item.index)?.getString("type") == "task" && down.position.x in (size.width - inset - handle)..(size.width - inset)
+                shown.getOrNull(item.index)?.getString("type") == "task" && onDragHandle(down.position.x, size.width, inset, handle, rtl)
                     && down.position.y >= item.offset && down.position.y < item.offset + item.size - gap
             } ?: return@awaitEachGesture
             down.consume()

@@ -36,4 +36,14 @@ class TaskOrderTest {
         assertEquals("{requestId}", WriteJournal.MENU["savedFilterTaskOrder"])
         assertFalse("savedFilterTaskOrder" in WriteJournal.UNJOURNALED)
     }
+
+    @Test fun theDragHandleIsAtTheEndOfTheRowInBothReadingDirections() {
+        val touched = { x: Float, rtl: Boolean -> onDragHandle(x, width = 1080, inset = 32f, handle = 116f, rtl = rtl) }
+        assertTrue(touched(990f, false))
+        assertFalse(touched(90f, false))
+        assertTrue(touched(90f, true))
+        assertFalse(touched(990f, true))
+        assertFalse(touched(1070f, false))
+        assertFalse(touched(10f, true))
+    }
 }
