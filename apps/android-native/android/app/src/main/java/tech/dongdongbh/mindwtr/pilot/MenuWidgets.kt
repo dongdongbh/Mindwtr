@@ -90,6 +90,7 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.max
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -805,11 +806,14 @@ internal fun ChipFlow(options: List<JSONObject>, enabled: Boolean, onEdit: (JSON
 
 
 private val RN_FILTER_CHIP_BASIS = 104.dp
+private val CHIP_ROOM_WITHOUT_TEXT = 44.dp
 
 @Composable
 internal fun GrowingChipRows(count: Int, chip: @Composable (Int) -> Unit) = BoxWithConstraints(Modifier.fillMaxWidth()) {
     val gap = 8.dp
-    val columns = ((maxWidth + gap) / (RN_FILTER_CHIP_BASIS + gap)).toInt().coerceAtLeast(1)
+    val textScale = with(LocalDensity.current) { 12.sp.toDp() } / 12.dp
+    val basis = CHIP_ROOM_WITHOUT_TEXT + (RN_FILTER_CHIP_BASIS - CHIP_ROOM_WITHOUT_TEXT) * textScale
+    val columns = ((maxWidth + gap) / (basis + gap)).toInt().coerceAtLeast(1)
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(gap)) {
         for (row in (0 until count).chunked(columns)) Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(gap)) {
             for (index in row) Box(Modifier.weight(1f).fillMaxHeight(), propagateMinConstraints = true) { chip(index) }

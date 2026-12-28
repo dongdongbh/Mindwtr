@@ -1022,6 +1022,8 @@ for (const [file, opener] of [['TaskRowView.kt', /private fun DatesSheet[\s\S]{0
     const menuWidgets = source('MenuWidgets.kt');
     assert.match(menuWidgets, /private val RN_FILTER_CHIP_BASIS = 104\.dp[\s\S]{0,800}?for \(row in \(0 until count\)\.chunked\(columns\)\)[^\n]*\n\s+for \(index in row\) Box\(Modifier\.weight\(1f\)\.fillMaxHeight\(\), propagateMinConstraints = true\)/,
         'a growing chip row puts as many chips on a line as RN\'s 104 dp FilterChip flexBasis allows, whatever their text, and fills the line like RN\'s flexGrow');
+    assert.match(menuWidgets, /val textScale = with\(LocalDensity\.current\) \{ 12\.sp\.toDp\(\) \} \/ 12\.dp\s+val basis = CHIP_ROOM_WITHOUT_TEXT \+ \(RN_FILTER_CHIP_BASIS - CHIP_ROOM_WITHOUT_TEXT\) \* textScale/,
+        'large text puts fewer chips on a line, so a chip does not break its words');
     assert.doesNotMatch(focus, /fun GrowingChipRows\(/, 'one growing chip row, shared from MenuWidgets.kt');
     assert.match(menuWidgets, /internal fun SheetChip\([^\n]*\n[^\n]*\n[^\n]*\n[^\n]*\n\s+Row\(Modifier\.heightIn\(min = 44\.dp\)\.clip\(shape\)/,
         'a strip chip (Focus active filters, Contexts saved filters) fits its text, as RN\'s FilterChip does in a horizontal scroll; growing rows set the 104 dp basis themselves');
