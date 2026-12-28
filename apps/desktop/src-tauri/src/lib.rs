@@ -188,6 +188,7 @@ use ui::{
     show_quick_add_window, MainWindowReveal, QuitRequests,
 };
 
+mod agent_file_attachment;
 mod app_lock;
 
 #[cfg(any(target_os = "windows", target_os = "linux", test))]
@@ -658,6 +659,8 @@ struct AppConfigToml {
     mcp_allow_archive: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     mcp_allow_delete: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    mcp_allow_attach_files: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     mcp_port: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]

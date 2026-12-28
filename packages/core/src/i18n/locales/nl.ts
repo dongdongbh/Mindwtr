@@ -1397,6 +1397,8 @@ export const nlOverrides: Record<string, string> = {
     "settings.mcpAllowArchiveDesc": "AI-clients kunnen taken en projecten archiveren, maar niet verwijderen.",
     "settings.mcpAllowDelete": "Verwijderen toestaan",
     "settings.mcpAllowDeleteDesc": "Verbonden AI-clients toestaan taken en projecten te verwijderen.",
+    "settings.mcpAllowAttachFiles": "Bijvoegen van lokale bestanden toestaan",
+    "settings.mcpAllowAttachFilesDesc": "AI-clients kunnen bestanden van deze computer naar een taak kopiëren, ook privébestanden. Als je synchroniseert, gaat de kopie ook naar je synchronisatieopslag. ‘Bewerken van taken en projecten toestaan’ moet ook aanstaan.",
     "settings.mcpPort": "MCP-poort",
     "settings.mcpPortDesc": "Van 1024 tot 65535. Opslaan herstart de server, en je AI-client heeft het nieuwe adres nodig.",
     "settings.mcpCopyHint": "De gegevens bevatten een privé-toegangstoken. Deel ze alleen met een AI-client die je vertrouwt.",

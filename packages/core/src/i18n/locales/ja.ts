@@ -146,6 +146,8 @@ export const jaOverrides: Record<string, string> = {
     "settings.mcpAllowArchiveDesc": "AI クライアントはタスクとプロジェクトをアーカイブできますが、削除はできません。",
     "settings.mcpAllowDelete": "削除を許可する",
     "settings.mcpAllowDeleteDesc": "接続された AI クライアントによるタスクとプロジェクトの削除を許可します。",
+    "settings.mcpAllowAttachFiles": "ローカルファイルの添付を許可する",
+    "settings.mcpAllowAttachFilesDesc": "AI クライアントは、このコンピューターのファイルを、個人的なものも含めてタスクにコピーできます。同期を使っている場合、コピーは同期先のストレージにも送られます。「タスクとプロジェクトの編集を許可する」もオンにする必要があります。",
     "settings.mcpPort": "MCP ポート",
     "settings.mcpPortDesc": "1024 から 65535 まで。保存するとサーバーが再起動するため、AI クライアントに新しいアドレスが必要です。",
     "settings.mcpCopyHint": "秘密のアクセストークンが含まれます。信頼できる AI クライアントにのみ渡してください。",

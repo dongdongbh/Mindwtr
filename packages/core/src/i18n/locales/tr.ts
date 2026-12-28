@@ -2301,6 +2301,8 @@ export const trOverrides: Record<string, string> = {
     "settings.mcpAllowArchiveDesc": "Yapay zekâ istemcileri görev ve projeleri arşivleyebilir ancak silemez.",
     "settings.mcpAllowDelete": "Silmeye izin ver",
     "settings.mcpAllowDeleteDesc": "Bağlı yapay zekâ istemcilerinin görevleri ve projeleri silmesine izin verin.",
+    "settings.mcpAllowAttachFiles": "Yerel dosya eklemeye izin ver",
+    "settings.mcpAllowAttachFilesDesc": "Yapay zekâ istemcileri, özel olanlar dahil bu bilgisayardaki dosyaları bir göreve kopyalayabilir. Eşitleme kullanıyorsanız kopya, eşitleme depolamanıza da gider. “Görev ve proje düzenlemelerine izin ver” de açık olmalıdır.",
     "settings.mcpPort": "MCP bağlantı noktası",
     "settings.mcpPortDesc": "1024 ile 65535 arasında. Kaydetmek sunucuyu yeniden başlatır ve yapay zekâ istemciniz yeni adrese ihtiyaç duyar.",
     "settings.mcpCopyHint": "Ayrıntılar özel bir erişim jetonu içerir. Bunları yalnızca güvendiğiniz bir yapay zekâ istemcisiyle paylaşın.",

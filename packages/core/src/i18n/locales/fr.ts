@@ -2930,6 +2930,8 @@ export const frOverrides: Record<string, string> = {
     "settings.mcpAllowArchiveDesc": "Les clients IA peuvent archiver les tâches et projets, mais pas les supprimer.",
     "settings.mcpAllowDelete": "Autoriser la suppression",
     "settings.mcpAllowDeleteDesc": "Autoriser les clients IA connectés à supprimer des tâches et des projets.",
+    "settings.mcpAllowAttachFiles": "Autoriser l’ajout de fichiers locaux en pièce jointe",
+    "settings.mcpAllowAttachFilesDesc": "Les clients IA peuvent copier des fichiers de cet ordinateur dans une tâche, même privés. Si vous synchronisez, la copie va aussi dans votre stockage de synchronisation. « Autoriser la modification des tâches et des projets » doit aussi être activé.",
     "settings.mcpPort": "Port MCP",
     "settings.mcpPortDesc": "De 1024 à 65535. Enregistrer redémarre le serveur, et votre client IA aura besoin de la nouvelle adresse.",
     "settings.mcpCopyCodex": "Copier pour Codex",

@@ -2280,6 +2280,8 @@ export const plOverrides: Record<string, string> = {
     "settings.mcpAllowArchiveDesc": "Klienci AI mogą archiwizować zadania i projekty, ale nie mogą ich usuwać.",
     "settings.mcpAllowDelete": "Zezwalaj na usuwanie",
     "settings.mcpAllowDeleteDesc": "Zezwalaj połączonym klientom AI na usuwanie zadań i projektów.",
+    "settings.mcpAllowAttachFiles": "Zezwalaj na załączanie plików lokalnych",
+    "settings.mcpAllowAttachFilesDesc": "Klienci AI mogą kopiować pliki z tego komputera do zadania, także prywatne. Jeśli synchronizujesz dane, kopia trafia też do Twojego magazynu synchronizacji. Opcja „Zezwalaj na edycję zadań i projektów” też musi być włączona.",
     "settings.mcpPort": "Port MCP",
     "settings.mcpPortDesc": "Od 1024 do 65535. Zapisanie uruchamia serwer ponownie, a Twój klient AI potrzebuje nowego adresu.",
     "settings.mcpCopyHint": "Te dane zawierają prywatny token dostępu. Udostępniaj je tylko zaufanemu klientowi AI.",

@@ -1,7 +1,7 @@
 use crate::*;
 use std::path::Component;
 
-fn ensure_local_attachment_path(path: &str) -> Result<(), String> {
+pub(crate) fn ensure_local_attachment_path(path: &str) -> Result<(), String> {
     let normalized = path.replace('\\', "/");
     let windows_path = normalized
         .as_bytes()
@@ -154,7 +154,7 @@ fn normalize_open_path_with(
         .and_then(require_local_resolved_path)
 }
 
-fn require_local_resolved_path(path: PathBuf) -> Result<PathBuf, String> {
+pub(crate) fn require_local_resolved_path(path: PathBuf) -> Result<PathBuf, String> {
     #[cfg(target_os = "windows")]
     if !matches!(path.components().next(), Some(Component::Prefix(prefix))
         if matches!(prefix.kind(), std::path::Prefix::Disk(_) | std::path::Prefix::VerbatimDisk(_)))
@@ -896,7 +896,106 @@ fn sanitize_attachment_file_name(raw: &str) -> Result<&str, String> {
     Ok(trimmed)
 }
 
-fn import_attachment_into(
+fn open_regular_file(source: &Path) -> Result<File, String> {
+    let unavailable = |_| "File does not exist or cannot be accessed.".to_string();
+    let not_regular = || "Only regular files can be attached.".to_string();
+    if !std::fs::metadata(source).map_err(unavailable)?.is_file() {
+        return Err(not_regular());
+    }
+    let file = File::open(source).map_err(unavailable)?;
+    if !file.metadata().map_err(unavailable)?.is_file() {
+        return Err(not_regular());
+    }
+    Ok(file)
+}
+
+fn copy_attachment(
+    source: &Path,
+    input: File,
+    destination: &Path,
+    max_bytes: Option<u64>,
+) -> Result<u64, String> {
+    let max = max_bytes.unwrap_or(u64::MAX);
+    let failed = |error: io::Error| format!("Failed to copy attachment: {error}");
+    let metadata = input.metadata().map_err(failed)?;
+    if metadata.len() > max {
+        return Err(ATTACHMENT_IMPORT_TOO_LARGE.to_string());
+    }
+    let mut output = File::create_new(destination).map_err(failed)?;
+    copy_downloaded_file_mark(source, destination);
+    #[cfg(unix)]
+    output
+        .set_permissions(metadata.permissions())
+        .map_err(failed)?;
+    let size = io::copy(&mut input.take(max.saturating_add(1)), &mut output).map_err(failed)?;
+    if size > max {
+        return Err(ATTACHMENT_IMPORT_TOO_LARGE.to_string());
+    }
+    Ok(size)
+}
+
+#[cfg(target_os = "windows")]
+fn copy_downloaded_file_mark(source: &Path, destination: &Path) {
+    let mark_of = |path: &Path| {
+        let mut mark = path.as_os_str().to_os_string();
+        mark.push(":Zone.Identifier");
+        mark
+    };
+    let mut mark = Vec::new();
+    let read = File::open(mark_of(source)).and_then(|file| file.take(4096).read_to_end(&mut mark));
+    if read.is_ok() {
+        if let Err(error) = std::fs::write(mark_of(destination), mark) {
+            log::warn!("Could not mark the attachment as a downloaded file: {error}");
+        }
+    }
+}
+
+#[cfg(target_os = "macos")]
+fn copy_downloaded_file_mark(source: &Path, destination: &Path) {
+    use std::os::unix::ffi::OsStrExt;
+    let name = c"com.apple.quarantine";
+    let (Ok(source), Ok(destination)) = (
+        CString::new(source.as_os_str().as_bytes()),
+        CString::new(destination.as_os_str().as_bytes()),
+    ) else {
+        return;
+    };
+    let mut mark = [0u8; 4096];
+    let size = unsafe {
+        libc::getxattr(
+            source.as_ptr(),
+            name.as_ptr(),
+            mark.as_mut_ptr().cast(),
+            mark.len(),
+            0,
+            0,
+        )
+    };
+    let Ok(size) = usize::try_from(size) else {
+        return;
+    };
+    let result = unsafe {
+        libc::setxattr(
+            destination.as_ptr(),
+            name.as_ptr(),
+            mark.as_ptr().cast(),
+            size,
+            0,
+            0,
+        )
+    };
+    if result != 0 {
+        log::warn!(
+            "Could not mark the attachment as a downloaded file: {}",
+            io::Error::last_os_error()
+        );
+    }
+}
+
+#[cfg(not(any(target_os = "macos", target_os = "windows")))]
+fn copy_downloaded_file_mark(_source: &Path, _destination: &Path) {}
+
+pub(crate) fn import_attachment_into(
     dest_dir: &Path,
     source: &Path,
     file_name: &str,
@@ -905,17 +1004,7 @@ fn import_attachment_into(
     if !source.is_absolute() {
         return Err("Only absolute local file paths can be attached.".to_string());
     }
-    let metadata = std::fs::metadata(source)
-        .map_err(|_| "File does not exist or cannot be accessed.".to_string())?;
-    if !metadata.is_file() {
-        return Err("Only regular files can be attached.".to_string());
-    }
-    let size = metadata.len();
-    if let Some(max) = max_bytes {
-        if size > max {
-            return Err(ATTACHMENT_IMPORT_TOO_LARGE.to_string());
-        }
-    }
+    let input = open_regular_file(source)?;
     let file_name = sanitize_attachment_file_name(file_name)?;
     std::fs::create_dir_all(dest_dir)
         .map_err(|error| format!("Failed to create attachments directory: {error}"))?;
@@ -925,8 +1014,9 @@ fn import_attachment_into(
         .map(|elapsed| elapsed.as_nanos())
         .unwrap_or(0);
     let temp_path = dest_dir.join(format!("{file_name}.tmp-{}-{nanos:x}", std::process::id()));
-    std::fs::copy(source, &temp_path)
-        .map_err(|error| format!("Failed to copy attachment: {error}"))?;
+    let size = copy_attachment(source, input, &temp_path, max_bytes).inspect_err(|_| {
+        let _ = std::fs::remove_file(&temp_path);
+    })?;
     if let Err(rename_error) = std::fs::rename(&temp_path, &final_path) {
         let copy_result = std::fs::copy(&temp_path, &final_path);
         let _ = std::fs::remove_file(&temp_path);
@@ -1614,6 +1704,78 @@ mod tests {
 
         let traversal = import_attachment_into(&dest_dir, &source, "../escape.bin", None);
         assert!(traversal.is_err());
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn import_attachment_into_limits_the_copy_and_removes_it_after_an_error() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let dest_dir = dir.path().join("managed");
+        let grows_past_its_size = Path::new("/proc/self/status");
+        assert_eq!(std::fs::metadata(grows_past_its_size).unwrap().len(), 0);
+
+        let too_large = import_attachment_into(&dest_dir, grows_past_its_size, "id.txt", Some(16));
+        assert_eq!(too_large.unwrap_err(), ATTACHMENT_IMPORT_TOO_LARGE);
+        let fails_while_reading = Path::new("/proc/self/mem");
+        assert!(import_attachment_into(&dest_dir, fails_while_reading, "id.bin", None).is_err());
+        assert_eq!(std::fs::read_dir(&dest_dir).unwrap().count(), 0);
+
+        let (copy, size) =
+            import_attachment_into(&dest_dir, grows_past_its_size, "id.txt", None).unwrap();
+        assert!(size > 16);
+        assert_eq!(std::fs::metadata(copy).unwrap().len(), size);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn import_attachment_into_keeps_the_file_permissions() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = tempfile::tempdir().expect("tempdir");
+        let source = dir.path().join("private.txt");
+        std::fs::write(&source, b"private").unwrap();
+        std::fs::set_permissions(&source, std::fs::Permissions::from_mode(0o400)).unwrap();
+        let (copy, _) =
+            import_attachment_into(&dir.path().join("managed"), &source, "id.txt", None).unwrap();
+        let mode = std::fs::metadata(copy).unwrap().permissions().mode();
+        assert_eq!(mode & 0o777, 0o400);
+    }
+
+    #[cfg(target_os = "windows")]
+    #[test]
+    fn import_attachment_into_keeps_the_downloaded_file_mark() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let source = dir.path().join("setup.exe");
+        std::fs::write(&source, b"downloaded").unwrap();
+        let mark = b"[ZoneTransfer]\r\nZoneId=3\r\n";
+        std::fs::write(dir.path().join("setup.exe:Zone.Identifier"), mark).unwrap();
+        let managed = dir.path().join("managed");
+        import_attachment_into(&managed, &source, "id.exe", None).unwrap();
+        assert_eq!(
+            std::fs::read(managed.join("id.exe:Zone.Identifier")).unwrap(),
+            mark
+        );
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn import_attachment_into_keeps_the_downloaded_file_mark() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let source = dir.path().join("setup.pkg");
+        std::fs::write(&source, b"downloaded").unwrap();
+        let xattr = |arguments: &[&str], path: &Path| {
+            let output = std::process::Command::new("/usr/bin/xattr")
+                .args(arguments)
+                .arg(path)
+                .output()
+                .unwrap();
+            assert!(output.status.success());
+            String::from_utf8(output.stdout).unwrap()
+        };
+        let mark = "0081;65000000;Safari;";
+        xattr(&["-w", "com.apple.quarantine", mark], &source);
+        let (copy, _) =
+            import_attachment_into(&dir.path().join("managed"), &source, "id.pkg", None).unwrap();
+        assert!(xattr(&["-p", "com.apple.quarantine"], &copy).contains("Safari"));
     }
 
     #[test]

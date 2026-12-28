@@ -187,6 +187,8 @@ export const itOverrides: Record<string, string> = {
     "settings.mcpAllowArchiveDesc": "I client IA possono archiviare attività e progetti, ma non eliminarli.",
     "settings.mcpAllowDelete": "Consenti eliminazione",
     "settings.mcpAllowDeleteDesc": "Consenti ai client IA collegati di eliminare attività e progetti.",
+    "settings.mcpAllowAttachFiles": "Consenti di allegare file locali",
+    "settings.mcpAllowAttachFilesDesc": "I client IA possono copiare file da questo computer in un'attività, anche quelli privati. Se usi la sincronizzazione, la copia va anche nel tuo spazio di sincronizzazione. Deve essere attivo anche “Consenti modifiche ad attività e progetti”.",
     "settings.mcpPort": "Porta MCP",
     "settings.mcpPortDesc": "Da 1024 a 65535. Il salvataggio riavvia il server e al tuo client IA servirà il nuovo indirizzo.",
     "settings.mcpCopyHint": "I dettagli contengono un token di accesso privato. Condividili solo con un client IA di cui ti fidi.",

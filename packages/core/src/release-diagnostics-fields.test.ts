@@ -80,7 +80,7 @@ const RELEASE_CHECK_FIELD_NAMES = [
     'group',
 
 
-    'allowWrite', 'allowArchive', 'allowDelete', 'port', 'category',
+    'allowWrite', 'allowArchive', 'allowDelete', 'allowAttachFiles', 'port', 'category', 'size',
 
 
     'step', 'gateWaitMs',

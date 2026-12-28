@@ -23,6 +23,7 @@ struct McpConfig {
     allow_write: bool,
     allow_archive: bool,
     allow_delete: bool,
+    allow_attach_files: bool,
     port: u16,
     token: Option<String>,
 }
@@ -34,6 +35,7 @@ impl Default for McpConfig {
             allow_write: false,
             allow_archive: false,
             allow_delete: false,
+            allow_attach_files: false,
             port: MCP_PORT,
             token: None,
         }
@@ -46,6 +48,7 @@ impl McpConfig {
             allow_write: self.allow_write,
             allow_archive: self.allow_archive,
             allow_delete: self.allow_delete,
+            allow_attach_files: self.allow_attach_files,
         }
     }
 }
@@ -55,6 +58,7 @@ pub(crate) struct McpPermissions {
     pub(crate) allow_write: bool,
     pub(crate) allow_archive: bool,
     pub(crate) allow_delete: bool,
+    pub(crate) allow_attach_files: bool,
 }
 
 impl McpPermissions {
@@ -94,7 +98,9 @@ impl McpPermissions {
             }
             _ => (operation.writes(), false, false),
         };
-        if edit && !self.allow_write {
+        if matches!(operation, LocalOperation::AttachFile { .. }) && !self.allow_attach_files {
+            Some("attach")
+        } else if edit && !self.allow_write {
             Some("edit")
         } else if archive && !self.allow_archive {
             Some("archive")
@@ -112,6 +118,7 @@ struct McpConfigRequest {
     allow_write: bool,
     allow_archive: Option<bool>,
     allow_delete: Option<bool>,
+    allow_attach_files: Option<bool>,
     port: Option<f64>,
     regenerate_token: bool,
 }
@@ -145,6 +152,7 @@ pub(crate) struct McpServerStatus {
     allow_write: bool,
     allow_archive: bool,
     allow_delete: bool,
+    allow_attach_files: bool,
     port: u16,
     url: Option<String>,
     token: Option<String>,
@@ -177,6 +185,7 @@ fn config_from_toml(config: &AppConfigToml) -> Result<McpConfig, McpError> {
             .mcp_allow_delete
             .as_ref()
             .map_or(allow_write, |value| enabled(Some(value))),
+        allow_attach_files: enabled(config.mcp_allow_attach_files.as_ref()),
         port: match config.mcp_port.as_ref() {
             Some(value) => {
                 normalize_port(value.trim().parse().map_err(|_| McpError::InvalidPort)?)?
@@ -202,6 +211,7 @@ fn apply_config(config: &mut AppConfigToml, next: &McpConfig) {
     config.mcp_allow_write = Some(next.allow_write.to_string());
     config.mcp_allow_archive = Some(next.allow_archive.to_string());
     config.mcp_allow_delete = Some(next.allow_delete.to_string());
+    config.mcp_allow_attach_files = Some(next.allow_attach_files.to_string());
     config.mcp_port = Some(next.port.to_string());
     config.mcp_token = next.token.clone();
 }
@@ -245,6 +255,9 @@ fn update_config_with(
         }
         if let Some(value) = requested.allow_delete {
             next.allow_delete = value;
+        }
+        if let Some(value) = requested.allow_attach_files {
+            next.allow_attach_files = value;
         }
         if let Some(port) = requested.port {
             next.port = normalize_port(port)?;
@@ -353,7 +366,7 @@ impl McpRuntime {
                     log::info!(
                         "In-process MCP listener ready extra.releaseCheck=v1.3.5/in-process-mcp"
                     );
-                    log::info!("MCP access controls applied extra.releaseCheck=v1.3.7/mcp-access-controls allowWrite={} allowArchive={} allowDelete={} port={}", config.allow_write, config.allow_archive, config.allow_delete, config.port);
+                    log::info!("MCP access controls applied extra.releaseCheck=v1.3.7/mcp-access-controls allowWrite={} allowArchive={} allowDelete={} allowAttachFiles={} port={}", config.allow_write, config.allow_archive, config.allow_delete, config.allow_attach_files, config.port);
                 }
                 Err(error) => {
                     self.last_error = Some(error);
@@ -370,6 +383,7 @@ impl McpRuntime {
             allow_write: config.allow_write,
             allow_archive: config.allow_archive,
             allow_delete: config.allow_delete,
+            allow_attach_files: config.allow_attach_files,
             port: self
                 .listener
                 .as_ref()
@@ -431,6 +445,7 @@ pub(crate) fn set_mcp_server_config(
     allow_write: bool,
     allow_archive: Option<bool>,
     allow_delete: Option<bool>,
+    allow_attach_files: Option<bool>,
     port: Option<f64>,
     regenerate_token: Option<bool>,
 ) -> Result<McpServerStatus, String> {
@@ -449,6 +464,7 @@ pub(crate) fn set_mcp_server_config(
             allow_write,
             allow_archive,
             allow_delete,
+            allow_attach_files,
             port,
             regenerate_token: regenerate_token.unwrap_or(false),
         }),
@@ -639,6 +655,7 @@ pub(crate) fn handle_mcp_request(
                 log::info!("MCP operation denied extra.releaseCheck=v1.3.7/mcp-access-controls category={category}");
                 let (code, message) = match category {
                     "archive" => ("archive_not_allowed", "MCP archiving is disabled. Enable archiving in desktop settings."),
+                    "attach" => ("read_only", "Attaching local files is disabled. In the MCP settings of the desktop app, turn on Allow attaching local files (under Advanced) and Allow task and project edits."),
                     "delete" => ("delete_not_allowed", "MCP deletion is disabled. Enable deletion in desktop settings."),
                     _ => ("read_only", "MCP edits are disabled. Enable task and project edits in desktop settings."),
                 };
@@ -667,7 +684,7 @@ pub(crate) fn handle_mcp_request(
                         let error_message = response.body["error"].as_str().unwrap_or("");
                         let (code, message) = match response.status {
                             412 => ("task_version_conflict", "Task version does not match. Read the task again before editing."),
-                            409 if response.body["code"].as_str().is_some() => (response.body["code"].as_str().unwrap(), error_message),
+                            400 | 409 if response.body["code"].as_str().is_some() => (response.body["code"].as_str().unwrap(), error_message),
                             403 => ("read_only", "MCP access was revoked."),
                             404 => ("not_found", "Entity not found."),
                             409 if error_message.starts_with("Focus limit of ") => {
@@ -699,6 +716,7 @@ mod tests {
             allow_write: allowed,
             allow_archive: allowed,
             allow_delete: allowed,
+            allow_attach_files: allowed,
         }
     }
     #[test]
@@ -785,6 +803,7 @@ mod tests {
             allow_write,
             allow_archive: None,
             allow_delete: None,
+            allow_attach_files: None,
             port: None,
             regenerate_token,
         }
@@ -969,7 +988,7 @@ mod tests {
                 .as_array()
                 .unwrap()
                 .len(),
-            18
+            19
         );
         assert_eq!(
             call("tools/list", json!({"cursor":"bogus"}), false).body["error"]["code"],
@@ -1127,11 +1146,12 @@ mod tests {
 
     #[test]
     fn mcp_permissions_are_independent_and_check_payload_lifecycle_before_execution() {
-        for mask in 0..8 {
+        for mask in 0..16 {
             let permissions = McpPermissions {
                 allow_write: mask & 1 != 0,
                 allow_archive: mask & 2 != 0,
                 allow_delete: mask & 4 != 0,
+                allow_attach_files: mask & 8 != 0,
             };
             for (name, arguments, required) in [
                 ("mindwtr_get_task", json!({"id":"task"}), 0),
@@ -1160,6 +1180,11 @@ mod tests {
                 ("mindwtr_restore_task", json!({"id":"task"}), 1),
                 ("mindwtr_archive_task", json!({"id":"task"}), 2),
                 ("mindwtr_reopen_task", json!({"id":"task"}), 1),
+                (
+                    "mindwtr_attach_file",
+                    json!({"id":"task","expectedVersion":format!("sha256-{}", "0".repeat(64)),"path":"/tmp/note.txt"}),
+                    9,
+                ),
                 ("mindwtr_add_area", json!({"name":"Work"}), 1),
                 ("mindwtr_delete_task", json!({"id":"task"}), 4),
                 ("mindwtr_delete_project", json!({"id":"project"}), 4),
@@ -1242,7 +1267,7 @@ mod tests {
                             .unwrap(),
                     )
                     .unwrap();
-                    let expected = if required & 1 != 0 && mask & 1 == 0 {
+                    let expected = if required & 9 & !mask != 0 {
                         "read_only"
                     } else if required & 2 != 0 && mask & 2 == 0 {
                         "archive_not_allowed"
@@ -1411,6 +1436,120 @@ mod tests {
         assert_eq!(message["code"], "validation_error");
     }
 
+    fn attach_file_result(
+        permissions: McpPermissions,
+        execute: impl FnMut(LocalOperation) -> Result<Value, String>,
+    ) -> Value {
+        let response = handle_mcp_request(
+            "fixture-token",
+            &access(true),
+            permissions,
+            MCP_PORT,
+            request(
+                json!({"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {
+                    "name": "mindwtr_attach_file", "arguments": {"id": "task",
+                        "expectedVersion": format!("sha256-{}", "0".repeat(64)), "path": "/home/me/private.txt"}
+                }}),
+            ),
+            execute,
+        );
+        assert_eq!(response.body["result"]["isError"], true);
+        let text = response.body["result"]["content"][0]["text"]
+            .as_str()
+            .unwrap();
+        assert!(!text.contains("private.txt"));
+        serde_json::from_str(text).unwrap()
+    }
+
+    #[test]
+    fn attaching_a_file_needs_its_own_switch_and_edit_permission() {
+        let switch_off = McpPermissions {
+            allow_attach_files: false,
+            ..permissions(true)
+        };
+        for denied in [switch_off, permissions(false)] {
+            let message = attach_file_result(denied, |_| panic!("must not run"));
+            assert_eq!(message["code"], "read_only");
+            assert!(message["error"]
+                .as_str()
+                .unwrap()
+                .contains("Allow attaching local files"));
+        }
+        let edits_off = McpPermissions {
+            allow_write: false,
+            ..permissions(true)
+        };
+        let message = attach_file_result(edits_off, |_| panic!("must not run"));
+        assert_eq!(message["code"], "read_only");
+        assert!(message["error"].as_str().unwrap().contains("edits"));
+        let only_attaching = McpPermissions {
+            allow_attach_files: true,
+            ..McpPermissions::default()
+        };
+        assert!(!only_attaching.any_write());
+    }
+
+    #[test]
+    fn refused_files_report_the_reason_and_the_app_store_and_flatpak_limit() {
+        for (code, reason) in [
+            ("attachment_not_readable", "Mac App Store and Flatpak"),
+            ("attachment_path_not_local", "absolute path"),
+            ("attachment_not_a_file", "not a normal file"),
+            ("attachment_in_app_storage", "own settings and data folders"),
+            (
+                "attachment_in_hidden_folder",
+                "normal folder, such as Documents",
+            ),
+            ("file_too_large", "50 MB"),
+            ("attachment_copy_failed", "disk space"),
+        ] {
+            let message = attach_file_result(permissions(true), |_| Err(code.into()));
+            assert_eq!(message["code"], code);
+            assert!(
+                message["error"].as_str().unwrap().contains(reason),
+                "{code}"
+            );
+        }
+        let message =
+            attach_file_result(permissions(true), |_| Err("task_version_conflict".into()));
+        assert_eq!(message["code"], "task_version_conflict");
+    }
+
+    #[test]
+    fn attach_file_takes_exactly_an_id_a_version_and_a_path() {
+        let tools = crate::mcp_tools::tools();
+        let tool = tools
+            .iter()
+            .find(|tool| tool["name"] == "mindwtr_attach_file")
+            .unwrap();
+        assert_eq!(
+            tool["inputSchema"]["required"],
+            json!(["id", "expectedVersion", "path"])
+        );
+        assert_eq!(tool["inputSchema"]["additionalProperties"], false);
+        let valid = json!({"id":"a","expectedVersion":format!("sha256-{}", "0".repeat(64)),"path":"/tmp/a.txt"});
+        let operation = |input: &Value| {
+            crate::mcp_tools::operation("mindwtr_attach_file", input.as_object().unwrap())
+        };
+        assert!(operation(&valid).unwrap().writes());
+        for (field, value) in [
+            ("id", json!("")),
+            ("path", json!("")),
+            ("path", json!(["/tmp/a.txt"])),
+            ("expectedVersion", json!("sha256-1")),
+            ("base64", json!("AAAA")),
+        ] {
+            let mut input = valid.clone();
+            input[field] = value;
+            assert!(operation(&input).is_err(), "{field}");
+        }
+        for field in ["id", "path", "expectedVersion"] {
+            let mut input = valid.clone();
+            input.as_object_mut().unwrap().remove(field);
+            assert!(operation(&input).is_err(), "{field}");
+        }
+    }
+
     fn fixture_listener(port: u16, token: String, allow_write: bool) -> LocalApiHandle {
         local_api::start_http_listener(port,allow_write,move |access,port,request| handle_mcp_request(&token,access,permissions(allow_write),port,request,|operation| {
             let data=json!({"tasks":[{"id":"native-fixture-task","title":"Native MCP fixture","status":"inbox","tags":[],"contexts":[],"createdAt":"2026-10-05T12:00:00Z","updatedAt":"2026-10-05T12:00:00Z","rev":1}],"projects":[],"areas":[]});
@@ -1566,6 +1705,7 @@ mod tests {
         assert!(migrated.allow_write);
         assert!(migrated.allow_delete);
         assert!(!migrated.allow_archive);
+        assert!(!migrated.allow_attach_files);
         let explicit = AppConfigToml {
             mcp_allow_delete: Some("false".into()),
             mcp_allow_archive: Some("true".into()),
@@ -1635,6 +1775,7 @@ mod tests {
                 port: Some(port),
                 allow_archive: Some(true),
                 allow_delete: Some(false),
+                allow_attach_files: Some(true),
                 ..config_request(true, true, false)
             };
             let config = update_config_with(
@@ -1647,6 +1788,7 @@ mod tests {
                     assert_eq!(read.port, port as u16);
                     assert!(read.allow_archive);
                     assert!(!read.allow_delete);
+                    assert!(read.allow_attach_files);
                     Ok(())
                 },
             )

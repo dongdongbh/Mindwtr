@@ -48,6 +48,7 @@ const PROJECT_FIELDS: &[&str] = &[
     "areaId",
     "isSequential",
 ];
+const ATTACH_FILE_FIELDS: &[&str] = &["id", "expectedVersion", "path"];
 const TOOL_NAMES: &[(&str, &str)] = &[
     ("mindwtr_list_tasks", "List tasks with rich search, status, project, dates, focus, sorting and pagination. Availability views are unavailable."),
     ("mindwtr_list_projects", "List live projects."),
@@ -58,6 +59,7 @@ const TOOL_NAMES: &[(&str, &str)] = &[
     ("mindwtr_list_sections", "List project sections, optionally including deleted sections or filtering by project ID."),
     ("mindwtr_list_people", "List managed people, optionally including deleted people."),
     ("mindwtr_add_task", "Add a task with an explicit title. Quick-add is unavailable."),
+    ("mindwtr_attach_file", "Attach a copy of a file on this computer to a task. Give the absolute path and the version from get_task. Existing attachments stay. Needs the setting Allow attaching local files."),
     ("mindwtr_update_task", "Update a task. Attachment replacement and done/archived transitions are unavailable; use complete_task for completion."),
     ("mindwtr_complete_task", "Mark a task done."),
     ("mindwtr_archive_task", "Archive a task without generating a recurring follow-up; preserve existing completion history."),
@@ -74,6 +76,7 @@ pub(crate) fn tools() -> Vec<Value> {
         let fields: Vec<&str> = match *name {
             "mindwtr_list_tasks" => crate::local_query::TASK_QUERY_FIELDS.to_vec(),
             "mindwtr_add_task" => TASK_FIELDS.iter().copied().chain(["idempotencyKey"]).collect(),
+            "mindwtr_attach_file" => ATTACH_FILE_FIELDS.to_vec(),
             "mindwtr_update_task" => ["id", "expectedVersion"].into_iter().chain(TASK_FIELDS.iter().copied().filter(|field| *field != "attachments")).collect(),
             "mindwtr_complete_task" | "mindwtr_archive_task" => vec!["id", "expectedVersion"],
             "mindwtr_reopen_task" => vec!["id", "status", "expectedVersion"],
@@ -97,7 +100,8 @@ pub(crate) fn tools() -> Vec<Value> {
             }
             properties.insert(field.to_string(), schema);
         }
-        let required = if *name == "mindwtr_add_area" { vec!["name"] } else if name.starts_with("mindwtr_add_") { vec!["title"] }
+        let required = if *name == "mindwtr_attach_file" { ATTACH_FILE_FIELDS.to_vec() }
+            else if *name == "mindwtr_add_area" { vec!["name"] } else if name.starts_with("mindwtr_add_") { vec!["title"] }
             else if name.starts_with("mindwtr_list_") { vec![] } else { vec!["id"] };
         json!({"name": name, "description": description,
             "inputSchema": {"type":"object", "properties":properties, "required":required, "additionalProperties":false}})
@@ -106,6 +110,9 @@ pub(crate) fn tools() -> Vec<Value> {
 
 fn field_schema(field: &str, project: bool) -> Value {
     match field {
+        "path" => {
+            json!({"type":"string", "minLength":1, "description":"Absolute path of a file on this computer, up to 50 MB"})
+        }
         "expectedVersion" => json!({"type":"string", "pattern":"^sha256-[0-9a-f]{64}$"}),
         "idempotencyKey" => {
             json!({"type":"string", "minLength":1, "maxLength":128, "pattern":"^[!-~]+$"})
@@ -214,6 +221,21 @@ pub(crate) fn operation(name: &str, input: &Map<String, Value>) -> Result<LocalO
             .map(|value| value.unwrap_or(false))
     };
     Ok(match name {
+        "mindwtr_attach_file" => {
+            only(ATTACH_FILE_FIELDS)?;
+            let text = |field| input.get(field).and_then(Value::as_str);
+            LocalOperation::AttachFile {
+                id: id()?,
+                version: text("expectedVersion")
+                    .filter(|version| local_api::valid_task_version(version))
+                    .ok_or_else(invalid)?
+                    .to_string(),
+                path: text("path")
+                    .filter(|path| !path.is_empty())
+                    .ok_or_else(invalid)?
+                    .to_string(),
+            }
+        }
         "mindwtr_list_tasks" => {
             crate::local_query::validate_query(input)?;
             LocalOperation::QueryTasks(input.clone())
