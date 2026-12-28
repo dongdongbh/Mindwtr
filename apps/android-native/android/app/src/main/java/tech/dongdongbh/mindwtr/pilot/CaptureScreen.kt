@@ -347,7 +347,10 @@ fun CapturePopup(model: InboxViewModel, draft: CaptureDraft) = with(model) {
                     editCapture(JSONObject().put("type", "setNote").put("value", note))
                 }
                 val preview = view.items("preview")
-                if (preview.isNotEmpty()) PreviewStrip(preview, Modifier.padding(top = 8.dp))
+                if (preview.isNotEmpty()) PreviewStrip(preview, Modifier.padding(top = 8.dp), !locked) { edit ->
+                    editCapture(edit)
+                    titleFocus.requestFocus()
+                }
                 RecordingRows(voice.state)
                 view.optJSONObject("destination")?.let { destination -> Row(Modifier.padding(top = 8.dp)) {
                     OptionChip(Lucide.Folder, t("task.destination") + ": " + destination.getString("label"),
@@ -554,22 +557,35 @@ private fun ImportTextButton(enabled: Boolean, pick: () -> Unit) {
 }
 
 
+internal class KeepDateText(val label: String, val edit: JSONObject)
+
+
+internal fun keepDateText(entry: JSONObject): KeepDateText? = entry.optJSONObject("keepAsText")?.let { keep ->
+    KeepDateText(keep.getString("label"), JSONObject().put("type", "keepDateText").put("value", keep.getString("text")))
+}
+
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun PreviewStrip(entries: List<JSONObject>, modifier: Modifier) {
+internal fun PreviewStrip(entries: List<JSONObject>, modifier: Modifier, enabled: Boolean, send: (JSONObject) -> Unit) {
     val theme = LocalTheme.current
     val c = theme.colors
     val pill = RoundedCornerShape(999.dp)
     FlowRow(modifier.fillMaxWidth().testTag("quick-add-preview"), horizontalArrangement = Arrangement.spacedBy(6.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        for (entry in entries.take(PREVIEW_CHIPS)) {
+        verticalArrangement = Arrangement.spacedBy(6.dp), itemVerticalAlignment = Alignment.CenterVertically) {
+        for (entry in entries.take(PREVIEW_CHIPS)) Box(contentAlignment = Alignment.CenterEnd) {
             val warning = entry.getString("tone") == "warning"
+            val keep = keepDateText(entry)
 
             Row(Modifier.clip(pill).background(if (warning) theme.dangerWash else c.filterBg).rnBorder(1.dp, if (warning) c.danger else c.border, pill)
                 .padding(horizontal = 9.dp, vertical = 3.dp), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
                 entry.text("label")?.let { Text(it, style = rnText(11, 400, 13), color = if (warning) c.danger else c.secondaryText, maxLines = 1) }
-                Text(entry.getString("value"), style = rnText(11, 600, 13), color = if (warning) c.danger else c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(entry.getString("value"), style = rnText(11, 600, 13), color = if (warning) c.danger else c.text, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false))
+                if (keep != null) Icon(Lucide.X, null, tint = c.secondaryText, modifier = Modifier.size(14.dp))
             }
+            if (keep != null) Box(Modifier.overhangVertically(8.dp).size(48.dp).clip(CircleShape).clickable(enabled = enabled, role = Role.Button) { send(keep.edit) }
+                .semantics { contentDescription = keep.label }.testTag("quick-add-keep-date-text"))
         }
         if (entries.size > PREVIEW_CHIPS) Box(Modifier.clip(pill).background(c.filterBg).rnBorder(1.dp, c.border, pill).padding(horizontal = 9.dp, vertical = 3.dp)) {
             Text("+${entries.size - PREVIEW_CHIPS}", style = rnText(11, 600, 13), color = c.secondaryText)

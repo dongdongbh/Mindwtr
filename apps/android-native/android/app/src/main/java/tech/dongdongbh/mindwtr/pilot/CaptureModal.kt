@@ -134,7 +134,10 @@ fun CaptureModalScreen(model: InboxViewModel, modal: CaptureModal) = with(model.
                         ModalField(modal.draft.getString("text"), input.getString("placeholder"), "capture-modal-title", !locked, 16, 80.dp,
                             Modifier.focusRequester(titleFocus)) { type(it) }
                         val preview = view.items("preview")
-                        if (preview.isNotEmpty()) PreviewStrip(preview, Modifier)
+                        if (preview.isNotEmpty()) PreviewStrip(preview, Modifier, !locked) { change ->
+                            edit(change)
+                            titleFocus.requestFocus()
+                        }
 
                         view.optJSONObject("destination")?.let { destination ->
                             val label = t("task.destination") + ": " + destination.getString("label")
