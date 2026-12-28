@@ -47,10 +47,10 @@ try {
     }));
     await client.ping();
     const { tools } = await client.listTools();
-    assert.equal(tools.length, 18);
+    assert.equal(tools.length, 19);
     assert.ok(tools.some((tool) => tool.name === 'mindwtr_list_tasks'));
     assert.ok(tools.some((tool) => tool.name === 'mindwtr_archive_task'));
-    for (const name of ['mindwtr_list_sections', 'mindwtr_list_people', 'mindwtr_reopen_task', 'mindwtr_add_area']) {
+    for (const name of ['mindwtr_list_sections', 'mindwtr_list_people', 'mindwtr_reopen_task', 'mindwtr_add_area', 'mindwtr_attach_file']) {
         assert.ok(tools.some((tool) => tool.name === name), name);
     }
     for (const tool of tools) assert.equal(tool.inputSchema.type, 'object');
@@ -67,6 +67,9 @@ try {
     for (const request of [
         { name: 'mindwtr_add_area', arguments: { name: 'must not write' } },
         { name: 'mindwtr_reopen_task', arguments: { id: 'native-fixture-task' } },
+        { name: 'mindwtr_attach_file', arguments: {
+            id: 'native-fixture-task', expectedVersion: `sha256-${'0'.repeat(64)}`, path: resolve('package.json'),
+        } },
     ]) {
         const result = await client.callTool(request);
         assert.equal(result.isError, true, request.name);

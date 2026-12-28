@@ -2246,6 +2246,8 @@ export const hiOverrides: Record<string, string> = {
     "settings.mcpAllowArchiveDesc": "AI क्लाइंट कार्य और परियोजनाएँ संग्रहीत कर सकते हैं, हटा नहीं सकते।",
     "settings.mcpAllowDelete": "हटाने की अनुमति दें",
     "settings.mcpAllowDeleteDesc": "कनेक्ट किए गए AI क्लाइंट को कार्य और परियोजनाएँ हटाने दें।",
+    "settings.mcpAllowAttachFiles": "स्थानीय फ़ाइलें संलग्न करने की अनुमति दें",
+    "settings.mcpAllowAttachFilesDesc": "AI क्लाइंट इस कंप्यूटर की फ़ाइलें, निजी फ़ाइलें भी, किसी कार्य में कॉपी कर सकते हैं। अगर आप सिंक करते हैं, तो कॉपी आपके सिंक स्टोरेज में भी जाती है। “कार्य और परियोजना संपादन की अनुमति दें” भी चालू होना चाहिए।",
     "settings.mcpPort": "MCP पोर्ट",
     "settings.mcpPortDesc": "1024 से 65535 तक। सहेजने पर सर्वर फिर से शुरू होता है, और आपके AI क्लाइंट को नया पता चाहिए होगा।",
     "settings.mcpCopyHint": "इस विवरण में एक निजी एक्सेस टोकन है। इसे केवल भरोसेमंद AI क्लाइंट के साथ साझा करें।",

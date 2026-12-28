@@ -7,7 +7,7 @@ vi.mock('./tauri-invoke', () => ({ invokeNative: mocks.native }));
 import { getMcpConnectionDetails, getMcpServerStatus, isMcpServerAvailable, setMcpServerConfig, type McpServerStatus } from './mcp-server';
 
 const status: McpServerStatus = {
-    enabled: true, running: true, allowWrite: false, allowArchive: false, allowDelete: false, port: 8722,
+    enabled: true, running: true, allowWrite: false, allowArchive: false, allowDelete: false, allowAttachFiles: false, port: 8722,
     url: 'http://127.0.0.1:8722/mcp', token: 'private-token', error: null,
 };
 
@@ -25,9 +25,9 @@ describe('managed MCP adapter', () => {
         expect(mocks.native).toHaveBeenLastCalledWith('set_mcp_server_config', { enabled: true, allowWrite: false });
         await setMcpServerConfig({ enabled: true, allowWrite: true, regenerateToken: true });
         expect(mocks.native).toHaveBeenLastCalledWith('set_mcp_server_config', { enabled: true, allowWrite: true, regenerateToken: true });
-        await setMcpServerConfig({ enabled: true, allowWrite: false, allowArchive: true, allowDelete: false, port: 19345 });
+        await setMcpServerConfig({ enabled: true, allowWrite: false, allowArchive: true, allowDelete: false, allowAttachFiles: true, port: 19345 });
         expect(mocks.native).toHaveBeenLastCalledWith('set_mcp_server_config', {
-            enabled: true, allowWrite: false, allowArchive: true, allowDelete: false, port: 19345,
+            enabled: true, allowWrite: false, allowArchive: true, allowDelete: false, allowAttachFiles: true, port: 19345,
         });
     });
 

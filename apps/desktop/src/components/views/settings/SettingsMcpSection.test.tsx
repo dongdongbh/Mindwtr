@@ -15,7 +15,7 @@ vi.mock('../../../lib/app-log', () => ({ logInfo: mocks.log, logWarn: mocks.log 
 import { SettingsMcpSection } from './SettingsMcpSection';
 
 const off: McpServerStatus = {
-    enabled: false, running: false, allowWrite: false, allowArchive: false, allowDelete: false, port: 8722, url: null, token: null, error: null,
+    enabled: false, running: false, allowWrite: false, allowArchive: false, allowDelete: false, allowAttachFiles: false, port: 8722, url: null, token: null, error: null,
 };
 const running: McpServerStatus = {
     ...off, enabled: true, running: true, url: 'http://127.0.0.1:8722/mcp', token: 'never-render-this-token',
@@ -55,7 +55,7 @@ describe('SettingsMcpSection', () => {
         expect(view.getByText(en['settings.mcpPrivacy'])).toBeInTheDocument();
         expect(mocks.set).not.toHaveBeenCalled();
         fireEvent.click(view.getByRole('switch'));
-        await waitFor(() => expect(mocks.set).toHaveBeenCalledWith({ enabled: true, allowWrite: false, allowArchive: false, allowDelete: false, port: 8722 }));
+        await waitFor(() => expect(mocks.set).toHaveBeenCalledWith({ enabled: true, allowWrite: false, allowArchive: false, allowDelete: false, allowAttachFiles: false, port: 8722 }));
         expect(view.getByRole('switch', { name: en['settings.mcpAllowWrite'] })).toHaveAttribute('aria-checked', 'false');
         expect(view.getByRole('switch', { name: 'Allow task and project edits' })).toBeInTheDocument();
         expect(view.getByText(en['settings.mcpAllowWriteDesc'])).toBeInTheDocument();
@@ -78,7 +78,7 @@ describe('SettingsMcpSection', () => {
         await waitFor(() => expect(view.getByRole('alert')).toHaveTextContent(en['settings.mcpError.port_in_use']));
         expect(view.getByRole('button', { name: en['settings.mcpCopy'] })).toBeDisabled();
         fireEvent.click(view.getByRole('button', { name: en['common.retry'] }));
-        await waitFor(() => expect(mocks.set).toHaveBeenCalledWith({ enabled: true, allowWrite: false, allowArchive: false, allowDelete: false, port: 8722 }));
+        await waitFor(() => expect(mocks.set).toHaveBeenCalledWith({ enabled: true, allowWrite: false, allowArchive: false, allowDelete: false, allowAttachFiles: false, port: 8722 }));
         expect(view.queryByRole('alert')).not.toBeInTheDocument();
     });
 
@@ -123,7 +123,7 @@ describe('SettingsMcpSection', () => {
     it.each(['enable', 'rotate', 'retry'])('preserves independent grants and custom port on %s', async (action) => {
         const stored = {
             ...running, enabled: action !== 'enable', running: action !== 'retry',
-            allowArchive: true, allowDelete: true, port: 19345, url: 'http://127.0.0.1:19345/mcp',
+            allowArchive: true, allowDelete: true, allowAttachFiles: true, port: 19345, url: 'http://127.0.0.1:19345/mcp',
             error: action === 'retry' ? 'port_in_use' as const : null,
         };
         mocks.get.mockResolvedValue(stored);
@@ -135,7 +135,7 @@ describe('SettingsMcpSection', () => {
         await waitFor(() => expect(target).toBeEnabled());
         fireEvent.click(target);
         await waitFor(() => expect(mocks.set).toHaveBeenCalledExactlyOnceWith({
-            enabled: true, allowWrite: false, allowArchive: true, allowDelete: true, port: 19345,
+            enabled: true, allowWrite: false, allowArchive: true, allowDelete: true, allowAttachFiles: true, port: 19345,
             ...(action === 'rotate' ? { regenerateToken: true } : {}),
         }));
     });
@@ -148,24 +148,31 @@ describe('SettingsMcpSection', () => {
         fireEvent.click(advanced);
         fireEvent.click(view.getByRole('switch', { name: en['settings.mcpAllowArchive'] }));
         await waitFor(() => expect(mocks.set).toHaveBeenLastCalledWith({
-            enabled: true, allowWrite: false, allowArchive: false, allowDelete: true, port: 19345,
+            enabled: true, allowWrite: false, allowArchive: false, allowDelete: true, allowAttachFiles: false, port: 19345,
         }));
         await waitFor(() => expect(view.getByRole('switch', { name: en['settings.mcpAllowDelete'] })).toBeEnabled());
         fireEvent.click(view.getByRole('switch', { name: en['settings.mcpAllowDelete'] }));
         await waitFor(() => expect(mocks.set).toHaveBeenLastCalledWith({
-            enabled: true, allowWrite: false, allowArchive: false, allowDelete: false, port: 19345,
+            enabled: true, allowWrite: false, allowArchive: false, allowDelete: false, allowAttachFiles: false, port: 19345,
         }));
         await waitFor(() => expect(view.getByRole('switch', { name: en['settings.mcpAllowWrite'] })).toBeEnabled());
         fireEvent.click(view.getByRole('switch', { name: en['settings.mcpAllowWrite'] }));
         await waitFor(() => expect(mocks.set).toHaveBeenLastCalledWith({
-            enabled: true, allowWrite: true, allowArchive: false, allowDelete: false, port: 19345,
+            enabled: true, allowWrite: true, allowArchive: false, allowDelete: false, allowAttachFiles: false, port: 19345,
+        }));
+        await waitFor(() => expect(view.getByRole('switch', { name: en['settings.mcpAllowAttachFiles'] })).toBeEnabled());
+        expect(view.getByRole('switch', { name: en['settings.mcpAllowAttachFiles'] })).toHaveAttribute('aria-checked', 'false');
+        expect(view.getByText(en['settings.mcpAllowAttachFilesDesc'])).toBeInTheDocument();
+        fireEvent.click(view.getByRole('switch', { name: en['settings.mcpAllowAttachFiles'] }));
+        await waitFor(() => expect(mocks.set).toHaveBeenLastCalledWith({
+            enabled: true, allowWrite: true, allowArchive: false, allowDelete: false, allowAttachFiles: true, port: 19345,
         }));
         await waitFor(() => expect(view.getByLabelText(en['settings.mcpPort'])).toBeEnabled());
         fireEvent.change(view.getByLabelText(en['settings.mcpPort']), { target: { value: '23456' } });
-        expect(mocks.set).toHaveBeenCalledTimes(3);
+        expect(mocks.set).toHaveBeenCalledTimes(4);
         fireEvent.click(view.getByRole('button', { name: en['common.save'] }));
         await waitFor(() => expect(mocks.set).toHaveBeenLastCalledWith({
-            enabled: true, allowWrite: true, allowArchive: false, allowDelete: false, port: 23456,
+            enabled: true, allowWrite: true, allowArchive: false, allowDelete: false, allowAttachFiles: true, port: 23456,
         }));
     });
 
@@ -351,7 +358,7 @@ describe('SettingsMcpSection', () => {
         await waitFor(() => expect(view.getByRole('button', { name: en['settings.mcpRotate'] })).toBeEnabled());
         expect(view.getByText(en['settings.mcpRotateHint'])).toBeInTheDocument();
         fireEvent.click(view.getByRole('button', { name: en['settings.mcpRotate'] }));
-        expect(mocks.set).toHaveBeenCalledExactlyOnceWith({ enabled: true, allowWrite: false, allowArchive: false, allowDelete: false, port: 8722, regenerateToken: true });
+        expect(mocks.set).toHaveBeenCalledExactlyOnceWith({ enabled: true, allowWrite: false, allowArchive: false, allowDelete: false, allowAttachFiles: false, port: 8722, regenerateToken: true });
         expect(view.getByRole('switch', { name: en['settings.mcpEnable'] })).toBeDisabled();
         expect(view.getByRole('button', { name: en['settings.mcpCopy'] })).toBeDisabled();
         await act(async () => resolve({ ...running, token: 'rotated-token' }));
