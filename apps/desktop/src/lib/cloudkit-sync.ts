@@ -164,7 +164,7 @@ const forgetReadPositionAfterLibraryChange = async (): Promise<void> => {
     void logInfo('CloudKit reads every record because another library was opened', {
         scope: 'cloudkit',
         force: true,
-        extra: { releaseCheck: 'v1.4.3/cloudkit-library-change-reads-all', outcome: 'position-forgotten' },
+        extra: { releaseCheck: 'v1.4.2/cloudkit-library-change-reads-all', outcome: 'position-forgotten' },
     });
 };
 

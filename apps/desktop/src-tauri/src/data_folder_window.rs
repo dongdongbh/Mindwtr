@@ -1,6 +1,6 @@
 use crate::data_folder::{
     lock_session, Choice, FolderInfo, Look, MoveError, MovePreview, Next, Places, Problem, Screen,
-    Session, StartupCheck, SyncKind, View,
+    Session, SyncKind, View,
 };
 use crate::data_folder_target::{known_cloud_folders, TargetRules};
 use serde::Serialize;
@@ -358,13 +358,13 @@ pub(crate) fn after_start(app: &AppHandle) {
         crate::sync::expand_tauri_fs_scope(app, &folder);
     }
     if let Some(outcome) = places.take_report() {
-        log::info!("Data folder start finished extra.releaseCheck=v1.4.3/data-folder-move outcome={outcome}");
+        log::info!("Data folder start finished extra.releaseCheck=v1.4.2/data-folder-move outcome={outcome}");
     }
 }
 
 pub(crate) fn run_if_needed(is_login_start: bool) -> bool {
     let places = places_at_start();
-    if places.check_at_startup() == StartupCheck::Ready {
+    if !places.needs_window(is_shown_on_this_system()) {
         return false;
     }
     let lock = lock_session(&places.config_dir).ok().flatten();

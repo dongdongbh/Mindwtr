@@ -413,9 +413,27 @@ describe("desktop CloudKit transport", () => {
     expect(await readTokens("change-1")).toEqual(["task-1"]);
     expect(await readTokens("change-1")).toBeNull();
     expect(logInfo.mock.calls.filter(([, payload]) => (
-      payload?.extra?.releaseCheck === "v1.4.3/cloudkit-library-change-reads-all"
+      payload?.extra?.releaseCheck === "v1.4.2/cloudkit-library-change-reads-all"
     ))).toHaveLength(1);
     expect(await readTokens("change-2")).toEqual(["task-1"]);
+  });
+
+  it("keeps the read position when no other library was opened", async () => {
+    localStorage.setItem(CHANGE_TOKEN_KEY, "token-saved");
+    localStorage.setItem("@mindwtr_cloudkit_zone_created", "1");
+    const before = JSON.stringify({ ...localStorage });
+    invoke.mockImplementation(async (command: string) => (
+      command === "data_folder_library_change" ? null : undefined
+    ));
+
+    await ensureCloudKitReady();
+
+    expect(invoke.mock.calls.filter(([command]) => command === "data_folder_library_change")).toHaveLength(1);
+    expect(localStorage.getItem(CHANGE_TOKEN_KEY)).toBe("token-saved");
+    expect(JSON.stringify({ ...localStorage })).toBe(before);
+    expect(logInfo.mock.calls.filter(([, payload]) => (
+      payload?.extra?.releaseCheck === "v1.4.2/cloudkit-library-change-reads-all"
+    ))).toHaveLength(0);
   });
 
   it("reads every record once after the upgrade even when the saved token is already past them", async () => {

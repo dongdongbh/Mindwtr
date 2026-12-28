@@ -401,6 +401,35 @@ impl Places {
             .unwrap_or_else(|| self.standard.clone())
     }
 
+    fn has_normal_library(&self) -> bool {
+        is_real_dir(&self.standard) && has_library(&self.standard)
+    }
+
+    pub(crate) fn was_moved(&self) -> bool {
+        let leads_nowhere = is_link(&self.standard) && !self.standard.exists();
+        leads_nowhere
+            || match self.read_state() {
+                Ok(state) => {
+                    state.current.is_some() || state.pending.is_some() || state.placement.is_some()
+                }
+                Err(_) => !self.has_normal_library(),
+            }
+    }
+
+    pub(crate) fn needs_window(&self, is_shown: bool) -> bool {
+        if !is_shown && path_is_free(&self.state_path()) {
+            return false;
+        }
+        match self.check_at_startup() {
+            StartupCheck::Ready => false,
+            StartupCheck::StateUnreadable if self.has_normal_library() => {
+                let _ = self.replace_unreadable_state();
+                false
+            }
+            _ => true,
+        }
+    }
+
     pub(crate) fn check_at_startup(&self) -> StartupCheck {
         let Ok(state) = self.read_state() else {
             return StartupCheck::StateUnreadable;

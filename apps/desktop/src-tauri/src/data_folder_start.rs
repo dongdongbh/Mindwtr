@@ -189,6 +189,11 @@ impl Places {
         Ok(true)
     }
 
+    pub(super) fn replace_unreadable_state(&self) -> Result<(), MoveError> {
+        self.keep_unreadable_state()?;
+        self.write_state(&DataFolderState::default())
+    }
+
     pub(super) fn keep_unreadable_state(&self) -> Result<(), MoveError> {
         let state = self.state_path();
         Ok(fs::copy(&state, free_sibling(&state, &new_id())?).map(|_| ())?)

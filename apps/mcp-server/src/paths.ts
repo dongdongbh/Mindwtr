@@ -130,13 +130,18 @@ function isLinkToMissingFolder(path: string): boolean {
   return !existsSync(path) && lstatSync(path, { throwIfNoEntry: false })?.isSymbolicLink() === true;
 }
 
+function isNormalLibrary(dataDir: string): boolean {
+  return lstatSync(dataDir, { throwIfNoEntry: false })?.isDirectory() === true && existsSync(join(dataDir, DB_FILE_NAME));
+}
+
 function isDataFolderReady(dataDir: string): boolean {
-  if (isLinkToMissingFolder(dataDir)) return false;
+  if (process.platform === 'linux' && isLinkToMissingFolder(dataDir)) return false;
   const configDir = appConfigDirFor(dataDir);
   const recordPath = configDir && join(configDir, DATA_FOLDER_RECORD_FILE_NAME);
   if (!recordPath || !existsSync(recordPath)) return true;
   const record = readJson<DataFolderRecord>(recordPath);
-  if (!record || record.placement || record.pending?.phase === 'switching') return false;
+  if (!record) return isNormalLibrary(dataDir);
+  if (record.placement || record.pending?.phase === 'switching') return false;
   if (!record.current) return true;
   const marker = readJson<{ id?: string }>(join(dataDir, DATA_FOLDER_MARKER_FILE_NAME));
   return marker?.id === record.current.id && existsSync(join(dataDir, DB_FILE_NAME));

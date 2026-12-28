@@ -91,6 +91,58 @@ describe('mcp default database discovery', () => {
     expect(() => resolveMindwtrDbPath()).toThrow('data folder');
   });
 
+  test('a record that cannot be read never blocks a normal library', () => {
+    const root = mkdtempSync(join(tmpdir(), 'mindwtr-mcp-normal-'));
+    tempDirs.push(root);
+    for (const name of ['MINDWTR_DB_PATH', 'MINDWTR_DB']) delete process.env[name];
+    process.env.HOME = root;
+    process.env.APPDATA = join(root, 'roaming');
+    process.env.XDG_DATA_HOME = join(root, 'xdg-data');
+    process.env.XDG_CONFIG_HOME = join(root, 'xdg-config');
+    const flatpak = join(root, '.var', 'app', 'tech.dongdongbh.mindwtr');
+    const snap = join(root, 'snap', 'mindwtr', 'current');
+    for (const [platform, data, config] of [
+      ['linux', join(root, 'xdg-data', 'mindwtr'), join(root, 'xdg-config', 'mindwtr')],
+      ['linux', join(flatpak, 'data', 'mindwtr'), join(flatpak, 'config', 'mindwtr')],
+      ['linux', join(snap, '.local', 'share', 'mindwtr'), join(snap, '.config', 'mindwtr')],
+      ['win32', join(root, 'roaming', 'mindwtr', 'data'), join(root, 'roaming', 'mindwtr', 'config')],
+    ]) {
+      setPlatform(platform);
+      mkdirSync(data, { recursive: true });
+      mkdirSync(config, { recursive: true });
+      const library = join(data, 'mindwtr.db');
+      const record = join(config, 'data-folder.json');
+      writeFileSync(library, '');
+      expect(resolveMindwtrDbPath()).toBe(library);
+      expect(existsSync(record)).toBe(false);
+      for (const content of ['', '{broken', 'null', '[]', '{}']) {
+        writeFileSync(record, content);
+        expect(resolveMindwtrDbPath()).toBe(library);
+        expect(resolveMindwtrDbPath(library)).toBe(library);
+      }
+      rmSync(record);
+      mkdirSync(record);
+      expect(resolveMindwtrDbPath()).toBe(library);
+      rmSync(data, { recursive: true });
+      rmSync(config, { recursive: true });
+    }
+  });
+
+  test('without a record, a dead link on Windows is skipped as before', () => {
+    const root = mkdtempSync(join(tmpdir(), 'mindwtr-mcp-dead-link-'));
+    tempDirs.push(root);
+    for (const name of ['MINDWTR_DB_PATH', 'MINDWTR_DB']) delete process.env[name];
+    process.env.HOME = root;
+    process.env.APPDATA = join(root, 'roaming');
+    const app = join(root, 'roaming', 'mindwtr');
+    setPlatform('win32');
+    mkdirSync(app, { recursive: true });
+    symlinkSync(join(root, 'gone'), join(app, 'data'));
+    expect(resolveMindwtrDbPath()).toBe(join(app, 'data', 'mindwtr.db'));
+    writeFileSync(join(app, 'mindwtr.db'), '');
+    expect(resolveMindwtrDbPath()).toBe(join(app, 'mindwtr.db'));
+  });
+
   test('finds the record beside the data folder on Windows', () => {
     const { chosen, record } = makeMovedLibrary();
     const root = join(chosen, '..');

@@ -1179,6 +1179,167 @@ fn a_folder_link_made_by_hand_is_left_alone() {
     ));
 }
 
+fn everything_in(folder: &Path) -> BTreeMap<PathBuf, (Option<SystemTime>, Vec<u8>)> {
+    let mut found = BTreeMap::new();
+    let mut folders = vec![folder.to_path_buf()];
+    while let Some(folder) = folders.pop() {
+        for entry in fs::read_dir(&folder).unwrap() {
+            let path = entry.unwrap().path();
+            let metadata = fs::symlink_metadata(&path).unwrap();
+            if metadata.is_dir() {
+                folders.push(path.clone());
+            }
+            let content = if metadata.is_file() {
+                fs::read(&path).unwrap()
+            } else {
+                Vec::new()
+            };
+            found.insert(path, (metadata.modified().ok(), content));
+        }
+    }
+    found
+}
+
+fn start_like_the_app(places: &Places, is_shown: bool) {
+    assert!(!places.needs_window(is_shown));
+    let state = places.read_state().unwrap();
+    assert_eq!(places.library_folder(&state), places.standard);
+    assert_eq!(places.take_report(), None);
+    assert_eq!(places.library_change(), None);
+    places
+        .remember_look(Look {
+            language: "de".into(),
+            theme: "dark".into(),
+            text_size: "large".into(),
+        })
+        .unwrap();
+}
+
+#[test]
+fn a_start_without_a_record_asks_nothing_and_changes_nothing() {
+    let profiles: [fn(&Lab); 5] = [
+        |_| {},
+        |lab| fs::remove_dir_all(lab.root.join("profile")).unwrap(),
+        |lab| {
+            fs::remove_dir_all(&lab.places.standard).unwrap();
+            fs::create_dir(&lab.places.standard).unwrap();
+        },
+        |lab| fs::write(lab.places.standard.join(DB_FILE_NAME), b"damaged").unwrap(),
+        |lab| {
+            let away = lab.drive("two").join("by-hand");
+            fs::rename(&lab.places.standard, &away).unwrap();
+            create_folder_link(&away, &lab.places.standard).unwrap();
+        },
+    ];
+    for prepare in profiles {
+        for is_shown in [false, true] {
+            let lab = Lab::new();
+            prepare(&lab);
+            let before = everything_in(&lab.root);
+            start_like_the_app(&lab.places, is_shown);
+            assert!(!lab.places.was_moved());
+            assert_eq!(everything_in(&lab.root), before);
+        }
+    }
+}
+
+#[test]
+fn a_dead_link_made_by_hand_asks_only_where_a_move_is_offered() {
+    let lab = Lab::new();
+    fs::remove_dir_all(&lab.places.standard).unwrap();
+    create_folder_link(&lab.root.join("gone"), &lab.places.standard).unwrap();
+    assert!(!lab.places.needs_window(false));
+    assert!(lab.places.needs_window(true));
+}
+
+#[test]
+fn a_move_is_asked_about_on_every_system_once_there_is_a_record() {
+    let (lab, _) = moved_lab();
+    for is_shown in [false, true] {
+        assert!(!lab.places.needs_window(is_shown));
+    }
+    fs::rename(lab.drive("one"), lab.root.join("unplugged")).unwrap();
+    for is_shown in [false, true] {
+        assert!(lab.places.needs_window(is_shown));
+    }
+}
+
+fn spoil_record(lab: &Lab, kind: &str) {
+    let record = lab.places.config_dir.join(STATE_FILE_NAME);
+    let _ = fs::remove_file(&record);
+    match kind {
+        "missing" => {}
+        "folder" => fs::create_dir(&record).unwrap(),
+        content => fs::write(&record, content).unwrap(),
+    }
+}
+
+const SPOILED_RECORDS: [&str; 7] = [
+    "missing",
+    "folder",
+    "",
+    "{broken",
+    "null",
+    "[]",
+    r#"{"pending":{"id":"x","target":null,"phase":"unknown"}}"#,
+];
+
+#[test]
+fn a_spoiled_record_never_blocks_a_normal_library() {
+    for kind in SPOILED_RECORDS {
+        for is_damaged in [false, true] {
+            for is_shown in [false, true] {
+                let lab = Lab::new();
+                if is_damaged {
+                    fs::write(lab.places.standard.join(DB_FILE_NAME), b"damaged").unwrap();
+                }
+                spoil_record(&lab, kind);
+                let before = everything_in(&lab.places.standard);
+                assert!(!lab.places.needs_window(is_shown), "{kind}");
+                assert!(!lab.places.was_moved(), "{kind}");
+                let names = |all: &BTreeMap<_, _>| all.keys().cloned().collect::<Vec<PathBuf>>();
+                assert_eq!(names(&everything_in(&lab.places.standard)), names(&before));
+                assert_eq!(
+                    fs::read(lab.places.standard.join("data.json")).unwrap(),
+                    b"{\"tasks\":[]}"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn a_spoiled_record_does_not_block_while_another_program_has_the_library_open() {
+    let lab = Lab::new();
+    spoil_record(&lab, "{broken");
+    let other = Connection::open(lab.places.standard.join(DB_FILE_NAME)).unwrap();
+    other.execute_batch("BEGIN EXCLUSIVE").unwrap();
+    assert!(!lab.places.needs_window(true));
+}
+
+#[cfg(unix)]
+#[test]
+fn a_record_that_may_not_be_read_never_blocks_a_normal_library() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let lab = Lab::new();
+    spoil_record(&lab, "{}");
+    let record = lab.places.config_dir.join(STATE_FILE_NAME);
+    fs::set_permissions(&record, fs::Permissions::from_mode(0o000)).unwrap();
+    assert!(lab.places.read_state().is_err());
+    assert!(!lab.places.needs_window(true));
+    assert!(!lab.places.was_moved());
+}
+
+#[test]
+fn a_spoiled_record_still_asks_when_the_moved_folder_is_missing() {
+    let (lab, _) = moved_lab();
+    spoil_record(&lab, "{broken");
+    fs::rename(lab.drive("one"), lab.root.join("unplugged")).unwrap();
+    assert!(lab.places.needs_window(true));
+    assert!(lab.places.was_moved());
+}
+
 #[test]
 fn only_one_move_can_be_requested() {
     let lab = Lab::new();

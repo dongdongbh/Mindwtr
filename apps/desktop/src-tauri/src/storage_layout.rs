@@ -176,11 +176,11 @@ fn classify(root: &Path) -> Classification {
 }
 
 fn data_folder_was_moved(root: &Path) -> bool {
-    crate::data_folder::is_link(&root.join(DATA_DIR_NAME))
-        || root
-            .join(CONFIG_DIR_NAME)
-            .join(crate::data_folder::STATE_FILE_NAME)
-            .exists()
+    crate::data_folder::Places {
+        config_dir: root.join(CONFIG_DIR_NAME),
+        standard: root.join(DATA_DIR_NAME),
+    }
+    .was_moved()
 }
 
 pub(crate) fn sync_dir(path: &Path) {
@@ -1023,6 +1023,48 @@ mod tests {
         assert!(!root.join(LOCK_FILE_NAME).exists(), "no lock was taken");
     }
 
+    fn write_moved_record(root: &Path) {
+        write(
+            &root.join("config").join("data-folder.json"),
+            r#"{"current":{"id":"0123456789abcdef","folder":"/missing-drive"}}"#,
+        );
+    }
+
+    #[test]
+    fn a_profile_whose_folder_never_moved_keeps_its_layout_rules() {
+        for record in [None, Some("{}"), Some("{broken"), Some("")] {
+            for link_made_by_hand in [false, true] {
+                let temp = tempfile::tempdir().expect("temp dir");
+                let root = temp.path().join("mindwtr");
+                let data = if link_made_by_hand {
+                    let away = temp.path().join("by-hand");
+                    fs::create_dir_all(&away).expect("folder");
+                    fs::create_dir_all(&root).expect("root");
+                    crate::data_folder::create_folder_link(&away, &root.join(DATA_DIR_NAME))
+                        .expect("link");
+                    away
+                } else {
+                    root.join(DATA_DIR_NAME)
+                };
+                write(&data.join(DB_FILE_NAME), "new");
+                write(&root.join(CONFIG_FILE_NAME), "old settings");
+                if let Some(record) = record {
+                    if link_made_by_hand && record != "{}" {
+                        continue;
+                    }
+                    write(&root.join("config").join("data-folder.json"), record);
+                }
+
+                assert!(!data_folder_was_moved(&root));
+                let migration = migrate_standard_layout(&root);
+                assert_eq!(migration.outcome, LayoutOutcome::Migrated, "{record:?}");
+                assert_eq!(migration.moved, 1);
+                assert!(root.join("config").join(CONFIG_FILE_NAME).is_file());
+                assert_eq!(fs::read(data.join(DB_FILE_NAME)).unwrap(), b"new");
+            }
+        }
+    }
+
     #[test]
     fn a_moved_data_folder_never_falls_back_to_the_profile_root() {
         for old_library_in_root in [false, true] {
@@ -1036,7 +1078,7 @@ mod tests {
                 )
                 .expect("link");
                 if with_record {
-                    write(&root.join("config").join("data-folder.json"), "{}");
+                    write_moved_record(&root);
                 }
                 if old_library_in_root {
                     write(&root.join(DB_FILE_NAME), "old");
@@ -1057,7 +1099,7 @@ mod tests {
     fn a_record_of_a_moved_folder_keeps_the_layout_when_the_link_is_gone() {
         let temp = tempfile::tempdir().expect("temp dir");
         let root = temp.path().join("mindwtr");
-        write(&root.join("config").join("data-folder.json"), "{}");
+        write_moved_record(&root);
         write(&root.join(DB_FILE_NAME), "old");
         let migration = migrate_standard_layout(&root);
         assert!(migration.subfolders);
