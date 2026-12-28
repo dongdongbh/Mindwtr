@@ -1,7 +1,8 @@
 import { expect, test } from "bun:test";
 import { execFileSync, spawnSync } from "node:child_process";
-import { readFileSync, readdirSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
+import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import ts from "typescript";
 import { parse } from "yaml";
@@ -26,6 +27,29 @@ test("chrono maintenance exception rejects changed versions and additional consu
     const result = spawnSync("bash", ["-c", `cargo() { printf '%s\\n' "$CHRONO_TEST_TREE"; }; ${guard.run}`], {
       env: { ...process.env, CHRONO_TEST_TREE: tree }, encoding: "utf8",
     });
+    expect(result.status).toBe(status);
+  }
+});
+
+test("zbus exception covers only the old password store dependency and requires the patched version elsewhere", () => {
+  const workflow = parse(readFileSync(".github/workflows/dependency-audit.yml", "utf8"));
+  const steps = workflow.jobs["cargo-audit"].steps;
+  const guard = steps.find((step) => step.name === "Assert the unpatched zbus remains limited to the reviewed password store dependency");
+  expect(steps.find((step) => step.name === "Audit Rust dependencies").run).toContain("--ignore RUSTSEC-2026-0724");
+  const reviewedTree = "zbus v3.15.2\nsecret-service v3.1.0\nkeyring v2.3.3";
+  const reviewedLock = readFileSync("apps/desktop/src-tauri/Cargo.lock", "utf8");
+  for (const [tree, lock, status] of [
+    [reviewedTree, reviewedLock, 0],
+    [`${reviewedTree}\nother v1.0.0`, reviewedLock, 1],
+    [reviewedTree, reviewedLock.replace('name = "zbus"\nversion = "5.19.1"', 'name = "zbus"\nversion = "5.12.0"'), 1],
+  ]) {
+    const root = mkdtempSync(join(tmpdir(), "mindwtr-zbus-guard-"));
+    mkdirSync(join(root, "apps/desktop/src-tauri"), { recursive: true });
+    writeFileSync(join(root, "apps/desktop/src-tauri/Cargo.lock"), lock);
+    const result = spawnSync("bash", ["-c", `cargo() { printf '%s\\n' "$ZBUS_TEST_TREE"; }; ${guard.run}`], {
+      cwd: root, env: { ...process.env, ZBUS_TEST_TREE: tree }, encoding: "utf8",
+    });
+    rmSync(root, { recursive: true });
     expect(result.status).toBe(status);
   }
 });
