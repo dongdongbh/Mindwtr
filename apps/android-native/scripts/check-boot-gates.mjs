@@ -3260,7 +3260,7 @@ assert.match(windowUi, /val framed: Boolean get\(\) = isExpanded \|\| activeFeat
 assert.match(windowUi, /val single = if \(folded\) foldHalf\(contentFrame, activeFeature!!\) else contentFrame/);
 assert.match(shellUi, /else if \(listed != null\) MenuScreenHost\(model, listed\)/);
 
-for (const key of ['menuSheet', 'menuScreen', 'historyTab', 'menuState', 'menuDialog', 'quickAccess', 'reviewFrom']) assert.match(menuModel, new RegExp(`saved(\\.get<\\w+>\\("${key}"\\)|\\["${key}"\\])`), `${key} rides the Bundle`);
+for (const key of ['menuSheet', 'menuScreen', 'historyTab', 'menuState', 'menuDialog', 'quickAccess', 'reviewFrom', 'personFrom']) assert.match(menuModel, new RegExp(`saved(\\.get<\\w+>\\("${key}"\\)|\\["${key}"\\])`), `${key} rides the Bundle`);
 assert.match(menuUi, /BackHandler\(enabled = failedAction == null\) \{ if \(menu\.dialog != null\) menu\.backInDialog\(\) else if \(menu\.page\?\.bulk != null\) menu\.list\?\.let\(menu::endBulk\) else menu\.closeScreen\(\) \}/);
 
 
@@ -4061,7 +4061,7 @@ assert.match(model, /val sheet = runCatching \{ menu\.readSheet\(runtime\) \}\.g
     assert.equal(code(weeklyUi).match(/openMindSweep\(\)/g).length, 2);
     assert.match(menuModel, /private fun isSavedSearch\(id: String\) = more\?\.collection\("savedSearches"\)\?\.any \{ it\.getString\("id"\) == id && it\.getString\("route"\)\.startsWith\("\/saved-search\/"\) \} == true/);
     assert.match(menuModel, /else -> if \(isSavedSearch\(id\)\) openSavedSearch\(id\)/);
-    assert.match(menuModel, /leave\(if \(flow \|\| over\) MenuScreen\.entries\.firstOrNull \{ it\.name == saved\.get<String>\(if \(over\) "screenFrom" else "reviewFrom"\) \} else null\)/);
+    assert.match(menuModel, /flow -> "reviewFrom"\s+over -> "screenFrom"\s+screen == MenuScreen\.Person -> "personFrom"[\s\S]*?leave\(from\?\.let \{ key -> MenuScreen\.entries\.firstOrNull \{ it\.name == saved\.get<String>\(key\) \} \}\)/);
     assert.match(menuUi, /MenuScreen\.MindSweep -> MindSweepScreen\(model\)/);
     assert.match(menuUi, /"savedSearch" -> SavedSearchList\(model\)/);
 
