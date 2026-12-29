@@ -109,7 +109,7 @@ describe('Done row status uses the RN status-only update and durable receipts', 
             const options = value(sqlite.host.getDoneTaskStatusOptions({ id: ID, taskRevision: displayed.taskRevision }));
             expect(options).toMatchObject({ title: 'Change Status', taskId: ID, taskRevision: displayed.taskRevision, status: 'done' });
             expect(options.options.map((option) => [option.status, option.selected])).toEqual([
-                ['inbox', false], ['next', false], ['waiting', false], ['someday', false], ['done', true], ['reference', false],
+                ['inbox', false], ['next', false], ['waiting', false], ['someday', false], ['reference', false], ['done', true],
             ]);
             expect(value(await sqlite.host.prepareDoneTaskStatus(displayed))).toEqual({ kind: 'noop', result: { id: ID } });
             expect(await raw(sqlite)).toEqual(before);
