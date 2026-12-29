@@ -1582,6 +1582,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     private var searchAppLockReadPending = false
     private var searchAppLockWritePending = false
     private var searchIndexKeptOnAppLockRereadLogged = false
+    private var shortcutsListAfterAppLockReadLogged = false
     @ObservationIgnored private weak var appLockReadHost: CoreHost?
     @ObservationIgnored private weak var preferencesReadHost: CoreHost?
     var searchAvailable: Bool { trustedSearchSelection != nil }
@@ -12197,9 +12198,9 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             widgetFamilyPublishedHost = nil
             widgetFamilyPublisher = nil
             widgetFamilyForceSnapshot = true
-            withdrawShortcutsSnapshot()
             siriReminders.revoke()
         }
+        settleShortcutsSnapshot()
         guard workspaceAdmissionsOpen else { return }
         searchPublicationGeneration &+= 1
         searchDeadlineTask?.cancel(); searchDeadlineTask = nil
@@ -12219,7 +12220,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             try? publisher.invalidate { WidgetCenter.shared.reloadTimelines(ofKind: $0) }
         }
         widgetFamilyLastObservation = nil; widgetFamilyPublishedHost = nil; widgetFamilyPublisher = nil
-        withdrawShortcutsSnapshot()
+        settleShortcutsSnapshot(libraryReplaced: previous != nil)
         productionWidgetActionDeadline = nil
         cancelSearchLifecycle()
         withdrawSearchIndex()
@@ -19236,6 +19237,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             if appLockError != nil { appLockError = nil }
             if appLockAwaitingRefresh { appLockAwaitingRefresh = false }
             if keepsSearchIndex && appLock.enabled == false { logSearchIndexKeptOnAppLockReread() }
+            if appLock.enabled == false { logShortcutsListAfterFirstAppLockRead() }
         } catch {
             if host === currentHost {
                 preferencesReadHost = nil
@@ -19309,6 +19311,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         do {
             let request = try json(["requestId": UUID().uuidString.lowercased(), "value": value, "expected": expected])
             appLockRequest = request
+            settleShortcutsSnapshot()
             try await acknowledgeAppLock(await query("appLock", [request]))
         } catch { await handleAppLockError(error) }
     }
@@ -52874,9 +52877,9 @@ extension CoreModel {
                 #"{"releaseCheck":"v1.3.9/ios-legacy-shortcuts-snapshot","outcome":"removed"}"#,
             ]))
         }
-        guard let selection = shortcutIntakeSelection, let file = NativeShortcutsSnapshotFile.live(selection: selection) else { return }
-        guard appLock.enabled == false, !appLockActive, !appLockRecoveryPending else { withdrawShortcutsSnapshot(); return }
-        try? file.clearAppLock()
+        guard let file = shortcutsSnapshotFile else { return }
+        settleShortcutsSnapshot()
+        guard appLock.enabled == false, !appLockActive, !appLockRecoveryPending else { return }
         guard workspaceAdmissionsOpen, host?.workspaceMode == .personal, searchOwnerCurrent(owner), !busy else { return }
         do {
             let observation = try await owner.host.searchObservation()
@@ -52916,10 +52919,30 @@ extension CoreModel {
         } catch {}
     }
 
-    private func withdrawShortcutsSnapshot() {
-        shortcutsSnapshotLastObservation = nil
-        guard let selection = shortcutIntakeSelection, let file = NativeShortcutsSnapshotFile.live(selection: selection) else { return }
-        try? file.withdrawForAppLock()
+    private var shortcutsSnapshotFile: NativeShortcutsSnapshotFile? {
+        shortcutIntakeSelection.flatMap(NativeShortcutsSnapshotFile.live)
+    }
+
+    private func settleShortcutsSnapshot(libraryReplaced: Bool = false) {
+        let changeUnsettled = appLockRequest != nil || appLockAwaitingRefresh || appLockRecoveryPending
+        if libraryReplaced || changeUnsettled || appLock.enabled != false { shortcutsSnapshotLastObservation = nil }
+        try? shortcutsSnapshotFile?.settle(appLockEnabled: appLock.enabled, appLockChangeUnsettled: changeUnsettled,
+                                           libraryReplaced: libraryReplaced)
+    }
+
+    private func logShortcutsListAfterFirstAppLockRead() {
+        guard !shortcutsListAfterAppLockReadLogged, let file = shortcutsSnapshotFile, let observed = host else { return }
+        shortcutsListAfterAppLockReadLogged = true
+        let wasMarked = file.withdrawnForAppLock
+        let state = UIApplication.shared.applicationState == .background ? "background" : "foreground"
+        Task {
+            guard self.host === observed else { return }
+            let outcome = file.withdrawnForAppLock ? "blocked" : wasMarked ? "unblocked" : file.holdsTaskList ? "kept" : "absent"
+            _ = try? await observed.call("logLine", argumentsJSON: self.json([
+                "Native iOS Shortcuts list checked with App Lock off",
+                try self.json(["releaseCheck": "v1.4.2/ios-shortcuts-list-kept", "outcome": outcome, "state": state]),
+            ]))
+        }
     }
 }
 

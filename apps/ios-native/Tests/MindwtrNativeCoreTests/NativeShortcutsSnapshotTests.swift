@@ -87,6 +87,59 @@ final class NativeShortcutsSnapshotTests: XCTestCase {
         XCTAssertNotNil(file.read())
     }
 
+    func testAStartWithAppLockOffKeepsTheTaskListAndLeavesNoLockMarker() throws {
+        try file.publish(snapshotJSON())
+        for _ in 0..<2 { try file.settle(appLockEnabled: nil, appLockChangeUnsettled: false) }
+        XCTAssertFalse(file.withdrawnForAppLock)
+        try file.settle(appLockEnabled: false, appLockChangeUnsettled: false)
+        XCTAssertFalse(file.withdrawnForAppLock)
+        XCTAssertEqual(file.read()?.items(forList: "next").map(\.id), ["b", "c"])
+    }
+
+    func testAnUnreadAppLockSettingNeverMakesAHiddenTaskListReadable() throws {
+        try file.publish(snapshotJSON())
+        let remaining = try Data(contentsOf: file.url)
+        try file.withdrawForAppLock()
+        try remaining.write(to: file.url)
+        try file.settle(appLockEnabled: nil, appLockChangeUnsettled: false)
+        XCTAssertTrue(file.withdrawnForAppLock)
+        XCTAssertNil(file.read())
+    }
+
+    func testAppLockReadAsOnHidesTheTaskListEvenWhenItCannotBeDeleted() throws {
+        try file.publish(snapshotJSON())
+        try FileManager.default.setAttributes([.immutable: true], ofItemAtPath: file.url.path)
+        XCTAssertThrowsError(try file.settle(appLockEnabled: true, appLockChangeUnsettled: false))
+        try FileManager.default.setAttributes([.immutable: false], ofItemAtPath: file.url.path)
+        XCTAssertTrue(file.holdsTaskList)
+        XCTAssertTrue(file.withdrawnForAppLock)
+        XCTAssertNil(file.read())
+    }
+
+    func testAnUnsettledAppLockChangeHidesTheTaskList() throws {
+        for enabled in [true, false, nil] as [Bool?] {
+            try file.publish(snapshotJSON())
+            try file.settle(appLockEnabled: enabled, appLockChangeUnsettled: true)
+            XCTAssertTrue(file.withdrawnForAppLock)
+            XCTAssertFalse(file.holdsTaskList)
+        }
+    }
+
+    func testAReplacedLibraryLosesTheTaskListButOnlyAppLockLeavesAMarker() throws {
+        for enabled in [true, false, nil] as [Bool?] {
+            try file.publish(snapshotJSON())
+            try file.settle(appLockEnabled: enabled, appLockChangeUnsettled: false, libraryReplaced: true)
+            XCTAssertFalse(file.holdsTaskList)
+            XCTAssertEqual(file.withdrawnForAppLock, enabled == true)
+        }
+    }
+
+    func testAppLockReadAsOffRemovesALockMarkerLeftByAnEarlierStart() throws {
+        try file.withdrawForAppLock()
+        try file.settle(appLockEnabled: false, appLockChangeUnsettled: false)
+        XCTAssertFalse(file.withdrawnForAppLock)
+    }
+
     func testPublishRefusesSomethingThatIsNotASnapshot() throws {
         for bad in ["[]", "not json", #"{"version":1}"#, #"{"version":1,"generatedAt":"x","lists":[]}"#] {
             XCTAssertThrowsError(try file.publish(bad))

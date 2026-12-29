@@ -111,8 +111,21 @@ public struct NativeShortcutsSnapshotFile: Sendable {
 
     public func withdrawForAppLock() throws {
         let marked = Result { try markAppLock() }
-        if FileManager.default.fileExists(atPath: url.path) { try FileManager.default.removeItem(at: url) }
+        try removeTaskList()
         try marked.get()
+    }
+
+    public func settle(appLockEnabled: Bool?, appLockChangeUnsettled: Bool, libraryReplaced: Bool = false) throws {
+        if appLockEnabled == true || appLockChangeUnsettled { return try withdrawForAppLock() }
+        if libraryReplaced { try removeTaskList() }
+        if appLockEnabled == false { try clearAppLock() }
+    }
+
+    public var holdsTaskList: Bool { FileManager.default.fileExists(atPath: url.path) }
+
+    private func removeTaskList() throws {
+        guard holdsTaskList else { return }
+        try FileManager.default.removeItem(at: url)
     }
 
     private func markAppLock() throws {

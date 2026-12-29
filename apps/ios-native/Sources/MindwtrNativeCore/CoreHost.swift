@@ -27373,6 +27373,11 @@ private final class Engine: @unchecked Sendable {
             valid = Self.equalJSON(context, ["releaseCheck": "v1.3.9/ios-inbox-processing-editor-reload", "outcome": "refreshed"])
         case "Native iOS system search kept on app lock re-read":
             valid = Self.equalJSON(context, ["releaseCheck": "v1.3.9/ios-search-lock-reread", "outcome": "kept"])
+        case "Native iOS Shortcuts list checked with App Lock off":
+            valid = Set(context.keys) == ["releaseCheck", "outcome", "state"]
+                && context["releaseCheck"] as? String == "v1.4.2/ios-shortcuts-list-kept"
+                && ["kept", "unblocked", "absent", "blocked"].contains(context["outcome"] as? String ?? "")
+                && ["background", "foreground"].contains(context["state"] as? String ?? "")
         case "Native iOS analytics heartbeat finished":
             valid = Set(context.keys) == ["releaseCheck", "sent"] && context["releaseCheck"] as? String == "v1.3.9/ios-analytics-heartbeat"
                 && ["true", "false"].contains(context["sent"] as? String ?? "")
