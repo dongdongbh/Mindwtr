@@ -311,10 +311,10 @@ struct ProjectsScreen: View {
 
     private func areaGroup(_ group: CoreObject, section: String) -> some View {
         let id = group.text("areaId").isEmpty ? "no-area" : group.text("areaId")
-        let collapsed = model.collapsedProjectAreas.contains(id)
+        let collapsed = model.collapsedProjectAreas[section]?.contains(id) == true
         return VStack(spacing: 0) {
             Button {
-                model.toggleProjectsArea(id)
+                model.toggleProjectsArea(id, in: section)
             } label: {
                 HStack(spacing: 8) {
                     if !group.text("areaIcon").isEmpty {
@@ -1680,8 +1680,8 @@ private struct ProjectDetailTopBar: View {
     let onCancelProject: () -> Void
     let onDeleteProject: () -> Void
 
-    static func backDisabled(_ model: CoreModel) -> Bool {
-        model.busy || model.retryNeeded || model.projectRenameEditing
+    static func backDisabled(_ model: CoreModel, shown: Bool = false) -> Bool {
+        (shown ? model.busyShown : model.busy) || model.retryNeeded || model.projectRenameEditing
             || model.projectAttachmentOpening || model.projectFileAddOpening || model.projectFileImporterPresented
     }
 
@@ -1691,7 +1691,7 @@ private struct ProjectDetailTopBar: View {
                 AppIcon(name: "chevron", size: 24).rotationEffect(.degrees(90)).foregroundStyle(palette.tint)
                     .frame(width: 44, height: 44).contentShape(Rectangle())
             }
-            .buttonStyle(.plain).disabled(Self.backDisabled(model))
+            .buttonStyle(.plain).modifier(ModelDisabled { Self.backDisabled(model, shown: true) })
             .accessibilityLabel(model.label("common.back")).accessibilityIdentifier("project-back")
             if model.projectRenameEditing {
                 TextField(model.label("taskEdit.titleLabel"), text: Binding(
@@ -1957,7 +1957,7 @@ private struct ProjectDetailViewBar: View {
                     .background(palette.filter, in: RoundedRectangle(cornerRadius: 8))
                     .overlay(RoundedRectangle(cornerRadius: 8).stroke(palette.border, lineWidth: 1))
             }
-            .buttonStyle(.plain).disabled(!model.projectViewOpenEnabled)
+            .buttonStyle(.plain).modifier(ModelDisabled { !model.projectViewOpenShown })
             .accessibilityLabel(model.label("taskEdit.moreOptions"))
             .accessibilityAddTraits(model.projectTaskViewActive ? .isSelected : [])
             .accessibilityIdentifier("project-task-view-options-button")
@@ -1968,7 +1968,7 @@ private struct ProjectDetailViewBar: View {
                         .frame(minHeight: 44).contentShape(Rectangle())
                         .background(palette.filter, in: RoundedRectangle(cornerRadius: 8))
                 }
-                .buttonStyle(.plain).disabled(!model.projectViewOpenEnabled)
+                .buttonStyle(.plain).modifier(ModelDisabled { !model.projectViewOpenShown })
                 .accessibilityIdentifier("project-filter-button")
             }
             Spacer(minLength: 0)
@@ -2003,7 +2003,7 @@ private struct ProjectDetailViewBar: View {
                                                         in: RoundedRectangle(cornerRadius: 22))
                         .contentShape(RoundedRectangle(cornerRadius: 22))
                     }
-                    .buttonStyle(.plain).disabled(!model.projectFilterActionsEnabled)
+                    .buttonStyle(.plain).modifier(ModelDisabled { !model.projectFilterActionsShown })
                     .accessibilityIdentifier("project-filter-chip-" + chip.text("id"))
                 }
                 Button {
@@ -2014,7 +2014,7 @@ private struct ProjectDetailViewBar: View {
                         .foregroundStyle(palette.tint).padding(.horizontal, 10)
                         .frame(minHeight: 44).contentShape(Capsule())
                 }
-                .buttonStyle(.plain).disabled(!model.projectFilterActionsEnabled)
+                .buttonStyle(.plain).modifier(ModelDisabled { !model.projectFilterActionsShown })
                 .accessibilityIdentifier("project-filter-clear")
             }
             .padding(.horizontal, 12).padding(.bottom, 8).background(palette.card)
@@ -2092,7 +2092,7 @@ private struct ProjectDetailList: View {
                                         .foregroundStyle(palette.secondary)
                                         .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading).contentShape(Rectangle())
                                     }
-                                    .buttonStyle(.plain).disabled(!model.projectViewOpenEnabled)
+                                    .buttonStyle(.plain).modifier(ModelDisabled { !model.projectViewOpenShown })
                                     .accessibilityLabel(item.text("title") + ", " + String(item.number("count")))
                                     .accessibilityValue(model.label(item.flag("collapsed") ? "markdown.expand" : "markdown.collapse"))
                                     .accessibilityIdentifier("project-completed-toggle")
@@ -2115,11 +2115,11 @@ private struct ProjectDetailList: View {
                                 Text(model.label("common.more")).rnFont(13, .semibold)
                                     .padding(.horizontal, 16).frame(minHeight: 44).background(palette.filter, in: Capsule())
                             }
-                            .buttonStyle(.plain).disabled(!model.projectRowsEnabled)
+                            .buttonStyle(.plain).modifier(ModelDisabled { !model.projectRowsShown })
                             .frame(maxWidth: .infinity).accessibilityIdentifier("project-more")
                         }
                     }
-                    .disabled(!model.projectCurrent)
+                    .modifier(ModelDisabled { !model.projectCurrentShown })
                     .allowsHitTesting(model.projectCurrent)
                     .background {
                         if model.projectCurrent, !model.busy, !model.projectViewReadPending,
@@ -2130,7 +2130,7 @@ private struct ProjectDetailList: View {
                         }
                     }
                 }
-                if model.busy { ProgressView().frame(maxWidth: .infinity).padding(12) }
+                ModelShown { model.busyShown } content: { ProgressView().frame(maxWidth: .infinity).padding(12) }
             }
             .padding(12)
         }
@@ -2176,7 +2176,7 @@ private struct ProjectSectionHeading: View {
                 }
                 .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading).contentShape(Rectangle())
             }
-            .buttonStyle(.plain).disabled(!model.projectViewOpenEnabled)
+            .buttonStyle(.plain).modifier(ModelDisabled { !model.projectViewOpenShown })
             .accessibilityLabel([title, flowLabel, String(item.number("count"))].filter { !$0.isEmpty }.joined(separator: ", "))
             .accessibilityValue(model.label(collapsed ? "markdown.expand" : "markdown.collapse"))
             .accessibilityAddTraits(.isHeader)
@@ -2207,7 +2207,7 @@ private struct ProjectDetailTaskRow: View {
     let onResign: () -> Void
 
     var body: some View {
-        let writable = !model.projectDetail.flag("readOnly") && model.projectTaskSelectable(row.text("id"))
+        let writable = !model.projectDetail.flag("readOnly") && model.projectTaskSelectable(row.text("id"), shown: true)
         let selected = model.projectTaskSelected(row.text("id"))
         return HStack(spacing: 8) {
             if model.projectSelectionMode && writable {
@@ -2235,7 +2235,7 @@ private struct ProjectDetailTaskRow: View {
                          onResign(); Task { await model.selectProjectTask(selected) }
                      } : nil)
         }
-        .disabled(!model.projectRowsEnabled)
+        .modifier(ModelDisabled { !model.projectRowsShown })
     }
 }
 
@@ -2989,6 +2989,7 @@ private struct ProjectCalendarReferenceCard: View {
     @Bindable var model: CoreModel
     let palette: AppPalette
     @AccessibilityFocusState private var searchFocused: Bool
+    @State private var candidatesHeight: CGFloat = 260
     var body: some View {
         let options = model.projectCalendarReferenceOptions
         let reference = options.object("current")
@@ -3125,8 +3126,9 @@ private struct ProjectCalendarReferenceCard: View {
                             .accessibilityIdentifier("project-calendar-event-\(index)")
                         }
                     }
+                    .onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { candidatesHeight = $0 }
                 }
-                .frame(maxHeight: 260)
+                .containerRelativeFrame(.vertical, alignment: .top) { height, _ in min(candidatesHeight, max(260, height * 0.6)) }
             }
             outlined(model.label("common.cancel"), color: palette.text, disabled: model.projectCalendarReferencePending,
                      id: "project-calendar-cancel") {

@@ -5,6 +5,7 @@ import {
     clearAttachmentUploadGiveUps,
     countNeverUploadedRefusal,
     createAttachmentUploadFailureLedger,
+    getAttachmentUploadRetryOptions,
     holdSelfHostedFilesBesideEncryption,
     isNeverUploadedAttachmentRefusedHere,
     type UploadFailureOutcome,
@@ -20,6 +21,7 @@ import {
     buildFileSyncGenerationCloudKey,
     assertBufferedAttachmentUploadSize,
     correctedFileSyncDownloadKey,
+    downloadPathOfAwayEdit,
     cloudAttachmentExists,
     cloudGetFile,
     cloudPutFile,
@@ -292,7 +294,7 @@ const resolveAttachmentDownloadTarget = async (
     join: AttachmentDownloadStageOps['join'],
 ): Promise<string> => expectation.kind === 'present'
     ? stripFileScheme(attachment.uri)
-    : join(managedAttachmentsDir, filename);
+    : downloadPathOfAwayEdit(attachment, stripFileScheme(attachment.uri), await join(managedAttachmentsDir, filename));
 
 const cleanOwnedAttachmentDownloadStage = async (
     stagedPath: string,
@@ -904,6 +906,17 @@ export async function syncWebdavAttachments(
 
             const wireData = await sealAttachmentBytes(fileData, cloudKey);
             const uploadUrl = `${baseSyncUrl}/${cloudKey}`;
+            const uploadRetry = getAttachmentUploadRetryOptions(attachment, {
+                ...WEBDAV_ATTACHMENT_RETRY_OPTIONS,
+                onRetry: (error, attempt, delayMs) => {
+                    deps.logSyncInfo('Retrying WebDAV attachment upload', {
+                        id: attachment.id,
+                        attempt: String(attempt + 1),
+                        delayMs: String(delayMs),
+                        error: describeAttachmentErrorForLog(error).message,
+                    });
+                },
+            });
             const remoteVersion = await withRetry(async () => {
                 await waitForSlot();
                 return webdavHeadFile(uploadUrl, {
@@ -913,7 +926,7 @@ export async function syncWebdavAttachments(
                     fetcher,
                     timeoutMs: UPLOAD_TIMEOUT_MS,
                 });
-            }, WEBDAV_ATTACHMENT_RETRY_OPTIONS);
+            }, uploadRetry);
             const expectedEtag = remoteVersion.exists
                 ? normalizeStrongWebdavEtag(remoteVersion.etag)
                 : null;
@@ -939,17 +952,7 @@ export async function syncWebdavAttachments(
                         },
                     );
                 },
-                {
-                    ...WEBDAV_ATTACHMENT_RETRY_OPTIONS,
-                    onRetry: (error, attempt, delayMs) => {
-                        deps.logSyncInfo('Retrying WebDAV attachment upload', {
-                            id: attachment.id,
-                            attempt: String(attempt + 1),
-                            delayMs: String(delayMs),
-                            error: describeAttachmentErrorForLog(error).message,
-                        });
-                    },
-                },
+                uploadRetry,
             );
             attachment.cloudKey = cloudKey;
             attachment.localStatus = 'available';
@@ -1165,7 +1168,7 @@ export async function syncCloudAttachments(
                             },
                         );
                     },
-                    {
+                    getAttachmentUploadRetryOptions(attachment, {
                         ...CLOUD_ATTACHMENT_RETRY_OPTIONS,
                         onRetry: (error, attempt, delayMs) => {
                             deps.logSyncInfo('Retrying cloud attachment upload', {
@@ -1175,7 +1178,7 @@ export async function syncCloudAttachments(
                                 error: describeAttachmentErrorForLog(error).message,
                             });
                         },
-                    },
+                    }),
                 );
             } catch (error) {
                 const status = getErrorStatus(error);
@@ -1394,6 +1397,17 @@ export async function syncDropboxAttachments(
             attachmentUploadFailures.succeeded(attachment.id);
             reportProgress(attachment.id, 'upload', 0, fileData.length, 'active');
             const wireData = await sealAttachmentBytes(fileData, cloudKey);
+            const uploadRetry = getAttachmentUploadRetryOptions(attachment, {
+                ...CLOUD_ATTACHMENT_RETRY_OPTIONS,
+                onRetry: (error, attempt, delayMs) => {
+                    deps.logSyncInfo('Retrying Dropbox attachment upload', {
+                        id: attachment.id,
+                        attempt: String(attempt + 1),
+                        delayMs: String(delayMs),
+                        error: describeAttachmentErrorForLog(error).message,
+                    });
+                },
+            });
             const expectedRev = await withRetry(
                 () => withDropboxAccess((token) => getDropboxFileMetadata(
                     token,
@@ -1401,7 +1415,7 @@ export async function syncDropboxAttachments(
                     dropboxFetcher,
                     { timeoutMs: UPLOAD_TIMEOUT_MS },
                 )),
-                CLOUD_ATTACHMENT_RETRY_OPTIONS,
+                uploadRetry,
             ).then((metadata) => metadata.rev);
             await withRetry(
                 () =>
@@ -1416,17 +1430,7 @@ export async function syncDropboxAttachments(
                             { timeoutMs: UPLOAD_TIMEOUT_MS },
                         );
                     }),
-                {
-                    ...CLOUD_ATTACHMENT_RETRY_OPTIONS,
-                    onRetry: (error, attempt, delayMs) => {
-                        deps.logSyncInfo('Retrying Dropbox attachment upload', {
-                            id: attachment.id,
-                            attempt: String(attempt + 1),
-                            delayMs: String(delayMs),
-                            error: describeAttachmentErrorForLog(error).message,
-                        });
-                    },
-                },
+                uploadRetry,
             );
             attachment.cloudKey = cloudKey;
             attachment.localStatus = 'available';

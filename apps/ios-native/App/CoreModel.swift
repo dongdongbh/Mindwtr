@@ -1779,7 +1779,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     private var projectDeleteFromList = false
     private var projectDeleteUndoRequest: String?
     @ObservationIgnored private var projectDeleteNoticeGeneration = 0
-    private(set) var projectCurrent = false
+    private(set) var projectCurrent = false { didSet { schedulePublishShownState() } }
     private(set) var projectError: String?
     private(set) var projectViewOptionsPresented = false
     private(set) var projectFiltersPresented = false
@@ -1864,7 +1864,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     private(set) var projectFileAddError: String?
     private(set) var projectFileAvailabilitySummary: CoreObject = [:]
     private(set) var projectFileAvailabilityError: String?
-    private(set) var collapsedProjectAreas: Set<String> = []
+    private(set) var collapsedProjectAreas: [String: Set<String>] = [:]
     private(set) var expandedProjectSections: Set<String> = []
     private(set) var expandedProjectTasks: Set<String> = []
     private(set) var projectOpenTasks: [String: [CoreObject]] = [:]
@@ -2211,6 +2211,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     private(set) var focusCurrentShown = false
     private(set) var focusLoadingShown = false
     private(set) var reviewCurrentShown = false
+    private(set) var projectCurrentShown = false
     @ObservationIgnored private var busyShownTicket = 0
     @ObservationIgnored private var busyQuiet = false
     @ObservationIgnored private var shownStatePublishScheduled = false
@@ -2286,6 +2287,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             if focusLoadingShown != focusLoading { focusLoadingShown = focusLoading }
         }
         if selectedSurface == .review, reviewCurrentShown != reviewCurrent { reviewCurrentShown = reviewCurrent }
+        if selectedSurface == .project, projectCurrentShown != projectCurrent { projectCurrentShown = projectCurrent }
     }
 
     private func operationBusy(shown: Bool) -> Bool { shown ? busyShown && !taskSettling : busy }
@@ -4598,13 +4600,19 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         ready && selectedSurface == .search && searchCurrent && !busy && !retryNeeded && !taskCoversList && !savedSearchWritePresented
     }
     var projectActionsEnabled: Bool { projectRowsEnabled && !projectSelectionMode }
+    var projectActionsShown: Bool { projectRowsShown && !projectSelectionMode }
     var projectRowsEnabled: Bool { projectActionsCurrent && projectRowsIdle }
+    var projectRowsShown: Bool { projectActionsReady(shown: true) && projectRowsIdle }
     private var projectRowsIdle: Bool {
         !projectBulkCompositionBlocked && !projectAttachmentOpening && !projectFileAddOpening && projectFileImporterID == nil
     }
-    private var projectActionsCurrent: Bool { projectActionsContextCurrent && textInputAdmitted }
-    private var projectActionsContextCurrent: Bool {
-        ready && selectedSurface == .project && projectCurrent && !taskCoversList
+    private var projectActionsCurrent: Bool { projectActionsReady(shown: false) }
+    private func projectActionsReady(shown: Bool) -> Bool {
+        projectActionsContext(shown: shown) && !operationBusy(shown: shown) && !retryNeeded
+    }
+    private var projectActionsContextCurrent: Bool { projectActionsContext(shown: false) }
+    private func projectActionsContext(shown: Bool) -> Bool {
+        ready && selectedSurface == .project && (shown ? projectCurrentShown : projectCurrent) && !taskCoversList
             && !projectFileAddPending && !projectFileAvailabilityPending
             && !projectRenameEditing && !projectTaskOrderPresented
     }
@@ -4676,8 +4684,9 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         projectAttachmentAddOpenEnabled && !projectAttachmentLinkPresented
     }
     var projectViewOpenEnabled: Bool { projectViewOpenable(inSelection: false) }
-    private func projectViewOpenable(inSelection: Bool) -> Bool {
-        projectViewReady(inSelection: inSelection) && !projectAttachmentOpening && projectAttachmentDownloadOwner == nil
+    var projectViewOpenShown: Bool { projectViewOpenable(inSelection: false, shown: true) }
+    private func projectViewOpenable(inSelection: Bool, shown: Bool = false) -> Bool {
+        projectViewReady(inSelection: inSelection, shown: shown) && !projectAttachmentOpening && projectAttachmentDownloadOwner == nil
     }
     var projectAttachmentDownloadEnabled: Bool {
         projectViewOpenEnabled && projectAttachmentDownloadContextClean
@@ -4685,8 +4694,8 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             && projectAttachmentsVisible && !projectAttachmentLoading && projectFileOpenPresentation == nil
     }
     private var projectViewCurrent: Bool { projectViewReady(inSelection: false) }
-    private func projectViewReady(inSelection: Bool) -> Bool {
-        projectActionsCurrent && projectSelectionMode == inSelection && !projectBulkCompositionBlocked && pendingProjectView == nil && projectFilterPendingEdit == nil
+    private func projectViewReady(inSelection: Bool, shown: Bool = false) -> Bool {
+        projectActionsReady(shown: shown) && projectSelectionMode == inSelection && !projectBulkCompositionBlocked && pendingProjectView == nil && projectFilterPendingEdit == nil
             && !projectFilterNeedsRead && !capturePresented && !areaPickerPresented
             && !morePresented && !projectSectionsPresented && !projectAreaPresented
             && !projectTagsPresented && projectDateField == nil && !projectStatusOpen
@@ -4698,6 +4707,9 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
     var projectFilterActionsEnabled: Bool {
         projectViewOpenEnabled && projectFilterError == nil && !projectTaskSortPresented
+    }
+    var projectFilterActionsShown: Bool {
+        projectViewOpenShown && projectFilterError == nil && !projectTaskSortPresented
     }
     var projectFilterPickerActionsEnabled: Bool {
         projectFilterActionsEnabled && projectFiltersPresented && projectFilterPickerName == "tokens"
@@ -20524,7 +20536,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         case .inbox: return (shown ? inboxActionsShown : inboxActionsEnabled) && !inboxSelectionMode
         case .focus: return shown ? focusActionsShown : focusActionsEnabled
         case .review: return (shown ? reviewActionsShown : reviewActionsEnabled) && !statusListSelectionMode
-        case .project: return projectActionsEnabled
+        case .project: return shown ? projectActionsShown : projectActionsEnabled
         case .waiting: return waitingActionsEnabled && !statusListSelectionMode
         case .someday: return somedayActionsEnabled && !statusListSelectionMode
         case .contexts: return contextsActionsEnabled && !statusListSelectionMode
@@ -20589,7 +20601,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
 
     func inlineChecklistEnabled(_ row: CoreObject, writing: Bool = false, shown: Bool = false, surface: Surface? = nil) -> Bool {
         guard inlineChecklistAdmitted(row, writing: writing, surface: surface),
-              !operationBusy(shown: shown), inlineChecklistPending == nil, rowQuickStatusPending == nil,
+              !operationBusy(shown: shown), shown || inlineChecklistPending == nil, rowQuickStatusPending == nil,
               taskCardSurfaceActions(shown: shown, surface: surface), taskCardCurrentRow(row, surface: surface) else { return false }
         return true
     }
@@ -31973,8 +31985,8 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
 
     func projectTaskSelected(_ id: String) -> Bool { projectSelectedIDBytes.contains(Data(id.utf8)) }
-    func projectTaskSelectable(_ id: String) -> Bool {
-        projectCurrent && host === projectSelectionEligibilityHost && projectFilterSession == projectSelectionEligibilitySession
+    func projectTaskSelectable(_ id: String, shown: Bool = false) -> Bool {
+        (shown ? projectCurrentShown : projectCurrent) && host === projectSelectionEligibilityHost && projectFilterSession == projectSelectionEligibilitySession
             && projectDetail.text("revision").utf8.elementsEqual(projectSelectionEligibilityRevision.utf8)
             && projectSelectionEligibleBytes.contains(Data(id.utf8))
     }
@@ -32101,6 +32113,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         if !active || selectedSurface != .project || appLock.concealed { clearProjectTaskSelection() }
     }
     func selectProjectTask(_ displayed: CoreObject) async {
+        if heldWhileBusy({ [weak self] in await self?.selectProjectTask(displayed) }) { return }
         guard projectRowsEnabled, !projectDetail.flag("readOnly"), projectTaskSelectable(displayed.text("id")), let owner = host else { return }
         let projectID = projectHeader.text("id"), session = projectFilterSession, foreground = foregroundSyncGeneration
         guard await flushProjectNotesEdit(), host === owner, session == projectFilterSession,
@@ -39184,6 +39197,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
 
     func closeProject() async {
         if heldForOpenTask(navigates: true, { await $0.closeProject() }) { return }
+        if heldWhileBusy(navigates: true, { [weak self] in await self?.closeProject() }) { return }
         guard !projectAttachmentOpening else { return }
         guard await flushProjectNotesEdit() else { return }
         guard selectedSurface == .project, !busy, !retryNeeded, openTaskYields,
@@ -39804,6 +39818,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
 
     func openProjectViewOptions() async {
+        if heldWhileBusy({ [weak self] in await self?.openProjectViewOptions() }) { return }
         guard await flushProjectNotesEdit(), projectViewOpenEnabled else { return }
         projectViewOptionsPresented = true
     }
@@ -39811,6 +39826,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     func closeProjectViewOptions() { projectViewOptionsPresented = false }
 
     func openProjectFilters() async {
+        if heldWhileBusy({ [weak self] in await self?.openProjectFilters() }) { return }
         guard await flushProjectNotesEdit(), projectViewOpenEnabled, !projectTaskSortPresented,
               !projectFiltersPresented else { return }
         projectViewOptionsPresented = false
@@ -39831,6 +39847,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
 
     func editProjectFilter(_ edit: CoreObject) async {
+        if heldWhileBusy({ [weak self] in await self?.editProjectFilter(edit) }) { return }
         guard await flushProjectNotesEdit(), projectFilterActionsEnabled, !edit.isEmpty else { return }
         projectFilterPendingEdit = edit
         projectLoadedDepth = pageSize
@@ -39955,8 +39972,8 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
 
     private var projectsViewPreference: String { devicePreferencePrefix + "mindwtr:view:projects:v1" }
 
-    func toggleProjectsArea(_ id: String) {
-        if collapsedProjectAreas.contains(id) { collapsedProjectAreas.remove(id) } else { collapsedProjectAreas.insert(id) }
+    func toggleProjectsArea(_ id: String, in section: String) {
+        collapsedProjectAreas[section, default: []].formSymmetricDifference([id])
         saveProjectsView()
     }
 
@@ -40058,6 +40075,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
 
     func toggleProjectSection(_ sectionID: String) async {
+        if heldWhileBusy({ [weak self] in await self?.toggleProjectSection(sectionID) }) { return }
         guard await flushProjectNotesEdit(), projectViewOpenEnabled,
               projectDetail.objects("items").contains(where: {
                   $0.text("type") == "section" && $0.text("sectionId") == sectionID
@@ -40072,6 +40090,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
 
     func toggleProjectCompletedSection(_ id: String) async {
+        if heldWhileBusy({ [weak self] in await self?.toggleProjectCompletedSection(id) }) { return }
         guard await flushProjectNotesEdit(), projectViewOpenEnabled,
               projectDetail.objects("items").contains(where: {
                   $0.text("type") == "section" && $0.text("id") == id && $0.flag("collapsible")
@@ -40170,6 +40189,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
 
     func loadMoreProject() async {
+        if heldWhileBusy({ [weak self] in await self?.loadMoreProject() }) { return }
         guard await flushProjectNotesEdit() else { return }
         guard projectRowsEnabled, projectDetail.objects("items").count < projectDetail.number("total") else { return }
         guard let viewHost = host else { return }

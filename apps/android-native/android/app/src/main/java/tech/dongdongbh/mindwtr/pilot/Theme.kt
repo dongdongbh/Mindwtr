@@ -98,7 +98,7 @@ private val PRESETS = mapOf(
         "#282828", "#A89984", "#9EB9AE", "#3C3836", "#FB4934", "#B8BB26", "#FABD2F", "#3C3836"),
     "sepia" to palette("#F4ECD8", "#FAF3E3", "#FAF3E3", "#3B2F2F", "#7A5C3E", "#7A5C3E", "#E2D3B5", "#956735",
         "#FFF6E7", "#7A5C3E", "#956735", "#F0E3C8", "#B44B3B", "#5F7D4A", "#B5813C", "#EFE2C7"),
-    "oled" to palette("#000000", "#000000", "#000000", "#E5E7EB", "#9CA3AF", "#9CA3AF", "#1F2937", "#4F9DFF",
+    "oled" to palette("#000000", "#000000", "#000000", "#E5E7EB", "#9CA3AF", "#9CA3AF", "#374151", "#4F9DFF",
         "#000000", "#6B7280", "#4F9DFF", "#0B0B0B", "#F87171", "#34D399", "#FBBF24", "#0B0B0B"),
 )
 

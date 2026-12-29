@@ -45,6 +45,7 @@ import {
 } from './sync-signatures';
 import { withoutFilesWaitingHere } from './sync-helpers';
 import { purgeExpiredTombstones } from './sync-tombstones';
+import { replacedByNewerVersion } from './attachment-change-detection';
 import { isFileSyncGenerationOfOtherContent } from './attachment-paths';
 import { nextRevision, SYNC_BACKUP_RESTORE_REV_BY } from './sync-revision';
 import { normalizeRecurrenceForLoad, parseRRuleString } from './recurrence';
@@ -1120,7 +1121,10 @@ export function* mergeAppDataWithStatsPass(local: AppData, incoming: AppData, op
 
 
             const hasRecordedFileStat = (attachment: Attachment) => attachment.contentMtimeMs !== undefined && attachment.contentSize !== undefined;
-            const normalizedLocalStaleHash = localAttachment.staleContentHash?.trim().toLowerCase();
+            const localStaleHash = localAttachment.staleContentHash?.trim().toLowerCase();
+            const contentIsReplaced = Boolean(normalizedLocalFileHash && normalizedResolvedFileHash)
+                && normalizedLocalFileHash !== normalizedResolvedFileHash;
+            const normalizedLocalStaleHash = contentIsReplaced ? replacedByNewerVersion(localStaleHash) : localStaleHash;
             const staleContentHash = hasRecordedFileStat(localFileStatSource)
                 ? undefined
                 : localIdentitySurvived

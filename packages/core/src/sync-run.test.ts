@@ -1330,15 +1330,49 @@ describe('runSharedSyncCycle', () => {
             expect(harness.persisted.tasks.find((task) => task.id === 't-waiting')?.attachments?.[0]).toMatchObject(changedFile);
         });
 
+        const withoutTheRow: Array<[string, AppData | null]> = [
+            ['has the task without the file', createData([createTask('t-waiting', 'Waiting file')])],
+            ['has no task', createData([])],
+            ['has no library', null],
+        ];
+
+        it.each((['webdav', 'cloud', 'file'] as const).flatMap((backend) => withoutTheRow.map(([name, remote]) => (
+            [backend, name, remote] as const
+        ))))('%s: a changed file stays out of the sent library when the server %s, and every other change still syncs', async (backend, _name, remote) => {
+            const { harness, io, run } = createHarness({ local: changedLibrary(), remote: remote && cloneAppData(remote), backend, io: uploadFails() });
+
+            expect(await run()).toMatchObject({ success: true });
+            expect(await run()).toMatchObject({ success: true, stats: { tasks: { conflicts: 0 } } });
+
+            expect(io.writeRemote).toHaveBeenCalledTimes(1);
+            expect(harness.remote?.tasks.map((task) => task.id).sort()).toEqual(['t-local', 't-waiting']);
+            expect(harness.remote?.tasks.find((task) => task.id === 't-waiting')?.attachments ?? []).toEqual([]);
+            const kept = harness.persisted.tasks.find((task) => task.id === 't-waiting')!.attachments![0]!;
+            expect(kept).toMatchObject({ ...changedFile, uri: '/local/photo.jpg', localStatus: 'available' });
+            expect(kept.deletedAt).toBeUndefined();
+            expect(getAttachmentUploadNoteKey(kept)).toBe('attachments.notUploadedYet');
+        });
+
         it.each([
-            ['webdav', 'the server has no row of the file', createData([])],
-            ['webdav', 'the server has no library', null],
-            ['cloudkit', 'iCloud', createData([waitingTask({ uri: '', localStatus: undefined, ...rowsOnServer[0]![1] })])],
-        ] as const)('%s: a changed file still stops the sync: %s', async (backend, _name, remote) => {
-            const { io, run } = createHarness({ local: changedLibrary(), remote: remote && cloneAppData(remote), backend, io: uploadFails() });
+            ['has the older version', createData([waitingTask({ uri: '', localStatus: undefined, ...rowsOnServer[0]![1] })])] as const,
+            ...withoutTheRow,
+        ])('iCloud: a changed file still stops the sync when the server %s', async (_name, remote) => {
+            const { io, run } = createHarness({ local: changedLibrary(), remote: remote && cloneAppData(remote), backend: 'cloudkit', io: uploadFails() });
 
             expect(await run()).toMatchObject({ success: false, error: expect.stringContaining('Attachment upload incomplete') });
             expect(io.writeRemote).not.toHaveBeenCalled();
+        });
+
+        it('iCloud: a changed file on a task in Trash is still sent when the server has no row of it', async () => {
+            const { harness, run } = createHarness({
+                local: createData([createTask('t-local', 'Local task'), { ...waitingTask(changedFile), deletedAt: new Date().toISOString() }]),
+                remote: createData([]), backend: 'cloudkit', io: uploadFails(),
+            });
+
+            expect(await run()).toMatchObject({ success: true });
+            expect(harness.remote?.tasks.find((task) => task.id === 't-waiting')?.attachments).toEqual([
+                expect.objectContaining({ cloudKey: changedFile.cloudKey, fileHash: changedFile.fileHash }),
+            ]);
         });
 
         it.each(['webdav', 'cloud', 'file'] as const)('%s: a move to this location still refuses to finish without the changed file', async (backend) => {
@@ -2319,6 +2353,24 @@ describe('runSharedSyncCycle', () => {
             deletedAt: '2026-07-02T00:00:00.000Z',
         });
         expect(syncAttachments).not.toHaveBeenCalled();
+    });
+
+    it.each([
+        ['a new file', undefined],
+        ['a file of the earlier sync location', 'attachments/from-old-backend.txt'],
+        ['a file from iCloud', 'cloudkit:old-backend'],
+    ])('says that the upload failed when the new location did not get %s of this device', async (_name, cloudKey) => {
+        const localTask = createTask('t-attached', 'Attached task');
+        localTask.attachments = [{ id: 'attachment-new', kind: 'file', title: 'Notes', uri: '/local/notes.txt', cloudKey, localStatus: 'available', createdAt: STAMP, updatedAt: STAMP }];
+        const { run } = createHarness({
+            local: createData([localTask]),
+            activationProbe: true,
+            io: { syncAttachments: vi.fn(async () => false) },
+        });
+
+        const result = await run();
+
+        expect(result).toMatchObject({ success: false, error: expect.stringContaining('this device could not upload the file to the new sync location') });
     });
 
     it('rejects activation when an existing cloud key is not proved on the candidate', async () => {
@@ -5749,6 +5801,55 @@ describe('local-only upload fast path', () => {
         expect(bundle.harness.infos.some((info) => (
             info.message === 'Sync uploading a local-only change without a remote read'
         ))).toBe(true);
+    });
+
+    const serverFile: Attachment = {
+        id: 'file', kind: 'file', title: 'file.txt', uri: '/local/file.txt', localStatus: 'available',
+        cloudKey: 'attachments/file.txt', fileHash: 'a'.repeat(64), createdAt: STAMP, updatedAt: STAMP,
+    };
+    const waitingFile: Attachment = { ...serverFile, fileHash: 'b'.repeat(64), contentRev: 1, pendingContentUpload: true };
+    const fileTask = (file: Attachment, fields: Partial<Task> = {}): Task => ({ ...createTask('t-file', 'Task with a file'), rev: 1, attachments: [file], ...fields });
+    const settleWithFile = async (options: Pick<HarnessConfig, 'hooks'>, edited: Task) => {
+        const bundle = createHarness({
+            local: createData([createTask('t-local', 'Local task'), fileTask(serverFile)]),
+            fastSyncScope: 'scope-fast-upload-file',
+            policy: { preSyncAttachmentsBeforeFastCheck: true },
+            io: conditionalIo,
+            ...options,
+        });
+        await bundle.run();
+        bundle.harness.persisted = createData([editedTask('t-local', 'Edited only here'), edited]);
+        bundle.harness.inMemory = cloneAppData(bundle.harness.persisted);
+        bundle.harness.lastDataChangeAt += 1;
+        vi.mocked(bundle.io.readRemote).mockClear();
+        vi.mocked(bundle.io.writeRemote).mockClear();
+        return bundle;
+    };
+
+    it('keeps the server row of a changed file that waits in Trash when it did not read the server', async () => {
+        const bundle = await settleWithFile({}, fileTask(waitingFile, { rev: 2, deletedAt: new Date().toISOString() }));
+
+        expect(await bundle.run()).toMatchObject({ success: true });
+
+        expect(bundle.io.readRemote).not.toHaveBeenCalled();
+        expect(bundle.harness.remote?.tasks.find((task) => task.id === 't-local')?.title).toBe('Edited only here');
+        expect(bundle.harness.remote?.tasks.find((task) => task.id === 't-file')?.attachments).toEqual([expect.objectContaining({ id: 'file' })]);
+    });
+
+    it('sends nothing when a file starts to wait after it chose not to read the server', async () => {
+        let editDuringSync = () => {};
+        const bundle = await settleWithFile({ hooks: { onMergePhaseStart: () => editDuringSync() } }, fileTask(serverFile));
+        editDuringSync = () => {
+            bundle.harness.persisted = createData([editedTask('t-local', 'Edited only here'), fileTask(waitingFile, { rev: 2 })]);
+            bundle.harness.inMemory = cloneAppData(bundle.harness.persisted);
+            bundle.harness.lastDataChangeAt += 1;
+        };
+
+        const result = await bundle.run();
+
+        expect(bundle.io.readRemote).not.toHaveBeenCalled();
+        expect(result).toMatchObject({ success: false, error: expect.stringContaining('Attachment upload incomplete') });
+        expect(bundle.io.writeRemote).not.toHaveBeenCalled();
     });
 
     const SHORTCUT_LINE = 'Sync uploading a local-only change without a remote read';

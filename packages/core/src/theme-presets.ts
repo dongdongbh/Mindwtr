@@ -163,7 +163,7 @@ export const THEME_PRESETS: Record<ThemeStatusPreset, ThemePresetColors> = {
         taskItemBg: '#000000',
         text: '#E5E7EB',
         secondaryText: '#9CA3AF',
-        border: '#1F2937',
+        border: '#374151',
         tint: '#4F9DFF',
         onTint: '#000000',
         inputBg: '#0B0B0B',

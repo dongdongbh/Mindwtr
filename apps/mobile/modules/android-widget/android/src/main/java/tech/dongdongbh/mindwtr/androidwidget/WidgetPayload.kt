@@ -346,7 +346,7 @@ data class WidgetPayload(
       background = 0xFF000000.toInt(), card = 0xFF000000.toInt(),
       text = 0xFFE5E7EB.toInt(), mutedText = 0xFF9CA3AF.toInt(),
       accent = 0xFF4F9DFF.toInt(), onAccent = 0xFF000000.toInt(),
-      border = 0xFF1F2937.toInt(), warning = 0xFFFBBF24.toInt(),
+      border = 0xFF374151.toInt(), warning = 0xFFFBBF24.toInt(),
     )
 
     internal val LIGHT_THEME_PALETTE = Palette(

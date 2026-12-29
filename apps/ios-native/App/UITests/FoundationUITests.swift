@@ -8072,7 +8072,7 @@ final class FoundationUITests: XCTestCase {
             let keyboard = app.keyboards.firstMatch
             let bottom = keyboard.exists ? min(scroll.frame.maxY, keyboard.frame.minY) - 60 : scroll.frame.maxY - 20
             let frame = element.frame
-            if !frame.minY.isFinite || frame.minY < scroll.frame.minY + 20 { scroll.swipeDown() }
+            if !frame.minY.isFinite || frame.minY < scroll.frame.minY - 1 { scroll.swipeDown() }
             else if frame.maxY > bottom { scroll.swipeUp() }
             else { break }
             RunLoop.current.run(until: Date().addingTimeInterval(1))
@@ -48914,5 +48914,229 @@ extension FoundationUITests {
         projectVisitOpen(app)
         boardTap(app, "project-back")
         projectVisitExpectChoices(app)
+    }
+}
+
+extension FoundationUITests {
+    func testProjectAreaOpensAndClosesOnlyInItsOwnGroup() {
+        continueAfterFailure = false
+        let app = uiApp()
+        let seed = seedDocument(tasks: [],
+                                projects: [seedProject("fold-active", "Fold active", ["areaId": "fold-area"]),
+                                           seedProject("fold-waiting", "Fold waiting", status: "waiting", ["areaId": "fold-area"]),
+                                           seedProject("fold-archived", "Fold archived", status: "archived", ["areaId": "fold-area"])],
+                                areas: [seedArea("fold-area", "Fold area")])
+        app.launchArguments = task350Arguments(seedLibrary(app, seed))
+        func area(_ section: String) -> XCUIElement { app.buttons["project-area-\(section)-fold-area"] }
+        func assertAreas(_ expected: [String: String], _ moment: String) {
+            for (section, value) in expected {
+                XCTAssertEqual(area(section).value as? String, value, "The area in the \(section) group \(moment)")
+            }
+        }
+        func openProjects() {
+            boardEnabled(app.buttons["tab-menu"], timeout: 40)
+            boardTap(app, "tab-menu"); boardTap(app, "menu-projects")
+            boardEnabled(area("active"), timeout: 30)
+        }
+        app.launch(); defer { app.terminate() }
+        openProjects()
+        boardTap(app, "projects-section-deferred"); boardEnabled(area("deferred"))
+        boardTap(app, "projects-section-archived"); boardEnabled(area("archived"))
+        assertAreas(["active": "Collapse", "deferred": "Collapse", "archived": "Collapse"], "before the first tap")
+        let place = area("deferred").frame.minY
+
+        area("deferred").tap()
+        assertAreas(["active": "Collapse", "deferred": "Expand", "archived": "Collapse"], "after the deferred area closes")
+        XCTAssertTrue(app.buttons["project-open-fold-active"].exists)
+        XCTAssertFalse(app.buttons["project-open-fold-waiting"].exists)
+        XCTAssertEqual(area("deferred").frame.minY, place, accuracy: 1, "The tapped heading keeps its place when it closes")
+
+        area("active").tap()
+        assertAreas(["active": "Expand", "deferred": "Expand", "archived": "Collapse"], "after the active area closes")
+        let closedPlace = area("deferred").frame.minY
+        area("deferred").tap()
+        assertAreas(["active": "Expand", "deferred": "Collapse", "archived": "Collapse"], "after the deferred area opens")
+        XCTAssertFalse(app.buttons["project-open-fold-active"].exists)
+        XCTAssertTrue(app.buttons["project-open-fold-waiting"].exists)
+        XCTAssertEqual(area("deferred").frame.minY, closedPlace, accuracy: 1, "The tapped heading keeps its place when it opens")
+
+        app.terminate(); app.launch()
+        openProjects()
+        boardEnabled(area("archived"))
+        assertAreas(["active": "Expand", "deferred": "Collapse", "archived": "Collapse"], "after a restart")
+    }
+
+    func testChecklistTickKeepsTheProjectPageStill() {
+        continueAfterFailure = false
+        let taskID = "still-task", sectionID = "still-section", stamp = "2026-01-01T00:00:00.000Z"
+        let app = uiApp()
+        app.launchArguments = task350Arguments(seedLibrary(app, seedDocument(
+            tasks: [seedTask(taskID, "Still task", status: "next", ["projectId": "still-project", "sectionId": sectionID,
+                "checklist": (1...3).map { ["id": "still-\($0)", "title": "Step \($0)", "isCompleted": $0 == 3] as [String: Any] }])],
+            projects: [seedProject("still-project", "Still project")],
+            sections: [["id": sectionID, "projectId": "still-project", "title": "Still section", "order": 0,
+                        "createdAt": stamp, "updatedAt": stamp]])))
+            + ["--native-held-tap-busy-hold-once", "--native-save-busy-hold"]
+        app.launch(); defer { app.terminate() }
+        boardEnabled(app.buttons["tab-menu"], timeout: 40)
+        boardTap(app, "tab-menu"); boardTap(app, "menu-projects")
+        boardTap(app, "project-open-still-project")
+        boardTap(app, "task-inline-checklist-" + taskID)
+        func item(_ number: Int) -> XCUIElement { app.buttons["task-inline-checklist-toggle-\(taskID)-still-\(number)"] }
+        boardEnabled(item(1), timeout: 30)
+        let input = editorTextInput(app, "task-inline-checklist-input-" + taskID)
+        boardEnabled(input)
+        let steady = ["project-back", "project-task-view-options-button", "project-section-toggle-" + sectionID,
+                      "project-section-add-task-" + sectionID, "task-inline-checklist-" + taskID, "task-status-" + taskID]
+            .map { app.buttons[$0] } + [item(2), item(3), input]
+        let status = app.buttons["task-status-" + taskID], place = status.frame.minY
+        for number in 1...2 {
+            item(number).tap()
+            let end = Date().addingTimeInterval(1.5)
+            repeat {
+                for element in steady {
+                    XCTAssertTrue(element.exists && element.isEnabled, "\(element) stays enabled while step \(number) is saved")
+                }
+                XCTAssertEqual(status.frame.minY, place, accuracy: 1, "The task row keeps its height")
+            } while Date() < end
+            XCTAssertTrue(item(number).isSelected)
+            RunLoop.current.run(until: Date().addingTimeInterval(2))
+        }
+        item(1).tap()
+        app.buttons["project-section-toggle-" + sectionID].tap()
+        XCTAssertTrue(app.buttons["task-title-" + taskID].waitForNonExistence(timeout: 15),
+                      "A tap on the section heading while a tick is saved still works when the save ends")
+        app.buttons["project-section-toggle-" + sectionID].tap()
+        boardTap(app, "task-inline-checklist-" + taskID)
+        boardEnabled(item(1), timeout: 30)
+        XCTAssertFalse(item(1).isSelected)
+        item(1).tap()
+        app.buttons["project-back"].tap()
+        XCTAssertTrue(app.buttons["project-open-still-project"].waitForExistence(timeout: 15),
+                      "A tap on Back while a tick is saved still works when the save ends")
+    }
+
+    private func draftSavedLineKeepsTheEditorStill(language: String, extra: [String] = [], limit: CGFloat) {
+        continueAfterFailure = false
+        let app = uiApp()
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seedDocument(tasks: [seedTask("still-draft", "Still draft")],
+            settings: ["language": language]))] + extra
+        app.launch(); defer { app.terminate() }
+        boardEnabled(app.buttons["tab-inbox"], timeout: 40); boardTap(app, "tab-inbox")
+        boardEnabled(app.buttons["task-title-still-draft"], timeout: 30); boardTap(app, "task-title-still-draft")
+        let title = editorTextInput(app, "task-editor-title"), status = app.descendants(matching: .any).matching(
+            NSPredicate(format: "identifier IN %@", ["task-editor-row-status", "task-editor-status"])).firstMatch
+        boardEnabled(title, timeout: 30); boardEnabled(status)
+        let line = app.staticTexts["task-recovery-protected"]
+        XCTAssertFalse(line.exists)
+        let titlePlace = title.frame.minY, statusPlace = status.frame.minY
+        status.tap(); boardTap(app, "task-editor-status-someday")
+        XCTAssertTrue(line.waitForExistence(timeout: 30))
+        let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = "draft-saved-line"; shot.lifetime = .keepAlways; add(shot)
+        XCTAssertEqual(title.frame.minY, titlePlace, accuracy: 1, "The title keeps its place")
+        XCTAssertEqual(status.frame.minY, statusPlace, accuracy: 1, "The status keeps its place")
+        XCTAssertLessThanOrEqual(line.frame.maxY, title.frame.minY + 1, "The line does not cover the title")
+        XCTAssertLessThanOrEqual(line.frame.height, limit, "The line stays on one row")
+    }
+
+    func testDraftSavedLineKeepsTheEditorStill() {
+        draftSavedLineKeepsTheEditorStill(language: "en", limit: 32)
+    }
+
+    func testDraftSavedLineKeepsTheEditorStillInGermanAtTheLargestText() {
+        draftSavedLineKeepsTheEditorStill(language: "de",
+            extra: ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"], limit: 80)
+    }
+
+    func testEditorStatusMenuShowsASymbolForEachStatusAndMarksTheCurrentOne() {
+        continueAfterFailure = true
+        let app = uiApp()
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seedDocument(tasks: [seedTask("symbol-task", "Symbol task")]))]
+        app.launch(); defer { app.terminate() }
+        boardEnabled(app.buttons["tab-inbox"], timeout: 40); boardTap(app, "tab-inbox")
+        boardEnabled(app.buttons["task-title-symbol-task"], timeout: 30); boardTap(app, "task-title-symbol-task")
+        showTaskForm(app)
+        let status = app.descendants(matching: .any).matching(
+            NSPredicate(format: "identifier IN %@", ["task-editor-row-status", "task-editor-status"])).firstMatch
+        boardEnabled(status, timeout: 30); status.tap()
+        boardEnabled(app.buttons["task-editor-status-inbox"])
+        let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = "status-menu"; shot.lifetime = .keepAlways; add(shot)
+        for value in ["inbox", "next", "waiting", "someday", "reference", "done"] {
+            let item = app.buttons["task-editor-status-" + value]
+            if value != "inbox" {
+                XCTAssertGreaterThan(colorfulPixels(item.screenshot().image, leadingShare: 0.35), 40, value + " shows its symbol in the color of the status")
+            }
+            XCTAssertEqual(item.isSelected, value == "inbox", value + " is marked only when it is the current status")
+        }
+        app.buttons["task-editor-status-someday"].tap()
+        editorRowValue(app, "status", equals: "Someday")
+    }
+
+    private func colorfulPixels(_ image: UIImage, leadingShare: CGFloat) -> Int {
+        guard let source = image.cgImage else { return 0 }
+        let width = Int(CGFloat(source.width) * leadingShare), height = source.height
+        var bytes = [UInt8](repeating: 0, count: width * height * 4)
+        let drawn = bytes.withUnsafeMutableBytes { buffer -> Bool in
+            guard let context = CGContext(data: buffer.baseAddress, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
+                                          space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return false }
+            context.draw(source, in: CGRect(x: 0, y: 0, width: source.width, height: height))
+            return true
+        }
+        guard drawn else { return 0 }
+        return stride(from: 0, to: bytes.count, by: 4).filter { index in
+            let channels = bytes[index..<index + 3]
+            return Int(channels.max()!) - Int(channels.min()!) > 110
+        }.count
+    }
+
+    private func destinationListUsesTheFreeHeight(extra: [String] = []) {
+        continueAfterFailure = true
+        let app = uiApp()
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seedDocument(
+            tasks: [seedTask("tall-list-task", "Tall list task")],
+            projects: (0..<30).map { seedProject("tall-list-\($0)", "Tall list project \($0)", ["order": $0]) }))] + extra
+        app.launch(); defer { app.terminate() }
+        boardEnabled(app.buttons["tab-inbox"], timeout: 40); boardTap(app, "tab-inbox")
+        func check(_ name: String, query: XCUIElement, close: XCUIElement, choices: String) {
+            XCTAssertTrue(query.waitForExistence(timeout: 15)); boardEnabled(close)
+            XCTAssertTrue(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", choices)).firstMatch.waitForExistence(timeout: 15))
+            RunLoop.current.run(until: Date().addingTimeInterval(1))
+            func look(_ moment: String) {
+                let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = name + " " + moment; shot.lifetime = .keepAlways; add(shot)
+            }
+            look("without the keyboard")
+            let keyboard = app.keyboards.firstMatch
+            let limit = keyboard.exists ? keyboard.frame.minY : app.windows.firstMatch.frame.maxY
+            XCTAssertLessThanOrEqual(close.frame.maxY, limit)
+            if UIDevice.current.userInterfaceIdiom == .phone {
+                XCTAssertGreaterThan(close.frame.maxY, limit - 110, name + ": the list uses the free height")
+            } else { XCTAssertGreaterThan(close.frame.minY - query.frame.maxY, 320, name + ": the list is taller than before") }
+            query.tap()
+            XCTAssertTrue(keyboard.waitForExistence(timeout: 10))
+            RunLoop.current.run(until: Date().addingTimeInterval(1))
+            look("with the keyboard")
+            XCTAssertLessThanOrEqual(close.frame.maxY, keyboard.frame.minY, name + ": the keyboard does not cover the list")
+            XCTAssertGreaterThan(close.frame.minY - query.frame.maxY, 60, name + ": a part of the list stays visible above the keyboard")
+            let place = query.frame.minY
+            query.typeText("project 29")
+            RunLoop.current.run(until: Date().addingTimeInterval(2))
+            XCTAssertEqual(query.frame.minY, place, accuracy: 1, name + ": the search field stays in place while the list gets shorter")
+            look("with one result")
+            close.tap()
+            XCTAssertTrue(query.waitForNonExistence(timeout: 10))
+        }
+        boardEnabled(app.buttons["task-title-tall-list-task"], timeout: 30); boardTap(app, "task-title-tall-list-task")
+        showTaskForm(app)
+        boardTap(app, "task-editor-destination")
+        check("Editor", query: app.textFields["task-destination-query"], close: app.buttons["task-destination-close"], choices: "task-destination-choice-project")
+        boardTap(app, "task-view-close")
+        boardTap(app, "capture-open"); boardTap(app, "capture-destination")
+        check("Add Task", query: app.textFields["capture-destination-query"], close: app.buttons["capture-destination-close"], choices: "capture-destination-option-tall")
+    }
+
+    func testDestinationListUsesTheFreeHeight() { destinationListUsesTheFreeHeight() }
+
+    func testDestinationListUsesTheFreeHeightAtTheLargestText() {
+        destinationListUsesTheFreeHeight(extra: ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
     }
 }

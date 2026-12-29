@@ -320,6 +320,12 @@ struct TaskViewSheet: View {
         .accessibilityAction(.escape) { fieldSheet = nil }
     }
 
+    private var draftSavedLineReserved: Bool { !model.taskPaneAvailable && !readOnly && !model.taskEditor.isEmpty }
+
+    private var saveTitle: some View {
+        Text(strings.text("common.save")).rnFont(18, .bold).lineLimit(1).minimumScaleFactor(0.5)
+    }
+
     private var draftSavedNotice: some View {
         Text(strings.text("taskEdit.draftSavedOnDevice"))
             .rnFont(13).foregroundStyle(palette.secondary)
@@ -338,7 +344,10 @@ struct TaskViewSheet: View {
                 .accessibilityLabel(strings.text("common.close")).accessibilityIdentifier("task-view-close")
                 if model.taskPaneAvailable, model.taskRecoveryDraftSavedShown {
                     draftSavedNotice.multilineTextAlignment(.center)
-                } else { Spacer() }
+                } else {
+                    Spacer()
+                    saveTitle.fixedSize().frame(width: 0).hidden()
+                }
                 if !model.taskEditor.isEmpty {
                     Menu {
                         let taskID = model.taskEditor.text("id")
@@ -406,7 +415,7 @@ struct TaskViewSheet: View {
                         endEditingBeforeAction()
                         Task { await model.saveOpenTask() }
                     } label: {
-                        Text(strings.text("common.save")).rnFont(18, .bold).frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
+                        saveTitle.frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
                     }
                     .buttonStyle(.plain).disabled(frozen || model.taskPersonCreateNeedsReview || model.taskLinkSheetActive).accessibilityIdentifier("task-editor-save")
                 }
@@ -418,7 +427,11 @@ struct TaskViewSheet: View {
                     .foregroundStyle(palette.text).background(palette.filter)
                     .accessibilityIdentifier("task-editor-copy-notice")
             }
-            if !model.taskPaneAvailable, model.taskRecoveryDraftSavedShown { draftSavedNotice }
+            if draftSavedLineReserved {
+                draftSavedNotice.hidden()
+                    .overlay { if model.taskRecoveryDraftSavedShown { draftSavedNotice } }
+                    .lineLimit(1).minimumScaleFactor(0.4).padding(.horizontal, 20)
+            }
 
             ScrollViewReader { reader in
                 ScrollView {
@@ -484,7 +497,7 @@ struct TaskViewSheet: View {
                             retryButton
                         }
                     }
-                    .padding(20)
+                    .padding([.horizontal, .bottom], 20).padding(.top, draftSavedLineReserved ? 0 : 20)
                     .frame(maxWidth: windowLayout.readingColumn).frame(maxWidth: .infinity)
                     .padding(.bottom, keyboardHeight > 0 ? Self.keyboardSuggestionBarAllowance : 0)
                     .background(EnclosingScrollViewFinder(box: editorScrollBox))
@@ -4083,7 +4096,7 @@ private struct TaskDestinationPicker: View {
     private var frozen: Bool { model.busy || model.retryNeeded }
 
     var body: some View {
-        GeometryReader { geometry in
+        GeometryReader { _ in
             ZStack {
                 Color.black.opacity(0.4).ignoresSafeArea().accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 0) {
@@ -4097,7 +4110,7 @@ private struct TaskDestinationPicker: View {
                         .overlay(RoundedRectangle(cornerRadius: 10).stroke(palette.border, lineWidth: 1))
                         .disabled(frozen).accessibilityLabel(field.text("label"))
                         .accessibilityHint(model.label("common.search")).accessibilityIdentifier(prefix + "-query")
-                    ScrollView {
+                    PickerListScroll {
                         LazyVStack(alignment: .leading, spacing: 0) {
                             if let error = model.taskDestinationError {
                                 Text(error).rnFont(13).foregroundStyle(palette.danger).textSelection(.enabled)
@@ -4137,7 +4150,6 @@ private struct TaskDestinationPicker: View {
                         .padding(.vertical, 4)
                     }
                     .scrollDismissesKeyboard(.interactively)
-                    .frame(maxHeight: min(260, geometry.size.height * 0.48))
                     .background(palette.input, in: RoundedRectangle(cornerRadius: 12))
                     .overlay(RoundedRectangle(cornerRadius: 12).stroke(palette.border, lineWidth: 1)).padding(.top, 12)
                     HStack {
@@ -4153,8 +4165,7 @@ private struct TaskDestinationPicker: View {
                     }
                     .padding(.top, 14)
                 }
-                .padding(16).frame(maxWidth: 420, maxHeight: geometry.size.height * 0.9)
-                .fixedSize(horizontal: false, vertical: true)
+                .padding(16).frame(maxWidth: 420)
                 .background(palette.card, in: RoundedRectangle(cornerRadius: 12))
                 .overlay(RoundedRectangle(cornerRadius: 12).stroke(palette.border, lineWidth: 1)).padding(16)
             }
@@ -5587,7 +5598,7 @@ private struct TaskEditorRowView: View {
             let statuses = options["statuses"] as? [String] ?? []
             ForEach(Array(statuses.enumerated()), id: \.offset) { _, status in
                 let selected = draft.text("status") == status
-                Button {
+                Toggle(isOn: Binding(get: { selected }, set: { _ in
                     guard model.taskStatusEditable(status) else { return }
                     if status == "waiting" && !selected {
                         let current = model.taskTokenInputs["assignedTo"] ?? draft.text("assignedTo")
@@ -5596,11 +5607,13 @@ private struct TaskEditorRowView: View {
                         beforeAction()
                         Task { _ = await model.editTaskStatus(status) }
                     }
-                } label: {
-                    if selected {
-                        Label(strings.text("status." + status), systemImage: "checkmark")
-                    } else {
+                })) {
+                    Label {
                         Text(strings.text("status." + status))
+                    } icon: {
+                        if let icon = statusMenuIcon(status, color: palette.statusText(model.theme, status, fallback: palette.text)) {
+                            Image(uiImage: icon)
+                        }
                     }
                 }
                 .accessibilityIdentifier("task-editor-status-" + status)

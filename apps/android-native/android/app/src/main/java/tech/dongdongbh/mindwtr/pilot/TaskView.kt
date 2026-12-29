@@ -161,7 +161,7 @@ internal fun CompletionCircle(model: InboxViewModel, editor: TaskEditor, locked:
 fun TaskViewTab(model: InboxViewModel, editor: TaskEditor, locked: Boolean, pickStatus: () -> Unit, follow: (JSONObject) -> Unit, modifier: Modifier) = with(model) {
     val c = LocalTheme.current.colors
     val draftKey = draftJson(editor.fullDraft()) + editor.checklistNow + editor.attachments.orEmpty()
-    LaunchedEffect(editor.id, draftKey, busy, failedAction) { if (!busy && failedAction == null) readTaskView() }
+    LaunchedEffect(editor.id, draftKey, busy, failedAction, syncCycles) { if (!busy && failedAction == null) readTaskView() }
     val view = taskView?.takeIf { it.getString("id") == editor.id }
     Column(modifier.imePadding().verticalScroll(rememberScrollState()).padding(20.dp).taskColumn().testTag("task-view")) {
         if (view == null) return@Column

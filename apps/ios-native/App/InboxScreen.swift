@@ -2870,6 +2870,11 @@ private enum EdgeSwipeBackMath {
         let speed = away * velocityX
         return distance > width / 3 || (speed > 500 && distance > 0)
     }
+
+    static func relativeVelocity(_ velocityX: CGFloat, from offset: CGFloat, to target: CGFloat) -> Double {
+        let remaining = target - offset
+        return abs(remaining) < 1 ? 0 : max(0, velocityX / remaining)
+    }
 }
 
 private struct EdgeSwipeBack: ViewModifier {
@@ -2880,6 +2885,7 @@ private struct EdgeSwipeBack: ViewModifier {
     @Environment(\.isEnabled) private var isEnabled
     @Environment(\.edgeSwipeBackBlocked) private var blocked
     @State private var offset: CGFloat = 0
+    @State private var leaving = false
 
     private var isRightToLeft: Bool { layoutDirection == .rightToLeft }
     private var edge: UIRectEdge { isRightToLeft ? .right : .left }
@@ -2889,28 +2895,39 @@ private struct EdgeSwipeBack: ViewModifier {
             content.offset(x: offset)
                 .gesture(EdgeSwipeBackPan(edge: edge, allowed: canGoBack,
                                           changed: { offset = EdgeSwipeBackMath.clampedOffset(translationX: $0, isRightToLeft: isRightToLeft) },
-                                          ended: finish))
+                                          ended: { finish($0, width: $1, velocityX: $2) }))
         } else {
             content
                 .background(EdgeSwipeBackHost(edge: edge, allowed: canGoBack,
                                               changed: { offset = EdgeSwipeBackMath.clampedOffset(translationX: $0, isRightToLeft: isRightToLeft) },
-                                              ended: finish)
+                                              ended: { finish($0, width: $1, velocityX: $2) })
                     .allowsHitTesting(false))
                 .offset(x: offset)
         }
     }
 
-    private func canGoBack() -> Bool { isEnabled && !blocked && allowed() }
+    private func canGoBack() -> Bool { !leaving && isEnabled && !blocked && allowed() }
 
-    private func finish(_ commit: Bool, width: CGFloat) {
-        let motion: Animation? = reduceMotion ? nil : .easeOut(duration: 0.2)
-        guard commit else {
-            if offset != 0 { withAnimation(motion) { offset = 0 } }
-            return
-        }
-        let away: CGFloat = isRightToLeft ? -1 : 1
-        withAnimation(motion) { offset = away * width }
+    private func finish(_ commit: Bool, width: CGFloat, velocityX: CGFloat) {
+        guard commit else { return returnToPlace() }
+        leaving = true
+        guard !reduceMotion else { return changePage() }
+        let target = isRightToLeft ? -width : width
+        let slide = Animation.interpolatingSpring(
+            duration: 0.25, bounce: 0,
+            initialVelocity: EdgeSwipeBackMath.relativeVelocity(velocityX, from: offset, to: target))
+        withAnimation(slide, completionCriteria: .logicallyComplete) { offset = target } completion: { changePage() }
+    }
+
+    private func returnToPlace() {
+        guard offset != 0 else { return }
+        withAnimation(reduceMotion ? nil : .smooth(duration: 0.3)) { offset = 0 }
+    }
+
+    private func changePage() {
         Task { @MainActor in
+            defer { leaving = false }
+            guard allowed() else { return returnToPlace() }
             await back()
             var settle = Transaction()
             settle.disablesAnimations = true
@@ -2924,7 +2941,7 @@ private struct EdgeSwipeBackPan: UIGestureRecognizerRepresentable {
     let edge: UIRectEdge
     let allowed: () -> Bool
     let changed: (CGFloat) -> Void
-    let ended: (Bool, CGFloat) -> Void
+    let ended: (Bool, CGFloat, CGFloat) -> Void
 
     func makeCoordinator(converter: CoordinateSpaceConverter) -> Coordinator { Coordinator(allowed: allowed) }
     func makeUIGestureRecognizer(context: Context) -> UIScreenEdgePanGestureRecognizer {
@@ -2947,9 +2964,9 @@ private struct EdgeSwipeBackPan: UIGestureRecognizerRepresentable {
             let translationX = recognizer.translation(in: recognizer.view).x
             let velocityX = recognizer.velocity(in: recognizer.view).x
             ended(EdgeSwipeBackMath.shouldCommit(translationX: translationX, velocityX: velocityX,
-                                                 width: width, isRightToLeft: isRightToLeft), width)
+                                                 width: width, isRightToLeft: isRightToLeft), width, velocityX)
         case .cancelled, .failed:
-            ended(false, 0)
+            ended(false, 0, 0)
         default:
             break
         }
@@ -2970,7 +2987,7 @@ private struct EdgeSwipeBackHost: UIViewRepresentable {
     let edge: UIRectEdge
     let allowed: () -> Bool
     let changed: (CGFloat) -> Void
-    let ended: (Bool, CGFloat) -> Void
+    let ended: (Bool, CGFloat, CGFloat) -> Void
 
     func makeUIView(context: Context) -> AnchorView { AnchorView(frame: .zero) }
     func updateUIView(_ view: AnchorView, context: Context) {
@@ -2984,7 +3001,7 @@ private struct EdgeSwipeBackHost: UIViewRepresentable {
         private var edge: UIRectEdge = .left
         private var allowed: () -> Bool = { false }
         private var changed: (CGFloat) -> Void = { _ in }
-        private var ended: (Bool, CGFloat) -> Void = { _, _ in }
+        private var ended: (Bool, CGFloat, CGFloat) -> Void = { _, _, _ in }
         private var detached = false
         private var tracking = false
 
@@ -2997,7 +3014,7 @@ private struct EdgeSwipeBackHost: UIViewRepresentable {
         required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
 
         func configure(edge: UIRectEdge, allowed: @escaping () -> Bool,
-                       changed: @escaping (CGFloat) -> Void, ended: @escaping (Bool, CGFloat) -> Void) {
+                       changed: @escaping (CGFloat) -> Void, ended: @escaping (Bool, CGFloat, CGFloat) -> Void) {
             detached = false
             self.edge = edge
             self.allowed = allowed
@@ -3084,11 +3101,11 @@ private struct EdgeSwipeBackHost: UIViewRepresentable {
                 let commit = EdgeSwipeBackMath.shouldCommit(
                     translationX: rawX, velocityX: velocityX, width: width, isRightToLeft: edge == .right
                 )
-                ended(commit, width)
+                ended(commit, width, velocityX)
             case .cancelled, .failed:
                 guard tracking else { return }
                 tracking = false
-                ended(false, 0)
+                ended(false, 0, 0)
             default:
                 break
             }
@@ -3664,7 +3681,7 @@ struct TaskCard: View {
                     }
                     .onChange(of: model.inlineChecklistQueues[row.text("id")]?.refused) { showRefusedChecklistItem() }
                     .accessibilityIdentifier("task-inline-checklist-input-" + row.text("id"))
-                    .disabled(!checklistWritable && !checklistInputFocused && !checklistRefocus)
+                    .disabled(!(checklistTicksSaving ? checklistAcceptsNextTick : checklistWritable) && !checklistInputFocused && !checklistRefocus)
             }
         }
         .padding(.top, 4)
