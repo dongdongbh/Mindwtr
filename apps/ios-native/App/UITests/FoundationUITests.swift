@@ -47431,7 +47431,10 @@ extension FoundationUITests {
         try XCTSkipIf(UIDevice.current.userInterfaceIdiom == .phone, "On a phone the open task covers the list, so no sync starts")
         let collection = try localWebDAVCollection()
         var fields: [String: Any] = ["attachments": [uploadNoteAttachment]]
-        if readOnly { fields["projectId"] = "note-archived" }
+        if readOnly {
+            fields["projectId"] = "note-archived"; fields["description"] = "Note description"
+            fields["checklist"] = (1...2).map { ["id": "note-\($0)", "title": "Note step \($0)", "isCompleted": $0 == 2] as [String: Any] }
+        }
         let app = try uploadNoteApp(collection, tasks: [seedTask("note-task", "Note task", status: readOnly ? "next" : "inbox", fields),
                                                         seedTask("note-neighbor", "Note neighbor")],
                                     projects: readOnly ? [seedProject("note-archived", "Note archived", status: "archived")] : [])
@@ -47447,7 +47450,10 @@ extension FoundationUITests {
         try uploadNoteFollowsEachSync(app, steady: file) { _ in
             pullToRefresh(app.descendants(matching: .any)["inbox-scroll"].firstMatch)
         }
-        if !readOnly { XCTAssertEqual(title.value as? String, "Note task") }
+        guard readOnly else { XCTAssertEqual(title.value as? String, "Note task"); return }
+        for text in ["Note description", "Note step 1", "Note step 2"] {
+            XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch.exists, text)
+        }
     }
 
     func testUploadNoteFollowsEachSyncInAnOpenTaskForm() throws { try uploadNoteFollowsEachSyncBesideTheList(readOnly: false) }

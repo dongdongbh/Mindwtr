@@ -13494,7 +13494,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             guard let self, !Task.isCancelled else { return }
             if self.taskPresented, self.taskChecklistLoaded {
                 try? await self.refreshTaskAttachmentRows()
-                await self.refreshTaskViewRows()
+                await self.refreshTaskViewRows(afterSync: true)
             }
             if self.selectedSurface == .project, self.projectAttachmentsVisible {
                 await self.readProjectAttachments(force: true)
@@ -45737,8 +45737,8 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         return (try? json([draft, taskChecklist, taskAttachments] as [Any])) ?? ""
     }
 
-    func refreshTaskViewRows() async {
-        guard ready, taskPresented, !taskEditor.isEmpty, !taskView.isEmpty, taskChecklistLoaded,
+    func refreshTaskViewRows(afterSync: Bool = false) async {
+        guard ready, taskPresented, !taskEditor.isEmpty, afterSync || !taskEditor.flag("readOnly"), !taskView.isEmpty, taskChecklistLoaded,
               !busy, !retryNeeded, taskChecklistWriteKind == nil, !taskChecklistReadPending, !taskViewRefreshHeld else { return }
         let id = viewedTaskID, session = taskChecklistSession
         let draft = taskDraft, checklist = taskChecklist, attachments = taskAttachments
