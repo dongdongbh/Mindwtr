@@ -83,3 +83,4 @@ Changes collected since the latest stable release.
 - Android, adding a task: with large text or a long language such as German, the Save buttons no longer break in the middle of a word or lose part of their text. A button that does not fit goes to the next line. The title is no longer cut off at the top.
 - All apps: every list of statuses now has the same order: Inbox, Next, Waiting, Someday, Reference, Done, Archived. Before, some menus showed Done before Reference and others after it.
 - German: the button that completes a task in a reminder and on Apple Watch now says "Erledigt", the same word as the status. Before, it said "Erledigen".
+- Android: when you open a project and go back, the project list is still where you left it. Before, it jumped to the top.

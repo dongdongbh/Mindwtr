@@ -203,7 +203,8 @@ fun ProjectsTab(model: InboxViewModel, modifier: Modifier) {
     ReadAgainAt(model.project?.takeIf { model.openProjectId != null }?.let { open -> clockReadAt(open.items.map { (it as? DetailTask)?.row }) }) {
         model.refreshProjects()
     }
-    if (model.openProjectId == null) ProjectList(model, modifier) else ProjectDetailList(model, modifier)
+    val listState = rememberSaveable(saver = LazyListState.Saver) { LazyListState() }
+    if (model.openProjectId == null) ProjectList(model, listState, modifier) else ProjectDetailList(model, modifier)
 }
 
 
@@ -297,7 +298,7 @@ private fun ProjectTagChips(model: InboxViewModel) {
 
 
 @Composable
-private fun ProjectList(model: InboxViewModel, modifier: Modifier) = with(model) {
+private fun ProjectList(model: InboxViewModel, listState: LazyListState, modifier: Modifier) = with(model) {
     val c = LocalTheme.current.colors
     Column(modifier) {
         Column(Modifier.fillMaxWidth().rnBorderBottom(c.border).padding(start = 16.dp, end = 16.dp, top = 16.dp).testTag("projects-list-controls")) {
@@ -324,8 +325,8 @@ private fun ProjectList(model: InboxViewModel, modifier: Modifier) = with(model)
                 if (projectTagFilterOpen) ProjectTagChips(model)
             }
         }
-        LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 12.dp)) {
-            if (projects != null && PROJECT_BUCKETS.all { (bucket, _) -> projects?.buckets?.get(bucket).isNullOrEmpty() }) item(key = "empty") {
+        if (projects != null) LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = listState, contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 12.dp)) {
+            if (PROJECT_BUCKETS.all { (bucket, _) -> projects?.buckets?.get(bucket).isNullOrEmpty() }) item(key = "empty") {
                 Text(t("projects.empty"), style = rnText(16, 400), color = c.secondaryText, textAlign = TextAlign.Center,
                     modifier = Modifier.fillMaxWidth().padding(48.dp))
             }
