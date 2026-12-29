@@ -1150,7 +1150,7 @@ export function createReviewViewMethods(deps: ReviewViewDeps) {
                 return refuseStaleTask(task.id, action.taskRevision) ?? written(
                     () => store.updateTask(task.id, { reviewAt }),
                     { tone: 'success', title: task.title, message: t(action.advance ? 'review.advanceWeekDone' : 'review.markReviewedDone'),
-                        undo: store.settings.undoNotificationsEnabled === false ? null : {
+                        undo: {
                             label: tFallback(t, 'common.undo', 'Undo'),
                             action: { type: 'restoreTaskReview', taskId: task.id, reviewAt: task.reviewAt ?? null, expectedReviewAt: reviewAt ?? null },
                         } },

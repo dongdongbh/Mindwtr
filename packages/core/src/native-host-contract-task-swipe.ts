@@ -337,7 +337,7 @@ export function createTaskSwipeMethods(deps: {
                 if (undo) rememberUndo(requestId, task.id, undo);
                 const t = deps.t();
                 return settleWrite<NativeTaskDatesSaved>(written, { id: task.id, changed: true,
-                    ...(undo && useTaskStore.getState().settings.undoNotificationsEnabled !== false ? { toast: {
+                    ...(undo ? { toast: {
                         title: task.title,
                         message: tFallback(t, 'timeline.datesUpdated', 'Dates updated'),
                         undoLabel: tFallback(t, 'common.undo', 'Undo'),
