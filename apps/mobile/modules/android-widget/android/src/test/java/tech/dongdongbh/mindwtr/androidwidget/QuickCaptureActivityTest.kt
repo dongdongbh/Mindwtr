@@ -1,6 +1,8 @@
 package tech.dongdongbh.mindwtr.androidwidget
 
+import android.appwidget.AppWidgetManager
 import android.content.Context
+import android.content.Intent
 import android.graphics.Rect
 import android.view.View
 import android.view.ViewGroup
@@ -248,6 +250,67 @@ class QuickCaptureActivityTest {
     assertTrue(state.toString().isNotEmpty() && savedStateBytes() > 0)
     activity.findViewById<Button>(R.id.mindwtr_quick_capture_save).performClick()
     assertEquals("Short", queued().single().getString("title"))
+    host.pause().stop().destroy()
+  }
+
+  private fun fromWidget(listId: String): org.robolectric.android.controller.ActivityController<QuickCaptureActivity> {
+    WidgetListStore.write(context, 42, listId)
+    val launch = Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, 42).putExtra(WidgetRenderer.EXTRA_KIND, WidgetKind.TASKS.name)
+    return Robolectric.buildActivity(QuickCaptureActivity::class.java, launch).also {
+      it.get().setTheme(androidx.appcompat.R.style.Theme_AppCompat_DayNight_Dialog)
+    }
+  }
+
+  private fun pasteAndCreate(listId: String, edit: (String) -> String): List<String> {
+    queue.deleteRecursively()
+    val host = fromWidget(listId).setup()
+    val input = host.get().findViewById<EditText>(R.id.mindwtr_quick_capture_input)
+    saveLines(host.get(), edit(input.text.toString()))
+    question().getButton(AlertDialog.BUTTON_POSITIVE).performClick()
+    org.robolectric.shadows.ShadowLooper.idleMainLooper()
+    host.pause().stop().destroy()
+    return queued().map { it.getString("title") }
+  }
+
+  @Test
+  fun everyTaskOfSeveralLinesGetsTheListOfTheWidgetOnce() {
+    val home = "${WidgetListStore.CONTEXT_PREFIX}@home"
+    assertEquals(listOf("@home Buy milk", "@home Call Alex", "Write report @home"),
+      pasteAndCreate(home) { it + "Buy milk\nCall Alex\nWrite report @home" })
+    assertEquals(listOf("@home Buy milk", "@home Call Alex"), pasteAndCreate(home) { it + "\nBuy milk\nCall Alex" })
+    assertEquals(listOf("#Büro Buy milk", "#Büro Call Alex"),
+      pasteAndCreate("${WidgetListStore.TAG_PREFIX}#Büro") { it + "Buy milk\nCall Alex" })
+    assertEquals(listOf("@\"at work\" Buy milk", "@\"at work\" Call Alex"),
+      pasteAndCreate("${WidgetListStore.CONTEXT_PREFIX}@at work") { it + "Buy milk\nCall Alex" })
+  }
+
+  @Test
+  fun aRemovedOrChangedListOfTheWidgetIsNotPutBack() {
+    val home = "${WidgetListStore.CONTEXT_PREFIX}@home"
+    assertEquals(listOf("Buy milk", "Call Alex"), pasteAndCreate(home) { "Buy milk\nCall Alex" })
+    assertEquals(listOf("@work Buy milk", "Call Alex"), pasteAndCreate(home) { "@work Buy milk\nCall Alex" })
+    assertEquals(listOf("@homework Read", "Call Alex"), pasteAndCreate(home) { "@homework Read\nCall Alex" })
+  }
+
+  @Test
+  fun oneTaskFromAWidgetNeverHasOnlyTheListAsTitle() {
+    val host = fromWidget("${WidgetListStore.CONTEXT_PREFIX}@home").setup()
+    saveLines(host.get(), "@home \nPlan trip\nBook hotel")
+    question().getButton(AlertDialog.BUTTON_NEUTRAL).performClick()
+    org.robolectric.shadows.ShadowLooper.idleMainLooper()
+    host.pause().stop().destroy()
+
+    val json = queued().single()
+    assertEquals("@home Plan trip" to "Book hotel", json.getString("title") to json.getString("note"))
+  }
+
+  @Test
+  fun aLaterLineWithAProjectAsksForADestinationWhenTheWidgetAddsItsList() {
+    val host = fromWidget("${WidgetListStore.CONTEXT_PREFIX}@home").setup()
+    val activity = host.get()
+    activity.findViewById<EditText>(R.id.mindwtr_quick_capture_input).setText("@home Buy milk\nCall Alex +New plan")
+
+    assertFalse(activity.findViewById<Button>(R.id.mindwtr_quick_capture_save).isEnabled)
     host.pause().stop().destroy()
   }
 

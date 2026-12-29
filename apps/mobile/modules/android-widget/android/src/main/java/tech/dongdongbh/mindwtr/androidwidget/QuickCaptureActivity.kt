@@ -63,6 +63,7 @@ class QuickCaptureActivity : AppCompatActivity() {
   private var palette: WidgetPayload.Palette? = null
   private lateinit var labels: WidgetPayload.QuickCaptureLabels
   private lateinit var audioSession: QuickCaptureAudioSession
+  private var widgetListToken = ""
   private var observerToken: Any? = null
   private var visible = false
   private var rendering = false
@@ -91,6 +92,7 @@ class QuickCaptureActivity : AppCompatActivity() {
     val payload = WidgetPayloadStore.read(this)
     capturePayload = payload
     labels = payload.quickCapture
+    if (!payload.appLocked) widgetListToken = widgetList()?.let(WidgetListStore::captureText).orEmpty().trimEnd()
     audioSession = obtainAudioSession(savedInstanceState)
 
 
@@ -232,6 +234,9 @@ class QuickCaptureActivity : AppCompatActivity() {
     return kind to id
   }
 
+  private fun widgetList(): String? = widgetOrigin(intent)?.takeIf { (kind, _) -> kind == WidgetKind.TASKS }
+    ?.let { (_, id) -> WidgetListStore.baseListId(WidgetListStore.read(this, id)) }
+
   private fun captureOwner(launch: Intent): String =
     widgetOrigin(launch)?.let { (kind, id) -> "${kind.name}/$id" } ?: "standalone"
 
@@ -271,9 +276,6 @@ class QuickCaptureActivity : AppCompatActivity() {
       @Suppress("UNCHECKED_CAST")
       override fun <T : ViewModel> create(modelClass: Class<T>): T {
         require(modelClass.isAssignableFrom(AudioSessionModel::class.java))
-        val widgetId = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
-        val kind = intent.getStringExtra(WidgetRenderer.EXTRA_KIND)
-        val widgetList = if (widgetId >= 0 && kind == WidgetKind.TASKS.name) WidgetListStore.baseListId(WidgetListStore.read(appContext, widgetId)) else null
         val appLocked = capturePayload.appLocked
         val session = QuickCaptureAudioSessionStore.acquire(captureOwner(intent)) {
           lateinit var retainedSession: QuickCaptureAudioSession
@@ -320,14 +322,14 @@ class QuickCaptureActivity : AppCompatActivity() {
             defaultStatus = if (savedInstanceState != null) {
               PendingCaptureWriter.creationStatus(savedInstanceState.getString(STATE_DEFAULT_STATUS)) ?: "inbox"
             } else {
-              PendingCaptureWriter.creationStatus(widgetList) ?: "inbox"
+              PendingCaptureWriter.creationStatus(widgetList()) ?: "inbox"
             },
             initialCaptureStatus = savedInstanceState?.getString(STATE_CAPTURE_STATUS),
             initialDestination = savedDestination(savedInstanceState, STATE_DEFAULT_DESTINATION),
             initialSelectedDestination = savedDestination(savedInstanceState, STATE_SELECTED_DESTINATION),
             initialCatalog = capturePayload.captureDestinations,
 
-            initialTitle = if (savedInstanceState == null && !appLocked) widgetList?.let(WidgetListStore::captureText).orEmpty() else "",
+            initialTitle = if (savedInstanceState == null && widgetListToken.isNotEmpty()) "$widgetListToken " else "",
           )
           retainedSession
         }
@@ -392,7 +394,7 @@ class QuickCaptureActivity : AppCompatActivity() {
     contextsButton.isEnabled = input.isEnabled
     destinationButton.isEnabled = input.isEnabled
     val catalog = audioSession.destinationCatalog
-    val lines = QuickCaptureLines.split(snapshot.title).takeIf { it.size > 1 && snapshot.state == QuickCaptureAudioSession.State.IDLE }
+    val lines = QuickCaptureLines.split(snapshot.title, widgetListToken).takeIf { it.size > 1 && snapshot.state == QuickCaptureAudioSession.State.IDLE }
     val destination = if (lines == null) audioSession.resolveDestination() else audioSession.resolveDestination("")
     val destinationLabels = catalog?.labels
     val destinationName = destination?.projectToCreate ?: when (destination?.destination?.kind) {
@@ -593,8 +595,8 @@ class QuickCaptureActivity : AppCompatActivity() {
       QuickCaptureAudioSession.State.IDLE -> Unit
       else -> return
     }
-    val title = input.text?.toString().orEmpty()
-    val lines = QuickCaptureLines.split(title)
+    val title = QuickCaptureLines.withoutLoneToken(input.text?.toString().orEmpty(), widgetListToken)
+    val lines = QuickCaptureLines.split(title, widgetListToken)
     if (lines.size > 1) askAboutLines(title, lines) else saveTasks(listOf(title))
   }
 
