@@ -3229,7 +3229,7 @@ describe('desktop sync-service runtime', () => {
             const other = await deriveSyncKeyMaterial('another passphrase', new Uint8Array(16).fill(9), PARAMS);
             const files = new Map<string, Uint8Array>();
             const uploads: { path: string; text: string; bytes: Uint8Array }[] = [];
-            const native = { state: 'enabled', holdsKey: undefined as boolean | undefined, keyIsStored: true };
+            const native = { state: 'enabled', holdsKey: undefined as boolean | undefined, keyIsStored: true, storeError: '' };
             clearSyncEncryptionMaterialCache();
             const holdsKey = () => native.state !== 'off' && (native.state !== 'remote-encrypted-no-key' || native.holdsKey === true);
             setNativeInvokeTransport(async <T,>(command: string): Promise<T> => {
@@ -3244,6 +3244,7 @@ describe('desktop sync-service runtime', () => {
                 if (command === 'set_sync_encryption_key_material') native.state = 'enabled';
                 if (command === 'clear_sync_encryption_key_material') native.state = 'off';
                 if (command === 'mark_sync_encryption_remote_discovered') Object.assign(native, { state: 'remote-encrypted-no-key', holdsKey: true });
+                if (command === 'mark_sync_encryption_remote_plaintext' && native.storeError) throw native.storeError;
                 if (command === 'mark_sync_encryption_remote_plaintext' && native.keyIsStored) Object.assign(native, { state: 'remote-plaintext', holdsKey: undefined });
                 return null as T;
             });
@@ -3310,6 +3311,18 @@ describe('desktop sync-service runtime', () => {
             expect(uploads.map(({ path }) => path)).toEqual(keyIsStored ? [] : ['/data.json']);
             expect(result.success).toBe(!keyIsStored);
             expect(native.state).toBe(keyIsStored ? 'remote-plaintext' : 'remote-encrypted-no-key');
+        });
+
+        it('after an earlier version locked it, Sync now stops with the error of the password store and sends nothing', async () => {
+            const { SyncService, uploads, native } = await openDevice();
+            const storeError = 'The system password store did not answer. Nothing was saved. Unlock it and try again.';
+            Object.assign(native, { state: 'remote-encrypted-no-key', storeError });
+
+            const result = await SyncService.performSync({ manual: true });
+
+            expect(uploads).toEqual([]);
+            expect(result).toMatchObject({ success: false, error: expect.stringContaining(storeError) });
+            expect(native.state).toBe('remote-encrypted-no-key');
         });
 
         it.each([

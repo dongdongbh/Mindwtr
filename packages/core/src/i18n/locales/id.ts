@@ -285,6 +285,7 @@ export const idOverrides: Record<string, string> = {
     'dataFolder.reasonNotEmpty': "Folder baru tidak kosong. Pilih lokasi lain.",
     'dataFolder.reasonHasLibrary': "Folder ini sudah berisi pustaka Mindwtr. Pilih lokasi lain.",
     'dataFolder.reasonSynced': "Folder baru disinkronkan atau berada di drive jaringan. Pilih folder pada drive di komputer ini.",
+    'dataFolder.reasonInMemory': "Folder baru hanya ada di memori dan akan hilang saat komputer dimulai ulang. Pilih folder pada drive di komputer ini.",
     'dataFolder.reasonDatabase': "Drive baru tidak dapat menyimpan basis data Mindwtr.",
     'dataFolder.reasonUnsuitable': "Folder ini tidak dapat menyimpan data Anda. Pilih folder lain.",
     'dataFolder.reasonNotThatFolder': "Ini bukan folder yang dicari Mindwtr.",

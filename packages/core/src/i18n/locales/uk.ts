@@ -352,6 +352,7 @@ export const ukOverrides: Record<string, string> = {
     "dataFolder.reasonNotEmpty": "Нова папка не порожня. Виберіть інше місце.",
     "dataFolder.reasonHasLibrary": "Ця папка вже містить бібліотеку Mindwtr. Виберіть інше місце.",
     "dataFolder.reasonSynced": "Нова папка синхронізується або розташована на мережевому диску. Виберіть папку на диску цього комп’ютера.",
+    "dataFolder.reasonInMemory": "Нова папка зберігається лише в оперативній пам’яті й зникне після перезавантаження комп’ютера. Виберіть папку на диску цього комп’ютера.",
     "dataFolder.reasonDatabase": "Новий диск не може містити базу даних Mindwtr.",
     "dataFolder.reasonUnsuitable": "Ця папка не може містити ваші дані. Виберіть іншу.",
     "dataFolder.reasonNotThatFolder": "Це не та папка, яку шукає Mindwtr.",

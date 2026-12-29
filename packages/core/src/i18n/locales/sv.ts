@@ -323,6 +323,7 @@ export const svOverrides: Record<string, string> = {
     'dataFolder.reasonNotEmpty': "Den nya mappen är inte tom. Välj en annan plats.",
     'dataFolder.reasonHasLibrary': "Den här mappen innehåller redan ett Mindwtr-bibliotek. Välj en annan plats.",
     'dataFolder.reasonSynced': "Den nya mappen synkas eller ligger på en nätverksdisk. Välj en mapp på en disk i den här datorn.",
+    'dataFolder.reasonInMemory': "Den nya mappen finns bara i minnet och försvinner när datorn startas om. Välj en mapp på en disk i den här datorn.",
     'dataFolder.reasonDatabase': "Den nya disken kan inte innehålla en Mindwtr-databas.",
     'dataFolder.reasonUnsuitable': "Den här mappen kan inte innehålla din data. Välj en annan.",
     'dataFolder.reasonNotThatFolder': "Det här är inte mappen som Mindwtr letar efter.",

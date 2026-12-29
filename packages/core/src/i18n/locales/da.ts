@@ -317,6 +317,7 @@ export const daOverrides: Record<string, string> = {
     'dataFolder.reasonNotEmpty': "Den nye mappe er ikke tom. Vælg et andet sted.",
     'dataFolder.reasonHasLibrary': "Denne mappe indeholder allerede et Mindwtr-bibliotek. Vælg et andet sted.",
     'dataFolder.reasonSynced': "Den nye mappe synkroniseres eller ligger på et netværksdrev. Vælg en mappe på et drev på denne computer.",
+    'dataFolder.reasonInMemory': "Den nye mappe findes kun i hukommelsen og forsvinder, når computeren genstartes. Vælg en mappe på et drev på denne computer.",
     'dataFolder.reasonDatabase': "Det nye drev kan ikke indeholde en Mindwtr-database.",
     'dataFolder.reasonUnsuitable': "Denne mappe kan ikke indeholde dine data. Vælg en anden.",
     'dataFolder.reasonNotThatFolder': "Dette er ikke den mappe, som Mindwtr leder efter.",

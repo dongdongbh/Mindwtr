@@ -5,8 +5,8 @@ use crate::storage::{
     TASK_MUTATION_FOCUSED_COUNT_KEY, TASK_MUTATION_PROJECT_NEXT_ORDERS_KEY,
 };
 use crate::{
-    get_config_path, get_secrets_path, lock_config_read_modify_write, read_config,
-    write_config_files, AppConfigToml,
+    get_config_path, get_secrets_path, lock_config_read_modify_write,
+    read_config_without_password_store, write_config_files, AppConfigToml,
 };
 use rand::RngCore;
 use serde::Serialize;
@@ -256,7 +256,7 @@ fn normalize_local_api_token(value: Option<&String>) -> Option<String> {
 }
 
 fn read_local_api_config(app: &tauri::AppHandle) -> LocalApiConfig {
-    let config = read_config(app);
+    let config = read_config_without_password_store(app);
     let port = config
         .local_api_port
         .as_deref()
@@ -272,7 +272,7 @@ fn read_local_api_config(app: &tauri::AppHandle) -> LocalApiConfig {
 
 fn write_local_api_config(app: &tauri::AppHandle, next: LocalApiConfig) -> Result<(), String> {
     let _config_guard = lock_config_read_modify_write()?;
-    let mut config: AppConfigToml = read_config(app);
+    let mut config: AppConfigToml = read_config_without_password_store(app);
     config.local_api_enabled = Some(if next.enabled { "true" } else { "false" }.to_string());
     config.local_api_port = Some(next.port.to_string());
     config.local_api_token = next.token;

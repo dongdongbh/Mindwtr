@@ -300,13 +300,16 @@ const createDesktopSyncEncryptionState = (): SyncEncryptionServiceStatePort => {
     let current: SyncEncryptionLocalState | null = null;
     let pendingKey: Uint8Array | null = null;
     let persistedMaterial: SyncKeyMaterial | null | undefined;
+    let noKeyWasFound = false;
     let queued: Promise<unknown>[] = [];
 
     const keyCache: SyncEncryptionKeyCachePort = {
         async getKey() {
             const material = await getSyncEncryptionMaterial();
             if (persistedMaterial === undefined) persistedMaterial = material;
-            return materialCache?.key ?? null;
+            const key = materialCache?.key ?? null;
+            noKeyWasFound = !key;
+            return key;
         },
         async setKey(key) {
             pendingKey = key;
@@ -329,6 +332,7 @@ const createDesktopSyncEncryptionState = (): SyncEncryptionServiceStatePort => {
                             transitionKind: next.incompleteTransition,
                         });
                     } else if (!next || next.state === 'off') {
+                        if (noKeyWasFound) await assertPlainSyncDocumentAllowed();
                         await invokeNative('clear_sync_encryption_key_material');
                     } else if (next.state === 'remote-plaintext') {
                         await invokeNative('mark_sync_encryption_remote_plaintext', { locationScope: null });
@@ -376,6 +380,7 @@ const createDesktopSyncEncryptionState = (): SyncEncryptionServiceStatePort => {
             current = statusToLocalState(await getSyncEncryptionStatus());
             pendingKey = null;
             persistedMaterial = undefined;
+            noKeyWasFound = false;
             queued = [];
             void logInfo('Sync encryption state loaded for the core service', {
                 scope: 'sync',

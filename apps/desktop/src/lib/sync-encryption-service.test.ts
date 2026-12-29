@@ -641,6 +641,32 @@ describe('Dropbox sync encryption transitions', () => {
         expect(await getSyncEncryptionStatus()).toMatchObject({ state: 'remote-plaintext' });
     });
 
+    it.each([true, false])('keeps the lock by an earlier version only while the password store cannot say if a key is stored (%s)', async (storeFails) => {
+        const store = seedRemote();
+        const service = dropboxService(createDropboxFetch(store));
+        const locked: NativeState = { state: 'remote-encrypted-no-key', salt: '09'.repeat(16), kdfParams: { mKib: 8, t: 1, p: 1 } };
+        native.state = structuredClone(locked);
+        if (storeFails) native.failingCommand = 'mark_sync_encryption_remote_plaintext';
+
+        const answer = service.provideSyncEncryptionPassphrase('any passphrase');
+
+        if (storeFails) await expect(answer).rejects.toThrow('local encryption state unavailable');
+        else expect(await answer).toBe('no-encrypted-remote');
+        expect(native.state).toEqual(storeFails ? locked : { state: 'off' });
+    });
+
+    it('accepts the passphrase of an encrypted library while the password store fails', async () => {
+        const store = seedRemote();
+        const service = dropboxService(createDropboxFetch(store));
+        await service.enableSyncEncryption('correct horse battery');
+        native.state = { state: 'remote-encrypted-no-key', salt: native.state.salt, kdfParams: native.state.kdfParams };
+        clearSyncEncryptionMaterialCache();
+        native.failingCommand = 'mark_sync_encryption_remote_plaintext';
+
+        expect(await service.provideSyncEncryptionPassphrase('correct horse battery')).toBe('ok');
+        expect(native.state.state).toBe('enabled');
+    });
+
     it('disable restores readable plaintext and clears the key', async () => {
         const store = seedRemote();
         const service = dropboxService(createDropboxFetch(store));

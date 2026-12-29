@@ -323,6 +323,7 @@ export const faOverrides: Record<string, string> = {
     'dataFolder.reasonNotEmpty': "پوشه جدید خالی نیست. جای دیگری انتخاب کنید.",
     'dataFolder.reasonHasLibrary': "این پوشه از قبل یک کتابخانه Mindwtr دارد. جای دیگری انتخاب کنید.",
     'dataFolder.reasonSynced': "پوشه جدید همگام‌سازی می‌شود یا روی درایو شبکه است. پوشه‌ای روی یکی از درایوهای همین رایانه انتخاب کنید.",
+    'dataFolder.reasonInMemory': "پوشه جدید فقط در حافظه موقت است و با راه‌اندازی دوباره رایانه از بین می‌رود. پوشه‌ای روی یکی از درایوهای همین رایانه انتخاب کنید.",
     'dataFolder.reasonDatabase': "درایو جدید نمی‌تواند پایگاه داده Mindwtr را نگهداری کند.",
     'dataFolder.reasonUnsuitable': "این پوشه نمی‌تواند داده‌های شما را نگهداری کند. پوشه دیگری انتخاب کنید.",
     'dataFolder.reasonNotThatFolder': "این پوشه‌ای نیست که Mindwtr دنبالش می‌گردد.",

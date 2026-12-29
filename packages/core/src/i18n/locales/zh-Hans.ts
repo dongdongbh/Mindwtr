@@ -313,6 +313,7 @@ export const zhHans: Record<string, string> = {
     'dataFolder.reasonNotEmpty': "新文件夹不为空。请选择其他位置。",
     'dataFolder.reasonHasLibrary': "此文件夹中已有 Mindwtr 资料库。请选择其他位置。",
     'dataFolder.reasonSynced': "新文件夹处于同步状态或位于网络磁盘上。请选择此电脑磁盘上的文件夹。",
+    'dataFolder.reasonInMemory': "新文件夹只存在于内存中，电脑重启后就会丢失。请选择此电脑磁盘上的文件夹。",
     'dataFolder.reasonDatabase': "新磁盘无法存放 Mindwtr 数据库。",
     'dataFolder.reasonUnsuitable': "此文件夹无法存放你的数据。请选择其他文件夹。",
     'dataFolder.reasonNotThatFolder': "这不是 Mindwtr 正在查找的文件夹。",

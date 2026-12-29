@@ -48,6 +48,8 @@ pub(crate) enum Refusal {
     SyncFolder,
     CloudFolder(String),
     NetworkDrive,
+    #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+    InMemory,
     NotWritable,
     UnsupportedName,
     NotEnoughSpace,
@@ -61,6 +63,7 @@ impl Refusal {
             Self::NotEmpty | Self::AlreadyHasLibrary => "notEmpty",
             Self::OwnFolder => "ownFolder",
             Self::SyncFolder | Self::CloudFolder(_) | Self::NetworkDrive => "syncedOrNetwork",
+            Self::InMemory => "inMemory",
             Self::NotWritable => "notWritable",
             Self::UnsupportedName => "unsupportedName",
             Self::NotEnoughSpace => "notEnoughSpace",
@@ -128,6 +131,10 @@ pub(crate) fn check_placement(destination: &Path, rules: &TargetRules) -> Result
     }
     if is_not_a_lasting_local_drive(parent) {
         return Err(Refusal::NetworkDrive);
+    }
+    #[cfg(target_os = "linux")]
+    if is_on_mount(parent, is_memory_mount) {
+        return Err(Refusal::InMemory);
     }
     if let Some(service) = cloud_service(destination, rules) {
         return Err(Refusal::CloudFolder(service));
@@ -332,9 +339,13 @@ fn dropbox_folders(info: &str) -> Vec<PathBuf> {
 
 #[cfg(target_os = "linux")]
 fn is_not_a_lasting_local_drive(folder: &Path) -> bool {
+    is_on_mount(folder, is_network_mount)
+}
+
+#[cfg(target_os = "linux")]
+fn is_on_mount(folder: &Path, matches: fn(&str, &Path) -> bool) -> bool {
     let folder = fs::canonicalize(folder).unwrap_or_else(|_| folder.to_path_buf());
-    fs::read_to_string("/proc/self/mountinfo")
-        .is_ok_and(|mounts| is_network_mount(&mounts, &folder))
+    fs::read_to_string("/proc/self/mountinfo").is_ok_and(|mounts| matches(&mounts, &folder))
 }
 
 #[cfg(any(target_os = "linux", test))]
@@ -352,6 +363,17 @@ fn is_network_mount(mounts: &str, folder: &Path) -> bool {
         "virtiofs",
         "glusterfs",
     ];
+    deepest_mount_type(mounts, folder)
+        .is_some_and(|kind| NETWORK_TYPES.contains(&kind) || kind.starts_with("fuse."))
+}
+
+#[cfg(any(target_os = "linux", test))]
+fn is_memory_mount(mounts: &str, folder: &Path) -> bool {
+    deepest_mount_type(mounts, folder).is_some_and(|kind| matches!(kind, "tmpfs" | "ramfs"))
+}
+
+#[cfg(any(target_os = "linux", test))]
+fn deepest_mount_type<'a>(mounts: &'a str, folder: &Path) -> Option<&'a str> {
     mounts
         .lines()
         .filter_map(|line| {
@@ -363,7 +385,6 @@ fn is_network_mount(mounts: &str, folder: &Path) -> bool {
         })
         .max_by_key(|(depth, _)| *depth)
         .and_then(|(_, kind)| kind)
-        .is_some_and(|kind| NETWORK_TYPES.contains(&kind) || kind.starts_with("fuse."))
 }
 
 #[cfg(any(target_os = "linux", test))]
@@ -557,4 +578,4 @@ pub(crate) fn restrict_folder_to_owner(folder: &Path) -> Result<(), String> {
 
 #[cfg(test)]
 #[path = "data_folder_target_tests.rs"]
-mod tests;
+pub(crate) mod tests;

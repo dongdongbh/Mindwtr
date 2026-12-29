@@ -160,7 +160,7 @@ impl Lab {
     }
 
     pub(super) fn new() -> Self {
-        let temp = tempfile::tempdir().unwrap();
+        let temp = crate::data_folder_target::tests::temporary_folder_on_a_drive();
         let root = dunce::canonicalize(temp.path()).unwrap();
         let mut lab = Self::at(&root);
         lab._temp = Some(temp);

@@ -496,6 +496,12 @@ fn keyring_key_available(app: &tauri::AppHandle) -> Option<String> {
         .flatten()
 }
 
+fn is_key_stored(app: &tauri::AppHandle) -> Result<bool, String> {
+    crate::config::get_keyring_secret(app, KEYRING_SYNC_ENCRYPTION_KEY)
+        .map(|key| key.is_some())
+        .map_err(|error| format!("Could not check for a stored sync encryption key: {error}"))
+}
+
 fn store_cached_key(app: &tauri::AppHandle, key: &[u8; KEY_LEN]) -> Result<Option<String>, String> {
     let encoded = BASE64_STANDARD.encode(key);
     match crate::config::set_keyring_secret(app, KEYRING_SYNC_ENCRYPTION_KEY, Some(encoded.clone()))
@@ -722,8 +728,7 @@ pub(crate) fn mark_remote_plaintext(
         return Ok(());
     };
     let was_locked = current.state == STATE_REMOTE_ENCRYPTED_NO_KEY;
-    let stored = || keyring_key_available(app).is_some();
-    if let Some(next) = remote_plaintext_state(current, scope, stored) {
+    if let Some(next) = remote_plaintext_state(current, scope, || is_key_stored(app))? {
         write_local_state(app, Some(&next))?;
         if was_locked {
             log_encryption_kept();
@@ -735,26 +740,44 @@ pub(crate) fn mark_remote_plaintext(
 pub(crate) fn remote_plaintext_state(
     mut current: SyncEncryptionLocalState,
     scope: Option<&str>,
-    key_is_stored: impl FnOnce() -> bool,
-) -> Option<SyncEncryptionLocalState> {
+    key_is_stored: impl FnOnce() -> Result<bool, String>,
+) -> Result<Option<SyncEncryptionLocalState>, String> {
     if current.state == STATE_REMOTE_PLAINTEXT {
-        return None;
+        return Ok(None);
     }
     if !current.is_keyed() {
-        if current.state != STATE_REMOTE_ENCRYPTED_NO_KEY || !key_is_stored() {
-            return None;
+        if current.state != STATE_REMOTE_ENCRYPTED_NO_KEY {
+            return Ok(None);
+        }
+        let stored = match key_is_stored() {
+            Err(_) if is_locked_for_another_location(&current, scope) => false,
+            answer => answer.inspect_err(|_| log_password_store_unavailable())?,
+        };
+        if !stored {
+            return Ok(None);
         }
         current.salt = None;
         current.kdf_params = None;
     }
-    Some(SyncEncryptionLocalState {
+    Ok(Some(SyncEncryptionLocalState {
         state: STATE_REMOTE_PLAINTEXT.to_string(),
         discovered_scope: scope
             .map(str::to_string)
             .or(current.discovered_scope.clone()),
         holds_key: false,
         ..current
-    })
+    }))
+}
+
+fn is_locked_for_another_location(
+    locked: &SyncEncryptionLocalState,
+    active_scope: Option<&str>,
+) -> bool {
+    locked
+        .discovered_scope
+        .as_deref()
+        .zip(active_scope)
+        .is_some_and(|(discovered, active)| discovered != active)
 }
 
 #[allow(dead_code)]
@@ -780,6 +803,10 @@ fn log_encryption_kept() {
     log::info!("Encrypted library is missing; this device keeps its encryption until the user chooses extra.releaseCheck=v1.4.2/missing-library-keeps-encryption");
 }
 
+fn log_password_store_unavailable() {
+    log::warn!("Sync stopped: the password store could not say if this locked device has an encryption key extra.releaseCheck=v1.4.2/missing-library-keeps-encryption outcome=store-unavailable");
+}
+
 pub(crate) fn locked_device_must_choose(
     app: &tauri::AppHandle,
     scope: Option<&str>,
@@ -801,7 +828,7 @@ pub(crate) fn clear_stale_remote_encrypted_no_key(app: &tauri::AppHandle) -> Res
     if current.state != STATE_REMOTE_ENCRYPTED_NO_KEY || current.incomplete_transition.is_some() {
         return Ok(false);
     }
-    match remote_plaintext_state(current, None, || keyring_key_available(app).is_some()) {
+    match remote_plaintext_state(current, None, || is_key_stored(app))? {
         Some(next) => {
             write_local_state(app, Some(&next))?;
             log_encryption_kept();
@@ -1119,7 +1146,9 @@ mod tests {
         let material = key_material_from_state(&locked, || None).expect("held key");
         assert_eq!((material.key, material.salt), ([1; KEY_LEN], [7; SALT_LEN]));
 
-        let choice = remote_plaintext_state(locked.clone(), None, || false).expect("choice");
+        let choice = remote_plaintext_state(locked.clone(), None, || panic!("not asked"))
+            .expect("no store error")
+            .expect("choice");
         assert_eq!(
             choice,
             SyncEncryptionLocalState {
@@ -1155,7 +1184,7 @@ mod tests {
             key_material_from_state(&locked, || Some(BASE64_STANDARD.encode([1; KEY_LEN])))
                 .is_none()
         );
-        assert!(remote_plaintext_state(locked, None, || false).is_none());
+        assert_eq!(remote_plaintext_state(locked, None, || Ok(false)), Ok(None));
     }
 
     #[test]
@@ -1167,7 +1196,9 @@ mod tests {
         let stored = || Some(BASE64_STANDARD.encode([1; KEY_LEN]));
         assert!(key_material_from_state(&locked, stored).is_none());
         assert_eq!(cached_key_from_state(&locked, stored), Some([1; KEY_LEN]));
-        let choice = remote_plaintext_state(locked, Some("scope"), || true).expect("choice");
+        let choice = remote_plaintext_state(locked, Some("scope"), || Ok(true))
+            .expect("no store error")
+            .expect("choice");
 
         assert_eq!(
             choice,
@@ -1179,6 +1210,55 @@ mod tests {
         );
         assert!(key_material_from_state(&choice, stored).is_none());
         assert_eq!(cached_key_from_state(&choice, stored), Some([1; KEY_LEN]));
+    }
+
+    #[test]
+    fn a_locked_device_stops_with_the_error_of_the_password_store() {
+        let silent = || Err("the password store is silent".to_string());
+        for (found_at, now_at) in [
+            (Some("folder"), Some("folder")),
+            (Some("folder"), None),
+            (None, Some("folder")),
+        ] {
+            let locked = remote_encrypted_state(
+                None,
+                &[9; SALT_LEN],
+                SYNC_CRYPTO_DEFAULT_KDF_PARAMS,
+                found_at,
+            )
+            .expect("locked");
+            assert_eq!(
+                remote_plaintext_state(locked, now_at, silent),
+                Err("the password store is silent".to_string()),
+                "{found_at:?} {now_at:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_broken_password_store_does_not_stop_a_location_that_was_never_encrypted() {
+        let locked_elsewhere = remote_encrypted_state(
+            None,
+            &[9; SALT_LEN],
+            SYNC_CRYPTO_DEFAULT_KDF_PARAMS,
+            Some("other folder"),
+        )
+        .expect("locked");
+        assert_eq!(
+            remote_plaintext_state(locked_elsewhere, Some("folder"), || Err(
+                "broken".to_string()
+            )),
+            Ok(None)
+        );
+
+        let off = SyncEncryptionLocalState {
+            state: STATE_OFF.to_string(),
+            ..SyncEncryptionLocalState::default()
+        };
+        assert_eq!(
+            remote_plaintext_state(off, Some("folder"), || panic!("not asked")),
+            Ok(None)
+        );
     }
 
     const ARTIFACT_NAMES_JSON: &str =

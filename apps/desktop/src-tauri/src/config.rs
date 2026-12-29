@@ -900,14 +900,15 @@ pub(crate) fn read_config_verified(app: &tauri::AppHandle) -> Result<AppConfigTo
     Ok(config)
 }
 
+pub(crate) fn read_config_without_password_store(app: &tauri::AppHandle) -> AppConfigToml {
+    read_config_before_legacy_secret_migration(app).unwrap_or_else(|error| {
+        log::error!("Config generation verification failed: {error}");
+        AppConfigToml::default()
+    })
+}
+
 pub(crate) fn read_config(app: &tauri::AppHandle) -> AppConfigToml {
-    let mut config = match read_config_before_legacy_secret_migration(app) {
-        Ok(config) => config,
-        Err(error) => {
-            log::error!("Config generation verification failed: {error}");
-            return AppConfigToml::default();
-        }
-    };
+    let mut config = read_config_without_password_store(app);
     if let Err(error) = migrate_legacy_secrets(app, &mut config) {
         log::warn!("Failed to clear migrated plaintext secrets from config.toml: {error}");
         emit_keyring_fallback_warning(app, "Migrated secrets");
@@ -2221,6 +2222,51 @@ where
     update_dropbox_credential_state_unlocked(app, update)
 }
 
+fn legacy_secrets(config: &mut AppConfigToml) -> [(&'static str, &mut Option<String>); 8] {
+    [
+        (KEYRING_WEB_DAV_PASSWORD, &mut config.webdav_password),
+        (KEYRING_CLOUD_TOKEN, &mut config.cloud_token),
+        (KEYRING_DROPBOX_TOKENS, &mut config.dropbox_tokens),
+        (KEYRING_AI_OPENAI, &mut config.ai_key_openai),
+        (
+            KEYRING_AI_OPENAI_COMPATIBLE,
+            &mut config.ai_key_openai_compatible,
+        ),
+        (KEYRING_AI_ANTHROPIC, &mut config.ai_key_anthropic),
+        (KEYRING_AI_GEMINI, &mut config.ai_key_gemini),
+        (
+            KEYRING_EMAIL_CAPTURE_PASSWORD,
+            &mut config.email_capture_password,
+        ),
+    ]
+}
+
+fn move_legacy_secrets_with(
+    config: &mut AppConfigToml,
+    mut store: impl FnMut(&str, String) -> Result<(), String>,
+) -> Vec<(&'static str, String)> {
+    let mut stored = Vec::new();
+    for (key, slot) in legacy_secrets(config) {
+        let Some(value) = slot.clone() else { continue };
+        if store(key, value.clone()).is_ok() {
+            *slot = None;
+            stored.push((key, value));
+        }
+    }
+    stored
+}
+
+fn forget_stored_legacy_secrets(config: &mut AppConfigToml, stored: &[(&'static str, String)]) {
+    for (key, slot) in legacy_secrets(config) {
+        if stored
+            .iter()
+            .any(|(stored_key, value)| *stored_key == key && slot.as_ref() == Some(value))
+        {
+            *slot = None;
+        }
+    }
+}
+
 pub(crate) fn migrate_legacy_secrets(
     app: &tauri::AppHandle,
     config: &mut AppConfigToml,
@@ -2228,59 +2274,15 @@ pub(crate) fn migrate_legacy_secrets(
     if !keyring_enabled() {
         return Ok(());
     }
-    let mut migrated = false;
-    if let Some(value) = config.webdav_password.clone() {
-        if set_keyring_secret(app, KEYRING_WEB_DAV_PASSWORD, Some(value)).is_ok() {
-            config.webdav_password = None;
-            migrated = true;
-        }
+    let stored = move_legacy_secrets_with(config, |key, value| {
+        set_keyring_secret(app, key, Some(value))
+    });
+    if stored.is_empty() {
+        return Ok(());
     }
-    if let Some(value) = config.cloud_token.clone() {
-        if set_keyring_secret(app, KEYRING_CLOUD_TOKEN, Some(value)).is_ok() {
-            config.cloud_token = None;
-            migrated = true;
-        }
-    }
-    if let Some(value) = config.dropbox_tokens.clone() {
-        if set_keyring_secret(app, KEYRING_DROPBOX_TOKENS, Some(value)).is_ok() {
-            config.dropbox_tokens = None;
-            migrated = true;
-        }
-    }
-    if let Some(value) = config.ai_key_openai.clone() {
-        if set_keyring_secret(app, KEYRING_AI_OPENAI, Some(value)).is_ok() {
-            config.ai_key_openai = None;
-            migrated = true;
-        }
-    }
-    if let Some(value) = config.ai_key_openai_compatible.clone() {
-        if set_keyring_secret(app, KEYRING_AI_OPENAI_COMPATIBLE, Some(value)).is_ok() {
-            config.ai_key_openai_compatible = None;
-            migrated = true;
-        }
-    }
-    if let Some(value) = config.ai_key_anthropic.clone() {
-        if set_keyring_secret(app, KEYRING_AI_ANTHROPIC, Some(value)).is_ok() {
-            config.ai_key_anthropic = None;
-            migrated = true;
-        }
-    }
-    if let Some(value) = config.ai_key_gemini.clone() {
-        if set_keyring_secret(app, KEYRING_AI_GEMINI, Some(value)).is_ok() {
-            config.ai_key_gemini = None;
-            migrated = true;
-        }
-    }
-    if let Some(value) = config.email_capture_password.clone() {
-        if set_keyring_secret(app, KEYRING_EMAIL_CAPTURE_PASSWORD, Some(value)).is_ok() {
-            config.email_capture_password = None;
-            migrated = true;
-        }
-    }
-    if migrated {
-        write_config_files(&get_config_path(app), &get_secrets_path(app), config)?;
-    }
-    Ok(())
+    let mut current = read_config_before_legacy_secret_migration(app)?;
+    forget_stored_legacy_secrets(&mut current, &stored);
+    write_config_files(&get_config_path(app), &get_secrets_path(app), &current)
 }
 
 fn keyring_service(app: &tauri::AppHandle) -> String {
@@ -2326,15 +2328,25 @@ pub(crate) fn delete_workspace_keyring_entries(app: &tauri::AppHandle, workspace
         Some(workspace),
     )
     .join(CONFIG_FILE_NAME);
-    let gmail_vault = crate::gmail_capture::vault_name(identifier, &config_path);
-    for key in WORKSPACE_KEYRING_KEYS
+    let keys: Vec<String> = WORKSPACE_KEYRING_KEYS
         .iter()
-        .copied()
-        .chain(std::iter::once(gmail_vault.as_str()))
-    {
-        if let Ok(entry) = Entry::new(&service, key) {
-            let _ = entry.delete_password();
+        .map(|key| key.to_string())
+        .chain([crate::gmail_capture::vault_name(identifier, &config_path)])
+        .collect();
+    let delete_all = move || {
+        for key in keys {
+            if let Ok(entry) = Entry::new(&service, &key) {
+                let _ = entry.delete_password();
+            }
         }
+        Ok::<(), String>(())
+    };
+    #[cfg(target_os = "linux")]
+    let deleted = PASSWORD_STORE_PATIENCE.read(delete_all);
+    #[cfg(not(target_os = "linux"))]
+    let deleted = delete_all();
+    if let Err(error) = deleted {
+        log::warn!("Passwords of a deleted workspace may remain: {error}");
     }
 }
 
@@ -2345,7 +2357,8 @@ fn keyring_entry(app: &tauri::AppHandle, key: &str) -> Result<Entry, String> {
 #[cfg(any(target_os = "linux", test))]
 struct PasswordStorePatience {
     limit: std::time::Duration,
-    late_reads: std::sync::atomic::AtomicUsize,
+    late_answers: std::sync::atomic::AtomicUsize,
+    turn: std::sync::Mutex<()>,
     save_check_answered_at: std::sync::Mutex<Option<std::time::Instant>>,
 }
 
@@ -2354,13 +2367,14 @@ impl PasswordStorePatience {
     const fn new(limit: std::time::Duration) -> Self {
         Self {
             limit,
-            late_reads: std::sync::atomic::AtomicUsize::new(0),
+            late_answers: std::sync::atomic::AtomicUsize::new(0),
+            turn: std::sync::Mutex::new(()),
             save_check_answered_at: std::sync::Mutex::new(None),
         }
     }
 
     fn refuse_while_unanswered(&self) -> Result<(), String> {
-        if self.late_reads.load(std::sync::atomic::Ordering::SeqCst) == 0 {
+        if self.late_answers.load(std::sync::atomic::Ordering::SeqCst) == 0 {
             Ok(())
         } else {
             Err(PASSWORD_STORE_SILENT.to_string())
@@ -2389,27 +2403,61 @@ impl PasswordStorePatience {
         &'static self,
         read: impl FnOnce() -> Result<Value, String> + Send + 'static,
     ) -> Result<Value, String> {
+        self.ask(move || (read(), || ()))
+    }
+
+    fn write(
+        &'static self,
+        read_current: impl FnOnce() -> Result<Option<String>, String> + Send + 'static,
+        write: impl Fn(Option<String>) -> Result<(), String> + Send + 'static,
+        value: Option<String>,
+    ) -> Result<(), String> {
+        self.ask(move || {
+            let mut replaced = None;
+            let written = read_current().and_then(|current| {
+                write(value)?;
+                replaced = Some(current);
+                Ok(())
+            });
+            let restore_replaced = move || {
+                if let Some(Err(error)) = replaced.map(write) {
+                    log::warn!("A late password store write could not be undone: {error}");
+                }
+            };
+            (written, restore_replaced)
+        })
+    }
+
+    fn ask<Value: Send + 'static, Undo: FnOnce()>(
+        &'static self,
+        work: impl FnOnce() -> (Result<Value, String>, Undo) + Send + 'static,
+    ) -> Result<Value, String> {
         use std::sync::atomic::{AtomicBool, Ordering::SeqCst};
         self.refuse_while_unanswered()?;
         let settled = std::sync::Arc::new(AtomicBool::new(false));
-        let settled_by_reader = settled.clone();
+        let settled_by_worker = settled.clone();
         let (answer, answered) = std::sync::mpsc::channel();
         std::thread::spawn(move || {
-            let value = read();
+            let _turn = self
+                .turn
+                .lock()
+                .unwrap_or_else(|poisoned| poisoned.into_inner());
+            let (value, undo) = work();
             let _ = answer.send(value);
-            if settled_by_reader.swap(true, SeqCst) {
-                self.late_reads.fetch_sub(1, SeqCst);
+            if settled_by_worker.swap(true, SeqCst) {
+                undo();
+                self.late_answers.fetch_sub(1, SeqCst);
             }
         });
         if let Ok(value) = answered.recv_timeout(self.limit) {
             return value;
         }
-        self.late_reads.fetch_add(1, SeqCst);
+        self.late_answers.fetch_add(1, SeqCst);
         if settled.swap(true, SeqCst) {
-            self.late_reads.fetch_sub(1, SeqCst);
+            self.late_answers.fetch_sub(1, SeqCst);
             return answered
                 .try_recv()
-                .unwrap_or_else(|_| Err("The system password store read failed".to_string()));
+                .unwrap_or_else(|_| Err("The system password store failed".to_string()));
         }
         log::warn!(
             "System password store did not answer in time extra.releaseCheck=v1.4.2/password-store-timeout outcome=unavailable"
@@ -2466,11 +2514,16 @@ pub(crate) fn set_keyring_secret(
     }
     #[cfg(target_os = "linux")]
     {
-        PASSWORD_STORE_PATIENCE.refuse_while_unanswered()?;
         let stores_credential = value
             .as_deref()
             .is_some_and(|value| !value.trim().is_empty());
-        write_keyring_secret(app, key, value)?;
+        let (reading_app, reading_key) = (app.clone(), key.to_string());
+        let (writing_app, writing_key) = (app.clone(), key.to_string());
+        PASSWORD_STORE_PATIENCE.write(
+            move || read_keyring_secret(&reading_app, &reading_key),
+            move |value| write_keyring_secret(&writing_app, &writing_key, value),
+            value,
+        )?;
         if stores_credential && crate::install::is_snap() {
             let diagnostic = format!(
                 "Snap encrypted credential write verified extra.releaseCheck=v1.3.10/snap-secret-portal"
@@ -3777,6 +3830,158 @@ mod tests {
             std::thread::yield_now();
         }
         assert_eq!(silent.require_answer_before_save(|| Ok(())), Ok(()));
+    }
+
+    type FakeStoreValue = std::sync::Arc<std::sync::Mutex<Option<String>>>;
+
+    fn write_within_seconds(
+        store: &'static PasswordStorePatience,
+        held: &FakeStoreValue,
+        silence: Option<std::sync::mpsc::Receiver<()>>,
+        value: Option<&str>,
+    ) -> Result<(), String> {
+        let (current, target) = (held.clone(), held.clone());
+        let silence = std::sync::Mutex::new(silence);
+        let value = value.map(str::to_string);
+        let (done, finished) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            let _ = done.send(store.write(
+                move || Ok(current.lock().unwrap().clone()),
+                move |value| {
+                    if let Some(silence) = silence.lock().unwrap().take() {
+                        let _ = silence.recv();
+                    }
+                    *target.lock().unwrap() = value;
+                    Ok(())
+                },
+                value,
+            ));
+        });
+        finished
+            .recv_timeout(std::time::Duration::from_secs(5))
+            .expect("the write waited without a limit")
+    }
+
+    #[test]
+    fn a_password_store_that_answers_keeps_what_is_written() {
+        let store = patient_for(5_000);
+        let held = FakeStoreValue::default();
+        assert_eq!(
+            write_within_seconds(store, &held, None, Some("new")),
+            Ok(())
+        );
+        assert_eq!(held.lock().unwrap().as_deref(), Some("new"));
+        assert_eq!(write_within_seconds(store, &held, None, None), Ok(()));
+        assert_eq!(*held.lock().unwrap(), None);
+    }
+
+    #[test]
+    fn a_write_or_delete_that_was_given_up_leaves_the_password_store_as_it_was() {
+        for (before, given_up) in [
+            (None, Some("late")),
+            (Some("old"), Some("late")),
+            (Some("old"), None),
+        ] {
+            let store = patient_for(50);
+            let held = FakeStoreValue::default();
+            *held.lock().unwrap() = before.map(str::to_string);
+            let (unlock, silence) = std::sync::mpsc::channel();
+
+            assert_eq!(
+                write_within_seconds(store, &held, Some(silence), given_up),
+                Err(PASSWORD_STORE_SILENT.to_string())
+            );
+            assert_eq!(
+                write_within_seconds(store, &held, None, Some("refused at once")),
+                Err(PASSWORD_STORE_SILENT.to_string())
+            );
+
+            unlock.send(()).unwrap();
+            while store.refuse_while_unanswered().is_err() {
+                std::thread::yield_now();
+            }
+            assert_eq!(held.lock().unwrap().as_deref(), before);
+            assert_eq!(
+                write_within_seconds(store, &held, None, Some("newer")),
+                Ok(())
+            );
+            assert_eq!(held.lock().unwrap().as_deref(), Some("newer"));
+        }
+    }
+
+    #[test]
+    fn a_write_that_waits_behind_a_given_up_one_is_not_undone_by_it() {
+        let store = patient_for(1_000);
+        let held = FakeStoreValue::default();
+        let (unlock, silence) = std::sync::mpsc::channel();
+        let first_held = held.clone();
+        let first = std::thread::spawn(move || {
+            write_within_seconds(store, &first_held, Some(silence), Some("first"))
+        });
+        std::thread::sleep(std::time::Duration::from_millis(600));
+        let second_held = held.clone();
+        let second = std::thread::spawn(move || {
+            write_within_seconds(store, &second_held, None, Some("second"))
+        });
+        assert!(first.join().unwrap().is_err());
+        unlock.send(()).unwrap();
+
+        assert_eq!(second.join().unwrap(), Ok(()));
+        assert_eq!(held.lock().unwrap().as_deref(), Some("second"));
+    }
+
+    #[test]
+    fn passwords_in_the_local_file_stay_there_while_the_password_store_is_silent() {
+        let store = patient_for(50);
+        let (unlock, silence) = std::sync::mpsc::channel();
+        let silence = std::cell::RefCell::new(Some(silence));
+        let held = FakeStoreValue::default();
+        let secrets = AppConfigToml {
+            webdav_password: Some("made-up password".to_string()),
+            cloud_token: Some("made-up token".to_string()),
+            ..AppConfigToml::default()
+        };
+        let mut config = secrets.clone();
+
+        let stored = move_legacy_secrets_with(&mut config, |_, value| {
+            write_within_seconds(store, &held, silence.borrow_mut().take(), Some(&value))
+        });
+
+        assert!(stored.is_empty());
+        assert!(config == secrets);
+        drop(unlock);
+    }
+
+    #[test]
+    fn a_stored_password_leaves_the_local_file_unless_a_newer_one_was_saved_meanwhile() {
+        let mut config = AppConfigToml {
+            webdav_password: Some("made-up password".to_string()),
+            cloud_token: Some("made-up token".to_string()),
+            ai_key_gemini: Some("refused".to_string()),
+            ..AppConfigToml::default()
+        };
+        let mut current = config.clone();
+        current.cloud_token = Some("newer token".to_string());
+        current.webdav_url = Some("https://dav.example/changed-meanwhile".to_string());
+
+        let stored = move_legacy_secrets_with(&mut config, |_, value| {
+            if value == "refused" {
+                Err("no password store".to_string())
+            } else {
+                Ok(())
+            }
+        });
+        forget_stored_legacy_secrets(&mut current, &stored);
+
+        assert_eq!(config.webdav_password, None);
+        assert_eq!(config.ai_key_gemini.as_deref(), Some("refused"));
+        assert_eq!(current.webdav_password, None);
+        assert_eq!(current.cloud_token.as_deref(), Some("newer token"));
+        assert_eq!(current.ai_key_gemini.as_deref(), Some("refused"));
+        assert_eq!(
+            current.webdav_url.as_deref(),
+            Some("https://dav.example/changed-meanwhile")
+        );
     }
 
     fn test_binding_key() -> Option<String> {

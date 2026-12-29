@@ -1,5 +1,5 @@
 use crate::bool_setting_enabled;
-use crate::config::{read_config, write_config_files};
+use crate::config::{read_config_without_password_store, write_config_files};
 #[cfg(target_os = "linux")]
 use crate::install::is_flatpak;
 #[cfg(target_os = "windows")]
@@ -77,7 +77,7 @@ pub(crate) fn migrate_autostart_entry_if_pending(app: &tauri::AppHandle) {
     if is_windows_store_install() {
         return;
     }
-    let mut config = read_config(app);
+    let mut config = read_config_without_password_store(app);
     let already_migrated = bool_setting_enabled(config.autostart_startup_flag_migrated.as_deref());
     let autostart = app.autolaunch();
     let config_path = get_config_path(app);

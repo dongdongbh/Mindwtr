@@ -320,6 +320,7 @@ export const huOverrides: Record<string, string> = {
     'dataFolder.reasonNotEmpty': "Az új mappa nem üres. Válasszon másik helyet.",
     'dataFolder.reasonHasLibrary': "Ez a mappa már tartalmaz egy Mindwtr-könyvtárat. Válasszon másik helyet.",
     'dataFolder.reasonSynced': "Az új mappa szinkronizálva van, vagy hálózati meghajtón található. Válasszon egy mappát ennek a számítógépnek az egyik meghajtóján.",
+    'dataFolder.reasonInMemory': "Az új mappa csak a memóriában van, és a számítógép újraindításakor elvész. Válasszon egy mappát ennek a számítógépnek az egyik meghajtóján.",
     'dataFolder.reasonDatabase': "Az új meghajtó nem tud Mindwtr-adatbázist tárolni.",
     'dataFolder.reasonUnsuitable': "Ez a mappa nem tudja tárolni az adatait. Válasszon másikat.",
     'dataFolder.reasonNotThatFolder': "Ez nem az a mappa, amelyet a Mindwtr keres.",

@@ -13,6 +13,7 @@ const REASON_KEYS: Record<string, string> = {
     ownFolder: 'dataFolder.reasonUnsuitable',
     unsupportedName: 'dataFolder.reasonUnsuitable',
     syncedOrNetwork: 'dataFolder.reasonSynced',
+    inMemory: 'dataFolder.reasonInMemory',
     notWritable: 'dataFolder.reasonNotWritable',
     notEnoughSpace: 'dataFolder.reasonNotEnoughSpace',
     databaseDoesNotWork: 'dataFolder.reasonDatabase',
