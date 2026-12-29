@@ -485,13 +485,16 @@ const describeUnprovenAttachment = (
     attachment: Attachment,
     backend: SyncBackend,
     originalCloudKey: string | undefined,
+    onThisDevice: boolean,
 ): ActivationAttachmentProofError => {
     const name = clipTitle(attachment.title) || attachment.id;
     const ownerTitle = clipTitle(owner.title);
     const where = ownerTitle ? ` on ${ownerType} "${ownerTitle}"` : '';
     const key = originalCloudKey || attachment.cloudKey || '';
     let reason: string;
-    if (key && backend !== 'cloudkit' && key.startsWith(CLOUDKIT_KEY_PREFIX)) {
+    if (onThisDevice && (!attachment.cloudKey || attachment.pendingContentUpload)) {
+        reason = 'this device could not upload the file to the new sync location';
+    } else if (key && backend !== 'cloudkit' && key.startsWith(CLOUDKIT_KEY_PREFIX)) {
         reason = 'it was uploaded to iCloud and is not reachable from this sync location; re-add the file on a device that still has it';
     } else if (key && backend === 'cloudkit' && !key.startsWith(CLOUDKIT_KEY_PREFIX)) {
         reason = 'it was uploaded to another sync location and is not reachable from iCloud; re-add the file on a device that still has it';
@@ -642,7 +645,7 @@ const assertActivationAttachmentsProven = (
                 resolved.add(attachment.id);
                 continue;
             }
-            throw describeUnprovenAttachment(ownerType, owner, attachment, backend, originalCloudKeys.get(attachment.id));
+            throw describeUnprovenAttachment(ownerType, owner, attachment, backend, originalCloudKeys.get(attachment.id), !noLocalFileIds.has(attachment.id));
         }
     }
 
