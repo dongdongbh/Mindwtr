@@ -1,7 +1,7 @@
 import { isLocalCalendarSourceUrl } from './external-calendar-address';
 import { logInfo } from './logger';
 import { toSyncedAIProvider } from './ai-openai-compatible';
-import type { AppData, Attachment, SettingsSyncGroup } from './types';
+import type { AppData, Attachment, SettingsSyncGroup, Project, Task } from './types';
 import { normalizeProjectRepeatFields } from './project-sync-schema';
 import { mapPass, runToEnd, SLICE_ITEMS, type CooperativePass } from './cooperative';
 import { keepSavedFilters } from './saved-filters';
@@ -104,6 +104,31 @@ export const countMissingFilesNeverUploaded = (data: AppData): number => [...dat
     .flatMap((owner) => owner.attachments ?? [])
     .filter((attachment) => isLiveFileNeverUploaded(attachment) && attachment.localStatus === 'missing')
     .length;
+
+const withRemoteDeletionsOfHeldFiles = <T extends Task | Project>(owners: T[], remoteOwners: T[]): T[] => {
+    const remoteDeletions = new Map(remoteOwners.flatMap((owner) => (owner.attachments ?? [])
+        .filter((attachment) => attachment.deletedAt)
+        .map((attachment) => [`${owner.id}|${attachment.id}`, attachment] as const)));
+    if (remoteDeletions.size === 0) return owners;
+    let replaced = false;
+    const next = owners.map((owner) => {
+        if (owner.deletedAt || !owner.attachments) return owner;
+        const attachments = owner.attachments.map((attachment) => (
+            isLiveFileNeverUploaded(attachment) ? remoteDeletions.get(`${owner.id}|${attachment.id}`) ?? attachment : attachment
+        ));
+        if (attachments.every((attachment, index) => attachment === owner.attachments![index])) return owner;
+        replaced = true;
+        return { ...owner, attachments };
+    });
+    return replaced ? next : owners;
+};
+
+export const keepRemoteDeletionsOfHeldFiles = (data: AppData, remote: AppData | null): AppData => {
+    if (!remote) return data;
+    const tasks = withRemoteDeletionsOfHeldFiles(data.tasks, remote.tasks);
+    const projects = withRemoteDeletionsOfHeldFiles(data.projects, remote.projects);
+    return tasks === data.tasks && projects === data.projects ? data : { ...data, tasks, projects };
+};
 
 const getAttachmentUriScheme = (uri: string): string => {
     const trimmed = uri.trim();

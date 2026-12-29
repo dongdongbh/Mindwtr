@@ -48,6 +48,7 @@ import {
     findPendingAttachmentUploads,
     hasPendingSyncSideEffects,
     isLocalPersistEquivalent,
+    keepRemoteDeletionsOfHeldFiles,
     fingerprintStableSyncJsonPass,
     sanitizeAppDataForRemote,
     toStableSyncJson,
@@ -1453,9 +1454,10 @@ class SharedSyncRunMachine {
             assertNoPendingAttachmentUploads(data);
         }
         const previousRemoteData = state.remoteDataForCompare;
-        const sanitized = toRemoteSyncDocument(data);
+        const outgoing = keepRemoteDeletionsOfHeldFiles(data, previousRemoteData);
+        const sanitized = toRemoteSyncDocument(outgoing);
         const remoteDocument = keepRemoteAIProviderForm(sanitized, previousRemoteData);
-        const outgoingForStable = remoteDocument === sanitized ? data : remoteDocument;
+        const outgoingForStable = remoteDocument === sanitized ? outgoing : remoteDocument;
         const remoteNeedsTombstoneCompaction = state.remoteDataForCompare
             ? hasUncompactedPurgedTombstones(state.remoteDataForCompare)
             : false;

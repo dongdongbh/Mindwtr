@@ -8,6 +8,8 @@ import { createMobileAttachmentBackends } from './mobile-attachment-backends';
 import { createMobileAttachmentCommon } from './mobile-attachment-common';
 import { createMobileAttachmentFiles } from './mobile-attachment-files';
 import { defaultSyncCryptoPrimitives, inspectSyncArtifact, SYNC_CRYPTO_DEFAULT_KDF_PARAMS, type SyncKeyMaterial } from './sync-crypto';
+import { mergeAppData } from './sync';
+import { areSyncPayloadsEqual, sanitizeAppDataForRemote } from './sync-helpers';
 import { normalizeAppData } from './sync-normalization';
 import { clearIdleSyncCycleSnapshot, runSharedSyncCycle } from './sync-run';
 import { cloneAppData } from './sync-runtime-utils';
@@ -30,7 +32,7 @@ type Server = { document: AppData | null; writes: number; files: Map<string, { b
 
 const createServer = (): Server => ({ document: null, writes: 0, files: new Map() });
 
-const createDevice = (server: Server, options: { name: string; data: AppData; encrypted: boolean; newLocation: boolean; hasFile?: boolean }) => {
+const createDevice = (server: Server, options: { name: string; data: AppData; encrypted: boolean; newLocation: boolean; hasFile?: boolean; refusesUploads?: boolean; mergingServer?: boolean }) => {
     const memory = createMemoryFileSystem();
     const { log } = createRecordingLog();
     const material = options.encrypted ? MATERIAL : null;
@@ -59,6 +61,7 @@ const createDevice = (server: Server, options: { name: string; data: AppData; en
                 exists: server.files.has(keyOf(url)), etag: etagOf(keyOf(url)), fingerprint: null, lastModified: null, contentLength: null,
             }),
             webdavPutFileVersioned: async (url, bytes) => {
+                if (options.refusesUploads) throw Object.assign(new Error('HTTP 413'), { status: 413 });
                 const version = (server.files.get(keyOf(url))?.version ?? 0) + 1;
                 server.files.set(keyOf(url), { bytes: new Uint8Array(bytes as ArrayBuffer).slice(), version });
             },
@@ -112,8 +115,14 @@ const createDevice = (server: Server, options: { name: string; data: AppData; en
                     io: {
                         readRemote: async () => (server.document ? cloneAppData(server.document) : null),
                         writeRemote: async (data) => {
-                            server.document = JSON.parse(JSON.stringify(data)) as AppData;
+                            const incoming = JSON.parse(JSON.stringify(data)) as AppData;
+                            const stored = options.mergingServer && server.document
+                                ? sanitizeAppDataForRemote(mergeAppData(server.document, incoming))
+                                : incoming;
+                            const serverMergedRemoteData = !areSyncPayloadsEqual(stored, incoming);
+                            server.document = JSON.parse(JSON.stringify(stored)) as AppData;
                             server.writes += 1;
+                            return { serverMergedRemoteData };
                         },
                         readRemoteFingerprint: async () => null,
                         syncAttachments: async (data, helpers) => backends.syncWebdavAttachments(
@@ -130,7 +139,7 @@ const createDevice = (server: Server, options: { name: string; data: AppData; en
                 finalizeSuccess: async () => undefined,
             },
             policy: {
-                preSyncAttachmentsBeforeFastCheck: true, enableReadCheckSkip: false,
+                preSyncAttachmentsBeforeFastCheck: true, enableReadCheckSkip: true,
                 postMergeAttachmentErrorPolicy: 'fail', attachmentPhasesEnabled: true,
             },
             now: () => new Date(),
@@ -195,6 +204,42 @@ describe('full sync cycles after a backup of a computer is loaded on a phone', (
                 extra: { releaseCheck: 'v1.4.2/missing-file-not-deleted', backend: 'webdav', count: '1' },
             });
         }
+    });
+
+    it.each([
+        ['is missing on the phone', false, false],
+        ['is missing on the phone and the server merges', false, true],
+        ['is on the phone, but the server refuses it', true, false],
+        ['is on the phone, but the server refuses it and merges', true, true],
+    ])('comes to rest when a restore brings back an attachment that was deleted before, and its file %s', async (_label, refused, mergingServer) => {
+        const source = library([task('with-file', [neverUploaded])]);
+        const deleted = { ...neverUploaded, deletedAt: '2026-07-14T00:00:00.000Z', updatedAt: '2026-07-14T00:00:00.000Z' };
+        const server = createServer();
+        const phone = createDevice(server, {
+            name: 'phone', data: library([task('with-file', [deleted])]), encrypted: false, newLocation: false, hasFile: refused, refusesUploads: refused, mergingServer,
+        });
+        const computer = createDevice(server, { name: 'computer', data: library([]), encrypted: false, newLocation: false, mergingServer });
+        for (const device of [phone, computer, phone]) await device.sync();
+        phone.data = refused
+            ? applyImportSource('backup', phone.data, validateBackupJson(serializeBackupData(source)).data!).data as AppData
+            : await markMissingLocalAttachmentFiles(
+                applyImportSource('backup', phone.data, validateBackupJson(serializeBackupData(source)).data!).data as AppData,
+                async () => 'confirmed-not-found',
+            );
+        const syncBoth = async (rounds: number) => {
+            for (let round = 0; round < rounds; round += 1) for (const device of [phone, computer]) {
+                vi.setSystemTime(Date.now() + 60_000);
+                await device.sync();
+            }
+        };
+        await syncBoth(4);
+        const { writes } = server;
+        await syncBoth(3);
+
+        expect(server.writes).toBe(writes);
+        expect(attachmentOf(server.document!)?.deletedAt).toBe(deleted.deletedAt);
+        expect(attachmentOf(phone.data)?.deletedAt).toBeUndefined();
+        expect(attachmentOf(phone.data)?.uri).toBe(FILE);
     });
 
     it('uploads a file that was away for a while, for example on a drive that was not connected', async () => {
