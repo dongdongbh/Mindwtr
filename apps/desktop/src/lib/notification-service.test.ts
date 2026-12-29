@@ -756,8 +756,11 @@ describe('fired reminders are logged (#1146)', () => {
 
         const fired = logMock.logInfo.mock.calls.filter(([message]) => message === 'Desktop reminder fired');
         expect(fired).toHaveLength(1);
+        expect(fired[0][1]).toMatchObject({ force: true });
         const extra = fired[0][1]?.extra as Record<string, unknown>;
         expect(extra).toMatchObject({
+            releaseCheck: 'v1.4.2/hidden-window-timers',
+            latenessMs: '0',
             kind: 'task',
             entity: 'task',
             fireAt: fixedNow.toISOString(),

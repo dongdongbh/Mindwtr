@@ -332,7 +332,10 @@ async function sendNotification(title: string, body?: string, tag?: string): Pro
 function logReminderFired(kind: 'due-repeat' | 'task' | 'project', fireAt: string): void {
     void logInfo('Desktop reminder fired', {
         scope: 'notification',
+        force: true,
         extra: {
+            releaseCheck: 'v1.4.2/hidden-window-timers',
+            latenessMs: String(Math.max(0, Date.now() - Date.parse(fireAt))),
             kind,
             entity: kind === 'project' ? 'project' : 'task',
             fireAt,
