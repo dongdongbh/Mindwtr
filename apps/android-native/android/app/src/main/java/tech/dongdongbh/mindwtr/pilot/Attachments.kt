@@ -594,7 +594,7 @@ fun EditorAttachments(model: InboxViewModel, editor: TaskEditor, locked: Boolean
         }
     }
     DisposableEffect(editor.id) { onDispose { markCapturingPhoto(false) } }
-    LaunchedEffect(editor.id, editor.attachmentsNow, downloading, model.busy) { if (!model.busy) readEditor() }
+    LaunchedEffect(editor.id, editor.attachmentsNow, downloading, model.busy, model.syncCycles) { if (!model.busy) readEditor() }
     Spacer(Modifier.height(8.dp))
     FlowRow(Modifier.fillMaxWidth().padding(bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         val share = Modifier.weight(1f).fillMaxRowHeight()
@@ -699,7 +699,7 @@ fun ProjectAttachments(model: InboxViewModel, projectId: String) = with(model.at
     val c = LocalTheme.current.colors
     val owner = AttachmentOwner("project", projectId)
     val pickFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let { addPicked(owner, "file", it) } }
-    LaunchedEffect(projectId, model.busy, downloading) { if (!model.busy) readProject(projectId) }
+    LaunchedEffect(projectId, model.busy, downloading, model.syncCycles) { if (!model.busy) readProject(projectId) }
 
     LaunchedEffect(projectId, downloading) { while (downloading.isNotEmpty()) { delay(500); readProject(projectId) } }
     val rows = if (this.projectId == projectId) projectRows else emptyList()
