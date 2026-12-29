@@ -465,7 +465,7 @@ describe('cloud server utils', () => {
         expect(response.status).toBe(401);
         expect(response.headers.get('Content-Type')).toBe('application/json; charset=utf-8');
         expect(response.headers.get('Access-Control-Allow-Origin')).toBe(corsOrigin);
-        expect(response.headers.get('Access-Control-Allow-Headers')).toBe('Authorization, Content-Type, If-Match');
+        expect(response.headers.get('Access-Control-Allow-Headers')).toBe('Authorization, Content-Type, If-Match, Idempotency-Key');
         expect(response.headers.get('Access-Control-Allow-Methods')).toBe('GET,HEAD,PUT,POST,PATCH,DELETE,OPTIONS');
     });
 
@@ -474,7 +474,7 @@ describe('cloud server utils', () => {
 
         expect(response.status).toBe(204);
         expect(response.headers.get('Access-Control-Allow-Origin')).toBe(corsOrigin);
-        expect(response.headers.get('Access-Control-Allow-Headers')).toBe('Authorization, Content-Type, If-Match');
+        expect(response.headers.get('Access-Control-Allow-Headers')).toBe('Authorization, Content-Type, If-Match, Idempotency-Key');
         expect(response.headers.get('Access-Control-Allow-Methods')).toBe('GET,HEAD,PUT,POST,PATCH,DELETE,OPTIONS');
         expect(await response.text()).toBe('');
     });
@@ -2509,7 +2509,7 @@ describe('cloud server api', () => {
 
         expect(response.status).toBe(204);
         expect(response.headers.get('Access-Control-Allow-Origin')).toBe(corsOrigin);
-        expect(response.headers.get('Access-Control-Allow-Headers')).toBe('Authorization, Content-Type, If-Match');
+        expect(response.headers.get('Access-Control-Allow-Headers')).toBe('Authorization, Content-Type, If-Match, Idempotency-Key');
         expect(response.headers.get('Access-Control-Allow-Methods')).toBe('GET,HEAD,PUT,POST,PATCH,DELETE,OPTIONS');
         const requestId = getRequestId(response);
         expect(response.headers.get('Access-Control-Expose-Headers')).toContain('X-Request-Id');

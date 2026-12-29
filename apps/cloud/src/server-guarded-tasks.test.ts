@@ -179,6 +179,41 @@ describe('guarded task addresses', () => {
         expect((await post(`{"title":"Flat","note":${nested(20)}}`)).status).toBe(201);
     });
 
+    test('refuses very deep nesting on every address that writes a task and changes nothing', async () => {
+        const nested = (levels: number): unknown => JSON.parse(`${'['.repeat(levels)}${']'.repeat(levels)}`);
+        const at = '2026-12-28T10:00:00.000Z';
+        const withAttachment = (levels: number) => ({
+            attachments: [{
+                id: 'link', kind: 'link', title: 'Notes', uri: 'https://example.com', createdAt: at, updatedAt: at, extra: nested(levels),
+            }],
+        });
+        const created = await create('nested-edit', { title: 'Keep me' });
+        const { id } = created.body.task;
+        const before = libraryText();
+
+        for (const levels of [40, 130, 1_000]) {
+            for (const answer of [
+                await edit(id, created.body.version, withAttachment(levels)),
+                await send('PATCH', `/tasks/${id}`, withAttachment(levels)),
+                await send('POST', '/tasks', { title: 'Deep', props: withAttachment(levels) }),
+            ]) {
+                expect({ status: answer.status, body: answer.body as unknown })
+                    .toEqual({ status: 400, body: { error: 'Request is nested too deeply' } });
+            }
+        }
+        expect(libraryText()).toBe(before);
+        expect((await send('GET', `/tasks/${id}`)).etag).toBe(created.etag);
+
+        const everyNestedField = {
+            ...withAttachment(20),
+            checklist: [{ id: 'step', title: 'Step', isCompleted: false }],
+            recurrence: { rule: 'weekly', strategy: 'strict', byDay: ['MO', 'TH'], rrule: 'FREQ=WEEKLY;BYDAY=MO,TH' },
+            tags: ['#phone'],
+        };
+        expect((await edit(id, created.body.version, everyNestedField)).status).toBe(200);
+        expect(storedTasks()[0].checklist).toHaveLength(1);
+    });
+
     test('writes neither the key nor the text of a task to the server log', async () => {
         const lines: string[] = [];
         const capture = (chunk: unknown) => { lines.push(String(chunk)); return true; };

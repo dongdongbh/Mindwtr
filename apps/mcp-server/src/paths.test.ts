@@ -81,6 +81,23 @@ describe('mcp default database discovery', () => {
     expect(resolveMindwtrDbPath()).toBe(otherLibrary);
   });
 
+  test('refuses a path straight into the chosen data folder while it is missing or being moved', () => {
+    const { chosen, record } = makeMovedLibrary();
+    const straight = join(chosen, 'mindwtr.db');
+    const current = { id: 'a'.repeat(16), folder: chosen };
+    const target = `${chosen}-new`;
+    expect(resolveMindwtrDbPath(straight)).toBe(straight);
+
+    renameSync(chosen, `${chosen}-away`);
+    expect(() => resolveMindwtrDbPath(straight)).toThrow('data folder');
+    renameSync(`${chosen}-away`, chosen);
+
+    writeFileSync(record, JSON.stringify({ current, pending: { id: current.id, target, phase: 'switching' } }));
+    expect(() => resolveMindwtrDbPath(straight)).toThrow('data folder');
+    process.env.MINDWTR_DB_PATH = join(target, 'mindwtr.db');
+    expect(() => resolveMindwtrDbPath()).toThrow('data folder');
+  });
+
   test('refuses while a change of the library is not finished, and while a link made by hand leads nowhere', () => {
     const { standard, chosen, record } = makeMovedLibrary();
     writeFileSync(record, JSON.stringify({ current: null, placement: { id: 'b'.repeat(16) } }));

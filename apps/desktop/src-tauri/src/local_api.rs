@@ -1796,16 +1796,17 @@ pub(crate) fn execute_operation(
                 condition: condition.clone(),
             };
             let mutation = mutate_task_rows_with_retries(app, scope, |data| {
-                mutate_task_operation(data, &operation)
+                let (_, rows) = mutate_task_operation(data, &operation)?;
+                Ok((!rows.is_empty(), rows))
             });
-            let (_, persisted) = match mutation {
+            let (changed, persisted) = match mutation {
                 Ok(result) => result,
                 Err(error) if error == RECURRENCE_REQUIRES_APP => {
                     return Err(RECURRENCE_REQUIRES_APP.to_string());
                 }
                 Err(error) => return Err(error),
             };
-            if condition.is_some() {
+            if condition.is_some() && changed {
                 log::info!("Desktop Local API conditional action persisted extra.releaseCheck=v1.3.9/local-api-conditional-action operation={action} outcome=persisted");
             }
             let task = persisted_task(&persisted, &id)?;
@@ -1862,14 +1863,18 @@ fn mutate_task_operation(
         }
         LocalOperation::DeleteTask(id) => {
             let device_id = writer_id_from_data(data);
+            let before = find_task(data, id).ok_or("Task not found")?;
             let task = update_task_in_data(data, &id, |task| {
+                if has_non_empty_string(task, "deletedAt") {
+                    return Ok(());
+                }
                 let now = now_iso();
                 task.insert("deletedAt".to_string(), Value::String(now.clone()));
                 task.insert("updatedAt".to_string(), Value::String(now));
                 bump_task_revision(task, &device_id);
                 Ok(())
             })?;
-            Ok((id.clone(), vec![task]))
+            Ok((id.clone(), rows_changed_by_action(&before, task)))
         }
         LocalOperation::TaskAction {
             id,
@@ -1892,6 +1897,7 @@ fn mutate_task_operation(
                 LiveContainers::default()
             };
             let mut recurring_follow_up: Option<Map<String, Value>> = None;
+            let before = find_task(data, id).ok_or("Task not found")?;
             let task = update_task_in_data(data, &id, |task| {
                 let previous_status = task
                     .get("status")
@@ -1908,7 +1914,7 @@ fn mutate_task_operation(
                 )?;
                 Ok(())
             })?;
-            let mut changed_tasks = vec![task];
+            let mut changed_tasks = rows_changed_by_action(&before, task);
             if let Some(next_task) = recurring_follow_up {
                 let next_task = Value::Object(next_task);
                 ensure_array_mut(data, "tasks")?.push(next_task.clone());
@@ -1918,6 +1924,14 @@ fn mutate_task_operation(
         }
         _ => Err("Unsupported task mutation".into()),
     }
+}
+
+fn rows_changed_by_action(before: &Value, task: Value) -> Vec<Value> {
+    if task != *before {
+        return vec![task];
+    }
+    log::info!("Desktop Local API repeated task action changed nothing extra.releaseCheck=v1.4.2/local-api-repeated-action");
+    vec![]
 }
 
 fn path_segments(path: &str) -> Vec<String> {
@@ -4486,6 +4500,9 @@ fn apply_task_action(
         "restore" => {
             if has_non_empty_string(task, "purgedAt") {
                 return Err("Task status conflict: purged task cannot be restored".to_string());
+            }
+            if !has_non_empty_string(task, "deletedAt") {
+                return Ok(None);
             }
             task.remove("deletedAt");
             sanitize_restored_task_container_references(task, live_containers);
@@ -10272,6 +10289,116 @@ mod tests {
                 before[collection],
                 after[collection]
             );
+        }
+    }
+
+    #[test]
+    fn a_repeated_action_keeps_every_stored_row_and_its_revision() {
+        let fixture: Value = serde_json::from_str(include_str!(
+            "../../../../packages/core/src/fixtures/empty-write.json"
+        ))
+        .unwrap();
+        let mut conn = rusqlite::Connection::open_in_memory().unwrap();
+        crate::storage::local_operation_test_seed(&mut conn, &fixture["before"]).unwrap();
+        let read = || crate::storage::read_sqlite_data(&conn).unwrap();
+        let task_action = |action: &str| {
+            let (operation, scope) = match action {
+                "delete" => (
+                    LocalOperation::DeleteTask("task".into()),
+                    TaskMutationReadScope::existing("task", false),
+                ),
+                _ => (
+                    LocalOperation::TaskAction {
+                        id: "task".into(),
+                        action: action.into(),
+                        condition: None,
+                    },
+                    task_action_read_scope("task", action),
+                ),
+            };
+            let (answer, _, saved) = crate::storage::local_receipt_operation_test_commit(
+                &conn,
+                scope,
+                None,
+                0,
+                |data| {
+                    let (id, rows) = mutate_task_operation(data, &operation)?;
+                    Ok((persisted_task(data, &id)?, rows))
+                },
+            )
+            .unwrap();
+            (answer, saved)
+        };
+        let project_action = |restore: bool| {
+            crate::storage::local_project_operation_test_commit(
+                &conn,
+                ProjectMutationReadScope::lifecycle("project"),
+                |data| {
+                    Ok((
+                        (),
+                        apply_project_delete_or_restore(data, "project", restore)?,
+                    ))
+                },
+            )
+            .unwrap();
+        };
+        let archive_project = || {
+            crate::storage::local_project_operation_test_commit(
+                &conn,
+                ProjectMutationReadScope::patch("project", None, false, true),
+                |data| {
+                    let patch = json!({"status": "archived"});
+                    let (project, tasks, sections) =
+                        patch_project_in_data(data, "project", patch.as_object().unwrap())?;
+                    Ok((
+                        (),
+                        ProjectMutationRows {
+                            projects: vec![project],
+                            tasks,
+                            sections,
+                            ..Default::default()
+                        },
+                    ))
+                },
+            )
+            .unwrap();
+        };
+
+        let live = read();
+        let (answer, saved) = task_action("restore");
+        assert_eq!(read(), live, "restore of a live task");
+        assert_eq!(answer, find_task(&live, "task").unwrap());
+        assert!(!saved, "restore of a live task");
+
+        for action in ["delete", "restore", "complete", "archive"] {
+            let before = find_task(&read(), "task").unwrap();
+            let (_, saved) = task_action(action);
+            let stored = read();
+            let task = find_task(&stored, "task").unwrap();
+            assert!(saved, "{action}");
+            assert_eq!(
+                task["rev"].as_i64(),
+                before["rev"].as_i64().map(|rev| rev + 1),
+                "{action}"
+            );
+            let (answer, saved) = task_action(action);
+            assert_eq!(read(), stored, "repeated {action}");
+            assert_eq!(answer, task, "repeated {action}");
+            assert!(!saved, "repeated {action}");
+        }
+
+        let repeats: [(&str, &dyn Fn()); 3] = [
+            ("delete project", &|| project_action(false)),
+            ("restore project", &|| project_action(true)),
+            ("archive project", &archive_project),
+        ];
+        for (name, act) in repeats {
+            let before = read();
+            act();
+            let stored = read();
+            assert_ne!(stored, before, "{name}");
+            act();
+            assert_eq!(read(), stored, "repeated {name}");
         }
     }
 

@@ -64,12 +64,12 @@ function usage(exitCode: number) {
         '  bun run scripts/mindwtr-cli.ts -- projects',
         '',
         'Options:',
-        '  --data <path>  Override data.json location',
-        '  --db <path>    Override mindwtr.db location',
+        '  --data <path>  Open the library of this data.json',
+        '  --db <path>    Open the library of this mindwtr.db',
         '',
         'Environment:',
-        '  MINDWTR_DATA     Override data.json location (if --data is omitted)',
-        '  MINDWTR_DB_PATH  Override mindwtr.db location (if --db is omitted)',
+        '  MINDWTR_DATA     Same as --data (if --data and --db are omitted)',
+        '  MINDWTR_DB_PATH  Same as --db (if --data and --db are omitted)',
     ];
     console.log(lines.join('\n'));
     process.exit(exitCode);

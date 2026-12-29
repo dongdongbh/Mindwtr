@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, s
 import { tmpdir } from 'os';
 import { join } from 'path';
 
-import { resolveMindwtrDataPath, resolveMindwtrDbPath } from './mindwtr-paths';
+import { resolveMindwtrDataPath, resolveMindwtrDbPath, resolveMindwtrStoragePaths } from './mindwtr-paths';
 
 const originalPlatform = process.platform;
 const originalEnv = {
@@ -98,6 +98,34 @@ describe('automation script database discovery', () => {
         rmSync(record);
         rmSync(standard);
         expect(resolveMindwtrDbPath()).toBe(otherLibrary);
+    });
+    test.skipIf(process.platform !== 'linux')('refuses a path straight into the chosen data folder while it is missing or being moved', () => {
+        const { chosen, record } = makeMovedLibrary();
+        const linkToChosen = `${chosen}-link`;
+        symlinkSync(chosen, linkToChosen);
+        const straightPaths = [chosen, linkToChosen].flatMap((folder) => [
+            { dataPath: join(folder, 'data.json') },
+            { dbPath: join(folder, 'mindwtr.db') },
+            { dbPath: join(folder, 'workspaces', 'w1', 'mindwtr.db') },
+        ]);
+        const id = 'a'.repeat(16);
+        const target = `${chosen}-new`;
+        const current = { id, folder: chosen };
+        const targetPath = { dataPath: join(target, 'data.json'), dbPath: join(target, 'mindwtr.db') };
+        for (const path of straightPaths) expect(() => resolveMindwtrStoragePaths(path)).not.toThrow();
+
+        renameSync(chosen, `${chosen}-away`);
+        for (const path of straightPaths.slice(0, 3)) expect(() => resolveMindwtrStoragePaths(path)).toThrow('data folder');
+        expect(existsSync(chosen)).toBe(false);
+        renameSync(`${chosen}-away`, chosen);
+
+        writeFileSync(record, JSON.stringify({ current, pending: { id, target, phase: 'switching' } }));
+        for (const path of [...straightPaths, targetPath]) expect(() => resolveMindwtrStoragePaths(path)).toThrow('data folder');
+        for (const phase of ['requested', 'copying']) {
+            writeFileSync(record, JSON.stringify({ current, pending: { id, target, phase } }));
+            expect(() => resolveMindwtrStoragePaths(targetPath)).toThrow('data folder');
+            for (const path of straightPaths) expect(() => resolveMindwtrStoragePaths(path)).not.toThrow();
+        }
     });
     test('prefers the data/ subfolder on Windows over a flat root an older version left behind', () => {
         process.env.HOME = makeTempDir();
@@ -235,6 +263,31 @@ describe('automation script explicit paths', () => {
 
         expect(resolveMindwtrDataPath(pinned)).toBe(pinned);
         expect(readFileSync(unrelated, 'utf8')).toBe(contents);
+    });
+
+    test('takes the data.json beside the named database, and a named option outranks the environment', () => {
+        const root = makeTempDir();
+        const pathsIn = (name: string) => ({ dataPath: join(root, name, 'data.json'), dbPath: join(root, name, 'mindwtr.db') });
+        clearOverrides();
+        process.env.HOME = root;
+        process.env.XDG_DATA_HOME = join(root, 'share');
+        process.env.XDG_CONFIG_HOME = join(root, 'config');
+        const other = pathsIn('other');
+        expect(resolveMindwtrStoragePaths({ dbPath: other.dbPath })).toEqual(other);
+        expect(resolveMindwtrStoragePaths({ dataPath: other.dataPath })).toEqual(other);
+        expect(resolveMindwtrStoragePaths({ dataPath: other.dataPath, dbPath: join(root, 'split.db') }))
+            .toEqual({ dataPath: other.dataPath, dbPath: join(root, 'split.db') });
+        for (const name of ['MINDWTR_DB_PATH', 'MINDWTR_DB']) {
+            process.env[name] = pathsIn(name).dbPath;
+            expect(resolveMindwtrStoragePaths()).toEqual(pathsIn(name));
+            expect(resolveMindwtrStoragePaths({ dataPath: other.dataPath })).toEqual(other);
+            delete process.env[name];
+        }
+        process.env.MINDWTR_DATA = pathsIn('environment').dataPath;
+        expect(resolveMindwtrStoragePaths()).toEqual(pathsIn('environment'));
+        expect(resolveMindwtrStoragePaths({ dbPath: other.dbPath })).toEqual(other);
+        process.env.MINDWTR_DB_PATH = join(root, 'split.db');
+        expect(resolveMindwtrStoragePaths()).toEqual({ dataPath: pathsIn('environment').dataPath, dbPath: join(root, 'split.db') });
     });
 
     test('honours MINDWTR_DB_PATH and MINDWTR_DATA the same way', () => {

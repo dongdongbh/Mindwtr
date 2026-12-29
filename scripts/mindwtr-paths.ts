@@ -26,16 +26,28 @@ export function resolveMindwtrDataPath(overridePath?: string): string {
     return findDesktopFile(DATA_FILE_NAME) ?? join(getDesktopProfileDirs()[0], DATA_FILE_NAME);
 }
 
-export function resolveMindwtrDbPath(overridePath?: string, dataPath?: string): string {
+export function resolveMindwtrDbPath(overridePath?: string): string {
     const explicit = overridePath || process.env.MINDWTR_DB_PATH || process.env.MINDWTR_DB;
     if (explicit) return withSiblingLayoutFallback(resolve(explicit));
-    if (dataPath) return join(dirname(resolve(dataPath)), DB_FILE_NAME);
 
     return findDesktopFile(DB_FILE_NAME) ?? join(getDesktopProfileDirs()[0], DB_FILE_NAME);
 }
 
+function dataPathBesideDb(dbPath: string): string {
+    const dbFileName = basename(dbPath);
+    return join(dirname(dbPath), dbFileName === DB_FILE_NAME ? DATA_FILE_NAME : `${dbFileName}.json`);
+}
+
 export function resolveMindwtrStoragePaths(options?: { dataPath?: string; dbPath?: string }) {
-    const dataPath = resolveMindwtrDataPath(options?.dataPath);
-    const dbPath = resolveMindwtrDbPath(options?.dbPath, dataPath);
+    const named = options?.dataPath || options?.dbPath ? options : {
+        dataPath: process.env.MINDWTR_DATA,
+        dbPath: process.env.MINDWTR_DB_PATH || process.env.MINDWTR_DB,
+    };
+    if (named.dbPath && !named.dataPath) {
+        const dbPath = resolveMindwtrDbPath(named.dbPath);
+        return { dataPath: dataPathBesideDb(dbPath), dbPath };
+    }
+    const dataPath = resolveMindwtrDataPath(named.dataPath);
+    const dbPath = named.dbPath ? resolveMindwtrDbPath(named.dbPath) : join(dirname(dataPath), DB_FILE_NAME);
     return { dataPath, dbPath };
 }
