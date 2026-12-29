@@ -1,7 +1,7 @@
 import type { AppData, Attachment, PendingRemoteAttachmentDelete, Project, Task } from './types';
 import { applyAttachmentPatches, normalizePendingRemoteDeletes, type LocalAttachmentPresence } from './attachment-transfer';
 import { logInfo } from './logger';
-import { staleContentHashOfUnsentEdit } from './attachment-change-detection';
+import { awaitsReturnOfUnsentEdit, staleContentHashOfUnsentEdit } from './attachment-change-detection';
 import { isSha256Hex } from './attachment-hash';
 import { isFileSyncGenerationCloudKey } from './attachment-paths';
 import { getErrorStatus } from './sync-runtime-utils';
@@ -343,16 +343,49 @@ const attachmentWithoutLostUpload = (attachment: Attachment, owner: Task | Proje
 export async function dropLostAttachmentUploads(
     data: AppData,
     isUploadSourceGone: (attachment: Attachment) => Promise<boolean>,
-): Promise<{ data: AppData; dropped: number }> {
+): Promise<{ data: AppData; dropped: Attachment[] }> {
     const patches = new Map<string, Attachment>();
+    const dropped: Attachment[] = [];
     for (const owner of [...data.tasks, ...data.projects]) {
         for (const attachment of owner.attachments ?? []) {
             if (attachment.kind !== 'file' || attachment.deletedAt) continue;
             if (!attachment.cloudKey || attachment.pendingContentUpload !== true) continue;
-            if (await isUploadSourceGone(attachment)) patches.set(attachment.id, attachmentWithoutLostUpload(attachment, owner));
+            if (!await isUploadSourceGone(attachment)) continue;
+            patches.set(attachment.id, attachmentWithoutLostUpload(attachment, owner));
+            dropped.push(attachment);
         }
     }
-    return { data: applyAttachmentPatches(data, patches), dropped: patches.size };
+    return { data: applyAttachmentPatches(data, patches), dropped };
+}
+
+const isChangedByAnotherDevice = (serverRow: Attachment, droppedUpload: Attachment): boolean => (
+    normalizedFileHash(serverRow) !== normalizedFileHash(droppedUpload)
+    && (serverRow.contentRev ?? 0) >= (droppedUpload.contentRev ?? 0)
+);
+
+export function preferServerVersionsToDroppedUploads(
+    merged: AppData,
+    serverData: AppData,
+    droppedUploads: ReadonlyMap<string, Attachment>,
+): { data: AppData; preferred: number } {
+    const onServer = new Map([...serverData.tasks, ...serverData.projects]
+        .flatMap((owner) => owner.attachments ?? [])
+        .filter((attachment) => !attachment.deletedAt)
+        .map((attachment) => [attachment.id, attachment]));
+    let preferred = 0;
+    const preferServerVersion = (attachment: Attachment): Attachment => {
+        const droppedUpload = droppedUploads.get(attachment.id);
+        const serverRow = onServer.get(attachment.id);
+        if (!droppedUpload || !serverRow || !awaitsReturnOfUnsentEdit(attachment)) return attachment;
+        if (!isChangedByAnotherDevice(serverRow, droppedUpload)) return attachment;
+        preferred += 1;
+        return { ...attachment, staleContentHash: droppedUpload.fileHash };
+    };
+    const inOwner = <T extends Task | Project>(owner: T): T => (
+        owner.attachments ? { ...owner, attachments: owner.attachments.map(preferServerVersion) } : owner
+    );
+    const data = { ...merged, tasks: merged.tasks.map(inOwner), projects: merged.projects.map(inOwner) };
+    return { data, preferred };
 }
 
 const collectLiveFileAttachments = (data: AppData): Attachment[] => [...data.tasks, ...data.projects]
