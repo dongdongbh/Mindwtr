@@ -2893,6 +2893,7 @@ export const viOverrides: Record<string, string> = {
     "os.launcherSearch.turnOff": "Tắt",
     "os.launcherSearch.homeFirst": "Đặt Kvaesitso làm ứng dụng màn hình chính mặc định.",
     "os.launcherSearch.exposeFirst": "Bật “Hiển thị trong tìm kiếm hệ thống” trong Mindwtr, tại Cài đặt › Chung.",
+    "os.launcherSearch.appLockOn": "Mindwtr không hiển thị gì ở đây khi “Khóa ứng dụng” đang bật. Để tìm kiếm ở đây, hãy tắt “Khóa ứng dụng” trong Mindwtr, tại Cài đặt › Chung.",
     "os.quickAction.addTask": "Thêm nhiệm vụ",
     "os.quickAction.addTaskSubtitle": "Thêm nhiệm vụ vào Hộp thư đến",
     "os.permission.microphone": "Mindwtr dùng micrô để ghi âm ghi chú giọng nói.",

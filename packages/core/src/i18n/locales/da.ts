@@ -3762,6 +3762,7 @@ export const daOverrides: Record<string, string> = {
     "os.launcherSearch.turnOff": "Slå fra",
     "os.launcherSearch.homeFirst": "Vælg Kvaesitso som din standardapp til startskærmen.",
     "os.launcherSearch.exposeFirst": "Slå ”Vis i systemsøgning” til i Mindwtr under Indstillinger › Generelt.",
+    "os.launcherSearch.appLockOn": "Mindwtr viser intet her, mens ”App lås” er slået til. Slå ”App lås” fra i Mindwtr under Indstillinger › Generelt for at søge her.",
     "os.quickAction.addTask": "Tilføj opgave",
     "os.quickAction.addTaskSubtitle": "Tilføj opgave til indbakken",
     "os.permission.microphone": "Mindwtr bruger mikrofonen til at optage stemmenoter.",

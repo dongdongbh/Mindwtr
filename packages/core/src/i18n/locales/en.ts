@@ -3538,6 +3538,7 @@ const labels = {
     "os.launcherSearch.turnOff": "Turn off",
     "os.launcherSearch.homeFirst": "Set Kvaesitso as your default home app.",
     "os.launcherSearch.exposeFirst": "Turn on “Expose to system search” in Mindwtr, under Settings › General.",
+    "os.launcherSearch.appLockOn": "Mindwtr shows nothing here while “App lock” is on. To search here, turn off “App lock” in Mindwtr, under Settings › General.",
     "os.quickAction.addTask": "Add task",
     "os.quickAction.addTaskSubtitle": "Add task to Inbox",
     "os.permission.microphone": "Mindwtr uses the microphone to capture voice notes.",

@@ -52,6 +52,10 @@ internal object CoreJob {
         fun calendarSnapshot(): String? = null
 
         fun calendarPush(job: String, snapshot: String): String = "unavailable"
+
+        fun appLocked(): Boolean = false
+
+        fun withdrawSearch() {}
     }
 
 
@@ -125,6 +129,7 @@ internal object CoreJob {
         if (outcome == Outcome.Success && name != WIDGET_REFRESH) refreshWidgets()
         val taken = snapshot
         val host = calls
+        if (worked && host != null && !host.appActive()) runCatching { if (host.appLocked()) host.withdrawSearch() }
         if (worked && taken != null && host != null && !host.appActive()) runCatching { host.calendarPush(name.orEmpty(), taken) }
         return outcome
     }

@@ -26,7 +26,7 @@ export function buildShortcuts(scheme, applicationId) {
 
 export const SHORTCUT_LABELS = ['add_task', 'add_task_details', 'open_focus', 'open_search', 'open_calendar']
     .flatMap((id) => [`shortcut_${id}_long`, `shortcut_${id}_short`]);
-const APP_OS_STRINGS = ['export_backup_chooser_title', ...['title', 'message', 'allow', 'turn_off', 'home_first', 'expose_first', 'task', 'project'].map((id) => `kvaesitso_${id}`)];
+const APP_OS_STRINGS = ['export_backup_chooser_title', ...['title', 'message', 'allow', 'turn_off', 'home_first', 'expose_first', 'app_lock_on', 'task', 'project'].map((id) => `kvaesitso_${id}`)];
 const SHORTCUT_OS_STRINGS = [...SHORTCUT_LABELS, ...APP_OS_STRINGS];
 
 

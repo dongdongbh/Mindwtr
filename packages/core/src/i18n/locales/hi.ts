@@ -1996,6 +1996,7 @@ export const hiOverrides: Record<string, string> = {
     "os.launcherSearch.turnOff": "बंद करें",
     "os.launcherSearch.homeFirst": "Kvaesitso को अपना डिफ़ॉल्ट होम ऐप बनाएं।",
     "os.launcherSearch.exposeFirst": "Mindwtr में सेटिंग्स › सामान्य के अंदर “सिस्टम खोज में दिखाएं” चालू करें।",
+    "os.launcherSearch.appLockOn": "“ऐप लॉक” चालू रहने तक Mindwtr यहाँ कुछ नहीं दिखाता। यहाँ खोजने के लिए Mindwtr में सेटिंग्स › सामान्य के अंदर “ऐप लॉक” बंद करें।",
     "os.quickAction.addTask": "कार्य जोड़ें",
     "os.quickAction.addTaskSubtitle": "इनबॉक्स में कार्य जोड़ें",
     "os.permission.microphone": "Mindwtr वॉइस नोट रिकॉर्ड करने के लिए माइक्रोफ़ोन का उपयोग करता है।",

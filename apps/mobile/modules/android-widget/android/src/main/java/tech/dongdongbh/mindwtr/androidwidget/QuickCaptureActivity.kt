@@ -63,6 +63,7 @@ class QuickCaptureActivity : AppCompatActivity() {
   private var palette: WidgetPayload.Palette? = null
   private lateinit var labels: WidgetPayload.QuickCaptureLabels
   private lateinit var audioSession: QuickCaptureAudioSession
+  private var widgetListToken = ""
   private var observerToken: Any? = null
   private var visible = false
   private var rendering = false
@@ -91,6 +92,7 @@ class QuickCaptureActivity : AppCompatActivity() {
     val payload = WidgetPayloadStore.read(this)
     capturePayload = payload
     labels = payload.quickCapture
+    if (!payload.appLocked) widgetListToken = widgetList()?.let(WidgetListStore::captureText).orEmpty().trimEnd()
     audioSession = obtainAudioSession(savedInstanceState)
 
 
@@ -232,6 +234,9 @@ class QuickCaptureActivity : AppCompatActivity() {
     return kind to id
   }
 
+  private fun widgetList(): String? = widgetOrigin(intent)?.takeIf { (kind, _) -> kind == WidgetKind.TASKS }
+    ?.let { (_, id) -> WidgetListStore.baseListId(WidgetListStore.read(this, id)) }
+
   private fun captureOwner(launch: Intent): String =
     widgetOrigin(launch)?.let { (kind, id) -> "${kind.name}/$id" } ?: "standalone"
 
@@ -257,6 +262,9 @@ class QuickCaptureActivity : AppCompatActivity() {
     outState.putString(STATE_CAPTURE_STATUS, audioSession.captureStatus)
     outState.putString(STATE_DEFAULT_DESTINATION, audioSession.defaultDestination?.toJson()?.toString())
     outState.putString(STATE_SELECTED_DESTINATION, audioSession.selectedDestination?.toJson()?.toString())
+    val textFitsSavedState = input.length() + description.length() <= MAX_SAVED_STATE_TEXT
+    input.isSaveEnabled = textFitsSavedState
+    description.isSaveEnabled = textFitsSavedState
     super.onSaveInstanceState(outState)
   }
 
@@ -268,9 +276,6 @@ class QuickCaptureActivity : AppCompatActivity() {
       @Suppress("UNCHECKED_CAST")
       override fun <T : ViewModel> create(modelClass: Class<T>): T {
         require(modelClass.isAssignableFrom(AudioSessionModel::class.java))
-        val widgetId = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
-        val kind = intent.getStringExtra(WidgetRenderer.EXTRA_KIND)
-        val widgetList = if (widgetId >= 0 && kind == WidgetKind.TASKS.name) WidgetListStore.baseListId(WidgetListStore.read(appContext, widgetId)) else null
         val appLocked = capturePayload.appLocked
         val session = QuickCaptureAudioSessionStore.acquire(captureOwner(intent)) {
           lateinit var retainedSession: QuickCaptureAudioSession
@@ -317,14 +322,14 @@ class QuickCaptureActivity : AppCompatActivity() {
             defaultStatus = if (savedInstanceState != null) {
               PendingCaptureWriter.creationStatus(savedInstanceState.getString(STATE_DEFAULT_STATUS)) ?: "inbox"
             } else {
-              PendingCaptureWriter.creationStatus(widgetList) ?: "inbox"
+              PendingCaptureWriter.creationStatus(widgetList()) ?: "inbox"
             },
             initialCaptureStatus = savedInstanceState?.getString(STATE_CAPTURE_STATUS),
             initialDestination = savedDestination(savedInstanceState, STATE_DEFAULT_DESTINATION),
             initialSelectedDestination = savedDestination(savedInstanceState, STATE_SELECTED_DESTINATION),
             initialCatalog = capturePayload.captureDestinations,
 
-            initialTitle = if (savedInstanceState == null && !appLocked) widgetList?.let(WidgetListStore::captureText).orEmpty() else "",
+            initialTitle = if (savedInstanceState == null && widgetListToken.isNotEmpty()) "$widgetListToken " else "",
           )
           retainedSession
         }
@@ -389,7 +394,7 @@ class QuickCaptureActivity : AppCompatActivity() {
     contextsButton.isEnabled = input.isEnabled
     destinationButton.isEnabled = input.isEnabled
     val catalog = audioSession.destinationCatalog
-    val lines = QuickCaptureLines.split(snapshot.title).takeIf { it.size > 1 && snapshot.state == QuickCaptureAudioSession.State.IDLE }
+    val lines = QuickCaptureLines.split(snapshot.title, widgetListToken).takeIf { it.size > 1 && snapshot.state == QuickCaptureAudioSession.State.IDLE }
     val destination = if (lines == null) audioSession.resolveDestination() else audioSession.resolveDestination("")
     val destinationLabels = catalog?.labels
     val destinationName = destination?.projectToCreate ?: when (destination?.destination?.kind) {
@@ -398,12 +403,13 @@ class QuickCaptureActivity : AppCompatActivity() {
       "project" -> catalog?.projects?.firstOrNull { it.id == destination.destination.id }?.title
       else -> null
     }
+    val routedTitles = (lines ?: listOf(snapshot.title)).filter { title -> title.any { it in "+!/" } }
     val needsSelection = audioSession.selectedDestination == null &&
-      (lines ?: listOf(snapshot.title)).any(QuickCaptureDestination::requiresExplicitDestination)
+      routedTitles.any { QuickCaptureDestination.requiresExplicitDestination(PendingCaptureWriter.fitTitle(it)) }
     destinationButton.text = if (needsSelection) destinationLabels?.needsSelection ?: "Choose a destination to save."
       else "${destinationLabels?.destination ?: "Destination"}: ${destinationName ?: destinationLabels?.unavailable ?: "Unavailable"}"
     destinationButton.visibility = if (capturePayload.appLocked) View.GONE else View.VISIBLE
-    val destinationsKnown = lines?.all { audioSession.resolveDestination(it) != null } ?: (destination != null)
+    val destinationsKnown = destination != null && (lines == null || routedTitles.all { audioSession.resolveDestination(it) != null })
     save.isEnabled = save.isEnabled && (destinationsKnown || capturePayload.appLocked)
     save.alpha = if (save.isEnabled) 1f else 0.5f
     if (!input.isEnabled && contextPanel.visibility == View.VISIBLE) contextPanel.visibility = View.GONE
@@ -589,8 +595,8 @@ class QuickCaptureActivity : AppCompatActivity() {
       QuickCaptureAudioSession.State.IDLE -> Unit
       else -> return
     }
-    val title = input.text?.toString().orEmpty()
-    val lines = QuickCaptureLines.split(title)
+    val title = QuickCaptureLines.withoutLoneToken(input.text?.toString().orEmpty(), widgetListToken)
+    val lines = QuickCaptureLines.split(title, widgetListToken)
     if (lines.size > 1) askAboutLines(title, lines) else saveTasks(listOf(title))
   }
 
@@ -651,6 +657,7 @@ class QuickCaptureActivity : AppCompatActivity() {
   companion object {
     private const val TAG = "Mindwtr"
     private const val MAX_CONTEXT_MATCHES = 8
+    private const val MAX_SAVED_STATE_TEXT = 100_000
 
 
     internal fun contextChoices(options: List<WidgetPayload.SavedFilterOption>, text: String, query: String): List<Pair<String, String>> {

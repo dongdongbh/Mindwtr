@@ -1142,6 +1142,7 @@ export const nlOverrides: Record<string, string> = {
     "os.launcherSearch.turnOff": "Uitschakelen",
     "os.launcherSearch.homeFirst": "Stel Kvaesitso in als je standaard startscherm-app.",
     "os.launcherSearch.exposeFirst": "Schakel “Zichtbaar maken voor systeemzoekopdracht” in Mindwtr in, onder Instellingen › Algemeen.",
+    "os.launcherSearch.appLockOn": "Mindwtr toont hier niets zolang “App-vergrendeling” aanstaat. Schakel “App-vergrendeling” in Mindwtr uit, onder Instellingen › Algemeen, om hier te zoeken.",
     "os.quickAction.addTask": "Taak toevoegen",
     "os.quickAction.addTaskSubtitle": "Taak toevoegen aan Inbox",
     "os.permission.microphone": "Mindwtr gebruikt de microfoon om spraaknotities op te nemen.",

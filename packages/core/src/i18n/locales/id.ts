@@ -3495,6 +3495,7 @@ export const idOverrides: Record<string, string> = {
     "os.launcherSearch.turnOff": "Matikan",
     "os.launcherSearch.homeFirst": "Jadikan Kvaesitso aplikasi layar utama default Anda.",
     "os.launcherSearch.exposeFirst": "Nyalakan “Tampilkan di pencarian sistem” di Mindwtr, di Pengaturan › Umum.",
+    "os.launcherSearch.appLockOn": "Mindwtr tidak menampilkan apa pun di sini selama “Kunci aplikasi” aktif. Untuk mencari di sini, matikan “Kunci aplikasi” di Mindwtr, di Pengaturan › Umum.",
     "os.quickAction.addTask": "Tambah tugas",
     "os.quickAction.addTaskSubtitle": "Tambah tugas ke Kotak Masuk",
     "os.permission.microphone": "Mindwtr menggunakan mikrofon untuk merekam catatan suara.",

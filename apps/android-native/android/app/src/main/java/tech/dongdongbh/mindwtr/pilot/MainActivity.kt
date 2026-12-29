@@ -246,10 +246,11 @@ class MainActivity : FragmentActivity() {
 
                 val screenDialogs = window.contentDialogs(panes.content ?: panes.task ?: window.contentFrame)
                 CompositionLocalProvider(LocalDialogPlace provides window.dialogPlace(panes.task?.takeIf { open != null } ?: screenDialogs)) {
-                    LinkCopyAlert()
-                    LinkQuestionAlert()
-
-                    if (writable) AttachmentOverlays(model)
+                    if (writable) {
+                        LinkCopyAlert()
+                        LinkQuestionAlert()
+                        AttachmentOverlays(model)
+                    }
                 }
 
                 CompositionLocalProvider(LocalDialogPlace provides window.dialogPlace(screenDialogs)) {

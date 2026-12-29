@@ -91,6 +91,16 @@ class QuickCaptureAudioTest {
   }
 
   @Test
+  fun aLongTextWithARecordingKeepsItsRestInTheDescription() {
+    val filesDir = tempFilesDir()
+    val queued = PendingCaptureWriter.publishAudio(filesDir, stageDraft(filesDir), "x".repeat(2500), "Typed note")
+
+    val json = JSONObject(queued.readText())
+    assertEquals("x".repeat(2000), json.getString("title"))
+    assertEquals("x".repeat(500) + "\nTyped note", json.getString("note"))
+  }
+
+  @Test
   fun failedJsonPublicationKeepsFinalWavForSameUuidRetry() {
     val filesDir = tempFilesDir()
     val draft = stageDraft(filesDir)

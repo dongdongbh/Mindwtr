@@ -3454,6 +3454,7 @@ export const zhHans: Record<string, string> = {
     "os.launcherSearch.turnOff": "关闭",
     "os.launcherSearch.homeFirst": "请将 Kvaesitso 设为默认主屏幕应用。",
     "os.launcherSearch.exposeFirst": "请在 Mindwtr 的“设置 › 通用”中打开“在系统搜索中显示”。",
+    "os.launcherSearch.appLockOn": "“应用锁”开启时，Mindwtr 不会在这里显示任何内容。要在这里搜索，请在 Mindwtr 的“设置 › 通用”中关闭“应用锁”。",
     "os.quickAction.addTask": "添加任务",
     "os.quickAction.addTaskSubtitle": "添加任务到收集箱",
     "os.permission.microphone": "Mindwtr 使用麦克风录制语音笔记。",

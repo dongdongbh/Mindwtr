@@ -126,12 +126,19 @@ class PendingCaptureWriterTest {
   }
 
   @Test
-  fun capsTheTitleAtTwoThousandCharacters() {
+  fun aLongTitleKeepsItsRestAtTheStartOfTheDescription() {
     val filesDir = tempFilesDir()
+    fun saved(title: String, note: String = "") = JSONObject(PendingCaptureWriter.write(filesDir, title, note = note)!!.readText())
+      .let { it.getString("title") to it.optString("note") }
 
-    val written = PendingCaptureWriter.write(filesDir, "x".repeat(2500))
-
-    assertEquals(2000, JSONObject(written!!.readText()).getString("title").length)
+    assertEquals("x".repeat(2000) to "x".repeat(500), saved("x".repeat(2500)))
+    assertEquals("x".repeat(1999) to "\uD83D\uDE00y", saved("x".repeat(1999) + "\uD83D\uDE00y"))
+    val words = List(500) { "word$it" }
+    val (title, note) = saved(words.joinToString(" "), "Typed note")
+    assertTrue(title.length in 1990..2000)
+    assertEquals(words, "$title ${note.lines().first()}".split(" "))
+    assertEquals("Typed note", note.lines().drop(1).single())
+    assertEquals("x".repeat(2000) to "", saved("x".repeat(2000)))
   }
 
   @Test

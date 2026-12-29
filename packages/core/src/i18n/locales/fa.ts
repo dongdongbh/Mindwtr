@@ -3491,6 +3491,7 @@ export const faOverrides: Record<string, string> = {
     "os.launcherSearch.turnOff": "خاموش کردن",
     "os.launcherSearch.homeFirst": "Kvaesitso را برنامهٔ پیش‌فرض صفحهٔ اصلی کنید.",
     "os.launcherSearch.exposeFirst": "در Mindwtr، در تنظیمات › عمومی، «نمایش در جستجوی سیستم» را روشن کنید.",
+    "os.launcherSearch.appLockOn": "تا وقتی «قفل برنامه» روشن است، Mindwtr اینجا چیزی نشان نمی‌دهد. برای جستجو در اینجا، «قفل برنامه» را در Mindwtr، در تنظیمات › عمومی، خاموش کنید.",
     "os.quickAction.addTask": "افزودن کار",
     "os.quickAction.addTaskSubtitle": "افزودن کار به صندوق ورودی",
     "os.permission.microphone": "Mindwtr برای ضبط یادداشت‌های صوتی از میکروفون استفاده می‌کند.",

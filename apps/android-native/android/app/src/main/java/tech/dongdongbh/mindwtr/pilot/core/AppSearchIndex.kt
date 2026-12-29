@@ -16,6 +16,7 @@ import androidx.appsearch.app.SearchSpec
 import androidx.appsearch.app.SetSchemaRequest
 import androidx.appsearch.platformstorage.PlatformStorage
 import com.google.common.util.concurrent.ListenableFuture
+import java.util.concurrent.CompletableFuture
 import java.util.concurrent.Executor
 import java.util.concurrent.TimeUnit
 
@@ -262,6 +263,15 @@ object MindwtrAppSearchIndex {
     } finally {
       results.close()
     }
+  }
+
+  internal fun withdraw(context: Context): Boolean {
+    val session = getSession(context)?.get(5, TimeUnit.SECONDS) ?: return false
+    if (!hasDocuments(session)) return false
+    val wiped = CompletableFuture<Unit>()
+    wipeAll(context) { result -> result.fold(wiped::complete, wiped::completeExceptionally) }
+    wiped.get(10, TimeUnit.SECONDS)
+    return true
   }
 
   internal fun launcherResults(context: Context, title: String?, id: String?): List<MindwtrAppSearchDoc> {

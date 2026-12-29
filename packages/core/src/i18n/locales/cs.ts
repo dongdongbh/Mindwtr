@@ -2827,6 +2827,7 @@ export const csOverrides: Record<string, string> = {
     "os.launcherSearch.turnOff": "Vypnout",
     "os.launcherSearch.homeFirst": "Nastavte Kvaesitso jako výchozí domovskou aplikaci.",
     "os.launcherSearch.exposeFirst": "Zapněte v Mindwtr „Zpřístupnit systémovému vyhledávání“ v části Nastavení › Obecné.",
+    "os.launcherSearch.appLockOn": "Dokud je zapnutý „Zámek aplikace“, Mindwtr tady nic neukazuje. Chcete-li tu hledat, vypněte v Mindwtr „Zámek aplikace“ v části Nastavení › Obecné.",
     "os.quickAction.addTask": "Přidat úkol",
     "os.quickAction.addTaskSubtitle": "Přidat úkol do schránky",
     "os.permission.microphone": "Mindwtr používá mikrofon k nahrávání hlasových poznámek.",

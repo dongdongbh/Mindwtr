@@ -2047,6 +2047,7 @@ export const trOverrides: Record<string, string> = {
     "os.launcherSearch.turnOff": "Kapat",
     "os.launcherSearch.homeFirst": "Kvaesitso'yu varsayılan ana ekran uygulamanız yapın.",
     "os.launcherSearch.exposeFirst": "Mindwtr'da Ayarlar › Genel altında “Sistem aramasına aç” ayarını açın.",
+    "os.launcherSearch.appLockOn": "“Uygulama kilidi” açıkken Mindwtr burada hiçbir şey göstermez. Burada arama yapmak için Mindwtr'da Ayarlar › Genel altında “Uygulama kilidi” ayarını kapatın.",
     "os.quickAction.addTask": "Görev ekle",
     "os.quickAction.addTaskSubtitle": "Gelen kutusuna görev ekle",
     "os.permission.microphone": "Mindwtr, sesli not kaydetmek için mikrofonu kullanır.",

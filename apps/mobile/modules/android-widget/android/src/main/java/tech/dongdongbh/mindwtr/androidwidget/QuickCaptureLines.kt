@@ -7,10 +7,27 @@ internal object QuickCaptureLines {
   private val blankLine = Regex("""\n[ \t]*\n""")
   private val noteCommand = Regex("""(?:^|\s)/note:""", RegexOption.IGNORE_CASE)
 
-  fun split(text: String): List<String> {
-    val normalized = normalized(text)
+  fun split(text: String, listToken: String = ""): List<String> {
+    val normalized = withoutLoneToken(text, listToken)
     val lines = trimmedLines(normalized)
-    return if (lines.isNotEmpty() && blankLine.containsMatchIn(normalized)) listOf(lines.joinToString(" ")) else lines
+    if (lines.isNotEmpty() && blankLine.containsMatchIn(normalized)) return listOf(lines.joinToString(" "))
+    if (listToken.isEmpty() || lines.isEmpty()) return lines
+    val held = heldToken(listToken)
+    if (held.find(lines.first())?.range?.first != 0) return lines
+    return lines.map { if (held.containsMatchIn(it)) it else "$listToken $it" }
+  }
+
+  fun withoutLoneToken(text: String, listToken: String): String {
+    val normalized = normalized(text)
+    if (listToken.isEmpty()) return normalized
+    return normalized.replace(Regex("""^\s*${Regex.escape(listToken)}[ \t]*\n\s*(?=\S)""")) { "$listToken " }
+  }
+
+  private fun heldToken(listToken: String): Regex {
+    val marker = listToken.first()
+    val name = Regex.escape(listToken.drop(1).trim('"'))
+    val plain = if (listToken.contains('"')) "" else """$name(?![\p{L}\p{N}_/-])|"""
+    return Regex("""(?:^|\s)$marker(?:$plain"$name")""", RegexOption.IGNORE_CASE)
   }
 
   fun asOneTask(text: String, typedNote: String): OneTask {

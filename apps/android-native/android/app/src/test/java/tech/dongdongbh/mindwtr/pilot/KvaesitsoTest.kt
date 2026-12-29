@@ -14,7 +14,7 @@ class KvaesitsoTest {
   private val requests = listOf(listOf("search"), listOf("root", "task:1"), listOf("refresh"))
 
   private fun assertNothingIsRead(allowed: Boolean) {
-    for (path in requests) assertNull(launcherAnswer(allowed, path, "Milk", "task:1", "mindwtr") { _, _ -> throw AssertionError("The index was read for $path") })
+    for (path in requests) assertNull(launcherAnswer(allowed, false, path, "Milk", "task:1", "mindwtr") { _, _ -> throw AssertionError("The index was read for $path") })
   }
 
   @Test fun onlyTheEnabledDefaultLauncherCanRead() {
@@ -42,23 +42,39 @@ class KvaesitsoTest {
   @Test fun nothingIsReadBelowAndroid12() = assertNothingIsRead(canSearch(home, home, true, false))
 
   @Test fun anEmptyIndexGivesNoResult() {
-    for (path in requests) assertEquals(emptyList<MindwtrAppSearchDoc>(), launcherAnswer(true, path, "Milk", "task:1", "mindwtr") { _, _ -> emptyList() })
+    for (path in requests) assertEquals(emptyList<MindwtrAppSearchDoc>(), launcherAnswer(true, false, path, "Milk", "task:1", "mindwtr") { _, _ -> emptyList() })
   }
 
   @Test fun eachRequestLooksUpItsOwnItem() {
     val asked = mutableListOf<Pair<String?, String?>>()
-    for (path in requests) assertEquals(listOf(milk), launcherAnswer(true, path, "Milk", "task:1", "mindwtr") { title, id -> asked += title to id; listOf(milk) })
+    for (path in requests) assertEquals(listOf(milk), launcherAnswer(true, false, path, "Milk", "task:1", "mindwtr") { title, id -> asked += title to id; listOf(milk) })
     assertEquals(listOf("title:Milk" to null, null to "task:1", null to "task:1"), asked)
   }
 
   @Test fun aFailedLookupIsNotAnEmptyAnswer() {
-    val answers = requests.map { path -> launcherAnswer(true, path, "Milk", "task:1", "mindwtr") { _, _ -> throw IllegalStateException("AppSearch is away") } }
+    val answers = requests.map { path -> launcherAnswer(true, false, path, "Milk", "task:1", "mindwtr") { _, _ -> throw IllegalStateException("AppSearch is away") } }
     assertEquals(listOf(null, listOf(untitled), null), answers)
   }
 
   @Test fun aSavedItemStaysWithoutItsTitleWhileTheIndexIsNotFilled() {
-    val answers = requests.map { path -> launcherAnswer(true, path, "Milk", "task:1", "mindwtr") { _, _ -> throw AppSearchIndexNotFilled() } }
+    val answers = requests.map { path -> launcherAnswer(true, false, path, "Milk", "task:1", "mindwtr") { _, _ -> throw AppSearchIndexNotFilled() } }
     assertEquals(listOf(null, listOf(untitled), listOf(untitled)), answers)
+  }
+
+  @Test fun whileAppLockIsOnOrUnknownTheIndexIsNotReadAndASavedItemHasNoTitle() {
+    for (appLocked in listOf(true, null)) {
+      val answers = requests.map { path ->
+        launcherAnswer(true, appLocked, path, "Milk", "task:1", "mindwtr") { _, _ -> throw AssertionError("The index was read for $path") }
+      }
+      assertEquals(listOf(null, listOf(untitled), listOf(untitled)), answers)
+    }
+  }
+
+  @Test fun theSetupMessageNamesWhatReallyStopsTheSearch() {
+    assertEquals(R.string.kvaesitso_home_first, launcherSetupMessage(isHome = false, exposed = false, appLocked = true))
+    assertEquals(R.string.kvaesitso_expose_first, launcherSetupMessage(isHome = true, exposed = false, appLocked = true))
+    assertEquals(R.string.kvaesitso_app_lock_on, launcherSetupMessage(isHome = true, exposed = true, appLocked = true))
+    for (appLocked in listOf(false, null)) assertNull(launcherSetupMessage(isHome = true, exposed = true, appLocked = appLocked))
   }
 
   @Test fun anUntitledItemOpensTheSameItem() {
@@ -109,11 +125,11 @@ class KvaesitsoTest {
   }
 
   @Test fun aRefreshWithoutAnIdIsNotAnEmptyAnswer() =
-    assertNull(launcherAnswer(true, listOf("refresh"), null, null, "mindwtr") { _, _ -> throw AssertionError("The index was read") })
+    assertNull(launcherAnswer(true, false, listOf("refresh"), null, null, "mindwtr") { _, _ -> throw AssertionError("The index was read") })
 
   @Test fun anUnknownRequestReadsNothing() {
     for (path in listOf(emptyList(), listOf("root"), listOf("search", "x"), listOf("other"))) {
-      assertEquals(emptyList<MindwtrAppSearchDoc>(), launcherAnswer(true, path, "Milk", "task:1", "mindwtr") { _, _ -> throw AssertionError("The index was read for $path") })
+      assertEquals(emptyList<MindwtrAppSearchDoc>(), launcherAnswer(true, false, path, "Milk", "task:1", "mindwtr") { _, _ -> throw AssertionError("The index was read for $path") })
     }
   }
 
