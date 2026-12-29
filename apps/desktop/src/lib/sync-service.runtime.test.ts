@@ -2779,14 +2779,15 @@ describe('desktop sync-service runtime', () => {
         const NEWEST = ['a at revision 5', 'b at revision 5'];
 
         const BOBS_FILE = 'C:\\Users\\Bob\\AppData\\Roaming\\mindwtr\\data\\attachments\\att-1.txt';
-        it.each(([...SERVICES, 'File'] as const).flatMap((service) => ([
-            ['this computer', '/data/mindwtr/attachments/att-1.txt'],
-            ['another computer', BOBS_FILE],
-        ] as const).map(([owner, uri]) => ({ service, owner, uri }))))('$service sync works after a backup of $owner is restored without the attached file', async ({ service, uri }) => {
+        const expectSyncAfterRestore = async (service: typeof SERVICES[number] | 'File', uri: string, presentPath: string | null) => {
             const { SyncService, state } = await openSyncedLibrary(service);
+            const serverHash = (presentPath ? 'a' : 'b').repeat(64);
+            const [message, releaseCheck] = presentPath
+                ? ['Attachment uploads that the server already has left out', 'v1.4.2/upload-already-on-server']
+                : ['Attachment uploads without a file on this device dropped', 'v1.4.2/lost-upload-dropped'];
             fsMocks.exists.mockImplementation(async (path: string) => {
                 if (/^[A-Z]:/.test(path)) throw new Error(`forbidden path: ${path}`);
-                return false;
+                return path === presentPath || presentPath?.endsWith(`/${path}`) === true;
             });
             syncFsMocks.exists.mockResolvedValue(false);
             const attached: Attachment = {
@@ -2798,25 +2799,39 @@ describe('desktop sync-service runtime', () => {
                 ...data, tasks: data.tasks.map((task) => (task.id === 'a' ? { ...task, title, attachments: [attachment] } : task)),
             });
             replaceDatabase(state, withAttachment(libraryAt(6), {
-                ...attached, contentRev: 1, contentMtimeMs: 1, contentSize: 3, pendingContentUpload: true, updatedAt: '2026-04-06T00:00:00.000Z',
+                ...attached, contentRev: 2, contentMtimeMs: 1, contentSize: 3, pendingContentUpload: true, updatedAt: '2026-04-06T00:00:00.000Z',
             }, 'typed after the restore'));
-            state.remote = withAttachment(libraryAt(5), { ...attached, uri: '', localStatus: undefined, contentRev: 1, fileHash: 'b'.repeat(64) }, 'before');
+            state.remote = withAttachment(libraryAt(5), { ...attached, uri: '', localStatus: undefined, contentRev: 1, fileHash: serverHash }, 'before');
 
             expect(await SyncService.performSync()).toMatchObject({ success: true });
 
             const [task] = state.remote!.tasks.filter((item) => item.id === 'a');
             expect(task.title).toBe('typed after the restore');
             expect(task.attachments).toHaveLength(1);
-            expect(task.attachments![0]).toMatchObject({ cloudKey: attached.cloudKey, contentRev: 1, fileHash: 'b'.repeat(64) });
+            expect(task.attachments![0]).toMatchObject({ cloudKey: attached.cloudKey, contentRev: 1, fileHash: serverHash });
             expect(task.attachments![0].deletedAt).toBeUndefined();
             expect(logInfoMock).toHaveBeenCalledWith(
-                'Attachment uploads without a file on this device dropped',
-                expect.objectContaining({ extra: expect.objectContaining({ releaseCheck: 'v1.4.2/lost-upload-dropped', count: '1' }) }),
+                message,
+                expect.objectContaining({ extra: expect.objectContaining({ releaseCheck, count: '1' }) }),
             );
             expect(state.local.tasks.find((item) => item.id === 'a')?.attachments?.[0].pendingContentUpload).toBeUndefined();
 
             expect(await SyncService.performSync()).toMatchObject({ success: true });
-            expect(logInfoMock.mock.calls.filter(([message]) => message === 'Attachment uploads without a file on this device dropped')).toHaveLength(1);
+            expect(logInfoMock.mock.calls.filter(([logged]) => logged === message)).toHaveLength(1);
+        };
+
+        it.each(([...SERVICES, 'File'] as const).flatMap((service) => ([
+            ['this computer', '/data/mindwtr/attachments/att-1.txt'],
+            ['another computer', BOBS_FILE],
+        ] as const).map(([owner, uri]) => ({ service, owner, uri }))))('$service sync works after a backup of $owner is restored without the attached file', async ({ service, uri }) => {
+            await expectSyncAfterRestore(service, uri, null);
+        });
+
+        it.each(([...SERVICES, 'File'] as const).flatMap((service) => ([
+            ['a copy of the file of another computer', BOBS_FILE, `/data/mindwtr/attachments/${FILE_NAME}`],
+            ['a file outside the folders of the app', '/home/me/doc.txt', '/home/me/doc.txt'],
+        ] as const).map(([held, uri, presentPath]) => ({ service, held, uri, presentPath }))))('$service sync works after a restore on a computer that holds $held', async ({ service, uri, presentPath }) => {
+            await expectSyncAfterRestore(service, uri, presentPath);
         });
 
         it.each(['WebDAV', 'Dropbox', 'self-hosted', 'File'] as const)('brings every %s task back when the app starts with a new empty database', async (service) => {

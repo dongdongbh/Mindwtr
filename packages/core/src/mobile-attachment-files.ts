@@ -667,6 +667,11 @@ export const createMobileAttachmentFiles = (host: MobileAttachmentFilesHost) => 
   };
 
 
+  const canUploadAttachment = async ({ uri }: Pick<Attachment, 'uri'>): Promise<boolean> => (
+    canUploadAttachmentFrom(uri) || await getLocalAttachmentPresence(uri) === 'present'
+  );
+
+
   const statAttachmentFile = async (uri: string): Promise<LocalFileStat | null> => {
     if (uri.startsWith('content://')) return null;
     try {
@@ -965,6 +970,7 @@ export const createMobileAttachmentFiles = (host: MobileAttachmentFilesHost) => 
     getAttachmentByteSize,
     getLocalAttachmentPresence,
     isAttachmentUploadSourceGone,
+    canUploadAttachment,
     statAttachmentFile,
     computeAttachmentFileHash,
     persistAttachmentLocallyDetailed,

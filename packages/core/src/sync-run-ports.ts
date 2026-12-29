@@ -367,6 +367,7 @@ export interface SyncRunPlatformHooks {
 
 
     isAttachmentUploadSourceGone?(attachment: Attachment): Promise<boolean>;
+    canUploadAttachment?(attachment: Attachment): Promise<boolean>;
 
 
     hasDeferredAttachmentWork?(): boolean;

@@ -253,6 +253,7 @@ export const createNativeAttachments = (bindings: NativeAttachmentBindings, chan
         hasCompletedPresenceReconciliation: () => files.hasCompletedAttachmentPresenceReconciliation(),
         hasPendingWork: (data, options) => files.hasPendingAttachmentSyncWork(data, options),
         isUploadSourceGone: (attachment) => files.isAttachmentUploadSourceGone(attachment),
+        canUpload: (attachment) => files.canUploadAttachment(attachment),
         runCleanup: (options) => runMobileAttachmentCleanup(options, { fs, retireLocalAttachment: bindings.retireLocalAttachment,
             deleteCloudKitAttachmentAssets: bindings.cloudKit?.deleteAttachmentAssets }),
     };

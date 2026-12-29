@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AppData, Attachment, Project, Task } from './types';
+import { computeSha256Hex } from './attachment-hash';
 import { createMemoryFileSystem, createMemoryStorage, createRecordingLog, MANAGED } from './__fixtures__/mobile-attachment-fakes';
-import { dropLostAttachmentUploads, runAttachmentCleanupLifecycle, markMissingLocalAttachmentFiles } from './attachment-cleanup';
+import { dropLostAttachmentUploads, leaveOutUploadsOnServer, runAttachmentCleanupLifecycle, markMissingLocalAttachmentFiles } from './attachment-cleanup';
 import { clearAttachmentUploadGiveUps } from './attachment-upload-refusal';
 import { serializeBackupData, validateBackupJson } from './backup-transfer';
 import { applyImportSource } from './import-runner';
@@ -33,7 +34,7 @@ type Server = { document: AppData | null; writes: number; files: Map<string, { b
 
 const createServer = (): Server => ({ document: null, writes: 0, files: new Map() });
 
-const createDevice = (server: Server, options: { name: string; data: AppData; encrypted: boolean; newLocation: boolean; hasFile?: boolean; refusesUploads?: boolean; mergingServer?: boolean; checksFilesEverySync?: boolean }) => {
+const createDevice = (server: Server, options: { name: string; data: AppData; encrypted: boolean; newLocation: boolean; hasFile?: boolean; refusesUploads?: boolean; mergingServer?: boolean; checksFilesEverySync?: boolean; keepsExistingFiles?: boolean }) => {
     const memory = createMemoryFileSystem();
     const { log } = createRecordingLog();
     const material = options.encrypted ? MATERIAL : null;
@@ -41,10 +42,13 @@ const createDevice = (server: Server, options: { name: string; data: AppData; en
         fs: memory.fs, storage: createMemoryStorage().storage, log, getSecureConfigValue: async () => null,
         fetch: vi.fn() as unknown as typeof fetch, dropboxAuth: {} as never, core: { isSandboxMode: () => false },
     });
-    const installer = { installAttachmentFileGeneration: async (staged: string, target: string) => {
+    const installer = { installAttachmentFileGeneration: async (staged: string, target: string, expected: { kind: string }, downloadSha256: string) => {
+        const existing = memory.read(target);
+        const hasOtherContent = existing && await computeSha256Hex(existing) !== downloadSha256.toLowerCase();
+        if (options.keepsExistingFiles && expected.kind === 'absent' && hasOtherContent) return { status: 'conflict', preservedPath: staged };
         await memory.fs.move(staged, target);
         return { status: 'installed' };
-    } } as never;
+    }, hashAttachmentFileGeneration: async (path: string) => ({ sha256: await computeSha256Hex(memory.read(path)!) }) } as never;
     const common = createMobileAttachmentCommon({
         fs: memory.fs, files, installer, crypto: defaultSyncCryptoPrimitives,
         encryption: { logSyncEncryptionEvent: async () => undefined, getSyncEncryptionStatus: async () => ({ state: material ? 'enabled' : 'off' }) },
@@ -133,6 +137,7 @@ const createDevice = (server: Server, options: { name: string; data: AppData; en
                     },
                 }),
                 isAttachmentUploadSourceGone: (attachment) => files.isAttachmentUploadSourceGone(attachment),
+                canUploadAttachment: (attachment) => files.canUploadAttachment(attachment),
                 shouldRunAttachmentPhase: (data) => options.checksFilesEverySync === true || files.hasPendingAttachmentSyncWork(data, { contentCheckEnabled: true }),
                 requestFollowUp: () => undefined,
                 requestFollowUpAfter: () => undefined,
@@ -723,7 +728,7 @@ describe('a backup is restored on a phone that does not have the attached file',
         ['its own path', FILE], ['a path of a computer', 'C:\\\\Users\\\\Bob\\\\attachments\\\\x.pdf'],
     ])('connects the restored library to a new location: %s', async (_label, uri) => {
         const { server, backup } = await uploadedOnComputer(false);
-        const phone = createDevice(server, { name: 'phone', data: restore(library([]), backup.replaceAll(FILE, uri)), encrypted: false, newLocation: true });
+        const phone = createDevice(server, { name: 'phone', data: restore(library([]), backup.replaceAll(FILE, uri)), encrypted: false, newLocation: true, keepsExistingFiles: true });
         for (let round = 0; round < 3; round += 1) await syncLater(phone);
 
         expect(phone.errors).toEqual([]);
@@ -756,6 +761,122 @@ describe('a backup is restored on a phone that does not have the attached file',
 
         expect(phone.memory.read(FILE)).toEqual(EDIT);
         expect(attachmentOf(phone.data)).toMatchObject({ pendingContentUpload: true });
+    });
+
+    const BOBS_PATH = 'C:\\Users\\Bob\\attachments\\x.pdf';
+    const atAddress = (backup: string, uri: string) => backup.replaceAll(FILE, JSON.stringify(uri).slice(1, -1));
+    const failReadsOf = (device: ReturnType<typeof createDevice>, prefix: string, result: () => never) => {
+        const { getInfo } = device.memory.fs;
+        device.memory.fs.getInfo = async (path) => (path.startsWith(prefix) ? result() : getInfo(path));
+    };
+    const unreadable = () => { throw new Error('invalidRequest'); };
+    const uploadsLeftOut = (device: ReturnType<typeof createDevice>) => device.logs.filter((line) => line.extra?.releaseCheck === 'v1.4.2/upload-already-on-server');
+
+    describe.each([true, false])('and cannot upload it from the address in the backup, encryption %s', (encrypted) => {
+        it.each([
+            ['a document of another app that cannot be read', 'content://provider/document/1'],
+            ['a recording in the folder of an earlier installation', 'file:///old-container/audio-captures/x.pdf'],
+        ])('syncs when the server has the same content: %s', async (_label, uri) => {
+            const { server, computer, backup } = await uploadedOnComputer(encrypted);
+            const before = structuredClone(server.files.get('attachments/x.pdf'));
+            const phone = createDevice(server, { name: 'phone', data: restore(library([]), atAddress(backup, uri)), encrypted, newLocation: false, keepsExistingFiles: true });
+            failReadsOf(phone, uri.slice(0, 12), unreadable);
+            await syncLater(phone);
+            typeOn(phone);
+            for (let round = 0; round < 3; round += 1) for (const device of [phone, computer]) await syncLater(device, DAY);
+
+            expect(phone.errors).toEqual([]);
+            expect(computer.data.tasks.find((item) => item.id === 'other')?.title).toBe('typed on the phone');
+            expect(attachmentOf(phone.data)?.pendingContentUpload).toBeUndefined();
+            expect(uploadsLeftOut(phone)).toEqual([{
+                message: 'Attachment uploads that the server already has left out',
+                extra: { releaseCheck: 'v1.4.2/upload-already-on-server', backend: 'webdav', count: '1' },
+            }]);
+            expect(server.files.get('attachments/x.pdf')).toEqual(before);
+            expect(contentOn(computer)).toEqual(BYTES);
+            expect(attachmentOf(phone.data)).toMatchObject({ uri, localStatus: 'available' });
+        });
+
+        it('syncs and keeps an edit in the copy that is here, when the backup has a path of a computer', async () => {
+            const EDIT = new Uint8Array([7, 7, 7]);
+            const { server, computer, backup } = await uploadedOnComputer(encrypted);
+            const phone = createDevice(server, { name: 'phone', data: restore(library([]), atAddress(backup, BOBS_PATH)), encrypted, newLocation: false, keepsExistingFiles: true, checksFilesEverySync: true });
+            phone.memory.put(FILE, EDIT);
+            await syncLater(phone);
+            typeOn(phone);
+            for (let round = 0; round < 3; round += 1) for (const device of [phone, computer]) await syncLater(device, DAY);
+
+            expect(phone.errors).toEqual([]);
+            expect(computer.data.tasks.find((item) => item.id === 'other')?.title).toBe('typed on the phone');
+            expect(phone.memory.read(FILE)).toEqual(EDIT);
+            expect(uploadsLeftOut(phone)).toHaveLength(1);
+        });
+
+        it('takes the file that another device replaces after the restore', async () => {
+            const { server, computer, backup } = await uploadedOnComputer(encrypted);
+            const phone = createDevice(server, { name: 'phone', data: restore(library([]), atAddress(backup, 'content://provider/document/1')), encrypted, newLocation: false, keepsExistingFiles: true });
+            failReadsOf(phone, 'content://', unreadable);
+            await syncLater(phone);
+            computer.memory.put(FILE, NEWER);
+            for (let round = 0; round < 3; round += 1) for (const device of [computer, phone]) await syncLater(device, DAY);
+
+            expect(phone.errors).toEqual([]);
+            expect(contentOn(computer)).toEqual(NEWER);
+            expect(attachmentOf(server.document!)?.fileHash).toBe(attachmentOf(computer.data)?.fileHash);
+        });
+
+        it('still waits when the server has other content', async () => {
+            const { server, computer, backup } = await uploadedOnComputer(encrypted);
+            computer.memory.put(FILE, NEWER);
+            await syncLater(computer, DAY);
+            const phone = createDevice(server, { name: 'phone', data: restore(library([]), atAddress(backup, BOBS_PATH)), encrypted, newLocation: false, keepsExistingFiles: true });
+            phone.memory.put(FILE, BYTES);
+            await syncLater(phone);
+
+            expect(phone.errors.join()).toContain('Attachment upload incomplete');
+            expect(attachmentOf(phone.data)).toMatchObject({ pendingContentUpload: true });
+            expect(uploadsLeftOut(phone)).toEqual([]);
+        });
+
+        it('a device that can upload sends the file when the server lost it', async () => {
+            const { server, backup } = await uploadedOnComputer(encrypted);
+            server.files.clear();
+            const options = { name: 'phone', data: restore(library([]), backup), encrypted, newLocation: false, keepsExistingFiles: true, hasFile: true, refusesUploads: true };
+            const phone = createDevice(server, options);
+            await syncLater(phone);
+            expect(attachmentOf(phone.data)).toMatchObject({ pendingContentUpload: true });
+            options.refusesUploads = false;
+            await syncLater(phone);
+
+            expect(server.files.has('attachments/x.pdf')).toBe(true);
+            expect(uploadsLeftOut(phone)).toEqual([]);
+        });
+    });
+
+    it('leaves out only a waiting upload of which the live server row has the same key and checksum', async () => {
+        const waiting: Attachment = { ...neverUploaded, cloudKey: 'attachments/x.pdf', fileHash: 'a'.repeat(64), contentRev: 4, contentMtimeMs: 1, contentSize: 3, pendingContentUpload: true };
+        const onServer: Attachment = { ...waiting, uri: '', localStatus: undefined, fileHash: 'A'.repeat(64), contentRev: 3, contentMtimeMs: undefined, contentSize: undefined, pendingContentUpload: undefined };
+        const kept: [Attachment, Attachment | null][] = [
+            [{ ...waiting, id: 'other-key' }, { ...onServer, cloudKey: 'attachments/other.pdf' }],
+            [{ ...waiting, id: 'other-checksum' }, { ...onServer, fileHash: 'b'.repeat(64) }],
+            [{ ...waiting, id: 'no-checksum', fileHash: undefined }, { ...onServer, fileHash: undefined }],
+            [{ ...waiting, id: 'not-waiting', pendingContentUpload: undefined }, onServer],
+            [{ ...waiting, id: 'deleted-here', deletedAt: STAMP }, onServer],
+            [{ ...waiting, id: 'deleted-there' }, { ...onServer, deletedAt: STAMP }],
+            [{ ...waiting, id: 'not-there' }, null],
+            [{ ...waiting, id: 'can-upload' }, onServer],
+        ];
+        const local = library([task('with-file', [waiting, ...kept.map(([row]) => row)]), task('trash-there', [{ ...waiting, id: 'in-trash' }])]);
+        const server = library([
+            task('with-file', [onServer, ...kept.flatMap(([{ id }, row]) => (row ? [{ ...row, id }] : []))]),
+            { ...task('trash-there', [{ ...onServer, id: 'in-trash' }]), deletedAt: STAMP },
+        ]);
+        const { data, leftOut } = await leaveOutUploadsOnServer(local, server, async ({ id }) => id === 'can-upload');
+
+        expect(leftOut).toBe(1);
+        expect(data.tasks[0].attachments![0]).toEqual({ ...waiting, contentRev: 3, pendingContentUpload: undefined });
+        expect(data.tasks[0].attachments!.slice(1)).toEqual(local.tasks[0].attachments!.slice(1));
+        expect(data.tasks[1]).toEqual(local.tasks[1]);
     });
 
     it('drops only an upload whose file is gone, and then takes the content of the sync location', async () => {

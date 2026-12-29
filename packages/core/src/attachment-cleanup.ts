@@ -1,6 +1,7 @@
 import type { AppData, Attachment, PendingRemoteAttachmentDelete, Project, Task } from './types';
 import { applyAttachmentPatches, normalizePendingRemoteDeletes, type LocalAttachmentPresence } from './attachment-transfer';
 import { logInfo } from './logger';
+import { isSha256Hex } from './attachment-hash';
 import { isFileSyncGenerationCloudKey } from './attachment-paths';
 import { getErrorStatus } from './sync-runtime-utils';
 import { sanitizeAttachmentCloudKeyForSyncMerge } from './sync-normalization';
@@ -351,6 +352,30 @@ export async function dropLostAttachmentUploads(
         }
     }
     return { data: applyAttachmentPatches(data, patches), dropped: patches.size };
+}
+
+const collectLiveFileAttachments = (data: AppData): Attachment[] => [...data.tasks, ...data.projects]
+    .filter((owner) => !owner.deletedAt)
+    .flatMap((owner) => owner.attachments ?? [])
+    .filter((attachment) => attachment.kind === 'file' && !attachment.deletedAt);
+
+const normalizedFileHash = (attachment: Attachment): string => attachment.fileHash?.trim().toLowerCase() ?? '';
+
+export async function leaveOutUploadsOnServer(
+    data: AppData,
+    serverData: AppData,
+    canUpload: (attachment: Attachment) => Promise<boolean>,
+): Promise<{ data: AppData; leftOut: number }> {
+    const onServer = new Map(collectLiveFileAttachments(serverData).map((attachment) => [attachment.id, attachment]));
+    const patches = new Map<string, Attachment>();
+    for (const attachment of collectLiveFileAttachments(data)) {
+        const serverCopy = onServer.get(attachment.id);
+        if (!attachment.cloudKey || attachment.pendingContentUpload !== true) continue;
+        if (serverCopy?.cloudKey !== attachment.cloudKey || !isSha256Hex(normalizedFileHash(attachment))) continue;
+        if (normalizedFileHash(serverCopy) !== normalizedFileHash(attachment) || await canUpload(attachment)) continue;
+        patches.set(attachment.id, { ...attachment, contentRev: serverCopy.contentRev, pendingContentUpload: undefined });
+    }
+    return { data: applyAttachmentPatches(data, patches), leftOut: patches.size };
 }
 
 

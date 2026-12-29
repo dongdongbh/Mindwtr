@@ -26,6 +26,7 @@ import {
     syncWebdavAttachments,
     isAttachmentDownloadBackedOff,
     getLocalAttachmentPresence,
+    canUploadAttachment,
     isAttachmentUploadSourceGone,
     type AttachmentBackendDeps,
 } from './sync-attachment-backends';
@@ -540,6 +541,14 @@ describe('desktop sync attachment backends', () => {
         fsMocks.exists.mockImplementation(exists);
 
         await expect(isAttachmentUploadSourceGone({ id: 'attachment-1', uri })).resolves.toBe(expected);
+    });
+
+    it.each([
+        ['its own folder', OWN_FILE, true],
+        ['another folder of this computer', '/home/me/doc.txt', false],
+        ['a path of another computer', BOBS_FILE, false],
+    ])('knows whether this computer can upload from %s', async (_label, uri, expected) => {
+        await expect(canUploadAttachment({ uri })).resolves.toBe(expected);
     });
 
     it.each(['webdav', 'cloud', 'dropbox', 'file', 'cloudkit'] as const)('%s: a restored attachment without a file and without a cloud copy no longer waits for an upload', async (backend) => {

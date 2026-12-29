@@ -133,6 +133,7 @@ import {
 import {
     clearAttachmentSyncState,
     getLocalAttachmentPresence,
+    canUploadAttachment,
     isAttachmentUploadSourceGone,
     isAttachmentDownloadBackedOff,
     type AttachmentBackendDeps,
@@ -3728,6 +3729,7 @@ export class SyncService {
                     acceptCoveredSnapshot: (expectedData) => SyncService.isCoveredLocalSnapshot(expectedData),
                     cleanupAttachmentTempFiles: (data) => cleanupAttachmentTempFiles(getAttachmentCleanupDeps(), data),
                     isAttachmentUploadSourceGone,
+                    canUploadAttachment,
                     shouldRunAttachmentPhase: async (data, phase) => {
 
 

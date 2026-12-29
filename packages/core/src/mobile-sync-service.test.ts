@@ -222,6 +222,7 @@ const useRealAttachmentBackends = <Lease>(host: MobileSyncServiceHost<Lease>, ur
     syncFile: backends.syncFileAttachments,
     hasPendingWork: (data, options) => files.hasPendingAttachmentSyncWork(data, options),
     isUploadSourceGone: (attachment) => files.isAttachmentUploadSourceGone(attachment),
+    canUpload: (attachment) => files.canUploadAttachment(attachment),
   };
   return { memory, files, common };
 };
@@ -2176,8 +2177,9 @@ describe('a restored attachment whose file is not on the phone', () => {
   };
 
   it.each((Object.keys(BACKENDS) as (keyof typeof BACKENDS)[]).flatMap((backend) => ([
-    ['managed', `${MANAGED}att-1.txt`], ['old installation', 'file:///old-container/attachments/att-1.txt'], ['computer', 'C:\\Users\\Bob\\attachments\\att-1.txt'],
-  ] as const).map(([path, uri]) => ({ backend, path, uri }))))('does not stop the sync: $backend, $path path', async ({ backend, uri }) => {
+    ['managed', `${MANAGED}att-1.txt`, false], ['old installation', 'file:///old-container/attachments/att-1.txt', false],
+    ['computer', 'C:\\Users\\Bob\\attachments\\att-1.txt', false], ['computer, but with a copy here,', 'C:\\Users\\Bob\\attachments\\att-1.txt', true],
+  ] as const).map(([path, uri, hasCopy]) => ({ backend, path, uri, hasCopy }))))('does not stop the sync: $backend, $path path', async ({ backend, uri, hasCopy }) => {
     const { host, logs, syncErrors } = createFakeHost({
       values: { ...BACKENDS[backend] }, dropboxAppKey: 'app-key',
       secrets: { [WEBDAV_PASSWORD_KEY]: 'made-up', [CLOUD_TOKEN_KEY]: 'made-up' },
@@ -2189,8 +2191,9 @@ describe('a restored attachment whose file is not on the phone', () => {
     const library = (title: string, rev: number, updatedAt: string, attachment: Attachment) => ({ ...emptyData(), tasks: [{
       id: 'task-1', title, status: 'inbox', tags: [], contexts: [], createdAt: at, updatedAt, rev, revBy: `device-${rev}`, attachments: [attachment],
     }] }) as AppData;
-    let local = library('typed after the restore', 2, later, { ...attached, updatedAt: later, contentMtimeMs: 1, contentSize: 3, pendingContentUpload: true });
-    let remote = library('before', 1, at, { ...attached, uri: '', localStatus: undefined, fileHash: 'b'.repeat(64) });
+    const serverHash = (hasCopy ? 'a' : 'b').repeat(64);
+    let local = library('typed after the restore', 2, later, { ...attached, contentRev: 2, updatedAt: later, contentMtimeMs: 1, contentSize: 3, pendingContentUpload: true });
+    let remote = library('before', 1, at, { ...attached, uri: '', localStatus: undefined, fileHash: serverHash });
     const writeDocument = (data: AppData) => { remote = structuredClone(data); };
     host.localData.getData = async () => structuredClone(local);
     host.localData.saveData = async (data) => { local = structuredClone(data); };
@@ -2207,7 +2210,7 @@ describe('a restored attachment whose file is not on the phone', () => {
     host.fileSync.readVersioned = async () => ({ data: remote, fingerprint: 'file:v1:absent', needsRepair: false });
     host.fileSync.write = async (_path, data) => { writeDocument(data); };
     const absent = async () => { throw Object.assign(new Error('HTTP 404'), { status: 404 }); };
-    const { memory, files, common } = useRealAttachmentBackends(host, `${MANAGED}other.txt`, () => undefined, {
+    const { memory, files, common } = useRealAttachmentBackends(host, `${MANAGED}${hasCopy ? 'att-1' : 'other'}.txt`, () => undefined, {
       webdavGetFile: absent, cloudGetFile: absent, downloadDropboxFile: absent, getDropboxFileMetadata: async () => ({ rev: null }),
     });
     const getInfo = memory.fs.getInfo;
@@ -2225,12 +2228,12 @@ describe('a restored attachment whose file is not on the phone', () => {
 
     expect(result, syncErrors.join()).toMatchObject({ success: true });
     expect(remote.tasks[0]).toMatchObject({
-      title: 'typed after the restore', attachments: [{ id: 'att-1', cloudKey: attached.cloudKey, contentRev: 1, fileHash: 'b'.repeat(64) }],
+      title: 'typed after the restore', attachments: [{ id: 'att-1', cloudKey: attached.cloudKey, contentRev: 1, fileHash: serverHash }],
     });
     expect(remote.tasks[0].attachments![0].deletedAt).toBeUndefined();
     expect(logs).toContainEqual(expect.objectContaining({
-      message: 'Attachment uploads without a file on this device dropped',
-      extra: expect.objectContaining({ releaseCheck: 'v1.4.2/lost-upload-dropped', count: '1' }),
+      message: hasCopy ? 'Attachment uploads that the server already has left out' : 'Attachment uploads without a file on this device dropped',
+      extra: expect.objectContaining({ releaseCheck: hasCopy ? 'v1.4.2/upload-already-on-server' : 'v1.4.2/lost-upload-dropped', count: '1' }),
     }));
   });
 });

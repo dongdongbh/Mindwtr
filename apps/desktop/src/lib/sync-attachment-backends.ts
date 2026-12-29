@@ -524,6 +524,10 @@ export const isAttachmentUploadSourceGone = async (attachment: Pick<Attachment, 
     }
 };
 
+export const canUploadAttachment = async (attachment: Pick<Attachment, 'uri'>): Promise<boolean> => (
+    (await createManagedAttachmentSourcePredicate())(stripFileScheme(attachment.uri))
+);
+
 export const getLocalAttachmentPresence = async (
     uri: string,
     attachment: Pick<Attachment, 'id'>,

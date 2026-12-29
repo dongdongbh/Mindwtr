@@ -341,6 +341,7 @@ export type MobileSyncAttachmentsPort = {
   hasCompletedPresenceReconciliation(): Promise<boolean>;
   hasPendingWork(data: AppData, options: { contentCheckEnabled?: boolean }): Promise<boolean>;
   isUploadSourceGone?(attachment: Attachment): Promise<boolean>;
+  canUpload?(attachment: Attachment): Promise<boolean>;
   runCleanup(options: MobileSyncAttachmentCleanupOptions): Promise<{ appData: AppData; shouldInvalidateFastSyncState: boolean }>;
 
   clearDownloadBackoff?(): void;
@@ -1849,6 +1850,7 @@ export const createMobileSyncService = <Lease>(host: MobileSyncServiceHost<Lease
         },
         hasDeferredAttachmentWork: () => this.deferredAttachmentWork,
         isAttachmentUploadSourceGone: host.attachments.isUploadSourceGone,
+        canUploadAttachment: host.attachments.canUpload,
         shouldRunAttachmentPhase: async (data, phase) => {
           const backend = this.backend;
 

@@ -361,6 +361,24 @@ describe('mobile attachment files: presence and stat', () => {
     await expect(files.isAttachmentUploadSourceGone({ uri })).resolves.toBe(expected);
   });
 
+  it.each([
+    ['its own folder', `${MANAGED}absent.txt`, true],
+    ['its own folder, not readable now', `${MANAGED}locked.txt`, true],
+    ['a document of another app that it can still copy', 'content://provider/document/1', true],
+    ['a document of another app that is gone', 'content://provider/document/gone', false],
+    ['the folder of an earlier installation', 'file:///old-container/audio-captures/present.txt', false],
+    ['a path of a computer', 'C:\\Users\\Bob\\attachments\\present.txt', false],
+  ])('knows whether this phone can upload from %s', async (_label, uri, expected) => {
+    const { files, memory } = setup({ fs: (fs) => ({ ...fs, getInfo: async (path) => {
+      if (path.startsWith('file:///old-container/') || path.endsWith('locked.txt')) throw new Error('invalidRequest');
+      return fs.getInfo(path);
+    } }) });
+    memory.put(`${MANAGED}present.txt`, bytes(1));
+    memory.put('content://provider/document/1', bytes(1));
+
+    await expect(files.canUploadAttachment({ uri })).resolves.toBe(expected);
+  });
+
   it('treats an ambiguous exists flag as unreadable', async () => {
     const { files } = setup({ fs: (fs) => ({ ...fs, getInfo: async () => ({}) }) });
 
