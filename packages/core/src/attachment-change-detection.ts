@@ -75,7 +75,7 @@ export const isWaitingForNewerFile = (attachment: Attachment): boolean => (
 );
 
 
-const awaitsReturnOfUnsentEdit = (attachment: Pick<Attachment, 'staleContentHash'>): boolean => (
+export const awaitsReturnOfUnsentEdit = (attachment: Pick<Attachment, 'staleContentHash'>): boolean => (
     attachment.staleContentHash?.startsWith(AWAY_EDIT_START) === true
 );
 

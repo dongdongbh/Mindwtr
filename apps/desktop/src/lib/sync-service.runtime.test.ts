@@ -3033,8 +3033,9 @@ describe('desktop sync-service runtime', () => {
                 }
             }, 60_000);
 
-            it.each((['the file', 'the folder'] as const).flatMap((what) => [false, true].map((otherEdits) => ({ what, otherEdits }))))('keeps and uploads a waiting edit when $what was away for a sync, other computer edits meanwhile $otherEdits', async ({ what, otherEdits }) => {
-                const EDIT = new Uint8Array([9, 9, 9, 9]);
+            it.each((['the file', 'the folder'] as const).flatMap((what) => [false, true].map((otherEdits) => ({ what, otherEdits }))))('uploads a waiting edit with $what away for a sync unless the other computer changed the file, other computer edits meanwhile $otherEdits', async ({ what, otherEdits }) => {
+                const [EDIT, OTHER] = [new Uint8Array([9, 9, 9, 9]), new Uint8Array([8, 8, 8, 8, 8])];
+                const newest = otherEdits ? OTHER : EDIT;
                 const computers = await openComputers();
                 computers.attach(new Uint8Array([1, 2, 3]));
                 await computers.startAndSyncOn('one');
@@ -3046,16 +3047,16 @@ describe('desktop sync-service runtime', () => {
                 computers.refuseUploads(false);
                 const comeBack = computers.takeAwayFromOne(what);
                 if (otherEdits) {
-                    computers.edit('two', new Uint8Array([8, 8, 8, 8, 8]));
+                    computers.edit('two', OTHER);
                     await computers.startAndSyncOn('two');
                 }
                 await computers.startAndSyncOn('one');
                 comeBack();
                 for (const computer of ['one', 'two', 'one', 'two'] as const) await computers.startAndSyncOn(computer);
 
-                expect(computers.contentOn('one')).toEqual(EDIT);
-                expect(computers.contentOn('two')).toEqual(EDIT);
-                expect(computers.contentInFolder()).toEqual(EDIT);
+                expect(computers.contentOn('one')).toEqual(newest);
+                expect(computers.contentOn('two')).toEqual(newest);
+                expect(computers.contentInFolder()).toEqual(newest);
             });
 
             describe.each([false, true])('after a computer with an older version wrote an edit with the address of the old file, encryption %s', (encrypted) => {

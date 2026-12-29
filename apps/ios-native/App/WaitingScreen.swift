@@ -63,7 +63,7 @@ struct WaitingScreen: View {
         }
         .onChange(of: scenePhase) { model.statusListSelectionOwnerChanged(active: $0 == .active) }
         .onDisappear { model.statusListSelectionOwnerChanged(active: false) }
-        .task(id: scenePhase == .active) {
+        .task(id: scenePhase == .active && model.selectedSurface == .waiting) {
             guard scenePhase == .active else { return }
             while !Task.isCancelled {
                 do { try await Task.sleep(nanoseconds: 60_000_000_000) } catch { return }
@@ -80,7 +80,7 @@ struct WaitingScreen: View {
                 VStack(spacing: 4) {
                     Text(String(entries[index].number("value"))).rnFont(24, .bold).foregroundStyle(palette.statusText(model.theme, "waiting", fallback: palette.warning))
                     Text(entries[index].text("label")).rnFont(12).foregroundStyle(palette.secondary)
-                        .multilineTextAlignment(.center)
+                        .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
                 }
                 .accessibilityElement(children: .combine)
             }
@@ -110,18 +110,35 @@ struct WaitingScreen: View {
                 }
             }
             .fixedSize(horizontal: false, vertical: true)
-            if !model.waiting.text("clearLabel").isEmpty {
-                Button { Task { await model.selectWaitingPerson("") } } label: {
-                    Text(model.waiting.text("clearLabel")).rnFont(12, .semibold)
-                        .padding(.horizontal, 8).frame(minHeight: 44)
-                        .background(palette.filter, in: RoundedRectangle(cornerRadius: 8))
-                        .overlay(RoundedRectangle(cornerRadius: 8).stroke(palette.border, lineWidth: 1)).contentShape(Rectangle())
+            if !model.waiting.text("clearLabel").isEmpty || !model.waiting.object("personPage").isEmpty {
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 8) { personButtons }
+                    VStack(alignment: .leading, spacing: 8) { personButtons }
                 }
-                .buttonStyle(.plain).disabled(!model.waitingActionsEnabled).accessibilityIdentifier("waiting-clear-person")
             }
         }
         .padding(.horizontal, 16).padding(.vertical, 10).frame(maxWidth: .infinity, alignment: .leading)
         .background(palette.card).overlay(alignment: .bottom) { palette.border.frame(height: 1) }
+    }
+
+    @ViewBuilder private var personButtons: some View {
+        let page = model.waiting.object("personPage")
+        if !page.isEmpty {
+            personButton(page.text("label"), "waiting-person-page") { await model.openPerson(page.text("person")) }
+        }
+        if !model.waiting.text("clearLabel").isEmpty {
+            personButton(model.waiting.text("clearLabel"), "waiting-clear-person") { await model.selectWaitingPerson("") }
+        }
+    }
+
+    private func personButton(_ label: String, _ identifier: String, action: @escaping () async -> Void) -> some View {
+        Button { Task { await action() } } label: {
+            Text(label).rnFont(12, .semibold).multilineTextAlignment(.leading)
+                .padding(.horizontal, 8).padding(.vertical, 4).frame(minHeight: 44).fixedSize(horizontal: false, vertical: true)
+                .background(palette.filter, in: RoundedRectangle(cornerRadius: 8))
+                .overlay(RoundedRectangle(cornerRadius: 8).stroke(palette.border, lineWidth: 1)).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain).disabled(!model.waitingActionsEnabled).accessibilityIdentifier(identifier)
     }
 
     private func personChip(label: String, person: String, selected: Bool, identifier: String) -> some View {

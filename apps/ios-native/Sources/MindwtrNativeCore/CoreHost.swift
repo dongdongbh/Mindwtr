@@ -30106,7 +30106,7 @@ private final class Engine: @unchecked Sendable {
             }
         }
         if method == "menuRead" {
-            guard let name = args[0] as? String, ["more", "savedSearch", "widgetList", "projects", "projectOpenTasks", "projectDetailView", "projectTaskOrderView", "projectDetailFilterView", "projectDetailFilterOptions", "waiting", "someday", "reference", "history", "done", "bulk", "archive", "archiveTokens", "inboxTokens", "trash", "contexts", "focus", "focusSection", "focusControls", "savedFilterTaskOrder", "collection", "reviewOverview", "reviewProjectCompletionOptions", "dailyReview", "weeklyReview", "weeklyReviewList", "calendar", "calendarItem", "calendarPreferences", "board", "boardList", "settingsMenu", "dataSettings", "dataBackup", "dataCsvExport", "dataTaskNotesExport", "generalSettings", "manageSettings", "manageAreas", "managePeople", "manageContexts", "manageTags", "managePersonCreateCheck", "manageTaxonomyCheck", "managePersonEditCheck", "somedaySections", "markdownToolbarActions", "markdownToolbarApply", "markdownTextChange", "markdownReferences", "htmlPaste", "projectRepeatOptions", "linkTitleTarget", "syncBadge", "moveDialog", "focusRowMenus", "captureOneTask"].contains(name),
+            guard let name = args[0] as? String, ["more", "savedSearch", "widgetList", "person", "personOrder", "projects", "projectOpenTasks", "projectDetailView", "projectTaskOrderView", "projectDetailFilterView", "projectDetailFilterOptions", "waiting", "someday", "reference", "history", "done", "bulk", "archive", "archiveTokens", "inboxTokens", "trash", "contexts", "focus", "focusSection", "focusControls", "savedFilterTaskOrder", "collection", "reviewOverview", "reviewProjectCompletionOptions", "dailyReview", "weeklyReview", "weeklyReviewList", "calendar", "calendarItem", "calendarPreferences", "board", "boardList", "settingsMenu", "dataSettings", "dataBackup", "dataCsvExport", "dataTaskNotesExport", "generalSettings", "manageSettings", "manageAreas", "managePeople", "manageContexts", "manageTags", "managePersonCreateCheck", "manageTaxonomyCheck", "managePersonEditCheck", "somedaySections", "markdownToolbarActions", "markdownToolbarApply", "markdownTextChange", "markdownReferences", "htmlPaste", "projectRepeatOptions", "linkTitleTarget", "syncBadge", "moveDialog", "focusRowMenus", "captureOneTask"].contains(name),
                   let json = args[1] as? String else {
                 throw HostFailure("Unsupported native menu read or JSON object input")
             }
@@ -30262,6 +30262,33 @@ private final class Engine: @unchecked Sendable {
                       (input["limit"] == nil || Self.isInteger(input["limit"]) && (1...100).contains((input["limit"] as? NSNumber)?.intValue ?? 0)),
                       (input["revision"] == nil || input["revision"] is String) else {
                     throw HostFailure("INVALID_INPUT: Unsupported native widget list input")
+                }
+            }
+            if name == "person" {
+                guard json.utf8.count <= 2_000_000,
+                      Set(input.keys).isSubset(of: ["person", "order", "laterOpen", "offset", "limit", "revision"]),
+                      (input["person"] as? String)?.isEmpty == false,
+                      input["order"] == nil || input["order"] is NSNull || input["order"] is String,
+                      input["laterOpen"] == nil || Self.isBoolean(input["laterOpen"]),
+                      (input["offset"] == nil || Self.isInteger(input["offset"]) && (0...9_007_199_254_740_991).contains((input["offset"] as? NSNumber)?.doubleValue ?? -1)),
+                      (input["limit"] == nil || Self.isInteger(input["limit"]) && (1...100).contains((input["limit"] as? NSNumber)?.intValue ?? 0)),
+                      (input["revision"] == nil || input["revision"] is String) else {
+                    throw HostFailure("INVALID_INPUT: Unsupported native person page input")
+                }
+            }
+            if name == "personOrder" {
+                guard json.utf8.count <= 2_000_000,
+                      Set(input.keys).isSubset(of: ["person", "order", "move"]),
+                      (input["person"] as? String)?.isEmpty == false,
+                      input["order"] == nil || input["order"] is NSNull || input["order"] is String else {
+                    throw HostFailure("INVALID_INPUT: Unsupported native person order input")
+                }
+                if let move = input["move"] {
+                    guard let value = move as? [String: Any], Set(value.keys) == ["taskId", "after"],
+                          (value["taskId"] as? String)?.isEmpty == false,
+                          value["after"] is NSNull || (value["after"] as? String)?.isEmpty == false else {
+                        throw HostFailure("INVALID_INPUT: Unsupported native person order move")
+                    }
                 }
             }
             if name == "savedSearch" {
