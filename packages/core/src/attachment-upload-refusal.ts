@@ -1,5 +1,7 @@
 import type { Attachment } from './types';
-import { getErrorStatus } from './sync-runtime-utils';
+import type { LocalFileStat } from './attachment-change-detection';
+import { isAttachmentUploadAdmissionError, isAttachmentUploadTooLargeError } from './attachment-transfer';
+import { getErrorStatus, getRetryWaitMs, resolveSyncFailureCooldownMs } from './sync-runtime-utils';
 import { markAttachmentUnrecoverable, preserveRefusedAttachmentContentUpload } from './attachment-validation';
 import { logInfo } from './logger';
 
@@ -20,12 +22,18 @@ const neverUploadedRefusals = new Map<string, NeverUploadedRefusal>();
 let giveUpGeneration = 0;
 let liveUploadFailures = 0;
 
-type RefusalSubject = Pick<Attachment, 'id' | 'uri' | 'updatedAt' | 'cloudKey' | 'contentRev'>;
+type RefusalSubject = Pick<Attachment, 'id' | 'uri' | 'updatedAt' | 'cloudKey' | 'contentRev' | 'pendingContentUpload'>;
+
+const localFileIdentity = (attachment: RefusalSubject): string => (
+    `${attachment.uri}\n${attachment.updatedAt}\n${attachment.contentRev ?? 0}`
+);
 
 const neverUploadedIdentity = (attachment: RefusalSubject): string | null => (
-    attachment.cloudKey
-        ? null
-        : `${attachment.uri}\n${attachment.updatedAt}\n${attachment.contentRev ?? 0}`
+    attachment.cloudKey ? null : localFileIdentity(attachment)
+);
+
+const waitingUploadIdentity = (attachment: RefusalSubject): string | null => (
+    attachment.cloudKey && attachment.pendingContentUpload !== true ? null : localFileIdentity(attachment)
 );
 
 export const recordNeverUploadedAttachmentRefusal = (
@@ -58,6 +66,113 @@ export const isNeverUploadedAttachmentRefusedHere = (attachment: RefusalSubject)
     return refusal !== undefined
         && refusal.attempts >= ATTACHMENT_UPLOAD_REFUSAL_MAX_ATTEMPTS
         && refusal.identity === neverUploadedIdentity(attachment);
+};
+
+const HELD_UPLOAD_MAX_RETRIES = 6;
+const HELD_UPLOAD_RETRY_BASE_MS = 60_000;
+const HELD_UPLOAD_RETRY_MAX_MS = 10 * 60_000;
+
+type HeldUploads = { identities: Map<string, string>; attempts: number; retryAtMs: number | null };
+
+let heldUploads: HeldUploads | null = null;
+
+const holdsSameFiles = (held: HeldUploads, identities: Map<string, string>): boolean => (
+    held.identities.size === identities.size
+    && [...identities].every(([id, identity]) => held.identities.get(id) === identity)
+);
+
+export const recordHeldUploads = (attachments: readonly RefusalSubject[], nowMs: number): void => {
+    const identities = new Map<string, string>();
+    for (const attachment of attachments) {
+        if (isUploadHeldByEncryption(attachment) || isUploadOversizedHere(attachment)) continue;
+        const identity = waitingUploadIdentity(attachment);
+        if (identity !== null) identities.set(attachment.id, identity);
+    }
+    if (identities.size === 0) {
+        heldUploads = null;
+        return;
+    }
+    const previous = heldUploads && holdsSameFiles(heldUploads, identities) ? heldUploads : null;
+    if (previous && (previous.retryAtMs === null || getRetryWaitMs(previous.retryAtMs, nowMs) > 0)) return;
+    const attempts = (previous?.attempts ?? 0) + 1;
+    heldUploads = {
+        identities,
+        attempts,
+        retryAtMs: attempts > HELD_UPLOAD_MAX_RETRIES ? null : nowMs + resolveSyncFailureCooldownMs({
+            consecutiveFailures: attempts,
+            baseMs: HELD_UPLOAD_RETRY_BASE_MS,
+            maxMs: HELD_UPLOAD_RETRY_MAX_MS,
+        }),
+    };
+};
+
+export const getHeldUploadRetryAt = (): string | undefined => (
+    heldUploads?.retryAtMs == null ? undefined : new Date(heldUploads.retryAtMs).toISOString()
+);
+
+let uploadsHeldByEncryption = new Map<string, string | null>();
+
+export const recordUploadsHeldByEncryption = (attachments: readonly RefusalSubject[]): void => {
+    uploadsHeldByEncryption = new Map(attachments.map((attachment) => [attachment.id, waitingUploadIdentity(attachment)]));
+};
+
+export const isUploadHeldByEncryption = (attachment: RefusalSubject): boolean => {
+    const held = uploadsHeldByEncryption.get(attachment.id);
+    return typeof held === 'string' && held === waitingUploadIdentity(attachment);
+};
+
+let oversizedUploads = new Map<string, string>();
+
+export const isUploadOversizedHere = (attachment: RefusalSubject): boolean => (
+    oversizedUploads.get(attachment.id) === localFileIdentity(attachment)
+);
+
+export const hasOversizedUploads = (): boolean => oversizedUploads.size > 0;
+
+export const withholdOversizedUploads = async (
+    attachmentsById: Map<string, Attachment>,
+    local: {
+        statFile: (attachment: Attachment) => Promise<LocalFileStat | null>;
+        isPresent: (attachment: Attachment) => Promise<boolean>;
+        assertUploadStat: (stat: LocalFileStat | null) => void;
+    },
+): Promise<void> => {
+    const oversized = new Map<string, string>();
+    for (const attachment of [...attachmentsById.values()]) {
+        if (attachment.kind !== 'file' || attachment.deletedAt) continue;
+        if (!attachment.uri || /^https?:\/\//i.test(attachment.uri)) continue;
+        const stat = await local.statFile(attachment).catch(() => null);
+        const isSyncedCopy = Boolean(attachment.cloudKey) && attachment.pendingContentUpload !== true;
+        if (isSyncedCopy && stat && stat.mtimeMs === attachment.contentMtimeMs && stat.size === attachment.contentSize) continue;
+        const hasNothingKnownToSend = isSyncedCopy && attachment.contentMtimeMs === undefined && attachment.contentSize === undefined;
+        try {
+            local.assertUploadStat(stat);
+        } catch (error) {
+            if (!isAttachmentUploadAdmissionError(error)) throw error;
+            if (isAttachmentUploadTooLargeError(error)) {
+                if (!hasNothingKnownToSend) oversized.set(attachment.id, localFileIdentity(attachment));
+            } else if (!await local.isPresent(attachment)) continue;
+            attachmentsById.delete(attachment.id);
+        }
+    }
+    const foundNew = [...oversized].some(([id, identity]) => oversizedUploads.get(id) !== identity);
+    oversizedUploads = oversized;
+    if (!foundNew) return;
+    logInfo('Sync kept files on this device that are too large for this sync method', {
+        scope: 'sync',
+        force: true,
+        context: { releaseCheck: 'v1.4.2/oversized-file-held', held: String(oversized.size) },
+    });
+};
+
+export type AttachmentUploadNoteKey = 'attachments.fileTooLarge' | 'attachments.serverRefused' | 'attachments.heldByEncryption' | 'attachments.notUploadedYet';
+
+export const getAttachmentUploadNoteKey = (attachment: RefusalSubject): AttachmentUploadNoteKey | null => {
+    if (isUploadOversizedHere(attachment)) return 'attachments.fileTooLarge';
+    if (isNeverUploadedAttachmentRefusedHere(attachment)) return 'attachments.serverRefused';
+    if (isUploadHeldByEncryption(attachment)) return 'attachments.heldByEncryption';
+    const held = heldUploads?.identities.get(attachment.id);
+    return held !== undefined && held === waitingUploadIdentity(attachment) ? 'attachments.notUploadedYet' : null;
 };
 
 export type UploadFailureOutcome = {
@@ -157,6 +272,9 @@ export const createAttachmentUploadFailureLedger = () => {
 export const clearAttachmentUploadGiveUps = (): void => {
     const resetsLiveCounts = neverUploadedRefusals.size > 0 || liveUploadFailures > 0;
     neverUploadedRefusals.clear();
+    heldUploads = null;
+    uploadsHeldByEncryption = new Map();
+    oversizedUploads = new Map();
     liveUploadFailures = 0;
     giveUpGeneration += 1;
     if (!resetsLiveCounts) return;

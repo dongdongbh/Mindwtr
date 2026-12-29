@@ -669,6 +669,8 @@ export const frOverrides: Record<string, string> = {
         "attachments.finishDraftBeforeChanges": "Enregistrez ou abandonnez ce brouillon avant de modifier d’autres pièces jointes.",
         'attachments.missing': 'Fichier manquant',
         'attachments.serverRefused': 'Non synchronisé : le serveur a refusé ce fichier',
+        'attachments.notUploadedYet': 'Pas encore envoyé',
+        'attachments.heldByEncryption': 'Non envoyé : le chiffrement d’une autre méthode de synchronisation est encore activé',
         'attachments.downloadConflict': 'Cette pièce jointe a changé pendant le téléchargement. Le fichier local a été conservé. Relancez la synchronisation pour résoudre le conflit.',
         'attachments.unrecoverable': 'Cette pièce jointe n’est plus disponible dans le stockage synchronisé. Sa référence rompue a été supprimée.',
         'attachments.remove': 'Supprimer',

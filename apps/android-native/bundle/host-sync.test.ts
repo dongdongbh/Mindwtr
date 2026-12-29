@@ -420,7 +420,7 @@ describe('explicit iOS foreground sync factory', () => {
         resetForTests();
     });
 
-    it('propagates the exact 8 MiB cap to real WebDAV attachment admission before snapshot or upload IO', async () => {
+    it('keeps a file over the exact 8 MiB cap on the phone without snapshot or upload IO, and sends the rest over real WebDAV', async () => {
         resetForTests();
         const files = iosFiles();
         const date = '2026-10-06T00:00:00.000Z';
@@ -433,8 +433,13 @@ describe('explicit iOS foreground sync factory', () => {
             createdAt: date, updatedAt: date, attachments: [{ id, kind: 'file', title: 'fixture.txt', uri, size, createdAt: date, updatedAt: date }] }],
             projects: [], sections: [], areas: [], settings: {} };
         const sent: string[] = [];
+        const uploaded: string[] = [];
         globalThis.fetch = (async (_input: RequestInfo | URL, init?: RequestInit) => {
             sent.push(init?.method ?? 'GET');
+            if (init?.method === 'PUT') {
+                uploaded.push(`${String(_input)} ${String(init.body)}`);
+                return new Response('', { status: 201, headers: { ETag: '"fixture"' } });
+            }
             if (init?.method === 'PROPFIND') {
                 return new Response(`<d:multistatus xmlns:d="DAV:"><d:response><d:href>${String(_input)}</d:href><d:propstat><d:prop><d:resourcetype><d:collection/></d:resourcetype></d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response></d:multistatus>`, { status: 207 });
             }
@@ -443,15 +448,17 @@ describe('explicit iOS foreground sync factory', () => {
         const retire = mock(async () => false);
         const fixture = host({ [SYNC_BACKEND_KEY]: 'webdav', [WEBDAV_URL_KEY]: 'https://fixture.invalid/data.json' }, false,
             async () => structuredClone(data), retire);
-        expect(await fixture.sync.settingsHost.performSync(undefined, { manual: true })).toMatchObject({
-            success: false, error: 'WebdavHostUploadLimitError: WebDAV attachment upload cannot be admitted by this host transport',
-        });
+        expect(await fixture.sync.settingsHost.performSync(undefined, { manual: true })).toMatchObject({ success: true });
+        expect(core.getAttachmentUploadNoteKey(data.tasks[0]!.attachments![0]!)).toBe('attachments.fileTooLarge');
         expect(files.calls).not.toContain('copy');
         expect(files.calls).not.toContain('sha256File');
         expect(files.calls).not.toContain('readBytes');
         expect(files.calls).not.toContain('readBytesRange');
         expect(files.calls).not.toContain('installer');
-        expect(sent).not.toContain('PUT');
+        const documents = uploaded.filter((each) => each.startsWith('https://fixture.invalid/data.json {'));
+        expect(documents).toHaveLength(1);
+        expect(documents[0]).toContain('live-task');
+        expect(uploaded.join('\n')).not.toContain(id);
         expect(retire).not.toHaveBeenCalled();
         resetForTests();
     });
@@ -1430,6 +1437,50 @@ describe('event-owned iOS stored/resume pacing', () => {
         expect(fixture.sync.syncChangeSchedule(true)).toEqual({ delayMs: null });
         deferUntil(now + 10_000);
         expect(fixture.sync.syncChangeSchedule(true)).toEqual({ delayMs: 11_000 });
+    });
+
+    it('schedules a sync for a file that is not uploaded yet, never holds back an edit for it, and does not repeat a try that failed', async () => {
+        resetForTests(); serve();
+        let now = 100_000;
+        spyOn(Date, 'now').mockImplementation(() => now);
+        const fixture = configured();
+        expect(await fixture.sync.performStoredAutomaticSync('startup')).toEqual({ success: true, skipped: false });
+        expect(fixture.sync.syncChangeSchedule(true)).toEqual({ delayMs: null });
+        core.clearAttachmentUploadGiveUps();
+        try {
+            core.recordHeldUploads([{ id: 'photo', uri: 'file:///photo.jpg', updatedAt: '2026-11-16T11:00:00.000Z' }], now);
+            expect(fixture.sync.syncChangeSchedule(false)).toEqual({ delayMs: null });
+            expect(fixture.sync.syncChangeSchedule(true)).toEqual({ delayMs: 61_000 });
+
+            const heldUntil = core.getHeldUploadRetryAt();
+            now += 61_000;
+            globalThis.fetch = (async () => new Response('denied', { status: 403 })) as typeof fetch;
+            await fixture.sync.performStoredAutomaticSync('change');
+            expect(fixture.entries.find((entry) => entry.message === 'Native iOS sync tries a waiting file upload again')?.context)
+                .toMatchObject({ releaseCheck: 'v1.4.2/waiting-file-retry', outcome: 'ran' });
+            expect(core.getHeldUploadRetryAt()).toBe(heldUntil);
+            expect(fixture.sync.syncChangeSchedule(true)).toEqual({ delayMs: null });
+        } finally {
+            core.clearAttachmentUploadGiveUps();
+        }
+    });
+
+    it('sends an edit at its normal time while a file waits for its next upload try', async () => {
+        resetForTests(); serve();
+        let now = 100_000;
+        spyOn(Date, 'now').mockImplementation(() => now);
+        const fixture = configured();
+        expect(await fixture.sync.performStoredAutomaticSync('startup')).toEqual({ success: true, skipped: false });
+        fixture.sync.syncChangeSchedule(true);
+        core.clearAttachmentUploadGiveUps();
+        try {
+            now += 30_000;
+            core.recordHeldUploads([{ id: 'photo', uri: 'file:///photo.jpg', updatedAt: '2026-11-16T11:00:00.000Z' }], now);
+            core.useTaskStore.setState((state) => ({ lastDataChangeAt: core.getNextDataChangeAt(state.lastDataChangeAt, now) }) as never);
+            expect(fixture.sync.syncChangeSchedule(true).delayMs).toBeLessThan(10_000);
+        } finally {
+            core.clearAttachmentUploadGiveUps();
+        }
     });
 
     it('runs a deferred remote write at once, and only once, when its retry time lies a year ahead of a corrected clock', async () => {

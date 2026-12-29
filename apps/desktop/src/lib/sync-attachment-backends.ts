@@ -5,6 +5,7 @@ import {
     clearAttachmentUploadGiveUps,
     countNeverUploadedRefusal,
     createAttachmentUploadFailureLedger,
+    holdSelfHostedFilesBesideEncryption,
     isNeverUploadedAttachmentRefusedHere,
     type UploadFailureOutcome,
     type Attachment,
@@ -17,6 +18,7 @@ import {
     createWebdavDownloadBackoff,
     buildCloudKitAttachmentKey,
     buildFileSyncGenerationCloudKey,
+    assertBufferedAttachmentUploadSize,
     correctedFileSyncDownloadKey,
     cloudAttachmentExists,
     cloudGetFile,
@@ -42,6 +44,7 @@ import {
     webdavHeadFile,
     webdavMakeDirectory,
     webdavPutFileVersioned,
+    withholdOversizedUploads,
     withRetry,
 } from '@mindwtr/core';
 
@@ -73,7 +76,7 @@ import {
     reserveAttachmentGeneration as syncFsReserveAttachmentGeneration,
     stat as syncFsStat,
 } from './sync-fs';
-import { assertPlaintextAttachmentTransfer, openAttachmentBytes, sealAttachmentBytes } from './sync-encryption-service';
+import { assertPlaintextAttachmentTransfer, getSyncEncryptionStatus, openAttachmentBytes, sealAttachmentBytes } from './sync-encryption-service';
 import {
     isAttachmentPresenceReconciliationDue,
     markAttachmentPresenceReconciled,
@@ -1061,7 +1064,8 @@ export async function syncCloudAttachments(
     helpers?: SyncRunAttachmentHelpers,
 ): Promise<AppData | false> {
     if (!deps.isTauriRuntimeEnv() || !cloudConfig.url) return false;
-    await assertPlaintextAttachmentTransfer();
+    if (helpers?.activationProbe) await assertPlaintextAttachmentTransfer();
+    else if (holdSelfHostedFilesBesideEncryption(appData, await getSyncEncryptionStatus())) return false;
 
     const fetcher = await deps.getTauriFetch();
     const { BaseDirectory, exists, mkdir, readFile, stat, writeFile, remove } = await import('@tauri-apps/plugin-fs');
@@ -2056,6 +2060,15 @@ export async function syncFileAttachments(
         markAttachmentPresenceReconciled(deps.presenceScope, deps.logSyncWarning);
     }
 
+    if (helpers?.activationProbe !== true) {
+        await withholdOversizedUploads(attachmentsById, {
+            statFile: (attachment) => rawStatLocalFile(stripFileScheme(attachment.uri), attachment),
+            isPresent: async (attachment) => await localFilePresence(stripFileScheme(attachment.uri), attachment) === 'present',
+            assertUploadStat: (stat) => {
+                if (stat) assertBufferedAttachmentUploadSize(stat.size, MAX_FILE_SYNC_BUFFERED_PLAINTEXT_BYTES);
+            },
+        });
+    }
     const { patches } = await syncBasicRemoteAttachments({
         attachmentsById,
         deferUploads: helpers?.phase === 'prepare',
@@ -2067,7 +2080,7 @@ export async function syncFileAttachments(
         maxBufferedUploadBytes: MAX_FILE_SYNC_BUFFERED_PLAINTEXT_BYTES,
         contentChangePhase: helpers?.phase,
         policy: { shouldDownload: downloadsOutsideBackoff(helpers) },
-        isFatalError: isAttachmentUploadAdmissionError,
+        isFatalError: (error) => helpers?.activationProbe === true && isAttachmentUploadAdmissionError(error),
         onUpload: async (attachment, _localPath, snapshot) => {
             if (!attachmentUploadFailures.mayUpload(attachment, helpers)) return false;
             if (!snapshot?.bytes) throw new Error('Immutable attachment upload bytes are unavailable');

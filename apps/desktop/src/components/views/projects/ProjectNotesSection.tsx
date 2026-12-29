@@ -5,7 +5,6 @@ import {
     applyMarkdownToolbarAction,
     continueMarkdownOnEnter,
     isMarkdownEditorAssistEnabled,
-    isNeverUploadedAttachmentRefusedHere,
     resolveAutoTextDirection,
     useTaskStore,
     type Attachment,
@@ -20,6 +19,7 @@ import { MarkdownFormatToolbar } from '../../MarkdownFormatToolbar';
 import { RichMarkdown } from '../../RichMarkdown';
 import { MarkdownReferenceAutocompleteMenu, useMarkdownReferenceAutocomplete } from '../../MarkdownReferenceAutocomplete';
 import { AttachmentProgressIndicator } from '../../AttachmentProgressIndicator';
+import { AttachmentUploadNote } from '../../AttachmentUploadNote';
 import { isFolderLinkAttachment, useBareFileReferenceCheck } from '../../../lib/attachment-reference';
 import { getAttachmentDisplayTitle } from '../../../lib/attachment-utils';
 import { isImeComposing } from '../../../lib/ime';
@@ -380,9 +380,7 @@ export function ProjectNotesSection({
                                                     {displayTitle}
                                                 </button>
                                             </div>
-                                            {isNeverUploadedAttachmentRefusedHere(attachment) ? (
-                                                <div className="text-[11px] text-muted-foreground">{t('attachments.serverRefused')}</div>
-                                            ) : null}
+                                            <AttachmentUploadNote attachment={attachment} t={t} />
                                             <AttachmentProgressIndicator attachmentId={attachment.id} className="mt-1" />
                                         </div>
                                         <button

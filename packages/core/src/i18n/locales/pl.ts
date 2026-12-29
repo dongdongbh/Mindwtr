@@ -495,6 +495,8 @@ export const plOverrides: Record<string, string> = {
         "attachments.finishDraftBeforeChanges": "Zapisz lub odrzuć ten szkic przed wprowadzeniem innych zmian w załącznikach.",
         'attachments.missing': 'Brakujący plik',
         'attachments.serverRefused': 'Niezsynchronizowano: serwer odrzucił ten plik',
+        'attachments.notUploadedYet': 'Jeszcze nie przesłano',
+        'attachments.heldByEncryption': 'Nie przesłano: szyfrowanie innej metody synchronizacji jest nadal włączone',
         'attachments.downloadConflict': 'Ten załącznik zmienił się podczas pobierania. Plik lokalny został zachowany. Zsynchronizuj ponownie, aby rozwiązać konflikt.',
         'attachments.unrecoverable': 'Ten załącznik nie jest już dostępny w synchronizowanej pamięci. Usunięto jego nieprawidłowe odwołanie.',
         'attachments.remove': 'Usuń',

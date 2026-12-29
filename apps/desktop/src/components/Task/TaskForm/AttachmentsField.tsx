@@ -1,5 +1,5 @@
 import { BookOpen, Folder, FolderOpen, Link2, Paperclip, Pencil, Trash2 } from 'lucide-react';
-import { isAttachmentKeptWithoutFile, isNeverUploadedAttachmentRefusedHere, tFallback, type Attachment } from '@mindwtr/core';
+import { isAttachmentKeptWithoutFile, tFallback, type Attachment } from '@mindwtr/core';
 import { isFolderLinkAttachment, useBareFileReferenceCheck, useExternalFileReferenceCheck } from '../../../lib/attachment-reference';
 import { getAttachmentDisplayTitle } from '../../../lib/attachment-utils';
 import { isTauriRuntime } from '../../../lib/runtime';
@@ -7,6 +7,7 @@ import { isImageAttachment } from '../task-item-attachment-utils';
 import { AttachmentImage } from '../AttachmentImage';
 import { QUICK_ADD_FIELD_TOKENS, QuickAddTokenBadge, TaskEditorFieldLabel } from '../task-editor-label';
 import { AttachmentProgressIndicator } from '../../AttachmentProgressIndicator';
+import { AttachmentUploadNote } from '../../AttachmentUploadNote';
 
 
 const taskEditorAddButtonClassName = 'inline-flex h-7 items-center gap-1.5 rounded-md border border-primary/30 px-2.5 text-xs font-medium text-primary transition-colors hover:bg-primary/10';
@@ -148,9 +149,7 @@ export function AttachmentsField({
                                                 >
                                                     {displayTitle}
                                                 </button>
-                                                {isNeverUploadedAttachmentRefusedHere(attachment) ? (
-                                                    <span className="text-[11px] text-muted-foreground">{t('attachments.serverRefused')}</span>
-                                                ) : null}
+                                                <AttachmentUploadNote attachment={attachment} t={t} />
                                             </div>
                                             <div className="flex shrink-0 items-center gap-1">
                                                 {canEditAsLink(attachment) && (
@@ -218,9 +217,7 @@ export function AttachmentsField({
                                         >
                                             {displayTitle}
                                         </button>
-                                        {isNeverUploadedAttachmentRefusedHere(attachment) ? (
-                                            <span className="text-[11px] text-muted-foreground">{t('attachments.serverRefused')}</span>
-                                        ) : null}
+                                        <AttachmentUploadNote attachment={attachment} t={t} />
                                     </div>
                                     {statusLabel ? (
                                         <span className="shrink-0 text-[11px] text-muted-foreground">{statusLabel}</span>

@@ -664,6 +664,8 @@ export const deOverrides: Record<string, string> = {
         "attachments.finishDraftBeforeChanges": "Speichere oder verwirf diesen Entwurf, bevor du weitere Änderungen an Anhängen vornimmst.",
         'attachments.missing': 'Fehlende Datei',
         'attachments.serverRefused': 'Nicht synchronisiert: Der Server hat diese Datei abgelehnt',
+        'attachments.notUploadedYet': 'Noch nicht hochgeladen',
+        'attachments.heldByEncryption': 'Nicht hochgeladen: Die Verschlüsselung einer anderen Synchronisierungsmethode ist noch aktiviert',
         'attachments.downloadConflict': 'Dieser Anhang wurde während des Downloads geändert. Die lokale Datei wurde beibehalten. Synchronisiere erneut, um den Konflikt zu lösen.',
         'attachments.unrecoverable': 'Dieser Anhang ist im synchronisierten Speicher nicht mehr verfügbar. Der ungültige Verweis wurde entfernt.',
         'attachments.remove': 'Entfernen',

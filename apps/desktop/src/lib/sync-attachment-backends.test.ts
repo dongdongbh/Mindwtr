@@ -2349,9 +2349,7 @@ describe('desktop sync attachment backends', () => {
                 'Cannot stat C:\\Private\\customer-secret.txt (os error 3)',
             ));
 
-            await expect(syncFileAttachments(appData, '/candidate-sync', deps)).rejects.toMatchObject({
-                name: 'AttachmentUploadSizeUnavailableError',
-            });
+            expect(await syncFileAttachments(appData, '/candidate-sync', deps)).toBe(false);
 
             expectFileUploadFailureDiagnostic(deps, 'local-source-stat', '3');
             expect(syncFsMocks.reserveAttachmentGeneration).not.toHaveBeenCalled();
@@ -2779,7 +2777,7 @@ describe('desktop sync attachment backends', () => {
             expect(result.tasks[0].attachments?.[0]?.cloudKey).toBe(generationKey);
         });
 
-        it('blocks an oversized pending File Sync upload before reading or verifying an existing generation', async () => {
+        it('keeps an oversized pending File Sync upload here before reading or verifying an existing generation', async () => {
             const oversizedLength = MAX_DOWNLOAD_BYTES;
             const appData = makePendingData();
             appData.tasks[0].attachments![0].cloudKey = undefined;
@@ -2792,16 +2790,12 @@ describe('desktop sync attachment backends', () => {
             fsMocks.stat.mockResolvedValue({ mtime: new Date(1000), size: oversizedLength });
             syncFsMocks.exists.mockResolvedValue(true);
 
-            await expect(syncFileAttachments(
+            expect(await syncFileAttachments(
                 appData,
                 '/candidate-sync',
                 depsFor(),
                 postMergeHelpers(),
-            )).rejects.toMatchObject({
-                name: 'AttachmentUploadTooLargeError',
-                actualBytes: oversizedLength,
-                limitBytes: 15,
-            });
+            )).toBe(false);
 
             expect(fsMocks.readFile).not.toHaveBeenCalled();
             expect(syncFsMocks.stat).not.toHaveBeenCalledWith(generationPath);
@@ -2815,7 +2809,7 @@ describe('desktop sync attachment backends', () => {
             });
         });
 
-        it('fails the File Sync upload closed when the local size cannot be established', async () => {
+        it('keeps the file here when the local size cannot be established, and still refuses a move', async () => {
             const appData = makePendingData();
             const original = structuredClone(appData.tasks[0].attachments?.[0]);
             fsMocks.exists.mockResolvedValue(true);
@@ -2826,6 +2820,12 @@ describe('desktop sync attachment backends', () => {
                 '/candidate-sync',
                 depsFor(),
                 postMergeHelpers(),
+            )).resolves.toBe(false);
+            await expect(syncFileAttachments(
+                appData,
+                '/candidate-sync',
+                depsFor(),
+                { ...postMergeHelpers(), activationProbe: true },
             )).rejects.toMatchObject({ name: 'AttachmentUploadSizeUnavailableError' });
 
             expect(fsMocks.readFile).not.toHaveBeenCalled();
@@ -2954,7 +2954,7 @@ describe('desktop sync attachment backends', () => {
                 '/candidate-sync',
                 depsFor(),
                 postMergeHelpers(),
-            )).rejects.toMatchObject({ name: 'AttachmentUploadTooLargeError' });
+            )).resolves.toBe(false);
 
             fsMocks.stat.mockResolvedValue({ mtime: new Date(2000), size: bytes.length });
             fsMocks.readFile.mockResolvedValue(bytes);

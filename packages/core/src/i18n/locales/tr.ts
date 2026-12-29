@@ -503,6 +503,8 @@ export const trOverrides: Record<string, string> = {
         "attachments.finishDraftBeforeChanges": "Eklerde başka değişiklikler yapmadan önce bu taslağı kaydedin veya atın.",
         'attachments.missing': 'Eksik dosya',
         'attachments.serverRefused': 'Eşitlenmedi: sunucu bu dosyayı reddetti',
+        'attachments.notUploadedYet': 'Henüz yüklenmedi',
+        'attachments.heldByEncryption': 'Yüklenmedi: başka bir eşitleme yönteminin şifrelemesi hâlâ açık',
         'attachments.downloadConflict': 'Bu ek indirilirken değişti. Yerel dosyanız korundu. Çakışmayı çözmek için yeniden eşitleyin.',
         'attachments.unrecoverable': 'Bu ek artık eşzamanlanan depolamada kullanılamıyor. Bozuk başvurusu kaldırıldı.',
         'attachments.remove': 'Kaldır',

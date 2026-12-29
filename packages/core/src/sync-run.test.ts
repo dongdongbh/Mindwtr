@@ -47,7 +47,7 @@ import { AttachmentUploadTooLargeError, applyAttachmentPatches, runAttachmentTra
 import { buildCloudKey } from './attachment-paths';
 import { isAttachmentKeptWithoutFile } from './unreachable-attachments';
 import { markAttachmentUnrecoverable } from './attachment-validation';
-import { clearAttachmentUploadGiveUps, recordNeverUploadedAttachmentRefusal } from './attachment-upload-refusal';
+import { clearAttachmentUploadGiveUps, getAttachmentUploadNoteKey, getHeldUploadRetryAt, recordNeverUploadedAttachmentRefusal } from './attachment-upload-refusal';
 import { createMobileAttachmentFiles } from './mobile-attachment-files';
 import { createMobileAttachmentCommon } from './mobile-attachment-common';
 import { createMobileAttachmentBackends } from './mobile-attachment-backends';
@@ -66,6 +66,7 @@ import { SqliteAdapter } from './sqlite-adapter';
 
 
 beforeEach(() => {
+    clearAttachmentUploadGiveUps();
     clearIdleSyncCycleSnapshot();
     forgetCheckedSyncLibrary();
 });
@@ -1158,6 +1159,217 @@ describe('runSharedSyncCycle', () => {
         });
     });
 
+    describe('a file that is not uploaded yet', () => {
+        const waitingTask = (extra: Partial<Attachment> = {}): Task => ({
+            ...createTask('t-waiting', 'Waiting file'),
+            attachments: [{
+                id: 'attachment-waiting', kind: 'file', title: 'photo.jpg', uri: '/local/photo.jpg', localStatus: 'available',
+                createdAt: STAMP, updatedAt: STAMP, ...extra,
+            }],
+        });
+        const uploadFails = () => ({ syncAttachments: vi.fn(async () => false as const) });
+        const waiting = waitingTask().attachments![0]!;
+        beforeEach(clearAttachmentUploadGiveUps);
+        afterEach(clearAttachmentUploadGiveUps);
+
+        it('names the file and plans the next try before the app shows the finished sync, and forgets both once it uploads', async () => {
+            const seenAtFinish: Array<[string | null, string | undefined]> = [];
+            let uploads = false;
+            const { run } = createHarness({
+                local: createData([waitingTask()]),
+                remote: createData([]),
+                backend: 'webdav',
+                io: { syncAttachments: vi.fn(async (data: AppData) => {
+                    if (!uploads) return false;
+                    const next = cloneAppData(data);
+                    next.tasks[0]!.attachments![0]!.cloudKey = 'attachments/attachment-waiting.jpg';
+                    return next;
+                }) },
+                hooks: { finalizeSuccess: vi.fn(async () => { seenAtFinish.push([getAttachmentUploadNoteKey(waiting), getHeldUploadRetryAt()]); }) },
+            });
+
+            await run();
+            uploads = true;
+            await run();
+
+            expect(seenAtFinish).toEqual([
+                ['attachments.notUploadedYet', new Date(NOW.getTime() + 60_000).toISOString()],
+                [null, undefined],
+            ]);
+        });
+
+        it('says nothing about the file after a failed sync or a check of a new location', async () => {
+            const local = createData([waitingTask()]);
+            const failing = createHarness({ local, remote: createData([]), backend: 'webdav', io: { ...uploadFails(), writeRemote: vi.fn(async () => { throw new Error('offline'); }) } });
+            expect(await failing.run()).toMatchObject({ success: false });
+            await createHarness({ local, remote: createData([]), backend: 'webdav', activationProbe: true, policy: { attachmentPhasesEnabled: false }, io: uploadFails() }).run();
+
+            expect(getAttachmentUploadNoteKey(waiting)).toBeNull();
+            expect(getHeldUploadRetryAt()).toBeUndefined();
+        });
+
+        it.each((['webdav', 'cloud', 'file', 'cloudkit'] as const).flatMap((backend) => [
+            [backend, 'a new file', {}] as const,
+            [backend, 'a restored file', { pendingContentUpload: true, contentRev: 3, fileHash: 'ab'.repeat(32) }] as const,
+        ]))('%s: %s stays on this device and every other change still syncs', async (backend, _case, extra) => {
+            const { harness, io, run } = createHarness({
+                local: createData([waitingTask(extra), createTask('t-local', 'Local edit')]),
+                remote: createData([createTask('t-remote', 'Remote edit')]),
+                backend,
+                io: uploadFails(),
+            });
+
+            expect(await run()).toMatchObject({ success: true });
+
+            expect(io.writeRemote).toHaveBeenCalledTimes(1);
+            expect(harness.remote?.tasks.map((task) => task.id).sort()).toEqual(['t-local', 't-remote', 't-waiting']);
+            expect(harness.remote?.tasks.find((task) => task.id === 't-waiting')?.attachments ?? []).toEqual([]);
+            expect(harness.persisted.tasks.map((task) => task.id).sort()).toEqual(['t-local', 't-remote', 't-waiting']);
+            const kept = harness.persisted.tasks.find((task) => task.id === 't-waiting')?.attachments?.[0];
+            expect(kept).toMatchObject({ uri: '/local/photo.jpg', localStatus: 'available', ...extra });
+            expect(kept?.deletedAt).toBeUndefined();
+            expect(harness.persisted.settings.pendingRemoteWriteRetryAt).toBeUndefined();
+            expect(harness.infos).toContainEqual({
+                message: 'Sync held file attachments until their upload finishes',
+                extra: { releaseCheck: 'v1.4.2/waiting-file-held', backend, held: '1' },
+            });
+        });
+
+        it('leaves the server row of the file as it is and does not write again at the next sync', async () => {
+            const onServer = waitingTask({ uri: '', localStatus: undefined, cloudKey: 'attachments/attachment-waiting.jpg', fileHash: 'cd'.repeat(32), contentRev: 1 });
+            const { harness, io, run } = createHarness({
+                local: createData([waitingTask({ pendingContentUpload: true, contentRev: 3, fileHash: 'ab'.repeat(32) }), createTask('t-local', 'Local edit')]),
+                remote: createData([onServer]),
+                backend: 'webdav',
+                io: uploadFails(),
+                performSyncCycle: async (cycle) => performSyncCycle({
+                    ...cycle,
+                    prepareRemoteWrite: async (data) => {
+                        const next = cloneAppData(data);
+                        const row = next.tasks.find((task) => task.id === 't-waiting')!.attachments![0]!;
+                        delete row.cloudKey;
+                        return next;
+                    },
+                }),
+            });
+
+            expect(await run()).toMatchObject({ success: true });
+            expect(await run()).toMatchObject({ success: true });
+
+            expect(io.writeRemote).toHaveBeenCalledTimes(1);
+            expect(harness.remote?.tasks.find((task) => task.id === 't-waiting')?.attachments).toEqual([
+                expect.objectContaining({ cloudKey: 'attachments/attachment-waiting.jpg', fileHash: 'cd'.repeat(32), contentRev: 1 }),
+            ]);
+        });
+
+        const changedFile = { cloudKey: 'attachments/attachment-waiting.jpg', pendingContentUpload: true, contentRev: 3, fileHash: 'ab'.repeat(32) };
+        const rowsOnServer: Array<[string, Partial<Attachment>]> = [
+            ['the older version', { cloudKey: 'attachments/attachment-waiting.jpg', fileHash: 'cd'.repeat(32), contentRev: 1 }],
+            ['a deletion', { cloudKey: 'attachments/attachment-waiting.jpg', deletedAt: '2026-06-01T00:00:00.000Z', updatedAt: '2026-06-01T00:00:00.000Z' }],
+        ];
+        const changedLibrary = () => createData([
+            waitingTask({ ...changedFile, updatedAt: '2026-06-02T00:00:00.000Z' }), createTask('t-local', 'Local edit'),
+        ]);
+
+        it.each((['webdav', 'cloud', 'file'] as const).flatMap((backend) => rowsOnServer.map(([name, row]) => (
+            [backend, name, row] as const
+        ))))('%s: a changed file that cannot upload leaves %s on the server and every other change still syncs', async (backend, _name, row) => {
+            const serverTask = waitingTask({ uri: '', localStatus: undefined, ...row });
+            const { harness, io, run } = createHarness({
+                local: changedLibrary(),
+                remote: createData([serverTask, createTask('t-remote', 'Remote edit')]),
+                backend,
+                io: uploadFails(),
+            });
+
+            expect(await run()).toMatchObject({ success: true });
+            expect(await run()).toMatchObject({ success: true });
+
+            expect(io.writeRemote).toHaveBeenCalledTimes(1);
+            expect(harness.remote?.tasks.map((task) => task.id).sort()).toEqual(['t-local', 't-remote', 't-waiting']);
+            const sent = harness.remote?.tasks.find((task) => task.id === 't-waiting')?.attachments;
+            expect(sent).toEqual([expect.objectContaining(row)]);
+            expect(sent?.[0]?.pendingContentUpload).toBeUndefined();
+            const kept = harness.persisted.tasks.find((task) => task.id === 't-waiting')!.attachments![0]!;
+            expect(kept).toMatchObject({ ...changedFile, uri: '/local/photo.jpg', localStatus: 'available' });
+            expect(kept.deletedAt).toBeUndefined();
+            expect(getAttachmentUploadNoteKey(kept)).toBe('attachments.notUploadedYet');
+            expect(getHeldUploadRetryAt()).toBe(new Date(NOW.getTime() + 60_000).toISOString());
+        });
+
+        it.each([
+            ['is on this device', 'available', undefined],
+            ['is missing here', 'missing', true],
+        ] as const)('asks to restore or remove a waiting changed file only when it is not here: it %s', async (_name, localStatus, attachmentWriteDeferred) => {
+            const { run } = createHarness({
+                local: createData([waitingTask({ ...changedFile, localStatus })]),
+                remote: createData([waitingTask({ uri: '', localStatus: undefined, ...rowsOnServer[0]![1] })]),
+                backend: 'webdav',
+                io: uploadFails(),
+            });
+
+            const result = await run();
+
+            expect(result.success).toBe(true);
+            expect(result.attachmentWriteDeferred).toBe(attachmentWriteDeferred);
+        });
+
+        it('a waiting file of a task in the trash also leaves the server row as it is', async () => {
+            const inTrash = { deletedAt: '2026-06-03T00:00:00.000Z', updatedAt: '2026-06-03T00:00:00.000Z' };
+            const row = rowsOnServer[0]![1];
+            const { harness, run } = createHarness({
+                local: createData([{ ...waitingTask(changedFile), ...inTrash }, createTask('t-local', 'Local edit')]),
+                remote: createData([waitingTask({ uri: '', localStatus: undefined, ...row })]),
+                backend: 'webdav',
+                io: uploadFails(),
+            });
+
+            expect(await run()).toMatchObject({ success: true });
+
+            expect(harness.remote?.tasks.find((task) => task.id === 't-waiting')?.attachments).toEqual([expect.objectContaining(row)]);
+            expect(harness.persisted.tasks.find((task) => task.id === 't-waiting')?.attachments?.[0]).toMatchObject(changedFile);
+        });
+
+        it.each([
+            ['webdav', 'the server has no row of the file', createData([])],
+            ['webdav', 'the server has no library', null],
+            ['cloudkit', 'iCloud', createData([waitingTask({ uri: '', localStatus: undefined, ...rowsOnServer[0]![1] })])],
+        ] as const)('%s: a changed file still stops the sync: %s', async (backend, _name, remote) => {
+            const { io, run } = createHarness({ local: changedLibrary(), remote: remote && cloneAppData(remote), backend, io: uploadFails() });
+
+            expect(await run()).toMatchObject({ success: false, error: expect.stringContaining('Attachment upload incomplete') });
+            expect(io.writeRemote).not.toHaveBeenCalled();
+        });
+
+        it.each(['webdav', 'cloud', 'file'] as const)('%s: a move to this location still refuses to finish without the changed file', async (backend) => {
+            const { io, run } = createHarness({
+                local: changedLibrary(),
+                remote: createData([waitingTask({ uri: '', localStatus: undefined, ...rowsOnServer[0]![1] })]),
+                backend,
+                activationProbe: true,
+                policy: { attachmentPhasesEnabled: false },
+                io: uploadFails(),
+            });
+
+            expect(await run()).toMatchObject({ success: false });
+            expect(io.writeRemote).not.toHaveBeenCalled();
+        });
+
+        it.each(['webdav', 'cloud', 'file'] as const)('%s: a move to this location still refuses to finish without the file', async (backend) => {
+            const { io, run } = createHarness({
+                local: createData([waitingTask()]),
+                remote: createData([]),
+                backend,
+                activationProbe: true,
+                policy: { attachmentPhasesEnabled: false },
+                io: uploadFails(),
+            });
+
+            expect(await run()).toMatchObject({ success: false });
+            expect(io.writeRemote).not.toHaveBeenCalled();
+        });
+    });
+
     it('writes the document without a never-uploaded attachment the server refused three times and keeps it on this device', async () => {
         const localTask = createTask('t-refused', 'Refused upload');
         const refused: Attachment = {
@@ -1171,9 +1383,6 @@ describe('runSharedSyncCycle', () => {
         };
         localTask.attachments = [refused];
         const local = createData([localTask]);
-        const blocked = createHarness({ local, remote: createData([]), backend: 'webdav', io: { syncAttachments: vi.fn(async () => false) } });
-        expect(await blocked.run()).toMatchObject({ success: false, error: expect.stringContaining('Attachment upload incomplete') });
-        expect(blocked.io.writeRemote).not.toHaveBeenCalled();
 
         try {
             for (let attempt = 0; attempt < 3; attempt += 1) recordNeverUploadedAttachmentRefusal(refused);
@@ -3263,7 +3472,7 @@ describe('runSharedSyncCycle', () => {
         expect(hooks.requestFollowUpAfter).not.toHaveBeenCalled();
     });
 
-    it('returns a neutral typed File Sync block for an oversized pending upload without retrying or changing metadata', async () => {
+    it('never reports success when an attachment pass stopped the File Sync write', async () => {
         const task = createTask('t-oversized-file', 'Oversized attachment');
         task.attachments = [{
             id: 'attachment-oversized-file',
@@ -3294,16 +3503,15 @@ describe('runSharedSyncCycle', () => {
         const result = await run();
 
         expect(result).toMatchObject({
-            success: true,
-            fileAttachmentUploadBlocked: 'too-large',
+            success: false,
+            error: expect.stringContaining('Attachment exceeds the 100 byte buffered upload limit'),
         });
-        expect(result.hadAttachmentWarning).toBeUndefined();
         expect(harness.persisted.tasks[0]?.attachments?.[0]).toEqual(local.tasks[0]?.attachments?.[0]);
         expect(harness.remote?.tasks[0]?.attachments?.[0]).toEqual(local.tasks[0]?.attachments?.[0]);
         expect(io.writeRemote).not.toHaveBeenCalled();
         expect(hooks.requestFollowUp).not.toHaveBeenCalled();
         expect(hooks.requestFollowUpAfter).not.toHaveBeenCalled();
-        expect(hooks.finalizeErrorStatus).not.toHaveBeenCalled();
+        expect(hooks.finalizeErrorStatus).toHaveBeenCalledTimes(1);
     });
 
 
@@ -3867,7 +4075,7 @@ describe('runSharedSyncCycle', () => {
     it.each([
         ['prepare', false, false], ['post-merge', false, false],
         ['post-merge', true, false], ['post-merge', false, true],
-    ] as const)('fails the real bounded Cloud %s pass without publication after refusal or success acknowledgment (activation=%s, late winner=%s)', async (phase, activationProbe, lateWinner) => {
+    ] as const)('holds a file over the limit in the real bounded Cloud %s pass and publishes the rest, except in a move (activation=%s, late winner=%s)', async (phase, activationProbe, lateWinner) => {
         const memory = createMemoryFileSystem();
         const { log, lines } = createRecordingLog();
         const files = createMobileAttachmentFiles({
@@ -3912,20 +4120,18 @@ describe('runSharedSyncCycle', () => {
             policy: { postMergeAttachmentErrorPolicy: 'warn' },
         });
         const writesAtRefusal: number[] = [];
-        const remoteAtRefusal: (AppData | null)[] = [];
         const warn = log.warn;
         vi.spyOn(log, 'warn').mockImplementation((message, context) => {
             if (context?.extra?.releaseCheck === 'v1.3.5/cloud-host-upload-limit') {
                 writesAtRefusal.push(bundle.harness.callOrder.filter((call) => call === 'writeRemote').length);
-                remoteAtRefusal.push(bundle.harness.remote ? cloneAppData(bundle.harness.remote) : null);
             }
             warn(message, context);
         });
 
         const result = await bundle.run();
 
-        expect(result.success).toBe(false);
-        expect(result.error).toContain('Cloud attachment upload cannot be admitted by this host transport');
+        expect(result.success).toBe(!activationProbe);
+        if (activationProbe) expect(result.error).toContain('Cloud attachment upload cannot be admitted by this host transport');
         expect(result.fileAttachmentUploadBlocked).toBeUndefined();
         expect(result.hadAttachmentWarning).not.toBe(true);
         expect(bundle.harness.warnings.some((warning) => (
@@ -3933,21 +4139,27 @@ describe('runSharedSyncCycle', () => {
         ))).toBe(false);
 
 
-        expect(writesAtRefusal).toEqual([lateWinner ? 1 : 0]);
-        expect(bundle.io.writeRemote).toHaveBeenCalledTimes(lateWinner ? 1 : 0);
-        expect(bundle.hooks.finalizeSuccess).not.toHaveBeenCalled();
-        expect(remoteAtRefusal).toHaveLength(1);
-        expect(bundle.harness.remote).toEqual(remoteAtRefusal[0]);
-        if (!lateWinner) expect(bundle.harness.remote).toEqual(remote);
+        expect(writesAtRefusal).toEqual(activationProbe ? [0] : []);
+        expect(bundle.io.writeRemote).toHaveBeenCalledTimes(activationProbe ? 0 : 1);
+        expect(bundle.hooks.finalizeSuccess).toHaveBeenCalledTimes(activationProbe ? 0 : 1);
+        if (activationProbe) {
+            expect(bundle.harness.remote).toEqual(remote);
+        } else {
+            const sent = bundle.harness.remote!.tasks;
+            expect(sent.map((task) => task.id).sort()).toEqual(lateWinner ? ['t-local'] : ['t-local', 't-remote']);
+            expect((sent.find((task) => task.id === 't-local')!.attachments ?? []).map((row) => [row.id, row.cloudKey, row.deletedAt]))
+                .toEqual(lateWinner ? [['bounded', 'attachments/bounded.txt', undefined]] : []);
+            expect(getAttachmentUploadNoteKey(before.tasks[0].attachments![0])).toBe('attachments.fileTooLarge');
+        }
         expect(local).toEqual(before);
         expect(bundle.harness.persisted.tasks.find((task) => task.id === 't-local')?.attachments).toEqual(before.tasks[0].attachments);
         expect(cloudPutFile).not.toHaveBeenCalled();
         expect(memory.read(uri)).toEqual(new Uint8Array(5));
         expect(memory.calls.filter((call) => /^(readBytes|copy|sha256) /.test(call))).toEqual([]);
-        expect(lines.filter((line) => line.extra?.releaseCheck === 'v1.3.5/cloud-host-upload-limit')).toEqual([{
+        expect(lines.filter((line) => line.extra?.releaseCheck === 'v1.3.5/cloud-host-upload-limit')).toEqual(activationProbe ? [{
             level: 'warn', message: 'Cloud host upload admission refused',
             extra: { releaseCheck: 'v1.3.5/cloud-host-upload-limit', operation: 'upload', outcome: 'refused' },
-        }]);
+        }] : []);
     });
 
     it.each([
@@ -4043,20 +4255,12 @@ describe('runSharedSyncCycle', () => {
     });
 
     it.each([
-        ['prepare', 'ordinary'], ['post-merge', 'ordinary'],
-        ['prepare', 'throwing'], ['post-merge', 'throwing'],
+        ['prepare', 'new'], ['post-merge', 'new'],
+        ['prepare', 'synced'], ['post-merge', 'synced'],
     ] as const)(
-        'fails the real bounded WebDAV %s pass with %s diagnostic under warning policy', async (phase, diagnostic) => {
+        'holds a file over the limit in the real bounded WebDAV %s pass and keeps a %s file as it is', async (phase, kind) => {
             const memory = createMemoryFileSystem();
             const { log, lines } = createRecordingLog();
-            const warn = log.warn;
-            const logWarning = vi.spyOn(log, 'warn').mockImplementation((message, context) => {
-                if (diagnostic === 'throwing'
-                    && context?.extra?.releaseCheck === 'v1.3.5/webdav-host-upload-limit') {
-                    throw new Error('Diagnostic sink is unavailable');
-                }
-                warn(message, context);
-            });
             const files = createMobileAttachmentFiles({
                 fs: memory.fs, storage: createMemoryStorage().storage,
                 getSecureConfigValue: async () => null, log,
@@ -4083,7 +4287,7 @@ describe('runSharedSyncCycle', () => {
                 attachments: [{
                     id: 'bounded', kind: 'file', title: 'private filename.txt', uri,
                     size: 1, localStatus: 'available', createdAt: STAMP, updatedAt: STAMP,
-                    ...(diagnostic === 'throwing'
+                    ...(kind === 'synced'
                         ? { cloudKey: 'attachments/bounded.txt', fileHash: 'a'.repeat(64), contentSize: 1, contentMtimeMs: 0 }
                         : phase === 'prepare' ? { pendingContentUpload: true } : {}),
                 }],
@@ -4103,9 +4307,9 @@ describe('runSharedSyncCycle', () => {
 
             const result = await bundle.run();
 
-            expect(result.success).toBe(false);
-            expect(result.error).toContain('WebDAV attachment upload cannot be admitted by this host transport');
-            expect(result.error).not.toContain('Diagnostic sink is unavailable');
+            expect(result.success).toBe(true);
+            expect(getAttachmentUploadNoteKey(before.tasks[0].attachments![0])).toBe('attachments.fileTooLarge');
+            expect(bundle.harness.remote!.tasks[0].attachments!.filter((row) => row.deletedAt)).toEqual([]);
             expect(result.fileAttachmentUploadBlocked).toBeUndefined();
             expect(result.hadAttachmentWarning).not.toBe(true);
             expect(bundle.harness.warnings.some((warning) => (
@@ -4113,14 +4317,12 @@ describe('runSharedSyncCycle', () => {
             ))).toBe(false);
             expect(syncAttachments.mock.calls.some((call) => call[1].phase === phase)).toBe(true);
             expect(local).toEqual(before);
-            expect(bundle.harness.persisted.tasks[0].attachments).toEqual(before.tasks[0].attachments);
+            const facts = (rows: Attachment[] | undefined) => rows?.map((row) => [row.id, row.uri, row.cloudKey, row.fileHash, row.deletedAt]);
+            expect(facts(bundle.harness.persisted.tasks[0].attachments)).toEqual(facts(before.tasks[0].attachments));
             expect(webdavMakeDirectory).not.toHaveBeenCalled();
             expect(webdavPutFileVersioned).not.toHaveBeenCalled();
             expect(memory.calls.filter((call) => /^(readBytes|copy|sha256) /.test(call))).toEqual([]);
-            expect(logWarning.mock.calls.filter((call) => call[1]?.extra?.releaseCheck === 'v1.3.5/webdav-host-upload-limit'))
-                .toHaveLength(1);
-            expect(lines.filter((line) => line.extra?.releaseCheck === 'v1.3.5/webdav-host-upload-limit'))
-                .toHaveLength(diagnostic === 'throwing' ? 0 : 1);
+            expect(lines.some((line) => line.extra?.releaseCheck === 'v1.3.5/webdav-host-upload-limit')).toBe(false);
         },
     );
 

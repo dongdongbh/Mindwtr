@@ -790,6 +790,8 @@ export const faOverrides: Record<string, string> = {
         "attachments.finishDraftBeforeChanges": "پیش از تغییرات دیگر در پیوست‌ها، این پیش‌نویس را ذخیره یا کنار بگذارید.",
         'attachments.missing': 'فایل موجود نیست',
         'attachments.serverRefused': 'همگام‌سازی نشد: سرور این فایل را نپذیرفت',
+        'attachments.notUploadedYet': 'هنوز بارگذاری نشده است',
+        'attachments.heldByEncryption': 'بارگذاری نشد: رمزگذاری یک روش همگام‌سازی دیگر هنوز روشن است',
         'attachments.downloadConflict': 'این پیوست هنگام دانلود تغییر کرد. فایل محلی شما حفظ شد. برای رفع تعارض دوباره همگام‌سازی کنید.',
         'attachments.unrecoverable': 'این پیوست دیگر در فضای ذخیره‌سازی همگام‌شده در دسترس نیست. ارجاع خراب آن حذف شد.',
         'attachments.remove': 'حذف',
