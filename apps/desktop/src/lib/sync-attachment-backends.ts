@@ -20,6 +20,7 @@ import {
     buildFileSyncGenerationCloudKey,
     assertBufferedAttachmentUploadSize,
     correctedFileSyncDownloadKey,
+    downloadPathOfAwayEdit,
     cloudAttachmentExists,
     cloudGetFile,
     cloudPutFile,
@@ -292,7 +293,7 @@ const resolveAttachmentDownloadTarget = async (
     join: AttachmentDownloadStageOps['join'],
 ): Promise<string> => expectation.kind === 'present'
     ? stripFileScheme(attachment.uri)
-    : join(managedAttachmentsDir, filename);
+    : downloadPathOfAwayEdit(attachment, stripFileScheme(attachment.uri), await join(managedAttachmentsDir, filename));
 
 const cleanOwnedAttachmentDownloadStage = async (
     stagedPath: string,

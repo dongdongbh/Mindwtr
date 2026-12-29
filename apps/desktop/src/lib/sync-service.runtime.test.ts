@@ -2849,6 +2849,8 @@ describe('desktop sync-service runtime', () => {
                 const libraries = { one: libraryAt(5), two: libraryAt(5, []) };
                 let active: 'one' | 'two' = 'one';
                 let failNextWrite = false;
+                let refusesUploads = false;
+                let unmounted = false;
                 const locate = (path: string, options?: { baseDir?: unknown }): [Disk, string] => {
                     const full = options?.baseDir ? `/data/${path}` : path;
                     return [full.startsWith('/sync/') ? folder : disks[active], full];
@@ -2861,6 +2863,7 @@ describe('desktop sync-service runtime', () => {
                 };
                 const put = (path: string, bytes: Uint8Array, options?: { baseDir?: unknown }) => {
                     const [disk, full] = locate(path, options);
+                    if (unmounted && disk === disks.one) throw new Error('The folder is not mounted');
                     disk.set(full, { bytes: Uint8Array.from(bytes), mtimeMs: Date.now() });
                 };
                 const move = (from: string, to: string) => {
@@ -2906,6 +2909,7 @@ describe('desktop sync-service runtime', () => {
                     return { operationId: 'publication', scratchPath: '/sync/attachments/publication.tmp' };
                 });
                 syncFsMocks.publishAttachmentGeneration.mockImplementation(async () => {
+                    if (refusesUploads) throw new Error('No space left');
                     move('/sync/attachments/publication.tmp', target);
                     return { status: 'published' };
                 });
@@ -2983,6 +2987,16 @@ describe('desktop sync-service runtime', () => {
                     edit: (computer: 'one' | 'two', bytes: Uint8Array) => {
                         disks[computer].set(attachmentIn(libraries[computer])!.uri, { bytes, mtimeMs: Date.now() });
                     },
+                    refuseUploads: (refuses: boolean) => { refusesUploads = refuses; },
+                    takeAwayFromOne: (what: 'the file' | 'the folder') => {
+                        const away = [...disks.one].filter(([path]) => path.startsWith('/data/mindwtr/attachments/'));
+                        for (const [path] of away) disks.one.delete(path);
+                        unmounted = what === 'the folder';
+                        return () => {
+                            unmounted = false;
+                            for (const [path, file] of away) disks.one.set(path, file);
+                        };
+                    },
                     contentOn: (computer: 'one' | 'two') => disks[computer].get(attachmentIn(libraries[computer])!.uri)?.bytes,
                     contentInFolder: () => folder.get(`/sync/${attachmentIn(state.remote)!.cloudKey}`)?.bytes,
                 };
@@ -3018,6 +3032,31 @@ describe('desktop sync-service runtime', () => {
                     expect(computers.contentInFolder()).toEqual(edits[winner]);
                 }
             }, 60_000);
+
+            it.each((['the file', 'the folder'] as const).flatMap((what) => [false, true].map((otherEdits) => ({ what, otherEdits }))))('keeps and uploads a waiting edit when $what was away for a sync, other computer edits meanwhile $otherEdits', async ({ what, otherEdits }) => {
+                const EDIT = new Uint8Array([9, 9, 9, 9]);
+                const computers = await openComputers();
+                computers.attach(new Uint8Array([1, 2, 3]));
+                await computers.startAndSyncOn('one');
+                await computers.startAndSyncOn('two');
+                computers.edit('one', EDIT);
+                computers.refuseUploads(true);
+                await computers.startAndSyncOn('one');
+                expect(computers.rowIn('one').pendingContentUpload).toBe(true);
+                computers.refuseUploads(false);
+                const comeBack = computers.takeAwayFromOne(what);
+                if (otherEdits) {
+                    computers.edit('two', new Uint8Array([8, 8, 8, 8, 8]));
+                    await computers.startAndSyncOn('two');
+                }
+                await computers.startAndSyncOn('one');
+                comeBack();
+                for (const computer of ['one', 'two', 'one', 'two'] as const) await computers.startAndSyncOn(computer);
+
+                expect(computers.contentOn('one')).toEqual(EDIT);
+                expect(computers.contentOn('two')).toEqual(EDIT);
+                expect(computers.contentInFolder()).toEqual(EDIT);
+            });
 
             describe.each([false, true])('after a computer with an older version wrote an edit with the address of the old file, encryption %s', (encrypted) => {
                 const [OLD, EDIT] = [new Uint8Array([1, 2, 3]), new Uint8Array([9, 9, 9, 9])];
