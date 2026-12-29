@@ -42,7 +42,7 @@ struct CaptureSheet: View {
                     default: CaptureChoicePicker(model: model, palette: palette)
                     }
                 }
-                .padding(.horizontal, 20).frame(maxHeight: .infinity)
+                .padding(.horizontal, 20).padding(.vertical, 12).frame(maxHeight: .infinity)
             }
             if model.captureLinesConfirmationPresented { linesConfirmation }
         }
@@ -692,7 +692,7 @@ private struct CaptureChoicePicker: View {
                     .accessibilityIdentifier("capture-picker-create")
                 }
             }
-            ScrollView {
+            PickerListScroll {
                 LazyVStack(alignment: .leading, spacing: 0) {
                     if picker.text("kind") == model.capturePickerKind {
                         row(picker.object("none"), identifier: "none")
@@ -704,7 +704,6 @@ private struct CaptureChoicePicker: View {
                 }
                 .padding(.vertical, 6)
             }
-            .frame(maxHeight: 260)
             .overlay(RoundedRectangle(cornerRadius: 10).stroke(palette.border, lineWidth: 1))
             if let notice = model.notice {
                 Text(notice).rnFont(13).foregroundStyle(palette.danger).fixedSize(horizontal: false, vertical: true)
@@ -757,7 +756,7 @@ private struct CaptureDestinationPicker: View {
                 .submitLabel(.done).modifier(ModelDisabled { model.busy || model.retryNeeded })
                 .accessibilityLabel(model.label("task.destination")).accessibilityHint(model.label("common.search"))
                 .accessibilityIdentifier("capture-destination-query")
-            ScrollView {
+            PickerListScroll {
                 LazyVStack(alignment: .leading, spacing: 0) {
                     if picker.text("kind") == "destination" {
                         destination(picker.object("none"), identifier: "none", label: picker.object("none").text("label"))
@@ -782,7 +781,6 @@ private struct CaptureDestinationPicker: View {
                 }
                 .padding(.vertical, 4)
             }
-            .frame(maxHeight: 260)
             .background(palette.input, in: RoundedRectangle(cornerRadius: 12))
             .overlay(RoundedRectangle(cornerRadius: 12).stroke(palette.border, lineWidth: 1))
             if let notice = model.notice {

@@ -48861,4 +48861,55 @@ extension FoundationUITests {
         draftSavedLineKeepsTheEditorStill(language: "de",
             extra: ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"], limit: 80)
     }
+
+    private func destinationListUsesTheFreeHeight(extra: [String] = []) {
+        continueAfterFailure = true
+        let app = uiApp()
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seedDocument(
+            tasks: [seedTask("tall-list-task", "Tall list task")],
+            projects: (0..<30).map { seedProject("tall-list-\($0)", "Tall list project \($0)", ["order": $0]) }))] + extra
+        app.launch(); defer { app.terminate() }
+        boardEnabled(app.buttons["tab-inbox"], timeout: 40); boardTap(app, "tab-inbox")
+        func check(_ name: String, query: XCUIElement, close: XCUIElement, choices: String) {
+            XCTAssertTrue(query.waitForExistence(timeout: 15)); boardEnabled(close)
+            XCTAssertTrue(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", choices)).firstMatch.waitForExistence(timeout: 15))
+            RunLoop.current.run(until: Date().addingTimeInterval(1))
+            func look(_ moment: String) {
+                let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = name + " " + moment; shot.lifetime = .keepAlways; add(shot)
+            }
+            look("without the keyboard")
+            let keyboard = app.keyboards.firstMatch
+            let limit = keyboard.exists ? keyboard.frame.minY : app.windows.firstMatch.frame.maxY
+            XCTAssertLessThanOrEqual(close.frame.maxY, limit)
+            if UIDevice.current.userInterfaceIdiom == .phone {
+                XCTAssertGreaterThan(close.frame.maxY, limit - 110, name + ": the list uses the free height")
+            } else { XCTAssertGreaterThan(close.frame.minY - query.frame.maxY, 320, name + ": the list is taller than before") }
+            query.tap()
+            XCTAssertTrue(keyboard.waitForExistence(timeout: 10))
+            RunLoop.current.run(until: Date().addingTimeInterval(1))
+            look("with the keyboard")
+            XCTAssertLessThanOrEqual(close.frame.maxY, keyboard.frame.minY, name + ": the keyboard does not cover the list")
+            XCTAssertGreaterThan(close.frame.minY - query.frame.maxY, 60, name + ": a part of the list stays visible above the keyboard")
+            let place = query.frame.minY
+            query.typeText("project 29")
+            RunLoop.current.run(until: Date().addingTimeInterval(2))
+            XCTAssertEqual(query.frame.minY, place, accuracy: 1, name + ": the search field stays in place while the list gets shorter")
+            look("with one result")
+            close.tap()
+            XCTAssertTrue(query.waitForNonExistence(timeout: 10))
+        }
+        boardEnabled(app.buttons["task-title-tall-list-task"], timeout: 30); boardTap(app, "task-title-tall-list-task")
+        showTaskForm(app)
+        boardTap(app, "task-editor-destination")
+        check("Editor", query: app.textFields["task-destination-query"], close: app.buttons["task-destination-close"], choices: "task-destination-choice-project")
+        boardTap(app, "task-view-close")
+        boardTap(app, "capture-open"); boardTap(app, "capture-destination")
+        check("Add Task", query: app.textFields["capture-destination-query"], close: app.buttons["capture-destination-close"], choices: "capture-destination-option-tall")
+    }
+
+    func testDestinationListUsesTheFreeHeight() { destinationListUsesTheFreeHeight() }
+
+    func testDestinationListUsesTheFreeHeightAtTheLargestText() {
+        destinationListUsesTheFreeHeight(extra: ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
+    }
 }

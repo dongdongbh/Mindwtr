@@ -201,6 +201,19 @@ private let statusIconNames = ["inbox": "inbox", "next": "arrow-right", "waiting
 func statusIconName(_ status: String) -> String { statusIconNames[status] ?? "status" }
 
 
+struct PickerListScroll<Content: View>: View {
+    @ViewBuilder let content: Content
+    @State private var contentHeight: CGFloat = 260
+
+    var body: some View {
+        ScrollView {
+            content.onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { contentHeight = max(contentHeight, $0) }
+        }
+        .frame(maxHeight: contentHeight)
+    }
+}
+
+
 struct AppFocusStar: View {
     let focused: Bool
     var disabled = false
