@@ -15056,6 +15056,27 @@ final class FoundationUITests: XCTestCase {
         XCTAssertTrue(open.isHittable)
     }
 
+    func testPersonPageBackKeepsThePlaceInManage() {
+        continueAfterFailure = false
+        let app = uiApp(), people = (10...34).map { managePerson("person-\($0)", "Person \($0)") }
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seedDocument(tasks: [], people: people)), "-AppleLanguages", "(en-US)", "-AppleLocale", "en_US"]
+        app.launch(); defer { app.terminate() }
+        task83OpenManage(app, ensureOpen: false)
+        task91Section(app, "people", open: true)
+        let scroll = app.scrollViews["manage-someday-scroll"]
+        scroll.swipeUp(velocity: .slow)
+        let rows = scroll.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'manage-person-open-'")).allElementsBoundByIndex
+            .filter { $0.isHittable && $0.frame.minY > scroll.frame.minY && $0.frame.maxY < app.frame.height - 60 }.map(\.identifier)
+        for (row, swipes) in [(rows[0], true), (rows[rows.count - 1], false)] {
+            let person = app.buttons[row], place = person.frame.minY
+            person.tap()
+            boardEnabled(app.buttons["person-all-tasks"], timeout: 15)
+            if swipes { edgeSwipe(app) } else { boardTap(app, "person-back") }
+            boardEnabled(app.buttons["manage-back"], timeout: 15)
+            XCTAssertEqual(person.frame.minY, place, accuracy: 1, "Back must show the person at the same height: " + row)
+        }
+    }
+
     func testPersonPageLargestText() {
         continueAfterFailure = false
         let app = personPageApp(); defer { app.terminate() }
