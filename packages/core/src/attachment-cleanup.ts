@@ -1,7 +1,7 @@
 import type { AppData, Attachment, PendingRemoteAttachmentDelete, Project, Task } from './types';
 import { applyAttachmentPatches, normalizePendingRemoteDeletes, type LocalAttachmentPresence } from './attachment-transfer';
 import { logInfo } from './logger';
-import { staleContentHashOfLostUpload } from './attachment-change-detection';
+import { staleContentHashOfUnsentEdit } from './attachment-change-detection';
 import { isSha256Hex } from './attachment-hash';
 import { isFileSyncGenerationCloudKey } from './attachment-paths';
 import { getErrorStatus } from './sync-runtime-utils';
@@ -329,11 +329,11 @@ export async function markMissingLocalAttachmentFiles(
 }
 
 
-const attachmentWithoutLostUpload = (attachment: Attachment): Attachment => ({
+const attachmentWithoutLostUpload = (attachment: Attachment, owner: Task | Project): Attachment => ({
     ...attachment,
     localStatus: 'missing',
     pendingContentUpload: undefined,
-    staleContentHash: staleContentHashOfLostUpload(attachment),
+    staleContentHash: staleContentHashOfUnsentEdit(attachment, owner) ?? attachment.fileHash ?? attachment.staleContentHash,
     fileHash: undefined,
     contentRev: undefined,
     contentMtimeMs: undefined,
@@ -349,7 +349,7 @@ export async function dropLostAttachmentUploads(
         for (const attachment of owner.attachments ?? []) {
             if (attachment.kind !== 'file' || attachment.deletedAt) continue;
             if (!attachment.cloudKey || attachment.pendingContentUpload !== true) continue;
-            if (await isUploadSourceGone(attachment)) patches.set(attachment.id, attachmentWithoutLostUpload(attachment));
+            if (await isUploadSourceGone(attachment)) patches.set(attachment.id, attachmentWithoutLostUpload(attachment, owner));
         }
     }
     return { data: applyAttachmentPatches(data, patches), dropped: patches.size };

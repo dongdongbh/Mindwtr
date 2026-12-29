@@ -36,7 +36,7 @@ type Server = { document: AppData | null; writes: number; files: Map<string, { b
 
 const createServer = (): Server => ({ document: null, writes: 0, files: new Map(), folder: new Map() });
 
-const createDevice = (server: Server, options: { name: string; data: AppData; encrypted: boolean; newLocation: boolean; hasFile?: boolean; refusesUploads?: boolean; mergingServer?: boolean; checksFilesEverySync?: boolean; keepsExistingFiles?: boolean; usesFileSync?: boolean }) => {
+const createDevice = (server: Server, options: { name: string; data: AppData; encrypted: boolean; newLocation: boolean; hasFile?: boolean; refusesUploads?: boolean; mergingServer?: boolean; checksFilesEverySync?: boolean; keepsExistingFiles?: boolean; usesFileSync?: boolean; service?: 'Self-Hosted' | 'Dropbox' }) => {
     const memory = createMemoryFileSystem();
     const { log, lines } = createRecordingLog();
     const material = options.encrypted ? MATERIAL : null;
@@ -67,6 +67,10 @@ const createDevice = (server: Server, options: { name: string; data: AppData; en
         installerMayBeMissing: () => false, timersPaused: () => true, uploads: { createUploadTask: () => null },
     });
     const keyOf = (url: string) => url.slice(BASE_URL.length + 1);
+    const putOnServer = (key: string, bytes: ArrayBuffer) => {
+        if (options.refusesUploads) throw Object.assign(new Error('HTTP 413'), { status: 413 });
+        server.files.set(key, { bytes: new Uint8Array(bytes).slice(), version: (server.files.get(key)?.version ?? 0) + 1 });
+    };
     const etagOf = (key: string) => (server.files.has(key) ? `"v${server.files.get(key)!.version}"` : null);
     const backends = createMobileAttachmentBackends({
         fs: memory.fs, files, common, installer, log, eagerFileSyncDownloads: true,
@@ -78,15 +82,20 @@ const createDevice = (server: Server, options: { name: string; data: AppData; en
                 exists: server.files.has(keyOf(url)), etag: etagOf(keyOf(url)), fingerprint: null, lastModified: null, contentLength: null,
             }),
             webdavPutFileVersioned: async (url, bytes) => {
-                if (options.refusesUploads) throw Object.assign(new Error('HTTP 413'), { status: 413 });
-                const version = (server.files.get(keyOf(url))?.version ?? 0) + 1;
-                server.files.set(keyOf(url), { bytes: new Uint8Array(bytes as ArrayBuffer).slice(), version });
+                putOnServer(keyOf(url), bytes as ArrayBuffer);
             },
             webdavGetFile: async (url) => {
                 const file = server.files.get(keyOf(url));
                 if (!file) throw Object.assign(new Error('HTTP 404'), { status: 404 });
                 return file.bytes.slice().buffer as ArrayBuffer;
             },
+            cloudAttachmentExists: async (url) => server.files.has(keyOf(url)),
+            cloudGetFile: async (url) => server.files.get(keyOf(url))!.bytes.slice().buffer as ArrayBuffer,
+            cloudPutFile: async (url, bytes) => { putOnServer(keyOf(url), bytes as ArrayBuffer); },
+            listDropboxFolderFiles: async () => [...server.files.keys()].map((key) => ({ name: key.split('/').pop()! })) as never,
+            getDropboxFileMetadata: async (_token, key) => ({ rev: etagOf(key) }) as never,
+            downloadDropboxFile: async (_token, key) => server.files.get(key)!.bytes.slice().buffer as ArrayBuffer,
+            uploadDropboxFileVersioned: async (_token, key, bytes) => { putOnServer(key, bytes as ArrayBuffer); return { rev: etagOf(key)! } as never; },
         },
     });
     if (options.hasFile) memory.put(FILE, BYTES);
@@ -129,7 +138,7 @@ const createDevice = (server: Server, options: { name: string; data: AppData; en
             },
             hooks: {
                 setupCycle: async () => ({
-                    kind: 'ready' as const, backend: options.usesFileSync ? 'file' as const : 'webdav' as const, cloudProvider: 'selfhosted' as const, fastSyncScope: null, locationScope: null,
+                    kind: 'ready' as const, backend: options.usesFileSync ? 'file' as const : options.service ? 'cloud' as const : 'webdav' as const, cloudProvider: options.service === 'Dropbox' ? 'dropbox' as const : 'selfhosted' as const, fastSyncScope: null, locationScope: null,
                     io: {
                         readRemote: async () => (server.document ? cloneAppData(server.document) : null),
                         writeRemote: async (data) => {
@@ -149,7 +158,11 @@ const createDevice = (server: Server, options: { name: string; data: AppData; en
                         readRemoteFingerprint: async () => null,
                         syncAttachments: async (data, helpers) => options.usesFileSync ? backends.syncFileAttachments(
                             data, SYNC_FOLDER, undefined, { phase: helpers.phase, activationProbe: helpers.activationProbe, material },
-                        ) : backends.syncWebdavAttachments(
+                        ) : options.service === 'Self-Hosted' ? backends.syncCloudAttachments(
+                            data, { url: `${BASE_URL}/data`, token: 't' }, BASE_URL, { phase: helpers.phase, activationProbe: helpers.activationProbe },
+                        ) : options.service === 'Dropbox' ? backends.syncDropboxAttachments(data, 'app', fetch, {
+                            phase: helpers.phase, activationProbe: helpers.activationProbe, resolveAccessToken: async () => 'token', transferAdmission: helpers.transferAdmission,
+                        }) : backends.syncWebdavAttachments(
                             data, { url: `${BASE_URL}/data.json`, username: 'u', password: 'p' }, BASE_URL, undefined,
                             { phase: helpers.phase, activationProbe: helpers.activationProbe, material },
                         ),
@@ -1059,6 +1072,22 @@ describe('a backup is restored on a phone that does not have the attached file',
         }
     });
 
+    it.each([
+        ['a file with the time of before the restore', {}, {}, 'a'.repeat(64)],
+        ['a file that changed after the restore', { contentMtimeMs: Date.parse(STAMP) + 1 }, {}, '0'.repeat(64)],
+        ['an owner that was changed after the restore', {}, { updatedAt: '2026-07-02T00:00:00.000Z', revBy: 'computer' }, '0'.repeat(64)],
+        ['an owner that was never restored', {}, { revBy: 'computer' }, '0'.repeat(64)],
+    ])('takes the missing file for an old copy only when the row is as version 1.4.1 restored it: %s', async (_label, row, owner, expected) => {
+        const waiting: Attachment = {
+            ...neverUploaded, cloudKey: 'attachments/x.pdf', fileHash: 'a'.repeat(64), contentMtimeMs: Date.parse(STAMP), contentSize: 3, pendingContentUpload: true, ...row,
+        };
+        const restored = { ...task('with-file', [waiting]), revBy: 'backup-restore', ...owner };
+        const project = { ...restored, id: 'project', status: 'active', color: '#000000', order: 0, tagIds: [], attachments: [{ ...waiting, id: 'y' }] } as unknown as Project;
+        const { data } = await dropLostAttachmentUploads(library([restored], [project]), async () => true);
+
+        expect([...data.tasks, ...data.projects].map((item) => item.attachments?.[0].staleContentHash)).toEqual([expected, expected]);
+    });
+
     it('drops only an upload whose file is gone, and then takes the content of the sync location', async () => {
         const waiting: Attachment = { ...neverUploaded, cloudKey: 'attachments/x.pdf', fileHash: 'a'.repeat(64), contentRev: 4, pendingContentUpload: true };
         const others: Attachment[] = [
@@ -1116,12 +1145,13 @@ describe('a backup is restored on a phone that does not have the attached file',
     });
 });
 
-describe.each(['WebDAV', 'File Sync'] as const)('the file of an edit that is not uploaded yet is away for a sync, with %s', (method) => {
+describe.each(['WebDAV', 'File Sync', 'Self-Hosted', 'Dropbox'] as const)('the file of an edit that is not uploaded yet is away for a sync, with %s', (method) => {
     beforeEach(() => { clearAttachmentUploadGiveUps(); vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-07-15T00:00:00.000Z') }); });
     afterEach(() => { vi.useRealTimers(); });
 
     const DAY = 25 * 60 * 60_000;
     const [EDIT, OTHER] = [new Uint8Array([9, 9, 9, 9, 9]), new Uint8Array([8, 8, 8, 8, 8, 8])];
+    const downloadsWithoutOpening = method !== 'Self-Hosted';
     type Device = ReturnType<typeof createDevice>;
     const contentOn = (device: Device) => device.memory.read(attachmentOf(device.data)!.uri);
     const syncLater = async (...devices: Device[]) => {
@@ -1130,7 +1160,11 @@ describe.each(['WebDAV', 'File Sync'] as const)('the file of an edit that is not
             await device.sync();
         }
     };
-    const edit = (device: Device, bytes: Uint8Array) => device.memory.put(attachmentOf(device.data)!.uri, bytes);
+    const edit = (device: Device, bytes: Uint8Array) => {
+        const { uri } = attachmentOf(device.data)!;
+        device.memory.put(uri, bytes);
+        device.memory.files.get(uri)!.mtimeMs = Date.now();
+    };
     const takeAway = ({ memory }: Device, what: 'the file' | 'the folder') => {
         const { fs, files } = memory;
         const away = [...files].filter(([path]) => path.startsWith(MANAGED));
@@ -1151,17 +1185,38 @@ describe.each(['WebDAV', 'File Sync'] as const)('the file of an edit that is not
         const restored = applyImportSource('backup', device.data, validateBackupJson(backup).data!).data as AppData;
         device.data = await markMissingLocalAttachmentFiles(restored, device.files.getLocalAttachmentPresence);
     };
+    const restoreWithVersion141 = async (device: Device, backup: string) => {
+        const fromBackup = attachmentOf(JSON.parse(backup) as AppData)!;
+        await restore(device, backup);
+        const { contentMtimeMs, contentSize } = fromBackup;
+        expect([contentMtimeMs, contentSize]).toEqual([expect.any(Number), expect.any(Number)]);
+        device.data = { ...device.data, tasks: device.data.tasks.map((item) => ({
+            ...item, attachments: item.attachments?.map((attachment) => ({ ...attachment, contentMtimeMs, contentSize, staleContentHash: undefined })),
+        })) };
+    };
+    const openOnDevice = (device: Device) => {
+        device.memory.put(FILE, BYTES);
+        device.data = { ...device.data, tasks: device.data.tasks.map((item) => ({
+            ...item, attachments: item.attachments?.map((attachment) => ({ ...attachment, uri: FILE, localStatus: 'available' as const })),
+        })) };
+    };
     const openDevices = async () => {
         const server = createServer();
-        const options = { encrypted: false, newLocation: false, usesFileSync: method === 'File Sync', keepsExistingFiles: true, checksFilesEverySync: true, refusesUploads: false };
+        const options = { encrypted: false, newLocation: false, usesFileSync: method === 'File Sync', keepsExistingFiles: true, checksFilesEverySync: true, refusesUploads: false,
+            ...(method === 'Self-Hosted' || method === 'Dropbox' ? { service: method, mergingServer: method === 'Self-Hosted' } : {}) };
         const editorOptions = { ...options, name: 'computer', data: library([task('with-file', [neverUploaded])]), hasFile: true };
         const editor = createDevice(server, editorOptions);
         const other = createDevice(server, { ...options, name: 'phone', data: library([]) });
         await syncLater(editor, other);
+        if (method === 'Self-Hosted') {
+            openOnDevice(other);
+            await syncLater(other);
+        }
         return { server, editor, other, refuseUploads: (refuses: boolean) => { editorOptions.refusesUploads = refuses; } };
     };
-    const openWaitingEdit = async () => {
+    const openWaitingEdit = async (beforeEdit: (devices: Awaited<ReturnType<typeof openDevices>>) => Promise<void> = async () => undefined) => {
         const devices = await openDevices();
+        await beforeEdit(devices);
         edit(devices.editor, EDIT);
         devices.refuseUploads(true);
         await syncLater(devices.editor);
@@ -1187,7 +1242,36 @@ describe.each(['WebDAV', 'File Sync'] as const)('the file of an edit that is not
 
         for (const device of [editor, other]) expect(contentOn(device)).toEqual(EDIT);
         expect([editor.errors, other.errors]).toEqual([[], []]);
-        expect(lines.filter((line) => line.context?.releaseCheck === 'v1.4.2/away-edit-returned')).toHaveLength(what === 'the folder' ? 1 : 0);
+        expect(lines.filter((line) => line.context?.releaseCheck === 'v1.4.2/away-edit-returned')).toHaveLength(what === 'the folder' || !downloadsWithoutOpening ? 1 : 0);
+    });
+
+    it('keeps the edit when the task is opened while the file is away', async () => {
+        const { editor, other } = await openWaitingEdit();
+        const comeBack = takeAway(editor, 'the folder');
+        editor.data = await markMissingLocalAttachmentFiles(editor.data, editor.files.getLocalAttachmentPresence);
+        expect(attachmentOf(editor.data)).toMatchObject({ localStatus: 'missing', pendingContentUpload: true });
+        await syncLater(editor);
+        comeBack();
+        await syncLater(editor, other, editor, other);
+
+        for (const device of [editor, other]) expect(contentOn(device)).toEqual(EDIT);
+    });
+
+    it('keeps an edit that was made after a backup was restored', async () => {
+        const { editor, other } = await openWaitingEdit(async (devices) => {
+            const backup = serializeBackupData(devices.editor.data);
+            vi.setSystemTime(Date.now() + DAY);
+            await restore(devices.editor, backup);
+            await syncLater(devices.editor, devices.other);
+        });
+        const restored = editor.data.tasks.find((item) => item.id === 'with-file')!;
+        expect(restored).toMatchObject({ revBy: 'backup-restore', updatedAt: attachmentOf(editor.data)!.updatedAt });
+        const comeBack = takeAway(editor, 'the folder');
+        await syncLater(editor);
+        comeBack();
+        await syncLater(editor, other, editor, other);
+
+        for (const device of [editor, other]) expect(contentOn(device)).toEqual(EDIT);
     });
 
     it('keeps the edit when a backup of the same edit is restored while the file is away', async () => {
@@ -1227,18 +1311,20 @@ describe.each(['WebDAV', 'File Sync'] as const)('the file of an edit that is not
         const { writes } = server;
         await syncLater(editor, other, editor, other);
 
-        for (const device of [editor, other]) expect(contentOn(device)).toEqual(BYTES);
+        expect(contentOn(editor)).toEqual(downloadsWithoutOpening ? BYTES : undefined);
+        expect(contentOn(other)).toEqual(BYTES);
         expect(server.writes).toBe(writes);
         expect([editor.errors, other.errors]).toEqual([[], []]);
     });
 
-    it('does not put the old file of a restored backup over the newer file of the sync location', async () => {
+    it.each([{ name: 'restored by this version', restoreBackup: restore }, { name: 'restored by version 1.4.1', restoreBackup: restoreWithVersion141 }])('does not put the old file of a restored backup over the newer file of the sync location, $name', async ({ restoreBackup }) => {
         const { editor, other } = await openDevices();
         const backup = serializeBackupData(editor.data);
         edit(other, OTHER);
         await syncLater(other);
         const comeBack = takeAway(editor, 'the folder');
-        await restore(editor, backup);
+        vi.setSystemTime(Date.now() + DAY);
+        await restoreBackup(editor, backup);
         await syncLater(editor);
         comeBack();
         await syncLater(editor, other, editor, other);
