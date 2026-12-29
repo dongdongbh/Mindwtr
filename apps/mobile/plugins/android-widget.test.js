@@ -136,6 +136,22 @@ describe('android-widget', () => {
     expect(xml).toContain('<item name="android:backgroundDimEnabled">true</item>');
   });
 
+  it('keeps the buttons of quick capture questions readable in light and dark mode', () => {
+    expect(buildWidgetStylesXml()).toContain('<item name="colorAccent">@color/mindwtr_dialog_accent</item>');
+    const luminance = (hex) => [1, 3, 5].map((start) => parseInt(hex.slice(start, start + 2), 16) / 255)
+      .map((part) => (part <= 0.03928 ? part / 12.92 : ((part + 0.055) / 1.055) ** 2.4))
+      .reduce((sum, part, index) => sum + part * [0.2126, 0.7152, 0.0722][index], 0);
+    const contrast = (first, second) => {
+      const [dark, light] = [luminance(first), luminance(second)].sort((left, right) => left - right);
+      return (light + 0.05) / (dark + 0.05);
+    };
+    for (const [folder, appCompatDialogBackground] of [['values', '#FFFFFF'], ['values-night', '#424242']]) {
+      const colors = fs.readFileSync(path.join(__dirname, '../modules/android-widget/android/src/main/res', folder, 'colors.xml'), 'utf8');
+      const accent = /name="mindwtr_dialog_accent">(#[0-9A-F]{6})</.exec(colors)?.[1];
+      expect(contrast(accent, appCompatDialogBackground), folder).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
   it('registers the receiver, list service and capture activity with explicit boundaries, idempotently', () => {
     const manifest = { manifest: { application: [{}] } };
 

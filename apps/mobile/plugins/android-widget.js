@@ -164,7 +164,7 @@ const buildWidgetStylesXml = () => `<?xml version="1.0" encoding="utf-8"?>
     <item name="android:backgroundDimEnabled">true</item>
     <item name="android:windowMinWidthMajor">60%</item>
     <item name="android:windowMinWidthMinor">90%</item>
-    <item name="colorAccent">#2563EB</item>
+    <item name="colorAccent">@color/mindwtr_dialog_accent</item>
   </style>
 </resources>
 `;
