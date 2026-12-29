@@ -67,7 +67,8 @@ import type { CloudJsonWriteResult } from './cloud';
 import { normalizeAppData } from './sync-normalization';
 import { isWebdavInvalidJsonError } from './retry-utils';
 import { isRemoteSyncBackend } from './sync-service-utils';
-import { cloneAppData, cloneAppDataPass } from './sync-runtime-utils';
+import { cloneAppData, cloneAppDataPass, createWebdavDownloadBackoff } from './sync-runtime-utils';
+import { isWaitingForNewerFile } from './attachment-change-detection';
 import { createSlicer, runSliced, type Slicer } from './cooperative';
 import { traceSection, traceSectionAsync } from './perf-trace';
 import { runSyncStoreSave } from './store-write-gate';
@@ -160,6 +161,7 @@ type SharedSyncRunState = {
 
     acceptedMissingAttachments: string[];
     keptAttachmentNotFoundLogged: boolean;
+    newerFilesLogged: boolean;
 
     locationScope: string | null;
     activationHistoryOwed: boolean;
@@ -194,6 +196,25 @@ let idleCycleSnapshot: { scope: string; changeAt: number; data: AppData; fingerp
 let lastLoggedCloudKitBoardOrderCount: number | undefined;
 let lastLoggedWaitingSinceCount: number | undefined;
 let lastLoggedOlderPeerFormMatch: string | undefined;
+
+const newerFileAttempts = createWebdavDownloadBackoff({ errorBackoffMs: 2 * 60_000, missingBackoffMs: 15 * 60_000 });
+const newerFilesAskedAgain = new Set<string>();
+
+const findNewerFilesToFetch = (data: AppData): string[] => (
+    [...data.tasks, ...data.projects]
+        .filter((owner) => !owner.deletedAt)
+        .flatMap((owner) => owner.attachments ?? [])
+        .filter(isWaitingForNewerFile)
+        .map((attachment) => `${attachment.id}|${attachment.fileHash}`)
+);
+
+const pauseNewerFilesStillMissing = (data: AppData): void => {
+    const missing = new Set(findNewerFilesToFetch(data));
+    for (const file of newerFilesAskedAgain) if (!missing.has(file)) newerFilesAskedAgain.delete(file);
+    for (const file of missing) {
+        newerFileAttempts.setFromError(file, newerFilesAskedAgain.has(file) ? { status: 404 } : undefined);
+    }
+};
 
 
 const takeIdleCycleSnapshot = (): typeof idleCycleSnapshot => {
@@ -699,6 +720,7 @@ class SharedSyncRunMachine {
         fileAttachmentUploadBlocked: null,
         acceptedMissingAttachments: [],
         keptAttachmentNotFoundLogged: false,
+        newerFilesLogged: false,
         locationScope: null,
         activationHistoryOwed: false,
     };
@@ -1586,7 +1608,7 @@ class SharedSyncRunMachine {
     }
 
     private hasPendingCycleSideEffects(data: AppData): boolean {
-        if (hasPendingSyncSideEffects(data)) return true;
+        if (hasPendingSyncSideEffects(data) || this.mustFetchNewerFiles(data)) return true;
         if (!this.policy.attachmentPhasesEnabled
             || !this.hooks.runAttachmentCleanup
             || !hasFreshAttachmentCleanupWork(data)) return false;
@@ -1597,6 +1619,22 @@ class SharedSyncRunMachine {
                 outcome: 'required',
             });
         } catch {                                                       }
+        return true;
+    }
+
+    private mustFetchNewerFiles(data: AppData): boolean {
+        if (!this.policy.attachmentPhasesEnabled) return false;
+        const files = findNewerFilesToFetch(data).filter((file) => newerFileAttempts.getBlockedUntil(file) === null);
+        if (files.length === 0) return false;
+        if (!this.state.newerFilesLogged) {
+            this.state.newerFilesLogged = true;
+            this.notifier.logInfo('Sync does not end early, a newer version of an attachment is still missing here', {
+                releaseCheck: 'v1.4.2/newer-file-asked-again',
+                backend: this.backend,
+                count: String(files.length),
+            });
+        }
+        for (const file of files) newerFilesAskedAgain.add(file);
         return true;
     }
 
@@ -2554,6 +2592,7 @@ class SharedSyncRunMachine {
             }
         }
 
+        pauseNewerFilesStillMissing(mergedData);
         if (canRecordFastSyncState) {
             await this.recordFastSyncState(mergedData);
         }

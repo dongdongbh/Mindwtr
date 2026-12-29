@@ -52,6 +52,16 @@ export const isStaleCopyOfRemoteWinner = (
 );
 
 
+export const isWaitingForNewerFile = (attachment: Attachment): boolean => (
+    attachment.kind === 'file'
+    && !attachment.deletedAt
+    && attachment.localStatus === 'available'
+    && attachment.pendingContentUpload !== true
+    && Boolean(attachment.cloudKey && attachment.fileHash && attachment.staleContentHash)
+    && attachment.staleContentHash?.toLowerCase() !== attachment.fileHash?.toLowerCase()
+);
+
+
 const CONTENT_OF_NO_FILE = '0'.repeat(64);
 
 
