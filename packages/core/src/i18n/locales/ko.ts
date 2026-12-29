@@ -338,6 +338,10 @@ export const koOverrides: Record<string, string> = {
         'markdown.copyLink': "링크 복사",
         'markdown.openLinkFailed': "이 링크를 열 수 없습니다. 해당 앱이 설치되어 있는지 확인하세요. 링크를 복사하여 해당 앱에서 열 수 있습니다.",
         'markdown.copyLinkFailed': "이 링크를 복사할 수 없습니다.",
+        'links.refused': "안전하지 않을 수 있어 Mindwtr가 이 링크를 열지 않았습니다.",
+        'links.askTitle': "이 링크를 다른 앱에서 열까요?",
+        'links.alwaysOpen': "“{{type}}” 링크 항상 열기",
+        'links.alwaysOpenList': "묻지 않고 여는 링크",
 
 
         'nav.main': '기본',

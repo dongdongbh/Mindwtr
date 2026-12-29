@@ -5,6 +5,18 @@
   "always": "Always open “{{type}}” links",
   "cancel": "Cancel"
  },
+ "ar": {
+  "title": "هل تريد فتح هذا الرابط في تطبيق آخر؟",
+  "open": "فتح",
+  "always": "فتح روابط «{{type}}» دائمًا",
+  "cancel": "إلغاء"
+ },
+ "cs": {
+  "title": "Otevřít tento odkaz v jiné aplikaci?",
+  "open": "Otevřít",
+  "always": "Vždy otevírat odkazy „{{type}}“",
+  "cancel": "Zrušit"
+ },
  "da": {
   "title": "Åbn linket i en anden app?",
   "open": "Åbn",
@@ -35,6 +47,12 @@
   "always": "Toujours ouvrir les liens « {{type}} »",
   "cancel": "Annuler"
  },
+ "hi": {
+  "title": "यह लिंक किसी दूसरे ऐप में खोलें?",
+  "open": "खोलें",
+  "always": "“{{type}}” लिंक हमेशा खोलें",
+  "cancel": "रद्द करें"
+ },
  "hu": {
   "title": "Megnyitod ezt a hivatkozást egy másik alkalmazásban?",
   "open": "Megnyitás",
@@ -47,11 +65,47 @@
   "always": "Selalu buka tautan “{{type}}”",
   "cancel": "Batal"
  },
+ "it": {
+  "title": "Aprire questo link in un’altra app?",
+  "open": "Apri",
+  "always": "Apri sempre i link «{{type}}»",
+  "cancel": "Annulla"
+ },
  "ja": {
   "title": "このリンクを別のアプリで開きますか？",
   "open": "開く",
   "always": "「{{type}}」のリンクを常に開く",
   "cancel": "キャンセル"
+ },
+ "ko": {
+  "title": "이 링크를 다른 앱에서 열까요?",
+  "open": "열기",
+  "always": "“{{type}}” 링크 항상 열기",
+  "cancel": "취소"
+ },
+ "nl": {
+  "title": "Deze link openen in een andere app?",
+  "open": "Openen",
+  "always": "“{{type}}”-links altijd openen",
+  "cancel": "Annuleren"
+ },
+ "pl": {
+  "title": "Otworzyć ten link w innej aplikacji?",
+  "open": "Otwórz",
+  "always": "Zawsze otwieraj linki „{{type}}”",
+  "cancel": "Anuluj"
+ },
+ "pt": {
+  "title": "Abrir este link em outro aplicativo?",
+  "open": "Abrir",
+  "always": "Sempre abrir links “{{type}}”",
+  "cancel": "Cancelar"
+ },
+ "ru": {
+  "title": "Открыть эту ссылку в другом приложении?",
+  "open": "Открыть",
+  "always": "Всегда открывать ссылки «{{type}}»",
+  "cancel": "Отмена"
  },
  "sv": {
   "title": "Öppna länken i en annan app?",
@@ -59,11 +113,23 @@
   "always": "Öppna alltid ”{{type}}”-länkar",
   "cancel": "Avbryt"
  },
+ "tr": {
+  "title": "Bu bağlantı başka bir uygulamada açılsın mı?",
+  "open": "Aç",
+  "always": "“{{type}}” bağlantılarını her zaman aç",
+  "cancel": "İptal"
+ },
  "uk": {
   "title": "Відкрити це посилання в іншому застосунку?",
   "open": "Відкрити",
   "always": "Завжди відкривати посилання «{{type}}»",
   "cancel": "Скасувати"
+ },
+ "vi": {
+  "title": "Mở liên kết này trong ứng dụng khác?",
+  "open": "Mở",
+  "always": "Luôn mở liên kết “{{type}}”",
+  "cancel": "Hủy"
  },
  "zh": {
   "title": "在其他应用中打开此链接？",

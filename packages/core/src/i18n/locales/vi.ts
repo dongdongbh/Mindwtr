@@ -279,6 +279,10 @@ export const viOverrides: Record<string, string> = {
         'markdown.copyLink': "Sao chép liên kết",
         'markdown.openLinkFailed': "Không thể mở liên kết này. Hãy kiểm tra xem ứng dụng tương ứng đã được cài đặt chưa. Bạn có thể sao chép liên kết và mở trong ứng dụng đó.",
         'markdown.copyLinkFailed': "Không thể sao chép liên kết này.",
+        'links.refused': "Mindwtr không mở liên kết này vì liên kết có thể không an toàn.",
+        'links.askTitle': "Mở liên kết này trong ứng dụng khác?",
+        'links.alwaysOpen': "Luôn mở liên kết “{{type}}”",
+        'links.alwaysOpenList': "Liên kết mở mà không cần hỏi",
 
 
         'nav.main': 'Chính',

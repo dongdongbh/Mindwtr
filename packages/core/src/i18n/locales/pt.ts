@@ -199,6 +199,10 @@ export const ptOverrides: Record<string, string> = {
         'markdown.copyLink': "Copiar link",
         'markdown.openLinkFailed': "Não foi possível abrir este link. Verifique se o aplicativo correspondente está instalado. Você pode copiar o link e abri-lo nele.",
         'markdown.copyLinkFailed': "Não foi possível copiar este link.",
+        'links.refused': "O Mindwtr não abriu este link porque ele pode não ser seguro.",
+        'links.askTitle': "Abrir este link em outro aplicativo?",
+        'links.alwaysOpen': "Sempre abrir links “{{type}}”",
+        'links.alwaysOpenList': "Links que abrem sem perguntar",
 
 
         'nav.main': 'Principal',

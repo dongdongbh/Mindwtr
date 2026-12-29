@@ -113,6 +113,14 @@ describe('locale parity', () => {
         expect(translations['settings.aiRequestTimeoutSeconds']).toContain('{{seconds}}');
     });
 
+    it.each(locales)('keeps the question before a link to another app translated in %s', (lang) => {
+        const translations = translationsByLocale[lang];
+        for (const key of ['links.refused', 'links.askTitle', 'links.alwaysOpen', 'links.alwaysOpenList']) {
+            expect(translations[key], key).toBeTruthy();
+        }
+        expect(translations['links.alwaysOpen']).toContain('{{type}}');
+    });
+
     it.each(locales)('keeps the selected-task CSV action translated in %s', (lang) => {
         expect(translationsByLocale[lang]['bulk.exportCsv']).toBeTruthy();
     });
