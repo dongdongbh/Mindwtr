@@ -11,6 +11,7 @@ import { isSelectableProjectForTaskAssignment } from './project-utils';
 import type { StoreActionResult, TaskStore } from './store-types';
 import { TASK_EDITOR_PRIORITY_OPTIONS } from './task-editor-model';
 import { getQuickDateLabel, parseTaskEditorTimeEstimate } from './task-editor-schedule';
+import { UNARCHIVED_TASK_STATUS_VALUES } from './task-status';
 import { compareAreasByOrder } from './task-utils';
 import { getTrashUndoLabel } from './trash-view-model';
 import type { Area, Project, Task, TaskPriority, TaskStatus } from './types';
@@ -18,7 +19,7 @@ import type { Area, Project, Task, TaskPriority, TaskStatus } from './types';
 type Translate = (key: string) => string;
 
 
-export const BULK_MOVE_STATUS_ORDER: TaskStatus[] = ['inbox', 'next', 'waiting', 'someday', 'done', 'reference'];
+export const BULK_MOVE_STATUS_ORDER: TaskStatus[] = UNARCHIVED_TASK_STATUS_VALUES;
 
 
 export function getBulkMoveStatusOptions(currentStatus?: TaskStatus | 'all'): TaskStatus[] {
@@ -133,7 +134,7 @@ export function getTaskListBulkBusyLabels(t: Translate) {
 }
 
 
-export const BULK_ORGANIZE_STATUS_OPTIONS: BulkOrganizeStatus[] = ['inbox', 'next', 'waiting', 'someday', 'done', 'reference'];
+export const BULK_ORGANIZE_STATUS_OPTIONS: BulkOrganizeStatus[] = UNARCHIVED_TASK_STATUS_VALUES;
 
 export const BULK_ORGANIZE_KEEP = '__KEEP__';
 

@@ -1053,10 +1053,10 @@ private fun DetailsLabel(text: String, modifier: Modifier = Modifier) =
 
 @Composable
 internal fun SmallButton(label: String, enabled: Boolean, tag: String? = null, color: Color = LocalTheme.current.colors.tint,
-                         modifier: Modifier = Modifier, onClick: () -> Unit) {
+                         modifier: Modifier = Modifier, looksEnabled: Boolean = enabled, onClick: () -> Unit) {
     val c = LocalTheme.current.colors
     val shape = RoundedCornerShape(8.dp)
-    Text(label, style = rnText(12, 700), color = color, modifier = modifier.fade(if (enabled) 1f else 0.5f).clip(shape).background(c.cardBg)
+    Text(label, style = rnText(12, 700), color = color, modifier = modifier.fade(if (looksEnabled) 1f else 0.5f).clip(shape).background(c.cardBg)
         .rnBorder(1.dp, c.border, shape).clickable(enabled = enabled, role = Role.Button, onClick = onClick)
         .then(if (tag != null) Modifier.testTag(tag) else Modifier).padding(horizontal = 10.dp, vertical = 6.dp))
 }
@@ -1079,7 +1079,7 @@ internal fun projectColorValue(options: JSONObject?, projectId: String, useAreaC
 
 
 @Composable
-private fun MetadataRow(label: String, value: String, enabled: Boolean, tag: String, divider: Boolean, clear: (() -> Unit)? = null, swatch: Color? = null,
+private fun MetadataRow(label: String, value: String, enabled: Boolean, looksEnabled: Boolean, tag: String, divider: Boolean, clear: (() -> Unit)? = null, swatch: Color? = null,
                         onClick: () -> Unit) {
     val c = LocalTheme.current.colors
     val shape = RoundedCornerShape(8.dp)
@@ -1089,7 +1089,7 @@ private fun MetadataRow(label: String, value: String, enabled: Boolean, tag: Str
     Row(Modifier.fillMaxWidth().heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically) {
         DetailsLabel(label, Modifier.padding(end = 12.dp))
         Row(Modifier.weight(1f), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.widthIn(max = most).fade(if (enabled) 1f else 0.5f).heightIn(min = 34.dp).clip(shape)
+            Box(Modifier.widthIn(max = most).fade(if (looksEnabled) 1f else 0.5f).heightIn(min = 34.dp).clip(shape)
                 .background(c.inputBg).rnBorder(1.dp, c.border, shape).clickable(enabled = enabled, role = Role.Button, onClick = onClick)
                 .semantics { contentDescription = "$label: $value" }.testTag(tag).padding(horizontal = 10.dp, vertical = 6.dp),
                 contentAlignment = Alignment.CenterStart) {
@@ -1100,7 +1100,7 @@ private fun MetadataRow(label: String, value: String, enabled: Boolean, tag: Str
             }
             if (clear != null) {
                 val clearLabel = "${t("common.clear")} $label"
-                Box(Modifier.padding(start = 4.dp).size(32.dp).fade(if (enabled) 1f else 0.5f).clickable(enabled = enabled, role = Role.Button, onClick = clear)
+                Box(Modifier.padding(start = 4.dp).size(32.dp).fade(if (looksEnabled) 1f else 0.5f).clickable(enabled = enabled, role = Role.Button, onClick = clear)
                     .semantics { contentDescription = clearLabel }, contentAlignment = Alignment.Center) {
                     Icon(Ionicons.CloseCircleOutline, null, tint = c.secondaryText, modifier = Modifier.size(19.dp))
                 }
@@ -1273,7 +1273,8 @@ private fun DetailsSections(model: InboxViewModel, detail: ProjectDetail, metada
         Row(Modifier.fillMaxWidth().padding(bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             DetailsLabel(t("projects.sectionsLabel"), Modifier.weight(1f))
             if (!archived || shown.isNotEmpty()) {
-                SmallButton(t(if (shown.isNotEmpty()) "settings.manage" else "projects.addSection"), !model.busy && model.failedAction == null, "project-sections-button") { openSections() }
+                SmallButton(t(if (shown.isNotEmpty()) "settings.manage" else "projects.addSection"), !model.busy && model.failedAction == null, "project-sections-button",
+                    looksEnabled = model.failedAction == null) { openSections() }
             }
         }
         if (shown.isNotEmpty()) FlowRow(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1288,21 +1289,23 @@ private fun DetailsSections(model: InboxViewModel, detail: ProjectDetail, metada
 private fun DetailsArea(model: InboxViewModel, detail: ProjectDetail, metadata: JSONObject) = with(model.projectDetails) {
     val c = LocalTheme.current.colors
     val archived = detail.readOnly
-    val enabled = !archived && !model.busy && model.failedAction == null
+    val looksEnabled = !archived && model.failedAction == null
+    val enabled = looksEnabled && !model.busy
     DetailsBlock(tag = "project-details-area") {
-        MetadataRow(t("projects.areaLabel"), metadata.getString("areaLabel"), enabled, "project-area-picker", divider = false) { openAreas() }
-        MetadataRow(t("taskEdit.tagsLabel"), metadata.getString("tagsLabel"), enabled, "project-tag-picker", divider = true) { openTags() }
+        MetadataRow(t("projects.areaLabel"), metadata.getString("areaLabel"), enabled, looksEnabled, "project-area-picker", divider = false) { openAreas() }
+        MetadataRow(t("taskEdit.tagsLabel"), metadata.getString("tagsLabel"), enabled, looksEnabled, "project-tag-picker", divider = true) { openTags() }
     }
 }
 
 
 @Composable
 private fun DetailsColor(model: InboxViewModel, detail: ProjectDetail) = with(model.projectDetails) {
-    val enabled = !detail.readOnly && !model.busy && model.failedAction == null
+    val looksEnabled = !detail.readOnly && model.failedAction == null
+    val enabled = looksEnabled && !model.busy
     LaunchedEffect(detail.projectId, detail.revision, model.busy) { if (!model.busy) readColor() }
     val override = colorStored?.takeIf { !it.isNull("colorOverride") }?.getString("colorOverride")
     DetailsBlock(tag = "project-details-color") {
-        MetadataRow(t("projects.color"), projectColorValue(colorStored, detail.projectId, t("projects.useAreaColor")) ?: "", enabled, "project-color-picker",
+        MetadataRow(t("projects.color"), projectColorValue(colorStored, detail.projectId, t("projects.useAreaColor")) ?: "", enabled, looksEnabled, "project-color-picker",
             divider = false, swatch = override?.let(::coreColorOrNull)) { openAreas() }
     }
 }
@@ -1312,12 +1315,13 @@ private fun DetailsColor(model: InboxViewModel, detail: ProjectDetail) = with(mo
 private fun DetailsDates(model: InboxViewModel, detail: ProjectDetail, metadata: JSONObject) = with(model.projectDetails) {
     val c = LocalTheme.current.colors
     val archived = detail.readOnly
-    val enabled = !archived && !model.busy && model.failedAction == null
+    val looksEnabled = !archived && model.failedAction == null
+    val enabled = looksEnabled && !model.busy
     DetailsBlock(tag = "project-details-dates") {
         for ((index, field) in PROJECT_DATE_FIELDS.withIndex()) {
-            if (field.first == "reviewAt") repeat()?.let { RepeatRow(model, it, enabled) }
+            if (field.first == "reviewAt") repeat()?.let { RepeatRow(model, it, enabled, looksEnabled) }
             val set = metadata.getBoolean("has${field.third}Date")
-            MetadataRow(t(field.second), metadata.getString("${field.third.replaceFirstChar { it.lowercase() }}DateLabel"), enabled,
+            MetadataRow(t(field.second), metadata.getString("${field.third.replaceFirstChar { it.lowercase() }}DateLabel"), enabled, looksEnabled,
                 "project-${field.third.lowercase()}-date-picker", divider = index > 0, clear = if (set) ({ setDate(field.first, null) }) else null) { openDate(field.first) }
         }
     }
@@ -1325,11 +1329,12 @@ private fun DetailsDates(model: InboxViewModel, detail: ProjectDetail, metadata:
 
 
 @Composable
-private fun RepeatRow(model: InboxViewModel, stored: JSONObject, enabled: Boolean) = with(model.projectDetails) {
+private fun RepeatRow(model: InboxViewModel, stored: JSONObject, enabled: Boolean, looksEnabled: Boolean) = with(model.projectDetails) {
     val c = LocalTheme.current.colors
     val shape = RoundedCornerShape(8.dp)
     val focus = LocalFocusManager.current
     val editable = enabled && stored.getBoolean("canEdit")
+    val looksEditable = looksEnabled && stored.getBoolean("canEdit")
     val (count, unit) = shownRepeat(stored)
     val label = t("recurrence.afterCompletion")
     val unitLabel = t("recurrence.${unit}Unit")
@@ -1341,11 +1346,11 @@ private fun RepeatRow(model: InboxViewModel, stored: JSONObject, enabled: Boolea
                 textStyle = rnText(13, 600).copy(color = c.text), cursorBrush = SolidColor(c.tint),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword, imeAction = ImeAction.Done),
                 keyboardActions = KeyboardActions(onDone = { focus.clearFocus() }),
-                modifier = Modifier.width(64.dp).fade(if (editable) 1f else 0.5f).heightIn(min = 34.dp).clip(shape).background(c.inputBg)
+                modifier = Modifier.width(64.dp).fade(if (looksEditable) 1f else 0.5f).heightIn(min = 34.dp).clip(shape).background(c.inputBg)
                     .rnBorder(1.dp, c.border, shape).semantics { contentDescription = label }.testTag("project-repeat-after-count")
                     .padding(horizontal = 10.dp, vertical = 8.dp),
                 decorationBox = { field -> Box { if (count.isEmpty()) Text(t("settings.off"), style = rnText(13, 600), color = c.secondaryText); field() } })
-            Row(Modifier.weight(1f, fill = false).heightIn(min = 44.dp).fade(if (editable) 1f else 0.5f).clip(shape).background(c.inputBg).rnBorder(1.dp, c.border, shape)
+            Row(Modifier.weight(1f, fill = false).heightIn(min = 44.dp).fade(if (looksEditable) 1f else 0.5f).clip(shape).background(c.inputBg).rnBorder(1.dp, c.border, shape)
                 .clickable(enabled = editable, role = Role.Button) { repeatMenu = !repeatMenu }
                 .semantics { contentDescription = t("recurrence.repeatEvery"); stateDescription = unitLabel }
                 .testTag("project-repeat-after-unit").padding(horizontal = 10.dp, vertical = 6.dp),
@@ -1368,7 +1373,7 @@ private fun RepeatRow(model: InboxViewModel, stored: JSONObject, enabled: Boolea
     }
     if (stored.getBoolean("canEdit") && (repeatError != null || projectRepeatDirty(count, unit, savedRepeat(stored)))) {
         Box(Modifier.fillMaxWidth().padding(top = 4.dp), contentAlignment = Alignment.CenterEnd) {
-            Box(Modifier.heightIn(min = 44.dp).fade(if (enabled) 1f else 0.5f).clip(shape).background(c.tint).rnBorder(1.dp, c.tint, shape)
+            Box(Modifier.heightIn(min = 44.dp).fade(if (looksEnabled) 1f else 0.5f).clip(shape).background(c.tint).rnBorder(1.dp, c.tint, shape)
                 .clickable(enabled = enabled, role = Role.Button) { focus.clearFocus(); saveRepeat() }.testTag("project-repeat-after-save")
                 .padding(horizontal = 10.dp, vertical = 6.dp), contentAlignment = Alignment.Center) {
                 Text(t("common.save"), style = rnText(13, 600), color = c.onTint)
@@ -1390,6 +1395,7 @@ private fun ProjectCalendarReference(model: InboxViewModel, projectId: String, a
     val reference = stored?.optJSONObject("current")
     val loaded = ours(calendarOptions)
     val refreshed = loaded?.takeIf { reference != null && storedCalendarReference(it) == storedCalendarReference(stored) }
+    val looksEnabled = model.writable && model.failedAction == null && !archived
     val enabled = idle && !archived
     val shape = RoundedCornerShape(10.dp)
     Column(Modifier.padding(vertical = 8.dp).fillMaxWidth().clip(shape).background(c.cardBg).rnBorder(1.dp, c.border, shape)
@@ -1412,16 +1418,16 @@ private fun ProjectCalendarReference(model: InboxViewModel, projectId: String, a
                 else -> null
             }?.let { Text(t(it), style = rnText(12, 400), color = c.secondaryText, modifier = Modifier.testTag("project-calendar-status")) }
         }
-        CalendarButton(t(if (reference == null) "projects.calendarLink" else "projects.calendarReplace"), enabled, c.tint, "project-calendar-link") { openCalendarReference() }
-        if (reference != null) CalendarButton(t("projects.calendarUnlink"), enabled, c.tint, "project-calendar-unlink") { setCalendarReference(null) }
-        if (calendarPicker) CalendarPicker(model, loaded, enabled)
+        CalendarButton(t(if (reference == null) "projects.calendarLink" else "projects.calendarReplace"), enabled, looksEnabled, c.tint, "project-calendar-link") { openCalendarReference() }
+        if (reference != null) CalendarButton(t("projects.calendarUnlink"), enabled, looksEnabled, c.tint, "project-calendar-unlink") { setCalendarReference(null) }
+        if (calendarPicker) CalendarPicker(model, loaded, enabled, looksEnabled)
         if (calendarSaveFailed) Text(t("projects.calendarSaveFailed"), style = rnText(14, 400), color = c.danger,
             modifier = Modifier.semantics { liveRegion = LiveRegionMode.Assertive }.testTag("project-calendar-save-failed"))
     }
 }
 
 @Composable
-private fun CalendarPicker(model: InboxViewModel, options: JSONObject?, enabled: Boolean) = with(model.projectDetails) {
+private fun CalendarPicker(model: InboxViewModel, options: JSONObject?, enabled: Boolean, looksEnabled: Boolean) = with(model.projectDetails) {
     val c = LocalTheme.current.colors
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(t("projects.calendarHelp"), style = rnText(12, 400), color = c.secondaryText)
@@ -1445,21 +1451,21 @@ private fun CalendarPicker(model: InboxViewModel, options: JSONObject?, enabled:
         }?.let { Text(it, style = rnText(14, 400), color = c.secondaryText, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }.testTag("project-calendar-picker-status")) }
         if (candidates.isNotEmpty()) Column(Modifier.heightIn(max = 260.dp).verticalScroll(rememberScrollState())) {
             val labels = options!!.getJSONArray("candidateDateLabels")
-            for ((index, reference) in candidates.withIndex()) Column(Modifier.fillMaxWidth().fade(if (enabled) 1f else 0.5f)
+            for ((index, reference) in candidates.withIndex()) Column(Modifier.fillMaxWidth().fade(if (looksEnabled) 1f else 0.5f)
                 .clickable(enabled = enabled, role = Role.Button) { setCalendarReference(reference) }
                 .testTag("project-calendar-event-$index").padding(vertical = 12.dp)) {
                 Text(reference.getString("title"), style = rnText(14, 400), color = c.text)
                 Text("${labels.getString(index)} · ${reference.getString("sourceName")}", style = rnText(12, 400), color = c.secondaryText)
             }
         }
-        CalendarButton(t("common.cancel"), !model.busy, c.text, "project-calendar-cancel") { closeCalendarReference() }
+        CalendarButton(t("common.cancel"), !model.busy, looksEnabled = true, c.text, "project-calendar-cancel") { closeCalendarReference() }
     }
 }
 
 @Composable
-private fun CalendarButton(label: String, enabled: Boolean, color: Color, tag: String, onClick: () -> Unit) {
+private fun CalendarButton(label: String, enabled: Boolean, looksEnabled: Boolean, color: Color, tag: String, onClick: () -> Unit) {
     val shape = RoundedCornerShape(8.dp)
-    Text(label, style = rnText(14, 400), color = color, modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp).fade(if (enabled) 1f else 0.5f).clip(shape)
+    Text(label, style = rnText(14, 400), color = color, modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp).fade(if (looksEnabled) 1f else 0.5f).clip(shape)
         .rnBorder(1.dp, LocalTheme.current.colors.border, shape).clickable(enabled = enabled, role = Role.Button, onClick = onClick).testTag(tag).padding(10.dp))
 }
 

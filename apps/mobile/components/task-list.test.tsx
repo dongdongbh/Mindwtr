@@ -287,7 +287,7 @@ vi.mock('./use-task-list-selection', () => ({
 vi.mock('./task-list/TaskListBulkBar', () => ({
   TaskListBulkBar: (props: any) => React.createElement('TaskListBulkBar', props),
   getBulkMoveStatusOptions: (currentStatus?: string) => (
-    ['inbox', 'next', 'waiting', 'someday', 'done', 'reference'].filter((status) => status !== currentStatus)
+    ['inbox', 'next', 'waiting', 'someday', 'reference', 'done'].filter((status) => status !== currentStatus)
   ),
 }));
 
@@ -1219,7 +1219,7 @@ describe('TaskList', () => {
     });
 
     const bulkBarProps = tree.root.findAll((node) => String(node.type) === 'TaskListBulkBar')[0]?.props;
-    expect(bulkBarProps.statusOptions).toEqual(['next', 'waiting', 'someday', 'done', 'reference']);
+    expect(bulkBarProps.statusOptions).toEqual(['next', 'waiting', 'someday', 'reference', 'done']);
 
     act(() => {
       tree.unmount();

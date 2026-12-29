@@ -1601,7 +1601,7 @@ extension NativeBoardMoveTests {
         let bulk = try object(await core.call("menuRead", argumentsJSON: json(["bulk", json(["list": "inbox", "params": params, "taskIds": ids])])))
         XCTAssertEqual(bulk["selectedIds"] as? [String], ids)
         let bar = try XCTUnwrap(bulk["bar"] as? [String: Any]), statuses = try XCTUnwrap(bar["statuses"] as? [[String: Any]])
-        XCTAssertEqual(statuses.compactMap { $0["status"] as? String }, ["next", "waiting", "someday", "done", "reference"])
+        XCTAssertEqual(statuses.compactMap { $0["status"] as? String }, ["next", "waiting", "someday", "reference", "done"])
         XCTAssertTrue(statuses.allSatisfy { $0["enabled"] as? Bool == true && !($0["label"] as? String ?? "").isEmpty })
         let revisions = try XCTUnwrap(bulk["taskRevisions"] as? [String: String]); XCTAssertEqual(Set(revisions.keys), Set(ids))
         return ["requestId": UUID().uuidString.lowercased(), "source": "inbox", "taskIds": ids, "taskRevisions": revisions, "status": status, "params": params]

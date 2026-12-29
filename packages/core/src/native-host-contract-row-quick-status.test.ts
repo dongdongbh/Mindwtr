@@ -101,7 +101,7 @@ describe('raw RN row quick status', () => {
         const s = await openSqliteHost(seed('reference'));
         try { const before = await raw(s); const r = request(); const options = value(await s.host.getRowQuickStatusOptions({ id: r.id, taskRevision: r.taskRevision }));
             expect(Object.keys(options).sort()).toEqual(['options', 'status', 'taskId', 'taskRevision', 'title']);
-            expect(options.status).toBe('reference'); expect(options.options.map(o => o.status)).toEqual(['inbox', 'next', 'waiting', 'someday', 'done', 'reference']);
+            expect(options.status).toBe('reference'); expect(options.options.map(o => o.status)).toEqual(['inbox', 'next', 'waiting', 'someday', 'reference', 'done']);
             expect(options.options.filter(o => o.selected).map(o => o.status)).toEqual(['reference']); expect(await raw(s)).toEqual(before);
         } finally { await s.close(); }
     });

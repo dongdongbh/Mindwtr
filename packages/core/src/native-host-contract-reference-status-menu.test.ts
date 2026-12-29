@@ -83,7 +83,7 @@ describe('Reference status menu preserves the real RN moves, Completion and Undo
         vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(new Date(NOW)); const sqlite = await openSqliteHost(seed());
         try {
             const before = await raw(sqlite); const options = value(sqlite.host.getDoneTaskStatusOptions({ ...displayed(), source: 'reference' } as never));
-            expect(options.status).toBe('reference'); expect(options.options.map((item) => item.status)).toEqual(['inbox', 'next', 'waiting', 'someday', 'done', 'reference']);
+            expect(options.status).toBe('reference'); expect(options.options.map((item) => item.status)).toEqual(['inbox', 'next', 'waiting', 'someday', 'reference', 'done']);
             expect(options.options.filter((item) => item.selected).map((item) => item.status)).toEqual(['reference']);
             expect(value(await sqlite.host.prepareDoneTaskStatus(statusRequest('reference') as never))).toEqual({ kind: 'noop', result: { id: ID } });
             expect(await raw(sqlite)).toEqual(before); expect(await sqlite.receiptIds()).toEqual([]);

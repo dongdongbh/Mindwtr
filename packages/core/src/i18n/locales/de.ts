@@ -3253,7 +3253,7 @@ export const deOverrides: Record<string, string> = {
     "projects.convertSectionSuccess": "„{{section}}“ ist jetzt ein Projekt ({{count}} Aufgaben)",
     "projects.convertSectionFailed": "Abschnitt konnte nicht umgewandelt werden.",
     "projects.convertSectionUndoFailed": "Umwandlung des Abschnitts konnte nicht rückgängig gemacht werden.",
-    "os.notification.complete": "Erledigen",
+    "os.notification.complete": "Erledigt",
     "os.notification.snooze": "Später",
     "os.notification.reminderChannel": "Mindwtr-Erinnerungen",
     "os.shortcut.captureLong": "Schnelleingabe in den Eingang",

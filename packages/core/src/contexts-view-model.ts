@@ -3,17 +3,17 @@ import { taskMatchesContextOrTagSelection, type ContextOrTagMatchMode } from './
 import { tFallback } from './i18n';
 import type { StoreActionResult, TaskStore } from './store-types';
 import { resolveNonDoneTaskSortBy } from './task-list-sort-options';
-import { isTaskFinished } from './task-status';
+import { isTaskFinished, UNARCHIVED_TASK_STATUS_VALUES } from './task-status';
 import { getFrequentTaskTokens, getUsedTaskTokens } from './task-token-usage';
 import { getSavedTaxonomyTokens } from './taxonomy-catalog';
 import { baseTextCollator, sortTasksBy } from './task-utils';
-import type { AppSettings, Task, TaskSortBy, TaskStatus } from './types';
+import type { AppSettings, Task, TaskSortBy } from './types';
 
 
 export const CONTEXTS_NO_CONTEXT_TOKEN = '__no_context__';
 
 
-export const CONTEXTS_BULK_STATUSES = ['inbox', 'next', 'waiting', 'someday', 'done', 'reference'] as const satisfies readonly TaskStatus[];
+export const CONTEXTS_BULK_STATUSES = UNARCHIVED_TASK_STATUS_VALUES;
 
 export type ContextsViewFilterSection = {
     kind: 'contexts' | 'tags';

@@ -1622,7 +1622,7 @@ describe('native host contract', () => {
             expect(options.areas.map(({ id }) => id)).toEqual(['a-work', 'a-home']);
             expect(options.people).toEqual(['Alex', 'Sam']);
             expect(options.contexts).toContain('@office');
-            expect(options.statuses).toEqual(['inbox', 'next', 'waiting', 'someday', 'done', 'reference']);
+            expect(options.statuses).toEqual(['inbox', 'next', 'waiting', 'someday', 'reference', 'done']);
             expect(options.timeEstimates[0]).toEqual({ value: '', label: 'None' });
             expect(layout.showSomedaySection).toBe(false);
             const someday = host.getTaskEditorModel({ id: 'someday' });

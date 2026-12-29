@@ -65,7 +65,7 @@ describe('actual exported iOS row quick status bridge', () => {
         const ref = { id, taskRevision: view.value.taskRevision };
         const options = await f.call('rowQuickStatusOptions', ref);
         expect(options.ok).toBe(true); expect(Object.keys(options.value).sort()).toEqual(['options', 'status', 'taskId', 'taskRevision', 'title']);
-        expect(options.value.options.map((o: { status: string }) => o.status)).toEqual(['inbox', 'next', 'waiting', 'someday', 'done', 'reference']);
+        expect(options.value.options.map((o: { status: string }) => o.status)).toEqual(['inbox', 'next', 'waiting', 'someday', 'reference', 'done']);
         const request = { ...ref, requestId: '00000000-0000-4000-8000-000000000901', status: 'waiting' };
         const plan = await f.call('rowQuickStatusPrepare', request); expect(plan).toMatchObject({ ok: true, value: { kind: 'prepared' } });
         const e = { request, prepared: plan.value.prepared }; expect(f.writes).toEqual([]);
