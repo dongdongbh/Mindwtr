@@ -6,8 +6,9 @@ import { dropLostAttachmentUploads, leaveOutUploadsOnServer, runAttachmentCleanu
 import { clearAttachmentUploadGiveUps } from './attachment-upload-refusal';
 import { serializeBackupData, validateBackupJson } from './backup-transfer';
 import { applyImportSource } from './import-runner';
+import { consoleLogger, setLogger, type LogPayload } from './logger';
 import { createMobileAttachmentBackends } from './mobile-attachment-backends';
-import { createMobileAttachmentCommon } from './mobile-attachment-common';
+import { createMobileAttachmentCommon, resolveAttachmentDownloadTargetPath } from './mobile-attachment-common';
 import { createMobileAttachmentFiles } from './mobile-attachment-files';
 import { defaultSyncCryptoPrimitives, encryptSyncArtifact, inspectSyncArtifact, SYNC_CRYPTO_DEFAULT_KDF_PARAMS, type SyncKeyMaterial } from './sync-crypto';
 import { mergeAppData } from './sync';
@@ -53,8 +54,10 @@ const createDevice = (server: Server, options: { name: string; data: AppData; en
     }, hashAttachmentFileGeneration: async (path: string) => ({ sha256: await computeSha256Hex(memory.read(path)!) }),
         recoverFileSyncAttachmentPublications: async () => undefined, clearFileSyncAttachmentPublicationRecovery: async () => undefined,
         reserveFileSyncAttachmentPublication: async (target: string) => ({ stagedPath: `${target}.stage` }),
+        abandonFileSyncAttachmentPublication: async ({ stagedPath }: { stagedPath: string }) => { memory.files.delete(stagedPath); },
         claimFileSyncAttachmentPublication: async () => undefined, completeFileSyncAttachmentPublication: async () => undefined,
         publishImmutableAttachmentFileGeneration: async (staged: string, target: string) => {
+            if (options.refusesUploads) throw new Error('ENOSPC');
             await memory.fs.move(staged, target);
             return { status: 'published' };
         } } as never;
@@ -1042,8 +1045,20 @@ describe('a backup is restored on a phone that does not have the attached file',
         });
     });
 
+    it('downloads to the place of an edit that is away only when that place is in the attachments folder of the app', async () => {
+        const waiting: Attachment = { ...neverUploaded, cloudKey: 'attachments/x.pdf', fileHash: 'a'.repeat(64), contentMtimeMs: 1, contentSize: 3, pendingContentUpload: true };
+        const targetFor = async (uri: string) => {
+            const { data } = await dropLostAttachmentUploads(library([task('with-file', [{ ...waiting, uri }])]), async () => true);
+            return resolveAttachmentDownloadTargetPath(attachmentOf(data)!, `${MANAGED}x.generation.pdf`, { kind: 'absent' });
+        };
+        expect(await targetFor(FILE)).toBe(FILE);
+        for (const uri of ['content://provider/document/12', 'file:///home/other/attachments/x.pdf']) {
+            expect(await targetFor(uri)).toBe(`${MANAGED}x.generation.pdf`);
+        }
+    });
+
     it('drops only an upload whose file is gone, and then takes the content of the sync location', async () => {
-        const waiting: Attachment = { ...neverUploaded, cloudKey: 'attachments/x.pdf', fileHash: 'a'.repeat(64), contentRev: 4, contentMtimeMs: 1, contentSize: 3, pendingContentUpload: true };
+        const waiting: Attachment = { ...neverUploaded, cloudKey: 'attachments/x.pdf', fileHash: 'a'.repeat(64), contentRev: 4, pendingContentUpload: true };
         const others: Attachment[] = [
             { ...waiting, id: 'uploaded', pendingContentUpload: undefined },
             { ...waiting, id: 'no-copy', cloudKey: undefined },
@@ -1094,5 +1109,137 @@ describe('a backup is restored on a phone that does not have the attached file',
 
         expect(phone.errors).toHaveLength(1);
         expect(attachmentOf(phone.data)).toMatchObject({ pendingContentUpload: true, fileHash: attachmentOf(server.document!)!.fileHash });
+    });
+});
+
+describe.each(['WebDAV', 'File Sync'] as const)('the file of an edit that is not uploaded yet is away for a sync, with %s', (method) => {
+    beforeEach(() => { clearAttachmentUploadGiveUps(); vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-07-15T00:00:00.000Z') }); });
+    afterEach(() => { vi.useRealTimers(); });
+
+    const DAY = 25 * 60 * 60_000;
+    const [EDIT, OTHER] = [new Uint8Array([9, 9, 9, 9, 9]), new Uint8Array([8, 8, 8, 8, 8, 8])];
+    type Device = ReturnType<typeof createDevice>;
+    const contentOn = (device: Device) => device.memory.read(attachmentOf(device.data)!.uri);
+    const syncLater = async (...devices: Device[]) => {
+        for (const device of devices) {
+            vi.setSystemTime(Date.now() + DAY);
+            await device.sync();
+        }
+    };
+    const edit = (device: Device, bytes: Uint8Array) => device.memory.put(attachmentOf(device.data)!.uri, bytes);
+    const takeAway = ({ memory }: Device, what: 'the file' | 'the folder') => {
+        const { fs, files } = memory;
+        const away = [...files].filter(([path]) => path.startsWith(MANAGED));
+        for (const [path] of away) files.delete(path);
+        const { move, copy, writeBytes } = fs;
+        const refuse = (path: string) => { if (path.startsWith(MANAGED)) throw Object.assign(new Error('ENOENT'), { code: 'ENOENT' }); };
+        if (what === 'the folder') Object.assign(fs, {
+            move: async (from: string, to: string) => { refuse(to); await move(from, to); },
+            copy: async (from: string, to: string) => { refuse(to); await copy(from, to); },
+            writeBytes: async (path: string, bytes: Uint8Array) => { refuse(path); await writeBytes(path, bytes); },
+        });
+        return () => {
+            Object.assign(fs, { move, copy, writeBytes });
+            for (const [path, file] of away) files.set(path, file);
+        };
+    };
+    const restore = async (device: Device, backup: string) => {
+        const restored = applyImportSource('backup', device.data, validateBackupJson(backup).data!).data as AppData;
+        device.data = await markMissingLocalAttachmentFiles(restored, device.files.getLocalAttachmentPresence);
+    };
+    const openDevices = async () => {
+        const server = createServer();
+        const options = { encrypted: false, newLocation: false, usesFileSync: method === 'File Sync', keepsExistingFiles: true, checksFilesEverySync: true, refusesUploads: false };
+        const editorOptions = { ...options, name: 'computer', data: library([task('with-file', [neverUploaded])]), hasFile: true };
+        const editor = createDevice(server, editorOptions);
+        const other = createDevice(server, { ...options, name: 'phone', data: library([]) });
+        await syncLater(editor, other);
+        return { server, editor, other, refuseUploads: (refuses: boolean) => { editorOptions.refusesUploads = refuses; } };
+    };
+    const openWaitingEdit = async () => {
+        const devices = await openDevices();
+        edit(devices.editor, EDIT);
+        devices.refuseUploads(true);
+        await syncLater(devices.editor);
+        expect(attachmentOf(devices.editor.data)).toMatchObject({ pendingContentUpload: true, fileHash: await computeSha256Hex(EDIT) });
+        devices.refuseUploads(false);
+        devices.editor.errors.length = 0;
+        return devices;
+    };
+
+    it.each((['the file', 'the folder'] as const).flatMap((what) => [false, true].map((otherEdits) => ({ what, otherEdits }))))('keeps and uploads the edit when $what comes back, other device edits meanwhile $otherEdits', async ({ what, otherEdits }) => {
+        const { editor, other } = await openWaitingEdit();
+        const comeBack = takeAway(editor, what);
+        if (otherEdits) {
+            edit(other, OTHER);
+            await syncLater(other);
+        }
+        await syncLater(editor, editor);
+        expect(editor.errors).toEqual([]);
+        comeBack();
+        const lines: LogPayload[] = [];
+        setLogger((payload) => { lines.push(payload); });
+        try { await syncLater(editor, other, editor, other); } finally { setLogger(consoleLogger); }
+
+        for (const device of [editor, other]) expect(contentOn(device)).toEqual(EDIT);
+        expect([editor.errors, other.errors]).toEqual([[], []]);
+        expect(lines.filter((line) => line.context?.releaseCheck === 'v1.4.2/away-edit-returned')).toHaveLength(what === 'the folder' ? 1 : 0);
+    });
+
+    it('keeps the edit when a backup of the same edit is restored while the file is away', async () => {
+        const { editor, other } = await openWaitingEdit();
+        const comeBack = takeAway(editor, 'the folder');
+        await restore(editor, serializeBackupData(editor.data));
+        await syncLater(editor);
+        comeBack();
+        await syncLater(editor, other, editor, other);
+
+        for (const device of [editor, other]) expect(contentOn(device)).toEqual(EDIT);
+    });
+
+    it('does not put the old file of a restored backup over the newer file when this device had a waiting edit before the restore', async () => {
+        const { editor, other, refuseUploads } = await openDevices();
+        const backup = serializeBackupData(editor.data);
+        refuseUploads(true);
+        edit(editor, EDIT);
+        await syncLater(editor);
+        refuseUploads(false);
+        edit(other, OTHER);
+        await syncLater(other);
+        const comeBack = takeAway(editor, 'the folder');
+        await restore(editor, backup);
+        await syncLater(editor);
+        comeBack();
+        editor.memory.put(FILE, BYTES);
+        await syncLater(editor, other, editor, other);
+
+        for (const device of [editor, other]) expect(contentOn(device)).toEqual(OTHER);
+    });
+
+    it('takes the version of the sync location and comes to rest when the file never comes back', async () => {
+        const { server, editor, other } = await openWaitingEdit();
+        takeAway(editor, 'the file');
+        await syncLater(editor, other, editor, other);
+        const { writes } = server;
+        await syncLater(editor, other, editor, other);
+
+        for (const device of [editor, other]) expect(contentOn(device)).toEqual(BYTES);
+        expect(server.writes).toBe(writes);
+        expect([editor.errors, other.errors]).toEqual([[], []]);
+    });
+
+    it('does not put the old file of a restored backup over the newer file of the sync location', async () => {
+        const { editor, other } = await openDevices();
+        const backup = serializeBackupData(editor.data);
+        edit(other, OTHER);
+        await syncLater(other);
+        const comeBack = takeAway(editor, 'the folder');
+        await restore(editor, backup);
+        await syncLater(editor);
+        comeBack();
+        await syncLater(editor, other, editor, other);
+
+        for (const device of [editor, other]) expect(contentOn(device)).toEqual(OTHER);
+        expect([editor.errors, other.errors]).toEqual([[], []]);
     });
 });

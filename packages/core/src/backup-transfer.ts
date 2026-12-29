@@ -482,6 +482,7 @@ const prepareRestoredAttachmentsForSync = <T extends { attachments?: Attachment[
     );
     const refreshed = restoredAttachments.map((attachment) => {
         const previousAttachment = previousAttachmentsById.get(attachment.id);
+        const holdsUnsentEdit = previousAttachment?.pendingContentUpload === true && previousAttachment.fileHash === attachment.fileHash;
         const shouldPublishRestoredBytes = attachment.kind === 'file'
             && !item.deletedAt
             && !attachment.deletedAt;
@@ -495,6 +496,8 @@ const prepareRestoredAttachmentsForSync = <T extends { attachments?: Attachment[
             } : {}),
             ...(shouldPublishRestoredBytes ? { pendingContentUpload: true } : {}),
 
+            contentMtimeMs: holdsUnsentEdit ? previousAttachment.contentMtimeMs : undefined,
+            contentSize: holdsUnsentEdit ? previousAttachment.contentSize : undefined,
             staleContentHash: undefined,
             ...(attachment.deletedAt ? { deletedAt: restoredAt } : {}),
             updatedAt: restoredAt,

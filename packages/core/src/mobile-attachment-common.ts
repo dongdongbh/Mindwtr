@@ -2,7 +2,7 @@
 
 
 import type { Attachment } from './types';
-import { applyAttachmentContentStat, bumpAttachmentContentRevision, checkAttachmentContentChange, isStaleCopyOfRemoteWinner, isUnsentLocalEdit, keepUnsentLocalEdit, logUninstalledRemoteWinner } from './attachment-change-detection';
+import { applyAttachmentContentStat, bumpAttachmentContentRevision, checkAttachmentContentChange, downloadPathOfAwayEdit, isStaleCopyOfRemoteWinner, isUnsentLocalEdit, keepUnsentLocalEdit, logUninstalledRemoteWinner } from './attachment-change-detection';
 import { computeSha256Hex, isSha256Hex } from './attachment-hash';
 import { isAttachmentPresenceRepairCandidate, repairMissingRemoteAttachments } from './attachment-presence-repair';
 import {
@@ -175,7 +175,7 @@ export const resolveAttachmentDownloadTargetPath = (
 ): string => (
   expectation.kind === 'present' && attachment.uri
     ? attachment.uri
-    : fallbackTargetPath
+    : downloadPathOfAwayEdit(attachment, attachment.uri, fallbackTargetPath)
 );
 
 export class StreamedUploadCancellationUnconfirmedError extends Error {

@@ -1,6 +1,7 @@
 import type { AppData, Attachment, PendingRemoteAttachmentDelete, Project, Task } from './types';
 import { applyAttachmentPatches, normalizePendingRemoteDeletes, type LocalAttachmentPresence } from './attachment-transfer';
 import { logInfo } from './logger';
+import { staleContentHashOfLostUpload } from './attachment-change-detection';
 import { isSha256Hex } from './attachment-hash';
 import { isFileSyncGenerationCloudKey } from './attachment-paths';
 import { getErrorStatus } from './sync-runtime-utils';
@@ -332,7 +333,7 @@ const attachmentWithoutLostUpload = (attachment: Attachment): Attachment => ({
     ...attachment,
     localStatus: 'missing',
     pendingContentUpload: undefined,
-    staleContentHash: attachment.fileHash ?? attachment.staleContentHash,
+    staleContentHash: staleContentHashOfLostUpload(attachment),
     fileHash: undefined,
     contentRev: undefined,
     contentMtimeMs: undefined,

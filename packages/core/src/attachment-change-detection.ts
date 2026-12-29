@@ -51,6 +51,32 @@ export const isStaleCopyOfRemoteWinner = (
 );
 
 
+const CONTENT_OF_NO_FILE = '0'.repeat(64);
+
+
+export const staleContentHashOfLostUpload = (
+    attachment: Pick<Attachment, 'contentMtimeMs' | 'contentSize' | 'fileHash' | 'staleContentHash'>,
+): string | undefined => {
+    const wasSeenOnThisDevice = Number.isFinite(attachment.contentMtimeMs) && Number.isFinite(attachment.contentSize);
+    return wasSeenOnThisDevice ? CONTENT_OF_NO_FILE : attachment.fileHash ?? attachment.staleContentHash;
+};
+
+
+const awaitsReturnOfUnsentEdit = (attachment: Pick<Attachment, 'staleContentHash'>): boolean => (
+    attachment.staleContentHash === CONTENT_OF_NO_FILE
+);
+
+
+export const downloadPathOfAwayEdit = (
+    attachment: Pick<Attachment, 'staleContentHash'>,
+    editPath: string,
+    downloadPath: string,
+): string => {
+    const folderOf = (path: string) => path.replace(/[^\\/]*$/, '');
+    return awaitsReturnOfUnsentEdit(attachment) && folderOf(editPath) === folderOf(downloadPath) ? editPath : downloadPath;
+};
+
+
 export const isUnsentLocalEdit = (
     attachment: Pick<Attachment, 'contentMtimeMs' | 'contentSize' | 'staleContentHash'>,
     diskHash: string,
@@ -99,6 +125,12 @@ export function applyAttachmentContentStat(
     stat: LocalFileStat,
     hash?: string,
 ): void {
+    if (awaitsReturnOfUnsentEdit(attachment) && hash && hash.toLowerCase() !== attachment.fileHash?.toLowerCase()) {
+        logInfo('Edited attachment is back on this device and will be uploaded', {
+            scope: 'attachment',
+            context: { releaseCheck: 'v1.4.2/away-edit-returned' },
+        });
+    }
     attachment.contentMtimeMs = stat.mtimeMs;
     attachment.contentSize = stat.size;
     if (hash) attachment.fileHash = hash;
