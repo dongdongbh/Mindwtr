@@ -231,7 +231,7 @@ private fun SyntheticSectionHeading(entry: DetailSection, enabled: Boolean, togg
 }
 
 @Composable
-private fun ProjectSectionHeading(entry: DetailSection, enabled: Boolean, toggle: () -> Unit, add: (() -> Unit)?) {
+private fun ProjectSectionHeading(entry: DetailSection, enabled: Boolean, looksEnabled: Boolean, toggle: () -> Unit, add: (() -> Unit)?) {
     val colors = LocalTheme.current.colors
     val toggleLabel = t(if (entry.collapsed) "markdown.expand" else "markdown.collapse")
     val spoken = listOfNotNull(entry.title, entry.flowLabel, entry.count.toString()).joinToString(" · ")
@@ -260,7 +260,7 @@ private fun ProjectSectionHeading(entry: DetailSection, enabled: Boolean, toggle
             val addLabel = t("viewSections.addTask").replace("{section}", entry.title)
             IconButton(onClick = add, enabled = enabled, modifier = Modifier.size(48.dp)
                 .semantics { contentDescription = addLabel }.testTag("project-section-add-${entry.id}")) {
-                Icon(Lucide.PlusPlain, null, tint = if (enabled) colors.tint else colors.secondaryText, modifier = Modifier.size(20.dp))
+                Icon(Lucide.PlusPlain, null, tint = if (looksEnabled) colors.tint else colors.secondaryText, modifier = Modifier.size(20.dp))
             }
         }
     }
@@ -735,7 +735,7 @@ private fun ProjectDetailList(model: InboxViewModel, modifier: Modifier) = with(
                     is DetailSection -> item(key = "section:${entry.id}") {
                         val enabled = !busy && failedAction == null
                         when {
-                            entry.sectionId != null -> ProjectSectionHeading(entry, enabled, toggle = { toggleProjectSection(entry.sectionId) },
+                            entry.sectionId != null -> ProjectSectionHeading(entry, enabled, looksEnabled = failedAction == null, toggle = { toggleProjectSection(entry.sectionId) },
                                 add = if (writable && completable && projectId != null && projectId == openProjectId) {
                                     { openProjectCapture(projectId, entry.sectionId) }
                                 } else null)
@@ -760,7 +760,8 @@ private fun ProjectDetailList(model: InboxViewModel, modifier: Modifier) = with(
                 }
                 if (detail != null && detail.items.size < detail.total) item(key = "more") {
                     Box(Modifier.fillMaxWidth().padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
-                        PillButton(t("common.more"), onClick = model::loadMoreProject, enabled = writable && !busy && failedAction == null)
+                        PillButton(t("common.more"), onClick = model::loadMoreProject, enabled = writable && !busy && failedAction == null,
+                            looksEnabled = writable && failedAction == null)
                     }
                 }
             }

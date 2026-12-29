@@ -579,10 +579,10 @@ internal fun RowScope.CaptureButton(model: InboxViewModel) {
 
 
 @Composable
-fun PillButton(label: String, filled: Boolean = false, onClick: () -> Unit, enabled: Boolean, description: String? = null) {
+fun PillButton(label: String, filled: Boolean = false, onClick: () -> Unit, enabled: Boolean, description: String? = null, looksEnabled: Boolean = enabled) {
     val c = LocalTheme.current.colors
     Box(
-        Modifier.fade(if (enabled) 1f else 0.5f).widthIn(min = if (filled) 104.dp else 0.dp).heightIn(min = if (filled) 48.dp else 40.dp).clip(CircleShape)
+        Modifier.fade(if (looksEnabled) 1f else 0.5f).widthIn(min = if (filled) 104.dp else 0.dp).heightIn(min = if (filled) 48.dp else 40.dp).clip(CircleShape)
             .then(if (filled) Modifier.background(c.tint) else Modifier.rnBorder(1.dp, c.text, CircleShape))
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .then(if (description != null) Modifier.semantics { contentDescription = description } else Modifier)
