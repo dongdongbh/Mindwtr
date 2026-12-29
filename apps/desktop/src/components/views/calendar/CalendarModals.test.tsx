@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
 import { CalendarOpenTaskModal, CalendarTaskComposerModal } from './CalendarModals';
@@ -90,4 +90,23 @@ it('offers retained context history only after typing in the calendar composer',
     expect(screen.queryByRole('option', { name: '@Seasonal Planning' })).not.toBeInTheDocument();
     fireEvent.change(input, { target: { value: '@Seas' } });
     expect(screen.getByRole('option', { name: '@Seasonal Planning' })).toBeInTheDocument();
+});
+
+it.each(['Start', 'End'])('stays open with the cursor in %s when that time is wrong', (field) => {
+    const saveTaskComposer = vi.fn();
+    renderComposer({
+        saveTaskComposer,
+        taskComposer: { mode: 'new', title: 'Call', startDateValue: '2026-09-27', startTimeValue: '09:00', endTimeValue: '09:30', durationMinutes: 30 },
+    });
+    const time = screen.getByRole('textbox', { name: field });
+    act(() => time.focus());
+    fireEvent.change(time, { target: { value: '25:00' } });
+    act(() => time.blur());
+    fireEvent.click(screen.getByRole('button', { name: 'common.save' }));
+    expect(saveTaskComposer).not.toHaveBeenCalled();
+    expect(time).toHaveFocus();
+
+    fireEvent.change(time, { target: { value: '10:00' } });
+    fireEvent.click(screen.getByRole('button', { name: 'common.save' }));
+    expect(saveTaskComposer).toHaveBeenCalledOnce();
 });

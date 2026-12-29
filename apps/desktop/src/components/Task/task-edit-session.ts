@@ -1,3 +1,4 @@
+import { useUiStore } from '../../store/ui-store';
 import { hasWrongTime, refuseWrongTime } from '../ui/TimeInput';
 
 const openFieldPopovers = (): HTMLElement[] => (
@@ -22,6 +23,10 @@ export function runAfterTaskEditExit(action: () => void): void {
     if (activeExitRequest) activeExitRequest(action);
     else action();
 }
+
+export const isTaskEditWithoutEditor = (taskId: string): boolean => (
+    useUiStore.getState().editingTaskId === taskId && !activeSessions.has(taskId)
+);
 
 export function tryClaimTaskEditSession(taskId: string, owner: object): boolean {
     const current = activeSessions.get(taskId);

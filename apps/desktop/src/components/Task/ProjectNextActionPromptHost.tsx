@@ -7,11 +7,10 @@ import {
     useTaskStore,
 } from '@mindwtr/core';
 import { useLanguage } from '../../contexts/language-context';
-import { dispatchNavigateEvent } from '../../lib/navigation-events';
+import { openCreatedTaskForEditing } from '../../lib/created-task-follow';
 import { reportError } from '../../lib/report-error';
 import { useUiStore, type ProjectNextActionPromptState } from '../../store/ui-store';
 import { ProjectNextActionPrompt } from './ProjectNextActionPrompt';
-import { runAfterTaskEditExit } from './task-edit-session';
 
 type TaskStoreState = ReturnType<typeof useTaskStore.getState>;
 
@@ -158,14 +157,7 @@ export function ProjectNextActionPromptHost() {
                         extra: { releaseCheck: 'v1.3.1/next-action-save-edit', stage: 'persisted' },
                     })).catch(() => undefined);
                     const createdId = result.id;
-                    runAfterTaskEditExit(() => {
-                        useTaskStore.getState().setHighlightTask(createdId);
-                        const ui = useUiStore.getState();
-                        ui.setProjectView({ selectedProjectId: props.projectId || prompt.projectId });
-                        ui.setTaskExpanded(createdId, false);
-                        ui.setEditingTaskId(createdId);
-                        dispatchNavigateEvent('projects');
-                    });
+                    openCreatedTaskForEditing(createdId, { ...props, projectId: props.projectId || prompt.projectId }, t);
                 }
                 closePrompt(prompt);
             })

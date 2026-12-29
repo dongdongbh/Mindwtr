@@ -74,6 +74,12 @@ describe('due date groups (#1621)', () => {
         ]);
     });
 
+    it('keeps the order it receives inside a day when asked', () => {
+        const tasks = [task('untimed', '2026-12-30'), task('ten', '2026-12-30T10:00'), task('nine', '2026-12-30T09:00')];
+        expect(shown(tasks, { keepOrder: true })).toEqual([['Tomorrow', ['untimed', 'ten', 'nine']]]);
+        expect(shown(tasks)).toEqual([['Tomorrow', ['nine', 'ten', 'untimed']]]);
+    });
+
     it('treats an unreadable date as no due date', () => {
         expect(shown([task('odd', 'someday maybe')])).toEqual([['No due date', ['odd']]]);
     });

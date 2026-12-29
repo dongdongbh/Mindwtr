@@ -77,8 +77,12 @@ vi.mock('../../MindSweepModal', () => ({
     MindSweepLauncher: () => <div data-testid="mind-sweep-launcher" />,
 }));
 
+const promptText = vi.hoisted(() => ({ current: 'Pack bags' }));
+
 vi.mock('../../PromptModal', () => ({
-    PromptModal: () => null,
+    PromptModal: ({ isOpen, secondaryLabel, onSecondary }: { isOpen: boolean; secondaryLabel?: string; onSecondary?: (value: string) => void }) => (
+        isOpen && onSecondary ? <button type="button" onClick={() => onSecondary(promptText.current)}>{secondaryLabel}</button> : null
+    ),
 }));
 
 vi.mock('../../../lib/report-error', () => ({ reportError: vi.fn() }));
@@ -252,6 +256,55 @@ describe('WeeklyReviewGuideModal', () => {
         expect(screen.queryByTestId('task-tail')).not.toBeInTheDocument();
         expect(useTaskStore.getState().updateTask).not.toHaveBeenCalled();
         expect(useTaskStore.getState()._allTasks).toEqual(tasks);
+    });
+
+    it('unfolds the later steps when Save & edit adds a step that waits for its turn', async () => {
+        seedProjects([makeTask({ id: 'head', title: 'Book flights', projectId: 'project-0', order: 0 })]);
+        useTaskStore.setState((state) => ({
+            _allProjects: state._allProjects.map((project) => ({ ...project, isSequential: true })),
+            addTask: vi.fn(async (title: string, props?: Partial<Task>) => {
+                useTaskStore.setState((current) => ({
+                    _allTasks: [...current._allTasks, makeTask({ ...props, id: 'created', title, order: 1 })],
+                }));
+                return { success: true, id: 'created' };
+            }),
+        }));
+        render(<WeeklyReviewGuideModal onClose={vi.fn()} />);
+        const card = screen.getByRole('heading', { level: 3, name: 'Finish me' }).parentElement!.parentElement!;
+        fireEvent.click(within(card).getByRole('button', { name: 'Add task' }));
+        fireEvent.click(screen.getByRole('button', { name: 'quickAdd.saveAndEdit' }));
+        expect(await screen.findByTestId('task-created')).toBeInTheDocument();
+        expect(useUiStore.getState().editingTaskId).toBe('created');
+        act(() => useUiStore.setState({ editingTaskId: null }));
+    });
+
+    it.each([
+        ['reference', 'project-0', 'projects', 'created'],
+        ['done', null, 'done', null],
+    ])('leaves the review to show a new %s task, which the review does not list', async (status, returnProjectId, view, editingTaskId) => {
+        seedProjects();
+        promptText.current = `Pack bags /${status}`;
+        useTaskStore.setState({
+            addTask: vi.fn(async (title: string, props?: Partial<Task>) => {
+                useTaskStore.setState((current) => ({ _allTasks: [...current._allTasks, makeTask({ ...props, id: 'created', title })] }));
+                return { success: true, id: 'created' };
+            }),
+        });
+        const navigated: unknown[] = [];
+        const onNavigate = (event: Event) => navigated.push((event as CustomEvent).detail.view);
+        window.addEventListener('mindwtr:navigate', onNavigate);
+        const onClose = vi.fn();
+        render(<WeeklyReviewGuideModal onClose={onClose} />);
+        const card = screen.getByRole('heading', { level: 3, name: 'Finish me' }).parentElement!.parentElement!;
+        fireEvent.click(within(card).getByRole('button', { name: 'Add task' }));
+        fireEvent.click(screen.getByRole('button', { name: 'quickAdd.saveAndEdit' }));
+        await waitFor(() => expect(navigated).toEqual([view]));
+        window.removeEventListener('mindwtr:navigate', onNavigate);
+        promptText.current = 'Pack bags';
+        expect(onClose).toHaveBeenCalledOnce();
+        expect(useUiStore.getState().editingTaskId).toBe(editingTaskId);
+        expect(useUiStore.getState().weeklyReviewReturn.projectId).toBe(returnProjectId);
+        act(() => useUiStore.setState({ editingTaskId: null, weeklyReviewReturn: { projectId: null, reopenRequested: false } }));
     });
 
     it('removes a retained stale Next row when a reorder blocks it again', () => {

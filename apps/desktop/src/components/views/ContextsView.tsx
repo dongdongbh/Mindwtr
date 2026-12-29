@@ -342,8 +342,8 @@ export function ContextsView({ onSelectionChange }: { onSelectionChange?: (selec
     const recentlyCompletedById = recentlyCompleted.retained;
     const dueDateGroupingDayKey = useLocalDayKey(groupBy === 'dueDate');
     const groupedTasks = useMemo<TaskGroup[]>(
-        () => groupTasks(groupBy, { tasks: listedTasks, areas, projectMap, t, theme, recentlyCompleted: recentlyCompletedById }),
-        [areas, dueDateGroupingDayKey, groupBy, listedTasks, projectMap, recentlyCompletedById, t, theme],
+        () => groupTasks(groupBy, { tasks: listedTasks, areas, projectMap, t, theme, recentlyCompleted: recentlyCompletedById, keepOrder: taskOrder !== null }),
+        [areas, dueDateGroupingDayKey, groupBy, listedTasks, projectMap, recentlyCompletedById, t, taskOrder, theme],
     );
     const {
         collapsedGroupIds,

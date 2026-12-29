@@ -1,11 +1,13 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { useTaskStore, type Task } from '@mindwtr/core';
+import { resolveAreaFilterSelection, useTaskStore, type Task } from '@mindwtr/core';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { KeybindingProvider } from '../../contexts/keybinding-context';
 import { LanguageProvider } from '../../contexts/language-context';
 import { useUiStore } from '../../store/ui-store';
+import { TaskItem } from '../TaskItem';
+import { AgendaView } from './AgendaView';
 import { ListView } from './ListView';
 
 const initialTaskState = useTaskStore.getState();
@@ -94,6 +96,116 @@ describe('Inbox add field keys (#1723)', () => {
         renderInbox();
         await typeAndPress('No context', { ctrlKey: true });
         expect(await screen.findByRole('combobox', { name: 'Title' })).toHaveValue('No context');
+    });
+
+    const workArea = { id: 'work', name: 'Work', order: 1, createdAt: now, updatedAt: now };
+    const homeArea = { id: 'home', name: 'Home', order: 0, createdAt: now, updatedAt: now };
+    const openList = (view: ReturnType<typeof renderInbox>, status: 'waiting' | 'done') => view.rerender(
+        <LanguageProvider>
+            <KeybindingProvider currentView={status} onNavigate={() => {}}>
+                <ListView key={status} title={status} statusFilter={status} />
+            </KeybindingProvider>
+        </LanguageProvider>,
+    );
+
+    it.each([
+        ['the area filter', 'Draft brief !Work /waiting', () => useTaskStore.setState({ settings: { filters: { areaId: 'home' } } })],
+        ['a list filter', 'Draft brief /waiting', () => useUiStore.getState().setListFilters({ criteria: { contexts: ['@work'] } })],
+        ['no filter', 'Draft brief /waiting', () => undefined],
+    ])('opens a task that goes to another list with %s on', async (_name, text, setFilter) => {
+        useTaskStore.setState({
+            _allAreas: [homeArea, workArea],
+            _allTasks: [makeTask('old', 'Old task', { status: 'waiting', areaId: 'home', contexts: ['@work'] })],
+            lastDataChangeAt: 2,
+        });
+        setFilter();
+        const view = renderInbox();
+        await typeAndPress(text, { ctrlKey: true });
+        openList(view, 'waiting');
+        expect(await screen.findByRole('combobox', { name: 'Title' })).toHaveValue('Draft brief');
+        expect(useUiStore.getState().editingTaskId).toBe('created');
+    });
+
+    it('opens a next action in Focus when the area filter would hide it', async () => {
+        useTaskStore.setState({ _allAreas: [homeArea, workArea], settings: { filters: { areaId: 'home' } }, lastDataChangeAt: 2 });
+        const view = renderInbox();
+        await typeAndPress('Draft brief !Work /next', { ctrlKey: true });
+        view.rerender(
+            <LanguageProvider>
+                <KeybindingProvider currentView="agenda" onNavigate={() => {}}>
+                    <AgendaView />
+                </KeybindingProvider>
+            </LanguageProvider>,
+        );
+        expect(await screen.findByRole('combobox', { name: 'Title' })).toHaveValue('Draft brief');
+    });
+
+    it('says that it switched to all areas, as Search does', async () => {
+        useTaskStore.setState({ _allAreas: [homeArea, workArea], settings: { filters: { areaId: 'home' } }, lastDataChangeAt: 2 });
+        renderInbox();
+        await typeAndPress('Draft brief !Work /waiting', { ctrlKey: true });
+        expect(useUiStore.getState().toasts.map(({ message }) => message)).toEqual(['Switched to All Areas so the selected item is visible.']);
+        expect(resolveAreaFilterSelection(useTaskStore.getState().settings.filters, [homeArea, workArea])).toEqual({ included: [], excluded: [] });
+    });
+
+    it('keeps the area filter for a task that stays in the Inbox, which shows every area', async () => {
+        useTaskStore.setState({ _allAreas: [homeArea, workArea], settings: { filters: { areaId: 'home' } }, lastDataChangeAt: 2 });
+        renderInbox();
+        await typeAndPress('Draft brief !Work', { ctrlKey: true });
+        expect(await screen.findByRole('combobox', { name: 'Title' })).toHaveValue('Draft brief');
+        expect(useTaskStore.getState().settings.filters).toEqual({ areaId: 'home' });
+    });
+
+    it('shows a task that is saved as done in the Done list and starts no edit', async () => {
+        const view = renderInbox();
+        await typeAndPress('Paid the rent /done', { ctrlKey: true });
+        openList(view, 'done');
+        expect(await screen.findByText('Paid the rent')).toBeInTheDocument();
+        expect(useUiStore.getState().editingTaskId).toBeNull();
+        expect(useTaskStore.getState().highlightTaskId).toBe('created');
+    });
+
+    it('opens a task that goes into a folded group', async () => {
+        useUiStore.setState((state) => ({ listOptions: { ...state.listOptions, waitingGroupBy: 'context' } }));
+        useTaskStore.setState({ _allTasks: [makeTask('old', 'Old call', { status: 'waiting', contexts: ['@phone'] })], lastDataChangeAt: 2 });
+        const waitingList = renderInbox();
+        openList(waitingList, 'waiting');
+        expect(screen.getByText('Old call')).toBeInTheDocument();
+        fireEvent.click(screen.getByRole('button', { name: /@phone/, expanded: true }));
+        expect(screen.queryByText('Old call')).not.toBeInTheDocument();
+        waitingList.unmount();
+        const view = renderInbox();
+        await typeAndPress('Call the bank @phone /waiting', { ctrlKey: true });
+        openList(view, 'waiting');
+        expect(await screen.findByRole('combobox', { name: 'Title' })).toHaveValue('Call the bank');
+    });
+
+    it('keeps the list search when a row outside the list opens its editor', async () => {
+        const hidden = makeTask('hidden', 'Plan the trip');
+        useTaskStore.setState({ _allTasks: [hidden], lastDataChangeAt: 3 });
+        render(
+            <LanguageProvider>
+                <KeybindingProvider currentView="inbox" onNavigate={() => {}}>
+                    <ListView title="Inbox" statusFilter="inbox" />
+                    <section aria-label="outside"><TaskItem task={hidden} /></section>
+                </KeybindingProvider>
+            </LanguageProvider>,
+        );
+        const searchField = screen.getByRole('textbox', { name: /^(filter|search)/i });
+        await act(async () => { fireEvent.change(searchField, { target: { value: 'something else' } }); });
+        const outside = screen.getByRole('region', { name: 'outside' });
+        await act(async () => { fireEvent.doubleClick(within(outside).getByText('Plan the trip')); });
+        expect(await within(outside).findByRole('combobox', { name: 'Title' })).toHaveValue('Plan the trip');
+        expect(searchField).toHaveValue('something else');
+    });
+
+    it('keeps a search that is typed while the editor is open', async () => {
+        renderInbox();
+        await typeAndPress('Plan the trip', { ctrlKey: true });
+        await screen.findByRole('combobox', { name: 'Title' });
+        const searchField = screen.getByRole('textbox', { name: /^(filter|search)/i });
+        await act(async () => { fireEvent.change(searchField, { target: { value: 'something else' } }); });
+        expect(searchField).toHaveValue('something else');
     });
 
     it('Shift+Enter adds the task and stays in the field', async () => {

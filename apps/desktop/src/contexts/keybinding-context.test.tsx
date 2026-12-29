@@ -1,9 +1,10 @@
 import { describe, it, expect, vi, beforeEach, afterEach, type Mock } from 'vitest';
-import { render, fireEvent, screen, waitFor } from '@testing-library/react';
+import { act, render, fireEvent, screen, waitFor } from '@testing-library/react';
 import { useCallback, useEffect, useState } from 'react';
 import { useTaskStore } from '@mindwtr/core';
 import type { Task, TaskStatus } from '@mindwtr/core';
 import { LanguageProvider } from './language-context';
+import { releaseTaskEditSession, tryClaimTaskEditSession } from '../components/Task/task-edit-session';
 import { useTaskListScope } from '../components/views/list/task-list-scope';
 import { KeybindingProvider, TOGGLE_PROJECTS_PANEL_EVENT } from './keybinding-context';
 import { useKeybindings, type SelectionTarget } from './keybinding-context';
@@ -723,6 +724,48 @@ describe('KeybindingProvider (vim)', () => {
 
         expect(onNavigateHistory).toHaveBeenCalledWith(-1, 'keyboard');
         useUiStore.setState({ editingTaskId: null, editorPane: null });
+    });
+
+    describe('an edit that no editor has opened', () => {
+        const waitingTask = 'task-without-row';
+        const renderList = () => render(
+            <LanguageProvider>
+                <KeybindingProvider currentView="inbox" onNavigate={vi.fn()}>
+                    <DummyList />
+                </KeybindingProvider>
+            </LanguageProvider>
+        );
+        afterEach(() => {
+            vi.useRealTimers();
+            useUiStore.setState({ editingTaskId: null });
+        });
+
+        it('ends with Escape', () => {
+            useUiStore.setState({ editingTaskId: waitingTask });
+            renderList();
+            fireEvent.keyDown(window, { key: 'Escape' });
+            expect(useUiStore.getState().editingTaskId).toBeNull();
+        });
+
+        it('ends by itself, so the list keys work again', () => {
+            vi.useFakeTimers();
+            useUiStore.setState({ editingTaskId: waitingTask });
+            renderList();
+            act(() => { vi.advanceTimersByTime(4_000); });
+            expect(useUiStore.getState().editingTaskId).toBeNull();
+        });
+
+        it('stays while an editor holds it', () => {
+            vi.useFakeTimers();
+            const owner = {};
+            expect(tryClaimTaskEditSession(waitingTask, owner)).toBe(true);
+            useUiStore.setState({ editingTaskId: waitingTask });
+            renderList();
+            act(() => { vi.advanceTimersByTime(60_000); });
+            fireEvent.keyDown(window, { key: 'Escape' });
+            expect(useUiStore.getState().editingTaskId).toBe(waitingTask);
+            releaseTaskEditSession(waitingTask, owner);
+        });
     });
 
     it('dispatches global edit cancel on Escape while editing', () => {
@@ -2274,6 +2317,8 @@ describe('KeybindingProvider keyboard multi-select', () => {
         const cancel = vi.fn();
         window.addEventListener('mindwtr:cancel-task-edit', cancel);
         useUiStore.setState({ editingTaskId: 'pane-task', editorPane: { taskId: 'pane-task', inboxSession: false } });
+        const paneEditor = {};
+        tryClaimTaskEditSession('pane-task', paneEditor);
         const scope = spies();
         renderStyle('standard', scope);
         const paneField = document.createElement('input');
@@ -2297,6 +2342,7 @@ describe('KeybindingProvider keyboard multi-select', () => {
 
         paneElement.remove();
         window.removeEventListener('mindwtr:cancel-task-edit', cancel);
+        releaseTaskEditSession('pane-task', paneEditor);
         useUiStore.setState({ editingTaskId: null, editorPane: null });
     });
 

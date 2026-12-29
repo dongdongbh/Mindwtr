@@ -160,6 +160,25 @@ describe('native host contract: My order of a saved filter', () => {
         expect(order('shop')).toBeNull();
     });
 
+    it('keeps tasks with a due time in My order, on the list and on the reorder screen', async () => {
+        const { host } = await open(undefined, [
+            task('nine', { dueDate: '2099-11-11T09:00' }), task('ten', { dueDate: '2099-11-11T10:00' }), task('day', { dueDate: '2099-11-11' }),
+        ]);
+        value(await changeContexts(host, 'activate'));
+        value(await move(host, contextsSource, 'day', null));
+        value(await move(host, contextsSource, 'nine', 'ten'));
+        expect(order('shop-contexts')).toEqual(['day', 'ten', 'nine']);
+        expect(contextsView(host).rows.map((row) => row.id)).toEqual(['day', 'ten', 'nine']);
+        expect(shownIds(host, contextsSource)).toEqual(['day', 'ten', 'nine']);
+
+        value(await turnOnFocus(host));
+        value(await move(host, focusSource, 'day', null));
+        value(await move(host, focusSource, 'nine', 'ten'));
+        expect(order('shop')).toEqual(['day', 'ten', 'nine']);
+        expect(focusRows(host, 'shop')).toEqual(['day', 'ten', 'nine']);
+        expect(shownIds(host, focusSource)).toEqual(['day', 'ten', 'nine']);
+    });
+
     it('refuses a move on an order that changed since the screen read it, also after a restart', async () => {
         const { host, restart } = await open();
         value(await changeContexts(host, 'activate'));
