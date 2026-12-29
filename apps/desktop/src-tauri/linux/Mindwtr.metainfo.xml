@@ -110,8 +110,8 @@
           <li xml:lang="de">Projekte in der Wochendurchsicht umbenennen oder verschieben, Listen nach Fälligkeit gruppieren und spätere Schritte in Kontexten ausblenden.</li>
           <li>Open links to other apps after a question, and open a task for editing with Ctrl+Enter.</li>
           <li xml:lang="de">Links zu anderen Apps nach einer Rückfrage öffnen und eine Aufgabe mit Strg+Enter bearbeiten.</li>
-          <li>Move your data folder to another folder or drive, undo a quick date change, and keep your own task order in a saved filter.</li>
-          <li xml:lang="de">Den Datenordner in einen anderen Ordner oder auf ein anderes Laufwerk verschieben, eine schnelle Datumsänderung rückgängig machen und in einem gespeicherten Filter eine eigene Reihenfolge behalten.</li>
+          <li>Undo a quick date change, and keep your own task order in a saved filter.</li>
+          <li xml:lang="de">Eine schnelle Datumsänderung rückgängig machen und in einem gespeicherten Filter eine eigene Reihenfolge behalten.</li>
         </ul>
       </description>
     </release>
