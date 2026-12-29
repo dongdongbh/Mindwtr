@@ -37,12 +37,12 @@ struct InboxScreen: View {
     @AppStorage("mindwtr:view:sidebarHidden:v1") private var sidebarHidden = false
     private var palette: AppPalette { AppPalette(theme: model.theme, system: systemScheme) }
     private var menuListPrefix: String {
-        model.selectedSurface == .savedSearch ? "saved-search" : model.selectedSurface == .widgetList ? "widget-list" : model.selectedSurface == .contexts ? "contexts" : model.selectedSurface == .trash ? "trash" : model.selectedSurface == .history ? "history" : model.selectedSurface == .reference ? "reference" : model.selectedSurface == .someday ? "someday" : "waiting"
+        model.selectedSurface == .savedSearch ? "saved-search" : model.selectedSurface == .widgetList ? "widget-list" : model.selectedSurface == .person ? "person" : model.selectedSurface == .contexts ? "contexts" : model.selectedSurface == .trash ? "trash" : model.selectedSurface == .history ? "history" : model.selectedSurface == .reference ? "reference" : model.selectedSurface == .someday ? "someday" : "waiting"
     }
 
     private var fullScreenSurfaceShown: Bool {
         switch model.selectedSurface {
-        case .search, .project, .contexts, .waiting, .someday, .settings, .savedSearch, .widgetList, .trash, .history, .reference: return true
+        case .search, .project, .contexts, .waiting, .someday, .settings, .savedSearch, .widgetList, .person, .trash, .history, .reference: return true
         case .focus: return model.focusOrderPresented
         default: return false
         }
@@ -65,7 +65,7 @@ struct InboxScreen: View {
             }
         } else if model.selectedSurface == .project {
             ProjectDetailScreen(model: model, palette: palette)
-        } else if model.selectedSurface == .contexts && model.focusOrderPresented {
+        } else if [.contexts, .person].contains(model.selectedSurface) && model.focusOrderPresented {
             focusOrderContent
         } else if model.selectedSurface == .contexts {
             menuListHeader
@@ -74,10 +74,6 @@ struct InboxScreen: View {
                     model.endContextsInput()
                     if model.quickAccessView != "contexts" { Task { await model.closeContexts() } }
                 }
-        } else if model.selectedSurface == .waiting {
-            menuListHeader
-            WaitingScreen(model: model, palette: palette)
-                .accessibilityAction(.escape) { Task { await model.closeWaiting() } }
         } else if model.selectedSurface == .someday {
             menuListHeader
             SomedayScreen(model: model, palette: palette)
@@ -109,6 +105,41 @@ struct InboxScreen: View {
         }
     }
 
+    private var keptLists: some View {
+        let shown = model.selectedSurface, behind = model.surfacesWaitingForBack
+        let personMounted = shown == .person || behind.contains(.person)
+        let waitingMounted = shown == .waiting || personMounted && behind.contains(.waiting)
+        let personShown = shown == .person && !model.focusOrderPresented
+        return VStack(spacing: 0) {
+            if shown == .waiting || personShown { menuListHeader }
+            else if personMounted { Color.clear.frame(height: 52) }
+            ZStack(alignment: .top) {
+                if waitingMounted {
+                    keptList(.waiting, id: "waiting-scroll", shown: shown == .waiting) {
+                        WaitingScreen(model: model, palette: palette)
+                            .accessibilityAction(.escape) { Task { await model.closeWaiting() } }
+                    }
+                }
+                if personMounted {
+                    keptList(.person, id: "person-page", shown: personShown) {
+                        PersonScreen(model: model, palette: palette)
+                            .accessibilityAction(.escape) { Task { await model.closePerson() } }
+                    }
+                }
+            }
+        }
+        .allowsHitTesting(shown == .waiting || personShown)
+    }
+
+    private func keptList<Content: View>(_ surface: CoreModel.Surface, id: String, shown: Bool, @ViewBuilder content: () -> Content) -> some View {
+        TaskCardListValuesProvider(model: model, surface: surface, content: content())
+        .background(KeptTabListAccessibility(listID: id, covered: !shown))
+        .opacity(shown ? 1 : 0).allowsHitTesting(shown)
+        .accessibilityElement(children: shown ? .contain : .ignore)
+        .accessibilityHidden(!shown)
+        .environment(\.listRowsShown, shown)
+    }
+
     private var primarySurfaceContent: AnyView {
         let fullScreen = fullScreenSurfaceShown
         let keptTabSelected: CoreModel.Surface = fullScreen ? .calendar : model.selectedSurface
@@ -134,10 +165,13 @@ struct InboxScreen: View {
             .accessibilityHidden(fullScreen)
             .allowsHitTesting(!fullScreen)
             if fullScreen {
-                VStack(spacing: 0) { fullScreenSurfaceContent }
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-                    .background(palette.bg)
-                    .edgeSwipeBack(allowed: { menuListBackSwipeAllowed }) { model.endContextsInput(); await menuListGoBack() }
+                ZStack(alignment: .top) {
+                    VStack(spacing: 0) { fullScreenSurfaceContent }
+                    keptLists
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                .background(palette.bg)
+                .edgeSwipeBack(allowed: { menuListBackSwipeAllowed }) { model.endContextsInput(); await menuListGoBack() }
             }
             if KeptTabAccessibilityProbe.enabled {
                 Text(keptTabAccessibilityProbe).font(.system(size: 1)).frame(width: 1, height: 1).clipped()
@@ -383,7 +417,7 @@ struct InboxScreen: View {
                 }
                 if layout.opensTaskInSheet && model.selectedSurface != .search && model.selectedSurface != .project && model.selectedSurface != .waiting
                     && model.selectedSurface != .someday && model.selectedSurface != .reference && model.selectedSurface != .history
-                    && model.selectedSurface != .trash && model.selectedSurface != .savedSearch && model.selectedSurface != .widgetList
+                    && model.selectedSurface != .trash && model.selectedSurface != .savedSearch && model.selectedSurface != .widgetList && model.selectedSurface != .person
                     && (model.selectedSurface != .contexts || model.quickAccessView == "contexts")
                     && model.selectedSurface != .settings {
                     InboxTabBar(model: model, palette: palette, bottomSafeInset: bottomSafeInset).disabled(model.inboxSortPresented || model.contextsSortPresented || model.inboxGroupPresented || model.inboxFiltersPresented)
@@ -617,8 +651,8 @@ struct InboxScreen: View {
         let labels = model.focusOrderLabels
         return VStack(spacing: 0) {
             HStack(spacing: 12) {
-                Text(model.savedFilterOrderPresented ? labels.text("title") : labels.text("title").uppercased())
-                    .rnFont(13, .bold, maxScale: 1.2).tracking(model.savedFilterOrderPresented ? 0 : 1).lineLimit(1)
+                Text(model.focusOrderMovesOneTask ? labels.text("title") : labels.text("title").uppercased())
+                    .rnFont(13, .bold, maxScale: 1.2).tracking(model.focusOrderMovesOneTask ? 0 : 1).lineLimit(1)
                     .foregroundStyle(palette.text).accessibilityAddTraits(.isHeader).accessibilityIdentifier("focus-reorder-title")
                 Spacer(minLength: 4)
                 Button { model.closeFocusOrder() } label: {
@@ -692,6 +726,8 @@ struct InboxScreen: View {
         VStack(spacing: 0) {
             if model.selectedSurface == .widgetList {
                 HStack(spacing: 8) { menuListBack; menuListTitle }
+            } else if model.selectedSurface == .person {
+                HStack(spacing: 8) { menuListBack; menuListTitle; personAllTasks }
             } else if dynamicTypeSize.isAccessibilitySize {
                 HStack(spacing: 8) { menuListBack; menuListTitle }
                 HStack(spacing: 8) { Spacer(minLength: 0); menuListTools }
@@ -709,7 +745,7 @@ struct InboxScreen: View {
     }
 
     private var menuListBackSwipeAllowed: Bool {
-        let menuList: [CoreModel.Surface] = [.contexts, .waiting, .someday, .savedSearch, .widgetList, .trash, .history, .reference]
+        let menuList: [CoreModel.Surface] = [.contexts, .waiting, .someday, .savedSearch, .widgetList, .person, .trash, .history, .reference]
         return menuList.contains(model.selectedSurface) && menuListBackShown && !model.busy && !model.retryNeeded
     }
 
@@ -717,6 +753,7 @@ struct InboxScreen: View {
         if model.selectedSurface == .contexts { await model.closeContexts() }
         else if model.selectedSurface == .savedSearch { await model.closeSavedSearch() }
         else if model.selectedSurface == .widgetList { await model.closeWidgetList() }
+        else if model.selectedSurface == .person { await model.closePerson() }
         else if model.selectedSurface == .trash { await model.closeTrash() }
         else if model.selectedSurface == .history { await model.closeHistory() }
         else if model.selectedSurface == .reference { await model.closeReference() }
@@ -742,6 +779,7 @@ struct InboxScreen: View {
         switch model.selectedSurface {
         case .savedSearch: return model.savedSearch.text("title").isEmpty ? model.label("search.savedSearches") : model.savedSearch.text("title")
         case .widgetList: return model.widgetList.text("title").isEmpty ? model.label("search.noResults") : model.widgetList.text("title")
+        case .person: return model.personName
         case .reference where !model.reference.text("title").isEmpty: return model.reference.text("title")
         default: return model.label(["history", "trash", "contexts"].contains(menuListPrefix) ? "nav." + menuListPrefix : menuListPrefix + ".title")
         }
@@ -749,13 +787,21 @@ struct InboxScreen: View {
 
     private var menuListTitle: some View {
         Group {
-            if [.savedSearch, .widgetList].contains(model.selectedSurface) { Text(menuListTitleText) }
+            if [.savedSearch, .widgetList, .person].contains(model.selectedSurface) { Text(menuListTitleText) }
             else { Text(menuListTitleText).keepsWordWhole(menuListTitleText) }
         }
         .rnFont(17, .bold)
         .fixedSize(horizontal: false, vertical: true)
         .frame(maxWidth: .infinity, alignment: .leading).accessibilityAddTraits(.isHeader)
         .accessibilityIdentifier(menuListPrefix + "-title")
+    }
+
+    private var personAllTasks: some View {
+        Button { model.openPersonTasks() } label: {
+            AppIcon(name: "search", size: 22).frame(width: 44, height: 44).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain).modifier(ModelDisabled { !model.personActionsEnabled })
+        .accessibilityLabel(model.label("people.page.allTasks")).accessibilityIdentifier("person-all-tasks")
     }
 
     @ViewBuilder private var menuListTools: some View {
