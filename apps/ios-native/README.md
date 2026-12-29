@@ -2,7 +2,7 @@
 
 Post-v1.3.2 RN mobile parity work and remaining migration acceptance are tracked in [the native iOS implementation backlog](../../docs/ios-native-rn-parity-backlog.md), with [public requirement references](../../docs/ios-native-rn-parity-references.md).
 
-This is the Swift and SwiftUI iOS app built on the JavaScriptCore architecture from [ADR 0029](../../docs/adr/0029-native-clients-host-the-typescript-core.md). Since 1.4.0 (currently in release candidates on TestFlight), it replaces the frozen 1.3.x React Native app in `apps/mobile/`. Release builds use the `tech.dongdongbh.mindwtr` bundle identifier so they install as an update over 1.3.x with existing data and settings kept. A separate dev variant (`tech.dongdongbh.mindwtr.native.dev`) installs alongside the store app for local development.
+This is the Swift and SwiftUI iOS app built on the JavaScriptCore architecture from [ADR 0029](../../docs/adr/0029-native-clients-host-the-typescript-core.md). Since 1.4.0, it replaces the frozen 1.3.x React Native app in `apps/mobile/`. Release builds use the `tech.dongdongbh.mindwtr` bundle identifier so they install as an update over 1.3.x with existing data and settings kept. A separate dev variant (`tech.dongdongbh.mindwtr.native.dev`) installs alongside the store app for local development.
 
 ## Quick start
 

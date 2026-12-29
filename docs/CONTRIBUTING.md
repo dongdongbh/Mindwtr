@@ -38,7 +38,7 @@ This helps avoid duplicated work and keeps changes aligned with project goals.
 
 When opening an issue, include:
 
-- Platform and version (`desktop`, `mobile`, or both)
+- Platform (Linux, macOS, Windows, Android, or iOS), app version, and where you installed it from
 - Reproduction steps and expected behavior
 - Actual behavior
 - Screenshots, screen recordings, and logs when relevant
@@ -74,16 +74,16 @@ Run all commands from the repository root.
 
 ### Prerequisites
 
-- Bun (workspace/package manager) — use the version in `.bun-version` (currently 1.4.4) or newer
+- Bun (workspace/package manager): use the version in `.bun-version`
 - Node.js 20 or newer — `apps/mcp-server` declares `"node": ">=20"` and is published to npm, so it must build and run on plain Node
 - Python 3 — `bun run verify` runs the governance tests, which include `scripts/ci/google-play-edit.test.py`
 - PowerShell 7 (`pwsh`), optional — the governance tests in `bun run verify` run script blocks from the Windows release workflows through it (`scripts/ci/msstore-rollout.test.js`, `scripts/ci/publish-msstore-flight.test.js`). Without it those tests are skipped with a notice; CI always runs them
 - Git
 - Rust toolchain (required for Tauri desktop build/dev)
 - System webview dependencies for Tauri on your OS
-- On Windows: Visual Studio 2022 C++ Build Tools (pin the MSVC v143 toolset — the 2026 toolchain currently fails to link the `whisper-rs` transcription bindings with LNK1120 unresolved C-runtime externals), CMake, and LLVM (`libclang` for `whisper-rs` `bindgen`). Windows 10 and 11 normally include WebView2.
+- On Windows: Visual Studio C++ Build Tools, CMake, and LLVM (`libclang` for `whisper-rs` `bindgen`). Release builds run on GitHub's Visual Studio 2026 image. If the `whisper-rs` transcription bindings fail to link with LNK1120 (unresolved C-runtime externals) on your machine, use the MSVC v143 toolset from Visual Studio 2022. Windows 10 and 11 normally include WebView2.
 - For native Android (`apps/android-native`): JDK 17 and the Android SDK (`compileSdk` 36) with Android NDK `27.1.12297006` and CMake `3.22.1` (SDK packages `ndk;27.1.12297006` and `cmake;3.22.1`)
-- For native iOS (`apps/ios-native`): macOS with Xcode and Python 3
+- For native iOS (`apps/ios-native`): macOS with Xcode 27 (the version CI uses) and Python 3
 
 ### Install dependencies
 
@@ -141,9 +141,9 @@ bun apps/ios-native/scripts/build-bundle.mjs
 bash apps/ios-native/scripts/validate.sh
 ```
 
-For an isolated device or simulator development variant (`tech.dongdongbh.mindwtr.native.dev`), generate `apps/ios-native/MindwtrNativeDev.generated.xcodeproj` with `python3 apps/ios-native/scripts/create-dev-project.py`. Release builds on both iOS and Android use `tech.dongdongbh.mindwtr` so they install as an update over React Native 1.3.x with data and settings kept. Version 1.4.0 is currently in release candidates (TestFlight on iOS; Google Play testing tracks and GitHub prerelease APKs on Android). See [`apps/ios-native/README.md`](https://github.com/dongdongbh/Mindwtr/blob/main/apps/ios-native/README.md) and [`apps/android-native/README.md`](https://github.com/dongdongbh/Mindwtr/blob/main/apps/android-native/README.md) for details.
+For an isolated device or simulator development variant (`tech.dongdongbh.mindwtr.native.dev`), generate `apps/ios-native/MindwtrNativeDev.generated.xcodeproj` with `python3 apps/ios-native/scripts/create-dev-project.py`. Release builds on both iOS and Android use `tech.dongdongbh.mindwtr` so they install as an update over React Native 1.3.x with data and settings kept. Since 1.4.0, these are the apps in the App Store, Google Play, F-Droid, and IzzyOnDroid. See [`apps/ios-native/README.md`](https://github.com/dongdongbh/Mindwtr/blob/main/apps/ios-native/README.md) and [`apps/android-native/README.md`](https://github.com/dongdongbh/Mindwtr/blob/main/apps/android-native/README.md) for details.
 
-Legacy mobile (`apps/mobile`): frozen at 1.3.x (last release 1.3.9) and receives no new work. All new mobile changes go to `apps/ios-native` and `apps/android-native`. `apps/mobile` remains in the repository for now because the native apps still compile shared modules from `apps/mobile/modules` (such as `sync-file-lock`, `attachment-file-installer`, `cloudkit-sync`, `watch-connectivity`, `whisper-engine`, and `android-widget`) and the iOS widget and Watch sources (`apps/mobile/widgets-ios`, `apps/mobile/targets/watch`), F-Droid and IzzyOnDroid build recipes still point at it until they switch to native, and parity test fixtures were captured from it. It will be removed once native has been rolled out for at least 30 days and two native maintenance releases have shipped.
+Legacy mobile (`apps/mobile`): frozen at 1.3.x (last release 1.3.9) and receives no new work. All new mobile changes go to `apps/ios-native` and `apps/android-native`. `apps/mobile` remains in the repository for now because the native apps still build from parts of it: shared modules in `apps/mobile/modules` (such as `sync-file-lock`, `attachment-file-installer`, `cloudkit-sync`, `watch-connectivity`, `whisper-engine`, and `android-widget`), the iOS widget and Watch sources (`apps/mobile/widgets-ios`, `apps/mobile/targets/watch`), and the Android shortcut and widget resources (`apps/mobile/plugins`, `apps/mobile/assets/images`). Parity test fixtures were also captured from it. The plan is to retire it after the native apps have been fully rolled out for at least 30 days and two native maintenance releases have shipped.
 
 ### Useful structure reference
 
@@ -154,6 +154,7 @@ Legacy mobile (`apps/mobile`): frozen at 1.3.x (last release 1.3.9) and receives
 - `packages/core/src`: shared business logic, store, sync, and utilities
 - `scripts/`: release and utility scripts
 - `docs/`: markdown docs used by the project
+- `docs/feature-map/`: one page per surface with the user path, the owning files, and the checks. Update the page when you add, move, or remove a user-facing feature
 
 Desktop code must not import `invoke` from `@tauri-apps/api/core` directly. Call
 `invokeNative` (rejects when there is no Tauri runtime) or `invokeNativeOr(fallback, ...)`
@@ -174,24 +175,30 @@ major or minor version than `.bun-version`. Another patch version gives a warnin
 
 `bun run verify` chains typecheck (core, native-host, cloud, desktop, and mcp),
 lint for core, cloud, desktop, and mcp, the four workspace unit-test suites
-(core, desktop, cloud, and mcp), the Rust suite (`native:test`, a few seconds once the cargo cache is
-warm), the governance checks, and schema checks. The governance checks
+(core, desktop, cloud, and mcp), the Rust suite (`native:test`), the governance
+checks, and schema checks. The governance checks
 (`bun run governance`, which is `scripts/ci/governance.sh`) are the same script
 the CI governance job runs: locale parity, README parity, store and workflow
 metadata, and the release script tests. Add a new governance check to that
 script, not to the workflow. A check whose tool is not installed locally is
-skipped with a message; in CI a missing tool fails. CI builds native Android and
-runs its JVM tests and the native core-bundle tests (`bun run test:native-bundle`),
-along with performance budgets and coverage thresholds. Neither CI nor
-`bun run verify` typechecks, lints, or tests the frozen React Native app in
-`apps/mobile`. CI still tests the `apps/mobile` modules and sources that the native
-apps build. Native iOS app builds and tests currently run on macOS machines
-rather than in GitHub CI.
+skipped with a message; in CI a missing tool fails.
+
+CI also runs checks that `bun run verify` does not: the comment policy, the native
+core-bundle tests (`bun run test:native-bundle`), the browser tests
+(`bun run test:e2e`), performance budgets, and coverage thresholds. A change that
+touches native code or the shared core also builds the native Android and iOS apps
+and runs the Android JVM tests and the Swift unit tests on GitHub's runners. See
+[Native mobile CI](https://github.com/dongdongbh/Mindwtr/blob/main/docs/development/native-ci.md) for the jobs and
+their typical times. Neither CI nor `bun run verify` typechecks, lints, or tests the
+frozen React Native app in `apps/mobile`. CI still tests the `apps/mobile` modules and
+sources that the native apps build.
 
 Run `bun run native:test` on its own while iterating on
 `apps/desktop/src-tauri/`, and run
 `bun run test:perf` for list, store, recurrence, or other hot-path changes.
-`bun run test:e2e` needs a browser and remains a separate optional gate.
+`bun run test:e2e` needs a browser (`bunx playwright install chromium`), so it is
+optional locally. CI does not check Rust formatting: run
+`bun run lint:rust:changed <base-commit>`, which reports only the lines you changed.
 
 While iterating, the per-area commands below are faster.
 
@@ -213,6 +220,13 @@ Core tests:
 bun run --filter @mindwtr/core test
 ```
 
+Cloud sync server and MCP server tests:
+
+```bash
+bun run --filter mindwtr-cloud test
+bun run --filter mindwtr-mcp test
+```
+
 Native core-bundle host tests (shared Android and iOS JS host contracts):
 
 ```bash
@@ -223,7 +237,7 @@ Native Android JVM unit and variant identity tests (run `node apps/android-nativ
 
 ```bash
 cd apps/android-native/android
-./gradlew :app:testDebugUnitTest --offline
+./gradlew :app:testDebugUnitTest
 ```
 
 Native iOS bundle, Swift package JavaScriptCore/SQLite tests, and simulator build check (macOS):
@@ -313,7 +327,7 @@ In your PR description, include:
 - Linked issue (`Fixes #...`)
 - Test evidence (commands run and outcomes)
 - Screenshots/recordings for UI changes
-- Platform impact (`desktop`, `mobile`, `core`, or combinations)
+- Platform impact (`desktop`, `ios`, `android`, `core`, `cloud`, `mcp`, or combinations)
 
 Commit style:
 
@@ -354,8 +368,8 @@ When changing docs:
 - Keep instructions accurate and runnable
 - Prefer concrete examples over vague guidance
 - Validate links
-- Update both English and Chinese docs when the content is mirrored
-- Keep `README.md` and `README_zh.md` heading structure aligned; CI runs `bun run docs:check-readme`
+- Update `README.md` and `README_zh.md` together and keep their heading structure aligned; CI runs `bun run docs:check-readme`
+- The docs site has six languages (English, German, Spanish, French, Simplified and Traditional Chinese) whose pages keep the same structure. If you cannot translate a change, say so in the PR
 - Prefer updating the [Mindwtr web docs source](https://github.com/dongdongbh/mindwtr-web/tree/main/docs) when the content is public user/developer documentation
 
 Useful references:
@@ -375,7 +389,7 @@ When updating translations:
 
 - Keep placeholders and interpolation keys unchanged
 - Keep command tokens intact where parser behavior depends on English commands
-- For a new language, register the locale in the shared i18n registries, date locale mapping, desktop/mobile language pickers, and locale parity checks
+- For a new language, follow the steps in the [locale contribution guide](https://github.com/dongdongbh/Mindwtr/blob/main/packages/core/src/i18n/locales/README.md). The language pickers and parity checks read the locale table, so there is no separate picker list to edit
 - After changing any `starter.*` string, run `bun run scripts/i18n-locale-parity.ts --fix` to regenerate `packages/core/src/i18n/starter-seed-strings.ts`. That file is generated, never hand-edited, and `bun run i18n:check` fails until it is back in sync
 - Run `bun run i18n:check` and relevant core i18n tests
 - Confirm UI still fits in small mobile layouts
