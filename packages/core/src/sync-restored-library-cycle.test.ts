@@ -1156,8 +1156,10 @@ describe('a backup is restored on a phone that does not have the attached file',
         ['has as many edits with other content', { fileHash: 'b'.repeat(64), contentRev: 1 }, true],
         ['has more edits', { fileHash: 'b'.repeat(64), contentRev: 4 }, true],
         ['has as many edits and no checksum', { fileHash: undefined, contentRev: 1 }, true],
-    ])('lets a file at the sync location replace an edit that is away only when another device changed it: the row there %s', async (_label, row, replaced) => {
-        const edited: Attachment = { ...neverUploaded, cloudKey: 'attachments/x.pdf', fileHash: 'a'.repeat(64), contentRev: 1, contentMtimeMs: Date.parse(STAMP), contentSize: 3, pendingContentUpload: true };
+        ['has as many edits as an edit that was never sent', { fileHash: 'b'.repeat(64), contentRev: 1 }, false, 'a'.repeat(64)],
+        ['has more edits than an edit that was never sent', { fileHash: 'b'.repeat(64), contentRev: 2 }, true, 'a'.repeat(64)],
+    ])('lets a file at the sync location replace an edit that is away only when another device changed it: the row there %s', async (_label, row, replaced, staleContentHash?: string) => {
+        const edited: Attachment = { ...neverUploaded, staleContentHash, cloudKey: 'attachments/x.pdf', fileHash: 'a'.repeat(64), contentRev: 1, contentMtimeMs: Date.parse(STAMP), contentSize: 3, pendingContentUpload: true };
         const { data, dropped } = await dropLostAttachmentUploads(library([task('with-file', [edited])]), async () => true);
         const onServer = library([{ ...task('with-file'), attachments: [{ ...edited, uri: '', localStatus: undefined, contentMtimeMs: undefined, contentSize: undefined, pendingContentUpload: undefined, ...row }] }]);
         const merged = mergeAppData(data, onServer);
@@ -1390,6 +1392,35 @@ describe.each(['WebDAV', 'File Sync', 'Self-Hosted', 'Dropbox'] as const)('the f
         await syncLater(editor, other, editor, other);
 
         for (const device of [editor, other]) expect(contentOn(device)).toEqual(OTHER);
+        expect([editor.errors, other.errors]).toEqual([[], []]);
+    });
+
+    it.each([
+        ['nobody else edits it', 0, 0],
+        ['another device edits it before the next sync of this device', 1, 0],
+        ['another device edits it after the next sync of this device', 0, 1],
+    ])('treats an earlier upload of this device as older than an edit that was never sent: %s', async (_label, editsBefore, editsAfter) => {
+        const { server, editor, other } = await openWaitingEdit();
+        const withAttachment = (data: AppData, change: (attachment: Attachment) => Partial<Attachment>): AppData => ({
+            ...data, tasks: data.tasks.map((item) => ({ ...item, attachments: item.attachments?.map((attachment) => ({ ...attachment, ...change(attachment) })) })),
+        });
+        server.document = withAttachment(server.document!, () => ({ contentRev: 1 }));
+        editor.data = withAttachment(editor.data, ({ fileHash }) => ({ staleContentHash: fileHash }));
+        other.data = withAttachment(other.data, () => ({ contentRev: 1 }));
+        const comeBack = takeAway(editor, 'the folder');
+        if (editsBefore > 0) {
+            edit(other, OTHER);
+            await syncLater(other);
+        }
+        await syncLater(editor);
+        if (editsAfter > 0) {
+            edit(other, OTHER);
+            await syncLater(other, editor);
+        }
+        comeBack();
+        await syncLater(editor, other, editor, other);
+
+        for (const device of [editor, other]) expect(contentOn(device)).toEqual(editsBefore + editsAfter > 0 ? OTHER : EDIT);
         expect([editor.errors, other.errors]).toEqual([[], []]);
     });
 
