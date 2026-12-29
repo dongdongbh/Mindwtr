@@ -336,7 +336,7 @@ const viewTabScenarios: ViewTabScenario[] = [
       id: 'task-ended',
       title: 'Ended',
       status: 'next',
-      dueDate: '2026-09-20',
+      dueDate: '2026-09-21',
       recurrence: { rule: 'daily', strategy: 'strict', until: '2026-09-21' },
     }),
     prioritiesEnabled: true,

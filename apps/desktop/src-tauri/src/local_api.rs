@@ -4869,7 +4869,6 @@ fn has_non_integer_recurrence_number(task: &Map<String, Value>) -> bool {
 fn next_schedule_for_local_api(
     task: &Map<String, Value>,
     completed: OffsetDateTime,
-    completed_at: &str,
     rule: &str,
 ) -> RecurrenceResult<Vec<(&'static str, ScheduleValue)>> {
     let values = schedule_values(task)?;
@@ -4877,7 +4876,7 @@ fn next_schedule_for_local_api(
     let Some(&(anchor_field, source)) = values.first() else {
         let completed_day = ScheduleValue {
             form: ScheduleForm::DateOnly,
-            wall: calendar_date(completed_at.get(..10).ok_or(RecurrenceNeedsApp)?)?.midnight(),
+            wall: completed_wall.date().midnight(),
         };
         let day = u32::from(completed_day.wall.day());
         return Ok(vec![("startTime", completed_day.step(rule, 1, day)?)]);
@@ -4968,7 +4967,7 @@ fn create_next_recurring_task_for_local_api(
     }
     let completed =
         OffsetDateTime::parse(completed_at, &Rfc3339).map_err(|_| RecurrenceNeedsApp)?;
-    let next_schedule = next_schedule_for_local_api(task, completed, completed_at, rule)?;
+    let next_schedule = next_schedule_for_local_api(task, completed, rule)?;
     let next_occurrence_anchor = next_schedule.first().map(|(_, value)| *value);
     if let (Some(until), Some(candidate)) = (recurrence_until(task), next_occurrence_anchor) {
         if passes_until(candidate, &until)? {

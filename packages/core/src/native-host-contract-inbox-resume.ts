@@ -135,6 +135,15 @@ export function ontoLatestInboxTask(
     };
 }
 
+export const withInboxDestinationOf = (
+    { base, draft }: { base: Task; draft: ProcessInboxDraft },
+    latest: Task,
+    defaultAreaId: string | null,
+): { base: Task; draft: ProcessInboxDraft } => ({
+    base: { ...base, ...pick(latest, DESTINATION_FIELDS) },
+    draft: { ...draft, ...pick(createProcessInboxDraft(latest, defaultAreaId), DESTINATION_FIELDS) },
+});
+
 const SINGLE_FIELDS = ['title', 'description', 'assignedTo', 'priority', 'energyLevel', 'timeEstimate'] as const;
 
 export function rebaseInboxDraft(

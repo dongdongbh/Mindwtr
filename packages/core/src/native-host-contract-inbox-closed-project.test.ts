@@ -275,6 +275,128 @@ describe.each([['direct', false], ['prepared', true]] as const)('Process Inbox w
     });
 });
 
+const CLOSED = { archived: { status: 'archived' as const }, deleted: { deletedAt: '2026-09-02T00:00:00.000Z' } };
+const syncMove = (move: Partial<Task>, closes: { project?: Partial<Project>; section?: 's1'; area?: 'ar1' }) => useTaskStore.setState((state) => {
+    const synced = { updatedAt: '2026-09-02T00:00:00.000Z', rev: 9, revBy: 'laptop' };
+    const removed = { ...synced, deletedAt: synced.updatedAt };
+    const tasks = state._allTasks.map((task) => (task.id === 'inbox-a' ? { ...task, ...move, ...synced } : task));
+    const projects = state._allProjects.map((project) => (project.id === 'p1' ? { ...project, ...closes.project, ...synced } : project));
+    const sections = state._allSections.map((section) => (section.id === closes.section ? { ...section, ...removed } : section));
+    const areas = state._allAreas.map((area) => (area.id === closes.area ? { ...area, ...removed } : area));
+    return {
+        _allTasks: tasks, tasks, _tasksById: new Map(tasks.map((task) => [task.id, task])),
+        _allProjects: projects, projects: projects.filter((project) => !project.deletedAt), _projectsById: new Map(projects.map((project) => [project.id, project])),
+        _allSections: sections, sections: sections.filter((section) => !section.deletedAt),
+        _allAreas: areas, areas: areas.filter((area) => !area.deletedAt),
+    };
+});
+
+describe.each([['direct', false], ['prepared', true]] as const)('Process Inbox when another device moved the open item, %s write', (_name, prepared) => {
+    it.each((['archived', 'deleted'] as const).flatMap((closed) => (['next', 'someday', 'skip'] as const).flatMap((choice) => (
+        [false, true].map((viewed) => ({ closed, choice, viewed }))
+    ))))('keeps the new project and section on $choice when the old project is $closed, view read first: $viewed', async ({ closed, choice, viewed }) => {
+        await seed({ projectId: 'p1', sectionId: 's1' });
+        const flow = new Flow('quick', prepared);
+        flow.step({ edit: { type: 'set', field: 'title', value: 'Typed title' } });
+        syncMove({ projectId: 'p2', sectionId: 's2' }, { project: CLOSED[closed] });
+        if (viewed) {
+            flow.step({});
+            expect(flow.view.draft).toMatchObject({ title: 'Typed title', projectId: 'p2', sectionId: 's2' });
+        }
+        if (choice === 'skip') {
+            ok(await host.skipInboxProcessingTask({ sessionId: flow.view.sessionId, taskId: 'inbox-a', requestId: generateUUID() }));
+        } else {
+            await flow.choose(choice);
+            expect(flow.view.project).not.toHaveProperty('unavailable');
+            expect((await flow.choose('fileIt')).notice).toBeNull();
+        }
+
+        expect(savedTask()).toMatchObject({ title: 'Typed title', projectId: 'p2', sectionId: 's2', status: choice === 'skip' ? 'inbox' : choice });
+    });
+
+    it('keeps the new area when the old project is archived', async () => {
+        await seed({ projectId: 'p1' });
+        const flow = new Flow('quick', prepared);
+        syncMove({ projectId: undefined, areaId: 'ar2' }, { project: CLOSED.archived });
+        await flow.choose('next');
+        expect((await flow.choose('fileIt')).notice).toBeNull();
+
+        expect(savedTask()).toMatchObject({ status: 'next', areaId: 'ar2' });
+        expect(savedTask().projectId).toBeUndefined();
+    });
+
+    it('keeps the new section when the old section is deleted', async () => {
+        await seed({ projectId: 'p1', sectionId: 's1' });
+        const flow = new Flow('quick', prepared);
+        syncMove({ projectId: 'p2', sectionId: 's2' }, { section: 's1' });
+        await flow.choose('next');
+        expect((await flow.choose('fileIt')).notice).toBeNull();
+
+        expect(savedTask()).toMatchObject({ status: 'next', projectId: 'p2', sectionId: 's2' });
+    });
+
+    it('keeps the new area when the old area is deleted', async () => {
+        await seed({ areaId: 'ar1' });
+        const flow = new Flow('quick', prepared);
+        syncMove({ areaId: 'ar2' }, { area: 'ar1' });
+        await flow.choose('next');
+        expect((await flow.choose('fileIt')).notice).toBeNull();
+
+        expect(savedTask()).toMatchObject({ status: 'next', areaId: 'ar2' });
+    });
+
+    it('takes a second move after the first one', async () => {
+        await seed({ projectId: 'p1' });
+        const flow = new Flow('quick', prepared);
+        syncMove({ projectId: 'p2' }, { project: CLOSED.archived });
+        flow.step({});
+        syncMove({ projectId: undefined, areaId: 'ar1' }, {});
+        await flow.choose('next');
+        expect((await flow.choose('fileIt')).notice).toBeNull();
+
+        expect(savedTask()).toMatchObject({ status: 'next', areaId: 'ar1' });
+        expect(savedTask().projectId).toBeUndefined();
+    });
+
+    it('drops a project that the person chose and that then closed, although the item also moved', async () => {
+        const flow = new Flow('quick', prepared);
+        flow.step({ edit: { type: 'selectProject', value: 'p1' } });
+        await flow.choose('next');
+        syncMove({ projectId: 'p2' }, { project: CLOSED.archived });
+
+        expect((await flow.choose('fileIt')).notice?.message).toBe(UNAVAILABLE);
+        expect(savedTask()).toMatchObject({ status: 'inbox', projectId: 'p2' });
+        await flow.choose('fileIt');
+        expect(savedTask()).toMatchObject({ status: 'next', projectId: 'p2' });
+    });
+
+    it('drops a section that the person chose in a project that then closed, and says so', async () => {
+        await seed({ projectId: 'p1' });
+        const flow = new Flow('quick', prepared);
+        flow.step({ edit: { type: 'setSection', value: 's1' } });
+        await flow.choose('next');
+        syncMove({ projectId: 'p2' }, { project: CLOSED.archived });
+
+        expect((await flow.choose('fileIt')).notice?.message).toBe(UNAVAILABLE);
+        expect(savedTask()).toMatchObject({ status: 'inbox', projectId: 'p2' });
+    });
+
+    it('keeps the new project after the app closed and the item opens again', async () => {
+        await seed({ projectId: 'p1' });
+        const before = new Flow('quick', prepared);
+        const { view } = before;
+        const resume = JSON.parse(JSON.stringify({ taskId: view.taskId, opened: view.session!.opened, answers: view.session!.answers,
+            mode: view.mode, draft: view.draft, suggestionRevision: view.suggestionRevision, waiting: [] }));
+        syncMove({ projectId: 'p2' }, { project: CLOSED.archived });
+        before.view = start('quick', { resume });
+        expect(before.view.draft.projectId).toBe('p2');
+        await before.choose('next');
+        expect((await before.choose('fileIt')).notice).toBeNull();
+
+        expect(savedTask()).toMatchObject({ status: 'next', projectId: 'p2' });
+    });
+});
+
 it('Skip does not put the item into a project that became archived', async () => {
     const flow = new Flow('quick');
     flow.step({ edit: { type: 'selectProject', value: 'p1' } });

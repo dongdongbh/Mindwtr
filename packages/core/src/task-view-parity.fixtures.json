@@ -733,7 +733,7 @@
     "id": "task-ended",
     "title": "Ended",
     "status": "next",
-    "dueDate": "2026-09-20",
+    "dueDate": "2026-09-21",
     "recurrence": {
      "rule": "daily",
      "strategy": "strict",
@@ -3726,7 +3726,7 @@
     "actions": []
    },
    "ended recurrence": {
-    "tree": "{\"type\":\"ScrollView\",\"props\":{\"ref\":{\"current\":{}},\"style\":{\"$style\":\"content\"},\"contentContainerStyle\":[{\"$style\":\"contentContainer\"},null],\"keyboardShouldPersistTaps\":\"handled\",\"keyboardDismissMode\":\"none\",\"scrollEventThrottle\":16,\"nestedScrollEnabled\":true},\"children\":[{\"type\":\"View\",\"props\":{\"style\":[{\"$style\":\"viewRow\"},{\"backgroundColor\":\"tc.inputBg\",\"borderColor\":\"tc.border\"}]},\"children\":[{\"type\":\"Text\",\"props\":{\"style\":[{\"$style\":\"viewLabel\"},{\"color\":\"tc.secondaryText\"}]},\"children\":[\"Title\"]},{\"type\":\"Text\",\"props\":{\"style\":[{\"$style\":\"viewTitleValue\"},{\"color\":\"tc.text\"}]},\"children\":[\"Ended\"]}]},{\"type\":\"View\",\"props\":{\"style\":[{\"$style\":\"viewRow\"},{\"backgroundColor\":\"tc.inputBg\",\"borderColor\":\"tc.border\"}]},\"children\":[{\"type\":\"Text\",\"props\":{\"style\":[{\"$style\":\"viewLabel\"},{\"color\":\"tc.secondaryText\"}]},\"children\":[\"Status\"]},{\"type\":\"TaskStatusBadge\",\"props\":{\"status\":\"next\"},\"children\":null}]},{\"type\":\"View\",\"props\":{\"style\":[{\"$style\":\"viewRow\"},{\"backgroundColor\":\"tc.inputBg\",\"borderColor\":\"tc.border\"}]},\"children\":[{\"type\":\"Text\",\"props\":{\"style\":[{\"$style\":\"viewLabel\"},{\"color\":\"tc.secondaryText\"}]},\"children\":[\"Due Date\"]},{\"type\":\"Text\",\"props\":{\"style\":[{\"$style\":\"viewValue\"},{\"color\":\"tc.text\"}]},\"children\":[\"09/20/2026\"]}]},{\"type\":\"View\",\"props\":{\"style\":[{\"$style\":\"viewRow\"},{\"backgroundColor\":\"tc.inputBg\",\"borderColor\":\"tc.border\"}]},\"children\":[{\"type\":\"Text\",\"props\":{\"style\":[{\"$style\":\"viewLabel\"},{\"color\":\"tc.secondaryText\"}]},\"children\":[\"Recurrence\"]},{\"type\":\"Text\",\"props\":{\"style\":[{\"$style\":\"viewValue\"},{\"color\":\"tc.text\"}]},\"children\":[\"Daily · On date 09/21/2026\"]}]}]}",
+    "tree": "{\"type\":\"ScrollView\",\"props\":{\"ref\":{\"current\":{}},\"style\":{\"$style\":\"content\"},\"contentContainerStyle\":[{\"$style\":\"contentContainer\"},null],\"keyboardShouldPersistTaps\":\"handled\",\"keyboardDismissMode\":\"none\",\"scrollEventThrottle\":16,\"nestedScrollEnabled\":true},\"children\":[{\"type\":\"View\",\"props\":{\"style\":[{\"$style\":\"viewRow\"},{\"backgroundColor\":\"tc.inputBg\",\"borderColor\":\"tc.border\"}]},\"children\":[{\"type\":\"Text\",\"props\":{\"style\":[{\"$style\":\"viewLabel\"},{\"color\":\"tc.secondaryText\"}]},\"children\":[\"Title\"]},{\"type\":\"Text\",\"props\":{\"style\":[{\"$style\":\"viewTitleValue\"},{\"color\":\"tc.text\"}]},\"children\":[\"Ended\"]}]},{\"type\":\"View\",\"props\":{\"style\":[{\"$style\":\"viewRow\"},{\"backgroundColor\":\"tc.inputBg\",\"borderColor\":\"tc.border\"}]},\"children\":[{\"type\":\"Text\",\"props\":{\"style\":[{\"$style\":\"viewLabel\"},{\"color\":\"tc.secondaryText\"}]},\"children\":[\"Status\"]},{\"type\":\"TaskStatusBadge\",\"props\":{\"status\":\"next\"},\"children\":null}]},{\"type\":\"View\",\"props\":{\"style\":[{\"$style\":\"viewRow\"},{\"backgroundColor\":\"tc.inputBg\",\"borderColor\":\"tc.border\"}]},\"children\":[{\"type\":\"Text\",\"props\":{\"style\":[{\"$style\":\"viewLabel\"},{\"color\":\"tc.secondaryText\"}]},\"children\":[\"Due Date\"]},{\"type\":\"Text\",\"props\":{\"style\":[{\"$style\":\"viewValue\"},{\"color\":\"tc.text\"}]},\"children\":[\"09/21/2026\"]}]},{\"type\":\"View\",\"props\":{\"style\":[{\"$style\":\"viewRow\"},{\"backgroundColor\":\"tc.inputBg\",\"borderColor\":\"tc.border\"}]},\"children\":[{\"type\":\"Text\",\"props\":{\"style\":[{\"$style\":\"viewLabel\"},{\"color\":\"tc.secondaryText\"}]},\"children\":[\"Recurrence\"]},{\"type\":\"Text\",\"props\":{\"style\":[{\"$style\":\"viewValue\"},{\"color\":\"tc.text\"}]},\"children\":[\"Daily · On date 09/21/2026\"]}]}]}",
     "read": [
      [
       "title",
@@ -3748,7 +3748,7 @@
      [
       "row",
       "Due Date",
-      "09/20/2026",
+      "09/21/2026",
       null
      ],
      [

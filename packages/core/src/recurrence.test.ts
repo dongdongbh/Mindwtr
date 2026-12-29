@@ -3043,6 +3043,40 @@ describe('createNextRecurringTask late completion coherence', () => {
     );
 });
 
+describe('an undated repeating task counts from the local day of completion', () => {
+    const undated = (rule: 'daily' | 'weekly' | 'monthly' | 'yearly', strategy: 'strict' | 'fluid'): Task => ({
+        id: 'undated-local-day', title: 'Water the plants', status: 'next', tags: [], contexts: [],
+        recurrence: { rule, strategy }, createdAt: '2026-12-01T12:00:00.000Z', updatedAt: '2026-12-01T12:00:00.000Z',
+    });
+    const inTimeZone = (timeZone: string, run: () => void) => {
+        const originalTimeZone = process.env.TZ;
+        process.env.TZ = timeZone;
+        try {
+            run();
+        } finally {
+            if (originalTimeZone === undefined) delete process.env.TZ;
+            else process.env.TZ = originalTimeZone;
+        }
+    };
+    const rules = [
+        ['daily', '2026-12-28'], ['weekly', '2027-01-03'], ['monthly', '2027-01-27'], ['yearly', '2027-12-27'],
+    ] as const;
+    const completions = [
+        ['America/New_York', '2026-12-28T02:00:00.000Z'],
+        ['Asia/Tokyo', '2026-12-26T18:00:00.000Z'],
+        ['America/New_York', '2026-12-27'],
+        ['Asia/Tokyo', '2026-12-27'],
+    ] as const;
+
+    it.each(completions.flatMap(([timeZone, completedAt]) => rules.flatMap(([rule, expected]) => (
+        (['strict', 'fluid'] as const).map((strategy) => ({ timeZone, completedAt, rule, expected, strategy }))
+    ))))('$strategy $rule completed at $completedAt in $timeZone', ({ timeZone, completedAt, rule, expected, strategy }) => {
+        inTimeZone(timeZone, () => {
+            expect(createNextRecurringTask(undated(rule, strategy), completedAt, 'next')?.startTime).toBe(expected);
+        });
+    });
+});
+
 describe('getRecurringTaskPreviewDate', () => {
     it.each([
         { rule: 'daily', rrule: 'FREQ=DAILY;INTERVAL=60' },
@@ -3063,6 +3097,76 @@ describe('getRecurringTaskPreviewDate', () => {
         expect(getProjectedRecurringTaskCalendarDate({ ...task, showFutureRecurrence: true }, now)).toBe(created?.startTime);
         expect(getRecurringTaskPreviewDate({ ...task, status: 'done' }, now)).toBeUndefined();
         expect(getRecurringTaskPreviewDate({ ...task, deletedAt: now }, now)).toBeUndefined();
+    });
+
+    describe('shows the date that completing a scheduled task now creates', () => {
+        const now = '2026-12-27T12:00:00';
+        const places: [string, Partial<Task>][] = [
+            ['overdue due date', { dueDate: '2026-12-05' }],
+            ['overdue due time', { dueDate: '2026-12-05T09:00' }],
+            ['overdue start and due', { startTime: '2026-12-04', dueDate: '2026-12-05' }],
+            ['overdue start', { startTime: '2026-12-05' }],
+            ['overdue due with a relative start', {
+                startTime: '2026-12-03', dueDate: '2026-12-05', relativeStartOffset: { amount: -2, unit: 'day' },
+            }],
+            ['due today', { dueDate: '2026-12-27' }],
+            ['due later', { dueDate: '2026-12-30' }],
+        ];
+        const repeats: [string, Exclude<Task['recurrence'], string>][] = [
+            ['daily', { rule: 'daily' }],
+            ['weekly', { rule: 'weekly' }],
+            ['weekly on two days', { rule: 'weekly', byDay: ['MO', 'TH'] }],
+            ['monthly', { rule: 'monthly' }],
+            ['yearly', { rule: 'yearly' }],
+            ['5 times', { rule: 'daily', count: 5 }],
+            ['the last of 5 times', { rule: 'daily', count: 5, completedOccurrences: 4 }],
+            ['until a past day', { rule: 'daily', until: '2026-12-10' }],
+        ];
+
+        it.each(places.flatMap(([place, dates]) => repeats.flatMap(([repeat, recurrence]) => (['strict', 'fluid'] as const).map((strategy) => ({
+            label: `${strategy}, ${place}, ${repeat}`, dates, recurrence: { ...recurrence, strategy } as Task['recurrence'],
+        })))))('$label', ({ dates, recurrence }) => {
+            const task: Task = {
+                id: 'scheduled', title: 'Water the plants', status: 'next', tags: [], contexts: [], ...dates, recurrence,
+                createdAt: '2026-12-01T12:00:00.000Z', updatedAt: '2026-12-01T12:00:00.000Z',
+            };
+            const created = createNextRecurringTask(task, now, 'next');
+            const expected = created ? getTaskCalendarOccurrenceDate(created) : undefined;
+
+            expect(getRecurringTaskPreviewDate(task, now)).toBe(expected);
+            expect(getProjectedRecurringTaskCalendarDate({ ...task, showFutureRecurrence: true }, now)).toBe(expected);
+        });
+
+        it.each([
+            [{ rule: 'daily' }, '2026-12-06'],
+            [{ rule: 'weekly' }, '2026-12-12'],
+            [{ rule: 'daily', count: 5 }, '2026-12-06'],
+        ] satisfies [Task['recurrence'], string][])('gives the first step from an overdue due date for %o, and the calendar keeps its future date', (recurrence, expected) => {
+            const task: Task = {
+                id: 'overdue', title: 'Water the plants', status: 'next', tags: [], contexts: [], dueDate: '2026-12-05', recurrence,
+                createdAt: '2026-12-01T12:00:00.000Z', updatedAt: '2026-12-01T12:00:00.000Z',
+            };
+
+            expect(getRecurringTaskPreviewDate(task, now)).toBe(expected);
+            const inCalendar = createProjectedRecurringTask({ ...task, showFutureRecurrence: true }, now)?.dueDate;
+            expect(inCalendar === undefined || inCalendar > '2026-12-27').toBe(true);
+        });
+
+        it('writes no line to the log', () => {
+            const lines: LogPayload[] = [];
+            setLogger((line) => { lines.push(line); });
+            const task: Task = {
+                id: 'quiet', title: 'Water the plants', status: 'next', tags: [], contexts: [], dueDate: '2026-12-30',
+                recurrence: { rule: 'monthly', strategy: 'fluid', preserveChecklistOnRepeat: true, rrule: 'FREQ=MONTHLY;BYDAY=MO,TU,WE,TH,FR;BYSETPOS=1;BYMONTH=2' },
+                checklist: [{ id: 'step', title: 'Fill the can', isCompleted: true }],
+                createdAt: '2026-12-01T12:00:00.000Z', updatedAt: '2026-12-01T12:00:00.000Z',
+            };
+
+            expect(getRecurringTaskPreviewDate(task, now)).toBeTruthy();
+            expect(getRecurringTaskPreviewDate({ ...task, dueDate: undefined }, now)).toBeTruthy();
+            setLogger(consoleLogger);
+            expect(lines).toEqual([]);
+        });
     });
 
     const nowIso = '2026-07-03T12:00:00.000Z';
