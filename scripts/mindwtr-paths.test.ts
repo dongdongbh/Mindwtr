@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, s
 import { tmpdir } from 'os';
 import { join } from 'path';
 
-import { resolveMindwtrDataPath, resolveMindwtrDbPath } from './mindwtr-paths';
+import { resolveMindwtrDataPath, resolveMindwtrDbPath, resolveMindwtrStoragePaths } from './mindwtr-paths';
 
 const originalPlatform = process.platform;
 const originalEnv = {
@@ -98,6 +98,34 @@ describe('automation script database discovery', () => {
         rmSync(record);
         rmSync(standard);
         expect(resolveMindwtrDbPath()).toBe(otherLibrary);
+    });
+    test.skipIf(process.platform !== 'linux')('refuses a path straight into the chosen data folder while it is missing or being moved', () => {
+        const { chosen, record } = makeMovedLibrary();
+        const linkToChosen = `${chosen}-link`;
+        symlinkSync(chosen, linkToChosen);
+        const straightPaths = [chosen, linkToChosen].flatMap((folder) => [
+            { dataPath: join(folder, 'data.json') },
+            { dbPath: join(folder, 'mindwtr.db') },
+            { dbPath: join(folder, 'workspaces', 'w1', 'mindwtr.db') },
+        ]);
+        const id = 'a'.repeat(16);
+        const target = `${chosen}-new`;
+        const current = { id, folder: chosen };
+        const targetPath = { dataPath: join(target, 'data.json'), dbPath: join(target, 'mindwtr.db') };
+        for (const path of straightPaths) expect(() => resolveMindwtrStoragePaths(path)).not.toThrow();
+
+        renameSync(chosen, `${chosen}-away`);
+        for (const path of straightPaths.slice(0, 3)) expect(() => resolveMindwtrStoragePaths(path)).toThrow('data folder');
+        expect(existsSync(chosen)).toBe(false);
+        renameSync(`${chosen}-away`, chosen);
+
+        writeFileSync(record, JSON.stringify({ current, pending: { id, target, phase: 'switching' } }));
+        for (const path of [...straightPaths, targetPath]) expect(() => resolveMindwtrStoragePaths(path)).toThrow('data folder');
+        for (const phase of ['requested', 'copying']) {
+            writeFileSync(record, JSON.stringify({ current, pending: { id, target, phase } }));
+            expect(() => resolveMindwtrStoragePaths(targetPath)).toThrow('data folder');
+            for (const path of straightPaths) expect(() => resolveMindwtrStoragePaths(path)).not.toThrow();
+        }
     });
     test('prefers the data/ subfolder on Windows over a flat root an older version left behind', () => {
         process.env.HOME = makeTempDir();

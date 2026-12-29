@@ -1,4 +1,4 @@
-import { existsSync, lstatSync, readFileSync } from 'fs';
+import { existsSync, lstatSync, readFileSync, realpathSync } from 'fs';
 import { homedir } from 'os';
 import { basename, dirname, join, resolve, sep } from 'path';
 
@@ -113,8 +113,8 @@ function appConfigDirFor(dataDir: string): string | null {
 }
 
 type DataFolderRecord = {
-  current?: { id?: string } | null;
-  pending?: { phase?: string } | null;
+  current?: { id?: string; folder?: string } | null;
+  pending?: { phase?: string; target?: string | null } | null;
   placement?: object | null;
 };
 
@@ -134,10 +134,14 @@ function isNormalLibrary(dataDir: string): boolean {
   return lstatSync(dataDir, { throwIfNoEntry: false })?.isDirectory() === true && existsSync(join(dataDir, DB_FILE_NAME));
 }
 
+function dataFolderRecordPath(dataDir: string): string | null {
+  const configDir = appConfigDirFor(dataDir);
+  return configDir && join(configDir, DATA_FOLDER_RECORD_FILE_NAME);
+}
+
 function isDataFolderReady(dataDir: string): boolean {
   if (process.platform === 'linux' && isLinkToMissingFolder(dataDir)) return false;
-  const configDir = appConfigDirFor(dataDir);
-  const recordPath = configDir && join(configDir, DATA_FOLDER_RECORD_FILE_NAME);
+  const recordPath = dataFolderRecordPath(dataDir);
   if (!recordPath || !existsSync(recordPath)) return true;
   const record = readJson<DataFolderRecord>(recordPath);
   if (!record) return isNormalLibrary(dataDir);
@@ -147,18 +151,37 @@ function isDataFolderReady(dataDir: string): boolean {
   return marker?.id === record.current.id && existsSync(join(dataDir, DB_FILE_NAME));
 }
 
-function requireDataFolder(dataDir: string): void {
-  if (isDataFolderReady(dataDir)) return;
-  throw new Error(
+function dataFolderUnavailableError(): Error {
+  return new Error(
     'The Mindwtr data folder is not available. ' +
     'Connect the drive that holds it, or open the Mindwtr app and answer its question. Then try again.'
   );
 }
 
+function requireDataFolder(dataDir: string): void {
+  if (!isDataFolderReady(dataDir)) throw dataFolderUnavailableError();
+}
+
+function realPathOf(path: string): string {
+  try {
+    return realpathSync(path);
+  } catch {
+    const parent = dirname(path);
+    return parent === path ? path : join(realPathOf(parent), basename(path));
+  }
+}
+
+function isInFolder(path: string, folder: string | null | undefined): boolean {
+  return folder ? realPathOf(path).startsWith(`${realPathOf(folder)}${sep}`) : false;
+}
+
 export function requireDataFolderOf(path: string): void {
-  getDesktopProfileDirs()
-    .filter((dir) => path.startsWith(`${dir}${sep}`))
-    .forEach(requireDataFolder);
+  for (const dir of getDesktopProfileDirs()) {
+    const recordPath = dataFolderRecordPath(dir);
+    const record = recordPath && readJson<DataFolderRecord>(recordPath);
+    if (record && isInFolder(path, record.pending?.target)) throw dataFolderUnavailableError();
+    if (path.startsWith(`${dir}${sep}`) || (record && isInFolder(path, record.current?.folder))) requireDataFolder(dir);
+  }
 }
 
 export function findDesktopFile(fileName: string): string | null {
