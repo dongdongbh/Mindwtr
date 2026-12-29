@@ -31,7 +31,7 @@ import type {
 import { SyncRemoteWriteConflict, type SyncFollowUpReason } from './sync-run-ports';
 import { parseUnreachableAttachments, pruneUnreachableAttachments, rememberUnreachableAttachments, type UnreachableAttachments } from './unreachable-attachments';
 import { LocalSyncAbort, captureInMemoryAppDataSnapshot, ensureFreshLocalSyncSnapshot, getInMemoryAppDataSnapshot, shouldRunAttachmentCleanup } from './sync-client-helpers';
-import { dropLostAttachmentUploads, hasFreshAttachmentCleanupWork, leaveOutUploadsOnServer } from './attachment-cleanup';
+import { dropLostAttachmentUploads, hasFreshAttachmentCleanupWork, leaveOutUploadsOnServer, preferServerVersionsToDroppedUploads } from './attachment-cleanup';
 import { hasOversizedUploads, recordHeldUploads } from './attachment-upload-refusal';
 import { NativeAttachmentCleanupUnconfirmedError } from './native-attachment-cleanup';
 import { createAttachmentTransferAdmission, isAttachmentUploadTooLargeError, isCloudHostUploadLimitError, isWebdavHostUploadLimitError } from './attachment-transfer';
@@ -155,6 +155,7 @@ type SharedSyncRunState = {
     remoteHasUnreadChanges: boolean;
     uploadedLocalData: AppData | null;
     heldUploads: Attachment[];
+    droppedUploads: Map<string, Attachment>;
     webdavRemoteCorrupted: boolean;
     hadAttachmentWarning: boolean;
     fileAttachmentUploadBlocked: 'too-large' | null;
@@ -715,6 +716,7 @@ class SharedSyncRunMachine {
         remoteHasUnreadChanges: false,
         uploadedLocalData: null,
         heldUploads: [],
+        droppedUploads: new Map(),
         webdavRemoteCorrupted: false,
         hadAttachmentWarning: false,
         fileAttachmentUploadBlocked: null,
@@ -1709,13 +1711,27 @@ class SharedSyncRunMachine {
         const { isAttachmentUploadSourceGone } = this.hooks;
         if (!isAttachmentUploadSourceGone) return localData;
         const { data, dropped } = await dropLostAttachmentUploads(localData, isAttachmentUploadSourceGone);
-        if (dropped === 0) return localData;
+        if (dropped.length === 0) return localData;
+        for (const attachment of dropped) this.state.droppedUploads.set(attachment.id, attachment);
         this.state.localDataCache = { changeAt: this.state.localSnapshotChangeAt, data };
         this.state.localSnapshotMatchesDisk = false;
         this.notifier.logInfo('Attachment uploads without a file on this device dropped', {
             releaseCheck: 'v1.4.2/lost-upload-dropped',
             backend: this.backend,
-            count: String(dropped),
+            count: String(dropped.length),
+        });
+        return data;
+    }
+
+    private withServerVersionsOfDroppedUploads(mergedData: AppData): AppData {
+        const { droppedUploads, remoteDataForCompare } = this.state;
+        if (droppedUploads.size === 0 || !remoteDataForCompare) return mergedData;
+        const { data, preferred } = preferServerVersionsToDroppedUploads(mergedData, remoteDataForCompare, droppedUploads);
+        if (preferred === 0) return mergedData;
+        this.notifier.logInfo('Attachment edits that are away give way to the version of another device', {
+            releaseCheck: 'v1.4.2/away-edit-gives-way',
+            backend: this.backend,
+            count: String(preferred),
         });
         return data;
     }
@@ -2461,7 +2477,11 @@ class SharedSyncRunMachine {
                     lastSyncHistory: data.settings.lastSyncHistory,
                 });
             },
-            prepareRemoteWrite: (data) => this.prepareRemoteWriteData(data),
+            prepareRemoteWrite: async (mergedData) => {
+                const data = this.withServerVersionsOfDroppedUploads(mergedData);
+                const prepared = await this.prepareRemoteWriteData(data);
+                return prepared === PREPARED_UNCHANGED && data !== mergedData ? data : prepared;
+            },
             writeRemote: async (data) => {
                 this.notifier.tracePayload?.('write-remote', data, { backend: this.backend });
                 this.ensureLocalSnapshotFresh(data);
