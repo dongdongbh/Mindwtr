@@ -29,7 +29,7 @@ struct ContextsScreen: View {
                         AppIcon(name: "sliders", size: 20).foregroundStyle(palette.tint)
                             .frame(width: 44, height: 44).contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain).disabled(!model.contextsActionsEnabled)
+                    .buttonStyle(.plain).modifier(ModelDisabled { !model.contextsActionsShown })
                     .accessibilityLabel(model.label("filters.label"))
                     .accessibilityIdentifier("contexts-filters")
                     Button { endInput(); Task { await model.openContextsSort() } } label: {
@@ -38,7 +38,7 @@ struct ContextsScreen: View {
                             .overlay(Circle().stroke(palette.border, lineWidth: 1))
                             .frame(width: 44, height: 44).contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain).disabled(!model.contextsSortEnabled)
+                    .buttonStyle(.plain).modifier(ModelDisabled { !model.contextsSortShown })
                     .accessibilityLabel(model.contexts.object("sort").text("accessibilityLabel"))
                     .accessibilityIdentifier("contexts-sort")
                 }
@@ -68,7 +68,7 @@ struct ContextsScreen: View {
                             ReorderToggle(palette: palette, labels: taskOrder, identifier: "contexts-reorder-toggle") {
                                 endInput(); Task { await model.openContextsOrder() }
                             }
-                            .disabled(!model.contextsActionsEnabled).frame(maxWidth: .infinity, alignment: .trailing)
+                            .modifier(ModelDisabled { !model.contextsActionsShown }).frame(maxWidth: .infinity, alignment: .trailing)
                         }
                         ForEach(rows.map(ContextsTaskRow.init)) { entry in
                             let row = entry.row
@@ -83,7 +83,7 @@ struct ContextsScreen: View {
                                          onSelection: selecting && selectable ? { row in Task { await model.selectStatusListTask(row) } } : nil,
                                          onSelectionStart: selectable ? { row in endInput(); Task { await model.selectStatusListTask(row) } } : nil)
                             }
-                            .disabled(!model.contextsActionsEnabled)
+                            .modifier(ModelDisabled { !model.contextsActionsShown })
                         }
                         if rows.count < model.contexts.number("total") {
                             Button { endInput(); model.loadMoreContexts() } label: {
@@ -91,7 +91,7 @@ struct ContextsScreen: View {
                                     .padding(.horizontal, 16).frame(minHeight: 44)
                                     .background(palette.filter, in: Capsule()).contentShape(Capsule())
                             }
-                            .buttonStyle(.plain).disabled(!model.contextsActionsEnabled)
+                            .buttonStyle(.plain).modifier(ModelDisabled { !model.contextsActionsShown })
                             .accessibilityIdentifier("contexts-more")
                             .frame(maxWidth: .infinity).padding(.vertical, 8)
                         }
@@ -108,7 +108,7 @@ struct ContextsScreen: View {
                             .accessibilityElement(children: .combine).accessibilityIdentifier("contexts-empty")
                         }
                     }
-                    if model.contextsLoading || model.busy {
+                    ModelShown { model.busyShown || (model.contextsLoading && !model.listsCurrentShown.contains(.contexts)) } content: {
                         ProgressView().frame(maxWidth: .infinity).padding(12)
                             .accessibilityLabel(model.label("common.loading"))
                     }
@@ -173,14 +173,14 @@ struct ContextsScreen: View {
                                 .overlay(RoundedRectangle(cornerRadius: 22).stroke(item.flag("selected") ? palette.tint : palette.border, lineWidth: 1))
                                 .contentShape(RoundedRectangle(cornerRadius: 22))
                         }
-                        .buttonStyle(.plain).disabled(!model.contextsActionsEnabled)
+                        .buttonStyle(.plain).modifier(ModelDisabled { !model.contextsActionsShown })
                         .accessibilityAddTraits(item.flag("selected") ? .isSelected : [])
                         .accessibilityIdentifier("contexts-saved-filter-" + item.text("id"))
                     }
                     if saved.objects("items").count < saved.number("total") {
                         Button(model.label("common.more")) { endInput(); model.loadMoreContextsSavedFilters() }
                             .rnFont(13, .semibold).frame(minHeight: 44).buttonStyle(.plain)
-                            .disabled(!model.contextsActionsEnabled).accessibilityIdentifier("contexts-saved-filters-more")
+                            .modifier(ModelDisabled { !model.contextsActionsShown }).accessibilityIdentifier("contexts-saved-filters-more")
                     }
                 }.padding(8)
             }.fixedSize(horizontal: false, vertical: true)
@@ -203,7 +203,7 @@ struct ContextsScreen: View {
                                     .foregroundStyle(item.flag("excluded") ? palette.danger : palette.tint)
                                     .background(palette.filter, in: Capsule()).contentShape(Capsule())
                             }
-                            .buttonStyle(.plain).disabled(!model.contextsControlsEnabled)
+                            .buttonStyle(.plain).modifier(ModelDisabled { !model.contextsControlsShown })
                             .accessibilityLabel(model.label("filters.remove") + ": " + item.text("label"))
                             .accessibilityIdentifier("contexts-filter-chip-" + item.text("id"))
                         }
@@ -255,7 +255,7 @@ struct ContextsScreen: View {
 
     private func chipControl(_ control: some View, chip: CoreObject) -> some View {
         control
-            .buttonStyle(.plain).disabled(!model.contextsControlsEnabled)
+            .buttonStyle(.plain).modifier(ModelDisabled { !model.contextsControlsShown })
             .accessibilityLabel(chip.text("accessibilityLabel"))
             .accessibilityAddTraits(chip.flag("selected") ? .isSelected : [])
             .accessibilityIdentifier("contexts-chip-" + chip.text("id"))
@@ -291,7 +291,7 @@ struct ContextsScreen: View {
                         .background(selected ? palette.tint : Color.clear, in: RoundedRectangle(cornerRadius: 6))
                         .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain).disabled(!model.contextsControlsEnabled)
+                .buttonStyle(.plain).modifier(ModelDisabled { !model.contextsControlsShown })
                 .accessibilityAddTraits(selected ? .isSelected : [])
                 .accessibilityIdentifier("contexts-match-" + option.text("mode"))
             }

@@ -48830,6 +48830,69 @@ extension FoundationUITests {
                       "A tap on Back while a tick is saved still works when the save ends")
     }
 
+    private func listStaysStill(_ path: String, fields: [String: Any], status: String, settings: [String: Any] = [:],
+                                steady: [String], tapDuringSave: String, opens: (XCUIApplication) -> XCUIElement) {
+        continueAfterFailure = false
+        let taskID = "still-row"
+        let app = uiApp()
+        app.launchArguments = task350Arguments(seedLibrary(app, seedDocument(
+            tasks: [seedTask(taskID, "Still row", status: status, fields.merging([
+                "checklist": (1...3).map { ["id": "still-\($0)", "title": "Step \($0)", "isCompleted": $0 == 3] as [String: Any] }]) { $1 }),
+                    seedTask("still-neighbor", "Still neighbor", status: status, fields)],
+            settings: settings))) + ["--native-held-tap-busy-hold-once", "--native-save-busy-hold"]
+        app.launch(); defer { app.terminate() }
+        boardEnabled(app.buttons["tab-menu"], timeout: 40)
+        if path.hasPrefix("menu-") { boardTap(app, "tab-menu"); boardTap(app, path) }
+        else { task454OpenInRunningApp("mindwtr-native-dev:///" + path) }
+        boardTap(app, "task-inline-checklist-" + taskID)
+        func item(_ number: Int) -> XCUIElement { app.buttons["task-inline-checklist-toggle-\(taskID)-still-\(number)"] }
+        boardEnabled(item(1), timeout: 30)
+        let controls = (steady + ["task-status-" + taskID, "task-status-still-neighbor"]).map { app.buttons[$0] } + [item(2), item(3)]
+        controls.forEach { boardEnabled($0) }
+        let status = app.buttons["task-status-" + taskID], place = status.frame.minY
+        item(1).tap()
+        let end = Date().addingTimeInterval(1.5)
+        repeat {
+            for control in controls { XCTAssertTrue(control.exists && control.isEnabled, "\(control) stays enabled while a step is saved") }
+            XCTAssertEqual(status.frame.minY, place, accuracy: 1, "The list keeps its place")
+        } while Date() < end
+        XCTAssertTrue(item(1).isSelected)
+        RunLoop.current.run(until: Date().addingTimeInterval(2))
+        item(2).tap()
+        app.buttons[tapDuringSave].tap()
+        XCTAssertTrue(opens(app).waitForExistence(timeout: 15), "A tap while a step is saved still works when the save ends")
+    }
+
+    func testChecklistTickKeepsWaitingForStill() {
+        listStaysStill("menu-waiting", fields: ["assignedTo": "Robin"], status: "waiting", steady: ["waiting-person-Robin"],
+                       tapDuringSave: "waiting-person-Robin") { $0.buttons["waiting-clear-person"] }
+    }
+
+    func testChecklistTickKeepsSomedayStill() {
+        listStaysStill("menu-someday", fields: [:], status: "someday", steady: ["someday-overflow-button"],
+                       tapDuringSave: "someday-overflow-button") { $0.buttons["someday-menu-close"] }
+    }
+
+    func testChecklistTickKeepsContextsStill() {
+        listStaysStill("menu-contexts", fields: ["contexts": ["@still"]], status: "next",
+                       steady: ["contexts-filters", "contexts-sort", "contexts-chip-@still"], tapDuringSave: "contexts-chip-@still") {
+            $0.buttons.matching(NSPredicate(format: "identifier == %@ AND selected == true", "contexts-chip-@still")).firstMatch
+        }
+    }
+
+    func testChecklistTickKeepsASavedSearchStill() {
+        listStaysStill("menu-still-search", fields: [:], status: "next",
+                       settings: ["savedSearches": [["id": "still-search", "name": "Still search", "query": "status:next"]]],
+                       steady: ["saved-search-sort", "saved-search-delete"], tapDuringSave: "saved-search-sort") {
+            $0.buttons["saved-search-write-cancel"]
+        }
+    }
+
+    func testChecklistTickKeepsAWidgetListStill() {
+        listStaysStill("widget-list/next", fields: [:], status: "next", steady: ["task-title-still-neighbor"],
+                       tapDuringSave: "task-title-still-neighbor") { $0.buttons["task-view-close"] }
+    }
+
     private func draftSavedLineKeepsTheEditorStill(language: String, extra: [String] = [], limit: CGFloat) {
         continueAfterFailure = false
         let app = uiApp()

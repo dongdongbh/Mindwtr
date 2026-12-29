@@ -1884,7 +1884,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
 
     private(set) var savedSearch: CoreObject = [:]
-    private(set) var savedSearchCurrent = false
+    private(set) var savedSearchCurrent = false { didSet { schedulePublishShownState() } }
     private(set) var savedSearchError: String?
     private struct SavedSearchReturn {
         let id: String
@@ -1899,31 +1899,35 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     var shownSavedSearchID: String { savedSearchID }
     private var savedSearchCaller: Surface = .inbox
     private var savedSearchLoadedDepth = 50
-    var savedSearchActionsEnabled: Bool {
-        ready && selectedSurface == .savedSearch && savedSearchCurrent && !busy && !retryNeeded && !savedSearchWritePresented
+    var savedSearchActionsEnabled: Bool { savedSearchActions(shown: false) }
+    var savedSearchActionsShown: Bool { savedSearchActions(shown: true) }
+    private func savedSearchActions(shown: Bool) -> Bool {
+        ready && listCurrent(.savedSearch, shown: shown) && !operationBusy(shown: shown) && !retryNeeded && !savedSearchWritePresented
             && !taskCoversList && !capturePresented && !areaPickerPresented
     }
     private(set) var widgetList: CoreObject = [:]
-    private(set) var widgetListCurrent = false
+    private(set) var widgetListCurrent = false { didSet { schedulePublishShownState() } }
     private(set) var widgetListError: String?
     private var widgetListID = ""
     @ObservationIgnored private var widgetListCaller: Surface = .focus
     @ObservationIgnored private var widgetListLoadedDepth = 50
-    var widgetListActionsEnabled: Bool {
-        ready && selectedSurface == .widgetList && widgetListCurrent && !busy && !retryNeeded
+    var widgetListActionsEnabled: Bool { widgetListActions(shown: false) }
+    var widgetListActionsShown: Bool { widgetListActions(shown: true) }
+    private func widgetListActions(shown: Bool) -> Bool {
+        ready && listCurrent(.widgetList, shown: shown) && !operationBusy(shown: shown) && !retryNeeded
             && !taskCoversList && !capturePresented && !areaPickerPresented
     }
 
-    private(set) var contextsCurrent = false
+    private(set) var contextsCurrent = false { didSet { schedulePublishShownState() } }
     private(set) var contextsLoading = false
     private(set) var contextsError: String?
     private(set) var waiting: CoreObject = [:]
     private(set) var waitingPerson = ""
-    private(set) var waitingCurrent = false
+    private(set) var waitingCurrent = false { didSet { schedulePublishShownState() } }
     private(set) var waitingError: String?
     var waitingProjectsExpanded = true
     private(set) var someday: CoreObject = [:]
-    private(set) var somedayCurrent = false
+    private(set) var somedayCurrent = false { didSet { schedulePublishShownState() } }
     private(set) var somedayError: String?
     var somedayPanel = ""
     var somedayProjectsExpanded = true
@@ -2200,6 +2204,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     private(set) var focusLoadingShown = false
     private(set) var reviewCurrentShown = false
     private(set) var projectCurrentShown = false
+    private(set) var listsCurrentShown: Set<Surface> = []
     @ObservationIgnored private var busyShownTicket = 0
     @ObservationIgnored private var busyQuiet = false
     @ObservationIgnored private var shownStatePublishScheduled = false
@@ -2276,6 +2281,24 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         }
         if selectedSurface == .review, reviewCurrentShown != reviewCurrent { reviewCurrentShown = reviewCurrent }
         if selectedSurface == .project, projectCurrentShown != projectCurrent { projectCurrentShown = projectCurrent }
+        if let current = selectedListCurrent, listsCurrentShown.contains(selectedSurface) != current {
+            if current { listsCurrentShown.insert(selectedSurface) } else { listsCurrentShown.remove(selectedSurface) }
+        }
+    }
+
+    private var selectedListCurrent: Bool? {
+        switch selectedSurface {
+        case .waiting: return waitingCurrent
+        case .someday: return somedayCurrent
+        case .contexts: return contextsCurrent
+        case .savedSearch: return savedSearchCurrent
+        case .widgetList: return widgetListCurrent
+        default: return nil
+        }
+    }
+
+    private func listCurrent(_ surface: Surface, shown: Bool) -> Bool {
+        selectedSurface == surface && (shown ? listsCurrentShown.contains(surface) : selectedListCurrent == true)
     }
 
     private func operationBusy(shown: Bool) -> Bool { shown ? busyShown && !taskSettling : busy }
@@ -5107,11 +5130,14 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     func settingsAreaColorIsSet(_ id: String) -> Bool {
         areaOrderOptions.objects("areas").first(where: { $0.text("id") == id })?["color"] is String
     }
-    var contextsControlsEnabled: Bool {
-        ready && selectedSurface == .contexts && !contexts.isEmpty && !busy && !retryNeeded && !taskCoversList && !areaPickerPresented
+    var contextsControlsEnabled: Bool { contextsControls(shown: false) }
+    var contextsControlsShown: Bool { contextsControls(shown: true) }
+    private func contextsControls(shown: Bool) -> Bool {
+        ready && selectedSurface == .contexts && !contexts.isEmpty && !operationBusy(shown: shown) && !retryNeeded && !taskCoversList && !areaPickerPresented
             && !contextsSortPresented && !contextsFiltersPresented && !focusSavedFilterPresented && !focusOrderPresented && !appLockConcealed
     }
     var contextsActionsEnabled: Bool { contextsControlsEnabled && contextsCurrent }
+    var contextsActionsShown: Bool { contextsControlsShown && listCurrent(.contexts, shown: true) }
     var contextsFilterControlsEnabled: Bool { contextsFilterTypingOpen && textInputAdmitted }
     private var contextsFilterTypingOpen: Bool {
         ready && selectedSurface == .contexts && contextsFiltersPresented && !contexts.isEmpty
@@ -5124,11 +5150,15 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         value["chips"] = contexts.objects("filterChips")
         return value
     }
-    var waitingActionsEnabled: Bool {
-        ready && selectedSurface == .waiting && waitingCurrent && !busy && !retryNeeded && !taskCoversList
+    var waitingActionsEnabled: Bool { waitingActions(shown: false) }
+    var waitingActionsShown: Bool { waitingActions(shown: true) }
+    private func waitingActions(shown: Bool) -> Bool {
+        ready && listCurrent(.waiting, shown: shown) && !operationBusy(shown: shown) && !retryNeeded && !taskCoversList
     }
-    var somedayActionsEnabled: Bool {
-        ready && selectedSurface == .someday && somedayCurrent && !busy && !retryNeeded && !taskCoversList
+    var somedayActionsEnabled: Bool { somedayActions(shown: false) }
+    var somedayActionsShown: Bool { somedayActions(shown: true) }
+    private func somedayActions(shown: Bool) -> Bool {
+        ready && listCurrent(.someday, shown: shown) && !operationBusy(shown: shown) && !retryNeeded && !taskCoversList
             && (somedayProjectMove.isEmpty || somedayPanel == "newSection")
     }
     var somedayPickerActionsEnabled: Bool { somedayActionsEnabled && somedayPickerCurrent }
@@ -20537,11 +20567,11 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         case .focus: return shown ? focusActionsShown : focusActionsEnabled
         case .review: return (shown ? reviewActionsShown : reviewActionsEnabled) && !statusListSelectionMode
         case .project: return shown ? projectActionsShown : projectActionsEnabled
-        case .waiting: return waitingActionsEnabled && !statusListSelectionMode
-        case .someday: return somedayActionsEnabled && !statusListSelectionMode
-        case .contexts: return contextsActionsEnabled && !statusListSelectionMode
-        case .savedSearch: return savedSearchActionsEnabled
-        case .widgetList: return widgetListActionsEnabled
+        case .waiting: return waitingActions(shown: shown) && !statusListSelectionMode
+        case .someday: return somedayActions(shown: shown) && !statusListSelectionMode
+        case .contexts: return (shown ? contextsActionsShown : contextsActionsEnabled) && !statusListSelectionMode
+        case .savedSearch: return savedSearchActions(shown: shown)
+        case .widgetList: return widgetListActions(shown: shown)
         case .history: return historyDoneRowActionsEnabled && !historyArchived
         default: return false
         }
@@ -23510,6 +23540,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
 
     func activateDeferredProject(_ id: String) async {
+        if heldWhileBusy({ [weak self] in await self?.activateDeferredProject(id) }) { return }
         let origin = selectedSurface
         let enabled: Bool
         let isCurrent: () -> Bool
@@ -29829,6 +29860,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
 
 
     func selectContextsChip(_ id: String, additive: Bool = false) {
+        if heldWhileBusy({ [weak self] in self?.selectContextsChip(id, additive: additive) }) { return }
         guard contextsControlsEnabled, contexts.objects("chips").contains(where: { $0.text("id") == id }) else { return }
         contextsIntents.append(["kind": "chip", "value": id, "additive": additive])
         contextsLoadedDepth = pageSize
@@ -29836,6 +29868,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
 
     func selectContextsMatchMode(_ mode: String) {
+        if heldWhileBusy({ [weak self] in self?.selectContextsMatchMode(mode) }) { return }
         guard contextsControlsEnabled, contexts.object("matchMode").objects("options").contains(where: { $0.text("mode") == mode }) else { return }
         contextsIntents.append(["kind": "mode", "value": mode])
         contextsLoadedDepth = pageSize
@@ -29843,6 +29876,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
 
     func focusContextsToken(_ token: String) {
+        if heldWhileBusy({ [weak self] in self?.focusContextsToken(token) }) { return }
         guard contextsActionsEnabled, contexts.objects("rows").contains(where: { row in
             row.object("meta").objects("parts").contains(where: {
                 ["context", "tag"].contains($0.text("kind")) && $0.text("text") == token
@@ -29882,6 +29916,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
 
     func loadMoreContexts() {
+        if heldWhileBusy({ [weak self] in self?.loadMoreContexts() }) { return }
         guard contextsActionsEnabled, contexts.objects("rows").count < contexts.number("total") else { return }
         contextsLoadedDepth = contexts.objects("rows").count + pageSize
         requestContextsRead(delay: 0)
@@ -29920,6 +29955,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
 
     func openContextsFilters() {
+        if heldWhileBusy({ [weak self] in self?.openContextsFilters() }) { return }
         guard contextsActionsEnabled else { return }
         contextsFiltersPresented = true
         contextsPickerName = ""
@@ -29952,6 +29988,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
 
     func applyContextsFilterChip(_ action: CoreObject) {
+        if heldWhileBusy({ [weak self] in self?.applyContextsFilterChip(action) }) { return }
         guard contextsControlsEnabled || contextsFilterControlsEnabled else { return }
         let edit = action.object("filterEdit")
         guard !edit.isEmpty else { return }
@@ -29961,6 +29998,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
 
     func selectContextsSavedFilter(_ id: String) {
+        if heldWhileBusy({ [weak self] in self?.selectContextsSavedFilter(id) }) { return }
         guard contextsActionsEnabled, contexts.object("savedFilters").objects("items").contains(where: { $0.text("id") == id }) else { return }
         if contexts.object("savedFilters").objects("items").first(where: { $0.text("id") == id })?.flag("selected") != true {
             contextsSearchText = ""
@@ -29972,6 +30010,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
 
     func loadMoreContextsSavedFilters() {
+        if heldWhileBusy({ [weak self] in self?.loadMoreContextsSavedFilters() }) { return }
         guard contextsActionsEnabled, contexts.object("savedFilters").objects("items").count < contexts.object("savedFilters").number("total") else { return }
         contextsSavedFilterDepth = contexts.object("savedFilters").objects("items").count + 100
         requestContextsRead(delay: 0)
@@ -30406,6 +30445,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
 
     func openSomedaySectionTask(_ addTask: CoreObject) async {
+        if heldWhileBusy({ [weak self] in await self?.openSomedaySectionTask(addTask) }) { return }
         guard somedayActionsEnabled, somedayPanel.isEmpty, !addTask.isEmpty,
               !capturePresented, !areaPickerPresented,
               let rawSectionID = addTask["sectionId"],
@@ -30548,6 +30588,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
 
     func openSomedaySectionMove(_ row: CoreObject) async {
+        if heldWhileBusy({ [weak self] in await self?.openSomedaySectionMove(row) }) { return }
         guard row.text("status") == "someday", !row.flag("readOnly"), !row.text("id").isEmpty else { return }
         await openSomedayMovePanel(taskID: row.text("id"), selection: nil)
     }
@@ -30935,7 +30976,14 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         await readSomeday()
     }
 
+    func openSomedayMenu() async {
+        if heldWhileBusy({ [weak self] in await self?.openSomedayMenu() }) { return }
+        guard somedayActionsEnabled, somedayPanel.isEmpty else { return }
+        somedayPanel = "menu"
+    }
+
     func editSomedayFilter(_ edit: CoreObject) async {
+        if heldWhileBusy({ [weak self] in await self?.editSomedayFilter(edit) }) { return }
         guard somedayActionsEnabled, !edit.isEmpty else { return }
         somedayPendingEdit = edit
         somedayLoadedDepth = pageSize
@@ -31023,6 +31071,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
 
     func openSomedayProjectMove(_ item: CoreObject) async {
+        if heldWhileBusy({ [weak self] in await self?.openSomedayProjectMove(item) }) { return }
         let project = item.object("project"), groupID = item.text("groupId"), prefix = "view-section:someday:"
         guard somedayActionsEnabled, somedayPanel.isEmpty, somedayProjectMove.isEmpty, somedayProjectMoveRequest == nil,
               item.text("type") == "project", !project.text("id").isEmpty, !project.text("projectRevision").isEmpty,
@@ -31193,6 +31242,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
 
     func loadMoreSomeday(deferred: Bool = false) async {
+        if heldWhileBusy({ [weak self] in await self?.loadMoreSomeday(deferred: deferred) }) { return }
         guard somedayActionsEnabled else { return }
         let collection = somedayCollection("deferredProjects", in: someday)
         let count = deferred ? collection.objects("items").count : someday.objects("items").count
@@ -31327,7 +31377,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
 
     var inboxSortPresented: Bool { taskListSortCaller == .inbox }
     var contextsSortPresented: Bool { taskListSortCaller == .contexts }
-    var contextsSortEnabled: Bool { taskListSortCaller == nil && canOpenTaskListSort(.contexts) }
+    var contextsSortShown: Bool { taskListSortCaller == nil && canOpenTaskListSort(.contexts, shown: true) }
     var inboxSortEnabled: Bool { taskListSortCaller == nil && canOpenTaskListSort(.inbox) }
     var inboxSortShown: Bool { taskListSortCaller == nil && canOpenTaskListSort(.inbox, shown: true) }
     var taskListSortActionsEnabled: Bool {
@@ -31352,7 +31402,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
               !mindSweepPresented, !processInboxPresented, !calendarComposerPresented,
               referenceSortRequest == nil, taskListSortCaller == nil else { return false }
         if caller == .reference { return referenceActionsEnabled }
-        if caller == .contexts { return contextsActionsEnabled }
+        if caller == .contexts { return shown ? contextsActionsShown : contextsActionsEnabled }
         return (shown || selectedSurface == .inbox) && (shown ? inboxCurrentShown : inboxCurrent) && !inbox.isEmpty && referencePanel.isEmpty
             && somedayPanel.isEmpty && historyPanel.isEmpty
     }
@@ -31413,7 +31463,10 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         if heldWhileBusy({ [weak self] in await self?.openInboxSort() }) { return }
         await openTaskListSort(.inbox)
     }
-    func openContextsSort() async { await openTaskListSort(.contexts) }
+    func openContextsSort() async {
+        if heldWhileBusy({ [weak self] in await self?.openContextsSort() }) { return }
+        await openTaskListSort(.contexts)
+    }
 
     private func openTaskListSort(_ caller: TaskListSortCaller) async {
         guard canOpenTaskListSort(caller), let owner = host else { return }
@@ -32994,6 +33047,11 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
 
     func selectStatusListTask(_ displayed: CoreObject) async {
+        let selecting = statusListSelectionMode
+        if heldWhileBusy({ [weak self] in
+            guard let self, self.statusListSelectionMode == selecting else { return }
+            await self.selectStatusListTask(displayed)
+        }) { return }
         guard let surface = statusListSurface, statusListActionsEnabled, statusListTaskSelectable(displayed),
               statusListSelectionSurface == nil || statusListSelectionSurface == surface, let owner = host else { return }
         let selected = statusListSelectedIDs, generation = statusListSelectionGeneration, foreground = foregroundSyncGeneration
@@ -35094,6 +35152,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
 
     func openSavedSearchSort() async {
+        if heldWhileBusy({ [weak self] in await self?.openSavedSearchSort() }) { return }
         guard savedSearchActionsEnabled, savedSearch.flag("found"), !appLock.concealed else { return }
         savedSearchWriteOperation = ["type": "sort", "id": savedSearchID, "sort": NSNull()]
         savedSearchWriteDialog = ["title": label("sort.label"), "cancelLabel": label("common.cancel")]
@@ -35123,6 +35182,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
 
     func openSavedSearchDelete() async {
+        if heldWhileBusy({ [weak self] in await self?.openSavedSearchDelete() }) { return }
         guard savedSearchActionsEnabled, !savedSearch.object("delete").isEmpty else { return }
         savedSearchWriteOperation = ["type": "delete", "id": savedSearchID]
         savedSearchWriteDialog = savedSearch.object("delete").object("confirm")
@@ -35281,6 +35341,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
 
     func savedSearchGoInbox() async {
+        if heldWhileBusy(navigates: true, { [weak self] in await self?.savedSearchGoInbox() }) { return }
         guard savedSearchActionsEnabled, !savedSearch.object("empty").object("actions").isEmpty else { return }
         await selectSurface(.inbox)
     }
@@ -35292,6 +35353,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
 
     func loadMoreSavedSearch() async {
+        if heldWhileBusy({ [weak self] in await self?.loadMoreSavedSearch() }) { return }
         guard savedSearchActionsEnabled, savedSearch.objects("rows").count < savedSearch.number("total") else { return }
         savedSearchLoadedDepth = savedSearch.objects("rows").count + pageSize
         busy = true
@@ -35300,6 +35362,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
 
     func focusSavedSearchToken(_ token: String) {
+        if heldWhileBusy(navigates: true, { [weak self] in self?.focusSavedSearchToken(token) }) { return }
         guard savedSearchActionsEnabled, savedSearch.objects("rows").contains(where: { row in
             row.object("meta").objects("parts").contains(where: {
                 ["context", "tag"].contains($0.text("kind")) && $0.text("text") == token
@@ -35396,6 +35459,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
 
     func loadMoreWidgetList() async {
+        if heldWhileBusy({ [weak self] in await self?.loadMoreWidgetList() }) { return }
         guard widgetListActionsEnabled, widgetList.objects("rows").count < widgetList.number("total") else { return }
         widgetListLoadedDepth = widgetList.objects("rows").count + pageSize
         busy = true
@@ -35404,6 +35468,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
 
     func focusWidgetListToken(_ token: String) {
+        if heldWhileBusy(navigates: true, { [weak self] in self?.focusWidgetListToken(token) }) { return }
         guard widgetListActionsEnabled, widgetList.objects("rows").contains(where: { row in
             row.object("meta").objects("parts").contains(where: {
                 ["context", "tag"].contains($0.text("kind")) && $0.text("text") == token
@@ -38642,6 +38707,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
 
     func selectWaitingPerson(_ person: String) async {
+        if heldWhileBusy({ [weak self] in await self?.selectWaitingPerson(person) }) { return }
         guard waitingActionsEnabled, person != waitingPerson,
               person.isEmpty || waiting.object("people").objects("items").contains(where: { $0.text("person") == person }) else { return }
         waitingPerson = person
@@ -38652,6 +38718,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
 
     func loadMoreWaiting() async {
+        if heldWhileBusy({ [weak self] in await self?.loadMoreWaiting() }) { return }
         guard waitingActionsEnabled, waiting.objects("rows").count < waiting.number("total") else { return }
         busy = true
         defer { finishOperation() }
@@ -38670,6 +38737,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
 
     func loadMoreWaitingCollection(_ name: String) async {
+        if heldWhileBusy({ [weak self] in await self?.loadMoreWaitingCollection(name) }) { return }
         guard waitingActionsEnabled, name == "people" || name == "deferredProjects" else { return }
         let collection = waitingCollection(name, in: waiting)
         let offset = collection.objects("items").count

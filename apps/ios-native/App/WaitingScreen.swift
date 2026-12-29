@@ -54,7 +54,7 @@ struct WaitingScreen: View {
                             .accessibilityElement(children: .combine).accessibilityIdentifier("waiting-empty")
                         }
                     }
-                    if model.busy { ProgressView().frame(maxWidth: .infinity).padding(12) }
+                    ModelShown { model.busyShown } content: { ProgressView().frame(maxWidth: .infinity).padding(12) }
                 }
                 .padding(16)
             }
@@ -117,7 +117,7 @@ struct WaitingScreen: View {
                         .background(palette.filter, in: RoundedRectangle(cornerRadius: 8))
                         .overlay(RoundedRectangle(cornerRadius: 8).stroke(palette.border, lineWidth: 1)).contentShape(Rectangle())
                 }
-                .buttonStyle(.plain).disabled(!model.waitingActionsEnabled).accessibilityIdentifier("waiting-clear-person")
+                .buttonStyle(.plain).modifier(ModelDisabled { !model.waitingActionsShown }).accessibilityIdentifier("waiting-clear-person")
             }
         }
         .padding(.horizontal, 16).padding(.vertical, 10).frame(maxWidth: .infinity, alignment: .leading)
@@ -132,7 +132,7 @@ struct WaitingScreen: View {
                 .background(selected ? palette.tint : palette.filter, in: Capsule())
                 .overlay(Capsule().stroke(palette.border, lineWidth: 1)).contentShape(Capsule())
         }
-        .buttonStyle(.plain).disabled(!model.waitingActionsEnabled)
+        .buttonStyle(.plain).modifier(ModelDisabled { !model.waitingActionsShown })
         .accessibilityAddTraits(selected ? .isSelected : []).accessibilityIdentifier(identifier)
     }
 
@@ -150,7 +150,7 @@ struct WaitingScreen: View {
                     }
                     .foregroundStyle(palette.secondary).frame(minHeight: 44).contentShape(Rectangle())
                 }
-                .buttonStyle(.plain).disabled(!model.waitingActionsEnabled)
+                .buttonStyle(.plain).modifier(ModelDisabled { !model.waitingActionsShown })
                 .accessibilityValue(model.label(model.waitingProjectsExpanded ? "markdown.collapse" : "markdown.expand"))
                 .accessibilityIdentifier("waiting-projects-toggle")
                 if model.waitingProjectsExpanded {
@@ -158,7 +158,7 @@ struct WaitingScreen: View {
                     ForEach(entries.indices, id: \.self) { index in
                         let project = entries[index]
                         SwipeActionCard(
-                            palette: palette, enabled: model.waitingActionsEnabled, busy: model.busy,
+                            palette: palette, enabled: model.waitingActionsEnabled, busy: model.busy || model.waitingActionsShown,
                             id: "waiting-project-" + project.text("id"),
                             leftLabel: deferred.text("activateLabel"), rightLabel: "",
                             leftSystemImage: "arrow.uturn.backward",
@@ -197,7 +197,7 @@ struct WaitingScreen: View {
             Text(model.label("common.more")).rnFont(12, .semibold).padding(.horizontal, 12).frame(minHeight: 44)
                 .background(palette.filter, in: Capsule()).contentShape(Capsule())
         }
-        .buttonStyle(.plain).disabled(!model.waitingActionsEnabled).accessibilityIdentifier(identifier)
+        .buttonStyle(.plain).modifier(ModelDisabled { !model.waitingActionsShown }).accessibilityIdentifier(identifier)
     }
 
     private var pauseIcon: some View {

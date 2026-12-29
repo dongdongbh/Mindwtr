@@ -59,7 +59,7 @@ struct SomedayScreen: View {
                                             AppIcon(name: "plus", size: 18).frame(width: 44, height: 44)
                                                 .contentShape(Rectangle())
                                         }
-                                        .buttonStyle(.plain).disabled(!model.somedayActionsEnabled)
+                                        .buttonStyle(.plain).modifier(ModelDisabled { !model.somedayActionsShown })
                                         .accessibilityLabel(addTask.text("accessibilityLabel"))
                                         .accessibilityIdentifier("someday-section-add-task-" + item.text("id"))
                                     }
@@ -72,7 +72,7 @@ struct SomedayScreen: View {
                         }
                         emptyState
                     }
-                    if model.busy || (!model.somedayCurrent && model.somedayError == nil) {
+                    ModelShown { model.busyShown || (!model.listsCurrentShown.contains(.someday) && model.somedayError == nil) } content: {
                         ProgressView().frame(maxWidth: .infinity).padding(12)
                     }
                 }
@@ -115,16 +115,16 @@ struct SomedayScreen: View {
                         .foregroundStyle(palette.onTint).padding(.horizontal, 10).frame(minHeight: 44)
                         .background(palette.tint, in: Capsule()).contentShape(Capsule())
                     }
-                    .buttonStyle(.plain).disabled(!model.somedayActionsEnabled)
+                    .buttonStyle(.plain).modifier(ModelDisabled { !model.somedayActionsShown })
                     .accessibilityLabel(chip.text("removeLabel")).accessibilityIdentifier("someday-clear-filters")
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            Button { model.somedayPanel = "menu" } label: {
+            Button { Task { await model.openSomedayMenu() } } label: {
                 Image(systemName: "ellipsis").rnFont(20).foregroundStyle(palette.secondary)
                     .frame(width: 44, height: 44).contentShape(Rectangle())
             }
-            .buttonStyle(.plain).disabled(!model.somedayActionsEnabled)
+            .buttonStyle(.plain).modifier(ModelDisabled { !model.somedayActionsShown })
             .accessibilityLabel(model.someday.object("menu").text("moreLabel")).accessibilityIdentifier("someday-overflow-button")
         }
         .padding(16).background(palette.card).overlay(alignment: .bottom) { palette.border.frame(height: 1) }
@@ -181,7 +181,7 @@ struct SomedayScreen: View {
                     Button(model.label("filters.clear")) {
                         Task { await model.editSomedayFilter(model.someday.object("filters").object("clearEdit")) }
                     }
-                    .rnFont(14, .semibold).frame(minHeight: 44).disabled(!model.somedayActionsEnabled)
+                    .rnFont(14, .semibold).frame(minHeight: 44).modifier(ModelDisabled { !model.somedayActionsShown })
                         .accessibilityIdentifier("someday-empty-clear")
                 }
             }
@@ -202,7 +202,7 @@ struct SomedayScreen: View {
                     }
                     .foregroundStyle(palette.secondary).frame(minHeight: 44).contentShape(Rectangle())
                 }
-                .buttonStyle(.plain).disabled(!model.somedayActionsEnabled)
+                .buttonStyle(.plain).modifier(ModelDisabled { !model.somedayActionsShown })
                 .accessibilityValue(model.label(model.somedayProjectsExpanded ? "markdown.collapse" : "markdown.expand"))
                 .accessibilityIdentifier("someday-projects-toggle")
                 if model.somedayProjectsExpanded {
@@ -223,7 +223,7 @@ struct SomedayScreen: View {
 
     private func projectRow(_ project: CoreObject, activateLabel: String, sectionItem: CoreObject? = nil) -> some View {
         SwipeActionCard(
-            palette: palette, enabled: model.somedayActionsEnabled, busy: model.busy,
+            palette: palette, enabled: model.somedayActionsEnabled, busy: model.busy || model.somedayActionsShown,
             id: "someday-project-" + project.text("id"),
             leftLabel: activateLabel, rightLabel: "",
             leftSystemImage: "arrow.uturn.backward",
@@ -310,7 +310,7 @@ struct SomedayScreen: View {
             Text(model.label("common.more")).rnFont(12, .semibold).padding(.horizontal, 12).frame(minHeight: 44)
                 .background(palette.filter, in: Capsule()).contentShape(Capsule())
         }
-        .buttonStyle(.plain).disabled(!model.somedayActionsEnabled).accessibilityIdentifier(identifier)
+        .buttonStyle(.plain).modifier(ModelDisabled { !model.somedayActionsShown }).accessibilityIdentifier(identifier)
     }
 }
 
