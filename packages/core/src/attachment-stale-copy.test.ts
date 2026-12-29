@@ -137,6 +137,59 @@ describe('a remote attachment version merged but not installed yet', () => {
     });
 });
 
+describe('an edited attachment that only the post-merge pass sees', () => {
+    const edited = (): Disk => ({ hash: EDIT, stat: { mtimeMs: 3000, size: 30 } });
+    const settled = base({ fileHash: OLD, contentRev: 1, contentMtimeMs: 1000, contentSize: 10 });
+    const keep = async (row: Attachment, disk: Disk) => {
+        const onDownload = vi.fn(async () => true);
+        const kept = (await pass(row, 'post-merge', disk, { onDownload })).patches.get('att-1') ?? row;
+        expect(onDownload).not.toHaveBeenCalled();
+        return kept;
+    };
+
+    it('is kept in every such pass, and the next prepare pass sends it', async () => {
+        const lines: LogPayload[] = [];
+        setLogger((payload) => { lines.push(payload); });
+        let kept: Attachment;
+        try { kept = await keep(await keep(settled, edited()), edited()); } finally { setLogger(consoleLogger); }
+
+        expect(kept).toMatchObject({ fileHash: OLD, contentRev: 1, staleContentHash: OLD });
+        expect(kept.contentMtimeMs).toBeUndefined();
+        expect(lines.filter((line) => line.context?.releaseCheck === 'v1.4.2/attachment-edit-kept')).toHaveLength(2);
+        expect((await pass(kept, 'prepare', edited())).patches.get('att-1')).toMatchObject({
+            fileHash: EDIT, contentRev: 2, pendingContentUpload: true, contentMtimeMs: 3000,
+        });
+    });
+
+    it('is kept when another device replaced the file in the same sync', async () => {
+        const merged = attachmentOf(mergeAppData(docWith(settled), docWith(base({ fileHash: NEW, contentRev: 2, uri: '', updatedAt: LATER }))));
+
+        expect(await keep(merged, edited())).toMatchObject({ fileHash: NEW, contentRev: 2, staleContentHash: OLD });
+    });
+
+    it('is kept when another device replaces the file after the first pass kept it', async () => {
+        const merged = attachmentOf(mergeAppData(docWith(await keep(settled, edited())), docWith(base({ fileHash: NEW, contentRev: 2, uri: '', updatedAt: LATER }))));
+
+        expect(merged).toMatchObject({ fileHash: NEW, staleContentHash: OLD });
+        await keep(merged, edited());
+    });
+
+    it('settles again when the user puts the old content back', async () => {
+        const back: Disk = { hash: OLD, stat: { mtimeMs: 4000, size: 10 } };
+        const row = await keep(settled, edited());
+
+        expect((await pass(row, 'prepare', back)).patches.get('att-1')).toMatchObject({ fileHash: OLD, contentRev: 1, contentMtimeMs: 4000 });
+        expect((await pass(row, 'prepare', back)).patches.get('att-1')?.pendingContentUpload).toBeUndefined();
+    });
+
+    it('does not hold back the server copy for a row that never recorded what this device has', async () => {
+        const onDownload = vi.fn(async () => true);
+        await pass(base({ fileHash: NEW, contentRev: 2 }), 'post-merge', edited(), { onDownload });
+
+        expect(onDownload).toHaveBeenCalledTimes(1);
+    });
+});
+
 describe('the mark across merges (stale-review2)', () => {
     const Y = 'e'.repeat(64);
     const T3 = '2026-01-03T00:00:00.000Z';

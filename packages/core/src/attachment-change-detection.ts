@@ -51,6 +51,31 @@ export const isStaleCopyOfRemoteWinner = (
 );
 
 
+export const isUnsentLocalEdit = (
+    attachment: Pick<Attachment, 'contentMtimeMs' | 'contentSize' | 'staleContentHash'>,
+    diskHash: string,
+): boolean => (
+    (Number.isFinite(attachment.contentMtimeMs) && Number.isFinite(attachment.contentSize))
+    || (/^[0-9a-f]{64}$/i.test(attachment.staleContentHash ?? '')
+        && diskHash.trim().toLowerCase() !== attachment.staleContentHash?.toLowerCase())
+);
+
+
+export const keepUnsentLocalEdit = (
+    attachment: Pick<Attachment, 'id' | 'contentMtimeMs' | 'contentSize' | 'fileHash' | 'staleContentHash'>,
+): boolean => {
+    logInfo('Edited attachment kept, not replaced by the server copy', {
+        scope: 'attachment',
+        context: { attachmentId: attachment.id, releaseCheck: 'v1.4.2/attachment-edit-kept' },
+    });
+    if (attachment.contentMtimeMs === undefined && attachment.contentSize === undefined) return false;
+    attachment.contentMtimeMs = undefined;
+    attachment.contentSize = undefined;
+    attachment.staleContentHash = attachment.staleContentHash ?? attachment.fileHash;
+    return true;
+};
+
+
 const uninstalledWinnersLogged = new Set<string>();
 
 

@@ -3050,7 +3050,7 @@ describe('attachment sync', () => {
     const input = singleAttachmentData({
       id: 'cloud-host-response', uri: target === 'candidate' ? '' : 'file://document/attachments/cloud-host-response.txt',
       cloudKey: 'attachments/cloud-host-response.txt', fileHash: sha256Hex(new Uint8Array([9, 8, 7])),
-      contentSize: 1, contentMtimeMs: 0, localStatus: target === 'candidate' ? 'missing' : 'available',
+      localStatus: target === 'candidate' ? 'missing' : 'available',
     });
     const before = structuredClone(input);
     const { logWarn } = await import('./app-log');

@@ -3,6 +3,8 @@ import {
     bumpAttachmentContentRevision,
     checkAttachmentContentChange,
     isStaleCopyOfRemoteWinner,
+    isUnsentLocalEdit,
+    keepUnsentLocalEdit,
     logUninstalledRemoteWinner,
     type LocalFileStat,
 } from './attachment-change-detection';
@@ -764,6 +766,8 @@ export async function runAttachmentTransferLifecycle(
                             options.onUploadError(attachment, error);
                         }
                     }
+                } else if (isUnsentLocalEdit(attachment, check.hash)) {
+                    if (keepUnsentLocalEdit(attachment)) itemMutated = true;
                 } else {
 
 

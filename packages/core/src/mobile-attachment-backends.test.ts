@@ -976,7 +976,6 @@ describe('WebDAV attachment pass', () => {
     if (target === 'remote winner') memory.put(LOCAL_URI, LOCAL);
     const input = withAttachment(fileAttachment({
       cloudKey: 'attachments/att-1.txt', fileHash: (await computeSha256Hex(REMOTE))!,
-      contentMtimeMs: 1, contentSize: 1,
     }));
     const before = structuredClone(input);
     const open = vi.spyOn(common, 'openAttachmentBytesFromDownload');
@@ -1288,8 +1287,6 @@ describe('WebDAV attachment pass', () => {
     const attachment = fileAttachment({
       cloudKey: 'attachments/att-1.txt',
       fileHash: (await computeSha256Hex(REMOTE))!,
-      contentMtimeMs: 1,
-      contentSize: 1,
     });
 
     await backends.syncWebdavAttachments(withAttachment(attachment), webdavConfig, BASE_URL, undefined, {
@@ -1354,7 +1351,7 @@ describe('self-hosted cloud attachment pass', () => {
     if (target === 'winner') memory.put(LOCAL_URI, LOCAL);
     const input = withAttachment(fileAttachment({
       cloudKey: 'attachments/att-1.txt', fileHash: (await computeSha256Hex(REMOTE))!,
-      contentMtimeMs: 1, contentSize: 1, ...(target === 'candidate' ? { uri: '', localStatus: 'missing' } : {}),
+      ...(target === 'candidate' ? { uri: '', localStatus: 'missing' } : {}),
     }));
     const before = structuredClone(input);
     const install = vi.spyOn(common, 'installAttachmentDownloadBytes');

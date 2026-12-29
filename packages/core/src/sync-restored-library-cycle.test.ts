@@ -132,7 +132,7 @@ const createDevice = (server: Server, options: { name: string; data: AppData; en
                         ),
                     },
                 }),
-                shouldRunAttachmentPhase: (data) => options.checksFilesEverySync === true || files.hasPendingAttachmentSyncWork(data),
+                shouldRunAttachmentPhase: (data) => options.checksFilesEverySync === true || files.hasPendingAttachmentSyncWork(data, { contentCheckEnabled: true }),
                 requestFollowUp: () => undefined,
                 requestFollowUpAfter: () => undefined,
                 formatErrorMessage: (error) => (error instanceof Error ? error.message : String(error)),
@@ -371,6 +371,42 @@ describe('full sync cycles after a backup of a computer is loaded on a phone', (
 
         expect(attachmentOf(server.document!)).toMatchObject({ cloudKey: 'attachments/x.pdf' });
         expect(server.files.get('attachments/x.pdf')?.bytes).toEqual(BYTES);
+    });
+});
+
+describe('an uploaded file is edited on the computer', () => {
+    beforeEach(() => { clearAttachmentUploadGiveUps(); vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-07-15T00:00:00.000Z') }); });
+    afterEach(() => { vi.useRealTimers(); });
+
+    it('keeps the edit and gives it to the other device, also when that device adds another file first', async () => {
+        const edited = new Uint8Array([9, 9, 9, 9, 9]);
+        const server = createServer();
+        const computer = createDevice(server, { name: 'computer', data: library([task('with-file', [neverUploaded]), task('other')]), encrypted: false, newLocation: false, hasFile: true });
+        const phone = createDevice(server, { name: 'phone', data: library([]), encrypted: false, newLocation: false });
+        const syncInTurn = async (devices: ReturnType<typeof createDevice>[]) => {
+            for (const device of devices) {
+                vi.setSystemTime(Date.now() + 60_000);
+                await device.sync();
+            }
+        };
+        await syncInTurn([computer, phone, computer, phone]);
+        computer.memory.put(FILE, edited);
+        const addedUri = `${MANAGED}y.pdf`;
+        const addedAt = new Date(Date.now()).toISOString();
+        phone.memory.put(addedUri, new Uint8Array([7]));
+        phone.data = { ...phone.data, tasks: phone.data.tasks.map((item) => (item.id === 'other' ? {
+            ...item, rev: 2, revBy: 'phone', updatedAt: addedAt,
+            attachments: [{ id: 'y', kind: 'file', title: 'y.pdf', uri: addedUri, localStatus: 'available', createdAt: addedAt, updatedAt: addedAt }],
+        } : item)) };
+
+        await syncInTurn([phone, computer]);
+        expect(computer.memory.read(FILE)).toEqual(edited);
+
+        await syncInTurn([computer, phone, computer]);
+        expect([...phone.errors, ...computer.errors]).toEqual([]);
+        expect(server.files.get('attachments/x.pdf')?.bytes).toEqual(edited);
+        for (const device of [phone, computer]) expect(device.memory.read(attachmentOf(device.data)!.uri)).toEqual(edited);
+        expect(attachmentOf(computer.data)?.contentRev).toBe(1);
     });
 });
 

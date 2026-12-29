@@ -473,6 +473,26 @@ describe('mobile attachment common: pre-passes', () => {
     expect(item).toEqual(before);
   });
 
+  it('keeps an edited file in the check after the merge, and replaces exactly the old copy', async () => {
+    const { common, memory } = setup();
+    const OLD_HASH = (await computeSha256Hex(bytes(1, 2, 3)))!;
+    const EDIT_HASH = (await computeSha256Hex(bytes(9, 9)))!;
+    const settled = attachment({ cloudKey: 'attachments/att-1.txt', fileHash: OLD_HASH, contentRev: 1, contentMtimeMs: 1, contentSize: 3 });
+    memory.put(settled.uri!, bytes(9, 9));
+
+    expect(await common.checkBespokeAttachmentRemoteWinner(settled, settled.uri!)).toEqual({ kind: 'none', metadataChanged: true });
+    expect(settled).toMatchObject({ fileHash: OLD_HASH, contentRev: 1, staleContentHash: OLD_HASH });
+    expect(settled.contentMtimeMs).toBeUndefined();
+
+    const winner = attachment({ cloudKey: 'attachments/att-1.txt', fileHash: 'b'.repeat(64), contentRev: 2, staleContentHash: OLD_HASH });
+    expect(await common.checkBespokeAttachmentRemoteWinner(winner, winner.uri!)).toEqual({ kind: 'none', metadataChanged: false });
+    winner.staleContentHash = EDIT_HASH;
+    expect(await common.checkBespokeAttachmentRemoteWinner(winner, winner.uri!)).toMatchObject({ kind: 'download', expectation: { kind: 'present', sha256: EDIT_HASH } });
+
+    expect(await common.prepareBespokeAttachmentContentCandidate(settled, settled.uri!)).toBe(true);
+    expect(settled).toMatchObject({ fileHash: EDIT_HASH, contentRev: 2, pendingContentUpload: true });
+  });
+
   it('invokes optional upload stat admission before copying an empty foreign source', async () => {
     const { common, memory } = setup();
     const uri = 'file:///data/files/provider-copy.txt';
