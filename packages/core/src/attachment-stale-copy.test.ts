@@ -324,10 +324,23 @@ describe('an edit of a file that the server got before this device recorded its 
     });
 
     it.each([
-        ['added here', base({ cloudKey: undefined }), 1],
-        ['restored', base({ ...restored, cloudKey: undefined }), 2],
-    ])('never replaces a later version from another device: %s', async (_name, row, contentRev) => {
-        const result = await syncOnce(row, onServer({ fileHash: NEW, contentRev }), unchanged);
+        ['linked, unchanged', base(restored), unchanged, OLD],
+        ['not linked, unchanged', base({ ...restored, cloudKey: undefined }), unchanged, OLD],
+        ['linked, edited', base(restored), edited, EDIT],
+        ['not linked, edited', base({ ...restored, cloudKey: undefined }), edited, EDIT],
+    ])('wins over other content with the same version number after a restore: %s', async (_name, row, disk, fileHash) => {
+        const result = await syncOnce(row, onServer({ fileHash: NEW, contentRev: 1 }), disk);
+        expect(result).toMatchObject({ uploads: 1, downloads: 0, row: { fileHash, contentRev: 2 } });
+    });
+
+    it.each([
+        ['added here', base({ cloudKey: undefined }), 1, unchanged],
+        ['restored', base({ ...restored, cloudKey: undefined }), 2, unchanged],
+        ['restored and linked', base(restored), 2, unchanged],
+        ['restored and edited', base({ ...restored, cloudKey: undefined }), 2, edited],
+        ['restored, linked and edited', base(restored), 2, edited],
+    ])('never replaces a later version from another device: %s', async (_name, row, contentRev, disk) => {
+        const result = await syncOnce(row, onServer({ fileHash: NEW, contentRev }), disk);
         expect(result).toMatchObject({ uploads: 0, downloads: 1, row: { fileHash: NEW, contentRev } });
     });
 });
