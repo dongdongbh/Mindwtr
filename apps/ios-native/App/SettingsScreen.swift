@@ -3536,6 +3536,11 @@ struct SettingsScreen: View {
                 .padding(16)
             }
             .accessibilityIdentifier("manage-someday-scroll")
+            .onAppear {
+                guard let index = model.managedPersonReturn else { return }
+                model.managedPersonReturn = nil
+                scroll.scrollTo("manage-person-row-\(index)", anchor: .center)
+            }
         }
         .disabled(model.settingsTaxonomyActive || model.settingsPersonCreatePresented || model.settingsPersonEditPresented)
     }
@@ -3602,33 +3607,31 @@ struct SettingsScreen: View {
             ? AnyLayout(VStackLayout(alignment: .trailing, spacing: 4))
             : AnyLayout(HStackLayout(spacing: 8))
         return layout {
-            HStack(spacing: 12) {
-                Text(row.text("initial")).rnFont(14, .bold).foregroundStyle(palette.text)
-                    .frame(width: 34, height: 34)
-                    .background(palette.bg, in: Circle())
-                    .overlay(Circle().stroke(palette.border, lineWidth: 1)).accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(row.text("name")).rnFont(15).foregroundStyle(palette.text)
-                        .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
-                        .accessibilityIdentifier("manage-person-name-\(index)")
-                    if let detail = row["detail"] as? String, !detail.isEmpty {
-                        Text(detail).rnFont(12).foregroundStyle(palette.secondary)
+            Button { Task { await model.openManagedPerson(index: index) } } label: {
+                HStack(spacing: 12) {
+                    Text(row.text("initial")).rnFont(14, .bold).foregroundStyle(palette.text)
+                        .frame(width: 34, height: 34)
+                        .background(palette.bg, in: Circle())
+                        .overlay(Circle().stroke(palette.border, lineWidth: 1))
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(row.text("name")).rnFont(15).foregroundStyle(palette.text)
                             .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
-                            .fixedSize(horizontal: false, vertical: true)
+                        if let detail = row["detail"] as? String, !detail.isEmpty {
+                            Text(detail).rnFont(12).foregroundStyle(palette.secondary)
+                                .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
                     }
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-            }
-            HStack(spacing: 4) {
-                Button { Task { await model.openManagedPersonSearch(index: index) } } label: {
+                    .frame(maxWidth: .infinity, alignment: .leading)
                     Text(row.text("countLabel")).rnFont(13).foregroundStyle(palette.secondary)
                         .fixedSize(horizontal: false, vertical: true)
-                        .padding(.horizontal, 4).frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
                 }
-                .buttonStyle(.plain).disabled(!model.manageInventoryActionsEnabled)
-                .accessibilityLabel(row.text("countAccessibilityLabel"))
-                .accessibilityHint(copy.text("countHint"))
-                .accessibilityIdentifier("manage-person-review-\(index)")
+                .frame(minHeight: 44).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain).disabled(!model.manageInventoryActionsEnabled)
+            .accessibilityLabel(model.label("people.page.open").replacingOccurrences(of: "{{name}}", with: row.text("name")) + ", " + row.text("countLabel"))
+            .accessibilityIdentifier("manage-person-open-\(index)")
+            HStack(spacing: 4) {
                 if !row.text("referenceLink").isEmpty || !row.object("askReferenceLink").isEmpty {
                     Button { Task { await model.openManagedPersonReference(index: index) } } label: {
                         Image(systemName: "arrow.up.right.square").font(.system(size: 18))
@@ -3663,6 +3666,7 @@ struct SettingsScreen: View {
         .accessibilityElement(children: .contain)
         .accessibilityLabel(row.text("name"))
         .accessibilityIdentifier("manage-person-row-\(index)")
+        .id("manage-person-row-\(index)")
     }
 
     private func inventoryValueRow(_ row: CoreObject, key: String, index: Int) -> some View {

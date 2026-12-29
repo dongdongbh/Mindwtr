@@ -615,6 +615,7 @@ extension CoreModel {
         case .trash: return item.text("id") == "trash"
         case .settings: return item.text("id") == "settings"
         case .savedSearch: return item.text("route").hasPrefix("/saved-search/") && item.text("id") == shownSavedSearchID
+        case .person: return item.text("id") == (personCaller == .waiting ? "waiting" : "settings")
         case .inbox, .focus, .search, .widgetList: return false
         }
     }

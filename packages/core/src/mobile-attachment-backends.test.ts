@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AppData, Attachment } from './types';
 import { computeSha256Hex } from './attachment-hash';
 import { mergeAppData } from './sync';
@@ -16,6 +16,7 @@ import { createMobileAttachmentCommon, type MobileAttachmentUploadTask } from '.
 import { createMobileAttachmentBackends, type MobileAttachmentBackendsCoreFunctions } from './mobile-attachment-backends';
 import { createMemoryFileSystem, createMemoryStorage, createRecordingLog, MANAGED } from './__fixtures__/mobile-attachment-fakes';
 import { consoleLogger, setLogger, type LogPayload } from './logger';
+import { withRetry } from './retry-utils';
 import { SyncEncryptionPartlyEncryptedError } from './sync-encryption';
 import {
   decryptSyncArtifact,
@@ -1156,6 +1157,61 @@ describe('WebDAV attachment pass', () => {
       await env.backends.syncWebdavAttachments(edited, webdavConfig, BASE_URL, undefined, { phase: 'post-merge', transferAdmission: next });
       expect(puts()).toBe(3);
       expect(stored).toBe(3);
+    });
+  });
+
+  describe('a WebDAV upload that failed before', () => {
+    beforeEach(() => { vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] }); clearAttachmentUploadGiveUps(); });
+    afterEach(() => { vi.useRealTimers(); clearAttachmentUploadGiveUps(); });
+
+    const createUploads = (stream: boolean, onPut?: () => void) => {
+      let status = 500;
+      let tries = 0;
+      const requests = stubWebdavServer(() => {
+        onPut?.();
+        return new Response(null, { status });
+      });
+      const uploadAsync = async () => { tries += 1; return { status }; };
+      const env = setup({ core: { withRetry }, ...(stream ? { createUploadTask: () => ({ uploadAsync }) } : {}) });
+      env.memory.put(LOCAL_URI, LOCAL);
+      const sync = async (fields: Partial<Attachment> = {}, signal?: AbortSignal) => {
+        const count = () => tries + requests.filter((request) => request.method === 'PUT').length;
+        const before = count();
+        const run = env.backends.syncWebdavAttachments(withAttachment(fileAttachment(fields)), webdavConfig, BASE_URL, signal).catch((error) => error);
+        let ended = false;
+        void run.then(() => { ended = true; });
+        while (!ended) {
+          await vi.advanceTimersByTimeAsync(1000);
+          await new Promise((resolve) => { setImmediate(resolve); });
+        }
+        await run;
+        return count() - before;
+      };
+      const retryLines = () => env.lines.filter((line) => line.message === 'Retrying WebDAV attachment upload').length;
+      return { sync, retryLines, setStatus: (next: number) => { status = next; } };
+    };
+
+    it.each([['streamed', true], ['buffered', false]] as const)('gets one try in the next sync, and five again after an edit (%s)', async (_name, stream) => {
+      const { sync, retryLines, setStatus } = createUploads(stream);
+
+      expect(await sync()).toBe(5);
+      expect(retryLines()).toBe(4);
+      expect(await sync()).toBe(1);
+      expect(await sync()).toBe(1);
+      expect(retryLines()).toBe(4);
+      expect(await sync({ contentRev: 1 })).toBe(5);
+      clearAttachmentUploadGiveUps();
+      expect(await sync({ contentRev: 1 })).toBe(5);
+      setStatus(201);
+      expect(await sync({ contentRev: 1 })).toBeGreaterThan(0);
+    });
+
+    it('gets one try after a sync that a new change ended during the first pause', async () => {
+      const controller = new AbortController();
+      const { sync } = createUploads(false, () => { setTimeout(() => controller.abort(), 500); });
+
+      expect(await sync({}, controller.signal)).toBeLessThan(5);
+      expect(await sync()).toBe(1);
     });
   });
 

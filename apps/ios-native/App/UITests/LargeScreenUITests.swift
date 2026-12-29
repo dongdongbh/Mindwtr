@@ -418,6 +418,26 @@ extension FoundationUITests {
         app.terminate()
     }
 
+    func testLargeAPersonTopicOpensBesideThePage() throws {
+        let app = try largeApp(seedDocument(tasks: [seedTask("large-1", "Large task 1"),
+            seedTask("large-waits", "Large waits", status: "waiting", ["assignedTo": "Ana"]),
+            seedTask("large-topic", "Large topic", status: "next", ["assignedTo": "Ana"])]))
+        if !app.scrollViews["window-sidebar"].exists { app.buttons["tab-menu"].tap() }
+        largeWait(app.buttons["menu-waiting"]); app.buttons["menu-waiting"].tap()
+        boardTap(app, "waiting-person-Ana")
+        boardTap(app, "waiting-person-page")
+        let topic = app.buttons["task-title-large-topic"]
+        largeWait(topic); topic.tap()
+        largeSettled(app.textFields["task-editor-title"], "Large topic")
+        XCTAssertTrue(topic.isHittable)
+        XCTAssertTrue(app.scrollViews["person-page"].exists)
+        largeShot("person-topic-beside")
+        boardTap(app, "person-back")
+        XCTAssertTrue(app.staticTexts["waiting-title"].waitForExistence(timeout: 15))
+        XCTAssertTrue(app.buttons["waiting-person-Ana"].isSelected)
+        app.terminate()
+    }
+
     func testLargeRightToLeftKeepsTheHardwareEdge() throws {
         try XCTSkipIf(XCUIDevice.shared.hinge == nil, "Needs a folding phone")
         let (app, _) = seededApp(largeSeed, arguments: ["-AppleLanguages", "(ar)", "-AppleLocale", "ar_EG"])

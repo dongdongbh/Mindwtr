@@ -263,7 +263,7 @@ private enum AIReadmittedSettingWrite: Equatable, Sendable {
 @MainActor
 @Observable
 final class CoreModel: NativeQuickCaptureIntentTarget {
-    enum Surface: Equatable { case inbox, focus, review, calendar, board, search, projects, project, waiting, someday, reference, history, trash, contexts, savedSearch, widgetList, settings }
+    enum Surface: Equatable { case inbox, focus, review, calendar, board, search, projects, project, waiting, someday, reference, history, trash, contexts, savedSearch, widgetList, person, settings }
 
     private(set) var selectedSurface: Surface = .inbox {
         didSet {
@@ -291,6 +291,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             if referenceSortRequest == nil, let caller = taskListSortCaller,
                selectedSurface != taskListSortSurface(caller) { retireTaskListSort() }
             if oldValue != selectedSurface, savedFilterOrderPresented, savedFilterOrderRequest == nil { dismissFocusOrder() }
+            if oldValue == .person && selectedSurface != .person && focusOrderPresented { dismissFocusOrder() }
             if oldValue != selectedSurface && (oldValue == .project || selectedSurface == .project) {
                 clearProjectTaskSelection()
             }
@@ -1915,6 +1916,17 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     var widgetListActionsShown: Bool { widgetListActions(shown: true) }
     private func widgetListActions(shown: Bool) -> Bool {
         ready && listCurrent(.widgetList, shown: shown) && !operationBusy(shown: shown) && !retryNeeded
+            && !taskCoversList && !capturePresented && !areaPickerPresented
+    }
+    private(set) var personPage: CoreObject = [:]
+    private(set) var personCurrent = false
+    private(set) var personError: String?
+    private(set) var personName = ""
+    private(set) var personCaller: Surface = .waiting
+    @ObservationIgnored private var personLoadedDepth = 50
+    @ObservationIgnored var managedPersonReturn: Int?
+    var personActionsEnabled: Bool {
+        ready && selectedSurface == .person && personCurrent && !busy && !retryNeeded
             && !taskCoversList && !capturePresented && !areaPickerPresented
     }
 
@@ -4464,7 +4476,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             && (focusSavedFilterOperation.text("type") != "save" || !focusSavedFilterName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
     }
     var focusOrderInputEnabled: Bool {
-        ready && [.focus, .contexts].contains(selectedSurface) && focusOrderPresented && focusOrderCurrent
+        ready && [.focus, .contexts, .person].contains(selectedSurface) && focusOrderPresented && focusOrderCurrent
             && focusOrderView.flag("canReorder") && !busy && !retryNeeded && focusOrderRequest == nil && savedFilterOrderRequest == nil
             && !taskCoversList && !capturePresented && !areaPickerPresented && !morePresented
     }
@@ -13608,6 +13620,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         case .contexts: return contexts
         case .savedSearch: return savedSearch
         case .widgetList: return widgetList
+        case .person: return personPage
         case .project: return projectDetail
         case .board: return boardView
         case .calendar: return calendarView
@@ -13820,7 +13833,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
               !somedaySectionRenameAwaitingRefresh, !somedaySectionDeleteActive,
               !somedaySectionOrderActive, !settingsAreaDeleteActive, !unassignedAreaColorActive,
               !settingsPersonCreatePresented, !settingsPersonEditPresented && !settingsTaxonomyActive && !generalPreferenceActive, !settingsPersonDeleteActive, !settingsAreaCreatePresented, !settingsAreaEditActive else { return }
-        settingsCaller = selectedSurface
+        if selectedSurface != .person || personCaller != .settings { settingsCaller = selectedSurface }
         morePresented = false
         settingsManagePresented = false
         settingsAdvancedPresented = false
@@ -19754,23 +19767,9 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         catch { manageReadError = self.userMessage(error) }
     }
 
-    func openManagedPersonSearch(index: Int) async {
-        guard manageInventoryActionsEnabled, let rows = managedInventoryRows["people"], rows.indices.contains(index),
-              let text = rows[index]["searchQuery"] as? String, !text.isEmpty else { return }
-        busy = true
-        defer { finishOperation() }
-        do {
-            let defaults = try await query("search", [try json(["query": "", "filters": NSNull(), "limit": 1])])
-            var filters = defaults.object("defaultFilters")
-            guard !filters.isEmpty, filters["includeCompleted"] is Bool else { throw CocoaError(.coderReadCorrupt) }
-            filters["includeCompleted"] = true
-            searchCaller = .settings
-            selectedSurface = .search
-            searchQuery = text
-            searchFilters = filters
-            searchView = [:]
-            requestSearch(delay: 0)
-        } catch { manageReadError = self.userMessage(error) }
+    func openManagedPerson(index: Int) async {
+        guard manageInventoryActionsEnabled, let rows = managedInventoryRows["people"], rows.indices.contains(index) else { return }
+        await openPerson(rows[index].text("name"))
     }
 
     func openManagedPersonReference(index: Int) async {
@@ -20571,6 +20570,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         case .contexts: context = [contextsSelection, statusListSelectionMode]
         case .savedSearch: context = [savedSearchID, savedSearch.text("query"), savedSearch.object("filters")]
         case .widgetList: context = [widgetListID]
+        case .person: context = [personName]
         case .waiting: context = [statusListSelectionMode]
         case .someday: context = [somedayParams, statusListSelectionMode]
         case .history: context = [historyTabs, historyParamsByTab, historyDoneSelectionMode]
@@ -20596,6 +20596,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         case .contexts: return (shown ? contextsActionsShown : contextsActionsEnabled) && !statusListSelectionMode
         case .savedSearch: return savedSearchActions(shown: shown)
         case .widgetList: return widgetListActions(shown: shown)
+        case .person: return personActionsEnabled
         case .history: return historyDoneRowActionsEnabled && !historyArchived
         default: return false
         }
@@ -20638,6 +20639,8 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             rows = savedSearch.objects("rows")
         case .widgetList:
             rows = widgetList.objects("rows")
+        case .person:
+            rows = personPage.objects("items").filter { $0.text("type") == "task" }.map { $0.object("row") }
         case .reference:
             rows = reference.objects("items").filter { $0.text("type") == "task" }.map { $0.object("row") }
         case .board:
@@ -30233,7 +30236,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     func openWaiting() async {
         if heldForOpenTask(navigates: true, { await $0.openWaiting() }) { return }
         guard ready, !settingsPersonCreatePresented, !settingsPersonEditPresented && !settingsTaxonomyActive && !generalPreferenceActive, !settingsPersonDeleteActive, !busy || navigatesWhileBusy, !retryNeeded, !capturePresented, !areaPickerPresented, openTaskYields else { return }
-        if selectedSurface != .waiting { waitingCaller = selectedSurface }
+        if selectedSurface != .waiting, selectedSurface != .person || personCaller != .waiting { waitingCaller = selectedSurface }
         morePresented = false
         selectedSurface = .waiting
         await refresh(navigation: true)
@@ -35542,6 +35545,155 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         }
     }
 
+    private var personOrderPreference: String { devicePreferencePrefix + "mindwtr:view:person:v1" }
+    private var personLaterOpenPreference: String { devicePreferencePrefix + "mindwtr:view:person:later-open:v1" }
+    private var personOrderInput: CoreObject {
+        ["person": personName, "order": preferenceDefaults.string(forKey: personOrderPreference) as Any? ?? NSNull()]
+    }
+
+    var surfacesWaitingForBack: [Surface] {
+        var path = [selectedSurface]
+        while let surface = path.last {
+            let caller: Surface? = surface == .person ? personCaller : surface == .search ? searchCaller : surface == .project ? projectCaller : nil
+            guard let caller, !path.contains(caller) else { break }
+            path.append(caller)
+        }
+        return Array(path.dropFirst())
+    }
+
+    func openPerson(_ name: String) async {
+        if heldForOpenTask(navigates: true, { await $0.openPerson(name) }) { return }
+        guard selectedSurface == .waiting ? waitingActionsEnabled : selectedSurface == .settings && manageInventoryActionsEnabled,
+              openTaskYields, !capturePresented, !areaPickerPresented, !name.isEmpty else { return }
+        personCaller = selectedSurface
+        personName = name
+        personPage = [:]
+        personCurrent = false
+        personError = nil
+        personLoadedDepth = pageSize
+        selectedSurface = .person
+        await refresh(navigation: true)
+    }
+
+    func closePerson() async {
+        if heldForOpenTask(navigates: true, { await $0.closePerson() }) { return }
+        guard selectedSurface == .person, !busy, !retryNeeded, openTaskYields else { return }
+        if focusOrderPresented { closeFocusOrder(); return }
+        if personCaller == .settings {
+            managedPersonReturn = managedInventoryRows["people"]?.firstIndex { $0.text("name").utf8.elementsEqual(personName.utf8) }
+        }
+        selectedSurface = personCaller
+        await refresh()
+    }
+
+    func openPersonTasks() {
+        if heldForOpenTask(navigates: true, { $0.openPersonTasks() }) { return }
+        let allTasks = personPage.object("allTasks")
+        guard personActionsEnabled, openTaskYields, !allTasks.text("query").isEmpty, !allTasks.object("filters").isEmpty else { return }
+        savedSearchReturns = []
+        searchCaller = .person
+        selectedSurface = .search
+        searchQuery = allTasks.text("query")
+        searchFilters = allTasks.object("filters")
+        searchView = [:]
+        requestSearch(delay: 0)
+    }
+
+    func togglePersonLater() async {
+        guard personActionsEnabled else { return }
+        preferenceDefaults.set(!preferenceDefaults.bool(forKey: personLaterOpenPreference), forKey: personLaterOpenPreference)
+        busy = true
+        defer { finishOperation() }
+        await readPerson()
+    }
+
+    func loadMorePerson() async {
+        guard personActionsEnabled, personPage.objects("items").count < personPage.number("total") else { return }
+        personLoadedDepth = personPage.objects("items").count + pageSize
+        busy = true
+        defer { finishOperation() }
+        await readPerson()
+    }
+
+    private func readPerson() async {
+        let name = personName
+        let params = personOrderInput.merging(["laterOpen": preferenceDefaults.bool(forKey: personLaterOpenPreference)]) { $1 }
+        personCurrent = false
+        personError = nil
+        func current() -> Bool { !Task.isCancelled && selectedSurface == .person && personName == name }
+        for attempt in 0..<2 {
+            do {
+                var next = try await query("menuRead", ["person", try json(params.merging(["offset": 0, "limit": pageSize]) { $1 })])
+                guard current() else { return }
+                var items = next.objects("items")
+                guard next.number("version") == 1, !next.text("person").isEmpty, !next.text("revision").isEmpty,
+                      items.count == min(pageSize, next.number("total")) else { throw CocoaError(.coderReadCorrupt) }
+                let target = min(personLoadedDepth, next.number("total"))
+                while items.count < target {
+                    let limit = min(followUpWindow, target - items.count)
+                    let page = try await query("menuRead", ["person", try json(params.merging([
+                        "offset": items.count, "limit": limit, "revision": next.text("revision")]) { $1 })])
+                    guard current() else { return }
+                    guard page.text("revision") == next.text("revision"), page.number("total") == next.number("total"),
+                          page.objects("items").count == limit else { throw CocoaError(.coderReadCorrupt) }
+                    items += page.objects("items")
+                }
+                next["items"] = items
+                personPage = next
+                personCurrent = true
+                return
+            } catch {
+                guard current() else { return }
+                if attempt == 1 { personError = self.userMessage(error) }
+            }
+        }
+    }
+
+    func openPersonOrder() async {
+        if heldForOpenTask({ await $0.openPersonOrder() }) { return }
+        guard personActionsEnabled, !personPage.object("reorder").isEmpty else { return }
+        busy = true
+        defer { finishOperation() }
+        focusOrderError = nil
+        presentFocusOrder(savedFilter: false)
+        await readPersonOrder()
+    }
+
+    private func readPersonOrder(move: CoreObject? = nil) async {
+        focusOrderCurrent = false
+        do {
+            let input = personOrderInput.merging(move.map { ["move": $0] as CoreObject } ?? [:]) { $1 }
+            let reply = try await query("menuRead", ["personOrder", try json(input)])
+            let rows = reply.objects("items").map { $0.object("row") }
+            guard !reply.text("title").isEmpty, rows.allSatisfy({ !$0.text("id").isEmpty }),
+                  Set(rows.map { Data($0.text("id").utf8) }).count == rows.count else { throw CocoaError(.coderReadCorrupt) }
+            if move != nil {
+                guard let order = reply["order"] as? String else { throw CocoaError(.coderReadCorrupt) }
+                preferenceDefaults.set(order, forKey: personOrderPreference)
+                UISelectionFeedbackGenerator().selectionChanged()
+            }
+            guard selectedSurface == .person, focusOrderPresented else { return }
+            guard rows.count > 1 else { dismissFocusOrder(); return }
+            focusOrderView = ["canReorder": true, "title": reply.text("title"), "rows": savedFilterOrderRows(rows)]
+            focusOrderCurrent = true
+            focusOrderError = nil
+        } catch {
+            guard selectedSurface == .person, focusOrderPresented else { return }
+            if move != nil { await readPersonOrder() } else { focusOrderError = label("settings.feedback.actionFailed") }
+        }
+    }
+
+    private func savePersonOrder(_ rows: [CoreObject], movedTo place: Int) async {
+        guard focusOrderInputEnabled, rows.indices.contains(place) else { return }
+        let after: Any = place == 0 ? NSNull() : rows[place - 1].text("id")
+        focusOrderShowHint = false
+        busy = true
+        defer { finishOperation() }
+        focusOrderView["rows"] = savedFilterOrderRows(rows)
+        await readPersonOrder(move: ["taskId": rows[place].text("id"), "after": after])
+        await readPerson()
+    }
+
     func openTrash() async {
         if heldForOpenTask(navigates: true, { await $0.openTrash() }) { return }
         guard ready, !settingsPersonCreatePresented, !settingsPersonEditPresented && !settingsTaxonomyActive && !generalPreferenceActive, !settingsPersonDeleteActive, !busy || navigatesWhileBusy, !retryNeeded, openTaskYields, !capturePresented, !areaPickerPresented else { return }
@@ -38752,7 +38904,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         waitingCurrent = false
         do {
             let page = try await query("menuRead", ["waiting", try json([
-                "person": waitingPerson, "offset": offset, "limit": limit, "revision": waiting.text("revision")])])
+                "person": waitingPerson, "personPage": true, "offset": offset, "limit": limit, "revision": waiting.text("revision")])])
             try validateWaitingPage(page, against: waiting, count: limit)
             waiting["rows"] = waiting.objects("rows") + page.objects("rows")
             waitingCurrent = true
@@ -38787,7 +38939,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         for attempt in 0..<2 {
             do {
                 var next = try await query("menuRead", ["waiting", try json([
-                    "person": waitingPerson, "offset": 0, "limit": pageSize])])
+                    "person": waitingPerson, "personPage": true, "offset": 0, "limit": pageSize])])
                 guard !next.text("revision").isEmpty, next.number("total") >= 0,
                       next.objects("rows").count == min(pageSize, next.number("total")) else {
                     throw CocoaError(.coderReadCorrupt)
@@ -38800,7 +38952,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 while rows.count < target {
                     let limit = min(followUpWindow, target - rows.count)
                     let page = try await query("menuRead", ["waiting", try json([
-                        "person": next.text("person"), "offset": rows.count, "limit": limit, "revision": next.text("revision")])])
+                        "person": next.text("person"), "personPage": true, "offset": rows.count, "limit": limit, "revision": next.text("revision")])])
                     try validateWaitingPage(page, against: next, count: limit)
                     rows += page.objects("rows")
                 }
@@ -38963,6 +39115,9 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                     $0.text("kind") == "project" && $0.text("projectId") == row.text("id")
                 })
             }) else { return }
+        }
+        if selectedSurface == .person {
+            guard personActionsEnabled, visibleDescriptionReference(descriptionSourceID, kind: "project", id: row.text("id")) else { return }
         }
         if selectedSurface == .search {
             guard searchActionsEnabled,
@@ -42345,6 +42500,8 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             rows = focus.objects("sections").flatMap { $0.objects("rows") }
         case .waiting where waiting.flag("showDetails"):
             rows = waiting.objects("rows")
+        case .person:
+            rows = taskCardRows(.person)
         case .someday where someday.flag("showDetails"):
             rows = someday.objects("items").filter { $0.text("type") == "task" }.map { $0.object("row") }
         default: return false
@@ -42407,6 +42564,10 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         }
         if selectedSurface == .widgetList {
             guard widgetListActionsEnabled, widgetList.objects("rows").contains(where: { $0.text("id") == id }) else { return }
+        }
+        if selectedSurface == .person {
+            guard personActionsEnabled, visibleDescriptionReference(descriptionSourceID, kind: "task", id: id)
+                || taskCardRows(.person).contains(where: { $0.text("id") == id }) else { return }
         }
         if selectedSurface == .history {
             guard historyActionsEnabled, history.objects("items").contains(where: {
@@ -48586,6 +48747,9 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 $0.text("id") == id && !$0.flag("readOnly") && $0.text("status") != "reference"
             }) else { return }
         }
+        if selectedSurface == .person {
+            guard personActionsEnabled, taskCardRows(.person).contains(where: { $0.text("id") == id && !$0.flag("readOnly") }) else { return }
+        }
         let projectRow = selectedSurface == .project ? projectDetail.objects("items").first(where: {
             $0.text("type") == "task" && $0.object("row").text("id").utf8.elementsEqual(id.utf8)
                 && $0.object("row").text("taskRevision").utf8.elementsEqual(taskRevision.utf8)
@@ -51106,8 +51270,10 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         selectedSurface == .contexts ? contexts.object("taskOrder") : focus.object("controls").object("taskOrder")
     }
 
+    var focusOrderMovesOneTask: Bool { savedFilterOrderPresented || selectedSurface == .person }
+
     var focusOrderLabels: CoreObject {
-        guard savedFilterOrderPresented else { return focus.object("controls").object("reorder") }
+        guard focusOrderMovesOneTask else { return focus.object("controls").object("reorder") }
         return ["title": focusOrderView.text("title"), "hint": label("focus.reorderHint"),
                 "moveUpLabel": label("projects.moveUp"), "moveDownLabel": label("projects.moveDown")]
     }
@@ -51266,9 +51432,10 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     func retryFocusOrder() async {
         if heldWhileBusy({ [weak self] in await self?.retryFocusOrder() }) { return }
         if retryNeeded { await retry(); return }
-        guard !busy, focusOrderPresented, [.focus, .contexts].contains(selectedSurface) else { return }
+        guard !busy, focusOrderPresented, [.focus, .contexts, .person].contains(selectedSurface) else { return }
         busy = true
         defer { finishOperation() }
+        if selectedSurface == .person { await readPersonOrder(); return }
         cancelSavedFilterCallerReads()
         await refreshSavedFilterCaller()
     }
@@ -51278,10 +51445,12 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         var ids = focusOrderView.objects("rows").map { $0.text("id") }
         guard ids.indices.contains(index), (0...ids.count).contains(destination),
               destination != index, destination != index + 1 else { return }
-        if savedFilterOrderPresented {
+        if focusOrderMovesOneTask {
             var rows = focusOrderView.objects("rows")
             rows.move(fromOffsets: source, toOffset: destination)
-            await saveSavedFilterOrder(rows, movedTo: destination > index ? destination - 1 : destination)
+            let place = destination > index ? destination - 1 : destination
+            if selectedSurface == .person { await savePersonOrder(rows, movedTo: place) }
+            else { await saveSavedFilterOrder(rows, movedTo: place) }
             return
         }
         ids.move(fromOffsets: source, toOffset: destination)
@@ -51291,7 +51460,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     func moveFocusTask(_ row: CoreObject, up: Bool) async {
         if heldWhileBusy({ [weak self] in await self?.moveFocusTask(row, up: up) }) { return }
         if heldForOpenTask({ await $0.moveFocusTask(row, up: up) }) { return }
-        if savedFilterOrderPresented {
+        if focusOrderMovesOneTask {
             guard let index = focusOrderView.objects("rows").firstIndex(where: { $0.text("id") == row.text("id") }) else { return }
             await moveFocusTask(from: IndexSet(integer: index), to: up ? index - 1 : index + 2)
             return
@@ -52175,6 +52344,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         if selectedSurface == .trash && trashCurrent { trashCurrent = false }
         if selectedSurface == .savedSearch && savedSearchCurrent { savedSearchCurrent = false }
         if selectedSurface == .widgetList && widgetListCurrent { widgetListCurrent = false }
+        if selectedSurface == .person && personCurrent { personCurrent = false }
         if selectedSurface == .contexts {
             contextsReadTask?.cancel()
             contextsGeneration += 1
@@ -52233,6 +52403,9 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         case .trash: await readTrash()
         case .savedSearch: await readSavedSearch()
         case .widgetList: await readWidgetList()
+        case .person:
+            await readPerson()
+            if focusOrderPresented { await readPersonOrder() }
         case .search:
             invalidateSearch()
             await readSearch(generation: searchGeneration, ownsOperation: true)

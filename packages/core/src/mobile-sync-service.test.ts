@@ -1,4 +1,5 @@
 import { createAutoSyncController } from './auto-sync-controller';
+import { withRetry } from './retry-utils';
 import { computeSha256Hex } from './attachment-hash';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DOMParser } from '@xmldom/xmldom';
@@ -21,6 +22,7 @@ import { createMobileAttachmentFiles } from './mobile-attachment-files';
 import { createMobileCloudKitAttachmentSync } from './mobile-cloudkit-attachment-sync';
 import { createMemoryFileSystem, createRecordingLog, MANAGED } from './__fixtures__/mobile-attachment-fakes';
 import { getBaseSyncUrl, getCloudBaseUrl } from './attachment-paths';
+import { createNextRecurringTask } from './recurrence';
 import { createWebdavCapabilityProofStore } from './webdav-capability-proof';
 import { SYNC_BACKEND_KEY, SYNC_ENCRYPTION_KEY_KEY, SYNC_ENCRYPTION_STATE_KEY, WEBDAV_PASSWORD_KEY, WEBDAV_URL_KEY, WEBDAV_USERNAME_KEY, CLOUD_PROVIDER_KEY, CLOUD_URL_KEY, CLOUD_TOKEN_KEY, SYNC_PATH_KEY } from './sync-storage-keys';
 import type { AppData, Attachment } from './types';
@@ -2188,8 +2190,8 @@ describe('an attached file that cannot upload from this phone', () => {
   const task = (id: string, attachments?: Attachment[]) => (
     { id, title: id, status: 'inbox', tags: [], contexts: [], createdAt: at, updatedAt: at, attachments }) as AppData['tasks'][number];
 
-  const createPhone = (backend: keyof typeof BACKENDS, attachments: Attachment[]) => {
-    const { host, logs } = createFakeHost({
+  const createPhone = (backend: keyof typeof BACKENDS, attachments: Attachment[], core: Partial<MobileAttachmentBackendsCoreFunctions> = {}) => {
+    const { host, logs, store } = createFakeHost({
       values: BACKENDS[backend], dropboxAppKey: 'app-key', secrets: { [WEBDAV_PASSWORD_KEY]: 'made-up', [CLOUD_TOKEN_KEY]: 'made-up' },
     });
     const library = {
@@ -2230,7 +2232,7 @@ describe('an attached file that cannot upload from this phone', () => {
       webdavHeadFile: (async () => ({ exists: false, fingerprint: null, etag: null, lastModified: null, contentLength: null })) as never,
       webdavPutFileVersioned: upload as never, cloudPutFile: upload as never,
       getDropboxFileMetadata: async () => ({ rev: null }), uploadDropboxFileVersioned: upload,
-      webdavGetFile: download, cloudGetFile: download, downloadDropboxFile: download,
+      webdavGetFile: download, cloudGetFile: download, downloadDropboxFile: download, ...core,
     }, { maxWebdavBufferedUploadBytes: LIMIT, maxCloudBufferedUploadBytes: LIMIT, maxDropboxBufferedUploadBytes: LIMIT });
     memory.put(BIG, new Uint8Array(LIMIT + 1).fill(9));
     const service = createMobileSyncService(host);
@@ -2241,7 +2243,7 @@ describe('an attached file that cannot upload from this phone', () => {
     };
     const sentRows = () => library.server.tasks.find((each) => each.id === 'with-files')?.attachments ?? [];
     const kept = (id: string) => library.local.tasks.find((each) => each.id === 'with-files')!.attachments!.find((each) => each.id === id)!;
-    return { service, library, memory, sync, sentRows, kept, logs };
+    return { service, library, memory, sync, sentRows, kept, logs, store };
   };
 
   beforeEach(clearAttachmentUploadGiveUps);
@@ -2378,12 +2380,61 @@ describe('an attached file that cannot upload from this phone', () => {
     },
   );
 
+  const waysToAnUnknownRow: Record<string, (phone: ReturnType<typeof createPhone>) => string> = {
+    'the next repeat of a task with a waiting changed file': (phone) => {
+      const done = phone.library.local.tasks[1]!;
+      const next = createNextRecurringTask({ ...done, recurrence: 'daily', dueDate: '2026-12-01' }, '2026-12-01T12:00:00.000Z', 'next')!;
+      phone.library.local.tasks.push(next);
+      return next.id;
+    },
+    'a restored task that was deleted for good': (phone) => {
+      phone.library.server.tasks = phone.library.server.tasks.filter((each) => each.id !== 'with-files');
+      return 'with-files';
+    },
+    'a file that went up before the library was written, and changed since': (phone) => {
+      phone.library.server.tasks.find((each) => each.id === 'with-files')!.attachments = [];
+      return 'with-files';
+    },
+  };
+
+  it.each(names.flatMap((backend) => Object.keys(waysToAnUnknownRow).map((way) => [backend, way] as const)))(
+    'syncs every other change on %s while the server does not know the row of %s, and sends the file later', async (backend, way) => {
+      const phone = createPhone(backend, [row('waits', SMALL)]);
+      expect(await phone.sync()).toMatchObject({ success: true });
+      const edited = new Uint8Array([4, 4]);
+      const editedHash = await computeSha256Hex(edited);
+      phone.memory.put(SMALL, edited);
+      Object.assign(phone.kept('waits'), { contentRev: 1, pendingContentUpload: true, fileHash: editedHash });
+      phone.library.uploadError = Object.assign(new Error('server busy'), { status: 503 });
+      const ownerId = waysToAnUnknownRow[way]!(phone);
+      const fileHere = () => phone.library.local.tasks.find((each) => each.id === ownerId)!.attachments![0]!;
+      const fileThere = () => phone.library.server.tasks.find((each) => each.id === ownerId)?.attachments ?? [];
+
+      for (let run = 1; run <= 4; run += 1) {
+        phone.library.local.tasks[0] = {
+          ...phone.library.local.tasks[0]!, title: `edit ${run}`, rev: run, revBy: 'phone', updatedAt: new Date(Date.now() + run).toISOString(),
+        };
+        expect(await phone.sync()).toMatchObject({ success: true, stats: { tasks: { conflicts: 0 } } });
+        expect(phone.library.server.tasks.find((each) => each.id === 'typed-here')?.title).toBe(`edit ${run}`);
+        expect(fileThere()).toEqual([]);
+        expect(fileHere()).toMatchObject({ uri: SMALL, pendingContentUpload: true, fileHash: editedHash });
+        expect(getAttachmentUploadNoteKey(fileHere())).toBe('attachments.notUploadedYet');
+      }
+
+      phone.library.uploadError = null;
+      expect(await phone.sync()).toMatchObject({ success: true });
+      expect(fileThere()).toMatchObject([{ id: fileHere().id, cloudKey: expect.any(String), fileHash: editedHash }]);
+      expect(phone.memory.read(SMALL)).toEqual(edited);
+      expect(getAttachmentUploadNoteKey(fileHere())).toBeNull();
+    },
+  );
+
   describe('a file that the server cannot take for hours', () => {
     beforeEach(() => { vi.useFakeTimers({ now: Date.parse('2026-12-01T08:00:00.000Z'), toFake: ['Date', 'setTimeout', 'clearTimeout'] }); });
-    afterEach(() => { vi.useRealTimers(); });
+    afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); });
 
-    const createApp = (backend: keyof typeof BACKENDS) => {
-      const phone = createPhone(backend, [row('small', SMALL)]);
+    const createApp = (backend: keyof typeof BACKENDS, core?: Partial<MobileAttachmentBackendsCoreFunctions>) => {
+      const phone = createPhone(backend, [row('small', SMALL)], core);
       phone.library.uploadError = Object.assign(new Error('server busy'), { status: 503 });
       let running = 0;
       const performSync = async (options?: Parameters<typeof phone.sync>[0]) => {
@@ -2449,6 +2500,26 @@ describe('an attached file that cannot upload from this phone', () => {
 
         expectUploaded(app);
       });
+
+    it('sends each of ten changes, one per minute, before the next one while the WebDAV server refuses the file', async () => {
+      vi.spyOn(Math, 'random').mockReturnValue(0.5);
+      const app = createApp('WebDAV', { withRetry });
+      const delays: number[] = [];
+      app.triggers.requestSync(0);
+      for (let edit = 1; edit <= 10; edit += 1) {
+        const title = `edit ${edit}`;
+        const editedAt = Date.now();
+        app.library.local.tasks[0] = { ...app.library.local.tasks[0]!, title, rev: edit, revBy: 'phone', updatedAt: new Date(editedAt).toISOString() };
+        app.store.lastDataChangeAt += 1;
+        app.triggers.handleStoreChange({ lastDataChangeAt: app.store.lastDataChangeAt }, { lastDataChangeAt: app.store.lastDataChangeAt - 1 });
+        while (Date.now() < editedAt + 60_000) {
+          await app.wait(1 / 60);
+          if (delays.length < edit && app.library.server.tasks.some((each) => each.title === title)) delays.push(Math.round((Date.now() - editedAt) / 1000));
+        }
+      }
+      expect(delays).toHaveLength(10);
+      expect(app.library.triedAt.length).toBeLessThanOrEqual(20);
+    });
 
     it.each(names)('goes up on %s when the app comes to the front', async (backend) => {
       const app = createApp(backend);

@@ -24,6 +24,7 @@ import {
   ATTACHMENT_UPLOAD_REFUSAL_MAX_ATTEMPTS,
   AttachmentUploadRefusedError,
   countNeverUploadedRefusal,
+  getAttachmentUploadRetryOptions,
   isNeverUploadedAttachmentRefusedHere,
   withholdOversizedUploads,
 } from './attachment-upload-refusal';
@@ -623,6 +624,17 @@ export const createMobileAttachmentBackends = (host: MobileAttachmentBackendsHos
           const uploadBytes = Math.max(0, Number(size ?? 0));
           reportProgress(attachment.id, 'upload', 0, uploadBytes, 'active');
           const uploadUrl = `${baseSyncUrl}/${cloudKey}`;
+          const uploadRetry = getAttachmentUploadRetryOptions(attachment, {
+            ...WEBDAV_ATTACHMENT_RETRY_OPTIONS,
+            onRetry: (error, attempt, delayMs) => {
+              files.logAttachmentInfo('Retrying WebDAV attachment upload', {
+                id: attachment.id,
+                attempt: String(attempt + 1),
+                delayMs: String(delayMs),
+                error: host.log.sanitize(error instanceof Error ? error.message : String(error)),
+              });
+            },
+          });
           const remoteVersion = await core.withRetry(async () => {
             await waitForSlot();
             return core.webdavHeadFile(uploadUrl, {
@@ -631,7 +643,7 @@ export const createMobileAttachmentBackends = (host: MobileAttachmentBackendsHos
               password: webDavConfig.password,
               signal,
             });
-          }, WEBDAV_ATTACHMENT_RETRY_OPTIONS);
+          }, uploadRetry);
           const expectedEtag = remoteVersion.exists
             ? normalizeStrongWebdavEtag(remoteVersion.etag)
             : null;
@@ -670,17 +682,7 @@ export const createMobileAttachmentBackends = (host: MobileAttachmentBackendsHos
                 expectedEtag,
               );
             },
-            {
-              ...WEBDAV_ATTACHMENT_RETRY_OPTIONS,
-              onRetry: (error, attempt, delayMs) => {
-                files.logAttachmentInfo('Retrying WebDAV attachment upload', {
-                  id: attachment.id,
-                  attempt: String(attempt + 1),
-                  delayMs: String(delayMs),
-                  error: host.log.sanitize(error instanceof Error ? error.message : String(error)),
-                });
-              },
-            }
+            uploadRetry
           );
 
 
@@ -731,17 +733,7 @@ export const createMobileAttachmentBackends = (host: MobileAttachmentBackendsHos
                     signal,
                   });
                 },
-                {
-                  ...WEBDAV_ATTACHMENT_RETRY_OPTIONS,
-                  onRetry: (error, attempt, delayMs) => {
-                    files.logAttachmentInfo('Retrying WebDAV attachment upload', {
-                      id: attachment.id,
-                      attempt: String(attempt + 1),
-                      delayMs: String(delayMs),
-                      error: host.log.sanitize(error instanceof Error ? error.message : String(error)),
-                    });
-                  },
-                }
+                uploadRetry
               );
             } catch (error) {
 
