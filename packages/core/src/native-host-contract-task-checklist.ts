@@ -38,7 +38,7 @@ import { canSkipRecurringTaskOccurrence, matchesAdvanceOneCalendarProjection,
     projectNextRecurringTask, type RecurrenceProjection } from './recurrence';
 import { generateUUID } from './uuid';
 import { getTranslator, resolveI18nText, tFallback } from './i18n';
-import { isTaskActionable, isTaskCancelled, normalizeTaskForLoad, type TaskLoadTemporalContext } from './task-status';
+import { isTaskActionable, isTaskCancelled, normalizeTaskForLoad, UNARCHIVED_TASK_STATUS_VALUES, type TaskLoadTemporalContext } from './task-status';
 import { normalizeProjectLifecycleFields } from './project-status';
 import { mapSqliteTaskRow, rawReadTaskSnapshot, TASK_SQLITE_COLUMNS, taskToSqliteRow } from './sqlite-adapter';
 import { rememberRawReadRow, rawReadSettingsJson } from './sqlite-raw-snapshot';
@@ -307,7 +307,7 @@ const LIMIT_BYTES = 2_000_000;
 const COMPLETION_BYTES = 2_100_000;
 const COMPLETION_UNDO_BYTES = 4_500_000;
 const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
-const DONE_STATUS_OPTIONS: readonly NativeDoneTaskStatus[] = ['inbox', 'next', 'waiting', 'someday', 'done', 'reference'];
+const DONE_STATUS_OPTIONS: readonly NativeDoneTaskStatus[] = UNARCHIVED_TASK_STATUS_VALUES;
 const validCancelText = (value: unknown, maxLength: number): value is string =>
     typeof value === 'string' && value.length > 0 && value.length <= maxLength
     && value.trim() === value && Array.from(value).every((char) => {

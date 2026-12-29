@@ -310,7 +310,7 @@ Every alert (questions, notices and errors) uses `ThemedAlert`, the native copy 
 - Shortcuts: Link `mindwtr-native-dev:///open-feature?feature=someday`.
 - Code: `apps/android-native/android/app/src/main/java/tech/dongdongbh/mindwtr/pilot/SomedayScreen.kt`
 - Checks: `apps/android-native/scripts/check-someday-projects-device.mjs`, `apps/android-native/scripts/check-menu-device.mjs`
-- Notes: A row's status menu adds Move to section…, and its toast has Undo. Someday projects show as parked rows with no Projects block above the list.
+- Notes: A row's status menu lists Inbox, Next, Waiting, Someday, Reference, Done, the same order as every other status list. It adds Move to section…, and its toast has Undo. Someday projects show as parked rows with no Projects block above the list.
 
 ## Reference and History
 

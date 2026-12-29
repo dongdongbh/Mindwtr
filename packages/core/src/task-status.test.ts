@@ -8,6 +8,12 @@ import {
     normalizeTaskForLoad,
     TASK_STATUS_VALUES,
 } from './task-status';
+import { CONTEXTS_FILTER_STATUSES } from './contexts-filter';
+import { CONTEXTS_BULK_STATUSES } from './contexts-view-model';
+import { GLOBAL_SEARCH_STATUS_OPTIONS } from './global-search-model';
+import { REVIEW_BULK_STATUSES } from './review-views-model';
+import { TASK_EDITOR_STATUS_OPTIONS } from './task-editor-model';
+import { BULK_MOVE_STATUS_ORDER, BULK_ORGANIZE_STATUS_OPTIONS, getBulkMoveStatusOptions } from './task-list-bulk-actions';
 import type { Task, TaskStatus } from './types';
 
 const NOW_ISO = '2026-07-16T12:00:00.000Z';
@@ -23,6 +29,21 @@ const createTask = (overrides: Partial<Task> = {}): Task => ({
     rev: 1,
     revBy: 'device-a',
     ...overrides,
+});
+
+describe('status choice order', () => {
+    it.each<[string, readonly TaskStatus[], TaskStatus[]]>([
+        ['editor', TASK_EDITOR_STATUS_OPTIONS, ['archived']],
+        ['bulk move', BULK_MOVE_STATUS_ORDER, ['archived']],
+        ['bulk move from Done', getBulkMoveStatusOptions('done'), ['done']],
+        ['bulk organize', BULK_ORGANIZE_STATUS_OPTIONS, ['archived']],
+        ['contexts bulk', CONTEXTS_BULK_STATUSES, ['archived']],
+        ['contexts filter', CONTEXTS_FILTER_STATUSES, ['done', 'archived']],
+        ['review bulk', REVIEW_BULK_STATUSES, ['archived']],
+        ['search filter', GLOBAL_SEARCH_STATUS_OPTIONS, []],
+    ])('%s follows the one status order', (_name, choices, leftOut) => {
+        expect(choices).toEqual(TASK_STATUS_VALUES.filter((status) => !leftOut.includes(status)));
+    });
 });
 
 describe('normalizeTaskForLoad focusOrder invariant', () => {
