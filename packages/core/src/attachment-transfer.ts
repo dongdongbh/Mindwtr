@@ -522,6 +522,7 @@ export async function runAttachmentTransferLifecycle(
             hasPendingContentUpload
             && !options.deferUploads
             && !existsLocally
+            && hasCloudCopy(attachment)
             && options.allowPendingRemoteRecovery === false
         ) {
             continue;

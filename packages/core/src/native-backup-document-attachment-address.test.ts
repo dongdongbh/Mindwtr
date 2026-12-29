@@ -7,6 +7,7 @@ import { serializeBackupData } from './backup-transfer';
 import { consoleLogger, setLogger, type LogPayload } from './logger';
 import { createMobileAttachmentBackends } from './mobile-attachment-backends';
 import { createMobileAttachmentCommon } from './mobile-attachment-common';
+import { findPendingAttachmentUploads } from './sync-helpers';
 import { createMobileAttachmentFiles } from './mobile-attachment-files';
 import { buildNativeBackupDocumentResult, commitNativeBackupDocument, prepareNativeBackupDocument } from './native-backup-document';
 import { loadNativeRequestReceipts, NativeReceiptSqliteAdapter, resetNativeRequestReceipts } from './native-request-receipts';
@@ -93,7 +94,8 @@ async function openDevice(current: AppData) {
         await backends.syncWebdavAttachments(prepared || data, config, BASE_URL);
         return uploads;
     };
-    return { memory, load, loadReply, settings, attachment, sync };
+    const pendingUploads = async () => findPendingAttachmentUploads(await adapter.getData());
+    return { memory, load, loadReply, settings, attachment, pendingUploads, sync };
 }
 
 afterEach(() => {
@@ -127,6 +129,7 @@ describe('attachment addresses in a backup file that the user picked', () => {
                 expect(await device.sync()).toEqual([]);
                 expect(device.memory.read(`${MANAGED}att-1.pdf`)).toBeUndefined();
                 expect(await device.attachment()).toMatchObject({ title: 'report.pdf', uri: '', localStatus: 'missing' });
+                expect(await device.pendingUploads()).toEqual([]);
             }
         });
 

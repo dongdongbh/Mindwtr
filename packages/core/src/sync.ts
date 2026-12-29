@@ -1080,7 +1080,9 @@ export function* mergeAppDataWithStatsPass(local: AppData, incoming: AppData, op
             const contentRev = contentSource.contentRev;
 
 
-            const localPendingCandidateWon = localAttachment.pendingContentUpload === true
+            const localHoldsPendingContent = localAttachment.pendingContentUpload === true
+                && (Boolean(localAttachment.cloudKey) || localAttachment.localStatus !== 'missing');
+            const localPendingCandidateWon = localHoldsPendingContent
                 && contentSource === localAttachment;
             const fileHash = localPendingCandidateWon
                 ? localAttachment.fileHash
@@ -1099,7 +1101,7 @@ export function* mergeAppDataWithStatsPass(local: AppData, incoming: AppData, op
                 );
 
 
-            const localPendingIdentitySurvived = localAttachment.pendingContentUpload === true
+            const localPendingIdentitySurvived = localHoldsPendingContent
                 && localIdentitySurvived;
 
 

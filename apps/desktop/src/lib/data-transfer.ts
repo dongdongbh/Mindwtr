@@ -42,6 +42,7 @@ import {
 import { serializeMindwtrCsv } from '@mindwtr/core/mindwtr-csv-export';
 import { buildTaskNotesExportZip } from '@mindwtr/core/tasknotes-export';
 
+import { getLocalAttachmentPresence } from './sync-attachment-backends';
 import { SyncService } from './sync-service';
 import { tauriStorage } from './storage-adapter';
 import { webStorage } from './storage-adapter-web';
@@ -190,6 +191,7 @@ const desktopBoundaries: DataTransferBoundaries = {
         await getStorage().saveData(data);
     },
     refreshData: () => useTaskStore.getState().fetchData({ silent: true }),
+    getLocalAttachmentPresence,
     onStale: ({ operation: staleOperation, localSnapshotChangeAt, currentChangeAt }) => {
         void logInfo('Data transfer aborted after local data changed', {
             scope: 'transfer',

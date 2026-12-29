@@ -83,7 +83,7 @@ export type DataTransferBoundaries = {
     persistData: (data: AppData) => Promise<void>;
     readCurrentData: () => Promise<AppData>;
     refreshData: () => Promise<void>;
-    getLocalAttachmentPresence?: (uri: string) => Promise<LocalAttachmentPresence>;
+    getLocalAttachmentPresence?: (uri: string, attachment: Pick<Attachment, 'id'>) => Promise<LocalAttachmentPresence>;
 };
 
 export type TransferLogInfo = (

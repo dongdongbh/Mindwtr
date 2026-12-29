@@ -5,7 +5,7 @@ import { cloneAppData } from './sync-runtime-utils';
 import { createSerializedAsyncQueue } from './async-queue';
 import { markNextLoadAsDocumentReplacement } from './store-settings';
 import { isWorkspaceTransitionActive } from './sandbox';
-import type { AppData } from './types';
+import type { AppData, Attachment } from './types';
 
 const syncDocumentOperationQueue = createSerializedAsyncQueue();
 let activeDataTransferBarrier: Promise<void> | null = null;
@@ -102,7 +102,7 @@ export type DataTransferTransactionOptions<TResult> = {
     refreshData: () => Promise<void>;
     onStale?: (details: DataTransferStaleDetails) => void;
 
-    getLocalAttachmentPresence?: (uri: string) => Promise<LocalAttachmentPresence>;
+    getLocalAttachmentPresence?: (uri: string, attachment: Pick<Attachment, 'id'>) => Promise<LocalAttachmentPresence>;
 };
 
 export type DataTransferTransactionWithSnapshotOptions<TResult, TSnapshot> =

@@ -8,6 +8,7 @@ import {
     isNeverUploadedAttachmentRefusedHere,
     type UploadFailureOutcome,
     type Attachment,
+    type LocalAttachmentPresence,
     type SyncRunAttachmentHelpers,
     MAX_DOWNLOAD_BYTES,
     MAX_FILE_SYNC_BUFFERED_PLAINTEXT_BYTES,
@@ -510,20 +511,23 @@ const pruneWebdavDownloadBackoff = (): void => {
 };
 
 
-export const isAttachmentFileOnThisDevice = async (attachment: Pick<Attachment, 'id' | 'uri'>): Promise<boolean> => {
+export const getLocalAttachmentPresence = async (
+    uri: string,
+    attachment: Pick<Attachment, 'id'>,
+): Promise<LocalAttachmentPresence> => {
     try {
         const { BaseDirectory, exists, readFile } = await import('@tauri-apps/plugin-fs');
         const { dataDir } = await import('@tauri-apps/api/path');
-        const { localFileExists } = createLocalAttachmentFs(() => undefined, {
+        const { localFilePresence } = createLocalAttachmentFs(() => undefined, {
             baseDataDir: await dataDir(),
             dataBaseDir: BaseDirectory.Data,
             exists,
             readFile,
             managedAttachmentsDir: await getManagedPath(ATTACHMENTS_DIR_NAME),
         });
-        return await localFileExists(stripFileScheme(attachment.uri), attachment);
+        return await localFilePresence(stripFileScheme(uri), attachment);
     } catch {
-        return false;
+        return 'unreadable';
     }
 };
 

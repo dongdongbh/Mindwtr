@@ -150,7 +150,7 @@ const orders = <T>(items: T[]): T[][] => (items.length < 2 ? [items] : items.fla
     orders([...items.slice(0, index), ...items.slice(index + 1)]).map((rest) => [item, ...rest])
 )));
 
-const cases = (['backup-merge'] as const).flatMap((mode) => [true, false].flatMap((newLocation) => [true, false].flatMap((encrypted) => (
+const cases = (['backup', 'backup-merge'] as const).flatMap((mode) => [true, false].flatMap((newLocation) => [true, false].flatMap((encrypted) => (
     [['computer', 'phone'], ['computer', 'phone', 'tablet']].flatMap((names) => orders(names).map((order) => ({ mode, newLocation, encrypted, order })))
 ))));
 

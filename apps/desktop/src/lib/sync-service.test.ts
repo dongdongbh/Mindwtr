@@ -5,6 +5,7 @@ import {
     runDataTransferTransactionWithoutSnapshot,
     runSerializedSyncDocumentOperation,
     runStoreCommand,
+    findPendingAttachmentUploads,
     mergeAppData,
     SyncFileLockBusyError,
     SyncRemoteWriteConflict,
@@ -63,7 +64,7 @@ vi.mock('./sync-attachment-backends', async (importOriginal) => {
     return {
         ...actual,
         isAttachmentDownloadBackedOff: vi.fn(actual.isAttachmentDownloadBackedOff),
-        isAttachmentFileOnThisDevice: vi.fn(async () => false),
+        getLocalAttachmentPresence: vi.fn(async () => 'confirmed-not-found' as const),
     };
 });
 
@@ -71,7 +72,7 @@ import {
     clearAttachmentPresenceStamp,
     markAttachmentPresenceReconciled,
 } from './attachment-presence-scope';
-import { isAttachmentDownloadBackedOff, isAttachmentFileOnThisDevice } from './sync-attachment-backends';
+import { getLocalAttachmentPresence, isAttachmentDownloadBackedOff } from './sync-attachment-backends';
 import { SyncService, __syncServiceTestUtils, externalSyncMergedMessage } from './sync-service';
 import { createLocalDataWatcherController } from './local-data-watcher';
 
@@ -1613,6 +1614,32 @@ describe('SyncService testability hooks', () => {
             scope: 'sync',
             extra: { releaseCheck: 'v1.3.3/restore-snapshot-sync' },
         });
+    });
+
+    it('marks a file that is no longer on this computer as missing when a recovery snapshot is restored', async () => {
+        const stamp = '2026-07-01T00:00:00.000Z';
+        const snapshot: AppData = { ...emptyAppData(), tasks: [{
+            id: 'task-1', title: 'Task', status: 'next', tags: [], contexts: [], createdAt: stamp, updatedAt: stamp,
+            attachments: [{ id: 'x', kind: 'file', title: 'x.pdf', uri: '/data/x.pdf', localStatus: 'available', createdAt: stamp, updatedAt: stamp }],
+        }] };
+        let persisted: AppData | undefined;
+        __syncServiceTestUtils.setDependenciesForTests({
+            isTauriRuntime: () => true,
+            invoke: (async (command: string, args?: Record<string, unknown>) => {
+                if (command === 'get_data') return emptyAppData();
+                if (command === 'read_data_snapshot') return snapshot;
+                if (command === 'create_data_snapshot') return 'data.recovery.snapshot.json';
+                persisted = args?.data as AppData;
+                return persisted;
+            }) as unknown as <T>(command: string, args?: Record<string, unknown>) => Promise<T>,
+            flushPendingSave: vi.fn(async () => undefined),
+            getStoreState: () => ({ fetchData: vi.fn(async () => undefined), lastDataChangeAt: 0 }) as any,
+        });
+
+        await expect(SyncService.restoreDataSnapshot('data.2026-07-31.snapshot.json')).resolves.toEqual({ success: true });
+
+        expect(persisted?.tasks[0]?.attachments?.[0]).toMatchObject({ uri: '/data/x.pdf', localStatus: 'missing' });
+        expect(findPendingAttachmentUploads(persisted!)).toEqual([]);
     });
 
     it('holds snapshot restore behind pending saves through the refresh', async () => {
@@ -3601,7 +3628,7 @@ describe('SyncService testability hooks', () => {
             markAttachmentPresenceReconciled(SCOPE);
             const missing = dataWith({ cloudKey: undefined, localStatus: 'missing' });
             await expect(__syncServiceTestUtils.hasAttachmentSyncWork(missing, SCOPE)).resolves.toBe(false);
-            vi.mocked(isAttachmentFileOnThisDevice).mockResolvedValueOnce(true);
+            vi.mocked(getLocalAttachmentPresence).mockResolvedValueOnce('present');
             await expect(__syncServiceTestUtils.hasAttachmentSyncWork(missing, SCOPE)).resolves.toBe(true);
         });
 

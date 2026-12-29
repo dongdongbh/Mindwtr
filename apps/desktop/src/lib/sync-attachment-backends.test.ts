@@ -24,7 +24,7 @@ import {
     syncFileAttachments,
     syncWebdavAttachments,
     isAttachmentDownloadBackedOff,
-    isAttachmentFileOnThisDevice,
+    getLocalAttachmentPresence,
     type AttachmentBackendDeps,
 } from './sync-attachment-backends';
 
@@ -509,15 +509,38 @@ describe('desktop sync attachment backends', () => {
     );
 
     it.each([
-        ['there', async () => true, true],
-        ['gone', async () => false, false],
-        ['on a drive that gives an error', async () => { throw new Error('denied'); }, false],
-    ])('says whether a recorded file is back on this device when it is %s', async (_label, exists, expected) => {
+        ['there', async () => true, 'present'],
+        ['gone', async () => false, 'confirmed-not-found'],
+        ['on a drive that gives an error', async () => { throw new Error('denied'); }, 'unreadable'],
+    ])('says where the recorded file is when it is %s', async (_label, exists, expected) => {
         fsMocks.exists.mockImplementation(exists);
 
-        await expect(isAttachmentFileOnThisDevice({
-            id: 'attachment-1', uri: '/app-data/mindwtr/attachments/attachment-1.txt',
-        })).resolves.toBe(expected);
+        await expect(getLocalAttachmentPresence(
+            '/app-data/mindwtr/attachments/attachment-1.txt', { id: 'attachment-1' },
+        )).resolves.toBe(expected);
+    });
+
+    it.each(['webdav', 'cloud', 'dropbox', 'file', 'cloudkit'] as const)('%s: a restored attachment without a file and without a cloud copy no longer waits for an upload', async (backend) => {
+        const appData = createDownloadData(backend);
+        Object.assign(appData.tasks[0].attachments![0], {
+            uri: '/app-data/mindwtr/attachments/attachment-1.txt', cloudKey: undefined, localStatus: 'available', pendingContentUpload: true,
+        });
+        fsMocks.exists.mockResolvedValue(false);
+        syncFsMocks.exists.mockResolvedValue(false);
+        const deps: AttachmentBackendDeps = {
+            getTauriFetch: async () => vi.fn(async () => new Response(null, { status: 200 })) as unknown as typeof fetch,
+            isTauriRuntimeEnv: () => true,
+            logSyncInfo: vi.fn(),
+            logSyncWarning: vi.fn(),
+            resolveWebdavPassword: vi.fn(async () => 'secret'),
+        };
+        expect(findPendingAttachmentUploads(appData)).toHaveLength(1);
+
+        const result = await runDownload(backend, appData, deps) || appData;
+
+        expect(result.tasks[0].attachments?.[0]).toMatchObject({ localStatus: 'missing' });
+        expect(result.tasks[0].attachments?.[0].deletedAt).toBeUndefined();
+        expect(findPendingAttachmentUploads(result)).toEqual([]);
     });
 
     it('rejects an oversized File Sync download before reading or installing it', async () => {

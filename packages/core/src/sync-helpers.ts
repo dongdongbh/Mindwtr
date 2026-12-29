@@ -123,11 +123,8 @@ const collectPendingUploads = (
             if (attachment.kind !== 'file') return false;
             if (attachment.deletedAt) return false;
             if (isNeverUploadedAttachmentRefusedHere(attachment)) return false;
-            if (attachment.pendingContentUpload === true) return true;
-            if (attachment.cloudKey) return false;
-            if (!isLocalAttachmentUri(attachment.uri)) return false;
-            if (attachment.localStatus === 'missing') return false;
-            return true;
+            if (attachment.cloudKey) return attachment.pendingContentUpload === true;
+            return isLocalAttachmentUri(attachment.uri) && attachment.localStatus !== 'missing';
         })
         .map((attachment) => ({
             ownerType,

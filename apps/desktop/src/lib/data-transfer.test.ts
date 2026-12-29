@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
     DEFAULT_IMPORT_SOURCE_LIMITS,
+    findPendingAttachmentUploads,
     MAX_BACKUP_SOURCE_BYTES,
     type AppData,
     type Task,
@@ -82,6 +83,7 @@ vi.mock('./storage-adapter', () => ({
     },
 }));
 
+vi.mock('./sync-attachment-backends', () => ({ getLocalAttachmentPresence: async () => 'confirmed-not-found' }));
 vi.mock('./sync-service', () => ({
     SyncService: {
         createDataSnapshot: syncServiceMocks.createDataSnapshot,
@@ -232,6 +234,23 @@ describe('desktop data transfer', () => {
         expect(storageMocks.saveData).toHaveBeenCalledWith(expect.objectContaining({ settings: expect.objectContaining({ network: device.settings.network }) }));
 
         expect((await restoreDesktopBackup(device)).serverAddressesNotUsed).toBe(false);
+    });
+
+    it.each([
+        ['restored', restoreDesktopBackup],
+        ['merged', mergeDesktopBackup],
+    ])('marks a file that is not on this computer as missing in a %s backup, so that it does not wait for an upload', async (_label, load) => {
+        const stamp = '2026-01-01T00:00:00.000Z';
+        storageMocks.getData.mockResolvedValue(emptyData);
+
+        await load({ ...emptyData, tasks: [{
+            id: 'task-1', title: 'Task', status: 'next', tags: [], contexts: [], createdAt: stamp, updatedAt: stamp,
+            attachments: [{ id: 'x', kind: 'file', title: 'x.pdf', uri: '/home/other/x.pdf', localStatus: 'available', createdAt: stamp, updatedAt: stamp }],
+        }] });
+
+        const [[saved]] = storageMocks.saveData.mock.calls;
+        expect(saved.tasks[0].attachments[0]).toMatchObject({ uri: '/home/other/x.pdf', localStatus: 'missing' });
+        expect(findPendingAttachmentUploads(saved)).toEqual([]);
     });
 
     it('creates a native recovery snapshot after pending saves finish', async () => {
