@@ -248,7 +248,7 @@ final class NativeWebDAVDownloadAdmissionTests: XCTestCase {
         }
 
         try local.write(to: source); let originalInode = try inode(source)
-        var winner = attachment(hash: hash(bytes)); winner["contentMtimeMs"] = 1; winner["contentSize"] = 1
+        var winner = attachment(hash: hash(bytes)); winner["staleContentHash"] = hash(local)
         let managedBefore = try FileManager.default.contentsOfDirectory(atPath: managed.path)
         let cacheBefore = try FileManager.default.contentsOfDirectory(atPath: cache.path)
 
@@ -336,7 +336,7 @@ final class NativeWebDAVDownloadAdmissionTests: XCTestCase {
 
     func testRemoteWinnerCapRetainsExactExistingTargetWithoutStagingReplacement() async throws {
         let remoteBytes = Data([0,255,128,1,7]), local = Data([9,8,7,6])
-        var selected = attachment(hash: hash(remoteBytes)); selected["contentMtimeMs"] = 1; selected["contentSize"] = 1
+        var selected = attachment(hash: hash(remoteBytes)); selected["staleContentHash"] = hash(local)
         try await seed(selected); try local.write(to: source)
         let originalInode = try inode(source)
         let value = try host(plans: [plan(selected)], bytes: remoteBytes, headers: ["Content-Length": "5"])
