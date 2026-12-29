@@ -561,9 +561,10 @@ const assertActivationAttachmentsProven = (
     noLocalFileIds: ReadonlySet<string>,
 
     acceptedMissingIds: ReadonlySet<string> | null,
-): { deferred: string[]; missing: string[] } => {
+): { deferred: string[]; missing: string[]; notFound: string[] } => {
     const resolved = new Set<string>();
     const deferred: string[] = [];
+    const notFound: string[] = [];
     const missing: ActivationMissingAttachment[] = [];
     const owners: Array<['task' | 'project', { id?: string; title?: string; deletedAt?: string; attachments?: Attachment[] }]> = [
         ...data.tasks.map((task) => ['task', task] as ['task', typeof task]),
@@ -585,7 +586,10 @@ const assertActivationAttachmentsProven = (
                 backend,
             );
             if (proof === 'proven') {
-                if (expectedIds.has(attachment.id)) resolved.add(attachment.id);
+                if (expectedIds.has(attachment.id)) {
+                    resolved.add(attachment.id);
+                    if (attachment.deletedAt) notFound.push(attachment.id);
+                }
                 continue;
             }
 
@@ -625,7 +629,7 @@ const assertActivationAttachmentsProven = (
     if (missing.some((attachment) => !acceptedMissingIds?.has(attachment.id))) {
         throw new ActivationMissingAttachmentsError(missing);
     }
-    return { deferred, missing: missing.map((attachment) => attachment.id) };
+    return { deferred, missing: missing.map((attachment) => attachment.id), notFound };
 };
 
 class SharedSyncRunMachine {
@@ -2064,7 +2068,7 @@ class SharedSyncRunMachine {
                 usedBatchContinuation = true;
             }
             const unreachable = await this.readUnreachableAttachments();
-            const { deferred: deferredIds, missing: missingIds } = assertActivationAttachmentsProven(
+            const { deferred: deferredIds, missing: missingIds, notFound: notFoundIds } = assertActivationAttachmentsProven(
                 provenData,
                 activationSnapshot.expectedIds,
                 activationSnapshot.metadataOnlyIds,
@@ -2080,10 +2084,10 @@ class SharedSyncRunMachine {
                     ])
                     : null,
             );
-            if (missingIds.length > 0) {
+            if (missingIds.length > 0 || notFoundIds.length > 0) {
 
 
-                const accepted = new Set(missingIds);
+                const accepted = new Set([...missingIds, ...notFoundIds]);
                 const merged = new Map<string, Attachment>();
                 visitLiveFileAttachments(data, (attachment) => {
                     if (accepted.has(attachment.id)) merged.set(attachment.id, attachment);
@@ -2110,7 +2114,14 @@ class SharedSyncRunMachine {
                     } : {};
                     return { ...original, ...content, localStatus: 'missing', pendingContentUpload: undefined };
                 });
-                this.state.acceptedMissingAttachments = missingIds;
+                if (missingIds.length > 0) this.state.acceptedMissingAttachments = missingIds;
+            }
+            if (notFoundIds.length > 0) {
+                this.notifier.logInfo('Sync setup kept attachments whose file the sync location does not have', {
+                    releaseCheck: 'v1.4.2/setup-keeps-missing-attachment',
+                    backend: this.backend,
+                    count: String(notFoundIds.length),
+                });
             }
             if (usedBatchContinuation) {
                 this.notifier.logInfo(

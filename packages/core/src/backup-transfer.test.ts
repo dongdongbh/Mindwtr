@@ -1206,6 +1206,7 @@ describe('backup transfer', () => {
             expect(mergedAttachment).toMatchObject({
                 cloudKey: 'attachments/attachment-restored-rev9.txt',
                 fileHash: PRE_RESTORE_CONTENT_HASH,
+                contentRev: 9,
                 localStatus: 'missing',
             });
             expect(mergedAttachment?.pendingContentUpload).toBeUndefined();

@@ -4854,7 +4854,7 @@ describe('activation proof with unrecoverable attachments (#1119)', () => {
         updatedAt: STAMP,
     });
 
-    it('activates when the trial tombstones a candidate blob this device never held bytes for', async () => {
+    it('activates and keeps the row live when the location lost a file that this device never held', async () => {
 
 
         const remoteTask = createTask('t-two-attachments', 'Two attachments');
@@ -4886,8 +4886,9 @@ describe('activation proof with unrecoverable attachments (#1119)', () => {
         expect(io.writeRemote).toHaveBeenCalledTimes(1);
         expect(harness.remote?.tasks[0]?.attachments).toEqual([
             expect.objectContaining({ id: 'attachment-ok', cloudKey: 'attachments/attachment-ok.txt' }),
-            expect.objectContaining({ id: 'attachment-404', deletedAt: '2026-07-02T00:00:00.000Z' }),
+            expect.objectContaining({ id: 'attachment-404', cloudKey: 'attachments/attachment-404.txt' }),
         ]);
+        expect(harness.remote?.tasks[0]?.attachments?.[1]?.deletedAt).toBeUndefined();
     });
 
     it('activates a sync folder whose blob has not arrived yet when this device holds no bytes', async () => {
