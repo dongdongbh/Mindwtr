@@ -478,6 +478,7 @@ async function assembleCaptureTask(
                 }
 
 
+                if (capture.note && parsed.props.description) taskProps.description = `${parsed.props.description}\n${capture.note}`;
                 if (capture.dueDate) taskProps.dueDate = capture.dueDate;
                 if (capture.startDate) taskProps.startTime = capture.startDate;
                 return taskProps;

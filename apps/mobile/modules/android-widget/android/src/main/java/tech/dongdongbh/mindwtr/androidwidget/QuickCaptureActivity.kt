@@ -257,6 +257,9 @@ class QuickCaptureActivity : AppCompatActivity() {
     outState.putString(STATE_CAPTURE_STATUS, audioSession.captureStatus)
     outState.putString(STATE_DEFAULT_DESTINATION, audioSession.defaultDestination?.toJson()?.toString())
     outState.putString(STATE_SELECTED_DESTINATION, audioSession.selectedDestination?.toJson()?.toString())
+    val textFitsSavedState = input.length() + description.length() <= MAX_SAVED_STATE_TEXT
+    input.isSaveEnabled = textFitsSavedState
+    description.isSaveEnabled = textFitsSavedState
     super.onSaveInstanceState(outState)
   }
 
@@ -398,12 +401,13 @@ class QuickCaptureActivity : AppCompatActivity() {
       "project" -> catalog?.projects?.firstOrNull { it.id == destination.destination.id }?.title
       else -> null
     }
+    val routedTitles = (lines ?: listOf(snapshot.title)).filter { title -> title.any { it in "+!/" } }
     val needsSelection = audioSession.selectedDestination == null &&
-      (lines ?: listOf(snapshot.title)).any(QuickCaptureDestination::requiresExplicitDestination)
+      routedTitles.any { QuickCaptureDestination.requiresExplicitDestination(PendingCaptureWriter.fitTitle(it)) }
     destinationButton.text = if (needsSelection) destinationLabels?.needsSelection ?: "Choose a destination to save."
       else "${destinationLabels?.destination ?: "Destination"}: ${destinationName ?: destinationLabels?.unavailable ?: "Unavailable"}"
     destinationButton.visibility = if (capturePayload.appLocked) View.GONE else View.VISIBLE
-    val destinationsKnown = lines?.all { audioSession.resolveDestination(it) != null } ?: (destination != null)
+    val destinationsKnown = destination != null && (lines == null || routedTitles.all { audioSession.resolveDestination(it) != null })
     save.isEnabled = save.isEnabled && (destinationsKnown || capturePayload.appLocked)
     save.alpha = if (save.isEnabled) 1f else 0.5f
     if (!input.isEnabled && contextPanel.visibility == View.VISIBLE) contextPanel.visibility = View.GONE
@@ -651,6 +655,7 @@ class QuickCaptureActivity : AppCompatActivity() {
   companion object {
     private const val TAG = "Mindwtr"
     private const val MAX_CONTEXT_MATCHES = 8
+    private const val MAX_SAVED_STATE_TEXT = 100_000
 
 
     internal fun contextChoices(options: List<WidgetPayload.SavedFilterOption>, text: String, query: String): List<Pair<String, String>> {

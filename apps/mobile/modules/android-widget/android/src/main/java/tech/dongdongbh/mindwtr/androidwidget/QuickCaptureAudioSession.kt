@@ -33,7 +33,7 @@ internal class QuickCaptureAudioSession(
     notifyChanged()
   }
 
-  fun resolveDestination(text: String = title) = QuickCaptureDestination.resolve(text, destinationCatalog, defaultDestination, selectedDestination)
+  fun resolveDestination(text: String = title) = QuickCaptureDestination.resolve(PendingCaptureWriter.fitTitle(text), destinationCatalog, defaultDestination, selectedDestination)
 
   var captureStatus: String? = PendingCaptureWriter.creationStatus(initialCaptureStatus)
     private set

@@ -23,6 +23,19 @@ object PendingCaptureWriter {
 
   fun creationStatus(value: String?): String? = value?.takeIf { it in CREATION_STATUSES }
 
+  internal fun fitTitle(text: String): String {
+    val title = text.trim()
+    if (title.length <= MAX_TITLE_LENGTH) return title
+    val wordEnd = (MAX_TITLE_LENGTH downTo 1).firstOrNull { title[it].isWhitespace() }
+    val end = wordEnd ?: if (title[MAX_TITLE_LENGTH - 1].isHighSurrogate()) MAX_TITLE_LENGTH - 1 else MAX_TITLE_LENGTH
+    return title.substring(0, end).trimEnd()
+  }
+
+  private fun noteWithTitleRest(text: String, title: String, note: String): String {
+    val rest = text.trim().substring(title.length).trimStart()
+    return if (rest.isEmpty()) note else listOf(rest, note).filter { it.isNotBlank() }.joinToString("\n")
+  }
+
   private fun JSONObject.putCaptureOptions(defaultStatus: String?, status: String?, destination: QuickCaptureDestination? = null) {
     creationStatus(defaultStatus)?.let { put("defaultStatus", it) }
     creationStatus(status)?.let { put("status", it) }
@@ -35,10 +48,10 @@ object PendingCaptureWriter {
 
   @Throws(IOException::class)
   internal fun write(filesDir: File, rawTitle: String, now: Date = Date(), note: String = "", defaultStatus: String? = null, status: String? = null, destination: QuickCaptureDestination? = null): File? {
-    val title = rawTitle.trim().take(MAX_TITLE_LENGTH).trim()
+    val title = fitTitle(rawTitle)
     if (title.isEmpty()) return null
 
-    return writeCapture(filesDir, title, SOURCE, now, note, defaultStatus, status, destination)
+    return writeCapture(filesDir, title, SOURCE, now, noteWithTitleRest(rawTitle, title, note), defaultStatus, status, destination)
   }
 
 
@@ -115,7 +128,8 @@ object PendingCaptureWriter {
       throw IOException("Audio capture is unavailable")
     }
 
-    val title = rawTitle.trim().take(MAX_TITLE_LENGTH).trim()
+    val title = fitTitle(rawTitle)
+    val fullNote = noteWithTitleRest(rawTitle, title, note)
     val json = JSONObject()
       .put("kind", "audio")
       .put("id", draft.id)
@@ -127,7 +141,7 @@ object PendingCaptureWriter {
       .apply { putCaptureOptions(defaultStatus, status, destination) }
       .apply {
         if (title.isNotEmpty()) put("title", title)
-        if (note.isNotBlank()) put("note", note)
+        if (fullNote.isNotBlank()) put("note", fullNote)
       }
       .toString()
     return publish(filesDir, draft.id, json)

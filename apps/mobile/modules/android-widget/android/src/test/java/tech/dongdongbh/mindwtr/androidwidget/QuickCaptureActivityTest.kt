@@ -204,6 +204,54 @@ class QuickCaptureActivityTest {
   }
 
   @Test
+  fun aLongPasteKeepsEveryLine() {
+    val lines = List(60) { "Line ${it + 1} of a long list that was pasted here" }
+    val host = controller().setup()
+    saveLines(host.get(), lines.joinToString("\n"))
+    question().getButton(AlertDialog.BUTTON_POSITIVE).performClick()
+    org.robolectric.shadows.ShadowLooper.idleMainLooper()
+
+    assertEquals(lines, queued().map { it.getString("title") })
+    host.pause().stop().destroy()
+  }
+
+  @Test
+  fun aLongFirstLineKeepsItsRestInTheDescriptionOfOneTask() {
+    val words = List(600) { "word$it" }
+    val host = controller().setup()
+    saveLines(host.get(), words.joinToString(" ") + "\nSecond line")
+    question().getButton(AlertDialog.BUTTON_NEUTRAL).performClick()
+    org.robolectric.shadows.ShadowLooper.idleMainLooper()
+
+    val json = queued().single()
+    val note = json.getString("note").lines()
+    assertEquals(words, "${json.getString("title")} ${note.first()}".split(" "))
+    assertEquals("Second line", note.last())
+    host.pause().stop().destroy()
+  }
+
+  @Test(timeout = 60_000)
+  fun aVeryLongTextStaysUsableAndNeverFillsTheSavedScreenState() {
+    val host = controller().setup()
+    val activity = host.get()
+    val input = activity.findViewById<EditText>(R.id.mindwtr_quick_capture_input)
+    fun savedStateBytes() = Bundle().let { state ->
+      host.saveInstanceState(state)
+      android.os.Parcel.obtain().run { writeBundle(state); dataSize().also { recycle() } }
+    }
+    input.setText("Plan +New " + "word ".repeat(60_000))
+    assertTrue(savedStateBytes() < 500_000)
+    assertEquals(300_010, activity.findViewById<EditText>(R.id.mindwtr_quick_capture_input).text.length)
+    input.setText("Short")
+    val state = Bundle()
+    host.saveInstanceState(state)
+    assertTrue(state.toString().isNotEmpty() && savedStateBytes() > 0)
+    activity.findViewById<Button>(R.id.mindwtr_quick_capture_save).performClick()
+    assertEquals("Short", queued().single().getString("title"))
+    host.pause().stop().destroy()
+  }
+
+  @Test
   fun aTaskThatNeedsADestinationStaysOpenAsOneTask() {
     val host = controller().setup()
     val activity = host.get()

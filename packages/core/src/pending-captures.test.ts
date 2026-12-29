@@ -440,6 +440,15 @@ describe('Android capture description persistence', () => {
         });
     });
 
+    it('keeps the typed description after the note command of the title', async () => {
+        await openStore([]);
+        const queue = fakeQueue({ [`${CAPTURE_ID}.json`]: {
+            id: CAPTURE_ID, title: 'Buy milk /note:the blue one', note: 'From the shop in town', source: 'android-quick-capture',
+        } });
+        await drainPendingCaptureQueue(storeDeps(queue.port));
+        expect(saved().tasks[0]).toMatchObject({ title: 'Buy milk', description: 'the blue one\nFrom the shop in town' });
+    });
+
     it('starts title lookup once when a saved URL survives a queue cleanup retry', async () => {
         await openStore([]);
         const title = 'https://example.org/article';
