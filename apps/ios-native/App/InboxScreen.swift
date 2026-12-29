@@ -750,6 +750,7 @@ struct InboxScreen: View {
     }
 
     private func menuListGoBack() async {
+        if model.heldWhileBusy(navigates: true, { await menuListGoBack() }) { return }
         if model.selectedSurface == .contexts { await model.closeContexts() }
         else if model.selectedSurface == .savedSearch { await model.closeSavedSearch() }
         else if model.selectedSurface == .widgetList { await model.closeWidgetList() }
@@ -769,7 +770,7 @@ struct InboxScreen: View {
             } label: {
                 AppIcon(name: "chevron", size: 24).rotationEffect(.degrees(90)).frame(width: 44, height: 44).contentShape(Rectangle())
             }
-            .buttonStyle(.plain).modifier(ModelDisabled { model.busy || model.retryNeeded })
+            .buttonStyle(.plain).modifier(ModelDisabled { model.busyShown || model.retryNeeded })
             .accessibilityLabel(model.label("common.back"))
             .accessibilityIdentifier(menuListPrefix + "-back")
         }

@@ -49192,19 +49192,19 @@ extension FoundationUITests {
     func testChecklistTickKeepsASavedSearchStill() {
         listStaysStill("menu-still-search", fields: [:], status: "next",
                        settings: ["savedSearches": [["id": "still-search", "name": "Still search", "query": "status:next"]]],
-                       steady: ["saved-search-sort", "saved-search-delete"], tapDuringSave: "saved-search-sort") {
+                       steady: ["saved-search-back", "saved-search-sort", "saved-search-delete"], tapDuringSave: "saved-search-sort") {
             $0.buttons["saved-search-write-cancel"]
         }
     }
 
     func testChecklistTickKeepsThePersonPageStill() {
-        listStaysStill("person", fields: ["assignedTo": "Robin"], status: "waiting", steady: ["person-all-tasks"],
+        listStaysStill("person", fields: ["assignedTo": "Robin"], status: "waiting", steady: ["person-back", "person-all-tasks"],
                        tapDuringSave: "person-all-tasks") { $0.textFields["search-input"] }
     }
 
     func testChecklistTickKeepsAWidgetListStill() {
-        listStaysStill("widget-list/next", fields: [:], status: "next", steady: ["task-title-still-neighbor"],
-                       tapDuringSave: "task-title-still-neighbor") { $0.buttons["task-view-close"] }
+        listStaysStill("widget-list/next", fields: [:], status: "next", steady: ["widget-list-back", "task-title-still-neighbor"],
+                       tapDuringSave: "widget-list-back") { $0.buttons["tab-focus"] }
     }
 
     private func draftSavedLineKeepsTheEditorStill(language: String, extra: [String] = [], limit: CGFloat) {
