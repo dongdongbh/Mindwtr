@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import type { Task } from '@mindwtr/core';
+import type { Task } from './types';
 
 import {
     MAX_REMEMBERED_PEOPLE,
     applyPersonAgendaOrder,
+    parsePersonAgendaOrders,
     rememberPersonAgendaOrder,
     sanitizePersonAgendaOrders,
 } from './person-agenda-order';
@@ -45,5 +46,13 @@ describe('sanitizePersonAgendaOrders', () => {
         expect(sanitizePersonAgendaOrders({ ana: ['a', 3, 'b'], bo: 'x', cy: [] }, {})).toEqual({ ana: ['a', 'b'] });
         expect(sanitizePersonAgendaOrders(['a'], {})).toEqual({});
         expect(sanitizePersonAgendaOrders(null, {})).toEqual({});
+    });
+});
+
+describe('parsePersonAgendaOrders', () => {
+    it('reads the text that the desktop app saved, and starts empty when it cannot be read', () => {
+        expect(parsePersonAgendaOrders('{"ana":["b","a"]}')).toEqual({ ana: ['b', 'a'] });
+        expect(parsePersonAgendaOrders('{"ana":["b"')).toEqual({});
+        expect(parsePersonAgendaOrders(null)).toEqual({});
     });
 });

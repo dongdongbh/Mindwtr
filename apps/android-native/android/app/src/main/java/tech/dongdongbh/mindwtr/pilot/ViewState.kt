@@ -17,6 +17,10 @@ const val PROJECT_SHOW_COMPLETED_KEY = "mindwtr:view:project-detail:show-complet
 
 const val PROJECTS_VIEW_KEY = "mindwtr:view:projects:v1"
 
+const val PERSON_ORDER_KEY = "mindwtr:view:person:v1"
+
+const val PERSON_LATER_OPEN_KEY = "mindwtr:view:person:later-open:v1"
+
 const val CHECKLIST_HIDE_DONE_KEY = "mindwtr:view:checklist:hide-done:v1"
 
 const val TASK_MORE_FIELDS_KEY = "mindwtr:view:taskMoreFields:v1"

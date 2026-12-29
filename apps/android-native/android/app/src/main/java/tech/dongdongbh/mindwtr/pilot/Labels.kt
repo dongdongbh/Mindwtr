@@ -10,7 +10,7 @@ import java.util.Collections
 
 
 val LABEL_KEYS = listOf(
-    "tab.inbox", "tab.next", "nav.projects",
+    "tab.inbox", "tab.next", "nav.projects", "people.page.open",
     "savedFilters.saveTitle", "savedFilters.namePlaceholder", "savedFilters.moveEarlier", "savedFilters.moveLater",
     "nav.addTask", "quickAdd.inputLabel", "quickAdd.bulkImportTextFile", "quickAdd.bulkImportTextFileLabel", "common.more", "common.retry", "common.restart", "common.appStopped", "common.done", "common.edit", "common.back", "taskEdit.moreFields",
     "agenda.laterToday", "calendar.chooseTask", "calendar.prevMonth", "calendar.nextMonth", "calendar.today", "calendar.year", "keybindings.toggleSidebar",

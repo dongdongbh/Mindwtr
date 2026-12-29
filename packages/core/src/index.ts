@@ -161,6 +161,7 @@ export {
     getRecentTaskTokensFromUsage,
 } from './task-token-usage';
 export * from './people';
+export * from './person-agenda-order';
 export * from './bulk-task-tokens';
 export * from './task-list-bulk-actions';
 export * from './contexts';

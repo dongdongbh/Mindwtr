@@ -6,11 +6,15 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -18,11 +22,13 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -51,6 +57,7 @@ fun WaitingList(model: InboxViewModel) = with(model.menu) {
 }
 
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun PersonFilter(model: InboxViewModel, shown: MenuPage) = with(model.menu) {
     val c = LocalTheme.current.colors
@@ -66,10 +73,20 @@ private fun PersonFilter(model: InboxViewModel, shown: MenuPage) = with(model.me
             }
             if (shown.collection("people").size < shown.collectionTotal("people")) MoreChip(idle) { loadCollection("people") }
         }
-        view.menuText("clearLabel")?.let { clear ->
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
             val shape = RoundedCornerShape(8.dp)
-            Text(clear, style = rnText(12, 600), color = c.text, modifier = Modifier.clip(shape).background(c.filterBg).rnBorder(1.dp, c.border, shape)
-                .clickable(enabled = idle, role = Role.Button) { person("") }.padding(horizontal = 8.dp, vertical = 4.dp))
+            view.optJSONObject("personPage")?.let { link ->
+                Row(Modifier.heightIn(min = 44.dp).clip(shape).background(c.filterBg).rnBorder(1.dp, c.border, shape)
+                    .clickable(enabled = idle, role = Role.Button) { openPerson(link.getString("person")) }.testTag("waiting-person-page")
+                    .padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(link.getString("label"), style = rnText(13, 600), color = c.tint, modifier = Modifier.weight(1f, fill = false))
+                    Icon(Lucide.ChevronRight, null, tint = c.tint, modifier = Modifier.size(16.dp))
+                }
+            }
+            view.menuText("clearLabel")?.let { clear ->
+                Text(clear, style = rnText(12, 600), color = c.text, modifier = Modifier.clip(shape).background(c.filterBg).rnBorder(1.dp, c.border, shape)
+                    .clickable(enabled = idle, role = Role.Button) { person("") }.padding(horizontal = 8.dp, vertical = 4.dp))
+            }
         }
     }
 }

@@ -131,12 +131,14 @@ fun MenuScreenHost(model: InboxViewModel, screen: MenuScreen) = with(model) {
                     MenuScreen.Settings -> menu.settings.title
 
                     MenuScreen.WidgetList -> menu.page?.view?.menuText("title").orEmpty()
+                    MenuScreen.Person -> menu.person.name
                     else -> t(screen.title)
                 }
                 if (screen != MenuScreen.Projects || openProjectId == null) MenuHeader(title, enabled = failedAction == null, onBack = menu::closeScreen,
                     area = if (showsAreaFilter(screen)) model else null,
 
-                    right = if (list == "reference" || list == "done") { { OverflowTrigger(plain = true) { menu.openDialog("overflow") } } } else null)
+                    right = if (list == "reference" || list == "done") { { OverflowTrigger(plain = true) { menu.openDialog("overflow") } } }
+                        else menu.page?.view?.optJSONObject("allTasks")?.takeIf { !menu.person.reordering }?.let { tasks -> { AllTasksButton(tasks.getString("label"), menu.idle, menu::openPersonTasks) } })
                 error?.let { message ->
                     FailureBanner(message) {
                         if (failedAction == null) RetryButton({ menu.retryRead() }, !busy, "read-retry")
@@ -160,6 +162,7 @@ fun MenuScreenHost(model: InboxViewModel, screen: MenuScreen) = with(model) {
                         "settings" -> SettingsList(model)
                         "savedSearch" -> SavedSearchList(model)
                         "widgetList" -> WidgetList(model)
+                        "person" -> PersonPage(model)
                     }
                     if (screen == MenuScreen.Projects) ProjectsTab(model, Modifier.fillMaxSize())
                     ToastCard(model, Modifier.align(Alignment.BottomCenter).padding(bottom = toastBottomAboveNavigationBar()))
@@ -216,6 +219,15 @@ fun OverflowTrigger(plain: Boolean = false, enabled: Boolean = true, onClick: ()
     Box(Modifier.size(44.dp).clip(shape).then(if (plain) Modifier else Modifier.background(c.filterBg).rnBorder(1.dp, c.border, shape))
         .clickable(enabled = enabled, role = Role.Button, onClick = onClick).semantics { contentDescription = label }, contentAlignment = Alignment.Center) {
         Icon(Lucide.MoreHorizontal, null, tint = c.secondaryText, modifier = Modifier.size(20.dp))
+    }
+}
+
+
+@Composable
+private fun AllTasksButton(label: String, enabled: Boolean, onClick: () -> Unit) {
+    Box(Modifier.size(44.dp).clip(CircleShape).clickable(enabled = enabled, role = Role.Button, onClick = onClick).semantics { contentDescription = label }
+        .testTag("person-all-tasks"), contentAlignment = Alignment.Center) {
+        Icon(Lucide.Search, null, tint = LocalTheme.current.colors.secondaryText, modifier = Modifier.size(20.dp))
     }
 }
 
