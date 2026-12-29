@@ -473,6 +473,16 @@ describe('mobile attachment common: pre-passes', () => {
     expect(item).toEqual(before);
   });
 
+  it('marks the first checksum of a waiting file, so the merge knows that it was never sent', async () => {
+    const { common, memory } = setup();
+    const hash = (await computeSha256Hex(bytes(9, 9)))!;
+    const waiting = attachment({ contentRev: 1, pendingContentUpload: true });
+    memory.put(waiting.uri!, bytes(9, 9));
+
+    expect(await common.prepareBespokeAttachmentContentCandidate(waiting, waiting.uri!)).toBe(true);
+    expect(waiting).toMatchObject({ fileHash: hash, contentRev: 1, pendingContentUpload: true, staleContentHash: hash });
+  });
+
   it('keeps an edited file in the check after the merge, and replaces exactly the old copy', async () => {
     const { common, memory } = setup();
     const OLD_HASH = (await computeSha256Hex(bytes(1, 2, 3)))!;

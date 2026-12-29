@@ -45,7 +45,7 @@ import {
 } from './sync-signatures';
 import { withoutFilesWaitingHere } from './sync-helpers';
 import { purgeExpiredTombstones } from './sync-tombstones';
-import { replacedByNewerVersion } from './attachment-change-detection';
+import { isWaitingContentNeverSent, replacedByNewerVersion } from './attachment-change-detection';
 import { isFileSyncGenerationOfOtherContent } from './attachment-paths';
 import { nextRevision, SYNC_BACKUP_RESTORE_REV_BY } from './sync-revision';
 import { normalizeRecurrenceForLoad, parseRRuleString } from './recurrence';
@@ -1018,6 +1018,7 @@ export function* mergeAppDataWithStatsPass(local: AppData, incoming: AppData, op
 
     let filesOnlyHereKept = 0;
     let addressesOfOtherContentReplaced = 0;
+    let neverSentEditsKept = 0;
     const mergeAttachments = (localAttachments?: Attachment[], incomingAttachments?: Attachment[]): Attachment[] | undefined => {
         const hadExplicitAttachments = localAttachments !== undefined || incomingAttachments !== undefined;
         const localList = localAttachments || [];
@@ -1088,8 +1089,15 @@ export function* mergeAppDataWithStatsPass(local: AppData, incoming: AppData, op
             const uploadedCopy = !hasOwnContent(localAttachment) && incomingAttachment.cloudKey
                 ? incomingAttachment
                 : !hasOwnContent(incomingAttachment) && localAttachment.cloudKey ? localAttachment : undefined;
+            const incomingHasOtherContentOfSameRev = localRev === incomingRev
+                && Boolean(incomingAttachment.fileHash)
+                && incomingAttachment.fileHash?.trim().toLowerCase() !== localAttachment.fileHash?.trim().toLowerCase();
+            const keepsNeverSentEdit = !uploadedCopy
+                && incomingHasOtherContentOfSameRev
+                && isWaitingContentNeverSent(localAttachment);
+            if (keepsNeverSentEdit) neverSentEditsKept += 1;
             const contentSource = uploadedCopy ?? (localRev === incomingRev
-                ? winner
+                ? (keepsNeverSentEdit ? localAttachment : winner)
                 : (localRev > incomingRev ? localAttachment : incomingAttachment));
             const contentRev = contentSource.contentRev;
 
@@ -1118,6 +1126,11 @@ export function* mergeAppDataWithStatsPass(local: AppData, incoming: AppData, op
 
 
             const localFileStatSource = localIdentitySurvived ? localAttachment : contentSource;
+            const localFileWasNeverIdentified = incomingHasOtherContentOfSameRev
+                && hasAvailableUri(localAttachment)
+                && !localAttachment.fileHash
+                && !localAttachment.staleContentHash
+                && (localAttachment.pendingContentUpload === true || !localAttachment.cloudKey);
 
 
             const hasRecordedFileStat = (attachment: Attachment) => attachment.contentMtimeMs !== undefined && attachment.contentSize !== undefined;
@@ -1125,17 +1138,21 @@ export function* mergeAppDataWithStatsPass(local: AppData, incoming: AppData, op
             const contentIsReplaced = Boolean(normalizedLocalFileHash && normalizedResolvedFileHash)
                 && normalizedLocalFileHash !== normalizedResolvedFileHash;
             const normalizedLocalStaleHash = contentIsReplaced ? replacedByNewerVersion(localStaleHash) : localStaleHash;
+            const stillWaitsForFirstUpload = localPendingIdentitySurvived
+                && !keepsNeverSentEdit
+                && isWaitingContentNeverSent(localAttachment);
             const staleContentHash = hasRecordedFileStat(localFileStatSource)
-                ? undefined
+                ? (stillWaitsForFirstUpload ? localAttachment.staleContentHash : undefined)
                 : localIdentitySurvived
                     ? localAttachment.staleContentHash
                     : hasRecordedFileStat(localAttachment)
                         ? normalizedLocalFileHash
-                        : normalizedLocalStaleHash || normalizedLocalFileHash;
+                        : normalizedLocalStaleHash || normalizedLocalFileHash
+                            || (localFileWasNeverIdentified ? normalizedResolvedFileHash : undefined);
             return {
                 cloudKey: resolveCloudKey(winner, localAttachment, incomingAttachment, contentSource),
                 fileHash,
-                contentRev,
+                contentRev: keepsNeverSentEdit ? localRev + 1 : contentRev,
                 contentMtimeMs: localFileStatSource.contentMtimeMs,
                 contentSize: localFileStatSource.contentSize,
                 pendingContentUpload: localPendingIdentitySurvived ? true : undefined,
@@ -1333,6 +1350,12 @@ export function* mergeAppDataWithStatsPass(local: AppData, incoming: AppData, op
         logInfo('Sync kept a file that only this device has', {
             scope: 'sync', force: true,
             context: { releaseCheck: 'v1.4.2/only-copy-kept', count: filesOnlyHereKept },
+        });
+    }
+    if (neverSentEditsKept > 0) {
+        logInfo('Sync merge kept a changed file that was never sent', {
+            scope: 'sync', force: true,
+            context: { releaseCheck: 'v1.4.2/never-sent-edit-kept', count: neverSentEditsKept },
         });
     }
     if (addressesOfOtherContentReplaced > 0) {

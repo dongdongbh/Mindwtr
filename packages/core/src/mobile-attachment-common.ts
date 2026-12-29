@@ -3,7 +3,7 @@
 
 import type { AppData, Attachment } from './types';
 import { holdSelfHostedFilesBesideEncryption } from './self-hosted-upload-hold';
-import { applyAttachmentContentStat, bumpAttachmentContentRevision, checkAttachmentContentChange, downloadPathOfAwayEdit, isStaleCopyOfRemoteWinner, isUnsentLocalEdit, keepUnsentLocalEdit, logUninstalledRemoteWinner } from './attachment-change-detection';
+import { applyAttachmentContentStat, bumpAttachmentContentRevision, checkAttachmentContentChange, downloadPathOfAwayEdit, isStaleCopyOfRemoteWinner, isUnsentLocalEdit, keepUnsentLocalEdit, logUninstalledRemoteWinner, recordWaitingContentIdentity } from './attachment-change-detection';
 import { computeSha256Hex, isSha256Hex } from './attachment-hash';
 import { isAttachmentPresenceRepairCandidate, repairMissingRemoteAttachments } from './attachment-presence-repair';
 import {
@@ -662,7 +662,7 @@ export const createMobileAttachmentCommon = (host: MobileAttachmentCommonHost) =
       try {
         const snapshotHash = snapshot.fileHash.trim().toLowerCase();
         if (!isSha256Hex(snapshotHash)) return false;
-        applyAttachmentContentStat(attachment, snapshot.stat, snapshotHash);
+        recordWaitingContentIdentity(attachment, snapshot.stat, snapshotHash);
         return true;
       } finally {
         await snapshot.dispose().catch((error) => {

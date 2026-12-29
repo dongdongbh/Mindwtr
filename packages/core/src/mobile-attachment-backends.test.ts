@@ -1164,10 +1164,13 @@ describe('WebDAV attachment pass', () => {
     beforeEach(() => { vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] }); clearAttachmentUploadGiveUps(); });
     afterEach(() => { vi.useRealTimers(); clearAttachmentUploadGiveUps(); });
 
-    const createUploads = (stream: boolean) => {
+    const createUploads = (stream: boolean, onPut?: () => void) => {
       let status = 500;
       let tries = 0;
-      const requests = stubWebdavServer(() => new Response(null, { status }));
+      const requests = stubWebdavServer(() => {
+        onPut?.();
+        return new Response(null, { status });
+      });
       const uploadAsync = async () => { tries += 1; return { status }; };
       const env = setup({ core: { withRetry }, ...(stream ? { createUploadTask: () => ({ uploadAsync }) } : {}) });
       env.memory.put(LOCAL_URI, LOCAL);
@@ -1175,7 +1178,9 @@ describe('WebDAV attachment pass', () => {
         const count = () => tries + requests.filter((request) => request.method === 'PUT').length;
         const before = count();
         const run = env.backends.syncWebdavAttachments(withAttachment(fileAttachment(fields)), webdavConfig, BASE_URL, signal).catch((error) => error);
-        for (let step = 0; step < 120; step += 1) {
+        let ended = false;
+        void run.then(() => { ended = true; });
+        while (!ended) {
           await vi.advanceTimersByTimeAsync(1000);
           await new Promise((resolve) => { setImmediate(resolve); });
         }
@@ -1202,9 +1207,8 @@ describe('WebDAV attachment pass', () => {
     });
 
     it('gets one try after a sync that a new change ended during the first pause', async () => {
-      const { sync } = createUploads(false);
       const controller = new AbortController();
-      setTimeout(() => controller.abort(), 1500);
+      const { sync } = createUploads(false, () => { setTimeout(() => controller.abort(), 500); });
 
       expect(await sync({}, controller.signal)).toBeLessThan(5);
       expect(await sync()).toBe(1);
