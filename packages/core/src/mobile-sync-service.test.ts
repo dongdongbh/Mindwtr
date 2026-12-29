@@ -2341,6 +2341,43 @@ describe('an attached file that cannot upload from this phone', () => {
     expect(phone.sentRows()).toMatchObject([{ id: 'big', cloudKey: synced.cloudKey, fileHash: synced.fileHash }]);
   });
 
+  it.each(names.flatMap((backend) => (['new', 'changed', 'too large'] as const).map((kind) => [backend, kind] as const)))(
+    'shows no sync conflict on %s while a %s file waits, nor after its upload', async (backend, kind) => {
+      const uri = kind === 'too large' ? BIG : SMALL;
+      const phone = createPhone(backend, [row('waits', uri)]);
+      let edits = 0;
+      const syncAfterAnEdit = async () => {
+        edits += 1;
+        phone.library.local.tasks[0] = {
+          ...phone.library.local.tasks[0]!, title: `edit ${edits}`, rev: edits, revBy: 'phone', updatedAt: new Date(Date.now() + edits).toISOString(),
+        };
+        const { success, stats } = await phone.sync();
+        const sent = phone.library.server.tasks.find((each) => each.id === 'typed-here')?.title === `edit ${edits}`;
+        return { success, sent, conflicts: stats?.tasks.conflicts, status: phone.library.local.settings.lastSyncStatus };
+      };
+      const clean = { success: true, sent: true, conflicts: 0, status: 'success' };
+      if (kind === 'changed') {
+        expect(await syncAfterAnEdit()).toEqual(clean);
+        const edited = new Uint8Array([4, 4]);
+        phone.memory.put(uri, edited);
+        Object.assign(phone.kept('waits'), { contentRev: 1, pendingContentUpload: true, fileHash: await computeSha256Hex(edited) });
+      }
+      const uploadsBefore = phone.library.uploads;
+      phone.library.uploadError = Object.assign(new Error('server busy'), { status: 503 });
+
+      for (let run = 0; run < 4; run += 1) expect(await syncAfterAnEdit()).toEqual(clean);
+      expect(getAttachmentUploadNoteKey(phone.kept('waits'))).toBe(kind === 'too large' ? 'attachments.fileTooLarge' : 'attachments.notUploadedYet');
+      expect(phone.library.uploads).toBe(uploadsBefore);
+
+      phone.library.uploadError = null;
+      if (kind === 'too large') phone.memory.put(uri, new Uint8Array([4, 4]));
+      for (let run = 0; run < 2; run += 1) expect(await syncAfterAnEdit()).toEqual(clean);
+      expect(phone.library.uploads).toBeGreaterThan(uploadsBefore);
+      expect(phone.sentRows()).toMatchObject([{ id: 'waits', cloudKey: expect.any(String) }]);
+      expect(getAttachmentUploadNoteKey(phone.kept('waits'))).toBeNull();
+    },
+  );
+
   describe('a file that the server cannot take for hours', () => {
     beforeEach(() => { vi.useFakeTimers({ now: Date.parse('2026-12-01T08:00:00.000Z'), toFake: ['Date', 'setTimeout', 'clearTimeout'] }); });
     afterEach(() => { vi.useRealTimers(); });

@@ -98,6 +98,13 @@ const isLiveFileNeverUploaded = (attachment: Attachment): boolean => (
     && !attachment.cloudKey?.trim()
 );
 
+export const withoutFilesWaitingHere = <T extends object>(local: T, remote: T): T => {
+    const localAttachments = (local as Partial<Task>).attachments;
+    const remoteIds = new Set((remote as Partial<Task>).attachments?.map((attachment) => attachment.id));
+    const attachments = localAttachments?.filter((attachment) => remoteIds.has(attachment.id) || !isLiveFileNeverUploaded(attachment));
+    return attachments?.length === localAttachments?.length ? local : { ...local, attachments };
+};
+
 export const countFilesNeverUploaded = (data: AppData): { missingHere: number; inTrash: number } => {
     const count = { missingHere: 0, inTrash: 0 };
     for (const owner of [...data.tasks, ...data.projects]) {
