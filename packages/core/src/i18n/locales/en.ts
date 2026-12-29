@@ -2174,6 +2174,8 @@ const labels = {
         'digest.morningBody': 'Open Mindwtr to plan your day.',
         'digest.eveningTitle': 'Evening review',
         'digest.eveningBody': 'Open Mindwtr to review and wrap up.',
+        'notifications.moreCameDue': '{{count}} more reminders came due',
+        'notifications.moreCameDueSingular': '{{count}} more reminder came due',
         'digest.weeklyReviewTitle': 'Weekly review',
         'digest.weeklyReviewBody': 'Open Mindwtr to review and reset your week.',
         'digest.dueToday': 'Due today',

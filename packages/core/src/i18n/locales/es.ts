@@ -2114,6 +2114,8 @@ export const esOverrides: Record<string, string> = {
 'digest.morningBody': "Abre Mindwtr para planear tu día.",
 'digest.eveningTitle': "Revisión nocturna",
 'digest.eveningBody': "Abre Mindwtr para revisar y acabar el día.",
+'notifications.moreCameDue': 'Ha llegado la hora de {{count}} recordatorios más',
+'notifications.moreCameDueSingular': 'Ha llegado la hora de {{count}} recordatorio más',
 'digest.weeklyReviewTitle': "Revisión semanal",
 'digest.weeklyReviewBody': "Abre Mindwtr para revisar y poner a punto tu semana.",
 'digest.dueToday': "Vence hoy",

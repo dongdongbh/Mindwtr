@@ -2137,6 +2137,8 @@ export const ukOverrides: Record<string, string> = {
     "digest.morningBody": "Відкрийте Mindwtr, щоб спланувати свій день.",
     "digest.eveningTitle": "Вечірній огляд",
     "digest.eveningBody": "Відкрийте Mindwtr, щоб переглянути та підсумувати.",
+    'notifications.moreCameDue': 'Настав час інших нагадувань: {{count}}',
+    'notifications.moreCameDueSingular': 'Настав час ще {{count}} нагадування',
     "digest.weeklyReviewTitle": "Щотижневий огляд",
     "digest.weeklyReviewBody": "Відкрийте Mindwtr, щоб переглянути та скинути свій тиждень.",
     "digest.dueToday": "Термін виконання сьогодні",

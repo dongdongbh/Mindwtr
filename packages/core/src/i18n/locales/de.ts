@@ -1519,6 +1519,8 @@ export const deOverrides: Record<string, string> = {
         'digest.morningBody': 'Öffne Mindwtr, um Deinen Tag zu planen.',
         'digest.eveningTitle': 'Abendliche Durchsicht',
         'digest.eveningBody': 'Öffne Mindwtr, um Deinen Tag Revue passieren zu lassen und zusammenzufassen.',
+        'notifications.moreCameDue': '{{count}} weitere Erinnerungen sind fällig geworden',
+        'notifications.moreCameDueSingular': '{{count}} weitere Erinnerung ist fällig geworden',
         'digest.weeklyReviewTitle': 'Wochendurchsicht',
         'digest.weeklyReviewBody': 'Öffne Mindwtr, um Deine Woche Revue passieren zu lassen und neue Ziele zu setzen.',
         'digest.dueToday': 'Heute fällig',

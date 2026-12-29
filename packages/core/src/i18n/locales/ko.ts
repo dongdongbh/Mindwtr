@@ -1819,6 +1819,8 @@ export const koOverrides: Record<string, string> = {
         'digest.morningBody': 'Mindwtr를 열어 하루를 계획하세요.',
         'digest.eveningTitle': '저녁 검토',
         'digest.eveningBody': 'Mindwtr를 열어 검토하고 마무리하세요.',
+        'notifications.moreCameDue': '다른 알림 {{count}}개의 시간이 되었습니다',
+        'notifications.moreCameDueSingular': '다른 알림 {{count}}개의 시간이 되었습니다',
         'digest.weeklyReviewTitle': '주간 검토',
         'digest.weeklyReviewBody': 'Mindwtr를 열어 한 주를 검토하고 재설정하세요.',
         'digest.dueToday': '오늘 마감',

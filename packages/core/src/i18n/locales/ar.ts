@@ -1384,6 +1384,8 @@ export const arOverrides: Record<string, string> = {
         'digest.morningBody': 'افتح Mindwtr للتخطيط ليومك.',
         'digest.eveningTitle': 'مراجعة مسائية',
         'digest.eveningBody': 'افتح Mindwtr للمراجعة والاختتام.',
+        'notifications.moreCameDue': 'تذكيرات أخرى حان موعدها: {{count}}',
+        'notifications.moreCameDueSingular': 'تذكير آخر حان موعده: {{count}}',
         'digest.weeklyReviewTitle': 'مراجعة أسبوعية',
         'digest.weeklyReviewBody': 'افتح Mindwtr لمراجعة أسبوعك وإعادة تعيينه.',
         'digest.dueToday': 'مستحق اليوم',

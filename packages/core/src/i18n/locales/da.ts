@@ -2226,6 +2226,8 @@ export const daOverrides: Record<string, string> = {
     'digest.morningBody': 'Åbn Mindwtr for at planlægge din dag.',
     'digest.eveningTitle': 'Aftenopsummering',
     'digest.eveningBody': 'Åbn Mindwtr for at gennemgå og afslutte.',
+    'notifications.moreCameDue': 'Tiden er kommet for {{count}} påmindelser mere',
+    'notifications.moreCameDueSingular': 'Tiden er kommet for {{count}} påmindelse mere',
     'digest.weeklyReviewTitle': 'Ugentlig gennemgang',
     'digest.weeklyReviewBody': 'Åbn Mindwtr for at gennemgå og nulstille din uge.',
     'digest.dueToday': 'Forfalder i dag',

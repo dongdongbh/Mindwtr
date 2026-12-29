@@ -2148,6 +2148,8 @@ export const svOverrides: Record<string, string> = {
         'digest.morningBody': 'Öppna Mindwtr för att planera din dag.',
         'digest.eveningTitle': 'Kvällsgenomgång',
         'digest.eveningBody': 'Öppna Mindwtr för att granska och avsluta dagen.',
+        'notifications.moreCameDue': 'Det är dags för {{count}} påminnelser till',
+        'notifications.moreCameDueSingular': 'Det är dags för {{count}} påminnelse till',
         'digest.weeklyReviewTitle': 'Veckogenomgång',
         'digest.weeklyReviewBody': 'Öppna Mindwtr för att granska och återställa din vecka.',
         'digest.dueToday': 'Förfaller idag',

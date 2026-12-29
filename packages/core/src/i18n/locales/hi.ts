@@ -1339,6 +1339,8 @@ export const hiOverrides: Record<string, string> = {
         'digest.morningBody': 'अपने दिन की योजना बनाने के लिए Mindwtr खोलें।',
         'digest.eveningTitle': 'शाम की समीक्षा',
         'digest.eveningBody': 'समीक्षा करने और समाप्त करने के लिए Mindwtr खोलें।',
+        'notifications.moreCameDue': '{{count}} और रिमाइंडर का समय हो गया',
+        'notifications.moreCameDueSingular': '{{count}} और रिमाइंडर का समय हो गया',
         'digest.weeklyReviewTitle': 'साप्ताहिक समीक्षा',
         'digest.weeklyReviewBody': 'अपने सप्ताह की समीक्षा और रीसेट करने के लिए Mindwtr खोलें।',
         'digest.dueToday': 'आज देय',

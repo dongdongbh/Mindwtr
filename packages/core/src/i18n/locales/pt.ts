@@ -1409,6 +1409,8 @@ export const ptOverrides: Record<string, string> = {
         'digest.morningBody': 'Abra Mindwtr para planejar seu dia.',
         'digest.eveningTitle': 'Revisão noturna',
         'digest.eveningBody': 'Abra Mindwtr para revisar e encerrar.',
+        'notifications.moreCameDue': 'Chegou a hora de mais {{count}} lembretes',
+        'notifications.moreCameDueSingular': 'Chegou a hora de mais {{count}} lembrete',
         'digest.weeklyReviewTitle': 'Revisão semanal',
         'digest.weeklyReviewBody': 'Abra Mindwtr para revisar e redefinir sua semana.',
         'digest.dueToday': 'Vencimento hoje',

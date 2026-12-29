@@ -1862,6 +1862,8 @@ export const viOverrides: Record<string, string> = {
         'digest.morningBody': 'Mở Mindwtr để lên kế hoạch cho ngày của bạn.',
         'digest.eveningTitle': 'Xem lại buổi tối',
         'digest.eveningBody': 'Mở Mindwtr để xem lại và kết thúc.',
+        'notifications.moreCameDue': 'Đã đến giờ của {{count}} lời nhắc khác',
+        'notifications.moreCameDueSingular': 'Đã đến giờ của {{count}} lời nhắc khác',
         'digest.weeklyReviewTitle': 'Xem lại hàng tuần',
         'digest.weeklyReviewBody': 'Mở Mindwtr để xem lại và đặt lại tuần của bạn.',
         'digest.dueToday': 'Đến hạn hôm nay',

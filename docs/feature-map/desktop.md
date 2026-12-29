@@ -544,7 +544,8 @@ Source: `apps/desktop/src` (Tauri + React). Labels come from `packages/core/src/
 
 - Reach: Settings › Notifications. Task reminders, Default task reminders, Start date reminders, Due date reminders, Review date reminders, Weekly review (Review day, Review time), Daily digest (Morning briefing, Evening review).
 - Code: `apps/desktop/src/components/views/settings/SettingsNotificationsPage.tsx`, `apps/desktop/src/lib/notification-service.tsx`
-- Checks: `e2e/advance-reminder.spec.ts`, `apps/desktop/src/components/views/settings/SettingsNotificationsPage.test.tsx`
+- After a pause (#1733): when the reminder check did not run for more than 5 minutes, for example because the computer slept, the next check shows the 3 newest reminders of the last 24 hours, one for each task, and one notification with the number of the others. The first check after the app starts shows no missed reminders.
+- Checks: `e2e/advance-reminder.spec.ts`, `apps/desktop/src/components/views/settings/SettingsNotificationsPage.test.tsx`, `apps/desktop/src/lib/notification-service.test.ts`
 
 ## Settings › Sync
 

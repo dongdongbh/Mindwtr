@@ -268,6 +268,153 @@ describe('desktop date-only reminders', () => {
     });
 });
 
+describe('desktop reminders after a long pause', () => {
+    const initial = useTaskStore.getState();
+    const processTimeZone = process.env.TZ;
+    const pausedAt = new Date('2026-06-17T09:00:00Z');
+    let delivered: ReturnType<typeof vi.fn<(...args: unknown[]) => void>>;
+
+    const minutesLater = (minutes: number) => new Date(pausedAt.getTime() + minutes * 60_000).toISOString();
+    const taskDue = (id: string, minutes: number, extra: Partial<Task> = {}): Task =>
+        ({ ...baseTask, id, title: id, dueDate: minutesLater(minutes), ...extra });
+    const setTasks = (tasks: Task[], settings: NotificationSettings = {}) =>
+        useTaskStore.setState({ _allTasks: tasks, _allProjects: [], settings: { notificationsEnabled: true, ...settings } });
+    const resumeAfter = async (minutes: number) => {
+        vi.setSystemTime(new Date(pausedAt.getTime() + minutes * 60_000));
+        await vi.advanceTimersByTimeAsync(15_000);
+    };
+    const titles = () => delivered.mock.calls.map(([title]) => title);
+
+    beforeEach(() => {
+        vi.useFakeTimers();
+        vi.setSystemTime(pausedAt);
+        delivered = vi.fn();
+        vi.stubGlobal('Notification', Object.assign(function (...args: unknown[]) { delivered(...args); }, { permission: 'granted' }));
+    });
+    afterEach(() => {
+        stopDesktopNotifications();
+        resetAppLockStoreForTests();
+        useTaskStore.setState(initial, true);
+        if (processTimeZone === undefined) delete process.env.TZ;
+        else process.env.TZ = processTimeZone;
+        vi.clearAllMocks();
+        vi.unstubAllGlobals();
+        vi.useRealTimers();
+    });
+
+    it.each([20, 120, 23 * 60])('shows a missed reminder once after a pause of %i minutes', async (minutes) => {
+        setTasks([taskDue('Call Ana', 1)]);
+        await startDesktopNotifications();
+        await resumeAfter(minutes);
+        expect(titles()).toEqual(['Call Ana']);
+        await vi.advanceTimersByTimeAsync(10 * 60_000);
+        expect(delivered).toHaveBeenCalledTimes(1);
+    });
+
+    it('leaves out a reminder that came due more than 24 hours ago', async () => {
+        setTasks([taskDue('Old', 1), taskDue('Recent', 20 * 60)]);
+        await startDesktopNotifications();
+        await resumeAfter(30 * 60);
+        expect(titles()).toEqual(['Recent']);
+    });
+
+    it.each([
+        { count: 4, combined: '1 more reminder came due' },
+        { count: 6, combined: '3 more reminders came due' },
+    ])('shows the 3 newest of $count reminders and counts the others in one', async ({ count, combined }) => {
+        setTasks(Array.from({ length: count }, (_, index) => taskDue(`Task ${index + 1}`, (index + 1) * 10)));
+        await startDesktopNotifications();
+        await resumeAfter(120);
+        expect(titles()).toEqual([combined, `Task ${count - 2}`, `Task ${count - 1}`, `Task ${count}`]);
+        await vi.advanceTimersByTimeAsync(10 * 60_000);
+        expect(delivered).toHaveBeenCalledTimes(4);
+        expect(logMock.logInfo).toHaveBeenCalledWith('Reminders checked after a pause', {
+            scope: 'notification',
+            force: true,
+            extra: { releaseCheck: 'v1.4.2/late-reminders', shown: '3', combined: String(count - 3), pauseMinutes: '120' },
+        });
+    });
+
+    it('shows only the newest missed reminder of a task that starts, repeats and comes due', async () => {
+        setTasks([taskDue('Report', 30, { startTime: minutesLater(5), repeatReminderMinutes: 10, dueReminderLeadMinutes: 15 })]);
+        await startDesktopNotifications();
+        await resumeAfter(55);
+        expect(delivered).toHaveBeenCalledTimes(1);
+        await vi.advanceTimersByTimeAsync(5 * 60_000);
+        expect(delivered).toHaveBeenCalledTimes(2);
+    });
+
+    it('shows an advance reminder only while the task is not due yet', async () => {
+        setTasks([taskDue('Not due yet', 90, { dueReminderLeadMinutes: 60 })]);
+        await startDesktopNotifications();
+        await resumeAfter(45);
+        expect(delivered.mock.calls.map(([, options]) => (options as NotificationOptions).body)).toEqual(['Advance reminder']);
+    });
+
+    it('shows a task that has only an advance reminder as due when its due time passed', async () => {
+        setTasks([taskDue('Only one', 40, { dueReminderLeadMinutes: 30, reminderPolicy: 'due' })]);
+        await startDesktopNotifications();
+        await resumeAfter(60);
+        expect(delivered).toHaveBeenCalledTimes(1);
+        expect((delivered.mock.calls[0][1] as NotificationOptions).body).toBe('Due date reminders');
+    });
+
+    it('shows nothing for a task that was completed, deleted or moved during the pause', async () => {
+        setTasks([taskDue('Done', 5), taskDue('Deleted', 6), taskDue('Moved', 7)]);
+        await startDesktopNotifications();
+        vi.setSystemTime(new Date(minutesLater(60)));
+        setTasks([
+            taskDue('Done', 5, { status: 'done' }),
+            taskDue('Deleted', 6, { deletedAt: minutesLater(10) }),
+            taskDue('Moved', 600),
+        ]);
+        await vi.advanceTimersByTimeAsync(15_000);
+        expect(delivered).not.toHaveBeenCalled();
+    });
+
+    it('shows no reminder again when the clock was set back during the pause', async () => {
+        setTasks([taskDue('Report', 10, { startTime: minutesLater(1), repeatReminderMinutes: 5 })]);
+        await startDesktopNotifications();
+        await vi.advanceTimersByTimeAsync(17 * 60_000);
+        expect(delivered).toHaveBeenCalledTimes(3);
+        await resumeAfter(0);
+        await vi.advanceTimersByTimeAsync(16 * 60_000);
+        expect(delivered).toHaveBeenCalledTimes(3);
+    });
+
+    it('shows a local reminder time only once when the time zone moves west during the pause', async () => {
+        process.env.TZ = 'America/New_York';
+        setTasks([{ ...baseTask, dueDate: '2026-06-17T05:01', repeatReminderMinutes: 5 }]);
+        await startDesktopNotifications();
+        await vi.advanceTimersByTimeAsync(7 * 60_000);
+        expect(delivered).toHaveBeenCalledTimes(2);
+        process.env.TZ = 'America/Los_Angeles';
+        await resumeAfter(3 * 60 - 1);
+        await vi.advanceTimersByTimeAsync(8 * 60_000);
+        expect(delivered).toHaveBeenCalledTimes(2);
+    });
+
+    it('names no task and no count while the app is locked', async () => {
+        resetAppLockStoreForTests({ enabled: true, locked: true });
+        setTasks(Array.from({ length: 5 }, (_, index) => taskDue(`Task ${index + 1}`, (index + 1) * 10)));
+        await startDesktopNotifications();
+        await resumeAfter(120);
+        expect(titles()).toEqual(Array(4).fill('Mindwtr reminder'));
+        expect(delivered.mock.calls.every(([, options]) => (options as NotificationOptions).body === undefined)).toBe(true);
+    });
+
+    it('sends the Weekly Review reminder when its evening passed during the pause', async () => {
+        const evening = new Date(2026, 5, 21, 17, 0);
+        vi.setSystemTime(evening);
+        setTasks([], { weeklyReviewEnabled: true, weeklyReviewDay: 0, weeklyReviewTime: '18:00' });
+        await startDesktopNotifications();
+        expect(delivered).not.toHaveBeenCalled();
+        vi.setSystemTime(new Date(2026, 5, 22, 8, 0));
+        await vi.advanceTimersByTimeAsync(60_000);
+        expect(titles()).toEqual(['Weekly review']);
+    });
+});
+
 describe('desktop notification service', () => {
     it('includes the reminder type before the task description', () => {
         const task: Task = {
@@ -309,68 +456,63 @@ describe('resolveDueRepeatToFire', () => {
     it('uses the inherited default for due repeats and keeps explicit Send authoritative', () => {
         const now = new Date('2026-06-17T09:20:05.000Z');
         const task = { ...repeatTask, reminderPolicy: 'inherit' as const };
-        expect(resolveDueRepeatToFire(task, now, undefined, { ...opts, taskReminderDefault: 'skip' })).toBeNull();
-        expect(resolveDueRepeatToFire(task, now, undefined, { ...opts, taskReminderDefault: 'send' })).toMatchObject({ index: 2 });
-        expect(resolveDueRepeatToFire({ ...task, reminderPolicy: 'send' }, now, undefined, { ...opts, taskReminderDefault: 'skip' })).toMatchObject({ index: 2 });
+        expect(resolveDueRepeatToFire(task, now, { ...opts, taskReminderDefault: 'skip' })).toBeNull();
+        expect(resolveDueRepeatToFire(task, now, { ...opts, taskReminderDefault: 'send' })).toMatchObject({ repeatIndex: 2 });
+        expect(resolveDueRepeatToFire({ ...task, reminderPolicy: 'send' }, now, { ...opts, taskReminderDefault: 'skip' })).toMatchObject({ repeatIndex: 2 });
     });
 
     it('fires the occurrence just reached, within one poll window', () => {
 
         const now = new Date('2026-06-17T09:20:05.000Z');
-        expect(resolveDueRepeatToFire(repeatTask, now, undefined, opts)).toEqual({
-            key: '2026-06-17T09:00:00.000Z#2',
-            index: 2,
+        expect(resolveDueRepeatToFire(repeatTask, now, opts)).toMatchObject({
+            dedupeKey: '2026-06-17T09:00:00.000Z#2',
+            repeatIndex: 2,
             scheduledAt: new Date('2026-06-17T09:20:00.000Z'),
         });
-    });
-
-    it('does not re-fire the same occurrence (dedup by key)', () => {
-        const now = new Date('2026-06-17T09:20:05.000Z');
-        expect(resolveDueRepeatToFire(repeatTask, now, '2026-06-17T09:00:00.000Z#2', opts)).toBeNull();
     });
 
     it('invalidates dedup when the due time changes', () => {
         const moved = { ...repeatTask, dueDate: '2026-06-17T10:00:00.000Z' };
         const now = new Date('2026-06-17T10:20:05.000Z');
 
-        expect(resolveDueRepeatToFire(moved, now, '2026-06-17T09:00:00.000Z#2', opts)).toEqual({
-            key: '2026-06-17T10:00:00.000Z#2',
-            index: 2,
+        expect(resolveDueRepeatToFire(moved, now, opts)).toMatchObject({
+            dedupeKey: '2026-06-17T10:00:00.000Z#2',
+            repeatIndex: 2,
             scheduledAt: new Date('2026-06-17T10:20:00.000Z'),
         });
     });
 
     it('returns null before the first repeat occurrence', () => {
         const now = new Date('2026-06-17T09:05:00.000Z');
-        expect(resolveDueRepeatToFire(repeatTask, now, undefined, opts)).toBeNull();
+        expect(resolveDueRepeatToFire(repeatTask, now, opts)).toBeNull();
     });
 
     it('skips an occurrence missed beyond the poll window (desktop was not polling)', () => {
 
         const now = new Date('2026-06-17T09:10:30.000Z');
-        expect(resolveDueRepeatToFire(repeatTask, now, undefined, opts)).toBeNull();
+        expect(resolveDueRepeatToFire(repeatTask, now, opts)).toBeNull();
     });
 
     it('fires an occurrence missed inside a widened poll window (throttled tab)', () => {
 
 
         const now = new Date('2026-06-17T09:10:30.000Z');
-        expect(resolveDueRepeatToFire(repeatTask, now, undefined, { ...opts, catchUpMs: 60_000 })).toEqual({
-            key: '2026-06-17T09:00:00.000Z#1',
-            index: 1,
+        expect(resolveDueRepeatToFire(repeatTask, now, { ...opts, catchUpMs: 60_000 })).toMatchObject({
+            dedupeKey: '2026-06-17T09:00:00.000Z#1',
+            repeatIndex: 1,
             scheduledAt: new Date('2026-06-17T09:10:00.000Z'),
         });
     });
 
     it('returns null when due-date notifications are disabled', () => {
         const now = new Date('2026-06-17T09:20:05.000Z');
-        expect(resolveDueRepeatToFire(repeatTask, now, undefined, { includeDueDate: false })).toBeNull();
+        expect(resolveDueRepeatToFire(repeatTask, now, { includeDueDate: false })).toBeNull();
     });
 
     it('never fires repeat reminders for a task that suppresses Mindwtr reminders (#885)', () => {
         const suppressed = { ...repeatTask, suppressMindwtrReminders: true };
         const now = new Date('2026-06-17T09:20:05.000Z');
-        expect(resolveDueRepeatToFire(suppressed, now, undefined, opts)).toBeNull();
+        expect(resolveDueRepeatToFire(suppressed, now, opts)).toBeNull();
     });
 });
 
@@ -386,8 +528,9 @@ describe('resolvePollCatchUpMs', () => {
         expect(resolvePollCatchUpMs(nowMs, nowMs - 60_000)).toBe(60_000);
     });
 
-    it('caps the gap so a window reopened after a suspend does not empty a queue of stale reminders', () => {
-        expect(resolvePollCatchUpMs(nowMs, nowMs - 3 * 60 * 60_000)).toBe(5 * 60_000);
+    it('covers a pause of hours, at most 24', () => {
+        expect(resolvePollCatchUpMs(nowMs, nowMs - 3 * 60 * 60_000)).toBe(3 * 60 * 60_000);
+        expect(resolvePollCatchUpMs(nowMs, nowMs - 30 * 60 * 60_000)).toBe(24 * 60 * 60_000);
     });
 
     it('never narrows the normal window when a data change triggers an early check', () => {
