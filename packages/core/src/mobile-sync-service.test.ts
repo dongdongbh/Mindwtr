@@ -21,6 +21,7 @@ import { createMobileAttachmentFiles } from './mobile-attachment-files';
 import { createMobileCloudKitAttachmentSync } from './mobile-cloudkit-attachment-sync';
 import { createMemoryFileSystem, createRecordingLog, MANAGED } from './__fixtures__/mobile-attachment-fakes';
 import { getBaseSyncUrl, getCloudBaseUrl } from './attachment-paths';
+import { createNextRecurringTask } from './recurrence';
 import { createWebdavCapabilityProofStore } from './webdav-capability-proof';
 import { SYNC_BACKEND_KEY, SYNC_ENCRYPTION_KEY_KEY, SYNC_ENCRYPTION_STATE_KEY, WEBDAV_PASSWORD_KEY, WEBDAV_URL_KEY, WEBDAV_USERNAME_KEY, CLOUD_PROVIDER_KEY, CLOUD_URL_KEY, CLOUD_TOKEN_KEY, SYNC_PATH_KEY } from './sync-storage-keys';
 import type { AppData, Attachment } from './types';
@@ -2375,6 +2376,55 @@ describe('an attached file that cannot upload from this phone', () => {
       expect(phone.library.uploads).toBeGreaterThan(uploadsBefore);
       expect(phone.sentRows()).toMatchObject([{ id: 'waits', cloudKey: expect.any(String) }]);
       expect(getAttachmentUploadNoteKey(phone.kept('waits'))).toBeNull();
+    },
+  );
+
+  const waysToAnUnknownRow: Record<string, (phone: ReturnType<typeof createPhone>) => string> = {
+    'the next repeat of a task with a waiting changed file': (phone) => {
+      const done = phone.library.local.tasks[1]!;
+      const next = createNextRecurringTask({ ...done, recurrence: 'daily', dueDate: '2026-12-01' }, '2026-12-01T12:00:00.000Z', 'next')!;
+      phone.library.local.tasks.push(next);
+      return next.id;
+    },
+    'a restored task that was deleted for good': (phone) => {
+      phone.library.server.tasks = phone.library.server.tasks.filter((each) => each.id !== 'with-files');
+      return 'with-files';
+    },
+    'a file that went up before the library was written, and changed since': (phone) => {
+      phone.library.server.tasks.find((each) => each.id === 'with-files')!.attachments = [];
+      return 'with-files';
+    },
+  };
+
+  it.each(names.flatMap((backend) => Object.keys(waysToAnUnknownRow).map((way) => [backend, way] as const)))(
+    'syncs every other change on %s while the server does not know the row of %s, and sends the file later', async (backend, way) => {
+      const phone = createPhone(backend, [row('waits', SMALL)]);
+      expect(await phone.sync()).toMatchObject({ success: true });
+      const edited = new Uint8Array([4, 4]);
+      const editedHash = await computeSha256Hex(edited);
+      phone.memory.put(SMALL, edited);
+      Object.assign(phone.kept('waits'), { contentRev: 1, pendingContentUpload: true, fileHash: editedHash });
+      phone.library.uploadError = Object.assign(new Error('server busy'), { status: 503 });
+      const ownerId = waysToAnUnknownRow[way]!(phone);
+      const fileHere = () => phone.library.local.tasks.find((each) => each.id === ownerId)!.attachments![0]!;
+      const fileThere = () => phone.library.server.tasks.find((each) => each.id === ownerId)?.attachments ?? [];
+
+      for (let run = 1; run <= 4; run += 1) {
+        phone.library.local.tasks[0] = {
+          ...phone.library.local.tasks[0]!, title: `edit ${run}`, rev: run, revBy: 'phone', updatedAt: new Date(Date.now() + run).toISOString(),
+        };
+        expect(await phone.sync()).toMatchObject({ success: true, stats: { tasks: { conflicts: 0 } } });
+        expect(phone.library.server.tasks.find((each) => each.id === 'typed-here')?.title).toBe(`edit ${run}`);
+        expect(fileThere()).toEqual([]);
+        expect(fileHere()).toMatchObject({ uri: SMALL, pendingContentUpload: true, fileHash: editedHash });
+        expect(getAttachmentUploadNoteKey(fileHere())).toBe('attachments.notUploadedYet');
+      }
+
+      phone.library.uploadError = null;
+      expect(await phone.sync()).toMatchObject({ success: true });
+      expect(fileThere()).toMatchObject([{ id: fileHere().id, cloudKey: expect.any(String), fileHash: editedHash }]);
+      expect(phone.memory.read(SMALL)).toEqual(edited);
+      expect(getAttachmentUploadNoteKey(fileHere())).toBeNull();
     },
   );
 

@@ -98,10 +98,18 @@ const isLiveFileNeverUploaded = (attachment: Attachment): boolean => (
     && !attachment.cloudKey?.trim()
 );
 
+const isWaitingContentReplacement = (attachment: Attachment): boolean => (
+    attachment.kind === 'file' && !attachment.deletedAt && Boolean(attachment.cloudKey?.trim()) && attachment.pendingContentUpload === true
+);
+
+const isHeldFile = (attachment: Attachment): boolean => (
+    isLiveFileNeverUploaded(attachment) || isWaitingContentReplacement(attachment)
+);
+
 export const withoutFilesWaitingHere = <T extends object>(local: T, remote: T): T => {
     const localAttachments = (local as Partial<Task>).attachments;
     const remoteIds = new Set((remote as Partial<Task>).attachments?.map((attachment) => attachment.id));
-    const attachments = localAttachments?.filter((attachment) => remoteIds.has(attachment.id) || !isLiveFileNeverUploaded(attachment));
+    const attachments = localAttachments?.filter((attachment) => remoteIds.has(attachment.id) || !isHeldFile(attachment));
     return attachments?.length === localAttachments?.length ? local : { ...local, attachments };
 };
 
@@ -118,36 +126,26 @@ export const countFilesNeverUploaded = (data: AppData): { missingHere: number; i
     return count;
 };
 
-const isWaitingContentReplacement = (attachment: Attachment): boolean => (
-    attachment.kind === 'file' && !attachment.deletedAt && Boolean(attachment.cloudKey?.trim()) && attachment.pendingContentUpload === true
-);
-
-const isHeldFile = (attachment: Attachment): boolean => (
-    isLiveFileNeverUploaded(attachment) || isWaitingContentReplacement(attachment)
-);
-
-const withRemoteRowsOfHeldFiles = <T extends Task | Project>(owners: T[], remoteOwners: T[]): T[] => {
+const withRemoteRowsOfHeldFiles = <T extends Task | Project>(owners: T[], remoteOwners: T[], leaveOutUnknown: boolean): T[] => {
     const remoteRows = new Map(remoteOwners.flatMap((owner) => (owner.attachments ?? [])
         .filter((attachment) => attachment.deletedAt || attachment.cloudKey?.trim())
         .map((attachment) => [`${owner.id}|${attachment.id}`, attachment] as const)));
-    if (remoteRows.size === 0) return owners;
     let replaced = false;
     const next = owners.map((owner) => {
         if (owner.purgedAt || !owner.attachments) return owner;
-        const attachments = owner.attachments.map((attachment) => (
-            isHeldFile(attachment) ? remoteRows.get(`${owner.id}|${attachment.id}`) ?? attachment : attachment
+        if (!owner.attachments.some(isHeldFile)) return owner;
+        const attachments = owner.attachments.flatMap((attachment) => (
+            isHeldFile(attachment) ? remoteRows.get(`${owner.id}|${attachment.id}`) ?? (leaveOutUnknown ? [] : attachment) : attachment
         ));
-        if (attachments.every((attachment, index) => attachment === owner.attachments![index])) return owner;
         replaced = true;
         return { ...owner, attachments };
     });
     return replaced ? next : owners;
 };
 
-export const keepRemoteRowsOfHeldFiles = (data: AppData, remote: AppData | null): AppData => {
-    if (!remote) return data;
-    const tasks = withRemoteRowsOfHeldFiles(data.tasks, remote.tasks);
-    const projects = withRemoteRowsOfHeldFiles(data.projects, remote.projects);
+export const keepRemoteRowsOfHeldFiles = (data: AppData, remote: AppData | null, leaveOutUnknown: boolean): AppData => {
+    const tasks = withRemoteRowsOfHeldFiles(data.tasks, remote?.tasks ?? [], leaveOutUnknown);
+    const projects = withRemoteRowsOfHeldFiles(data.projects, remote?.projects ?? [], leaveOutUnknown);
     return tasks === data.tasks && projects === data.projects ? data : { ...data, tasks, projects };
 };
 
