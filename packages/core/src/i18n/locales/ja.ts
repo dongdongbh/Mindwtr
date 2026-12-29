@@ -3530,6 +3530,7 @@ export const jaOverrides: Record<string, string> = {
     "os.launcherSearch.turnOff": "オフにする",
     "os.launcherSearch.homeFirst": "Kvaesitso をデフォルトのホームアプリに設定してください。",
     "os.launcherSearch.exposeFirst": "Mindwtr の「設定」›「一般」で「システム検索に表示する」をオンにしてください。",
+    "os.launcherSearch.appLockOn": "「アプリロック」がオンの間、Mindwtr はここに何も表示しません。ここで検索するには、Mindwtr の「設定」›「一般」で「アプリロック」をオフにしてください。",
     "os.quickAction.addTask": "タスクを追加",
     "os.quickAction.addTaskSubtitle": "インボックスにタスクを追加",
     "os.permission.microphone": "Mindwtr はボイスメモを録音するためにマイクを使用します。",

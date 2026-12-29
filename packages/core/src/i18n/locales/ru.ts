@@ -1992,6 +1992,7 @@ export const ruOverrides: Record<string, string> = {
     "os.launcherSearch.turnOff": "Выключить",
     "os.launcherSearch.homeFirst": "Сделайте Kvaesitso главным экраном по умолчанию.",
     "os.launcherSearch.exposeFirst": "Включите «Показывать в системном поиске» в Mindwtr: Настройки › Общий.",
+    "os.launcherSearch.appLockOn": "Пока включена «Блокировка приложения», Mindwtr ничего здесь не показывает. Чтобы искать здесь, отключите её в Mindwtr: Настройки › Общий › «Блокировка приложения».",
     "os.quickAction.addTask": "Добавить задачу",
     "os.quickAction.addTaskSubtitle": "Добавить задачу во «Входящие»",
     "os.permission.microphone": "Mindwtr использует микрофон для записи голосовых заметок.",

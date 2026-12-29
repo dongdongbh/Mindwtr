@@ -70,6 +70,13 @@ class KvaesitsoTest {
     }
   }
 
+  @Test fun theSetupMessageNamesWhatReallyStopsTheSearch() {
+    assertEquals(R.string.kvaesitso_home_first, launcherSetupMessage(isHome = false, exposed = false, appLocked = true))
+    assertEquals(R.string.kvaesitso_expose_first, launcherSetupMessage(isHome = true, exposed = false, appLocked = true))
+    assertEquals(R.string.kvaesitso_app_lock_on, launcherSetupMessage(isHome = true, exposed = true, appLocked = true))
+    for (appLocked in listOf(false, null)) assertNull(launcherSetupMessage(isHome = true, exposed = true, appLocked = appLocked))
+  }
+
   @Test fun anUntitledItemOpensTheSameItem() {
     assertEquals("mindwtr://open?project=a%20b", untitledItem("project:a b", "mindwtr")?.deepLink)
     for (id in listOf("area:1", "task:", "task", "")) assertNull(untitledItem(id, "mindwtr"))

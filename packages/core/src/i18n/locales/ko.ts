@@ -3026,6 +3026,7 @@ export const koOverrides: Record<string, string> = {
     "os.launcherSearch.turnOff": "끄기",
     "os.launcherSearch.homeFirst": "Kvaesitso를 기본 홈 앱으로 설정하세요.",
     "os.launcherSearch.exposeFirst": "Mindwtr의 설정 › 일반에서 “시스템 검색에 노출”을 켜세요.",
+    "os.launcherSearch.appLockOn": "“앱 잠금”이 켜져 있는 동안 Mindwtr는 여기에 아무것도 표시하지 않습니다. 여기서 검색하려면 Mindwtr의 설정 › 일반에서 “앱 잠금”을 끄세요.",
     "os.quickAction.addTask": "할 일 추가",
     "os.quickAction.addTaskSubtitle": "수집함에 할 일 추가",
     "os.permission.microphone": "Mindwtr는 음성 메모를 녹음하기 위해 마이크를 사용합니다.",

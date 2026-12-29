@@ -244,6 +244,7 @@ const ANDROID_RESOURCES: Record<string, string> = {
     kvaesitso_turn_off: 'os.launcherSearch.turnOff',
     kvaesitso_home_first: 'os.launcherSearch.homeFirst',
     kvaesitso_expose_first: 'os.launcherSearch.exposeFirst',
+    kvaesitso_app_lock_on: 'os.launcherSearch.appLockOn',
     kvaesitso_task: 'search.resultTask',
     kvaesitso_project: 'search.resultProject',
 };

@@ -2821,6 +2821,7 @@ export const frOverrides: Record<string, string> = {
     "os.launcherSearch.turnOff": "Désactiver",
     "os.launcherSearch.homeFirst": "Choisissez Kvaesitso comme application d’accueil par défaut.",
     "os.launcherSearch.exposeFirst": "Activez « Exposer à la recherche système » dans Mindwtr, sous Paramètres › Général.",
+    "os.launcherSearch.appLockOn": "Mindwtr n’affiche rien ici tant que « Verrouillage de l’app » est activé. Pour chercher ici, désactivez « Verrouillage de l’app » dans Mindwtr, sous Paramètres › Général.",
     "os.quickAction.addTask": "Ajouter une tâche",
     "os.quickAction.addTaskSubtitle": "Ajouter une tâche à la boîte de réception",
     "os.permission.microphone": "Mindwtr utilise le micro pour enregistrer des notes vocales.",

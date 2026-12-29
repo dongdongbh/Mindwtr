@@ -26,6 +26,7 @@ import tech.dongdongbh.mindwtr.pilot.core.AppSearchIndexNotFilled
 import tech.dongdongbh.mindwtr.pilot.core.CoreHost
 import tech.dongdongbh.mindwtr.pilot.core.MindwtrAppSearchDoc
 import tech.dongdongbh.mindwtr.pilot.core.MindwtrAppSearchIndex
+import tech.dongdongbh.mindwtr.pilot.core.RnKeyValue
 
 private const val launcher = "de.mm20.launcher2.release"
 private const val requestPermission = "de.mm20.launcher2.plugin.REQUEST_PERMISSION"
@@ -52,6 +53,13 @@ internal fun hasAccess(caller: String?, allowed: Boolean, supported: Boolean) =
 
 internal fun canSearch(caller: String?, home: String?, allowed: Boolean, supported: Boolean) =
   hasAccess(caller, allowed, supported) && home == caller
+
+internal fun launcherSetupMessage(isHome: Boolean, exposed: Boolean, appLocked: Boolean?): Int? = when {
+  !isHome -> R.string.kvaesitso_home_first
+  !exposed -> R.string.kvaesitso_expose_first
+  appLocked == true -> R.string.kvaesitso_app_lock_on
+  else -> null
+}
 
 internal fun launcherQuery(raw: String?): String? = raw?.trim()?.takeIf { it.length in 2..100 }
   ?.split(Regex("[^\\p{L}\\p{M}\\p{N}]+"))?.filter { it.isNotEmpty() }
@@ -139,17 +147,17 @@ class KvaesitsoProvider : ContentProvider() {
     }
   }
 
-  private fun sharesNothing(app: Context) =
-    asMindwtr { runCatching { MindwtrAppSearchIndex.launcherResults(app, "", null).isEmpty() }.getOrDefault(false) }
+  private fun isExposed(app: Context): Boolean {
+    val settings = app.getDatabasePath("RKStorage")
+    return settings.exists() && runCatching { RnKeyValue(settings).get("mindwtr:appSearchIndexingEnabled") == "true" }.getOrDefault(true)
+  }
 
   private fun state(app: Context): Bundle {
     if (!hasAccess(callingPackage, isAllowed(app), MindwtrAppSearchIndex.isSupported())) throw SecurityException("Mindwtr search is not allowed for this app")
-    val (message, step) = when {
-      home(app) != launcher -> R.string.kvaesitso_home_first to Intent(Settings.ACTION_HOME_SETTINGS)
-      sharesNothing(app) -> R.string.kvaesitso_expose_first to Intent(Intent.ACTION_VIEW,
-        Uri.parse("${app.getString(R.string.mindwtr_link_scheme)}:///settings?settingsScreen=general")).setPackage(app.packageName)
-      else -> return Bundle().apply { putString("type", "Ready") }
-    }
+    val message = launcherSetupMessage(home(app) == launcher, isExposed(app), WidgetPayloadStore.publishedAppLock(app))
+      ?: return Bundle().apply { putString("type", "Ready") }
+    val step = if (message == R.string.kvaesitso_home_first) Intent(Settings.ACTION_HOME_SETTINGS)
+      else Intent(Intent.ACTION_VIEW, Uri.parse("${app.getString(R.string.mindwtr_link_scheme)}:///settings?settingsScreen=general")).setPackage(app.packageName)
     return Bundle().apply {
       putString("type", "SetupRequired")
       putString("message", app.getString(message))

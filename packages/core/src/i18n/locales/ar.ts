@@ -2023,6 +2023,7 @@ export const arOverrides: Record<string, string> = {
     "os.launcherSearch.turnOff": "إيقاف",
     "os.launcherSearch.homeFirst": "عيّن Kvaesitso تطبيق الشاشة الرئيسية الافتراضي.",
     "os.launcherSearch.exposeFirst": "فعّل «إتاحة البحث في نظام أندرويد» في Mindwtr ضمن إعدادات › عام.",
+    "os.launcherSearch.appLockOn": "لا يعرض Mindwtr شيئًا هنا ما دام «قفل التطبيق» مفعّلًا. للبحث هنا، أوقف «قفل التطبيق» في Mindwtr ضمن إعدادات › عام.",
     "os.quickAction.addTask": "إضافة مهمة",
     "os.quickAction.addTaskSubtitle": "إضافة مهمة إلى البريد الوارد",
     "os.permission.microphone": "يستخدم Mindwtr الميكروفون لتسجيل الملاحظات الصوتية.",

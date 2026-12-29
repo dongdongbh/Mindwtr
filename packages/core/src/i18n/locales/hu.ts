@@ -3448,6 +3448,7 @@ export const huOverrides: Record<string, string> = {
     "os.launcherSearch.turnOff": "Kikapcsolás",
     "os.launcherSearch.homeFirst": "Állítsa be a Kvaesitsót alapértelmezett kezdőképernyő-alkalmazásnak.",
     "os.launcherSearch.exposeFirst": "Kapcsolja be a Mindwtrben: Beállítások › Általános › „Megjelenítés a rendszerkeresésben”.",
+    "os.launcherSearch.appLockOn": "Amíg az „Alkalmazászár” be van kapcsolva, a Mindwtr itt nem mutat semmit. Ha itt szeretne keresni, kapcsolja ki a Mindwtrben: Beállítások › Általános › „Alkalmazászár”.",
     "os.quickAction.addTask": "Feladat hozzáadása",
     "os.quickAction.addTaskSubtitle": "Feladat hozzáadása a beérkezettekhez",
     "os.permission.microphone": "A Mindwtr a mikrofont hangjegyzetek rögzítésére használja.",

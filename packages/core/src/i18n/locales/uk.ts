@@ -3444,6 +3444,7 @@ export const ukOverrides: Record<string, string> = {
     "os.launcherSearch.turnOff": "Вимкнути",
     "os.launcherSearch.homeFirst": "Зробіть Kvaesitso головним екраном за замовчуванням.",
     "os.launcherSearch.exposeFirst": "Увімкніть «Показувати в системному пошуку» у Mindwtr: Налаштування › Загальний.",
+    "os.launcherSearch.appLockOn": "Поки ввімкнено «Блокування програми», Mindwtr нічого тут не показує. Щоб шукати тут, вимкніть його в Mindwtr: Налаштування › Загальний › «Блокування програми».",
     "os.quickAction.addTask": "Додати завдання",
     "os.quickAction.addTaskSubtitle": "Додати завдання у «Вхідні»",
     "os.permission.microphone": "Mindwtr використовує мікрофон для запису голосових нотаток.",

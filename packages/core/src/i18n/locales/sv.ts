@@ -3490,6 +3490,7 @@ export const svOverrides: Record<string, string> = {
     "os.launcherSearch.turnOff": "Stäng av",
     "os.launcherSearch.homeFirst": "Välj Kvaesitso som standardapp för startskärmen.",
     "os.launcherSearch.exposeFirst": "Slå på ”Exponera för systemsökning” i Mindwtr under Inställningar › Allmänt.",
+    "os.launcherSearch.appLockOn": "Mindwtr visar inget här medan ”Applås” är på. Stäng av ”Applås” i Mindwtr under Inställningar › Allmänt för att söka här.",
     "os.quickAction.addTask": "Lägg till uppgift",
     "os.quickAction.addTaskSubtitle": "Lägg till uppgift i inkorgen",
     "os.permission.microphone": "Mindwtr använder mikrofonen för att spela in röstanteckningar.",
