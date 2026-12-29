@@ -190,6 +190,63 @@ describe('an edited attachment that only the post-merge pass sees', () => {
     });
 });
 
+describe('an attachment that waits for its first upload', () => {
+    const waiting = base({ cloudKey: undefined, fileHash: OLD, pendingContentUpload: true, contentMtimeMs: 1000, contentSize: 10 });
+    const prepare = async (row: Attachment, disk: Disk) => {
+        const createUploadSnapshot = vi.fn(async () => ({
+            sourcePath: '/private/snap', fileHash: disk.hash, stat: { ...disk.stat }, dispose: async () => undefined,
+        }));
+        const result = await runAttachmentTransferLifecycle({
+            attachmentsById: new Map([[row.id, row]]),
+            getLocalFilePresence: async () => 'present',
+            onUpload: vi.fn(async () => true),
+            onUploadError: vi.fn(),
+            onDownload: vi.fn(async () => true),
+            onDownloadError: vi.fn(),
+            deferUploads: true,
+            contentChangePhase: 'prepare',
+            getLocalFileStat: async () => ({ ...disk.stat }),
+            computeLocalFileHash: async () => disk.hash,
+            createUploadSnapshot,
+            requireUploadSnapshot: true,
+        });
+        return { row: result.patches.get('att-1') ?? row, reads: createUploadSnapshot.mock.calls.length };
+    };
+
+    it('gets the checksum of the new content after an edit, so the upload can finish', async () => {
+        const disk: Disk = { hash: EDIT, stat: { mtimeMs: 3000, size: 30 } };
+        const lines: LogPayload[] = [];
+        setLogger((payload) => { lines.push(payload); });
+        let prepared: Attachment;
+        try { prepared = (await prepare(waiting, disk)).row; } finally { setLogger(consoleLogger); }
+
+        expect(prepared).toMatchObject({ fileHash: EDIT, contentMtimeMs: 3000, contentSize: 30, pendingContentUpload: true });
+        expect(lines.map((line) => line.context?.releaseCheck)).toContain('v1.4.2/waiting-upload-new-content');
+        const onUpload = vi.fn(async () => true);
+        const sent = (await pass({ ...prepared, cloudKey: undefined }, 'post-merge', disk, { onUpload })).patches.get('att-1');
+        expect(onUpload).toHaveBeenCalledTimes(1);
+        expect(sent?.pendingContentUpload).toBeUndefined();
+    });
+
+    it('is not read again at every sync while the file stays the same', async () => {
+        const disk: Disk = { hash: OLD, stat: { mtimeMs: 1000, size: 10 } };
+        expect((await prepare(waiting, disk)).reads).toBe(0);
+    });
+
+    it('is read once after its time changed without new content', async () => {
+        const disk: Disk = { hash: OLD, stat: { mtimeMs: 2000, size: 10 } };
+        const lines: LogPayload[] = [];
+        setLogger((payload) => { lines.push(payload); });
+        try {
+            const first = await prepare(waiting, disk);
+            expect(first.reads).toBe(1);
+            expect(first.row).toMatchObject({ fileHash: OLD, contentMtimeMs: 2000 });
+            expect((await prepare(first.row, disk)).reads).toBe(0);
+        } finally { setLogger(consoleLogger); }
+        expect(lines.filter((line) => line.context?.releaseCheck === 'v1.4.2/waiting-upload-new-content')).toEqual([]);
+    });
+});
+
 describe('the mark across merges (stale-review2)', () => {
     const Y = 'e'.repeat(64);
     const T3 = '2026-01-03T00:00:00.000Z';

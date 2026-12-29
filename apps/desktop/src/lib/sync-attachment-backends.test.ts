@@ -2188,6 +2188,14 @@ describe('desktop sync attachment backends', () => {
             expect(prepared.fileHash).not.toBe(DOWNLOAD_BYTES_HASH);
         });
 
+        it('gets a new checksum while it still waits for its first upload', async () => {
+            const waiting = { cloudKey: undefined, pendingContentUpload: true, contentMtimeMs: 1000, contentSize: 3 };
+            const prepared = await run(rowWith(waiting), 'prepare');
+
+            expect(prepared).toMatchObject({ pendingContentUpload: true, contentMtimeMs: 2000, contentSize: 4 });
+            expect(prepared.fileHash).not.toBe(DOWNLOAD_BYTES_HASH);
+        });
+
         it('still gives way to a newer server copy while it holds exactly the old content', async () => {
             const { computeSha256Hex } = await vi.importActual<typeof import('@mindwtr/core')>('@mindwtr/core');
             await run(rowWith({ staleContentHash: (await computeSha256Hex(EDITED_BYTES))! }), 'post-merge');

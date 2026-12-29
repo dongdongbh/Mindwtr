@@ -351,6 +351,27 @@ describe('full sync cycles after a backup of a computer is loaded on a phone', (
         expect(server.files.get('attachments/x.pdf')?.bytes).toEqual(BYTES);
     });
 
+    it('uploads a restored file that was edited after its first upload failed', async () => {
+        const edited = new Uint8Array([9, 9, 9, 9, 9]);
+        const server = createServer();
+        server.document = library([]);
+        const source = library([task('with-file', [neverUploaded])]);
+        const restored = applyImportSource('backup', source, validateBackupJson(serializeBackupData(source)).data!).data as AppData;
+        const options = { name: 'computer', data: restored, encrypted: false, newLocation: false, hasFile: true, refusesUploads: true };
+        const computer = createDevice(server, options);
+        const syncComputer = async () => { vi.setSystemTime(Date.now() + 60_000); await computer.sync(); };
+        await syncComputer();
+        expect(computer.errors).toHaveLength(1);
+        computer.memory.put(FILE, edited);
+        options.refusesUploads = false;
+        await syncComputer();
+        await syncComputer();
+
+        expect(computer.errors).toHaveLength(1);
+        expect(server.files.get('attachments/x.pdf')?.bytes).toEqual(edited);
+        expect(attachmentOf(computer.data)?.pendingContentUpload).toBeUndefined();
+    });
+
     it('keeps a file whose temporary upload copy disappears during the upload, and uploads it at the next sync', async () => {
         const server = createServer();
         const phone = createDevice(server, { name: 'phone', data: library([task('with-file', [neverUploaded])]), encrypted: false, newLocation: false, hasFile: true });
