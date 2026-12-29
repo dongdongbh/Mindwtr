@@ -1,7 +1,7 @@
 import type { AppData, Attachment, PendingRemoteAttachmentDelete, Project, Task } from './types';
 import { applyAttachmentPatches, normalizePendingRemoteDeletes, type LocalAttachmentPresence } from './attachment-transfer';
 import { logInfo } from './logger';
-import { awaitsReturnOfUnsentEdit, staleContentHashOfUnsentEdit } from './attachment-change-detection';
+import { awaitsReturnOfUnsentEdit, isWaitingContentNeverSent, staleContentHashOfUnsentEdit } from './attachment-change-detection';
 import { isSha256Hex } from './attachment-hash';
 import { isFileSyncGenerationCloudKey } from './attachment-paths';
 import { getErrorStatus } from './sync-runtime-utils';
@@ -358,10 +358,12 @@ export async function dropLostAttachmentUploads(
     return { data: applyAttachmentPatches(data, patches), dropped };
 }
 
-const isChangedByAnotherDevice = (serverRow: Attachment, droppedUpload: Attachment): boolean => (
-    normalizedFileHash(serverRow) !== normalizedFileHash(droppedUpload)
-    && (serverRow.contentRev ?? 0) >= (droppedUpload.contentRev ?? 0)
-);
+const isChangedByAnotherDevice = (serverRow: Attachment, droppedUpload: Attachment): boolean => {
+    const serverRev = serverRow.contentRev ?? 0;
+    const droppedRev = droppedUpload.contentRev ?? 0;
+    if (normalizedFileHash(serverRow) === normalizedFileHash(droppedUpload)) return false;
+    return serverRev > droppedRev || (serverRev === droppedRev && !isWaitingContentNeverSent(droppedUpload));
+};
 
 export function preferServerVersionsToDroppedUploads(
     merged: AppData,
