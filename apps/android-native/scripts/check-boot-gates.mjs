@@ -2648,6 +2648,9 @@ assert.match(source('MoreSheet.kt'), /\(if \(frame == null\) Modifier\.align\(Al
     assert.equal(buttons.match(/AttachmentButton\([^\n]*, share, "attachment-add-/g)?.length, 3, 'the attachment buttons wrap to the next line at large text');
     assert.doesNotMatch(attachments.slice(attachments.indexOf('private fun AttachmentButton('), attachments.indexOf('fun EditorAttachments(')), /maxLines|Ellipsis/);
     assert.match(attachments, /when \(attachmentListState\(editor\.id, editor\.attachmentsNow, editorRead\)\) \{[\s\S]*?AttachmentListState\.Failed -> [\s\S]*?RetryButton\(::readEditor/, 'the task\'s attachments say what the read found');
+    assert.match(attachments, /LaunchedEffect\(editor\.id, editor\.attachmentsNow, downloading, model\.busy, model\.syncCycles\) \{ if \(!model\.busy\) readEditor\(\) \}/, 'a finished sync updates the upload signs of an open task');
+    assert.match(attachments, /LaunchedEffect\(projectId, model\.busy, downloading, model\.syncCycles\) \{ if \(!model\.busy\) readProject\(projectId\) \}/, 'a finished sync updates the upload signs of an open project');
+    assert.match(source('TaskView.kt'), /LaunchedEffect\(editor\.id, draftKey, busy, failedAction, syncCycles\)/, 'a finished sync updates the upload signs of the View tab');
     assert.equal(attachments.match(/t\("common\.none"\)/g).length, 1);
     assert.match(attachments, /AttachmentListState\.Empty -> Text\(t\("common\.none"\)/, 'None shows only after a read found none');
 }

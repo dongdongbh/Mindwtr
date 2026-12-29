@@ -494,7 +494,7 @@ class InboxViewModel(app: Application, private val saved: SavedStateHandle) : An
     var syncBadge by mutableStateOf(badgeOf(ProcessCoreHost.syncState)); private set
 
     var syncActive by mutableStateOf(ProcessCoreHost.syncState?.optBoolean("active") == true); private set
-    private var syncCycles = ProcessCoreHost.syncState?.optInt("cycles") ?: 0
+    var syncCycles by mutableIntStateOf(ProcessCoreHost.syncState?.optInt("cycles") ?: 0); private set
 
     private var syncContent = ProcessCoreHost.syncState?.optInt("contentRevision") ?: 0
 
