@@ -18,6 +18,7 @@ import {
     createWebdavDownloadBackoff,
     buildCloudKitAttachmentKey,
     buildFileSyncGenerationCloudKey,
+    assertBufferedAttachmentUploadSize,
     cloudAttachmentExists,
     cloudGetFile,
     cloudPutFile,
@@ -42,6 +43,7 @@ import {
     webdavHeadFile,
     webdavMakeDirectory,
     webdavPutFileVersioned,
+    withholdOversizedUploads,
     withRetry,
 } from '@mindwtr/core';
 
@@ -2057,6 +2059,15 @@ export async function syncFileAttachments(
         markAttachmentPresenceReconciled(deps.presenceScope, deps.logSyncWarning);
     }
 
+    if (helpers?.activationProbe !== true) {
+        await withholdOversizedUploads(attachmentsById, {
+            statFile: (attachment) => rawStatLocalFile(stripFileScheme(attachment.uri), attachment),
+            isPresent: async (attachment) => await localFilePresence(stripFileScheme(attachment.uri), attachment) === 'present',
+            assertUploadStat: (stat) => {
+                if (stat) assertBufferedAttachmentUploadSize(stat.size, MAX_FILE_SYNC_BUFFERED_PLAINTEXT_BYTES);
+            },
+        });
+    }
     const { patches } = await syncBasicRemoteAttachments({
         attachmentsById,
         deferUploads: helpers?.phase === 'prepare',
@@ -2068,7 +2079,7 @@ export async function syncFileAttachments(
         maxBufferedUploadBytes: MAX_FILE_SYNC_BUFFERED_PLAINTEXT_BYTES,
         contentChangePhase: helpers?.phase,
         policy: { shouldDownload: downloadsOutsideBackoff(helpers) },
-        isFatalError: isAttachmentUploadAdmissionError,
+        isFatalError: (error) => helpers?.activationProbe === true && isAttachmentUploadAdmissionError(error),
         onUpload: async (attachment, _localPath, snapshot) => {
             if (!attachmentUploadFailures.mayUpload(attachment, helpers)) return false;
             if (!snapshot?.bytes) throw new Error('Immutable attachment upload bytes are unavailable');

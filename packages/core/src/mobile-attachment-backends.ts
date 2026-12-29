@@ -25,6 +25,7 @@ import {
   AttachmentUploadRefusedError,
   countNeverUploadedRefusal,
   isNeverUploadedAttachmentRefusedHere,
+  withholdOversizedUploads,
 } from './attachment-upload-refusal';
 import { cloudAttachmentExists, cloudGetFile, cloudPutFile, isBlockedAttachmentContentRefusal } from './cloud';
 import {
@@ -284,6 +285,21 @@ export const createMobileAttachmentBackends = (host: MobileAttachmentBackendsHos
 
     }
   };
+  const assertStatUnder = (limitBytes: number | undefined) => (
+    limitBytes === undefined ? undefined : (stat: LocalFileStat | null) => assertBufferedAttachmentUploadSize(stat?.size ?? NaN, limitBytes)
+  );
+  const withholdOversized = async (
+    attachmentsById: Map<string, Attachment>,
+    activationProbe: boolean | undefined,
+    assertUploadStat: ((stat: LocalFileStat | null) => void) | undefined,
+  ): Promise<void> => {
+    if (activationProbe || !assertUploadStat) return;
+    await withholdOversizedUploads(attachmentsById, {
+      statFile: (attachment) => files.statAttachmentFile(attachment.uri),
+      isPresent: async (attachment) => await files.getLocalAttachmentPresence(attachment.uri) === 'present',
+      assertUploadStat,
+    });
+  };
   const maxWebdavBufferedUploadBytes = host.maxWebdavBufferedUploadBytes;
   const maxCloudBufferedUploadBytes = host.maxCloudBufferedUploadBytes;
   const maxDropboxBufferedUploadBytes = host.maxDropboxBufferedUploadBytes;
@@ -394,6 +410,7 @@ export const createMobileAttachmentBackends = (host: MobileAttachmentBackendsHos
     });
 
 
+    await withholdOversized(attachmentsById, options.activationProbe, assertUploadStat);
     const allPatches = await common.migrateAttachmentsLocallyBeforeSync(
       attachmentsById, signal, maxBufferedPlaintextBytes, assertUploadStat, options.activationProbe,
     );
@@ -577,7 +594,7 @@ export const createMobileAttachmentBackends = (host: MobileAttachmentBackendsHos
         || isHostResponseTooLargeError(error)
         || isSyncRemoteMutationFenceError(error)
         || isWebdavRemoteWriteConflictError(error)
-        || (maxWebdavBufferedUploadBytes !== undefined && isAttachmentUploadAdmissionError(error))
+        || (options.activationProbe === true && isAttachmentUploadAdmissionError(error))
       ),
       policy: {
         shouldSkip: () => abortedByRateLimit,
@@ -924,6 +941,7 @@ export const createMobileAttachmentBackends = (host: MobileAttachmentBackendsHos
     const attachmentsById = collectAttachmentsById(appData);
 
 
+    await withholdOversized(attachmentsById, options.activationProbe, assertStatUnder(maxCloudBufferedUploadBytes));
     const allPatches = await common.migrateAttachmentsLocallyBeforeSync(
       attachmentsById, options.signal, maxCloudBufferedUploadBytes, undefined, options.activationProbe,
     );
@@ -1224,7 +1242,7 @@ export const createMobileAttachmentBackends = (host: MobileAttachmentBackendsHos
           });
         } catch (error) {
           if (isHostResponseTooLargeError(error)) throw error;
-          if (maxCloudBufferedUploadBytes !== undefined && isAttachmentUploadAdmissionError(error)) throw error;
+          if (options.activationProbe && isAttachmentUploadAdmissionError(error)) throw error;
           if (shouldPropagateError || isAbortLikeError(error, options.signal)) {
 
 
@@ -1339,6 +1357,7 @@ export const createMobileAttachmentBackends = (host: MobileAttachmentBackendsHos
       : Math.max(0, maxDropboxBufferedUploadBytes - (options.material ? encryptedSyncArtifactByteLength(0) : 0));
     const attachmentsDir = await files.getAttachmentsDir();
     const attachmentsById = collectAttachmentsById(appData);
+    await withholdOversized(attachmentsById, options.activationProbe, assertStatUnder(plaintextLimit));
     const allPatches = await common.migrateAttachmentsLocallyBeforeSync(
       attachmentsById, options.signal, plaintextLimit, undefined, options.activationProbe,
     );
@@ -1526,7 +1545,7 @@ export const createMobileAttachmentBackends = (host: MobileAttachmentBackendsHos
             totalBytes,
           });
         } catch (error) {
-          if (isAbortLikeError(error, options.signal) || maxDropboxBufferedUploadBytes !== undefined && isAttachmentUploadAdmissionError(error)) {
+          if (isAbortLikeError(error, options.signal) || options.activationProbe && isAttachmentUploadAdmissionError(error)) {
             throw error;
           }
           if (isSyncRemoteMutationFenceError(error) || core.isDropboxConflictError(error)) {
@@ -1943,6 +1962,9 @@ export const createMobileAttachmentBackends = (host: MobileAttachmentBackendsHos
       await files.markAttachmentPresenceReconciled();
     }
 
+    await withholdOversized(attachmentsById, options.activationProbe, (stat) => {
+      if (stat) assertBufferedAttachmentUploadSize(stat.size, core.maxFileSyncBufferedPlaintextBytes());
+    });
     const { patches } = await common.runMobileAttachmentLifecycle({
       attachmentsById,
       getLocalFilePresence: files.getLocalAttachmentPresence,
@@ -1954,7 +1976,7 @@ export const createMobileAttachmentBackends = (host: MobileAttachmentBackendsHos
       contentChangePhase: options.phase,
       isFatalError: (error) => (
         isAttachmentSyncAbortError(error, signal)
-        || isAttachmentUploadAdmissionError(error)
+        || (options.activationProbe === true && isAttachmentUploadAdmissionError(error))
         || isSyncEncryptionPartlyEncryptedError(error)
       ),
 

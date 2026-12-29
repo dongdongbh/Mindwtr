@@ -32,7 +32,7 @@ import { SyncRemoteWriteConflict, type SyncFollowUpReason } from './sync-run-por
 import { parseUnreachableAttachments, pruneUnreachableAttachments, rememberUnreachableAttachments, type UnreachableAttachments } from './unreachable-attachments';
 import { LocalSyncAbort, captureInMemoryAppDataSnapshot, ensureFreshLocalSyncSnapshot, getInMemoryAppDataSnapshot, shouldRunAttachmentCleanup } from './sync-client-helpers';
 import { dropLostAttachmentUploads, hasFreshAttachmentCleanupWork, leaveOutUploadsOnServer } from './attachment-cleanup';
-import { recordHeldUploads } from './attachment-upload-refusal';
+import { hasOversizedUploads, recordHeldUploads } from './attachment-upload-refusal';
 import { NativeAttachmentCleanupUnconfirmedError } from './native-attachment-cleanup';
 import { createAttachmentTransferAdmission, isAttachmentUploadTooLargeError, isCloudHostUploadLimitError, isWebdavHostUploadLimitError } from './attachment-transfer';
 import { isSyncEncryptionPartlyEncryptedError } from './sync-encryption';
@@ -2193,7 +2193,7 @@ class SharedSyncRunMachine {
             return provenData;
         }
         const pendingUploads = findPendingAttachmentUploads(data);
-        if (pendingUploads.length === 0) return PREPARED_UNCHANGED;
+        if (pendingUploads.length === 0 && !hasOversizedUploads()) return PREPARED_UNCHANGED;
         const io = this.requireIo();
         if (!io.syncAttachments) return PREPARED_UNCHANGED;
 
@@ -2265,7 +2265,12 @@ class SharedSyncRunMachine {
         data: AppData,
         helpers: ReturnType<SharedSyncRunMachine['attachmentHelpers']>,
     ): Promise<AppData | boolean | null | undefined> {
-        const syncAttachments = this.requireIo().syncAttachments!;
+        const runAttachmentPass = this.requireIo().syncAttachments!;
+        const syncAttachments: typeof runAttachmentPass = async (...args) => {
+            const passResult = await runAttachmentPass(...args);
+            if (this.backend === 'file' && hasOversizedUploads()) this.state.fileAttachmentUploadBlocked = 'too-large';
+            return passResult;
+        };
         const unreachable = await this.readUnreachableAttachments();
         if (!unreachable || Object.keys(unreachable.record).length === 0) return syncAttachments(data, helpers);
         const { scope, record } = unreachable;
@@ -2589,9 +2594,9 @@ class SharedSyncRunMachine {
     }
 
     private async handleRunError(error: unknown): Promise<SyncRunResult> {
-        if (isAttachmentUploadTooLargeError(error)) {
+        if (this.options.activationProbe && isAttachmentUploadTooLargeError(error)) {
             return {
-                success: !this.options.activationProbe,
+                success: false,
                 fileAttachmentUploadBlocked: 'too-large',
             };
         }

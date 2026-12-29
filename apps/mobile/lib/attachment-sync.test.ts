@@ -313,7 +313,7 @@ describe('attachment sync', () => {
     });
   });
 
-  it('rejects an oversized mobile File Sync source before copy, read, encryption, or metadata mutation', async () => {
+  it('keeps an oversized mobile File Sync source here without copy, read, encryption, or metadata mutation, and still refuses a move', async () => {
     const id = 'oversized-file-upload';
     const localUri = `file://document/attachments/${id}.txt`;
     const attachment = singleAttachmentData({
@@ -334,11 +334,12 @@ describe('attachment sync', () => {
         : { exists: false }
     ));
 
+    expect(await attachmentSync.syncFileAttachments(attachment, 'file://sync/data.json', undefined, { phase: 'post-merge' })).toBe(false);
     await expect(attachmentSync.syncFileAttachments(
       attachment,
       'file://sync/data.json',
       undefined,
-      { phase: 'post-merge' },
+      { phase: 'post-merge', activationProbe: true },
     )).rejects.toMatchObject({
       name: 'AttachmentUploadTooLargeError',
       actualBytes: 16,

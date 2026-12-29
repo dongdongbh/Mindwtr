@@ -420,7 +420,7 @@ describe('explicit iOS foreground sync factory', () => {
         resetForTests();
     });
 
-    it('propagates the exact 8 MiB cap to real WebDAV attachment admission before snapshot or upload IO', async () => {
+    it('keeps a file over the exact 8 MiB cap on the phone without snapshot or upload IO, and sends the rest over real WebDAV', async () => {
         resetForTests();
         const files = iosFiles();
         const date = '2026-10-06T00:00:00.000Z';
@@ -433,8 +433,13 @@ describe('explicit iOS foreground sync factory', () => {
             createdAt: date, updatedAt: date, attachments: [{ id, kind: 'file', title: 'fixture.txt', uri, size, createdAt: date, updatedAt: date }] }],
             projects: [], sections: [], areas: [], settings: {} };
         const sent: string[] = [];
+        const uploaded: string[] = [];
         globalThis.fetch = (async (_input: RequestInfo | URL, init?: RequestInit) => {
             sent.push(init?.method ?? 'GET');
+            if (init?.method === 'PUT') {
+                uploaded.push(`${String(_input)} ${String(init.body)}`);
+                return new Response('', { status: 201, headers: { ETag: '"fixture"' } });
+            }
             if (init?.method === 'PROPFIND') {
                 return new Response(`<d:multistatus xmlns:d="DAV:"><d:response><d:href>${String(_input)}</d:href><d:propstat><d:prop><d:resourcetype><d:collection/></d:resourcetype></d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response></d:multistatus>`, { status: 207 });
             }
@@ -443,15 +448,17 @@ describe('explicit iOS foreground sync factory', () => {
         const retire = mock(async () => false);
         const fixture = host({ [SYNC_BACKEND_KEY]: 'webdav', [WEBDAV_URL_KEY]: 'https://fixture.invalid/data.json' }, false,
             async () => structuredClone(data), retire);
-        expect(await fixture.sync.settingsHost.performSync(undefined, { manual: true })).toMatchObject({
-            success: false, error: 'WebdavHostUploadLimitError: WebDAV attachment upload cannot be admitted by this host transport',
-        });
+        expect(await fixture.sync.settingsHost.performSync(undefined, { manual: true })).toMatchObject({ success: true });
+        expect(core.getAttachmentUploadNoteKey(data.tasks[0]!.attachments![0]!)).toBe('attachments.fileTooLarge');
         expect(files.calls).not.toContain('copy');
         expect(files.calls).not.toContain('sha256File');
         expect(files.calls).not.toContain('readBytes');
         expect(files.calls).not.toContain('readBytesRange');
         expect(files.calls).not.toContain('installer');
-        expect(sent).not.toContain('PUT');
+        const documents = uploaded.filter((each) => each.startsWith('https://fixture.invalid/data.json {'));
+        expect(documents).toHaveLength(1);
+        expect(documents[0]).toContain('live-task');
+        expect(uploaded.join('\n')).not.toContain(id);
         expect(retire).not.toHaveBeenCalled();
         resetForTests();
     });

@@ -1,4 +1,6 @@
 import type { Attachment } from './types';
+import type { LocalFileStat } from './attachment-change-detection';
+import { isAttachmentUploadAdmissionError, isAttachmentUploadTooLargeError } from './attachment-transfer';
 import { getErrorStatus, getRetryWaitMs, resolveSyncFailureCooldownMs } from './sync-runtime-utils';
 import { markAttachmentUnrecoverable, preserveRefusedAttachmentContentUpload } from './attachment-validation';
 import { logInfo } from './logger';
@@ -22,10 +24,12 @@ let liveUploadFailures = 0;
 
 type RefusalSubject = Pick<Attachment, 'id' | 'uri' | 'updatedAt' | 'cloudKey' | 'contentRev'>;
 
+const localFileIdentity = (attachment: RefusalSubject): string => (
+    `${attachment.uri}\n${attachment.updatedAt}\n${attachment.contentRev ?? 0}`
+);
+
 const neverUploadedIdentity = (attachment: RefusalSubject): string | null => (
-    attachment.cloudKey
-        ? null
-        : `${attachment.uri}\n${attachment.updatedAt}\n${attachment.contentRev ?? 0}`
+    attachment.cloudKey ? null : localFileIdentity(attachment)
 );
 
 export const recordNeverUploadedAttachmentRefusal = (
@@ -112,9 +116,54 @@ export const isUploadHeldByEncryption = (attachment: RefusalSubject): boolean =>
     return typeof held === 'string' && held === neverUploadedIdentity(attachment);
 };
 
-export type AttachmentUploadNoteKey = 'attachments.serverRefused' | 'attachments.heldByEncryption' | 'attachments.notUploadedYet';
+let oversizedUploads = new Map<string, string>();
+
+export const isUploadOversizedHere = (attachment: RefusalSubject): boolean => (
+    oversizedUploads.get(attachment.id) === localFileIdentity(attachment)
+);
+
+export const hasOversizedUploads = (): boolean => oversizedUploads.size > 0;
+
+export const withholdOversizedUploads = async (
+    attachmentsById: Map<string, Attachment>,
+    local: {
+        statFile: (attachment: Attachment) => Promise<LocalFileStat | null>;
+        isPresent: (attachment: Attachment) => Promise<boolean>;
+        assertUploadStat: (stat: LocalFileStat | null) => void;
+    },
+): Promise<void> => {
+    const oversized = new Map<string, string>();
+    for (const attachment of [...attachmentsById.values()]) {
+        if (attachment.kind !== 'file' || attachment.deletedAt) continue;
+        if (!attachment.uri || /^https?:\/\//i.test(attachment.uri)) continue;
+        const stat = await local.statFile(attachment).catch(() => null);
+        const isSyncedCopy = Boolean(attachment.cloudKey) && attachment.pendingContentUpload !== true;
+        if (isSyncedCopy && stat && stat.mtimeMs === attachment.contentMtimeMs && stat.size === attachment.contentSize) continue;
+        const hasNothingKnownToSend = isSyncedCopy && attachment.contentMtimeMs === undefined && attachment.contentSize === undefined;
+        try {
+            local.assertUploadStat(stat);
+        } catch (error) {
+            if (!isAttachmentUploadAdmissionError(error)) throw error;
+            if (isAttachmentUploadTooLargeError(error)) {
+                if (!hasNothingKnownToSend) oversized.set(attachment.id, localFileIdentity(attachment));
+            } else if (!await local.isPresent(attachment)) continue;
+            attachmentsById.delete(attachment.id);
+        }
+    }
+    const foundNew = [...oversized].some(([id, identity]) => oversizedUploads.get(id) !== identity);
+    oversizedUploads = oversized;
+    if (!foundNew) return;
+    logInfo('Sync kept files on this device that are too large for this sync method', {
+        scope: 'sync',
+        force: true,
+        context: { releaseCheck: 'v1.4.2/oversized-file-held', held: String(oversized.size) },
+    });
+};
+
+export type AttachmentUploadNoteKey = 'attachments.fileTooLarge' | 'attachments.serverRefused' | 'attachments.heldByEncryption' | 'attachments.notUploadedYet';
 
 export const getAttachmentUploadNoteKey = (attachment: RefusalSubject): AttachmentUploadNoteKey | null => {
+    if (isUploadOversizedHere(attachment)) return 'attachments.fileTooLarge';
     if (isNeverUploadedAttachmentRefusedHere(attachment)) return 'attachments.serverRefused';
     if (isUploadHeldByEncryption(attachment)) return 'attachments.heldByEncryption';
     const held = heldUploads?.identities.get(attachment.id);
@@ -220,6 +269,7 @@ export const clearAttachmentUploadGiveUps = (): void => {
     neverUploadedRefusals.clear();
     heldUploads = null;
     uploadsHeldByEncryption = new Map();
+    oversizedUploads = new Map();
     liveUploadFailures = 0;
     giveUpGeneration += 1;
     if (!resetsLiveCounts) return;

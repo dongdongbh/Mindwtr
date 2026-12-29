@@ -14,7 +14,9 @@ import {
     isPermanentAttachmentUploadRefusal,
     recordHeldUploads,
     recordNeverUploadedAttachmentRefusal,
+    withholdOversizedUploads,
 } from './attachment-upload-refusal';
+import { assertBufferedAttachmentUploadSize } from './attachment-transfer';
 import { consoleLogger, setLogger } from './logger';
 
 const T0 = '2026-07-01T00:00:00.000Z';
@@ -270,5 +272,50 @@ describe('a file a finished sync left on this device', () => {
         recordHeldUploads([], NOW);
         expect(getAttachmentUploadNoteKey(refused)).toBeNull();
         expect(getHeldUploadRetryAt()).toBeUndefined();
+    });
+});
+
+describe('a file that is over the size limit of the sync method', () => {
+    const file = (id: string, patch: Partial<Attachment> = {}): Attachment => ({ ...refused, id, uri: `file:///a/${id}`, ...patch });
+    const synced = { cloudKey: 'attachments/k', contentSize: 9, contentMtimeMs: 1 };
+    const screen = async (rows: Attachment[], sizes: Record<string, number | 'unmeasurable'>) => {
+        const byId = new Map(rows.map((row) => [row.id, row]));
+        await withholdOversizedUploads(byId, {
+            statFile: async ({ id }) => (typeof sizes[id] === 'number' ? { size: sizes[id], mtimeMs: 1 } : null),
+            isPresent: async ({ id }) => id in sizes,
+            assertUploadStat: (stat) => assertBufferedAttachmentUploadSize(stat?.size ?? NaN, 5),
+        });
+        return [...byId.keys()];
+    };
+
+    it('leaves out only files that need an upload and cannot get one', async () => {
+        const rows = [
+            file('fits'), file('too-large'), file('edited', { ...synced, contentSize: 8 }), file('waiting', { ...synced, pendingContentUpload: true }),
+            file('unchanged', synced), file('never-measured', { cloudKey: 'attachments/k' }), file('unmeasurable'), file('not-here', synced),
+            file('removed', { deletedAt: T1 }), file('link', { kind: 'link' }), file('web', { uri: 'https://a.example/f' }),
+        ];
+        const sizes = { fits: 5, 'too-large': 6, edited: 9, waiting: 9, unchanged: 9, 'never-measured': 9, unmeasurable: 'unmeasurable', removed: 9, link: 9, web: 9 } as const;
+
+        expect(await screen(rows, sizes)).toEqual(['fits', 'unchanged', 'not-here', 'removed', 'link', 'web']);
+        expect(rows.filter((row) => getAttachmentUploadNoteKey(row) === 'attachments.fileTooLarge').map((row) => row.id)).toEqual(['too-large', 'edited', 'waiting']);
+    });
+
+    it('drops the sign when the file fits, changes, or the sync settings change, and logs a file once', async () => {
+        const logged: string[] = [];
+        setLogger((payload) => { logged.push(JSON.stringify(payload)); });
+        try {
+            for (let pass = 0; pass < 3; pass += 1) await screen([file('a')], { a: 6 });
+            expect(logged.filter((line) => line.includes('v1.4.2/oversized-file-held'))).toHaveLength(1);
+        } finally {
+            setLogger(consoleLogger);
+        }
+        expect(getAttachmentUploadNoteKey(file('a'))).toBe('attachments.fileTooLarge');
+        expect(getAttachmentUploadNoteKey(file('a', { updatedAt: T1 }))).toBeNull();
+        expect(await screen([file('a')], { a: 5 })).toEqual(['a']);
+        expect(getAttachmentUploadNoteKey(file('a'))).toBeNull();
+
+        await screen([file('a')], { a: 6 });
+        clearAttachmentUploadGiveUps();
+        expect(getAttachmentUploadNoteKey(file('a'))).toBeNull();
     });
 });

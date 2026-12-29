@@ -3,6 +3,9 @@ import {
     clearAttachmentUploadGiveUps,
     findPendingAttachmentUploads,
     getAttachmentUploadNoteKey,
+    getHeldUploadRetryAt,
+    MAX_FILE_SYNC_BUFFERED_PLAINTEXT_BYTES,
+    runSharedSyncCycle,
     sanitizeAppDataForRemote,
     SyncEncryptionTerminalError,
     SyncEncryptionTransitionIncompleteError,
@@ -175,5 +178,116 @@ describe('desktop attachments on Self-Hosted sync while encryption of another sy
 
         expect(await sentFiles({ state: 'off', hasKey: false })).toBeGreaterThan(0);
         for (const [, status] of keptStates) expect(await sentFiles(status)).toBe(0);
+    });
+});
+
+describe('a file that is too large for File Sync on the desktop', () => {
+    const FILE = `${MANAGED}/x.txt`;
+    const plainTask = (id: string): AppData['tasks'][number] => ({ id, title: id, status: 'next', tags: [], contexts: [], createdAt: STAMP, updatedAt: STAMP });
+    const createDesktop = (patch: Partial<Attachment> = {}) => {
+        const local = library();
+        Object.assign(local.tasks[0]!.attachments![0]!, patch);
+        const state = {
+            local: { ...local, tasks: [plainTask('typed-here'), ...local.tasks] },
+            server: { ...library(), tasks: [plainTask('typed-there')] } as AppData,
+            documents: 0,
+        };
+        const sync = (activationProbe = false) => runSharedSyncCycle({
+            options: { manual: true, activationProbe },
+            storage: {
+                readPersistedLocal: async () => structuredClone(state.local),
+                persistLocal: async (data) => { state.local = structuredClone(data); },
+                persistSyncStatus: async () => undefined,
+                readFastSyncState: async () => null, writeFastSyncState: async () => undefined,
+                injectExternalCalendars: async (data) => data, persistExternalCalendars: async () => undefined,
+            },
+            notifier: {
+                setStep: () => undefined, logInfo: () => undefined, logWarning: () => undefined, logWarningExtra: () => undefined,
+                sanitizeLogMessage: (message) => message, logSyncError: async () => null, logMergeSummary: () => undefined,
+            },
+            store: {
+                getLastDataChangeAt: () => 1,
+                getInMemorySnapshot: () => structuredClone(state.local),
+                captureInMemorySnapshot: () => ({ ...structuredClone(state.local), people: [] }),
+                flushPendingSave: async () => undefined, setUiError: () => undefined, getSettings: () => state.local.settings,
+            },
+            hooks: {
+                setupCycle: async () => ({
+                    kind: 'ready' as const, backend: 'file' as const, cloudProvider: 'selfhosted' as const, fastSyncScope: null, locationScope: null,
+                    io: {
+                        readRemote: async () => structuredClone(state.server),
+                        writeRemote: async (data) => { state.server = JSON.parse(JSON.stringify(data)) as AppData; state.documents += 1; },
+                        readRemoteFingerprint: async () => null,
+                        syncAttachments: (data, helpers) => syncFileAttachments(data, '/sync-root', deps(), helpers, 'lease'),
+                    },
+                }),
+                requestFollowUp: () => undefined, requestFollowUpAfter: () => undefined,
+                formatErrorMessage: (error) => (error instanceof Error ? error.message : String(error)),
+                finalizeErrorStatus: async () => undefined, finalizeSuccess: async () => undefined,
+            },
+            policy: { preSyncAttachmentsBeforeFastCheck: true, enableReadCheckSkip: false, postMergeAttachmentErrorPolicy: 'warn', attachmentPhasesEnabled: true },
+            now: () => new Date(),
+        });
+        const rows = (data: AppData) => data.tasks.find((task) => task.id === 't')?.attachments ?? [];
+        return { state, sync, rows };
+    };
+
+    beforeEach(() => {
+        disk.files.clear();
+        disk.files.set(FILE, { length: MAX_FILE_SYNC_BUFFERED_PLAINTEXT_BYTES + 1 } as Uint8Array);
+        Object.assign(native, { status: { state: 'off', hasKey: false }, material: null });
+        sent.mockReset().mockResolvedValue({ rev: 'r1' });
+        clearSyncEncryptionMaterialCache();
+        clearAttachmentUploadGiveUps();
+    });
+
+    it('does not stop the other changes, is not tried again, and says that it is too large', async () => {
+        const { state, sync, rows } = createDesktop();
+        const before = structuredClone(rows(state.local));
+
+        for (let round = 0; round < 3; round += 1) {
+            expect(await sync()).toMatchObject({ success: true, fileAttachmentUploadBlocked: 'too-large' });
+        }
+
+        expect(state.documents).toBe(1);
+        expect(state.server.tasks.map((task) => task.id).sort()).toEqual(['t', 'typed-here', 'typed-there']);
+        expect(rows(state.server)).toEqual([]);
+        expect(rows(state.local)).toEqual(before);
+        expect(sent).not.toHaveBeenCalled();
+        expect(getAttachmentUploadNoteKey(rows(state.local)[0]!)).toBe('attachments.fileTooLarge');
+        expect(getHeldUploadRetryAt()).toBeUndefined();
+    });
+
+    it('is tried again when the file got smaller', async () => {
+        const { state, sync, rows } = createDesktop();
+        await sync();
+        disk.files.set(FILE, BYTES);
+
+        await sync();
+
+        expect(sent).toHaveBeenCalled();
+        expect(getAttachmentUploadNoteKey(rows(state.local)[0]!)).not.toBe('attachments.fileTooLarge');
+    });
+
+    it('still refuses a move to File Sync without the file', async () => {
+        const { state, sync } = createDesktop();
+        await sync();
+        const written = state.documents;
+
+        expect(await sync(true)).toMatchObject({ success: false, fileAttachmentUploadBlocked: 'too-large' });
+        expect(state.documents).toBe(written);
+    });
+
+    it('keeps the server row of a synced file that grew over the limit', async () => {
+        const synced = { cloudKey: 'attachments/x.txt', fileHash: 'a'.repeat(64), contentRev: 1, contentSize: 3, contentMtimeMs: 1 };
+        const { state, sync, rows } = createDesktop(synced);
+        state.server = structuredClone({ ...state.local, tasks: [plainTask('typed-there'), state.local.tasks[1]!] });
+
+        expect(await sync()).toMatchObject({ success: true });
+
+        expect(state.server.tasks.map((task) => task.id).sort()).toEqual(['t', 'typed-here', 'typed-there']);
+        expect(rows(state.server)).toMatchObject([{ id: 'x', cloudKey: synced.cloudKey, fileHash: synced.fileHash }]);
+        expect(rows(state.server)[0]!.deletedAt).toBeUndefined();
+        expect(getAttachmentUploadNoteKey(rows(state.local)[0]!)).toBe('attachments.fileTooLarge');
     });
 });

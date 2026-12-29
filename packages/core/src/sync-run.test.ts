@@ -66,6 +66,7 @@ import { SqliteAdapter } from './sqlite-adapter';
 
 
 beforeEach(() => {
+    clearAttachmentUploadGiveUps();
     clearIdleSyncCycleSnapshot();
     forgetCheckedSyncLibrary();
 });
@@ -3378,7 +3379,7 @@ describe('runSharedSyncCycle', () => {
         expect(hooks.requestFollowUpAfter).not.toHaveBeenCalled();
     });
 
-    it('returns a neutral typed File Sync block for an oversized pending upload without retrying or changing metadata', async () => {
+    it('never reports success when an attachment pass stopped the File Sync write', async () => {
         const task = createTask('t-oversized-file', 'Oversized attachment');
         task.attachments = [{
             id: 'attachment-oversized-file',
@@ -3409,16 +3410,15 @@ describe('runSharedSyncCycle', () => {
         const result = await run();
 
         expect(result).toMatchObject({
-            success: true,
-            fileAttachmentUploadBlocked: 'too-large',
+            success: false,
+            error: expect.stringContaining('Attachment exceeds the 100 byte buffered upload limit'),
         });
-        expect(result.hadAttachmentWarning).toBeUndefined();
         expect(harness.persisted.tasks[0]?.attachments?.[0]).toEqual(local.tasks[0]?.attachments?.[0]);
         expect(harness.remote?.tasks[0]?.attachments?.[0]).toEqual(local.tasks[0]?.attachments?.[0]);
         expect(io.writeRemote).not.toHaveBeenCalled();
         expect(hooks.requestFollowUp).not.toHaveBeenCalled();
         expect(hooks.requestFollowUpAfter).not.toHaveBeenCalled();
-        expect(hooks.finalizeErrorStatus).not.toHaveBeenCalled();
+        expect(hooks.finalizeErrorStatus).toHaveBeenCalledTimes(1);
     });
 
 
@@ -3982,7 +3982,7 @@ describe('runSharedSyncCycle', () => {
     it.each([
         ['prepare', false, false], ['post-merge', false, false],
         ['post-merge', true, false], ['post-merge', false, true],
-    ] as const)('fails the real bounded Cloud %s pass without publication after refusal or success acknowledgment (activation=%s, late winner=%s)', async (phase, activationProbe, lateWinner) => {
+    ] as const)('holds a file over the limit in the real bounded Cloud %s pass and publishes the rest, except in a move (activation=%s, late winner=%s)', async (phase, activationProbe, lateWinner) => {
         const memory = createMemoryFileSystem();
         const { log, lines } = createRecordingLog();
         const files = createMobileAttachmentFiles({
@@ -4027,20 +4027,18 @@ describe('runSharedSyncCycle', () => {
             policy: { postMergeAttachmentErrorPolicy: 'warn' },
         });
         const writesAtRefusal: number[] = [];
-        const remoteAtRefusal: (AppData | null)[] = [];
         const warn = log.warn;
         vi.spyOn(log, 'warn').mockImplementation((message, context) => {
             if (context?.extra?.releaseCheck === 'v1.3.5/cloud-host-upload-limit') {
                 writesAtRefusal.push(bundle.harness.callOrder.filter((call) => call === 'writeRemote').length);
-                remoteAtRefusal.push(bundle.harness.remote ? cloneAppData(bundle.harness.remote) : null);
             }
             warn(message, context);
         });
 
         const result = await bundle.run();
 
-        expect(result.success).toBe(false);
-        expect(result.error).toContain('Cloud attachment upload cannot be admitted by this host transport');
+        expect(result.success).toBe(!activationProbe);
+        if (activationProbe) expect(result.error).toContain('Cloud attachment upload cannot be admitted by this host transport');
         expect(result.fileAttachmentUploadBlocked).toBeUndefined();
         expect(result.hadAttachmentWarning).not.toBe(true);
         expect(bundle.harness.warnings.some((warning) => (
@@ -4048,21 +4046,27 @@ describe('runSharedSyncCycle', () => {
         ))).toBe(false);
 
 
-        expect(writesAtRefusal).toEqual([lateWinner ? 1 : 0]);
-        expect(bundle.io.writeRemote).toHaveBeenCalledTimes(lateWinner ? 1 : 0);
-        expect(bundle.hooks.finalizeSuccess).not.toHaveBeenCalled();
-        expect(remoteAtRefusal).toHaveLength(1);
-        expect(bundle.harness.remote).toEqual(remoteAtRefusal[0]);
-        if (!lateWinner) expect(bundle.harness.remote).toEqual(remote);
+        expect(writesAtRefusal).toEqual(activationProbe ? [0] : []);
+        expect(bundle.io.writeRemote).toHaveBeenCalledTimes(activationProbe ? 0 : 1);
+        expect(bundle.hooks.finalizeSuccess).toHaveBeenCalledTimes(activationProbe ? 0 : 1);
+        if (activationProbe) {
+            expect(bundle.harness.remote).toEqual(remote);
+        } else {
+            const sent = bundle.harness.remote!.tasks;
+            expect(sent.map((task) => task.id).sort()).toEqual(lateWinner ? ['t-local'] : ['t-local', 't-remote']);
+            expect((sent.find((task) => task.id === 't-local')!.attachments ?? []).map((row) => [row.id, row.cloudKey, row.deletedAt]))
+                .toEqual(lateWinner ? [['bounded', 'attachments/bounded.txt', undefined]] : []);
+            expect(getAttachmentUploadNoteKey(before.tasks[0].attachments![0])).toBe('attachments.fileTooLarge');
+        }
         expect(local).toEqual(before);
         expect(bundle.harness.persisted.tasks.find((task) => task.id === 't-local')?.attachments).toEqual(before.tasks[0].attachments);
         expect(cloudPutFile).not.toHaveBeenCalled();
         expect(memory.read(uri)).toEqual(new Uint8Array(5));
         expect(memory.calls.filter((call) => /^(readBytes|copy|sha256) /.test(call))).toEqual([]);
-        expect(lines.filter((line) => line.extra?.releaseCheck === 'v1.3.5/cloud-host-upload-limit')).toEqual([{
+        expect(lines.filter((line) => line.extra?.releaseCheck === 'v1.3.5/cloud-host-upload-limit')).toEqual(activationProbe ? [{
             level: 'warn', message: 'Cloud host upload admission refused',
             extra: { releaseCheck: 'v1.3.5/cloud-host-upload-limit', operation: 'upload', outcome: 'refused' },
-        }]);
+        }] : []);
     });
 
     it.each([
@@ -4158,20 +4162,12 @@ describe('runSharedSyncCycle', () => {
     });
 
     it.each([
-        ['prepare', 'ordinary'], ['post-merge', 'ordinary'],
-        ['prepare', 'throwing'], ['post-merge', 'throwing'],
+        ['prepare', 'new'], ['post-merge', 'new'],
+        ['prepare', 'synced'], ['post-merge', 'synced'],
     ] as const)(
-        'fails the real bounded WebDAV %s pass with %s diagnostic under warning policy', async (phase, diagnostic) => {
+        'holds a file over the limit in the real bounded WebDAV %s pass and keeps a %s file as it is', async (phase, kind) => {
             const memory = createMemoryFileSystem();
             const { log, lines } = createRecordingLog();
-            const warn = log.warn;
-            const logWarning = vi.spyOn(log, 'warn').mockImplementation((message, context) => {
-                if (diagnostic === 'throwing'
-                    && context?.extra?.releaseCheck === 'v1.3.5/webdav-host-upload-limit') {
-                    throw new Error('Diagnostic sink is unavailable');
-                }
-                warn(message, context);
-            });
             const files = createMobileAttachmentFiles({
                 fs: memory.fs, storage: createMemoryStorage().storage,
                 getSecureConfigValue: async () => null, log,
@@ -4198,7 +4194,7 @@ describe('runSharedSyncCycle', () => {
                 attachments: [{
                     id: 'bounded', kind: 'file', title: 'private filename.txt', uri,
                     size: 1, localStatus: 'available', createdAt: STAMP, updatedAt: STAMP,
-                    ...(diagnostic === 'throwing'
+                    ...(kind === 'synced'
                         ? { cloudKey: 'attachments/bounded.txt', fileHash: 'a'.repeat(64), contentSize: 1, contentMtimeMs: 0 }
                         : phase === 'prepare' ? { pendingContentUpload: true } : {}),
                 }],
@@ -4218,9 +4214,9 @@ describe('runSharedSyncCycle', () => {
 
             const result = await bundle.run();
 
-            expect(result.success).toBe(false);
-            expect(result.error).toContain('WebDAV attachment upload cannot be admitted by this host transport');
-            expect(result.error).not.toContain('Diagnostic sink is unavailable');
+            expect(result.success).toBe(true);
+            expect(getAttachmentUploadNoteKey(before.tasks[0].attachments![0])).toBe('attachments.fileTooLarge');
+            expect(bundle.harness.remote!.tasks[0].attachments!.filter((row) => row.deletedAt)).toEqual([]);
             expect(result.fileAttachmentUploadBlocked).toBeUndefined();
             expect(result.hadAttachmentWarning).not.toBe(true);
             expect(bundle.harness.warnings.some((warning) => (
@@ -4228,14 +4224,12 @@ describe('runSharedSyncCycle', () => {
             ))).toBe(false);
             expect(syncAttachments.mock.calls.some((call) => call[1].phase === phase)).toBe(true);
             expect(local).toEqual(before);
-            expect(bundle.harness.persisted.tasks[0].attachments).toEqual(before.tasks[0].attachments);
+            const facts = (rows: Attachment[] | undefined) => rows?.map((row) => [row.id, row.uri, row.cloudKey, row.fileHash, row.deletedAt]);
+            expect(facts(bundle.harness.persisted.tasks[0].attachments)).toEqual(facts(before.tasks[0].attachments));
             expect(webdavMakeDirectory).not.toHaveBeenCalled();
             expect(webdavPutFileVersioned).not.toHaveBeenCalled();
             expect(memory.calls.filter((call) => /^(readBytes|copy|sha256) /.test(call))).toEqual([]);
-            expect(logWarning.mock.calls.filter((call) => call[1]?.extra?.releaseCheck === 'v1.3.5/webdav-host-upload-limit'))
-                .toHaveLength(1);
-            expect(lines.filter((line) => line.extra?.releaseCheck === 'v1.3.5/webdav-host-upload-limit'))
-                .toHaveLength(diagnostic === 'throwing' ? 0 : 1);
+            expect(lines.some((line) => line.extra?.releaseCheck === 'v1.3.5/webdav-host-upload-limit')).toBe(false);
         },
     );
 
