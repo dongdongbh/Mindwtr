@@ -55,6 +55,7 @@ import {
     ATTACHMENTS_DIR_NAME,
     buildCloudKey,
     createLocalAttachmentFs,
+    createManagedAttachmentSourcePredicate,
     extractExtension,
     resolveFileBackendPath,
     sleep,
@@ -510,6 +511,18 @@ const pruneWebdavDownloadBackoff = (): void => {
     webdavDownloadBackoff.prune();
 };
 
+
+export const isAttachmentUploadSourceGone = async (attachment: Pick<Attachment, 'id' | 'uri'>): Promise<boolean> => {
+    const path = stripFileScheme(attachment.uri || '');
+    if (!path || /^https?:\/\//i.test(path)) return true;
+    try {
+        const canUploadFrom = await createManagedAttachmentSourcePredicate();
+        const presence = await getLocalAttachmentPresence(path, attachment);
+        return canUploadFrom(path) ? presence === 'confirmed-not-found' : presence !== 'present';
+    } catch {
+        return false;
+    }
+};
 
 export const getLocalAttachmentPresence = async (
     uri: string,

@@ -2778,6 +2778,47 @@ describe('desktop sync-service runtime', () => {
         };
         const NEWEST = ['a at revision 5', 'b at revision 5'];
 
+        const BOBS_FILE = 'C:\\Users\\Bob\\AppData\\Roaming\\mindwtr\\data\\attachments\\att-1.txt';
+        it.each(([...SERVICES, 'File'] as const).flatMap((service) => ([
+            ['this computer', '/data/mindwtr/attachments/att-1.txt'],
+            ['another computer', BOBS_FILE],
+        ] as const).map(([owner, uri]) => ({ service, owner, uri }))))('$service sync works after a backup of $owner is restored without the attached file', async ({ service, uri }) => {
+            const { SyncService, state } = await openSyncedLibrary(service);
+            fsMocks.exists.mockImplementation(async (path: string) => {
+                if (/^[A-Z]:/.test(path)) throw new Error(`forbidden path: ${path}`);
+                return false;
+            });
+            syncFsMocks.exists.mockResolvedValue(false);
+            const attached: Attachment = {
+                id: 'att-1', kind: 'file', title: 'doc.txt', uri, localStatus: 'available', fileHash: 'a'.repeat(64),
+                cloudKey: service === 'iCloud' ? 'cloudkit:att-1' : `attachments/${FILE_NAME}`,
+                createdAt: '2026-04-01T00:00:00.000Z', updatedAt: '2026-04-02T00:00:00.000Z',
+            };
+            const withAttachment = (data: AppData, attachment: Attachment, title: string): AppData => ({
+                ...data, tasks: data.tasks.map((task) => (task.id === 'a' ? { ...task, title, attachments: [attachment] } : task)),
+            });
+            replaceDatabase(state, withAttachment(libraryAt(6), {
+                ...attached, contentRev: 1, contentMtimeMs: 1, contentSize: 3, pendingContentUpload: true, updatedAt: '2026-04-06T00:00:00.000Z',
+            }, 'typed after the restore'));
+            state.remote = withAttachment(libraryAt(5), { ...attached, uri: '', localStatus: undefined, contentRev: 1, fileHash: 'b'.repeat(64) }, 'before');
+
+            expect(await SyncService.performSync()).toMatchObject({ success: true });
+
+            const [task] = state.remote!.tasks.filter((item) => item.id === 'a');
+            expect(task.title).toBe('typed after the restore');
+            expect(task.attachments).toHaveLength(1);
+            expect(task.attachments![0]).toMatchObject({ cloudKey: attached.cloudKey, contentRev: 1, fileHash: 'b'.repeat(64) });
+            expect(task.attachments![0].deletedAt).toBeUndefined();
+            expect(logInfoMock).toHaveBeenCalledWith(
+                'Attachment uploads without a file on this device dropped',
+                expect.objectContaining({ extra: expect.objectContaining({ releaseCheck: 'v1.4.2/lost-upload-dropped', count: '1' }) }),
+            );
+            expect(state.local.tasks.find((item) => item.id === 'a')?.attachments?.[0].pendingContentUpload).toBeUndefined();
+
+            expect(await SyncService.performSync()).toMatchObject({ success: true });
+            expect(logInfoMock.mock.calls.filter(([message]) => message === 'Attachment uploads without a file on this device dropped')).toHaveLength(1);
+        });
+
         it.each(['WebDAV', 'Dropbox', 'self-hosted', 'File'] as const)('brings every %s task back when the app starts with a new empty database', async (service) => {
             const { SyncService, state } = await openSyncedLibrary(service);
             if (service !== 'File') await restartApp(SyncService);

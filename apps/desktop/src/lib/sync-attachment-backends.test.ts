@@ -26,6 +26,7 @@ import {
     syncWebdavAttachments,
     isAttachmentDownloadBackedOff,
     getLocalAttachmentPresence,
+    isAttachmentUploadSourceGone,
     type AttachmentBackendDeps,
 } from './sync-attachment-backends';
 
@@ -519,6 +520,26 @@ describe('desktop sync attachment backends', () => {
         await expect(getLocalAttachmentPresence(
             '/app-data/mindwtr/attachments/attachment-1.txt', { id: 'attachment-1' },
         )).resolves.toBe(expected);
+    });
+
+    const OWN_FILE = '/app-data/mindwtr/attachments/attachment-1.txt';
+    const BOBS_FILE = 'C:\\Users\\Bob\\attachments\\attachment-1.txt';
+    const refuseBobsFolder = (hasCopy: boolean) => async (path: string) => {
+        if (path.startsWith('C:')) throw new Error('forbidden path');
+        return hasCopy;
+    };
+    it.each([
+        ['a file here', OWN_FILE, async () => true, false],
+        ['an own file that is gone', OWN_FILE, async () => false, true],
+        ['an own file that cannot be read now', OWN_FILE, async () => { throw new Error('denied'); }, false],
+        ['a path of another computer', BOBS_FILE, refuseBobsFolder(false), true],
+        ['a path of another computer, with a copy here', BOBS_FILE, refuseBobsFolder(true), false],
+        ['a network path of another computer', '\\\\server\\share\\attachment-1.txt', async () => false, true],
+        ['no path', '', async () => true, true],
+    ])('knows whether the file of a waiting upload is gone: %s', async (_label, uri, exists, expected) => {
+        fsMocks.exists.mockImplementation(exists);
+
+        await expect(isAttachmentUploadSourceGone({ id: 'attachment-1', uri })).resolves.toBe(expected);
     });
 
     it.each(['webdav', 'cloud', 'dropbox', 'file', 'cloudkit'] as const)('%s: a restored attachment without a file and without a cloud copy no longer waits for an upload', async (backend) => {

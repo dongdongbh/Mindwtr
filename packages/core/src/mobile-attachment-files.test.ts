@@ -340,6 +340,27 @@ describe('mobile attachment files: presence and stat', () => {
     await expect(files.getLocalAttachmentPresence(`${MANAGED}absent.txt`)).resolves.toBe('confirmed-not-found');
   });
 
+  it.each([
+    ['a file here', `${MANAGED}present.txt`, false],
+    ['an own file that is gone', `${MANAGED}absent.txt`, true],
+    ['an own file that cannot be read now', `${MANAGED}locked.txt`, false],
+    ['a file in the folder of an earlier installation, gone here', 'file:///old-container/attachments/absent.txt', true],
+    ['a file in the folder of an earlier installation, still here', 'file:///old-container/attachments/present.txt', false],
+    ['a recording in the folder of an earlier installation', 'file:///old-container/audio-captures/absent.txt', false],
+    ['a path of a computer', 'C:\\Users\\Bob\\attachments\\absent.txt', true],
+    ['a path of a computer, with a copy here', 'C:\\Users\\Bob\\attachments\\present.txt', false],
+    ['a document of another app', 'content://provider/document/gone', false],
+    ['no path', '', true],
+  ])('knows whether the file of a waiting upload is gone: %s', async (_label, uri, expected) => {
+    const { files, memory } = setup({ fs: (fs) => ({ ...fs, getInfo: async (path) => {
+      if (path.startsWith('file:///old-container/') || path.endsWith('locked.txt')) throw new Error('invalidRequest');
+      return fs.getInfo(path);
+    } }) });
+    memory.put(`${MANAGED}present.txt`, bytes(1));
+
+    await expect(files.isAttachmentUploadSourceGone({ uri })).resolves.toBe(expected);
+  });
+
   it('treats an ambiguous exists flag as unreadable', async () => {
     const { files } = setup({ fs: (fs) => ({ ...fs, getInfo: async () => ({}) }) });
 

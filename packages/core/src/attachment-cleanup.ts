@@ -327,6 +327,33 @@ export async function markMissingLocalAttachmentFiles(
 }
 
 
+const attachmentWithoutLostUpload = (attachment: Attachment): Attachment => ({
+    ...attachment,
+    localStatus: 'missing',
+    pendingContentUpload: undefined,
+    staleContentHash: attachment.fileHash ?? attachment.staleContentHash,
+    fileHash: undefined,
+    contentRev: undefined,
+    contentMtimeMs: undefined,
+    contentSize: undefined,
+});
+
+export async function dropLostAttachmentUploads(
+    data: AppData,
+    isUploadSourceGone: (attachment: Attachment) => Promise<boolean>,
+): Promise<{ data: AppData; dropped: number }> {
+    const patches = new Map<string, Attachment>();
+    for (const owner of [...data.tasks, ...data.projects]) {
+        for (const attachment of owner.attachments ?? []) {
+            if (attachment.kind !== 'file' || attachment.deletedAt) continue;
+            if (!attachment.cloudKey || attachment.pendingContentUpload !== true) continue;
+            if (await isUploadSourceGone(attachment)) patches.set(attachment.id, attachmentWithoutLostUpload(attachment));
+        }
+    }
+    return { data: applyAttachmentPatches(data, patches), dropped: patches.size };
+}
+
+
 export type AttachmentCleanupApplyResult = {
     lastCleanupAt: string;
     pendingRemoteDeletes?: readonly PendingRemoteAttachmentDelete[];

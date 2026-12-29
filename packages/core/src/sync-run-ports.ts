@@ -1,4 +1,4 @@
-import type { AppData, AppSettings } from './types';
+import type { AppData, AppSettings, Attachment } from './types';
 import type { MergeStats, SyncCycleIO, SyncCycleResult, SyncHistoryEntry } from './sync-types';
 import type { FastSyncState } from './sync-fast-sync';
 import type { CloudProvider, PreparedStorePublish } from './sync-client-helpers';
@@ -364,6 +364,9 @@ export interface SyncRunPlatformHooks {
 
 
     shouldRunAttachmentPhase?(data: AppData, phase: SyncRunAttachmentPhase): Promise<boolean>;
+
+
+    isAttachmentUploadSourceGone?(attachment: Attachment): Promise<boolean>;
 
 
     hasDeferredAttachmentWork?(): boolean;
