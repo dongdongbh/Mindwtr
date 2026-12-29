@@ -282,6 +282,7 @@ type MergeAppDataOptions = {
 
 
     preferIncomingAttachmentCloudKeyIds?: ReadonlySet<string>;
+    keepFilesOnlyOnThisDevice?: boolean;
 };
 
 const getRecurrenceSeriesShape = (value: Task['recurrence']): string | null => {
@@ -1007,6 +1008,7 @@ export function* mergeAppDataWithStatsPass(local: AppData, incoming: AppData, op
         people: (incoming.people || []).map((person) => normalizeRevisionMetadata(normalizePersonForSyncMerge(person, nowIso))),
     };
 
+    let filesOnlyHereKept = 0;
     const mergeAttachments = (localAttachments?: Attachment[], incomingAttachments?: Attachment[]): Attachment[] | undefined => {
         const hadExplicitAttachments = localAttachments !== undefined || incomingAttachments !== undefined;
         const localList = localAttachments || [];
@@ -1080,7 +1082,9 @@ export function* mergeAppDataWithStatsPass(local: AppData, incoming: AppData, op
             const contentRev = contentSource.contentRev;
 
 
-            const localPendingCandidateWon = localAttachment.pendingContentUpload === true
+            const localHoldsPendingContent = localAttachment.pendingContentUpload === true
+                && (hasAvailableUri(localAttachment) || Boolean(localAttachment.cloudKey && localAttachment.fileHash));
+            const localPendingCandidateWon = localHoldsPendingContent
                 && contentSource === localAttachment;
             const fileHash = localPendingCandidateWon
                 ? localAttachment.fileHash
@@ -1099,7 +1103,7 @@ export function* mergeAppDataWithStatsPass(local: AppData, incoming: AppData, op
                 );
 
 
-            const localPendingIdentitySurvived = localAttachment.pendingContentUpload === true
+            const localPendingIdentitySurvived = localHoldsPendingContent
                 && localIdentitySurvived;
 
 
@@ -1125,7 +1129,18 @@ export function* mergeAppDataWithStatsPass(local: AppData, incoming: AppData, op
             };
         };
 
-        const merged = mergeEntitiesWithStats(localList, incomingList, (localAttachment, incomingAttachment, winner) => {
+        const keepFileOnlyHere = (attachment: Attachment): Attachment => {
+            const deletion = incomingById.get(attachment.id);
+            if (!options.keepFilesOnlyOnThisDevice || !deletion?.deletedAt || deletion.cloudKey) return attachment;
+            if (attachment.deletedAt || attachment.cloudKey || !hasAvailableUri(attachment)) return attachment;
+            const deletionMs = Math.max(Date.parse(deletion.deletedAt), Date.parse(deletion.updatedAt));
+            const afterDeletion = new Date(deletionMs + DELETE_VS_LIVE_AMBIGUOUS_WINDOW_MS + 1);
+            if (!Number.isFinite(afterDeletion.getTime()) || Date.parse(attachment.updatedAt) >= afterDeletion.getTime()) return attachment;
+            filesOnlyHereKept += 1;
+            return { ...attachment, updatedAt: afterDeletion.toISOString() };
+        };
+
+        const merged = mergeEntitiesWithStats(localList.map(keepFileOnlyHere), incomingList, (localAttachment, incomingAttachment, winner) => {
             if (winner.kind !== 'file' || localAttachment.kind !== 'file' || incomingAttachment.kind !== 'file') {
                 return winner;
             }
@@ -1300,6 +1315,12 @@ export function* mergeAppDataWithStatsPass(local: AppData, incoming: AppData, op
                 releaseCheck: 'v1.3.0/sync-attachment-copy-elision',
                 count: unchangedAttachmentCopiesSkipped,
             },
+        });
+    }
+    if (filesOnlyHereKept > 0) {
+        logInfo('Sync kept a file that only this device has', {
+            scope: 'sync', force: true,
+            context: { releaseCheck: 'v1.4.2/only-copy-kept', count: filesOnlyHereKept },
         });
     }
 
@@ -1537,6 +1558,7 @@ async function performSyncCycleUnlocked(io: SyncCycleIO): Promise<SyncCycleResul
             nowIso,
             preferIncomingAttachmentCloudKeys: io.preferIncomingAttachmentCloudKeys,
             preferIncomingAttachmentCloudKeyIds: io.preferIncomingAttachmentCloudKeyIds,
+            keepFilesOnlyOnThisDevice: true,
         }), slicer);
     if (!skipMerge) {
         logInfo('Full sync merge completed', {

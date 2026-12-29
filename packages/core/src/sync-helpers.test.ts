@@ -868,54 +868,32 @@ describe('sync-helpers sanitizeAppDataForRemote', () => {
         expect(JSON.stringify(sanitized)).not.toContain('Private');
     });
 
-    it('keeps live file attachments that have neither uri nor cloudKey unless marked missing', () => {
+    it.each([
+        ['has no status', undefined],
+        ['is missing on this device', 'missing' as const],
+    ])('leaves out a live file attachment without a cloud copy that %s, because a deletion or a bare record would reach the device that has the file', (_label, localStatus) => {
         const data = createData([
-            fileAttachment({
-                id: 'missing-reference',
-                uri: '',
-                cloudKey: undefined,
-            }),
+            fileAttachment({ id: 'never-uploaded', uri: '', cloudKey: undefined, localStatus }),
         ]);
 
-        const sanitized = sanitizeAppDataForRemote(data);
-        const attachment = sanitized.tasks[0]?.attachments?.[0];
-        expect(attachment).toBeDefined();
-        expect(attachment?.deletedAt).toBeUndefined();
-        expect(attachment?.uri).toBe('');
-        expect(attachment?.cloudKey).toBeUndefined();
+        expect(sanitizeAppDataForRemote(data).tasks[0]?.attachments).toEqual([]);
     });
 
-    it('tombstones missing local file attachments that have no cloud key', () => {
-        const data = createData([
-            fileAttachment({
-                id: 'missing-local-file',
-                uri: '',
-                cloudKey: undefined,
-                localStatus: 'missing',
-            }),
+    it.each(['tasks', 'projects'] as const)('leaves a file that was never uploaded out of the remote document while its owner in %s is in Trash', (collection) => {
+        const data = createData([]);
+        const attachments = [
+            fileAttachment({ id: 'here' }),
+            fileAttachment({ id: 'missing', localStatus: 'missing' }),
+            fileAttachment({ id: 'uploaded', cloudKey: 'attachments/uploaded.pdf' }),
+            fileAttachment({ id: 'deleted-by-person', deletedAt: now }),
+        ];
+        const owner = { ...data.tasks[0]!, deletedAt: now, attachments };
+        const inTrash = { ...data, tasks: [], [collection]: [owner] } as unknown as AppData;
+
+        expect(sanitizeAppDataForRemote(inTrash)[collection][0]!.attachments).toEqual([
+            expect.objectContaining({ id: 'uploaded', cloudKey: 'attachments/uploaded.pdf', uri: '' }),
+            expect.objectContaining({ id: 'deleted-by-person', deletedAt: now, uri: '' }),
         ]);
-
-        const sanitized = sanitizeAppDataForRemote(data);
-        const attachment = sanitized.tasks[0]?.attachments?.[0];
-        expect(attachment).toBeDefined();
-        expect(attachment?.deletedAt).toBeDefined();
-        expect(attachment?.uri).toBe('');
-        expect(attachment?.cloudKey).toBeUndefined();
-        expect(attachment?.localStatus).toBeUndefined();
-    });
-
-    it('tombstones local-only file attachments on deleted tasks before remote sync', () => {
-        const data = createData([fileAttachment({ id: 'deleted-parent-attachment' })]);
-        data.tasks[0].deletedAt = now;
-
-        const sanitized = sanitizeAppDataForRemote(data);
-        const attachment = sanitized.tasks[0]?.attachments?.[0];
-
-        expect(attachment).toBeDefined();
-        expect(attachment?.deletedAt).toBe(now);
-        expect(attachment?.uri).toBe('');
-        expect(attachment?.cloudKey).toBeUndefined();
-        expect(attachment?.localStatus).toBeUndefined();
     });
 });
 
@@ -1125,22 +1103,6 @@ describe('sync-helpers computeSyncPayloadFingerprint', () => {
         for (const changed of entityAdditions) {
             expect(computeSyncChangeFingerprint(changed)).not.toBe(baseFingerprint);
         }
-    });
-
-    it('uses a deterministic fallback timestamp for missing file attachments', () => {
-        const data = createData([
-            fileAttachment({
-                updatedAt: '',
-                localStatus: 'missing',
-                cloudKey: undefined,
-            }),
-        ]);
-
-        const sanitized = sanitizeAppDataForRemote(data);
-        const attachment = sanitized.tasks[0].attachments?.[0];
-        expect(attachment?.updatedAt).toBe('1970-01-01T00:00:00.000Z');
-        expect(attachment?.deletedAt).toBe('1970-01-01T00:00:00.000Z');
-        expect(computeSyncPayloadFingerprint(data)).toBe(computeSyncPayloadFingerprint(data));
     });
 });
 

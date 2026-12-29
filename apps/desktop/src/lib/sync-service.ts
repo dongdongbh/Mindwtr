@@ -132,6 +132,7 @@ import {
 } from './sync-attachment-cleanup';
 import {
     clearAttachmentSyncState,
+    getLocalAttachmentPresence,
     isAttachmentDownloadBackedOff,
     type AttachmentBackendDeps,
     type CloudConfig,
@@ -873,7 +874,7 @@ const hasAttachmentSyncWork = async (data: AppData, presenceScope: string | null
         if (!attachment.cloudKey) {
 
 
-            if (hasLocalUri && attachment.localStatus !== 'missing') return true;
+            if (hasLocalUri && (attachment.localStatus !== 'missing' || await getLocalAttachmentPresence(attachment.uri, attachment) === 'present')) return true;
             continue;
         }
         if (!hasLocalUri || attachment.localStatus !== 'available') {
@@ -3456,6 +3457,7 @@ export class SyncService {
                         result: null,
                     };
                 },
+                getLocalAttachmentPresence,
                 createRecoverySnapshot: () => invokeSyncNative<string>('create_data_snapshot'),
                 persistData: async (data) => {
                     if (!expectedData) throw new Error('Snapshot restore did not read local data first.');

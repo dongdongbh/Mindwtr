@@ -513,6 +513,16 @@ describe('mobile attachment files: pending work and the presence stamp (#1119)',
     await expect(files.hasPendingAttachmentSyncWork(documentWith([attachment()]))).resolves.toBe(true);
   });
 
+  it('reports a file that was never uploaded as work only once it is back on this device', async () => {
+    const { files, memory } = setup();
+    const missing = documentWith([attachment({ localStatus: 'missing' })]);
+    await expect(files.hasPendingAttachmentSyncWork(missing)).resolves.toBe(false);
+
+    memory.put(missing.tasks[0].attachments![0].uri, new Uint8Array([1]));
+
+    await expect(files.hasPendingAttachmentSyncWork(missing)).resolves.toBe(true);
+  });
+
   it('leaves a file that answered not-found out of the pending work while its backoff holds', async () => {
 
     const { files } = setup();

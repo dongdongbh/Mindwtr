@@ -13,12 +13,11 @@ const task = (patch: Partial<Task> = {}): Task => ({
 const doc = (owner: Task): AppData => normalizeAppData({ tasks: [owner], projects: [], sections: [], areas: [], people: [], settings: {} } as AppData);
 
 describe('a file attachment not yet uploaded from this device', () => {
-    it('stays out of the remote document while live, and a deleted owner still publishes its tombstone', () => {
+    it('stays out of the remote document, also while its task is in Trash', () => {
         expect(sanitizeAppDataForRemote(doc(task({ attachments: [localOnly] }))).tasks[0]!.attachments).toEqual([]);
         expect(sanitizeAppDataForRemote(doc(task({ attachments: [{ ...localOnly, cloudKey: 'cloudkit:x' }] }))).tasks[0]!.attachments)
             .toEqual([expect.objectContaining({ id: 'x', cloudKey: 'cloudkit:x', uri: '' })]);
-        expect(sanitizeAppDataForRemote(doc(task({ deletedAt: T1, attachments: [localOnly] }))).tasks[0]!.attachments)
-            .toEqual([expect.objectContaining({ id: 'x', deletedAt: T0 })]);
+        expect(sanitizeAppDataForRemote(doc(task({ deletedAt: T1, attachments: [localOnly] }))).tasks[0]!.attachments).toEqual([]);
     });
 
     it('survives another device editing its task, and both devices then settle without writes', () => {

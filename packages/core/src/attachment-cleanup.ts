@@ -300,7 +300,7 @@ const isRestoreUndoAttachmentHeld = (
 
 export async function markMissingLocalAttachmentFiles(
     data: AppData,
-    getLocalAttachmentPresence: (uri: string) => Promise<LocalAttachmentPresence>,
+    getLocalAttachmentPresence: (uri: string, attachment: Pick<Attachment, 'id'>) => Promise<LocalAttachmentPresence>,
 ): Promise<AppData> {
     const patches = new Map<string, Attachment>();
     for (const owner of [...data.tasks, ...data.projects]) {
@@ -309,7 +309,7 @@ export async function markMissingLocalAttachmentFiles(
             if (attachment.kind !== 'file' || attachment.deletedAt || attachment.localStatus === 'missing') continue;
             const uri = attachment.uri || '';
             if (!uri || /^https?:\/\//i.test(uri)) continue;
-            const presence = await getLocalAttachmentPresence(uri).catch(() => 'unreadable' as const);
+            const presence = await getLocalAttachmentPresence(uri, attachment).catch(() => 'unreadable' as const);
             if (presence === 'confirmed-not-found') patches.set(attachment.id, { ...attachment, localStatus: 'missing' });
         }
     }
