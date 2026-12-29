@@ -19,6 +19,7 @@ import {
     buildCloudKitAttachmentKey,
     buildFileSyncGenerationCloudKey,
     assertBufferedAttachmentUploadSize,
+    correctedFileSyncDownloadKey,
     cloudAttachmentExists,
     cloudGetFile,
     cloudPutFile,
@@ -2124,17 +2125,23 @@ export async function syncFileAttachments(
         },
         onDownload: async (attachment, expectation) => {
             if (!attachment.cloudKey) return false;
-            const sourcePath = await resolveFileBackendPath(join, baseSyncDir, attachment.cloudKey);
-            if (!(await syncFsExists(sourcePath))) return false;
+            const locate = async (cloudKey: string) => {
+                const sourcePath = await resolveFileBackendPath(join, baseSyncDir, cloudKey);
+                return await syncFsExists(sourcePath) ? { cloudKey, sourcePath } : null;
+            };
+            const correctedKey = correctedFileSyncDownloadKey(attachment);
+            const corrected = correctedKey ? await locate(correctedKey) : null;
+            const source = corrected ?? await locate(attachment.cloudKey);
+            if (!source) return false;
             const fileData = await openAttachmentBytes(
-                await readFileSyncWireData(sourcePath),
-                attachment.cloudKey,
+                await readFileSyncWireData(source.sourcePath),
+                source.cloudKey,
             );
             const installed = await finishAttachmentDownload(
                 attachment,
                 'file',
                 fileData,
-                attachment.cloudKey,
+                source.cloudKey,
                 expectation,
                 managedAttachmentsDir,
                 { join, writeFile, remove },
@@ -2146,6 +2153,11 @@ export async function syncFileAttachments(
                 releaseCheck: 'v1.3.0/file-sync-streaming-permissions',
                 operation: 'download',
             });
+            if (corrected) {
+                deps.logSyncInfo('File Sync downloaded an attachment from the address of its checksum', {
+                    releaseCheck: 'v1.4.2/attachment-download-by-checksum',
+                });
+            }
             return true;
         },
         onDownloadError: (attachment, error) => {

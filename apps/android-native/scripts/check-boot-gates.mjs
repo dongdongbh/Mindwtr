@@ -2850,7 +2850,10 @@ assert.doesNotMatch(source('FocusScreen.kt'), /show\(Screen\.Projects\); openPro
 assert.match(source('InboxViewModel.kt'), /fun show\(target: Screen\) \{\s+val switched = target != screen\s+if \(switched\) \{ keepProjectReturn\(null\);/, 'a real tab switch forgets where the project came from');
 assert.match(source('InboxViewModel.kt'), /fun closeProject\(\) \{\s+keepProject\(null\)\s+keepProjectReturn\(null\)/, 'a closed project forgets where it came from');
 assert.match(projectsUi, /\)\) \{ keepProjectReturn\(null\); openProject\(row\.id\) \}/, 'a Projects list row opens its project with Back to the list');
-assert.match(projectsUi, /private fun ProjectList\(model: InboxViewModel, modifier: Modifier\) = with\(model\) \{\s+val c = LocalTheme\.current\.colors\s+Column\(modifier\) \{\s+Column\(Modifier\.fillMaxWidth\(\)\.rnBorderBottom\(c\.border\)\.padding\(start = 16\.dp, end = 16\.dp, top = 16\.dp\)\.testTag\("projects-list-controls"\)\) \{\s+AddProjectField\(model\)[\s\S]{0,2400}?if \(projectTagFilterOpen\) ProjectTagChips\(model\)\s+\}\s+\}\s+LazyColumn\(Modifier\.weight\(1f\)/, 'the Add field and the Tag filter row are a fixed header with RN\'s bottom border above the scrolling list');
+assert.match(projectsUi, /private fun ProjectList\(model: InboxViewModel, listState: LazyListState, modifier: Modifier\) = with\(model\) \{\s+val c = LocalTheme\.current\.colors\s+Column\(modifier\) \{\s+Column\(Modifier\.fillMaxWidth\(\)\.rnBorderBottom\(c\.border\)\.padding\(start = 16\.dp, end = 16\.dp, top = 16\.dp\)\.testTag\("projects-list-controls"\)\) \{\s+AddProjectField\(model\)[\s\S]{0,2400}?if \(projectTagFilterOpen\) ProjectTagChips\(model\)\s+\}\s+\}\s+if \(projects != null\) LazyColumn\(Modifier\.weight\(1f\)/, 'the Add field and the Tag filter row are a fixed header with RN\'s bottom border above the scrolling list');
+assert.match(projectsUi, /Icon\(Lucide\.PlusPlain, null, tint = if \(looksEnabled\) colors\.tint else colors\.secondaryText/, 'the + of a project section keeps its color while a change is saved');
+assert.match(projectsUi, /ProjectSectionHeading\(entry, enabled, looksEnabled = failedAction == null,/, 'a change being saved blocks the + of a project section without a new color');
+assert.match(projectsUi, /val listState = rememberSaveable\(saver = LazyListState\.Saver\) \{ LazyListState\(\) \}\s+if \(model\.openProjectId == null\) ProjectList\(model, listState, modifier\) else ProjectDetailList\(model, modifier\)/, 'Back from a project returns to the same place in the list');
 assert.doesNotMatch(projectsUi, /item\(key = "add"\)|item\(key = "controls"\)/, 'the Projects header is not a list item that scrolls away');
 assert.match(projectsUi, /Modifier\.fillMaxWidth\(\)\.then\(if \(collapsible\) Modifier\.padding\(top = 6\.dp\) else Modifier\)\.then\(if \(ruled\) Modifier\.rnBorderTop\(c\.border\) else Modifier\)[\s\S]{0,1000}?\.padding\(top = if \(collapsible\) 14\.dp else 8\.dp, bottom = if \(collapsible\) 10\.dp else 8\.dp, start = 4\.dp\)/, 'section headings use RN\'s spacing: Active Projects 8 above and below, Deferred and Archived 6 + 14 above and 10 below');
 assert.match(searchUi, /\.put\("scrollIndex", scrollIndex\)\.put\("scrollOffset", scrollOffset\)/, 'the search record keeps its scroll position through process restore');
@@ -10533,12 +10536,12 @@ globalThis.standStore = useTaskStore;
         permissionGranted: () => true,
         apply: (json) => { localizedApplied.push(JSON.parse(json)); },
         cleanupRn: () => 0,
-        notificationStrings: () => ({ channelName: 'Mindwtr-Erinnerungen', notificationActions: { complete: 'Erledigen', snooze: 'Schlummern', dismiss: 'Schließen' } }),
+        notificationStrings: () => ({ channelName: 'Mindwtr-Erinnerungen', notificationActions: { complete: 'Erledigt', snooze: 'Schlummern', dismiss: 'Schließen' } }),
     });
     await localized.cycle(false);
     await localized.snooze({ key: 'snooze:l', id: 1073741901, fireAtMs: 5, repeat: 'once', details: {}, replacing: null });
     assert.deepEqual(localizedApplied.map(({ channelName, notificationActions }) => [channelName, notificationActions]),
-        [0, 1].map(() => ['Mindwtr-Erinnerungen', { complete: 'Erledigen', snooze: 'Schlummern', dismiss: 'Schließen' }]), 'cycles and snoozes carry the app-language channel and action labels');
+        [0, 1].map(() => ['Mindwtr-Erinnerungen', { complete: 'Erledigt', snooze: 'Schlummern', dismiss: 'Schließen' }]), 'cycles and snoozes carry the app-language channel and action labels');
     const hostEntry = readFileSync(resolve(app, 'bundle/host-entry.ts'), 'utf8');
     assert.match(hostEntry, /notificationStrings: \(\) => \{\s+const read = contract\.getStrings\(\{ keys: \['os\.notification\.reminderChannel', 'os\.notification\.complete', 'os\.notification\.snooze', 'common\.dismiss'\] \}\);\s+const strings: Record<string, string> = read\.ok \? read\.value\.strings : \{\};\s+const button = \(key: string, english: string\) => \(strings\[key\] \?\? english\)\.toLocaleUpperCase\(read\.ok \? read\.value\.language : 'en'\);/,
         'the reminder labels come from core in the app language, fall back to English when strings are unavailable, and keep RN\'s upper-case buttons');

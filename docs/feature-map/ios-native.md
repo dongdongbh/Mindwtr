@@ -119,7 +119,7 @@ RN's App Intents and Siri code lives in `apps/mobile`; this client compiles only
 - Selectors: `task-status-` followed by the task id
 - Code: `apps/ios-native/App/Appearance.swift` (statusIconName), `apps/ios-native/App/InboxScreen.swift`, `apps/ios-native/App/Assets.xcassets` (the Lucide icon-* image sets)
 - Checks: `apps/ios-native/App/UITests/FoundationUITests.swift` (testTaskRowStatusSymbolsDifferPerStatusWithoutColor)
-- Notes: Each status has its own symbol in the status color, 20 pt in a 44 pt target, the same Lucide shapes as Android: Inbox a tray, Next an arrow, Waiting a pause circle, Someday an up-arrow circle, Done a check, Archived and Cancelled an archive box. So statuses differ without color, also in E-ink and for color-blind users (dd 2026-12-17, a planned difference from RN's text label). The task editor's Status value uses the same symbol. Reference rows have no status button. VoiceOver reads "Change status. Current status: <status>".
+- Notes: The menu lists Inbox, Next, Waiting, Someday, Reference, Done, the same order as every other status list. Each status has its own symbol in the status color, 20 pt in a 44 pt target, the same Lucide shapes as Android: Inbox a tray, Next an arrow, Waiting a pause circle, Someday an up-arrow circle, Done a check, Archived and Cancelled an archive box. So statuses differ without color, also in E-ink and for color-blind users (dd 2026-12-17, a planned difference from RN's text label). The task editor's Status value uses the same symbol. Reference rows have no status button. VoiceOver reads "Change status. Current status: <status>".
 
 ## Grouped list chips
 
@@ -134,7 +134,7 @@ RN's App Intents and Siri code lives in `apps/mobile`; this client compiles only
 - Bulk organize keeps Cancel and Apply together on the right, as in RN; Cancel never wraps and Apply wraps at large text (testInboxBulkOrganizeFooter…).
 - Bulk organize can set or clear a person or priority independently while keeping each task’s status. Priority requires priorities to be enabled.
 - Bulk organize lists its sections in RN's order: Status, Priority, Time estimate, Project, Area, Person, dates, Contexts, Tags. Each date has its calendar button beside the field and Today and Tomorrow sharing one row, as in RN. The card is at most 440 points wide and 86% of the window high.
-- Reach: Inbox › long-press a task card. A bar shows the count and Next, Waiting, Someday, Done, Reference, Add tag, Remove tag, Organize and Delete.
+- Reach: Inbox › long-press a task card. A bar shows the count and Next, Waiting, Someday, Reference, Done, Add tag, Remove tag, Organize and Delete.
 - Shortcuts: Long-press a card to start selecting. Use the range control to select a range.
 - Selectors: `inbox-bulk-count`, `inbox-bulk-range`, `inbox-bulk-exit`, `inbox-bulk-delete`, `inbox-bulk-confirm`, `inbox-bulk-tag-open`, `inbox-bulk-remove-tag-open`, `inbox-bulk-organize-open`
 - Code: `apps/ios-native/App/InboxScreen.swift`
@@ -484,7 +484,7 @@ RN's App Intents and Siri code lives in `apps/mobile`; this client compiles only
 - Selectors: `advanced-title`, `calendar-settings-title`, `calendar-device-grant`, `calendar-device-enabled`, `calendar-subscription-url`, `calendar-subscription-add`, `calendar-push-enabled`, `calendar-push-device-copies-hint`, `calendar-push-include-start-dates`, `ai-summary-title`, `ai-timeout-advanced`
 - Code: `apps/ios-native/App/SettingsScreen.swift`, `apps/ios-native/Sources/MindwtrNativeCore/NativeCalendarAuthorization.swift`, `apps/ios-native/Sources/MindwtrNativeCore/NativeCalendarPushEffects.swift`
 - Checks: `apps/ios-native/App/UITests/FoundationUITests.swift` (testNativeCalendar…, testNativeAISummary…), `apps/ios-native/Tests/MindwtrNativeCoreTests/NativeCalendarSubscriptionAddHostTests.swift`, `apps/ios-native/Tests/MindwtrNativeCoreTests/NativeAISettingsProjectionTests.swift`
-- Notes: A hint under the push switch says to turn push on for one device only when calendars sync between devices. Saving a calendar choice never asks for calendar permission. Only the enable action or Grant asks. The AI page is mostly a read-only summary.
+- Notes: A hint under the push switch says to turn push on for one device only when calendars sync between devices. A push reads the events in the chosen calendar first and saves only those that differ from their task (`packages/core/src/calendar-push-compare.ts`). Saving a calendar choice never asks for calendar permission. Only the enable action or Grant asks. The AI page is mostly a read-only summary.
 
 ## Settings › AI assistant
 

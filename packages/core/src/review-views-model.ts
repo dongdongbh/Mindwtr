@@ -33,14 +33,14 @@ import {
     type WeeklyReviewRecapGroup,
 } from './review-utils';
 import { resolveNonDoneTaskSortBy } from './task-list-sort-options';
-import { isTaskFinished } from './task-status';
+import { isTaskFinished, UNARCHIVED_TASK_STATUS_VALUES } from './task-status';
 import { formatTimeSpentLabel } from './time-spent';
 import type { AppSettings, Area, Person, Project, Task, TaskStatus } from './types';
 
 type Translate = (key: string) => string;
 
 
-export const REVIEW_BULK_STATUSES: readonly TaskStatus[] = ['inbox', 'next', 'waiting', 'someday', 'done', 'reference'];
+export const REVIEW_BULK_STATUSES: readonly TaskStatus[] = UNARCHIVED_TASK_STATUS_VALUES;
 
 export function getReviewOverviewText(t: Translate) {
     return {

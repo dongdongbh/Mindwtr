@@ -16,6 +16,10 @@ class RowStatusControlTest {
             .apply { statusHidden?.let { put("statusHidden", it) } })
         .taskRow()
 
+    @Test fun menuOffersReferenceBeforeDone() {
+        assertEquals(listOf("inbox", "next", "waiting", "someday", "reference", "done"), MENU_STATUSES)
+    }
+
     @Test fun hiddenStatusShowsNoControlButKeepsTheLabel() {
         val hidden = row("Next", statusHidden = true)
         assertNull(hidden.meta.statusControl)

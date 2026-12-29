@@ -8,10 +8,11 @@ import {
     runCalendarPushPartialSync,
     type CalendarPushRunPorts,
 } from './calendar-push-run';
+import { calendarPushEventDifferences, calendarPushReadWindows } from './calendar-push-compare';
 import { buildCalendarPushEventFields, timeEstimateToMinutes } from './calendar-scheduling';
 import { resolvePushTarget } from './calendar-push-target';
 import { hasTimeComponent, safeFormatDate, safeParseDate } from './date';
-import type { CalendarLogContext, DeviceCalendar, DeviceCalendarReader } from './external-calendar-feeds';
+import type { CalendarLogContext, DeviceCalendar, DeviceCalendarEvent, DeviceCalendarReader } from './external-calendar-feeds';
 import { isProjectedRecurringTask } from './recurrence';
 import { resolveFeatureFlags } from './resolve-feature-flags';
 import { isSandboxMode } from './sandbox';
@@ -899,58 +900,109 @@ export function createCalendarPushService(host: CalendarPushServiceHost) {
         };
     };
 
-    const createCalendarPushRunPorts = (
+    const createCalendarPushRun = (
+        mode: 'full' | 'partial',
         target: CalendarPushTarget,
         includeStartDates: boolean,
-    ): CalendarPushRunPorts => ({
-        platform: PLATFORM,
-        nowIso: () => new Date().toISOString(),
-        createEvent: async (task) => {
-            const details = buildEventDetails(task, includeStartDates);
-            return device.createEvent(target.id, { ...details, calendarId: target.id }, { taskId: task.id, calendarId: target.id });
-        },
-        updateEvent: async (entry, task) => {
+    ): { ports: CalendarPushRunPorts; logOutcome: () => void } => {
+        const counts = { unchanged: 0, updated: 0, created: 0, removed: 0, failed: 0, unlisted: 0 };
+        const differs = new Set<string>();
+        const errors = new Set<string>();
+        const counted = async <T>(outcome: 'updated' | 'created' | 'removed', work: () => Promise<T>): Promise<T> => {
             try {
-                await device.updateEvent(entry.calendarEventId, buildEventDetails(task, includeStartDates), { taskId: entry.taskId, calendarId: entry.calendarId });
-                return { status: 'updated', eventId: entry.calendarEventId };
+                const value = await work();
+                counts[outcome] += 1;
+                return value;
             } catch (error) {
-                if (isCalendarEventMissingError(error)) {
-                    return { status: 'missing' };
+                if (!isCalendarEventMissingError(error)) {
+                    counts.failed += 1;
+                    errors.add(getCalendarErrorMessage(error));
                 }
-                void log.warn('Failed to update calendar event; keeping local sync mapping for retry', {
-                    scope: 'calendar-push',
-                    extra: {
-                        taskId: entry.taskId,
-                        eventId: entry.calendarEventId,
-                        error: getCalendarErrorMessage(error),
-                    },
-                });
                 throw error;
             }
-        },
-        deleteEvent: async (entry) => {
+        };
+        const listEvents = async (details: readonly CalendarPushEventDetails[]): Promise<Map<string, DeviceCalendarEvent | null>> => {
+            const listed = new Map<string, DeviceCalendarEvent | null>();
             try {
-                await device.deleteEvent(entry.calendarEventId, { taskId: entry.taskId, calendarId: entry.calendarId });
-            } catch (error) {
-                if (isCalendarEventMissingError(error)) {
-                    return;
+                for (const { start, end } of calendarPushReadWindows(details)) {
+                    const inThisRead = new Set<string>();
+                    for (const event of await device.getEvents([target.id], start, end)) {
+                        if (!event.id) continue;
+                        const known = listed.get(event.id);
+                        const repeated = inThisRead.has(event.id) || known === null
+                            || (known !== undefined && String(known.startDate) !== String(event.startDate));
+                        listed.set(event.id, repeated ? null : event);
+                        inThisRead.add(event.id);
+                    }
                 }
-                void log.warn('Failed to delete calendar event; keeping local sync mapping for retry', {
-                    scope: 'calendar-push',
-                    extra: {
-                        taskId: entry.taskId,
-                        eventId: entry.calendarEventId,
-                        error: getCalendarErrorMessage(error),
-                    },
-                });
-                throw error;
+            } catch (error) {
+                errors.add(getCalendarErrorMessage(error));
+                listed.clear();
             }
-        },
-        getSyncEntry: (taskId) => syncEntries.get(taskId, PLATFORM),
-        getAllSyncEntries: () => syncEntries.getAll(PLATFORM),
-        upsertSyncEntry: syncEntries.upsert,
-        deleteSyncEntry: (taskId) => syncEntries.delete(taskId, PLATFORM),
-    });
+            return listed;
+        };
+        const ports: CalendarPushRunPorts = {
+            platform: PLATFORM,
+            nowIso: () => new Date().toISOString(),
+            findUnchangedTaskIds: async (mapped) => {
+                const wanted = mapped.map(({ entry, task }) => ({ entry, details: buildEventDetails(task, includeStartDates) }));
+                const listed = await listEvents(wanted.map(({ details }) => details));
+                const unchanged = new Set<string>();
+                for (const { entry, details } of wanted) {
+                    const event = listed.get(entry.calendarEventId);
+                    if (!event) {
+                        counts.unlisted += 1;
+                        continue;
+                    }
+                    const differences = calendarPushEventDifferences(event, details, host.os());
+                    if (differences.length === 0) unchanged.add(entry.taskId);
+                    differences.forEach((name) => differs.add(name));
+                }
+                counts.unchanged = unchanged.size;
+                return unchanged;
+            },
+            createEvent: (task) => counted('created', () => device.createEvent(
+                target.id,
+                { ...buildEventDetails(task, includeStartDates), calendarId: target.id },
+                { taskId: task.id, calendarId: target.id },
+            )),
+            updateEvent: async (entry, task) => {
+                try {
+                    await counted('updated', () => device.updateEvent(entry.calendarEventId, buildEventDetails(task, includeStartDates), { taskId: entry.taskId, calendarId: entry.calendarId }));
+                    return { status: 'updated', eventId: entry.calendarEventId };
+                } catch (error) {
+                    if (isCalendarEventMissingError(error)) return { status: 'missing' };
+                    throw error;
+                }
+            },
+            deleteEvent: async (entry) => {
+                try {
+                    await counted('removed', () => device.deleteEvent(entry.calendarEventId, { taskId: entry.taskId, calendarId: entry.calendarId }));
+                } catch (error) {
+                    if (!isCalendarEventMissingError(error)) throw error;
+                }
+            },
+            getSyncEntry: (taskId) => syncEntries.get(taskId, PLATFORM),
+            getAllSyncEntries: () => syncEntries.getAll(PLATFORM),
+            upsertSyncEntry: syncEntries.upsert,
+            deleteSyncEntry: (taskId) => syncEntries.delete(taskId, PLATFORM),
+        };
+        const logOutcome = () => {
+            if (errors.size === 0 && Object.values(counts).every((count) => count === 0)) return;
+            const context = {
+                scope: 'calendar-push',
+                extra: {
+                    releaseCheck: 'v1.4.2/calendar-push-unchanged',
+                    mode,
+                    ...Object.fromEntries(Object.entries(counts).map(([name, count]) => [name, String(count)])),
+                    differs: [...differs].join(',') || 'none',
+                    ...(errors.size > 0 ? { error: [...errors].slice(0, 3).join('; ') } : {}),
+                },
+            };
+            void (errors.size > 0 ? log.warn : log.info)('Calendar push compared its events', context);
+        };
+        return { ports, logOutcome };
+    };
 
     let calendarSyncStorageWarningShown = false;
     const canUseCalendarSyncStorage = async (): Promise<boolean> => {
@@ -981,13 +1033,14 @@ export function createCalendarPushService(host: CalendarPushServiceHost) {
 
         const includeStartDates = await getCalendarPushIncludeStartDates();
         const { _allTasks } = host.store.getState();
+        const run = createCalendarPushRun('full', target, includeStartDates);
         const result = await runCalendarPushFullSync({
             tasks: _allTasks as Task[],
             target,
-            ports: createCalendarPushRunPorts(target, includeStartDates),
+            ports: run.ports,
             concurrency: CALENDAR_PUSH_SYNC_CONCURRENCY,
             includeStartDates,
-        });
+        }).finally(run.logOutcome);
         if (!includeStartDates) {
             void log.info('Calendar push start-date filter applied', {
                 scope: 'calendar-push',
@@ -1021,14 +1074,15 @@ export function createCalendarPushService(host: CalendarPushServiceHost) {
 
         const includeStartDates = await getCalendarPushIncludeStartDates();
         const { _tasksById } = host.store.getState();
+        const run = createCalendarPushRun('partial', target, includeStartDates);
         await runCalendarPushPartialSync({
             taskIds,
             tasksById: _tasksById as Map<string, Task>,
             target,
-            ports: createCalendarPushRunPorts(target, includeStartDates),
+            ports: run.ports,
             concurrency: CALENDAR_PUSH_SYNC_CONCURRENCY,
             includeStartDates,
-        });
+        }).finally(run.logOutcome);
     };
 
 

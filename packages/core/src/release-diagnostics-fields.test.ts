@@ -7,6 +7,7 @@ const RELEASE_CHECK_FIELD_NAMES = [
     'linkType',
     'aheadMinutes',
     'waitedHours',
+    'shown', 'combined', 'pauseMinutes',
     'minutes',
     'owner',
     'sent',
@@ -566,6 +567,16 @@ describe('release diagnostics field names', () => {
             source: 'background-sync',
             outcome: 'applied',
             count: '2',
+        };
+        expect(sanitizeLogContext(receipt)).toEqual(receipt);
+    });
+
+    it('preserves the calendar push comparison receipt', () => {
+        const receipt = {
+            releaseCheck: 'v1.4.2/calendar-push-unchanged',
+            mode: 'full', unchanged: '12', updated: '1', created: '0', removed: '0', failed: '1', unlisted: '0',
+            differs: 'end,notes',
+            error: 'The host operation timed out; CANCELLED: Calendar push was cancelled',
         };
         expect(sanitizeLogContext(receipt)).toEqual(receipt);
     });

@@ -516,7 +516,8 @@ export function ProjectWorkspace({
     const [sectionDraft, setSectionDraft] = useState('');
     const [editingSectionId, setEditingSectionId] = useState<string | null>(null);
     const [sectionNotesOpen, setSectionNotesOpen] = useState<Record<string, boolean>>({});
-    const [archivedSectionCollapsed, setArchivedSectionCollapsed] = useState<Record<string, boolean>>({});
+    const [sectionCollapsedForVisit, setSectionCollapsedForVisit] = useState<Record<string, boolean>>({});
+    const revealedTaskIdRef = useRef<string | null>(null);
     const [tagDraft, setTagDraft] = useState('');
 
     const tagDraftBaseRef = useRef<Project | null>(null);
@@ -678,7 +679,8 @@ export function ProjectWorkspace({
 
     useEffect(() => {
         setSectionNotesOpen({});
-        setArchivedSectionCollapsed({});
+        setSectionCollapsedForVisit({});
+        revealedTaskIdRef.current = null;
     }, [isArchivedProject, selectedProjectId]);
 
     useEffect(() => {
@@ -766,8 +768,10 @@ export function ProjectWorkspace({
     }, [recentlyCompletedById]);
 
     const projectSections = useMemo(
-        () => getProjectSectionsForView(selectedProject, sections, allSections),
-        [allSections, sections, selectedProject],
+        () => getProjectSectionsForView(selectedProject, sections, allSections).map((section) => (
+            section.id in sectionCollapsedForVisit ? { ...section, isCollapsed: sectionCollapsedForVisit[section.id] } : section
+        )),
+        [allSections, sectionCollapsedForVisit, sections, selectedProject],
     );
 
     const hasProjectSections = projectSections.length > 0;
@@ -1108,13 +1112,16 @@ export function ProjectWorkspace({
     }, [highlightTaskId, orderedProjectTaskList, projectReferenceTasks, setHighlightTask]);
 
     useEffect(() => {
-        if (!editingTaskId || !isTaskEditWithoutEditor(editingTaskId)) return;
-        const editedTask = selectedProjectTasks.find((task) => task.id === editingTaskId);
-        if (!editedTask) return;
-        if (!editedTask.title.toLowerCase().includes(normalizedSearchQuery)) setSearchQuery('');
-        const section = projectSections.find(({ id }) => id === editedTask.sectionId);
-        if (section?.isCollapsed) handleToggleSection(section);
-    }, [editingTaskId, handleToggleSection, normalizedSearchQuery, projectSections, selectedProjectTasks]);
+        const soughtTaskId = editingTaskId && isTaskEditWithoutEditor(editingTaskId) ? editingTaskId : highlightTaskId;
+        if (!soughtTaskId) revealedTaskIdRef.current = null;
+        if (revealedTaskIdRef.current === soughtTaskId) return;
+        const soughtTask = selectedProjectTasks.find((task) => task.id === soughtTaskId);
+        if (!soughtTask) return;
+        revealedTaskIdRef.current = soughtTaskId;
+        if (!soughtTask.title.toLowerCase().includes(normalizedSearchQuery)) setSearchQuery('');
+        const section = projectSections.find(({ id }) => id === soughtTask.sectionId);
+        if (section?.isCollapsed) setSectionCollapsedForVisit((current) => ({ ...current, [section.id]: false }));
+    }, [editingTaskId, highlightTaskId, normalizedSearchQuery, projectSections, selectedProjectTasks]);
 
     const revealSectionId = useUiStore((state) => state.projectView.revealSectionId);
     const revealSectionIsListed = Boolean(revealSectionId) && projectSections.some((section) => section.id === revealSectionId);
@@ -1513,14 +1520,22 @@ export function ProjectWorkspace({
     };
 
 
+    const toggleSection = ({ id, isCollapsed }: Section) => {
+        if (isArchivedProject) {
+            setSectionCollapsedForVisit((current) => ({ ...current, [id]: !isCollapsed }));
+            return;
+        }
+        setSectionCollapsedForVisit(({ [id]: _, ...others }) => others);
+        const stored = allSections.find((section) => section.id === id);
+        if (stored && Boolean(stored.isCollapsed) === Boolean(isCollapsed)) handleToggleSection(stored);
+    };
+
     const renderSectionHeader = (
         group: { section: Section; tasks: Task[] },
         index: number,
         orientation: 'vertical' | 'horizontal',
     ) => {
-        const isCollapsed = isArchivedProject
-            ? (archivedSectionCollapsed[group.section.id] ?? group.section.isCollapsed ?? false)
-            : Boolean(group.section.isCollapsed);
+        const isCollapsed = Boolean(group.section.isCollapsed);
         const hasNotes = Boolean(group.section.description?.trim());
         const notesOpen = sectionNotesOpen[group.section.id] ?? false;
         const canMoveBack = index > 0;
@@ -1554,16 +1569,7 @@ export function ProjectWorkspace({
             <div className="flex flex-wrap items-center justify-between gap-2">
                 <button
                     type="button"
-                    onClick={() => {
-                        if (isArchivedProject) {
-                            setArchivedSectionCollapsed((current) => ({
-                                ...current,
-                                [group.section.id]: !isCollapsed,
-                            }));
-                            return;
-                        }
-                        handleToggleSection(group.section);
-                    }}
+                    onClick={() => toggleSection(group.section)}
                     aria-expanded={!isCollapsed}
                     data-fold-toggle={getSectionContainerId(group.section.id)}
                     className="project-section-title flex min-w-0 items-center gap-3 text-base font-semibold"
@@ -1742,9 +1748,7 @@ export function ProjectWorkspace({
                 className="flex items-start gap-3 overflow-x-auto pb-2"
             >
                 {sectionTaskGroups.sections.map((group, index) => {
-                    const isCollapsed = isArchivedProject
-                        ? (archivedSectionCollapsed[group.section.id] ?? group.section.isCollapsed ?? false)
-                        : Boolean(group.section.isCollapsed);
+                    const isCollapsed = Boolean(group.section.isCollapsed);
                     return (
                         <ProjectSectionColumn
                             key={group.section.id}
@@ -1810,9 +1814,7 @@ export function ProjectWorkspace({
         return (
             <div className="space-y-3">
                 {sectionTaskGroups.sections.map((group, index) => {
-                    const isCollapsed = isArchivedProject
-                        ? (archivedSectionCollapsed[group.section.id] ?? group.section.isCollapsed ?? false)
-                        : Boolean(group.section.isCollapsed);
+                    const isCollapsed = Boolean(group.section.isCollapsed);
                     return (
                         <SectionDropZone
                             key={group.section.id}

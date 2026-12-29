@@ -203,7 +203,8 @@ fun ProjectsTab(model: InboxViewModel, modifier: Modifier) {
     ReadAgainAt(model.project?.takeIf { model.openProjectId != null }?.let { open -> clockReadAt(open.items.map { (it as? DetailTask)?.row }) }) {
         model.refreshProjects()
     }
-    if (model.openProjectId == null) ProjectList(model, modifier) else ProjectDetailList(model, modifier)
+    val listState = rememberSaveable(saver = LazyListState.Saver) { LazyListState() }
+    if (model.openProjectId == null) ProjectList(model, listState, modifier) else ProjectDetailList(model, modifier)
 }
 
 
@@ -230,7 +231,7 @@ private fun SyntheticSectionHeading(entry: DetailSection, enabled: Boolean, togg
 }
 
 @Composable
-private fun ProjectSectionHeading(entry: DetailSection, enabled: Boolean, toggle: () -> Unit, add: (() -> Unit)?) {
+private fun ProjectSectionHeading(entry: DetailSection, enabled: Boolean, looksEnabled: Boolean, toggle: () -> Unit, add: (() -> Unit)?) {
     val colors = LocalTheme.current.colors
     val toggleLabel = t(if (entry.collapsed) "markdown.expand" else "markdown.collapse")
     val spoken = listOfNotNull(entry.title, entry.flowLabel, entry.count.toString()).joinToString(" · ")
@@ -259,7 +260,7 @@ private fun ProjectSectionHeading(entry: DetailSection, enabled: Boolean, toggle
             val addLabel = t("viewSections.addTask").replace("{section}", entry.title)
             IconButton(onClick = add, enabled = enabled, modifier = Modifier.size(48.dp)
                 .semantics { contentDescription = addLabel }.testTag("project-section-add-${entry.id}")) {
-                Icon(Lucide.PlusPlain, null, tint = if (enabled) colors.tint else colors.secondaryText, modifier = Modifier.size(20.dp))
+                Icon(Lucide.PlusPlain, null, tint = if (looksEnabled) colors.tint else colors.secondaryText, modifier = Modifier.size(20.dp))
             }
         }
     }
@@ -297,7 +298,7 @@ private fun ProjectTagChips(model: InboxViewModel) {
 
 
 @Composable
-private fun ProjectList(model: InboxViewModel, modifier: Modifier) = with(model) {
+private fun ProjectList(model: InboxViewModel, listState: LazyListState, modifier: Modifier) = with(model) {
     val c = LocalTheme.current.colors
     Column(modifier) {
         Column(Modifier.fillMaxWidth().rnBorderBottom(c.border).padding(start = 16.dp, end = 16.dp, top = 16.dp).testTag("projects-list-controls")) {
@@ -324,8 +325,8 @@ private fun ProjectList(model: InboxViewModel, modifier: Modifier) = with(model)
                 if (projectTagFilterOpen) ProjectTagChips(model)
             }
         }
-        LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 12.dp)) {
-            if (projects != null && PROJECT_BUCKETS.all { (bucket, _) -> projects?.buckets?.get(bucket).isNullOrEmpty() }) item(key = "empty") {
+        if (projects != null) LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = listState, contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 12.dp)) {
+            if (PROJECT_BUCKETS.all { (bucket, _) -> projects?.buckets?.get(bucket).isNullOrEmpty() }) item(key = "empty") {
                 Text(t("projects.empty"), style = rnText(16, 400), color = c.secondaryText, textAlign = TextAlign.Center,
                     modifier = Modifier.fillMaxWidth().padding(48.dp))
             }
@@ -372,8 +373,8 @@ private fun ProjectList(model: InboxViewModel, modifier: Modifier) = with(model)
                 for (group in groups) {
 
                     val areaKey = group.areaId ?: "no-area"
-                    val folded = areaKey in projectsView.collapsedAreas
-                    item(key = "area:$bucket:${group.areaId}") { AreaHeader(model, group, areaKey, folded) }
+                    val folded = areaKey in projectsView.collapsedAreas[bucket].orEmpty()
+                    item(key = "area:$bucket:${group.areaId}") { AreaHeader(group, folded) { toggleArea(bucket, areaKey) } }
                     if (!folded) for (row in group.projects) {
                         item(key = "project:${row.id}") {
                             val (up, down) = projects?.moves?.get(row.id) ?: (false to false)
@@ -391,7 +392,7 @@ private fun ProjectList(model: InboxViewModel, modifier: Modifier) = with(model)
 
 
 @Composable
-private fun AreaHeader(model: InboxViewModel, group: ProjectGroup, areaKey: String, folded: Boolean) {
+private fun AreaHeader(group: ProjectGroup, folded: Boolean, toggle: () -> Unit) {
     val c = LocalTheme.current.colors
     val area = group.areaName ?: t("projects.noArea")
     val toggleLabel = t(if (folded) "markdown.expand" else "markdown.collapse")
@@ -400,9 +401,9 @@ private fun AreaHeader(model: InboxViewModel, group: ProjectGroup, areaKey: Stri
             .clearAndSetSemantics {
                 text = AnnotatedString(area)
                 heading()
-                onClick(label = toggleLabel) { model.toggleArea(areaKey); true }
+                onClick(label = toggleLabel) { toggle(); true }
             }
-            .clickable { model.toggleArea(areaKey) }.padding(top = 4.dp, bottom = 8.dp, start = 4.dp),
+            .clickable(onClick = toggle).padding(top = 4.dp, bottom = 8.dp, start = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         val icon = group.areaIcon
@@ -734,7 +735,7 @@ private fun ProjectDetailList(model: InboxViewModel, modifier: Modifier) = with(
                     is DetailSection -> item(key = "section:${entry.id}") {
                         val enabled = !busy && failedAction == null
                         when {
-                            entry.sectionId != null -> ProjectSectionHeading(entry, enabled, toggle = { toggleProjectSection(entry.sectionId) },
+                            entry.sectionId != null -> ProjectSectionHeading(entry, enabled, looksEnabled = failedAction == null, toggle = { toggleProjectSection(entry.sectionId) },
                                 add = if (writable && completable && projectId != null && projectId == openProjectId) {
                                     { openProjectCapture(projectId, entry.sectionId) }
                                 } else null)
@@ -759,7 +760,8 @@ private fun ProjectDetailList(model: InboxViewModel, modifier: Modifier) = with(
                 }
                 if (detail != null && detail.items.size < detail.total) item(key = "more") {
                     Box(Modifier.fillMaxWidth().padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
-                        PillButton(t("common.more"), onClick = model::loadMoreProject, enabled = writable && !busy && failedAction == null)
+                        PillButton(t("common.more"), onClick = model::loadMoreProject, enabled = writable && !busy && failedAction == null,
+                            looksEnabled = writable && failedAction == null)
                     }
                 }
             }

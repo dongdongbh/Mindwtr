@@ -117,7 +117,7 @@ enum class RowStar { Hidden, Shown }
 internal val TaskRowGap = 6.dp
 
 
-private val MENU_STATUSES = listOf("inbox", "next", "waiting", "someday", "done", "reference")
+internal val MENU_STATUSES = listOf("inbox", "next", "waiting", "someday", "reference", "done")
 
 
 @OptIn(ExperimentalLayoutApi::class, ExperimentalFoundationApi::class)

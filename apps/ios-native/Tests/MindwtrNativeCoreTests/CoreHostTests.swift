@@ -30832,8 +30832,8 @@ final class CoreHostTests: XCTestCase {
         XCTAssertEqual(options["taskRevision"] as? String, request["taskRevision"] as? String)
         XCTAssertEqual(options["status"] as? String, "done")
         let choices = try XCTUnwrap(options["options"] as? [[String: Any]])
-        XCTAssertEqual(choices.compactMap { $0["status"] as? String }, ["inbox", "next", "waiting", "someday", "done", "reference"])
-        XCTAssertEqual(choices.compactMap { $0["label"] as? String }, ["Inbox", "Next", "Waiting", "Someday", "Done", "Reference"])
+        XCTAssertEqual(choices.compactMap { $0["status"] as? String }, ["inbox", "next", "waiting", "someday", "reference", "done"])
+        XCTAssertEqual(choices.compactMap { $0["label"] as? String }, ["Inbox", "Next", "Waiting", "Someday", "Reference", "Done"])
         XCTAssertEqual(choices.filter { $0["selected"] as? Bool == true }.first?["status"] as? String, "done")
         let result = try object(await core.call("doneTaskStatusWrite", argumentsJSON: json([json(request)])))
         XCTAssertEqual(try json(result), try json(["id": id]))
@@ -36200,7 +36200,7 @@ final class CoreHostTests: XCTestCase {
         XCTAssertEqual(Set(options.keys), Set(["title", "taskId", "taskRevision", "status", "options"]))
         XCTAssertTrue(try XCTUnwrap(options["taskId"] as? String).utf8.elementsEqual(id.utf8)); XCTAssertEqual(options["status"] as? String, "reference")
         let choices = try XCTUnwrap(options["options"] as? [[String: Any]])
-        XCTAssertEqual(choices.compactMap { $0["status"] as? String }, ["inbox", "next", "waiting", "someday", "done", "reference"])
+        XCTAssertEqual(choices.compactMap { $0["status"] as? String }, ["inbox", "next", "waiting", "someday", "reference", "done"])
         for choice in choices { XCTAssertEqual(choice["selected"] as? Bool, choice["status"] as? String == "reference"); XCTAssertFalse(try XCTUnwrap(choice["label"] as? String).isEmpty) }
         let sql = try SQLiteBridge(url: database), before = try nineTableSnapshot(sql), receipts = try doneTask176Receipts(sql); sql.close()
         var writes = 0, journals = 0
@@ -40207,7 +40207,7 @@ extension CoreHostTests {
         XCTAssertEqual(bulk["list"] as? String, list)
         XCTAssertEqual((bulk["selectedIds"] as? [String])?.map { Data($0.utf8) }, ids.map { Data($0.utf8) })
         XCTAssertEqual(((bulk["bar"] as? [String: Any])?["statuses"] as? [[String: Any]])?.compactMap { $0["status"] as? String },
-                       ["inbox", "next", "waiting", "someday", "done", "reference"])
+                       ["inbox", "next", "waiting", "someday", "reference", "done"])
         if list == "review" { XCTAssertFalse((bulk["shareText"] as? String ?? "").isEmpty) } else { XCTAssertNil(bulk["shareText"]) }
         return ["requestId": UUID().uuidString.lowercased(), "source": list, "taskIds": ids,
                 "taskRevisions": try XCTUnwrap(bulk["taskRevisions"]), "status": "reference", "params": params]
@@ -41939,7 +41939,7 @@ extension CoreHostTests {
         ])])))
         XCTAssertEqual(Set(options.keys), Set(["title", "taskId", "taskRevision", "status", "options"]))
         let choices = try XCTUnwrap(options["options"] as? [[String: Any]])
-        XCTAssertEqual(choices.compactMap { $0["status"] as? String }, ["inbox", "next", "waiting", "someday", "done", "reference"])
+        XCTAssertEqual(choices.compactMap { $0["status"] as? String }, ["inbox", "next", "waiting", "someday", "reference", "done"])
         var statements = 0, journals = 0
         faults.beforeSQL = { _ in statements += 1 }; faults.journalWrite = { journals += 1 }
         for invalid in [request.merging(["status": "done"]) { _, new in new },

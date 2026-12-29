@@ -4,7 +4,7 @@
 import type { AppData, Attachment } from './types';
 import { applyAttachmentContentStat, type LocalFileStat } from './attachment-change-detection';
 import { computeSha256Hex, isSha256Hex } from './attachment-hash';
-import { ATTACHMENTS_DIR_NAME, buildCloudKey, buildFileSyncGenerationCloudKey, extractExtension } from './attachment-paths';
+import { ATTACHMENTS_DIR_NAME, buildCloudKey, buildFileSyncGenerationCloudKey, correctedFileSyncDownloadKey, extractExtension } from './attachment-paths';
 import { isAttachmentPresenceRepairCandidate, repairMissingRemoteAttachments } from './attachment-presence-repair';
 import {
   applyAttachmentPatches,
@@ -69,6 +69,7 @@ import {
   getSafDocumentName,
   isContentAttachmentUri,
   isHttpAttachmentUri,
+  logDownloadByChecksum,
   toAttachmentArrayBuffer,
   WEBDAV_ATTACHMENT_COOLDOWN_MS,
   WEBDAV_ATTACHMENT_MAX_DOWNLOADS_PER_SYNC,
@@ -1983,15 +1984,24 @@ export const createMobileAttachmentBackends = (host: MobileAttachmentBackendsHos
 
       onDownload: async (attachment, expectation) => {
         if (!attachment.cloudKey) return false;
-        const filename = remoteFilenameFor(attachment.cloudKey, attachment);
-        const remoteUri = syncDir.type === 'file'
-          ? `${syncDir.attachmentsDirUri}${filename}`
-          : (await getSafEntriesByName()).get(filename) ?? null;
-        const remotePresence = syncDir.type === 'saf'
-          ? remoteUri ? 'present' : 'confirmed-not-found'
-          : remoteUri
-            ? await files.getLocalAttachmentPresence(remoteUri)
-            : 'confirmed-not-found';
+        const locate = async (cloudKey: string) => {
+          const filename = remoteFilenameFor(cloudKey, attachment);
+          const remoteUri = syncDir.type === 'file'
+            ? `${syncDir.attachmentsDirUri}${filename}`
+            : (await getSafEntriesByName()).get(filename) ?? null;
+          const remotePresence = syncDir.type === 'saf'
+            ? remoteUri ? 'present' : 'confirmed-not-found'
+            : remoteUri
+              ? await files.getLocalAttachmentPresence(remoteUri)
+              : 'confirmed-not-found';
+          return { cloudKey, filename, remoteUri, remotePresence };
+        };
+        const correctedKey = correctedFileSyncDownloadKey(attachment);
+        const corrected = correctedKey ? await locate(correctedKey) : null;
+        const usesCorrectedKey = corrected?.remotePresence === 'present';
+        const { cloudKey, filename, remoteUri, remotePresence } = corrected && usesCorrectedKey
+          ? corrected
+          : await locate(attachment.cloudKey);
         if (remotePresence === 'unreadable') {
           throw new Error('Attachment remote presence is unreadable');
         }
@@ -2013,7 +2023,7 @@ export const createMobileAttachmentBackends = (host: MobileAttachmentBackendsHos
             let downloadedSize: number | null = null;
             if (!expectedStagedHash) {
               const wireBytes = await common.readAttachmentDownloadStageBytes(stagedPath);
-              const plaintextBytes = await common.openAttachmentBytesFromDownload(wireBytes, options.material, attachment.cloudKey);
+              const plaintextBytes = await common.openAttachmentBytesFromDownload(wireBytes, options.material, cloudKey);
               const plaintextHash = await computeSha256Hex(plaintextBytes);
               if (!plaintextHash) throw new Error('Attachment download hash is unavailable');
               await validateAttachmentHash(attachment, plaintextBytes);
@@ -2044,6 +2054,7 @@ export const createMobileAttachmentBackends = (host: MobileAttachmentBackendsHos
               expectedStagedHash,
             });
             if (!installed) return false;
+            if (usesCorrectedKey) logDownloadByChecksum(files);
             attachment.uri = targetUri;
             attachment.localStatus = 'available';
             if (!Number.isFinite(attachment.size ?? NaN) && downloadedSize != null) {

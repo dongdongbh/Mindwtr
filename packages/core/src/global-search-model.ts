@@ -9,7 +9,7 @@ import type { SearchResults, SearchTaskResult } from './storage';
 import type { Area, SavedSearch, Task, TaskStatus } from './types';
 import { formatI18nTemplate, tFallback, translateWithFallback } from './i18n';
 import { hasTimeComponent } from './date';
-import { isTaskCancelled, isTaskCompleted } from './task-status';
+import { isTaskCancelled, isTaskCompleted, TASK_STATUS_VALUES } from './task-status';
 import { getTaskUrgency } from './task-utils';
 import { parseSearchQuery } from './search';
 
@@ -17,7 +17,7 @@ export type GlobalSearchFilterState = Pick<ComputeGlobalSearchResultsInput,
     'includeCompleted' | 'includeReference' | 'hideFutureTasks' | 'selectedStatuses' | 'selectedArea'
     | 'selectedTokens' | 'locationQuery' | 'duePreset' | 'scope'>;
 
-export const GLOBAL_SEARCH_STATUS_OPTIONS: TaskStatus[] = ['inbox', 'next', 'waiting', 'someday', 'done', 'reference', 'archived'];
+export const GLOBAL_SEARCH_STATUS_OPTIONS: TaskStatus[] = TASK_STATUS_VALUES;
 export const GLOBAL_SEARCH_DUE_OPTIONS: DuePreset[] = ['any', 'overdue', 'today', 'tomorrow', 'this_week', 'next_week', 'none'];
 export const GLOBAL_SEARCH_SCOPE_OPTIONS: GlobalSearchScope[] = ['all', 'projects', 'tasks', 'project_tasks'];
 

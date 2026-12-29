@@ -145,7 +145,7 @@ describe('useTaskEditDerivedState', () => {
 
         expect(baseTask.status).not.toBe('reference');
         expect(derived?.availableStatusOptions).toEqual(
-            ['inbox', 'next', 'waiting', 'someday', 'done', 'reference'],
+            ['inbox', 'next', 'waiting', 'someday', 'reference', 'done'],
         );
     });
 

@@ -13,6 +13,7 @@ import { REFERENCE_HIDDEN_TASK_FIELDS } from './reference';
 import { resolveFeatureFlags } from './resolve-feature-flags';
 import { getTaskEditorDateIssueLabel } from './task-date-coherence';
 import { buildTaskMovePatch, type TaskMoveDestination } from './task-container-rules';
+import { UNARCHIVED_TASK_STATUS_VALUES } from './task-status';
 import {
     areDraftAttachmentsDirty,
     createTaskDraft,
@@ -83,7 +84,7 @@ import type {
 } from './types';
 
 
-export const TASK_EDITOR_STATUS_OPTIONS: TaskStatus[] = ['inbox', 'next', 'waiting', 'someday', 'done', 'reference'];
+export const TASK_EDITOR_STATUS_OPTIONS: TaskStatus[] = UNARCHIVED_TASK_STATUS_VALUES;
 export const TASK_EDITOR_PRIORITY_OPTIONS: TaskPriority[] = ['low', 'medium', 'high', 'urgent'];
 export const TASK_EDITOR_ENERGY_LEVEL_OPTIONS: TaskEnergyLevel[] = ['low', 'medium', 'high'];
 export const TASK_EDITOR_RECURRENCE_OPTIONS: ReadonlyArray<{ value: RecurrenceRule | ''; labelKey: string }> = [

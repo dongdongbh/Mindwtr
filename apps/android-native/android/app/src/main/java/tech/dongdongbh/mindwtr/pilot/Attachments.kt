@@ -703,17 +703,18 @@ fun ProjectAttachments(model: InboxViewModel, projectId: String) = with(model.at
 
     LaunchedEffect(projectId, downloading) { while (downloading.isNotEmpty()) { delay(500); readProject(projectId) } }
     val rows = if (this.projectId == projectId) projectRows else emptyList()
-    val canEdit = this.projectId == projectId && projectCanEdit && !model.busy
+    val looksEditable = this.projectId == projectId && projectCanEdit
+    val canEdit = looksEditable && !model.busy
     Column(Modifier.fillMaxWidth().background(c.cardBg).rnBorderBottom(c.border).testTag("project-details-attachments")
         .padding(horizontal = 16.dp, vertical = 12.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(t("attachments.title"), style = rnText(14, 700), color = c.text, modifier = Modifier.weight(1f).semantics { heading() })
-            SmallButton(t("attachments.addFile"), canEdit, "project-attachment-add-file") { pickFile.launch(arrayOf("*/*")) }
+            SmallButton(t("attachments.addFile"), canEdit, "project-attachment-add-file", looksEnabled = looksEditable) { pickFile.launch(arrayOf("*/*")) }
             Spacer(Modifier.width(8.dp))
-            SmallButton(t("attachments.addLink"), canEdit, "project-attachment-add-link") { openLink(owner) }
+            SmallButton(t("attachments.addLink"), canEdit, "project-attachment-add-link", looksEnabled = looksEditable) { openLink(owner) }
         }
         if (rows.isNotEmpty()) AttachmentList(rows, true, open = { open(owner, it) }, download = { download(owner, it) }, top = 10) { row ->
-            Text(t("attachments.remove"), style = rnText(12, 700), color = c.secondaryText, modifier = Modifier.fade(if (canEdit) 1f else 0.5f)
+            Text(t("attachments.remove"), style = rnText(12, 700), color = c.secondaryText, modifier = Modifier.fade(if (looksEditable) 1f else 0.5f)
                 .clickable(enabled = canEdit, role = Role.Button) { remove(owner, row.id) })
         }
     }

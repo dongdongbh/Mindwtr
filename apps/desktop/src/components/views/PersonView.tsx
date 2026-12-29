@@ -2,7 +2,6 @@ import { useCallback, useId, useMemo, useState, type ReactNode } from 'react';
 import { Search } from 'lucide-react';
 import {
     buildPersonSearchQuery,
-    formatI18nTemplate,
     getPersonAgenda,
     getPersonNameKey,
     normalizePersonName,
@@ -12,6 +11,7 @@ import {
 } from '@mindwtr/core';
 import { ErrorBoundary } from '../ErrorBoundary';
 import { useLanguage } from '../../contexts/language-context';
+import { useLocalDayKey } from '../../hooks/useLocalDayKey';
 import { usePersistedViewState } from '../../hooks/usePersistedViewState';
 import {
     EMPTY_PERSON_AGENDA_ORDERS,
@@ -20,12 +20,18 @@ import {
     rememberPersonAgendaOrder,
     sanitizePersonAgendaOrders,
 } from '../../lib/person-agenda-order';
+import { AgendaCollapsibleSection } from './agenda/AgendaSections';
 import { DRAG_HANDLE_SPACER, SortableStoreTaskRow } from './list/SortableStoreTaskRow';
 import { TaskReorderArea } from './list/TaskReorderArea';
 import { StoreTaskItem } from './list/StoreTaskItem';
 import { useTaskListScope } from './list/task-list-scope';
 import { LIST_END_GAP } from './list/list-toolbar';
 import { cn } from '../../lib/utils';
+
+const LATER_OPEN_STORAGE_KEY = 'mindwtr:view:person:later-open:v1';
+const SECTION_HEADING = 'text-sm uppercase tracking-wide text-foreground/90';
+
+const sanitizeOpen = (value: unknown, fallback: boolean) => (typeof value === 'boolean' ? value : fallback);
 
 type PersonSectionProps = {
     heading: string;
@@ -38,9 +44,9 @@ function PersonSection({ heading, emptyLabel, tasks, children }: PersonSectionPr
     const headingId = useId();
     return (
         <section aria-labelledby={headingId} className="space-y-3">
-            <h3 id={headingId} className="flex items-baseline gap-2 text-sm font-semibold uppercase tracking-wide text-foreground/90">
+            <h3 id={headingId} className={cn('flex items-center gap-2 font-semibold', SECTION_HEADING)}>
                 <span>{heading}</span>{' '}
-                <span className="text-muted-foreground">{tasks.length}</span>
+                <span className="font-normal text-muted-foreground">({tasks.length})</span>
             </h3>
             {tasks.length === 0 ? (
                 <p className="text-sm text-muted-foreground">{emptyLabel}</p>
@@ -108,14 +114,19 @@ export function PersonView({ personName }: { personName: string }) {
     const { t } = useLanguage();
     const name = normalizePersonName(personName);
     const personKey = getPersonNameKey(name);
-    const agenda = useMemo(() => getPersonAgenda(tasks, name), [tasks, name]);
+    const localDayKey = useLocalDayKey();
+    const agenda = useMemo(() => getPersonAgenda(tasks, name), [tasks, name, localDayKey]);
     const [orders, setOrders] = usePersistedViewState(
         PERSON_AGENDA_ORDER_STORAGE_KEY,
         EMPTY_PERSON_AGENDA_ORDERS,
         sanitizePersonAgendaOrders,
     );
     const discuss = useMemo(() => applyPersonAgendaOrder(agenda.discuss, orders[personKey]), [agenda.discuss, orders, personKey]);
-    const orderedTasks = useMemo(() => [...agenda.waiting, ...discuss], [agenda.waiting, discuss]);
+    const [laterOpen, setLaterOpen] = usePersistedViewState(LATER_OPEN_STORAGE_KEY, false, sanitizeOpen);
+    const orderedTasks = useMemo(
+        () => [...agenda.waiting, ...discuss, ...(laterOpen ? agenda.later : [])],
+        [agenda.waiting, agenda.later, discuss, laterOpen],
+    );
     const saveDiscussOrder = useCallback((orderIds: string[]) => {
         setOrders((current) => rememberPersonAgendaOrder(current, personKey, orderIds));
     }, [personKey, setOrders]);
@@ -127,7 +138,7 @@ export function PersonView({ personName }: { personName: string }) {
         setSelectedIndex: setSelectedTaskIndex,
         t,
     });
-    const named = (key: string, fallback: string) => formatI18nTemplate(tFallback(t, key, fallback), { name });
+    const laterLabel = tFallback(t, 'people.page.later', 'Later');
     const allTasksLabel = tFallback(t, 'people.page.allTasks', 'All tasks');
     const openSearch = () => {
         window.dispatchEvent(new CustomEvent('mindwtr:open-search', {
@@ -151,8 +162,8 @@ export function PersonView({ personName }: { personName: string }) {
                 </header>
                 <div data-list-end className={cn(LIST_END_GAP, 'space-y-8')}>
                     <PersonSection
-                        heading={named('people.page.waitingFor', 'Waiting for {{name}}')}
-                        emptyLabel={named('people.page.waitingEmpty', 'Nothing you are waiting for from {{name}}.')}
+                        heading={tFallback(t, 'nav.waiting', 'Waiting For')}
+                        emptyLabel={tFallback(t, 'people.page.waitingEmpty', 'Nothing you are waiting for.')}
                         tasks={agenda.waiting}
                     >
                         <PersonRows
@@ -164,8 +175,8 @@ export function PersonView({ personName }: { personName: string }) {
                         />
                     </PersonSection>
                     <PersonSection
-                        heading={named('people.page.discuss', 'To discuss with {{name}}')}
-                        emptyLabel={named('people.page.discussEmpty', 'No next actions or Inbox items with {{name}}.')}
+                        heading={tFallback(t, 'people.page.discuss', 'To discuss')}
+                        emptyLabel={tFallback(t, 'people.page.discussEmpty', 'No next actions or Inbox items.')}
                         tasks={discuss}
                     >
                         {sortable ? (
@@ -186,6 +197,28 @@ export function PersonView({ personName }: { personName: string }) {
                             />
                         )}
                     </PersonSection>
+                    {agenda.later.length > 0 && (
+                        <section aria-label={`${laterLabel} (${agenda.later.length})`}>
+                            <AgendaCollapsibleSection
+                                title={laterLabel}
+                                color={SECTION_HEADING}
+                                count={agenda.later.length}
+                                expanded={laterOpen}
+                                onToggle={() => setLaterOpen((open) => !open)}
+                                controlsId="person-later"
+                            >
+                                <div className="space-y-3">
+                                    <PersonRows
+                                        tasks={agenda.later}
+                                        firstIndex={agenda.waiting.length + discuss.length}
+                                        selectedIndex={selectedTaskIndex}
+                                        onSelectIndex={setSelectedTaskIndex}
+                                        alignWithHandles={sortable}
+                                    />
+                                </div>
+                            </AgendaCollapsibleSection>
+                        </section>
+                    )}
                 </div>
             </div>
         </ErrorBoundary>

@@ -64,7 +64,7 @@ describe('native project task bulk selection (read only)', () => {
         expect(bulk.selectedCount).toBe(bulk.selectedIds.length);
         expect(bulk.taskRevisions).toEqual(Object.fromEntries(bulk.selectedIds.map(id => [id,
             taskRevisionOf(useTaskStore.getState()._tasksById.get(id)!)])));
-        expect(bulk.bar.statuses.map(option => option.status)).toEqual(['inbox', 'next', 'waiting', 'someday', 'done', 'reference']);
+        expect(bulk.bar.statuses.map(option => option.status)).toEqual(['inbox', 'next', 'waiting', 'someday', 'reference', 'done']);
         expect(bulk.bar.organize).toMatchObject({ enabled: true });
         expect(bulk.bar.moveToSection).toBeNull();
         expect(bulk.bar.removeTag).toMatchObject({ enabled: true });

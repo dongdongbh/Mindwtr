@@ -988,3 +988,9 @@ export const createMobileAttachmentFiles = (host: MobileAttachmentFilesHost) => 
 };
 
 export type MobileAttachmentFiles = ReturnType<typeof createMobileAttachmentFiles>;
+
+export const logDownloadByChecksum = (files: Pick<MobileAttachmentFiles, 'logAttachmentInfo'>): void => {
+  files.logAttachmentInfo('File Sync downloaded an attachment from the address of its checksum', {
+    releaseCheck: 'v1.4.2/attachment-download-by-checksum',
+  });
+};
