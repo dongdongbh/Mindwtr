@@ -22,7 +22,7 @@ const neverUploadedRefusals = new Map<string, NeverUploadedRefusal>();
 let giveUpGeneration = 0;
 let liveUploadFailures = 0;
 
-type RefusalSubject = Pick<Attachment, 'id' | 'uri' | 'updatedAt' | 'cloudKey' | 'contentRev'>;
+type RefusalSubject = Pick<Attachment, 'id' | 'uri' | 'updatedAt' | 'cloudKey' | 'contentRev' | 'pendingContentUpload'>;
 
 const localFileIdentity = (attachment: RefusalSubject): string => (
     `${attachment.uri}\n${attachment.updatedAt}\n${attachment.contentRev ?? 0}`
@@ -30,6 +30,10 @@ const localFileIdentity = (attachment: RefusalSubject): string => (
 
 const neverUploadedIdentity = (attachment: RefusalSubject): string | null => (
     attachment.cloudKey ? null : localFileIdentity(attachment)
+);
+
+const waitingUploadIdentity = (attachment: RefusalSubject): string | null => (
+    attachment.cloudKey && attachment.pendingContentUpload !== true ? null : localFileIdentity(attachment)
 );
 
 export const recordNeverUploadedAttachmentRefusal = (
@@ -80,7 +84,8 @@ const holdsSameFiles = (held: HeldUploads, identities: Map<string, string>): boo
 export const recordHeldUploads = (attachments: readonly RefusalSubject[], nowMs: number): void => {
     const identities = new Map<string, string>();
     for (const attachment of attachments) {
-        const identity = neverUploadedIdentity(attachment);
+        if (isUploadHeldByEncryption(attachment) || isUploadOversizedHere(attachment)) continue;
+        const identity = waitingUploadIdentity(attachment);
         if (identity !== null) identities.set(attachment.id, identity);
     }
     if (identities.size === 0) {
@@ -108,12 +113,12 @@ export const getHeldUploadRetryAt = (): string | undefined => (
 let uploadsHeldByEncryption = new Map<string, string | null>();
 
 export const recordUploadsHeldByEncryption = (attachments: readonly RefusalSubject[]): void => {
-    uploadsHeldByEncryption = new Map(attachments.map((attachment) => [attachment.id, neverUploadedIdentity(attachment)]));
+    uploadsHeldByEncryption = new Map(attachments.map((attachment) => [attachment.id, waitingUploadIdentity(attachment)]));
 };
 
 export const isUploadHeldByEncryption = (attachment: RefusalSubject): boolean => {
     const held = uploadsHeldByEncryption.get(attachment.id);
-    return typeof held === 'string' && held === neverUploadedIdentity(attachment);
+    return typeof held === 'string' && held === waitingUploadIdentity(attachment);
 };
 
 let oversizedUploads = new Map<string, string>();
@@ -167,7 +172,7 @@ export const getAttachmentUploadNoteKey = (attachment: RefusalSubject): Attachme
     if (isNeverUploadedAttachmentRefusedHere(attachment)) return 'attachments.serverRefused';
     if (isUploadHeldByEncryption(attachment)) return 'attachments.heldByEncryption';
     const held = heldUploads?.identities.get(attachment.id);
-    return held !== undefined && held === neverUploadedIdentity(attachment) ? 'attachments.notUploadedYet' : null;
+    return held !== undefined && held === waitingUploadIdentity(attachment) ? 'attachments.notUploadedYet' : null;
 };
 
 export type UploadFailureOutcome = {

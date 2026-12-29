@@ -111,6 +111,14 @@ export const countFilesNeverUploaded = (data: AppData): { missingHere: number; i
     return count;
 };
 
+const isWaitingContentReplacement = (attachment: Attachment): boolean => (
+    attachment.kind === 'file' && !attachment.deletedAt && Boolean(attachment.cloudKey?.trim()) && attachment.pendingContentUpload === true
+);
+
+const isHeldFile = (attachment: Attachment): boolean => (
+    isLiveFileNeverUploaded(attachment) || isWaitingContentReplacement(attachment)
+);
+
 const withRemoteRowsOfHeldFiles = <T extends Task | Project>(owners: T[], remoteOwners: T[]): T[] => {
     const remoteRows = new Map(remoteOwners.flatMap((owner) => (owner.attachments ?? [])
         .filter((attachment) => attachment.deletedAt || attachment.cloudKey?.trim())
@@ -120,7 +128,7 @@ const withRemoteRowsOfHeldFiles = <T extends Task | Project>(owners: T[], remote
     const next = owners.map((owner) => {
         if (owner.purgedAt || !owner.attachments) return owner;
         const attachments = owner.attachments.map((attachment) => (
-            isLiveFileNeverUploaded(attachment) ? remoteRows.get(`${owner.id}|${attachment.id}`) ?? attachment : attachment
+            isHeldFile(attachment) ? remoteRows.get(`${owner.id}|${attachment.id}`) ?? attachment : attachment
         ));
         if (attachments.every((attachment, index) => attachment === owner.attachments![index])) return owner;
         replaced = true;
@@ -145,17 +153,17 @@ const getAttachmentUriScheme = (uri: string): string => {
 const isPendingUpload = (attachment: Attachment): boolean => {
     if (attachment.kind !== 'file') return false;
     if (attachment.deletedAt) return false;
-    if (isNeverUploadedAttachmentRefusedHere(attachment) || isUploadHeldByEncryption(attachment)) return false;
     if (attachment.cloudKey) return attachment.pendingContentUpload === true;
+    if (isNeverUploadedAttachmentRefusedHere(attachment) || isUploadHeldByEncryption(attachment)) return false;
     if (isUploadOversizedHere(attachment)) return false;
     return isLocalAttachmentUri(attachment.uri) && attachment.localStatus !== 'missing';
 };
 
-export const findAttachmentsWaitingForFirstUpload = (data: AppData): Attachment[] => (
+export const findAttachmentsWaitingForUpload = (data: AppData): Attachment[] => (
     [...data.tasks, ...data.projects]
         .filter((owner) => !owner.deletedAt)
         .flatMap((owner) => owner.attachments ?? [])
-        .filter((attachment) => !attachment.cloudKey && isPendingUpload(attachment))
+        .filter(isPendingUpload)
 );
 
 const collectPendingUploads = (

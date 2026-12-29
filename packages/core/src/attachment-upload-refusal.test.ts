@@ -260,6 +260,9 @@ describe('a file a finished sync left on this device', () => {
         expect(getAttachmentUploadNoteKey({ ...refused, id: 'added-later' })).toBeNull();
         expect(getAttachmentUploadNoteKey({ ...refused, updatedAt: T1 })).toBeNull();
         expect(getAttachmentUploadNoteKey({ ...refused, cloudKey: 'attachments/x.jpg' })).toBeNull();
+        recordHeldUploads([{ ...refused, cloudKey: 'attachments/x.jpg' }], NOW);
+        expect(getHeldUploadRetryAt()).toBeUndefined();
+        recordHeldUploads([refused], NOW);
 
         refuseThreeTimes(refused);
         expect(getAttachmentUploadNoteKey(refused)).toBe('attachments.serverRefused');

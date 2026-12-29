@@ -46,7 +46,7 @@ import {
     assertNoPendingAttachmentUploads,
     computeSyncChangeFingerprintPass,
     countFilesNeverUploaded,
-    findAttachmentsWaitingForFirstUpload,
+    findAttachmentsWaitingForUpload,
     findPendingAttachmentUploads,
     hasPendingSyncSideEffects,
     isLocalPersistEquivalent,
@@ -1462,11 +1462,11 @@ class SharedSyncRunMachine {
         const pending = findPendingAttachmentUploads(data);
         this.logPendingAttachmentUploads('Remote write holds file attachments that are not uploaded', 'remote-write', pending);
         if (this.options.activationProbe && this.backend !== 'cloudkit') assertNoPendingAttachmentUploads(data);
-        assertNoPendingAttachmentContentReplacements(data);
-        state.heldUploads = findAttachmentsWaitingForFirstUpload(data);
-        this.logHeldAttachments(state.heldUploads.length);
         const previousRemoteData = state.remoteDataForCompare;
         const outgoing = keepRemoteRowsOfHeldFiles(data, previousRemoteData);
+        assertNoPendingAttachmentContentReplacements(this.options.activationProbe || this.backend === 'cloudkit' ? data : outgoing);
+        state.heldUploads = findAttachmentsWaitingForUpload(data);
+        this.logHeldAttachments(state.heldUploads.length);
         const sanitized = toRemoteSyncDocument(outgoing);
         const remoteDocument = keepRemoteAIProviderForm(sanitized, previousRemoteData);
         const outgoingForStable = remoteDocument === sanitized ? outgoing : remoteDocument;
@@ -2569,8 +2569,11 @@ class SharedSyncRunMachine {
             getLocalSnapshotChangeAt: () => this.state.localSnapshotChangeAt,
             acceptCoveredSnapshot: (expectedData) => this.acceptCoveredLocalSnapshot(expectedData),
         });
+        const heldFilesOnThisDevice = new Set(this.state.heldUploads
+            .filter((attachment) => attachment.localStatus !== 'missing')
+            .map((attachment) => attachment.id));
         const attachmentWriteDeferred = findPendingAttachmentUploads(mergedData)
-            .some((pending) => pending.reason === 'content-replacement');
+            .some((pending) => pending.reason === 'content-replacement' && !heldFilesOnThisDevice.has(pending.attachmentId));
         if (mergedData.settings.pendingRemoteWriteRetryAt) {
             return {
                 success: true,

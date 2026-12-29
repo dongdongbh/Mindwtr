@@ -213,6 +213,36 @@ describe('attachments on Self-Hosted sync while encryption of another sync metho
         expect(phone.library.writes).toBe(1);
     });
 
+    it('keeps a changed file on this device and leaves the server row of the older version', async () => {
+        const phone = await createPhone(keptStates[0]![1], true);
+        phone.memory.put(TARGET, LOCAL_BYTES);
+        const older = { cloudKey: 'attachments/x.txt', fileHash: 'cd'.repeat(32), contentRev: 1 };
+        phone.library.local = libraryWith({ ...toUpload, cloudKey: 'attachments/x.txt', fileHash: 'ab'.repeat(32), contentRev: 2, pendingContentUpload: true });
+        phone.library.server = libraryWith({ ...attachment({}), ...older });
+        phone.library.local.tasks.push({ ...phone.library.local.tasks[0]!, id: 'typed-here', attachments: [] });
+
+        expect(await phone.sync()).toMatchObject({ success: true });
+
+        expect(phone.put).not.toHaveBeenCalled();
+        expect(phone.library.server?.tasks.map((task) => task.id).sort()).toEqual(['t', 'typed-here']);
+        expect(phone.library.server?.tasks.find((task) => task.id === 't')?.attachments).toEqual([expect.objectContaining(older)]);
+        const kept = phone.library.local.tasks.find((task) => task.id === 't')!.attachments![0]!;
+        expect(kept).toMatchObject({ fileHash: 'ab'.repeat(32), contentRev: 2, pendingContentUpload: true });
+        expect(getAttachmentUploadNoteKey(kept)).toBe('attachments.heldByEncryption');
+        expect(getHeldUploadRetryAt()).toBeUndefined();
+    });
+
+    it('sends no library that names the new version of a changed file when the server has no row of it', async () => {
+        const phone = await createPhone(keptStates[0]![1], true);
+        phone.memory.put(TARGET, LOCAL_BYTES);
+        phone.library.local = libraryWith({ ...toUpload, cloudKey: 'attachments/x.txt', fileHash: 'ab'.repeat(32), contentRev: 2, pendingContentUpload: true });
+
+        expect(await phone.sync()).toMatchObject({ success: false, error: expect.stringContaining('Attachment upload incomplete') });
+
+        expect(phone.put).not.toHaveBeenCalled();
+        expect(phone.library.writes).toBe(0);
+    });
+
     it('uploads the file at the next sync after the encryption is off', async () => {
         const phone = await createPhone(keptStates[0]![1], true);
         phone.memory.put(TARGET, LOCAL_BYTES);

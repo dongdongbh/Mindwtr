@@ -1262,6 +1262,99 @@ describe('runSharedSyncCycle', () => {
             ]);
         });
 
+        const changedFile = { cloudKey: 'attachments/attachment-waiting.jpg', pendingContentUpload: true, contentRev: 3, fileHash: 'ab'.repeat(32) };
+        const rowsOnServer: Array<[string, Partial<Attachment>]> = [
+            ['the older version', { cloudKey: 'attachments/attachment-waiting.jpg', fileHash: 'cd'.repeat(32), contentRev: 1 }],
+            ['a deletion', { cloudKey: 'attachments/attachment-waiting.jpg', deletedAt: '2026-06-01T00:00:00.000Z', updatedAt: '2026-06-01T00:00:00.000Z' }],
+        ];
+        const changedLibrary = () => createData([
+            waitingTask({ ...changedFile, updatedAt: '2026-06-02T00:00:00.000Z' }), createTask('t-local', 'Local edit'),
+        ]);
+
+        it.each((['webdav', 'cloud', 'file'] as const).flatMap((backend) => rowsOnServer.map(([name, row]) => (
+            [backend, name, row] as const
+        ))))('%s: a changed file that cannot upload leaves %s on the server and every other change still syncs', async (backend, _name, row) => {
+            const serverTask = waitingTask({ uri: '', localStatus: undefined, ...row });
+            const { harness, io, run } = createHarness({
+                local: changedLibrary(),
+                remote: createData([serverTask, createTask('t-remote', 'Remote edit')]),
+                backend,
+                io: uploadFails(),
+            });
+
+            expect(await run()).toMatchObject({ success: true });
+            expect(await run()).toMatchObject({ success: true });
+
+            expect(io.writeRemote).toHaveBeenCalledTimes(1);
+            expect(harness.remote?.tasks.map((task) => task.id).sort()).toEqual(['t-local', 't-remote', 't-waiting']);
+            const sent = harness.remote?.tasks.find((task) => task.id === 't-waiting')?.attachments;
+            expect(sent).toEqual([expect.objectContaining(row)]);
+            expect(sent?.[0]?.pendingContentUpload).toBeUndefined();
+            const kept = harness.persisted.tasks.find((task) => task.id === 't-waiting')!.attachments![0]!;
+            expect(kept).toMatchObject({ ...changedFile, uri: '/local/photo.jpg', localStatus: 'available' });
+            expect(kept.deletedAt).toBeUndefined();
+            expect(getAttachmentUploadNoteKey(kept)).toBe('attachments.notUploadedYet');
+            expect(getHeldUploadRetryAt()).toBe(new Date(NOW.getTime() + 60_000).toISOString());
+        });
+
+        it.each([
+            ['is on this device', 'available', undefined],
+            ['is missing here', 'missing', true],
+        ] as const)('asks to restore or remove a waiting changed file only when it is not here: it %s', async (_name, localStatus, attachmentWriteDeferred) => {
+            const { run } = createHarness({
+                local: createData([waitingTask({ ...changedFile, localStatus })]),
+                remote: createData([waitingTask({ uri: '', localStatus: undefined, ...rowsOnServer[0]![1] })]),
+                backend: 'webdav',
+                io: uploadFails(),
+            });
+
+            const result = await run();
+
+            expect(result.success).toBe(true);
+            expect(result.attachmentWriteDeferred).toBe(attachmentWriteDeferred);
+        });
+
+        it('a waiting file of a task in the trash also leaves the server row as it is', async () => {
+            const inTrash = { deletedAt: '2026-06-03T00:00:00.000Z', updatedAt: '2026-06-03T00:00:00.000Z' };
+            const row = rowsOnServer[0]![1];
+            const { harness, run } = createHarness({
+                local: createData([{ ...waitingTask(changedFile), ...inTrash }, createTask('t-local', 'Local edit')]),
+                remote: createData([waitingTask({ uri: '', localStatus: undefined, ...row })]),
+                backend: 'webdav',
+                io: uploadFails(),
+            });
+
+            expect(await run()).toMatchObject({ success: true });
+
+            expect(harness.remote?.tasks.find((task) => task.id === 't-waiting')?.attachments).toEqual([expect.objectContaining(row)]);
+            expect(harness.persisted.tasks.find((task) => task.id === 't-waiting')?.attachments?.[0]).toMatchObject(changedFile);
+        });
+
+        it.each([
+            ['webdav', 'the server has no row of the file', createData([])],
+            ['webdav', 'the server has no library', null],
+            ['cloudkit', 'iCloud', createData([waitingTask({ uri: '', localStatus: undefined, ...rowsOnServer[0]![1] })])],
+        ] as const)('%s: a changed file still stops the sync: %s', async (backend, _name, remote) => {
+            const { io, run } = createHarness({ local: changedLibrary(), remote: remote && cloneAppData(remote), backend, io: uploadFails() });
+
+            expect(await run()).toMatchObject({ success: false, error: expect.stringContaining('Attachment upload incomplete') });
+            expect(io.writeRemote).not.toHaveBeenCalled();
+        });
+
+        it.each(['webdav', 'cloud', 'file'] as const)('%s: a move to this location still refuses to finish without the changed file', async (backend) => {
+            const { io, run } = createHarness({
+                local: changedLibrary(),
+                remote: createData([waitingTask({ uri: '', localStatus: undefined, ...rowsOnServer[0]![1] })]),
+                backend,
+                activationProbe: true,
+                policy: { attachmentPhasesEnabled: false },
+                io: uploadFails(),
+            });
+
+            expect(await run()).toMatchObject({ success: false });
+            expect(io.writeRemote).not.toHaveBeenCalled();
+        });
+
         it.each(['webdav', 'cloud', 'file'] as const)('%s: a move to this location still refuses to finish without the file', async (backend) => {
             const { io, run } = createHarness({
                 local: createData([waitingTask()]),

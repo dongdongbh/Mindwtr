@@ -2332,6 +2332,22 @@ describe('an attached file that is too large for the sync method of this phone',
     expect(phone.library.server.tasks.map((each) => each.id).sort()).toEqual(['typed-here', 'typed-there', 'with-files']);
     expect(phone.sentRows()).toMatchObject([{ id: 'big', cloudKey: synced.cloudKey, fileHash: synced.fileHash }]);
   });
+
+  it.each(names)('new content that waits and grew over the limit on %s leaves the copy on the server alone', async (backend) => {
+    const onServer = row('big', BIG, { cloudKey: 'attachments/big.txt', fileHash: 'a'.repeat(64), contentRev: 1, size: 2 });
+    const phone = createPhone(backend, [{ ...onServer, fileHash: 'b'.repeat(64), contentRev: 2, contentSize: 3, contentMtimeMs: 1, pendingContentUpload: true }]);
+    phone.library.server = { ...emptyData(), tasks: [task('typed-there'), task('with-files', [onServer])] };
+
+    for (let round = 0; round < 3; round += 1) expect(await phone.sync()).toMatchObject({ success: true });
+
+    expect(phone.library.server.tasks.map((each) => each.id).sort()).toEqual(['typed-here', 'typed-there', 'with-files']);
+    expect(phone.sentRows()).toMatchObject([{ id: 'big', cloudKey: onServer.cloudKey, fileHash: onServer.fileHash, contentRev: 1 }]);
+    expect(phone.sentRows()[0]!.deletedAt).toBeUndefined();
+    expect(phone.kept('big')).toMatchObject({ uri: BIG, fileHash: 'b'.repeat(64), pendingContentUpload: true });
+    expect(phone.library.uploads).toBe(0);
+    expect(getAttachmentUploadNoteKey(phone.kept('big'))).toBe('attachments.fileTooLarge');
+    expect(getHeldUploadRetryAt()).toBeUndefined();
+  });
 });
 
 describe('a restored attachment whose file is not on the phone', () => {

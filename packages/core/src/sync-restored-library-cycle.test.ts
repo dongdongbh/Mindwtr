@@ -831,9 +831,11 @@ describe('a backup is restored on a phone that does not have the attached file',
             await syncLater(computer, DAY);
             const phone = createDevice(server, { name: 'phone', data: restore(library([]), atAddress(backup, BOBS_PATH)), encrypted, newLocation: false, keepsExistingFiles: true });
             phone.memory.put(FILE, BYTES);
+            const newerOnServer = attachmentOf(server.document!);
             await syncLater(phone);
 
-            expect(phone.errors.join()).toContain('Attachment upload incomplete');
+            expect(phone.errors).toEqual([]);
+            expect(attachmentOf(server.document!)).toEqual(newerOnServer);
             expect(attachmentOf(phone.data)).toMatchObject({ pendingContentUpload: true });
             expect(uploadsLeftOut(phone)).toEqual([]);
         });
@@ -927,9 +929,11 @@ describe('a backup is restored on a phone that does not have the attached file',
         const { server, backup } = await uploadedOnComputer(false);
         const phone = createDevice(server, { name: 'phone', data: restore(library([]), backup), encrypted: false, newLocation: false });
         phone.memory.fs.getInfo = async () => { throw new Error('denied'); };
+        const rowOnServer = attachmentOf(server.document!);
         await syncLater(phone);
 
-        expect(phone.errors).toHaveLength(1);
+        expect(phone.errors).toEqual([]);
+        expect(attachmentOf(server.document!)).toEqual(rowOnServer);
         expect(attachmentOf(phone.data)).toMatchObject({ pendingContentUpload: true, fileHash: attachmentOf(server.document!)!.fileHash });
     });
 });
