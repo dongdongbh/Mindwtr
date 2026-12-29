@@ -93,13 +93,17 @@ const isLocalAttachmentUri = (uri: string): boolean => {
     return !/^https?:\/\//i.test(trimmed);
 };
 
-const isLiveFileNotYetUploaded = (attachment: Attachment): boolean => (
+const isLiveFileNeverUploaded = (attachment: Attachment): boolean => (
     attachment.kind === 'file'
     && !attachment.deletedAt
     && !attachment.cloudKey?.trim()
-    && isLocalAttachmentUri(attachment.uri ?? '')
-    && attachment.localStatus !== 'missing'
 );
+
+export const countMissingFilesNeverUploaded = (data: AppData): number => [...data.tasks, ...data.projects]
+    .filter((owner) => !owner.deletedAt)
+    .flatMap((owner) => owner.attachments ?? [])
+    .filter((attachment) => isLiveFileNeverUploaded(attachment) && attachment.localStatus === 'missing')
+    .length;
 
 const getAttachmentUriScheme = (uri: string): string => {
     const trimmed = uri.trim();
@@ -294,27 +298,24 @@ export function* sanitizeAppDataForRemotePass(data: AppData): CooperativePass<Ap
     const sanitizeAttachments = (attachments?: Attachment[], ownerDeleted = false): Attachment[] | undefined => {
         if (!attachments) return attachments;
         return attachments.filter((attachment) => (
-            ownerDeleted || !isLiveFileNotYetUploaded(attachment)
+            ownerDeleted || !isLiveFileNeverUploaded(attachment)
         )).map((attachment) => {
             if (attachment.kind !== 'file') return attachment;
-            const hasCloudKey = hasNonEmptyValue(attachment.cloudKey);
-            if (!attachment.deletedAt) {
-                if ((ownerDeleted && !hasCloudKey) || (attachment.localStatus === 'missing' && !hasCloudKey)) {
-                    const fallbackUpdatedAt = hasNonEmptyValue(attachment.updatedAt)
-                        ? attachment.updatedAt
-                        : MISSING_ATTACHMENT_TIMESTAMP_SENTINEL;
-                    return {
-                        ...attachment,
-                        deletedAt: fallbackUpdatedAt,
-                        updatedAt: fallbackUpdatedAt,
-                        uri: '',
-                        localStatus: undefined,
-                        contentMtimeMs: undefined,
-                        contentSize: undefined,
-                        pendingContentUpload: undefined,
-                        staleContentHash: undefined,
-                    };
-                }
+            if (isLiveFileNeverUploaded(attachment)) {
+                const fallbackUpdatedAt = hasNonEmptyValue(attachment.updatedAt)
+                    ? attachment.updatedAt
+                    : MISSING_ATTACHMENT_TIMESTAMP_SENTINEL;
+                return {
+                    ...attachment,
+                    deletedAt: fallbackUpdatedAt,
+                    updatedAt: fallbackUpdatedAt,
+                    uri: '',
+                    localStatus: undefined,
+                    contentMtimeMs: undefined,
+                    contentSize: undefined,
+                    pendingContentUpload: undefined,
+                    staleContentHash: undefined,
+                };
             }
             return {
                 ...attachment,

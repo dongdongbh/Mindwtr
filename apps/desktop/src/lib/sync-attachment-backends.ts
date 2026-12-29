@@ -510,6 +510,23 @@ const pruneWebdavDownloadBackoff = (): void => {
 };
 
 
+export const isAttachmentFileOnThisDevice = async (attachment: Pick<Attachment, 'id' | 'uri'>): Promise<boolean> => {
+    try {
+        const { BaseDirectory, exists, readFile } = await import('@tauri-apps/plugin-fs');
+        const { dataDir } = await import('@tauri-apps/api/path');
+        const { localFileExists } = createLocalAttachmentFs(() => undefined, {
+            baseDataDir: await dataDir(),
+            dataBaseDir: BaseDirectory.Data,
+            exists,
+            readFile,
+            managedAttachmentsDir: await getManagedPath(ATTACHMENTS_DIR_NAME),
+        });
+        return await localFileExists(stripFileScheme(attachment.uri), attachment);
+    } catch {
+        return false;
+    }
+};
+
 export const isAttachmentDownloadBackedOff = (attachmentId: string): boolean => getWebdavDownloadBackoff(attachmentId) !== null;
 
 

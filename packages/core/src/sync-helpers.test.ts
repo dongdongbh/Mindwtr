@@ -868,40 +868,15 @@ describe('sync-helpers sanitizeAppDataForRemote', () => {
         expect(JSON.stringify(sanitized)).not.toContain('Private');
     });
 
-    it('keeps live file attachments that have neither uri nor cloudKey unless marked missing', () => {
+    it.each([
+        ['has no status', undefined],
+        ['is missing on this device', 'missing' as const],
+    ])('leaves out a live file attachment without a cloud copy that %s, because a deletion or a bare record would reach the device that has the file', (_label, localStatus) => {
         const data = createData([
-            fileAttachment({
-                id: 'missing-reference',
-                uri: '',
-                cloudKey: undefined,
-            }),
+            fileAttachment({ id: 'never-uploaded', uri: '', cloudKey: undefined, localStatus }),
         ]);
 
-        const sanitized = sanitizeAppDataForRemote(data);
-        const attachment = sanitized.tasks[0]?.attachments?.[0];
-        expect(attachment).toBeDefined();
-        expect(attachment?.deletedAt).toBeUndefined();
-        expect(attachment?.uri).toBe('');
-        expect(attachment?.cloudKey).toBeUndefined();
-    });
-
-    it('tombstones missing local file attachments that have no cloud key', () => {
-        const data = createData([
-            fileAttachment({
-                id: 'missing-local-file',
-                uri: '',
-                cloudKey: undefined,
-                localStatus: 'missing',
-            }),
-        ]);
-
-        const sanitized = sanitizeAppDataForRemote(data);
-        const attachment = sanitized.tasks[0]?.attachments?.[0];
-        expect(attachment).toBeDefined();
-        expect(attachment?.deletedAt).toBeDefined();
-        expect(attachment?.uri).toBe('');
-        expect(attachment?.cloudKey).toBeUndefined();
-        expect(attachment?.localStatus).toBeUndefined();
+        expect(sanitizeAppDataForRemote(data).tasks[0]?.attachments).toEqual([]);
     });
 
     it('tombstones local-only file attachments on deleted tasks before remote sync', () => {
@@ -1127,7 +1102,7 @@ describe('sync-helpers computeSyncPayloadFingerprint', () => {
         }
     });
 
-    it('uses a deterministic fallback timestamp for missing file attachments', () => {
+    it('uses a deterministic fallback timestamp for file attachments that are deleted with their task', () => {
         const data = createData([
             fileAttachment({
                 updatedAt: '',
@@ -1135,6 +1110,7 @@ describe('sync-helpers computeSyncPayloadFingerprint', () => {
                 cloudKey: undefined,
             }),
         ]);
+        data.tasks[0].deletedAt = now;
 
         const sanitized = sanitizeAppDataForRemote(data);
         const attachment = sanitized.tasks[0].attachments?.[0];

@@ -1,0 +1,238 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { AppData, Attachment, Task } from './types';
+import { createMemoryFileSystem, createMemoryStorage, createRecordingLog, MANAGED } from './__fixtures__/mobile-attachment-fakes';
+import { runAttachmentCleanupLifecycle, markMissingLocalAttachmentFiles } from './attachment-cleanup';
+import { serializeBackupData, validateBackupJson } from './backup-transfer';
+import { applyImportSource } from './import-runner';
+import { createMobileAttachmentBackends } from './mobile-attachment-backends';
+import { createMobileAttachmentCommon } from './mobile-attachment-common';
+import { createMobileAttachmentFiles } from './mobile-attachment-files';
+import { defaultSyncCryptoPrimitives, inspectSyncArtifact, SYNC_CRYPTO_DEFAULT_KDF_PARAMS, type SyncKeyMaterial } from './sync-crypto';
+import { normalizeAppData } from './sync-normalization';
+import { clearIdleSyncCycleSnapshot, runSharedSyncCycle } from './sync-run';
+import { cloneAppData } from './sync-runtime-utils';
+
+const STAMP = '2026-07-01T00:00:00.000Z';
+const FILE = `${MANAGED}x.pdf`;
+const BYTES = new Uint8Array([1, 2, 3, 4]);
+const BASE_URL = 'https://dav.example/Mindwtr';
+const MATERIAL: SyncKeyMaterial = { key: new Uint8Array(32).fill(7), salt: new Uint8Array(16).fill(1), params: SYNC_CRYPTO_DEFAULT_KDF_PARAMS };
+
+const task = (id: string, attachments?: Attachment[]): Task => ({
+    id, title: id, status: 'next', tags: [], contexts: [], createdAt: STAMP, updatedAt: STAMP, rev: 1, revBy: 'computer', attachments,
+} as Task);
+const library = (tasks: Task[]): AppData => normalizeAppData({ tasks, projects: [], sections: [], areas: [], people: [], settings: {} } as AppData);
+const neverUploaded: Attachment = {
+    id: 'x', kind: 'file', title: 'x.pdf', uri: FILE, localStatus: 'available', createdAt: STAMP, updatedAt: STAMP,
+};
+
+type Server = { document: AppData | null; writes: number; files: Map<string, { bytes: Uint8Array; version: number }> };
+
+const createServer = (): Server => ({ document: null, writes: 0, files: new Map() });
+
+const createDevice = (server: Server, options: { name: string; data: AppData; encrypted: boolean; newLocation: boolean; hasFile?: boolean }) => {
+    const memory = createMemoryFileSystem();
+    const { log } = createRecordingLog();
+    const material = options.encrypted ? MATERIAL : null;
+    const files = createMobileAttachmentFiles({
+        fs: memory.fs, storage: createMemoryStorage().storage, log, getSecureConfigValue: async () => null,
+        fetch: vi.fn() as unknown as typeof fetch, dropboxAuth: {} as never, core: { isSandboxMode: () => false },
+    });
+    const installer = { installAttachmentFileGeneration: async (staged: string, target: string) => {
+        await memory.fs.move(staged, target);
+        return { status: 'installed' };
+    } } as never;
+    const common = createMobileAttachmentCommon({
+        fs: memory.fs, files, installer, crypto: defaultSyncCryptoPrimitives,
+        encryption: { logSyncEncryptionEvent: async () => undefined, getSyncEncryptionStatus: async () => ({ state: material ? 'enabled' : 'off' }) },
+        installerMayBeMissing: () => false, timersPaused: () => true, uploads: { createUploadTask: () => null },
+    });
+    const keyOf = (url: string) => url.slice(BASE_URL.length + 1);
+    const etagOf = (key: string) => (server.files.has(key) ? `"v${server.files.get(key)!.version}"` : null);
+    const backends = createMobileAttachmentBackends({
+        fs: memory.fs, files, common, installer, log,
+        core: {
+            withRetry: (operation) => operation(),
+            webdavMakeDirectory: async () => undefined,
+            webdavFileExists: async (url) => server.files.has(keyOf(url)),
+            webdavHeadFile: async (url) => ({
+                exists: server.files.has(keyOf(url)), etag: etagOf(keyOf(url)), fingerprint: null, lastModified: null, contentLength: null,
+            }),
+            webdavPutFileVersioned: async (url, bytes) => {
+                const version = (server.files.get(keyOf(url))?.version ?? 0) + 1;
+                server.files.set(keyOf(url), { bytes: new Uint8Array(bytes as ArrayBuffer).slice(), version });
+            },
+            webdavGetFile: async (url) => {
+                const file = server.files.get(keyOf(url));
+                if (!file) throw Object.assign(new Error('HTTP 404'), { status: 404 });
+                return file.bytes.slice().buffer as ArrayBuffer;
+            },
+        },
+    });
+    if (options.hasFile) memory.put(FILE, BYTES);
+
+    const device = { name: options.name, data: options.data, memory, files, errors: [] as string[], logs: [] as { message: string; extra?: Record<string, string> }[] };
+    let firstSync = true;
+    const sync = async () => {
+        clearIdleSyncCycleSnapshot();
+        const result = await runSharedSyncCycle({
+            options: { manual: true, activationProbe: firstSync && options.newLocation, ignorePendingRemoteWriteBackoff: true },
+            storage: {
+                readPersistedLocal: async () => cloneAppData(device.data),
+                persistLocal: async (data) => { device.data = cloneAppData(data); },
+                persistSyncStatus: async () => undefined,
+                readFastSyncState: async () => null,
+                writeFastSyncState: async () => undefined,
+                injectExternalCalendars: async (data) => data,
+                persistExternalCalendars: async () => undefined,
+                applyDataToStore: (data) => { device.data = cloneAppData(data); },
+            },
+            notifier: {
+                setStep: () => undefined,
+                logInfo: (message, extra) => { device.logs.push({ message, extra }); },
+                logWarning: () => undefined,
+                logWarningExtra: () => undefined,
+                sanitizeLogMessage: (message) => message,
+                logSyncError: async () => null,
+                logMergeSummary: () => undefined,
+            },
+            store: {
+                getLastDataChangeAt: () => 1,
+                getInMemorySnapshot: () => cloneAppData(device.data),
+                captureInMemorySnapshot: () => ({
+                    tasks: [...device.data.tasks], projects: [], sections: [], areas: [], people: [], settings: device.data.settings,
+                }),
+                flushPendingSave: async () => undefined,
+                setUiError: () => undefined,
+                getSettings: () => device.data.settings,
+            },
+            hooks: {
+                setupCycle: async () => ({
+                    kind: 'ready' as const, backend: 'webdav' as const, cloudProvider: 'selfhosted' as const, fastSyncScope: null, locationScope: null,
+                    io: {
+                        readRemote: async () => (server.document ? cloneAppData(server.document) : null),
+                        writeRemote: async (data) => {
+                            server.document = JSON.parse(JSON.stringify(data)) as AppData;
+                            server.writes += 1;
+                        },
+                        readRemoteFingerprint: async () => null,
+                        syncAttachments: async (data, helpers) => backends.syncWebdavAttachments(
+                            data, { url: `${BASE_URL}/data.json`, username: 'u', password: 'p' }, BASE_URL, undefined,
+                            { phase: helpers.phase, activationProbe: helpers.activationProbe, material },
+                        ),
+                    },
+                }),
+                shouldRunAttachmentPhase: (data) => files.hasPendingAttachmentSyncWork(data),
+                requestFollowUp: () => undefined,
+                requestFollowUpAfter: () => undefined,
+                formatErrorMessage: (error) => (error instanceof Error ? error.message : String(error)),
+                finalizeErrorStatus: async () => undefined,
+                finalizeSuccess: async () => undefined,
+            },
+            policy: {
+                preSyncAttachmentsBeforeFastCheck: true, enableReadCheckSkip: false,
+                postMergeAttachmentErrorPolicy: 'fail', attachmentPhasesEnabled: true,
+            },
+            now: () => new Date(),
+        });
+        if (result.success) firstSync = false;
+        else device.errors.push(String(result.error));
+    };
+    return Object.assign(device, { sync });
+};
+
+const restoreOnPhone = async (mode: 'backup' | 'backup-merge', source: AppData): Promise<AppData> => markMissingLocalAttachmentFiles(
+    applyImportSource(mode, library([task('phone-task')]), validateBackupJson(serializeBackupData(source)).data!).data as AppData,
+    async () => 'confirmed-not-found',
+);
+const attachmentOf = (data: AppData) => data.tasks.find((item) => item.id === 'with-file')?.attachments?.[0];
+const orders = <T>(items: T[]): T[][] => (items.length < 2 ? [items] : items.flatMap((item, index) => (
+    orders([...items.slice(0, index), ...items.slice(index + 1)]).map((rest) => [item, ...rest])
+)));
+
+const cases = (['backup-merge'] as const).flatMap((mode) => [true, false].flatMap((newLocation) => [true, false].flatMap((encrypted) => (
+    [['computer', 'phone'], ['computer', 'phone', 'tablet']].flatMap((names) => orders(names).map((order) => ({ mode, newLocation, encrypted, order })))
+))));
+
+describe('full sync cycles after a backup of a computer is loaded on a phone', () => {
+    beforeEach(() => { vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-07-15T00:00:00.000Z') }); });
+    afterEach(() => { vi.useRealTimers(); });
+
+    it.each(cases)('$mode, new location $newLocation, encrypted $encrypted, order $order: the file stays, everyone gets it, and sync comes to rest', async ({ mode, newLocation, encrypted, order }) => {
+        const source = library([task('with-file', [neverUploaded])]);
+        const server = createServer();
+        if (!newLocation) server.document = library([task('phone-task')]);
+        const devices = {
+            computer: createDevice(server, { name: 'computer', data: source, encrypted, newLocation, hasFile: true }),
+            phone: createDevice(server, { name: 'phone', data: await restoreOnPhone(mode, source), encrypted, newLocation }),
+            tablet: createDevice(server, { name: 'tablet', data: await restoreOnPhone('backup-merge', source), encrypted, newLocation }),
+        };
+        const participants = order.map((name) => devices[name as keyof typeof devices]);
+        for (let round = 0; round < 3; round += 1) {
+            for (const device of participants) {
+                vi.setSystemTime(Date.now() + 60_000);
+                await device.sync();
+            }
+        }
+        const { writes } = server;
+        for (const device of participants) await device.sync();
+
+        expect(participants.flatMap((device) => device.errors)).toEqual([]);
+        expect(server.writes).toBe(writes);
+        for (const device of participants) {
+            expect(attachmentOf(device.data)).toMatchObject({ localStatus: 'available', cloudKey: 'attachments/x.pdf' });
+            expect(attachmentOf(device.data)?.deletedAt).toBeUndefined();
+            expect(attachmentOf(device.data)?.pendingContentUpload).toBeUndefined();
+            expect(device.memory.read(attachmentOf(device.data)!.uri)).toEqual(BYTES);
+        }
+        expect(inspectSyncArtifact(server.files.get('attachments/x.pdf')!.bytes).kind).toBe(encrypted ? 'encrypted' : 'plaintext');
+        const removed: string[] = [];
+        await runAttachmentCleanupLifecycle({ appData: devices.computer.data, deleteLocalAttachment: async (item) => { removed.push(item.uri); return true; } });
+        expect(removed).toEqual([]);
+        if (order[0] === 'phone') {
+            expect(devices.phone.logs).toContainEqual({
+                message: 'Sync kept file attachments that are not on this device',
+                extra: { releaseCheck: 'v1.4.2/missing-file-not-deleted', backend: 'webdav', count: '1' },
+            });
+        }
+    });
+
+    it('uploads a file that was away for a while, for example on a drive that was not connected', async () => {
+        const server = createServer();
+        const computer = createDevice(server, { name: 'computer', data: library([task('with-file', [neverUploaded])]), encrypted: false, newLocation: false });
+        await computer.sync();
+        expect(attachmentOf(computer.data)).toMatchObject({ uri: FILE, localStatus: 'missing' });
+        expect(attachmentOf(computer.data)?.deletedAt).toBeUndefined();
+        expect(server.files.size).toBe(0);
+
+        computer.memory.put(FILE, BYTES);
+        await computer.sync();
+
+        expect(computer.errors).toEqual([]);
+        expect(attachmentOf(computer.data)).toMatchObject({ uri: FILE, localStatus: 'available', cloudKey: 'attachments/x.pdf' });
+        expect(attachmentOf(server.document!)).toMatchObject({ cloudKey: 'attachments/x.pdf' });
+        expect(server.files.get('attachments/x.pdf')?.bytes).toEqual(BYTES);
+    });
+
+    it('keeps a file whose temporary upload copy disappears during the upload, and uploads it at the next sync', async () => {
+        const server = createServer();
+        const phone = createDevice(server, { name: 'phone', data: library([task('with-file', [neverUploaded])]), encrypted: false, newLocation: false, hasFile: true });
+        const readBytes = phone.memory.fs.readBytes;
+        let reads = 0;
+        phone.memory.fs.readBytes = async (uri) => {
+            reads += 1;
+            if (reads === 2) throw new Error('ENOENT: no such file or directory');
+            return readBytes(uri);
+        };
+        await phone.sync();
+
+        expect(attachmentOf(phone.data)).toMatchObject({ uri: FILE, localStatus: 'available' });
+        expect(attachmentOf(phone.data)?.deletedAt).toBeUndefined();
+        expect(server.document && attachmentOf(server.document)).toBeFalsy();
+
+        await phone.sync();
+
+        expect(attachmentOf(server.document!)).toMatchObject({ cloudKey: 'attachments/x.pdf' });
+        expect(server.files.get('attachments/x.pdf')?.bytes).toEqual(BYTES);
+    });
+});

@@ -880,7 +880,11 @@ export const createMobileAttachmentFiles = (host: MobileAttachmentFilesHost) => 
       const uri = attachment.uri || '';
       const isHttp = isHttpAttachmentUri(uri);
       const hasLocalUri = Boolean(uri) && !isHttp;
-      if (!attachment.cloudKey && hasLocalUri && attachment.localStatus !== 'missing') {
+      if (
+        !attachment.cloudKey
+        && hasLocalUri
+        && (attachment.localStatus !== 'missing' || await getLocalAttachmentPresence(uri) === 'present')
+      ) {
         return true;
       }
       if (attachment.cloudKey && hasLocalUri && attachment.localStatus === undefined) {

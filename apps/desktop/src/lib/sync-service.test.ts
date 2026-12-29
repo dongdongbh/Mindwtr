@@ -60,14 +60,18 @@ vi.mock('./attachment-reference', async (importOriginal) => ({
 
 vi.mock('./sync-attachment-backends', async (importOriginal) => {
     const actual = await importOriginal<typeof import('./sync-attachment-backends')>();
-    return { ...actual, isAttachmentDownloadBackedOff: vi.fn(actual.isAttachmentDownloadBackedOff) };
+    return {
+        ...actual,
+        isAttachmentDownloadBackedOff: vi.fn(actual.isAttachmentDownloadBackedOff),
+        isAttachmentFileOnThisDevice: vi.fn(async () => false),
+    };
 });
 
 import {
     clearAttachmentPresenceStamp,
     markAttachmentPresenceReconciled,
 } from './attachment-presence-scope';
-import { isAttachmentDownloadBackedOff } from './sync-attachment-backends';
+import { isAttachmentDownloadBackedOff, isAttachmentFileOnThisDevice } from './sync-attachment-backends';
 import { SyncService, __syncServiceTestUtils, externalSyncMergedMessage } from './sync-service';
 import { createLocalDataWatcherController } from './local-data-watcher';
 
@@ -3591,6 +3595,14 @@ describe('SyncService testability hooks', () => {
                 vi.mocked(isAttachmentDownloadBackedOff).mockReset();
                 vi.mocked(isAttachmentDownloadBackedOff).mockReturnValue(false);
             }
+        });
+
+        it('reports work for a file that was never uploaded only once it is back on this device', async () => {
+            markAttachmentPresenceReconciled(SCOPE);
+            const missing = dataWith({ cloudKey: undefined, localStatus: 'missing' });
+            await expect(__syncServiceTestUtils.hasAttachmentSyncWork(missing, SCOPE)).resolves.toBe(false);
+            vi.mocked(isAttachmentFileOnThisDevice).mockResolvedValueOnce(true);
+            await expect(__syncServiceTestUtils.hasAttachmentSyncWork(missing, SCOPE)).resolves.toBe(true);
         });
 
         it('reports work for a pending remote delete regardless of the stamp', async () => {

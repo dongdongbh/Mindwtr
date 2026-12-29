@@ -133,6 +133,7 @@ import {
 import {
     clearAttachmentSyncState,
     isAttachmentDownloadBackedOff,
+    isAttachmentFileOnThisDevice,
     type AttachmentBackendDeps,
     type CloudConfig,
     syncCloudAttachments,
@@ -873,7 +874,7 @@ const hasAttachmentSyncWork = async (data: AppData, presenceScope: string | null
         if (!attachment.cloudKey) {
 
 
-            if (hasLocalUri && attachment.localStatus !== 'missing') return true;
+            if (hasLocalUri && (attachment.localStatus !== 'missing' || await isAttachmentFileOnThisDevice(attachment))) return true;
             continue;
         }
         if (!hasLocalUri || attachment.localStatus !== 'available') {

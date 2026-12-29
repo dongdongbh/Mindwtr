@@ -24,6 +24,7 @@ import {
     syncFileAttachments,
     syncWebdavAttachments,
     isAttachmentDownloadBackedOff,
+    isAttachmentFileOnThisDevice,
     type AttachmentBackendDeps,
 } from './sync-attachment-backends';
 
@@ -506,6 +507,18 @@ describe('desktop sync attachment backends', () => {
             });
         },
     );
+
+    it.each([
+        ['there', async () => true, true],
+        ['gone', async () => false, false],
+        ['on a drive that gives an error', async () => { throw new Error('denied'); }, false],
+    ])('says whether a recorded file is back on this device when it is %s', async (_label, exists, expected) => {
+        fsMocks.exists.mockImplementation(exists);
+
+        await expect(isAttachmentFileOnThisDevice({
+            id: 'attachment-1', uri: '/app-data/mindwtr/attachments/attachment-1.txt',
+        })).resolves.toBe(expected);
+    });
 
     it('rejects an oversized File Sync download before reading or installing it', async () => {
         const appData = createDownloadData('file');

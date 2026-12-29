@@ -5075,7 +5075,7 @@ describe('activation proof with unrecoverable attachments (#1119)', () => {
 });
 
 describe('activation proof with metadata-only attachments (no blob anywhere)', () => {
-    it('activates when a candidate record has no blob and this device holds no bytes', async () => {
+    it('activates without a deletion when a candidate record has no blob and this device holds no bytes, because its holder may still have the file', async () => {
         const remoteTask = createTask('t-orphan', 'Orphan attachment');
         remoteTask.attachments = [{
             id: 'attachment-orphan',
@@ -5099,9 +5099,7 @@ describe('activation proof with metadata-only attachments (no blob anywhere)', (
         expect(io.writeRemote).toHaveBeenCalledTimes(1);
 
 
-        expect(harness.remote?.tasks[0]?.attachments).toEqual([
-            expect.objectContaining({ id: 'attachment-orphan', deletedAt: STAMP }),
-        ]);
+        expect(harness.remote?.tasks[0]?.attachments).toEqual([]);
     });
 
     it('still refuses when the record was reachable on the previous backend', async () => {

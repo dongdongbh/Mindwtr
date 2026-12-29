@@ -19,7 +19,7 @@ import {
   type AttachmentDownloadExpectation,
   type AttachmentTransferAdmission,
 } from './attachment-transfer';
-import { handleRemoteAttachmentNotFound, markAttachmentUnrecoverable, validateAttachmentForUpload } from './attachment-validation';
+import { handleRemoteAttachmentNotFound, validateAttachmentForUpload } from './attachment-validation';
 import {
   ATTACHMENT_UPLOAD_REFUSAL_MAX_ATTEMPTS,
   AttachmentUploadRefusedError,
@@ -192,7 +192,7 @@ const downloadFilename = (attachment: Attachment): string => (
 );
 
 
-class LocalReadFailure extends Error {
+class LocalReadFailure extends AttachmentUploadRefusedError {
   constructor(public readonly cause: unknown) {
     super('Attachment local file is unreadable');
   }
@@ -757,14 +757,6 @@ export const createMobileAttachmentBackends = (host: MobileAttachmentBackendsHos
           if (handleRateLimit(error)) {
             abortedByRateLimit = true;
             return false;
-          }
-          if (error instanceof LocalReadFailure) {
-            const mutated = markAttachmentUnrecoverable(attachment);
-            files.logAttachmentWarn(
-              `Attachment local file is unreadable; marking unrecoverable (${attachment.id})`,
-              error.cause
-            );
-            return mutated;
           }
           noteNeverUploadedRefusal(attachment, error, options.activationProbe, 'webdav');
           reportProgress(
