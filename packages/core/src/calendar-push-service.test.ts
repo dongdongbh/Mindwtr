@@ -8,11 +8,12 @@ import {
     CALENDAR_PUSH_TARGET_ID_KEY,
     CalendarPushOwnershipChangedError,
     createCalendarPushService,
+    type CalendarPushEventDetails,
     type CalendarPushServiceHost,
 } from './calendar-push-service';
 import { planCalendarPushColor } from './calendar-settings-model';
 import * as sandbox from './sandbox';
-import type { DeviceCalendar } from './external-calendar-feeds';
+import type { DeviceCalendar, DeviceCalendarEvent } from './external-calendar-feeds';
 import type { CalendarSyncEntry } from './sqlite-adapter';
 import type { Task } from './types';
 import { deterministicHash128Hex } from './uuid';
@@ -758,6 +759,139 @@ describe('calendar push behind the host ports', () => {
             const phone = device({ calendars: [PRIMARY, { ...reused, name }], storage: { [CALENDAR_PUSH_CALENDAR_ID_KEY]: 'saved' } });
             expect(await createCalendarPushService(phone.host).ensureMindwtrCalendar()).toBe('saved');
         }
+    });
+
+    describe('an event that already shows its task', () => {
+        const stored = (id: string) => ({ taskId: id, calendarEventId: `e-${id}`, calendarId: 'personal', platform: 'ios', lastSyncedAt: 'before' });
+        const personal: DeviceCalendar = { id: 'personal', title: 'Personal', name: 'alex@gmail.com', accessLevel: 'owner', allowsModifications: true, source: google };
+        const setup = async (os: string, tasks: Task[]) => {
+            const phone = device({
+                os, calendars: [PRIMARY, personal], tasks,
+                storage: { [CALENDAR_PUSH_ENABLED_KEY]: '1', [CALENDAR_PUSH_TARGET_ID_KEY]: 'personal' },
+            });
+            await createCalendarPushService(phone.host).runFullCalendarSync();
+            const rows: DeviceCalendarEvent[] = phone.writes.filter(([name]) => name === 'createEvent').map(([, calendarId, details], index) => {
+                const made = details as CalendarPushEventDetails;
+                const id = tasks[index]!.id;
+                phone.entries.set(id, stored(id));
+                return {
+                    id: `e-${id}`, calendarId: calendarId as string, title: made.title, allDay: made.allDay, isRecurring: false,
+                    startDate: made.startDate.toISOString(), endDate: made.endDate.toISOString(),
+                    ...(made.notes ? { notes: made.notes } : {}), ...(made.location ? { location: made.location } : {}),
+                    ...(made.url && os === 'ios' ? { url: made.url } : {}),
+                };
+            });
+            phone.writes.length = 0;
+            const reads: { ids: string[]; days: number }[] = [];
+            phone.host.calendars.getEvents = async (ids, start, end) => {
+                reads.push({ ids, days: (end.getTime() - start.getTime()) / 86_400_000 });
+                return rows.filter((row) => new Date(row.startDate as string) < end && new Date(row.endDate as string) > start);
+            };
+            const logged: unknown[][] = [];
+            phone.host.log.info = (message, context) => { logged.push(['info', message, context.extra]); };
+            phone.host.log.warn = (message, context) => { logged.push(['warn', message, context.extra]); };
+            const compared = () => logged.filter(([, message]) => message === 'Calendar push compared its events');
+            return { phone, rows, reads, logged, compared, service: createCalendarPushService(phone.host) };
+        };
+        const tasks = [
+            task('t1', { dueDate: '2026-09-10' }),
+            task('t2', { dueDate: '2026-09-11T09:30', timeEstimate: '1hr', description: 'Bring the form', location: 'Office' }),
+            task('t3', { dueDate: '2024-01-05', checklist: [{ id: 'c1', title: 'Step', isCompleted: false }] }),
+        ];
+
+        it.each(['android', 'ios'])('is not written again by a full or a partial push on %s', async (os) => {
+            const { phone, reads, service, compared } = await setup(os, tasks);
+            await service.runFullCalendarSync();
+            await service.runPartialCalendarSync(['t2']);
+            expect(phone.writes).toEqual([]);
+            expect([...phone.entries.values()].map((entry) => entry.lastSyncedAt)).toEqual(['before', 'before', 'before']);
+            expect(reads.every((read) => read.ids.length === 1 && read.ids[0] === 'personal' && read.days <= 366)).toBe(true);
+            expect(compared()).toEqual([
+                ['info', 'Calendar push compared its events', { releaseCheck: 'v1.4.2/calendar-push-unchanged', mode: 'full',
+                    unchanged: '3', updated: '0', created: '0', removed: '0', failed: '0', unlisted: '0', differs: 'none' }],
+                ['info', 'Calendar push compared its events', { releaseCheck: 'v1.4.2/calendar-push-unchanged', mode: 'partial',
+                    unchanged: '1', updated: '0', created: '0', removed: '0', failed: '0', unlisted: '0', differs: 'none' }],
+            ]);
+        });
+
+        it('is written when its task changed, and only that one', async () => {
+            const { phone, service, compared } = await setup('ios', tasks);
+            phone.setTasks(tasks.map((entry) => entry.id === 't2' ? { ...entry, title: 'New title' } : entry));
+            await service.runFullCalendarSync();
+            expect(phone.writes).toEqual([['updateEvent', 'e-t2', 'New title']]);
+            expect(compared()[0]![2]).toMatchObject({ unchanged: '2', updated: '1', differs: 'title' });
+        });
+
+        it.each([
+            ['title', { title: 'Edited in the calendar app' }],
+            ['start', { startDate: '2026-09-11T00:00:00.000Z' }],
+            ['end', { endDate: '2026-09-20T00:00:00.000Z' }],
+            ['notes', { notes: 'Edited' }],
+            ['location', { location: 'Elsewhere' }],
+            ['allDay', { allDay: false }],
+            ['recurring', { isRecurring: true }],
+        ] as const)('is written again when its %s was changed in the calendar app', async (name, change) => {
+            const { phone, rows, service, compared } = await setup('ios', [tasks[0]!]);
+            Object.assign(rows[0]!, change);
+            await service.runFullCalendarSync();
+            expect(phone.writes).toEqual([['updateEvent', 'e-t1', 'Task t1']]);
+            expect(compared()[0]![2]).toMatchObject({ updated: '1', differs: name });
+        });
+
+        it('takes the normal update, which finds a missing event, when the calendar list does not show it once', async () => {
+            for (const spoil of [
+                (rows: DeviceCalendarEvent[]) => { rows.length = 0; },
+                (rows: DeviceCalendarEvent[]) => { rows.push({ ...rows[0]! }); },
+            ]) {
+                const { phone, rows, service, compared } = await setup('ios', [tasks[0]!]);
+                spoil(rows);
+                phone.host.calendars.updateEvent = async () => { throw new Error('Calendar event not found'); };
+                await service.runFullCalendarSync();
+                expect(phone.writes.map(([name]) => name)).toEqual(['deleteSyncEntry', 'createEvent']);
+                expect(compared()[0]![2]).toMatchObject({ created: '1', unlisted: '1' });
+            }
+        });
+
+        it('is not written again at the place where a long calendar is read in two parts', async () => {
+            const start = Date.UTC(2026, 0, 1);
+            const daily = Array.from({ length: 450 }, (_value, index) => task(`d${index}`, {
+                dueDate: new Date(start + index * 86_400_000).toISOString().slice(0, 10),
+            }));
+            const { phone, reads, service, compared } = await setup('ios', daily);
+            await service.runFullCalendarSync();
+            expect(reads.length).toBe(2);
+            expect(phone.writes).toEqual([]);
+            expect(compared()[0]![2]).toMatchObject({ unchanged: '450', unlisted: '0' });
+        });
+
+        it('updates every event when the calendar list cannot be read', async () => {
+            const { phone, service } = await setup('ios', tasks);
+            phone.host.calendars.getEvents = async () => { throw new Error('Calendar reads are unavailable'); };
+            await service.runFullCalendarSync();
+            expect(phone.writes.map(([name, id]) => [name, id])).toEqual([['updateEvent', 'e-t1'], ['updateEvent', 'e-t2'], ['updateEvent', 'e-t3']]);
+        });
+
+        it('a push that is cut writes one line, keeps every mapping, and the next push writes only what is left', async () => {
+            const { phone, rows, logged, compared, service } = await setup('ios', tasks);
+            const changed = tasks.map((entry) => ({ ...entry, title: `New ${entry.id}` }));
+            phone.setTasks(changed);
+            const update = phone.host.calendars.updateEvent;
+            phone.host.calendars.updateEvent = async (id, details, context) => {
+                if (id !== 'e-t1') throw new Error(id === 'e-t2' ? 'The host operation timed out' : 'CANCELLED: Calendar push was cancelled');
+                rows[0]!.title = details.title;
+                return update(id, details, context);
+            };
+            await service.runFullCalendarSync();
+            expect(logged.filter(([level]) => level === 'warn')).toHaveLength(1);
+            expect(compared()[0]).toEqual(['warn', 'Calendar push compared its events', expect.objectContaining({
+                updated: '1', failed: '2', error: 'The host operation timed out; CANCELLED: Calendar push was cancelled',
+            })]);
+            expect(phone.entries.size).toBe(3);
+            phone.writes.length = 0;
+            phone.host.calendars.updateEvent = update;
+            await service.runFullCalendarSync();
+            expect(phone.writes.map(([, id]) => id)).toEqual(['e-t2', 'e-t3']);
+        });
     });
 
     describe('push target', () => {

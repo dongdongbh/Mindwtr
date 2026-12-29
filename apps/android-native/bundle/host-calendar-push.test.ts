@@ -29,6 +29,7 @@ const MARKER = '0f0e0d0c-0b0a-4908-8706-050403020100';
 
 function phone(calendars: Calendar[], events: Record<string, { calendarId: string; title: string }> = {}, pushedFor: Record<string, string> = {}) {
     const state = { calendars: calendars.map((entry) => structuredClone(entry)), events: new Map(Object.entries(events)), next: 500,
+        details: new Map<string, Record<string, any>>(),
         notes: new Map(Object.entries(pushedFor).map(([eventId, taskId]) => [eventId, calendarPushTaskMarkerLine(taskId)!])),
         calls: [] as Record<string, unknown>[], refuse: new Set<string>(), unreadable: false, unanswered: new Set<string>() };
     const requireOwn = (request: Record<string, unknown>, event: { calendarId: string } | undefined) => {
@@ -47,7 +48,9 @@ function phone(calendars: Calendar[], events: Record<string, { calendarId: strin
             case 'getCalendars':
                 if (state.unreadable) throw new Error('CALENDAR permission is required to do this operation.');
                 return structuredClone(state.calendars);
-            case 'getEvents': return [];
+            case 'getEvents': return [...state.details].filter(([id]) => state.events.has(id)).map(([id, details]) => ({
+                id, calendarId: state.events.get(id)!.calendarId, title: details.title, notes: details.notes, location: details.location,
+                allDay: details.allDay, startDate: new Date(details.startMs).toISOString(), endDate: new Date(details.endMs).toISOString() }));
             case 'createCalendar': {
                 const details = request.details as Record<string, any>;
                 const id = String(state.next++);
@@ -67,6 +70,7 @@ function phone(calendars: Calendar[], events: Record<string, { calendarId: strin
                 const id = String(state.next++);
                 state.events.set(id, { calendarId: request.calendarId as string, title: (request.details as { title: string }).title });
                 state.notes.set(id, (request.details as { notes: string }).notes);
+                state.details.set(id, request.details as Record<string, any>);
                 return id;
             }
             case 'updateEvent': {
@@ -74,6 +78,7 @@ function phone(calendars: Calendar[], events: Record<string, { calendarId: strin
                 requireOwn(request, event);
                 event!.title = (request.details as { title: string }).title;
                 state.notes.set(request.eventId as string, (request.details as { notes: string }).notes);
+                state.details.set(request.eventId as string, request.details as Record<string, any>);
                 return null;
             }
             case 'deleteEvent': {
@@ -137,6 +142,20 @@ describe('a background job pushes only the tasks it changed (C4d, RN subscriptio
         const token = app.host.snapshot();
         expect(await app.host.pushChanged(token)).toBe('unchanged');
         expect(device.state.calls).toEqual([]);
+    });
+
+    it('a second app start writes none of the events that already show their task', async () => {
+        const { device, app } = await seeded('1');
+        expect(await app.host.startPush()).toBe('pushed');
+        expect(device.writes()).toEqual(['updateEvent', 'updateEvent']);
+        const rows = await app.rows();
+        device.state.calls.length = 0;
+        expect(await app.host.startPush()).toBe('pushed');
+        expect(device.writes()).toEqual([]);
+        expect(await app.rows()).toEqual(rows);
+        device.state.events.delete('70');
+        expect(await app.host.startPush()).toBe('pushed');
+        expect(device.writes()).toEqual(['updateEvent', 'createEvent']);
     });
 
     it('a changed task updates only its own event', async () => {
