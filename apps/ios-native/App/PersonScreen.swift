@@ -37,7 +37,7 @@ struct PersonScreen: View {
                         Text(model.label("common.more")).rnFont(13, .semibold).padding(.horizontal, 16).frame(minHeight: 44)
                             .background(palette.filter, in: Capsule()).contentShape(Capsule())
                     }
-                    .buttonStyle(.plain).disabled(!model.personActionsEnabled)
+                    .buttonStyle(.plain).modifier(ModelDisabled { !model.personActionsShown })
                     .accessibilityIdentifier("person-more").frame(maxWidth: .infinity)
                 }
                 if items.isEmpty && model.personError == nil {
@@ -56,7 +56,7 @@ struct PersonScreen: View {
         return HStack(spacing: 8) {
             if section.flag("collapsible") {
                 Button { Task { await model.togglePersonLater() } } label: { sectionLabel(section) }
-                    .buttonStyle(.plain).modifier(ModelDisabled { !model.personActionsEnabled })
+                    .buttonStyle(.plain).modifier(ModelDisabled { !model.personActionsShown })
                     .accessibilityAddTraits(.isHeader)
                     .accessibilityValue(model.label(section.flag("collapsed") ? "markdown.expand" : "markdown.collapse"))
                     .accessibilityIdentifier("person-section-" + id)
@@ -69,7 +69,7 @@ struct PersonScreen: View {
                 ReorderToggle(palette: palette, labels: reorder, identifier: "person-reorder-toggle") {
                     Task { await model.openPersonOrder() }
                 }
-                .modifier(ModelDisabled { !model.personActionsEnabled })
+                .modifier(ModelDisabled { !model.personActionsShown })
             }
         }
     }

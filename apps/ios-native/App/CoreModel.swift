@@ -1919,14 +1919,16 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             && !taskCoversList && !capturePresented && !areaPickerPresented
     }
     private(set) var personPage: CoreObject = [:]
-    private(set) var personCurrent = false
+    private(set) var personCurrent = false { didSet { schedulePublishShownState() } }
     private(set) var personError: String?
     private(set) var personName = ""
     private(set) var personCaller: Surface = .waiting
     @ObservationIgnored private var personLoadedDepth = 50
     @ObservationIgnored var managedPersonReturn: Int?
-    var personActionsEnabled: Bool {
-        ready && selectedSurface == .person && personCurrent && !busy && !retryNeeded
+    var personActionsEnabled: Bool { personActions(shown: false) }
+    var personActionsShown: Bool { personActions(shown: true) }
+    private func personActions(shown: Bool) -> Bool {
+        ready && listCurrent(.person, shown: shown) && !operationBusy(shown: shown) && !retryNeeded
             && !taskCoversList && !capturePresented && !areaPickerPresented
     }
 
@@ -2306,6 +2308,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         case .contexts: return contextsCurrent
         case .savedSearch: return savedSearchCurrent
         case .widgetList: return widgetListCurrent
+        case .person: return personCurrent
         default: return nil
         }
     }
@@ -20596,7 +20599,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         case .contexts: return (shown ? contextsActionsShown : contextsActionsEnabled) && !statusListSelectionMode
         case .savedSearch: return savedSearchActions(shown: shown)
         case .widgetList: return widgetListActions(shown: shown)
-        case .person: return personActionsEnabled
+        case .person: return personActions(shown: shown)
         case .history: return historyDoneRowActionsEnabled && !historyArchived
         default: return false
         }
@@ -35563,6 +35566,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
 
     func openPerson(_ name: String) async {
         if heldForOpenTask(navigates: true, { await $0.openPerson(name) }) { return }
+        if selectedSurface == .waiting, heldWhileBusy(navigates: true, { [weak self] in await self?.openPerson(name) }) { return }
         guard selectedSurface == .waiting ? waitingActionsEnabled : selectedSurface == .settings && manageInventoryActionsEnabled,
               openTaskYields, !capturePresented, !areaPickerPresented, !name.isEmpty else { return }
         personCaller = selectedSurface
@@ -35588,6 +35592,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
 
     func openPersonTasks() {
         if heldForOpenTask(navigates: true, { $0.openPersonTasks() }) { return }
+        if heldWhileBusy(navigates: true, { [weak self] in self?.openPersonTasks() }) { return }
         let allTasks = personPage.object("allTasks")
         guard personActionsEnabled, openTaskYields, !allTasks.text("query").isEmpty, !allTasks.object("filters").isEmpty else { return }
         savedSearchReturns = []
@@ -35600,6 +35605,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
 
     func togglePersonLater() async {
+        if heldWhileBusy({ [weak self] in await self?.togglePersonLater() }) { return }
         guard personActionsEnabled else { return }
         preferenceDefaults.set(!preferenceDefaults.bool(forKey: personLaterOpenPreference), forKey: personLaterOpenPreference)
         busy = true
@@ -35608,6 +35614,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
 
     func loadMorePerson() async {
+        if heldWhileBusy({ [weak self] in await self?.loadMorePerson() }) { return }
         guard personActionsEnabled, personPage.objects("items").count < personPage.number("total") else { return }
         personLoadedDepth = personPage.objects("items").count + pageSize
         busy = true
@@ -35651,6 +35658,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
 
     func openPersonOrder() async {
         if heldForOpenTask({ await $0.openPersonOrder() }) { return }
+        if heldWhileBusy({ [weak self] in await self?.openPersonOrder() }) { return }
         guard personActionsEnabled, !personPage.object("reorder").isEmpty else { return }
         busy = true
         defer { finishOperation() }

@@ -800,7 +800,7 @@ struct InboxScreen: View {
         Button { model.openPersonTasks() } label: {
             AppIcon(name: "search", size: 22).frame(width: 44, height: 44).contentShape(Rectangle())
         }
-        .buttonStyle(.plain).modifier(ModelDisabled { !model.personActionsEnabled })
+        .buttonStyle(.plain).modifier(ModelDisabled { !model.personActionsShown })
         .accessibilityLabel(model.label("people.page.allTasks")).accessibilityIdentifier("person-all-tasks")
     }
 

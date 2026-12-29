@@ -49141,7 +49141,11 @@ extension FoundationUITests {
             settings: settings))) + ["--native-held-tap-busy-hold-once", "--native-save-busy-hold"]
         app.launch(); defer { app.terminate() }
         boardEnabled(app.buttons["tab-menu"], timeout: 40)
-        if path.hasPrefix("menu-") { boardTap(app, "tab-menu"); boardTap(app, path) }
+        if path == "person" {
+            boardTap(app, "tab-menu"); boardTap(app, "menu-waiting")
+            boardTap(app, "waiting-person-Robin"); boardTap(app, "waiting-person-page")
+            XCTAssertTrue(app.scrollViews["person-page"].waitForExistence(timeout: 15))
+        } else if path.hasPrefix("menu-") { boardTap(app, "tab-menu"); boardTap(app, path) }
         else { task454OpenInRunningApp("mindwtr-native-dev:///" + path) }
         boardTap(app, "task-inline-checklist-" + taskID)
         func item(_ number: Int) -> XCUIElement { app.buttons["task-inline-checklist-toggle-\(taskID)-still-\(number)"] }
@@ -49185,6 +49189,11 @@ extension FoundationUITests {
                        steady: ["saved-search-sort", "saved-search-delete"], tapDuringSave: "saved-search-sort") {
             $0.buttons["saved-search-write-cancel"]
         }
+    }
+
+    func testChecklistTickKeepsThePersonPageStill() {
+        listStaysStill("person", fields: ["assignedTo": "Robin"], status: "waiting", steady: ["person-all-tasks"],
+                       tapDuringSave: "person-all-tasks") { $0.textFields["search-input"] }
     }
 
     func testChecklistTickKeepsAWidgetListStill() {
