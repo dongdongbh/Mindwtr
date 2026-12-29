@@ -3,6 +3,7 @@ import {
     ATTACHMENTS_DIR_NAME,
     buildCloudKey,
     buildFileSyncGenerationCloudKey,
+    correctedFileSyncDownloadKey,
     extractExtension,
     getBaseSyncUrl,
     getCloudBaseUrl,
@@ -23,6 +24,21 @@ const makeAttachment = (overrides: Partial<Attachment> = {}): Attachment => ({
 describe('attachment-paths', () => {
     it('pins the cloud-key wire format desktop and mobile must agree on', () => {
         expect(buildCloudKey(makeAttachment())).toBe(`${ATTACHMENTS_DIR_NAME}/att-1.png`);
+    });
+
+    it('names the address of the checksum only for a File Sync address of other content', () => {
+        const [old, edited] = ['a'.repeat(64), 'b'.repeat(64)];
+        const keyFor = (cloudKey: string | undefined, fileHash: string | undefined) => correctedFileSyncDownloadKey({ cloudKey, fileHash });
+
+        expect(keyFor(`attachments/att-1.${old}.png`, edited)).toBe(`attachments/att-1.${edited}.png`);
+        expect(keyFor(`attachments/att-1.${old}`, ` ${edited.toUpperCase()} `)).toBe(`attachments/att-1.${edited}`);
+        expect(keyFor(`attachments/a.${old}.b.${old}.png`, edited)).toBe(`attachments/a.${old}.b.${edited}.png`);
+        for (const cloudKey of [`attachments/att-1.${edited}.png`, 'attachments/att-1.png', 'cloudkit:att-1', undefined]) {
+            expect(keyFor(cloudKey, edited)).toBeUndefined();
+        }
+        for (const fileHash of [undefined, '', '../../data', 'b'.repeat(63)]) {
+            expect(keyFor(`attachments/att-1.${old}.png`, fileHash)).toBeUndefined();
+        }
     });
 
     it('falls back to the uri extension when the title has none', () => {
