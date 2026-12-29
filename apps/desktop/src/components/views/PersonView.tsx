@@ -19,6 +19,7 @@ import { ErrorBoundary } from '../ErrorBoundary';
 import { useLanguage } from '../../contexts/language-context';
 import { useLocalDayKey } from '../../hooks/useLocalDayKey';
 import { usePersistedViewState } from '../../hooks/usePersistedViewState';
+import { TaskGroupShowsContext } from '../Task/task-group-shows-context';
 import { AgendaCollapsibleSection } from './agenda/AgendaSections';
 import { DRAG_HANDLE_SPACER, SortableStoreTaskRow } from './list/SortableStoreTaskRow';
 import { TaskReorderArea } from './list/TaskReorderArea';
@@ -112,6 +113,7 @@ export function PersonView({ personName }: { personName: string }) {
     const { t } = useLanguage();
     const name = normalizePersonName(personName);
     const personKey = getPersonNameKey(name);
+    const personShown = useMemo(() => ({ kind: 'person' as const, value: personKey }), [personKey]);
     const localDayKey = useLocalDayKey();
     const agenda = useMemo(() => getPersonAgenda(tasks, name), [tasks, name, localDayKey]);
     const [orders, setOrders] = usePersistedViewState(
@@ -158,66 +160,68 @@ export function PersonView({ personName }: { personName: string }) {
                         {allTasksLabel}
                     </button>
                 </header>
-                <div data-list-end className={cn(LIST_END_GAP, 'space-y-8')}>
-                    <PersonSection
-                        heading={tFallback(t, 'nav.waiting', 'Waiting For')}
-                        emptyLabel={tFallback(t, 'people.page.waitingEmpty', 'Nothing you are waiting for.')}
-                        tasks={agenda.waiting}
-                    >
-                        <PersonRows
+                <TaskGroupShowsContext.Provider value={personShown}>
+                    <div data-list-end className={cn(LIST_END_GAP, 'space-y-8')}>
+                        <PersonSection
+                            heading={tFallback(t, 'nav.waiting', 'Waiting For')}
+                            emptyLabel={tFallback(t, 'people.page.waitingEmpty', 'Nothing you are waiting for.')}
                             tasks={agenda.waiting}
-                            firstIndex={0}
-                            selectedIndex={selectedTaskIndex}
-                            onSelectIndex={setSelectedTaskIndex}
-                            alignWithHandles={sortable}
-                        />
-                    </PersonSection>
-                    <PersonSection
-                        heading={tFallback(t, 'people.page.discuss', 'To discuss')}
-                        emptyLabel={tFallback(t, 'people.page.discussEmpty', 'No next actions or Inbox items.')}
-                        tasks={discuss}
-                    >
-                        {sortable ? (
-                            <SortablePersonRows
-                                tasks={discuss}
-                                firstIndex={agenda.waiting.length}
-                                selectedIndex={selectedTaskIndex}
-                                onSelectIndex={setSelectedTaskIndex}
-                                onReorder={saveDiscussOrder}
-                            />
-                        ) : (
+                        >
                             <PersonRows
-                                tasks={discuss}
-                                firstIndex={agenda.waiting.length}
+                                tasks={agenda.waiting}
+                                firstIndex={0}
                                 selectedIndex={selectedTaskIndex}
                                 onSelectIndex={setSelectedTaskIndex}
-                                alignWithHandles={false}
+                                alignWithHandles={sortable}
                             />
+                        </PersonSection>
+                        <PersonSection
+                            heading={tFallback(t, 'people.page.discuss', 'To discuss')}
+                            emptyLabel={tFallback(t, 'people.page.discussEmpty', 'No next actions or Inbox items.')}
+                            tasks={discuss}
+                        >
+                            {sortable ? (
+                                <SortablePersonRows
+                                    tasks={discuss}
+                                    firstIndex={agenda.waiting.length}
+                                    selectedIndex={selectedTaskIndex}
+                                    onSelectIndex={setSelectedTaskIndex}
+                                    onReorder={saveDiscussOrder}
+                                />
+                            ) : (
+                                <PersonRows
+                                    tasks={discuss}
+                                    firstIndex={agenda.waiting.length}
+                                    selectedIndex={selectedTaskIndex}
+                                    onSelectIndex={setSelectedTaskIndex}
+                                    alignWithHandles={false}
+                                />
+                            )}
+                        </PersonSection>
+                        {agenda.later.length > 0 && (
+                            <section aria-label={`${laterLabel} (${agenda.later.length})`}>
+                                <AgendaCollapsibleSection
+                                    title={laterLabel}
+                                    color={SECTION_HEADING}
+                                    count={agenda.later.length}
+                                    expanded={laterOpen}
+                                    onToggle={() => setLaterOpen((open) => !open)}
+                                    controlsId="person-later"
+                                >
+                                    <div className="space-y-3">
+                                        <PersonRows
+                                            tasks={agenda.later}
+                                            firstIndex={agenda.waiting.length + discuss.length}
+                                            selectedIndex={selectedTaskIndex}
+                                            onSelectIndex={setSelectedTaskIndex}
+                                            alignWithHandles={sortable}
+                                        />
+                                    </div>
+                                </AgendaCollapsibleSection>
+                            </section>
                         )}
-                    </PersonSection>
-                    {agenda.later.length > 0 && (
-                        <section aria-label={`${laterLabel} (${agenda.later.length})`}>
-                            <AgendaCollapsibleSection
-                                title={laterLabel}
-                                color={SECTION_HEADING}
-                                count={agenda.later.length}
-                                expanded={laterOpen}
-                                onToggle={() => setLaterOpen((open) => !open)}
-                                controlsId="person-later"
-                            >
-                                <div className="space-y-3">
-                                    <PersonRows
-                                        tasks={agenda.later}
-                                        firstIndex={agenda.waiting.length + discuss.length}
-                                        selectedIndex={selectedTaskIndex}
-                                        onSelectIndex={setSelectedTaskIndex}
-                                        alignWithHandles={sortable}
-                                    />
-                                </div>
-                            </AgendaCollapsibleSection>
-                        </section>
-                    )}
-                </div>
+                    </div>
+                </TaskGroupShowsContext.Provider>
             </div>
         </ErrorBoundary>
     );
