@@ -48730,3 +48730,53 @@ extension FoundationUITests {
         projectVisitExpectChoices(app)
     }
 }
+
+extension FoundationUITests {
+    func testProjectAreaOpensAndClosesOnlyInItsOwnGroup() {
+        continueAfterFailure = false
+        let app = uiApp()
+        let seed = seedDocument(tasks: [],
+                                projects: [seedProject("fold-active", "Fold active", ["areaId": "fold-area"]),
+                                           seedProject("fold-waiting", "Fold waiting", status: "waiting", ["areaId": "fold-area"]),
+                                           seedProject("fold-archived", "Fold archived", status: "archived", ["areaId": "fold-area"])],
+                                areas: [seedArea("fold-area", "Fold area")])
+        app.launchArguments = task350Arguments(seedLibrary(app, seed))
+        func area(_ section: String) -> XCUIElement { app.buttons["project-area-\(section)-fold-area"] }
+        func assertAreas(_ expected: [String: String], _ moment: String) {
+            for (section, value) in expected {
+                XCTAssertEqual(area(section).value as? String, value, "The area in the \(section) group \(moment)")
+            }
+        }
+        func openProjects() {
+            boardEnabled(app.buttons["tab-menu"], timeout: 40)
+            boardTap(app, "tab-menu"); boardTap(app, "menu-projects")
+            boardEnabled(area("active"), timeout: 30)
+        }
+        app.launch(); defer { app.terminate() }
+        openProjects()
+        boardTap(app, "projects-section-deferred"); boardEnabled(area("deferred"))
+        boardTap(app, "projects-section-archived"); boardEnabled(area("archived"))
+        assertAreas(["active": "Collapse", "deferred": "Collapse", "archived": "Collapse"], "before the first tap")
+        let place = area("deferred").frame.minY
+
+        area("deferred").tap()
+        assertAreas(["active": "Collapse", "deferred": "Expand", "archived": "Collapse"], "after the deferred area closes")
+        XCTAssertTrue(app.buttons["project-open-fold-active"].exists)
+        XCTAssertFalse(app.buttons["project-open-fold-waiting"].exists)
+        XCTAssertEqual(area("deferred").frame.minY, place, accuracy: 1, "The tapped heading keeps its place when it closes")
+
+        area("active").tap()
+        assertAreas(["active": "Expand", "deferred": "Expand", "archived": "Collapse"], "after the active area closes")
+        let closedPlace = area("deferred").frame.minY
+        area("deferred").tap()
+        assertAreas(["active": "Expand", "deferred": "Collapse", "archived": "Collapse"], "after the deferred area opens")
+        XCTAssertFalse(app.buttons["project-open-fold-active"].exists)
+        XCTAssertTrue(app.buttons["project-open-fold-waiting"].exists)
+        XCTAssertEqual(area("deferred").frame.minY, closedPlace, accuracy: 1, "The tapped heading keeps its place when it opens")
+
+        app.terminate(); app.launch()
+        openProjects()
+        boardEnabled(area("archived"))
+        assertAreas(["active": "Expand", "deferred": "Collapse", "archived": "Collapse"], "after a restart")
+    }
+}

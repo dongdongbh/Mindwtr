@@ -311,10 +311,10 @@ struct ProjectsScreen: View {
 
     private func areaGroup(_ group: CoreObject, section: String) -> some View {
         let id = group.text("areaId").isEmpty ? "no-area" : group.text("areaId")
-        let collapsed = model.collapsedProjectAreas.contains(id)
+        let collapsed = model.collapsedProjectAreas[section]?.contains(id) == true
         return VStack(spacing: 0) {
             Button {
-                model.toggleProjectsArea(id)
+                model.toggleProjectsArea(id, in: section)
             } label: {
                 HStack(spacing: 8) {
                     if !group.text("areaIcon").isEmpty {

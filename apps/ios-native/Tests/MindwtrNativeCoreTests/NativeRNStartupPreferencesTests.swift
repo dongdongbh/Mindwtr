@@ -83,7 +83,7 @@ final class NativeRNStartupPreferencesTests: XCTestCase {
             "weekly": "{\"step\":\"projects\",\"startedAt\":\"2026-12-14T08:00:00.000Z\"}",
             "daily": "{\"step\":\"focus\",\"startedAt\":\"2026-12-14T08:00:00.000Z\"}"])
         XCTAssertEqual(NativeProjectsViewState(raw: result.projectsViewRaw),
-                       NativeProjectsViewState(collapsedAreas: ["legacy-area"], expandedSections: ["deferred"]))
+                       NativeProjectsViewState(collapsedAreas: ["active": ["legacy-area"], "deferred": ["legacy-area"], "archived": ["legacy-area"]], expandedSections: ["deferred"]))
     }
 
     func testInboxProcessingModeKeepsOnlyGuidedOrQuick() {

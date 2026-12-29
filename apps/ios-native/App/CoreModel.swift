@@ -1863,7 +1863,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     private(set) var projectFileAddError: String?
     private(set) var projectFileAvailabilitySummary: CoreObject = [:]
     private(set) var projectFileAvailabilityError: String?
-    private(set) var collapsedProjectAreas: Set<String> = []
+    private(set) var collapsedProjectAreas: [String: Set<String>] = [:]
     private(set) var expandedProjectSections: Set<String> = []
     private(set) var expandedProjectTasks: Set<String> = []
     private(set) var projectOpenTasks: [String: [CoreObject]] = [:]
@@ -39800,8 +39800,8 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
 
     private var projectsViewPreference: String { devicePreferencePrefix + "mindwtr:view:projects:v1" }
 
-    func toggleProjectsArea(_ id: String) {
-        if collapsedProjectAreas.contains(id) { collapsedProjectAreas.remove(id) } else { collapsedProjectAreas.insert(id) }
+    func toggleProjectsArea(_ id: String, in section: String) {
+        collapsedProjectAreas[section, default: []].formSymmetricDifference([id])
         saveProjectsView()
     }
 
