@@ -787,6 +787,7 @@ export const svOverrides: Record<string, string> = {
         "attachments.finishDraftBeforeChanges": "Spara eller kasta detta utkast innan du gör andra ändringar av bilagor.",
         'attachments.missing': 'Saknad fil',
         'attachments.serverRefused': 'Inte synkad: servern avvisade den här filen',
+        'attachments.notUploadedYet': 'Inte uppladdad ännu',
         'attachments.downloadConflict': 'Den här bilagan ändrades under hämtningen. Den lokala filen behölls. Synkronisera igen för att lösa konflikten.',
         'attachments.unrecoverable': 'Den här bilagan är inte längre tillgänglig i det synkroniserade lagringsutrymmet. Den trasiga referensen togs bort.',
         'attachments.remove': 'Ta bort',

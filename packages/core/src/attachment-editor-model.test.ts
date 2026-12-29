@@ -16,7 +16,7 @@ import {
 import { getAttachmentDownloadIdentity, hasAttachmentDownloadIdentity } from './mobile-attachment-availability';
 import { readNativeTaskLinkHalf } from './native-host-contract-attachments';
 import { rememberUnreachableAttachments } from './unreachable-attachments';
-import { clearAttachmentUploadGiveUps, recordNeverUploadedAttachmentRefusal } from './attachment-upload-refusal';
+import { clearAttachmentUploadGiveUps, recordHeldUploads, recordNeverUploadedAttachmentRefusal } from './attachment-upload-refusal';
 import { consoleLogger, setLogger } from './logger';
 import type { Attachment } from './types';
 
@@ -360,17 +360,20 @@ describe('attachment editor model', () => {
         }
     });
 
-    it('flags a file the sync server refused three times until the give-ups clear or the file changes', () => {
+    it('names a file the sync server refused three times until the give-ups clear or the file changes', () => {
         const photo = file('photo');
         try {
             for (let attempt = 0; attempt < 2; attempt += 1) recordNeverUploadedAttachmentRefusal(photo);
-            expect(getAttachmentRowState(photo).refused).toBe(false);
+            expect(getAttachmentRowState(photo).uploadNote).toBeNull();
             recordNeverUploadedAttachmentRefusal(photo);
-            expect(getAttachmentRowState(photo)).toMatchObject({ missing: false, refused: true });
-            expect(getAttachmentRowState({ ...photo, updatedAt: '2026-09-02T00:00:00.000Z' }).refused).toBe(false);
-            expect(getAttachmentRowState({ ...photo, cloudKey: 'attachments/photo.pdf' }).refused).toBe(false);
+            expect(getAttachmentRowState(photo)).toMatchObject({ missing: false, uploadNote: 'attachments.serverRefused' });
+            expect(getAttachmentRowState({ ...photo, updatedAt: '2026-09-02T00:00:00.000Z' }).uploadNote).toBeNull();
+            expect(getAttachmentRowState({ ...photo, cloudKey: 'attachments/photo.pdf' }).uploadNote).toBeNull();
             clearAttachmentUploadGiveUps();
-            expect(getAttachmentRowState(photo).refused).toBe(false);
+            recordHeldUploads([photo], Date.now());
+            expect(getAttachmentRowState(photo).uploadNote).toBe('attachments.notUploadedYet');
+            clearAttachmentUploadGiveUps();
+            expect(getAttachmentRowState(photo).uploadNote).toBeNull();
         } finally {
             clearAttachmentUploadGiveUps();
         }

@@ -1,7 +1,7 @@
 import { fireEvent, render as rtlRender, type RenderOptions } from '@testing-library/react';
 import { act, type ReactElement } from 'react';
 import { describe, expect, it, vi } from 'vitest';
-import { clearAttachmentUploadGiveUps, globalProgressTracker, recordNeverUploadedAttachmentRefusal } from '@mindwtr/core';
+import { clearAttachmentUploadGiveUps, globalProgressTracker, recordHeldUploads, recordNeverUploadedAttachmentRefusal, useTaskStore } from '@mindwtr/core';
 
 import { AttachmentsField } from './AttachmentsField';
 import { LanguageProvider } from '../../../contexts/language-context';
@@ -52,6 +52,22 @@ describe('AttachmentsField', () => {
             clearAttachmentUploadGiveUps();
             view.rerender(fieldElement(refused));
             expect(view.queryByText('attachments.serverRefused')).not.toBeInTheDocument();
+        } finally {
+            clearAttachmentUploadGiveUps();
+        }
+    });
+
+    it('says that a file is not uploaded yet as soon as a finished sync left it here, and not before', () => {
+        const stamp = '2026-10-20T00:00:00.000Z';
+        const added = [{ id: 'new', kind: 'file' as const, title: 'new.zip', uri: '/data/new.zip', createdAt: stamp, updatedAt: stamp }];
+        try {
+            const view = renderField(added);
+            expect(view.queryByText('attachments.notUploadedYet')).not.toBeInTheDocument();
+            act(() => {
+                recordHeldUploads(added, Date.now());
+                useTaskStore.setState((state) => ({ settings: { ...state.settings, lastSyncAt: '2026-10-20T00:01:00.000Z' } }));
+            });
+            expect(view.getByText('attachments.notUploadedYet')).toBeVisible();
         } finally {
             clearAttachmentUploadGiveUps();
         }

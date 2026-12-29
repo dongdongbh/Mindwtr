@@ -776,6 +776,7 @@ export const daOverrides: Record<string, string> = {
     "attachments.finishDraftBeforeChanges": "Gem eller kassér denne kladde, før du foretager andre ændringer af vedhæftninger.",
     'attachments.missing': 'Manglende fil',
     'attachments.serverRefused': 'Ikke synkroniseret: serveren afviste denne fil',
+    'attachments.notUploadedYet': 'Ikke uploadet endnu',
     'attachments.downloadConflict':
         'Den vedhæftede fil blev ændret under overførslen. Din lokale fil blev bevaret. Synkroniser igen for at løse konflikten.',
     'attachments.unrecoverable':
