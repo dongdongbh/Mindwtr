@@ -126,12 +126,12 @@ describe('a file attachment that is only missing on this device', () => {
         expect(row(devices[0]!.data)?.deletedAt).toBeUndefined();
     });
 
-    it('still sends the deletion that the person made and the deletion of the task it belongs to', () => {
+    it('still sends the deletion that the person made, but makes no deletion for a task in Trash', () => {
         const missing = attachment({ localStatus: 'missing' });
         const deletedByPerson = sanitizeAppDataForRemote(doc([task({ attachments: [{ ...missing, deletedAt: T1, updatedAt: T1 }] })]));
-        const deletedWithTask = sanitizeAppDataForRemote(doc([task({ deletedAt: T1, attachments: [missing] })]));
+        const inTrash = sanitizeAppDataForRemote(doc([task({ deletedAt: T1, attachments: [missing] })]));
 
         expect(row(deletedByPerson)).toMatchObject({ id: 'x', deletedAt: T1, uri: '' });
-        expect(row(deletedWithTask)).toMatchObject({ id: 'x', deletedAt: T0, uri: '' });
+        expect(row(inTrash)).toBeUndefined();
     });
 });

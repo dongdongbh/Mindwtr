@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { AppData, Attachment, Task } from './types';
+import type { AppData, Attachment, Project, Task } from './types';
 import { createMemoryFileSystem, createMemoryStorage, createRecordingLog, MANAGED } from './__fixtures__/mobile-attachment-fakes';
 import { runAttachmentCleanupLifecycle, markMissingLocalAttachmentFiles } from './attachment-cleanup';
+import { clearAttachmentUploadGiveUps } from './attachment-upload-refusal';
 import { serializeBackupData, validateBackupJson } from './backup-transfer';
 import { applyImportSource } from './import-runner';
 import { createMobileAttachmentBackends } from './mobile-attachment-backends';
@@ -23,7 +24,7 @@ const MATERIAL: SyncKeyMaterial = { key: new Uint8Array(32).fill(7), salt: new U
 const task = (id: string, attachments?: Attachment[]): Task => ({
     id, title: id, status: 'next', tags: [], contexts: [], createdAt: STAMP, updatedAt: STAMP, rev: 1, revBy: 'computer', attachments,
 } as Task);
-const library = (tasks: Task[]): AppData => normalizeAppData({ tasks, projects: [], sections: [], areas: [], people: [], settings: {} } as AppData);
+const library = (tasks: Task[], projects: Project[] = []): AppData => normalizeAppData({ tasks, projects, sections: [], areas: [], people: [], settings: {} } as AppData);
 const neverUploaded: Attachment = {
     id: 'x', kind: 'file', title: 'x.pdf', uri: FILE, localStatus: 'available', createdAt: STAMP, updatedAt: STAMP,
 };
@@ -103,7 +104,7 @@ const createDevice = (server: Server, options: { name: string; data: AppData; en
                 getLastDataChangeAt: () => 1,
                 getInMemorySnapshot: () => cloneAppData(device.data),
                 captureInMemorySnapshot: () => ({
-                    tasks: [...device.data.tasks], projects: [], sections: [], areas: [], people: [], settings: device.data.settings,
+                    tasks: [...device.data.tasks], projects: [...device.data.projects], sections: [], areas: [], people: [], settings: device.data.settings,
                 }),
                 flushPendingSave: async () => undefined,
                 setUiError: () => undefined,
@@ -164,7 +165,7 @@ const cases = (['backup', 'backup-merge'] as const).flatMap((mode) => [true, fal
 ))));
 
 describe('full sync cycles after a backup of a computer is loaded on a phone', () => {
-    beforeEach(() => { vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-07-15T00:00:00.000Z') }); });
+    beforeEach(() => { clearAttachmentUploadGiveUps(); vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-07-15T00:00:00.000Z') }); });
     afterEach(() => { vi.useRealTimers(); });
 
     it.each(cases)('$mode, new location $newLocation, encrypted $encrypted, order $order: the file stays, everyone gets it, and sync comes to rest', async ({ mode, newLocation, encrypted, order }) => {
@@ -200,8 +201,8 @@ describe('full sync cycles after a backup of a computer is loaded on a phone', (
         expect(removed).toEqual([]);
         if (order[0] === 'phone') {
             expect(devices.phone.logs).toContainEqual({
-                message: 'Sync kept file attachments that are not on this device',
-                extra: { releaseCheck: 'v1.4.2/missing-file-not-deleted', backend: 'webdav', count: '1' },
+                message: 'Sync kept file attachments that were never uploaded',
+                extra: { releaseCheck: 'v1.4.2/missing-file-not-deleted', backend: 'webdav', count: '1', inTrash: '0' },
             });
         }
     });
@@ -279,5 +280,110 @@ describe('full sync cycles after a backup of a computer is loaded on a phone', (
 
         expect(attachmentOf(server.document!)).toMatchObject({ cloudKey: 'attachments/x.pdf' });
         expect(server.files.get('attachments/x.pdf')?.bytes).toEqual(BYTES);
+    });
+});
+
+describe('a file that was never uploaded, on a task or project in Trash', () => {
+    beforeEach(() => { clearAttachmentUploadGiveUps(); vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-07-15T00:00:00.000Z') }); });
+    afterEach(() => { vi.useRealTimers(); });
+
+    type Device = ReturnType<typeof createDevice>;
+    type OwnerKind = 'task' | 'project' | 'task in a project';
+    const ownersWithFile = (kind: OwnerKind, attachment: Attachment): AppData => {
+        const project = { id: 'project', title: 'project', status: 'active', color: '#000000', order: 0, tagIds: [], createdAt: STAMP, updatedAt: STAMP, rev: 1, revBy: 'computer' } as unknown as Project;
+        if (kind === 'task') return library([task('with-file', [attachment])]);
+        if (kind === 'project') return library([], [{ ...project, attachments: [attachment] }]);
+        return library([{ ...task('with-file', [attachment]), projectId: 'project' }], [project]);
+    };
+    const fileRow = (data: AppData) => [...data.tasks, ...data.projects].flatMap((owner) => owner.attachments ?? []).find((item) => item.id === 'x');
+    const changeOwners = (device: Device, patch: () => { deletedAt?: string; purgedAt?: string }) => {
+        vi.setSystemTime(Date.now() + 60_000);
+        const change = <T extends Task | Project>(owner: T): T => ({
+            ...owner, ...patch(), updatedAt: new Date().toISOString(), rev: (owner.rev ?? 0) + 1, revBy: device.name,
+        });
+        device.data = { ...device.data, tasks: device.data.tasks.map(change), projects: device.data.projects.map(change) };
+    };
+    const moveToTrash = (device: Device) => changeOwners(device, () => ({ deletedAt: new Date().toISOString() }));
+    const restoreFromTrash = (device: Device) => changeOwners(device, () => ({ deletedAt: undefined }));
+    const deleteForever = (device: Device) => changeOwners(device, () => ({ deletedAt: new Date().toISOString(), purgedAt: new Date().toISOString() }));
+    const syncAndCleanUp = async (devices: Device[], rounds: number) => {
+        for (let round = 0; round < rounds; round += 1) for (const device of devices) {
+            vi.setSystemTime(Date.now() + 60_000);
+            await device.sync();
+            const cleanup = await runAttachmentCleanupLifecycle({ appData: device.data, deleteLocalAttachment: async (item) => {
+                if (device.memory.read(item.uri)) await device.memory.fs.delete(item.uri);
+                return true;
+            } });
+            device.data = cleanup.appData;
+        }
+    };
+    const createDevices = (server: Server, names: string[], source: AppData, options: { refusesUploads?: boolean; mergingServer?: boolean } = {}) => names.map((name) => createDevice(server, {
+        name, data: name === 'computer' ? source : library([]), encrypted: false, newLocation: false, hasFile: name === 'computer', ...options,
+    }));
+
+    const cases = (['task', 'project', 'task in a project'] as const).flatMap((kind) => [['computer', 'phone'], ['phone', 'computer', 'tablet']].flatMap((names) => (
+        ['computer', 'phone'].flatMap((actor) => [false, true].flatMap((refusesUploads) => [false, true].map((mergingServer) => ({ kind, names, actor, refusesUploads, mergingServer }))))
+    )));
+
+    it.each(cases)('is still there after a restore from Trash: $kind, devices $names, restored on $actor, upload refused $refusesUploads, server merges $mergingServer', async ({ kind, names, actor, refusesUploads, mergingServer }) => {
+        const server = createServer();
+        const devices = createDevices(server, names, ownersWithFile(kind, neverUploaded), { refusesUploads, mergingServer });
+        const computer = devices.find((device) => device.name === 'computer')!;
+        moveToTrash(computer);
+        await syncAndCleanUp(devices, 3);
+
+        expect(computer.memory.read(FILE)).toEqual(BYTES);
+        expect(fileRow(computer.data)?.deletedAt).toBeUndefined();
+        expect(fileRow(server.document!)).toBeUndefined();
+        expect(computer.logs).toContainEqual({
+            message: 'Sync kept file attachments that were never uploaded',
+            extra: { releaseCheck: 'v1.4.2/missing-file-not-deleted', backend: 'webdav', count: '0', inTrash: '1' },
+        });
+
+        restoreFromTrash(devices.find((device) => device.name === actor)!);
+        await syncAndCleanUp(devices, 4);
+        const { writes } = server;
+        await syncAndCleanUp(devices, 3);
+
+        expect(server.writes).toBe(writes);
+        expect(computer.memory.read(FILE)).toEqual(BYTES);
+        expect(fileRow(computer.data)?.deletedAt).toBeUndefined();
+        if (refusesUploads) return;
+        expect(devices.flatMap((device) => device.errors)).toEqual([]);
+        for (const device of devices) {
+            expect(fileRow(device.data)).toMatchObject({ cloudKey: 'attachments/x.pdf', localStatus: 'available' });
+            expect(device.memory.read(fileRow(device.data)!.uri)).toEqual(BYTES);
+        }
+    });
+
+    it.each(cases)('is removed from this device after Delete forever: $kind, devices $names, deleted on $actor, upload refused $refusesUploads, server merges $mergingServer', async ({ kind, names, actor, refusesUploads, mergingServer }) => {
+        const server = createServer();
+        const devices = createDevices(server, names, ownersWithFile(kind, neverUploaded), { refusesUploads, mergingServer });
+        moveToTrash(devices.find((device) => device.name === 'computer')!);
+        await syncAndCleanUp(devices, 2);
+        deleteForever(devices.find((device) => device.name === actor)!);
+        await syncAndCleanUp(devices, 3);
+        const { writes } = server;
+        await syncAndCleanUp(devices, 3);
+
+        expect(server.writes).toBe(writes);
+        expect(devices.find((device) => device.name === 'computer')!.memory.read(FILE)).toBeUndefined();
+        expect(JSON.stringify(server.document)).not.toContain('x.pdf');
+    });
+
+    it.each(cases.filter(({ actor, refusesUploads }) => actor === 'computer' && refusesUploads))('comes to rest when the server still holds an older deletion of it: $kind, devices $names, server merges $mergingServer', async ({ kind, names, mergingServer }) => {
+        const server = createServer();
+        const attachedAgain = { ...neverUploaded, updatedAt: '2026-07-14T00:00:00.000Z' };
+        const devices = createDevices(server, names, ownersWithFile(kind, attachedAgain), { mergingServer });
+        server.document = sanitizeAppDataForRemote(ownersWithFile(kind, { ...neverUploaded, deletedAt: STAMP }));
+        moveToTrash(devices.find((device) => device.name === 'computer')!);
+        await syncAndCleanUp(devices, 4);
+        const { writes } = server;
+        await syncAndCleanUp(devices, 6);
+
+        expect(server.writes).toBe(writes);
+        expect(devices.flatMap((device) => device.errors)).toEqual([]);
+        expect(fileRow(server.document!)?.deletedAt).toBe(STAMP);
+        expect(devices.find((device) => device.name === 'computer')!.memory.read(FILE)).toEqual(BYTES);
     });
 });

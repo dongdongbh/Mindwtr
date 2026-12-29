@@ -16,7 +16,6 @@ import {
     compactSectionsForPurgedProjects,
 } from './tombstone-compaction';
 
-const MISSING_ATTACHMENT_TIMESTAMP_SENTINEL = '1970-01-01T00:00:00.000Z';
 const MISSING_SETTINGS_SYNC_TIMESTAMP_SENTINEL = '1970-01-01T00:00:00.000Z';
 
 export const advanceLatestSyncTimestamp = (...values: Array<string | undefined>): string | undefined => {
@@ -99,11 +98,18 @@ const isLiveFileNeverUploaded = (attachment: Attachment): boolean => (
     && !attachment.cloudKey?.trim()
 );
 
-export const countMissingFilesNeverUploaded = (data: AppData): number => [...data.tasks, ...data.projects]
-    .filter((owner) => !owner.deletedAt)
-    .flatMap((owner) => owner.attachments ?? [])
-    .filter((attachment) => isLiveFileNeverUploaded(attachment) && attachment.localStatus === 'missing')
-    .length;
+export const countFilesNeverUploaded = (data: AppData): { missingHere: number; inTrash: number } => {
+    const count = { missingHere: 0, inTrash: 0 };
+    for (const owner of [...data.tasks, ...data.projects]) {
+        if (owner.purgedAt) continue;
+        for (const attachment of owner.attachments ?? []) {
+            if (!isLiveFileNeverUploaded(attachment)) continue;
+            if (owner.deletedAt) count.inTrash += 1;
+            else if (attachment.localStatus === 'missing') count.missingHere += 1;
+        }
+    }
+    return count;
+};
 
 const withRemoteDeletionsOfHeldFiles = <T extends Task | Project>(owners: T[], remoteOwners: T[]): T[] => {
     const remoteDeletions = new Map(remoteOwners.flatMap((owner) => (owner.attachments ?? [])
@@ -112,7 +118,7 @@ const withRemoteDeletionsOfHeldFiles = <T extends Task | Project>(owners: T[], r
     if (remoteDeletions.size === 0) return owners;
     let replaced = false;
     const next = owners.map((owner) => {
-        if (owner.deletedAt || !owner.attachments) return owner;
+        if (owner.purgedAt || !owner.attachments) return owner;
         const attachments = owner.attachments.map((attachment) => (
             isLiveFileNeverUploaded(attachment) ? remoteDeletions.get(`${owner.id}|${attachment.id}`) ?? attachment : attachment
         ));
@@ -314,31 +320,10 @@ export const sanitizeAppDataForRemote = (data: AppData): AppData => runToEnd(san
 
 
 export function* sanitizeAppDataForRemotePass(data: AppData): CooperativePass<AppData> {
-    const hasNonEmptyValue = (value: unknown): boolean => (
-        typeof value === 'string' && value.trim().length > 0
-    );
-    const sanitizeAttachments = (attachments?: Attachment[], ownerDeleted = false): Attachment[] | undefined => {
+    const sanitizeAttachments = (attachments?: Attachment[]): Attachment[] | undefined => {
         if (!attachments) return attachments;
-        return attachments.filter((attachment) => (
-            ownerDeleted || !isLiveFileNeverUploaded(attachment)
-        )).map((attachment) => {
+        return attachments.filter((attachment) => !isLiveFileNeverUploaded(attachment)).map((attachment) => {
             if (attachment.kind !== 'file') return attachment;
-            if (isLiveFileNeverUploaded(attachment)) {
-                const fallbackUpdatedAt = hasNonEmptyValue(attachment.updatedAt)
-                    ? attachment.updatedAt
-                    : MISSING_ATTACHMENT_TIMESTAMP_SENTINEL;
-                return {
-                    ...attachment,
-                    deletedAt: fallbackUpdatedAt,
-                    updatedAt: fallbackUpdatedAt,
-                    uri: '',
-                    localStatus: undefined,
-                    contentMtimeMs: undefined,
-                    contentSize: undefined,
-                    pendingContentUpload: undefined,
-                    staleContentHash: undefined,
-                };
-            }
             return {
                 ...attachment,
                 uri: '',
@@ -359,13 +344,13 @@ export function* sanitizeAppDataForRemotePass(data: AppData): CooperativePass<Ap
             ? compactPurgedTaskTombstone(task)
             : {
                 ...task,
-                attachments: sanitizeAttachments(task.attachments, Boolean(task.deletedAt)),
+                attachments: sanitizeAttachments(task.attachments),
             }),
         projects: yield* mapPass(data.projects, (project) => project.purgedAt
             ? compactPurgedProjectTombstone(project)
             : {
                 ...normalizeProjectRepeatFields(project),
-                attachments: sanitizeAttachments(project.attachments, Boolean(project.deletedAt)),
+                attachments: sanitizeAttachments(project.attachments),
             }),
         sections: compactSectionsForPurgedProjects(data.sections, data.projects),
         settings: sanitizeSettingsForRemote(data.settings),

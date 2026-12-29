@@ -44,7 +44,7 @@ import {
     assertNoPendingAttachmentContentReplacements,
     assertNoPendingAttachmentUploads,
     computeSyncChangeFingerprintPass,
-    countMissingFilesNeverUploaded,
+    countFilesNeverUploaded,
     findPendingAttachmentUploads,
     hasPendingSyncSideEffects,
     isLocalPersistEquivalent,
@@ -1492,12 +1492,13 @@ class SharedSyncRunMachine {
         if (this.backend === 'webdav' && state.webdavRemoteCorrupted) {
             this.notifier.logInfo('Repairing corrupted WebDAV data.json with current merged data');
         }
-        const missingHere = countMissingFilesNeverUploaded(data);
-        if (missingHere > 0) {
-            this.notifier.logInfo('Sync kept file attachments that are not on this device', {
+        const { missingHere, inTrash } = countFilesNeverUploaded(data);
+        if (missingHere + inTrash > 0) {
+            this.notifier.logInfo('Sync kept file attachments that were never uploaded', {
                 releaseCheck: 'v1.4.2/missing-file-not-deleted',
                 backend: this.backend,
                 count: String(missingHere),
+                inTrash: String(inTrash),
             });
         }
         let outcome: SyncRemoteWriteOutcome;

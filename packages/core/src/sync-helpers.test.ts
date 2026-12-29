@@ -879,18 +879,21 @@ describe('sync-helpers sanitizeAppDataForRemote', () => {
         expect(sanitizeAppDataForRemote(data).tasks[0]?.attachments).toEqual([]);
     });
 
-    it('tombstones local-only file attachments on deleted tasks before remote sync', () => {
-        const data = createData([fileAttachment({ id: 'deleted-parent-attachment' })]);
-        data.tasks[0].deletedAt = now;
+    it.each(['tasks', 'projects'] as const)('leaves a file that was never uploaded out of the remote document while its owner in %s is in Trash', (collection) => {
+        const data = createData([]);
+        const attachments = [
+            fileAttachment({ id: 'here' }),
+            fileAttachment({ id: 'missing', localStatus: 'missing' }),
+            fileAttachment({ id: 'uploaded', cloudKey: 'attachments/uploaded.pdf' }),
+            fileAttachment({ id: 'deleted-by-person', deletedAt: now }),
+        ];
+        const owner = { ...data.tasks[0]!, deletedAt: now, attachments };
+        const inTrash = { ...data, tasks: [], [collection]: [owner] } as unknown as AppData;
 
-        const sanitized = sanitizeAppDataForRemote(data);
-        const attachment = sanitized.tasks[0]?.attachments?.[0];
-
-        expect(attachment).toBeDefined();
-        expect(attachment?.deletedAt).toBe(now);
-        expect(attachment?.uri).toBe('');
-        expect(attachment?.cloudKey).toBeUndefined();
-        expect(attachment?.localStatus).toBeUndefined();
+        expect(sanitizeAppDataForRemote(inTrash)[collection][0]!.attachments).toEqual([
+            expect.objectContaining({ id: 'uploaded', cloudKey: 'attachments/uploaded.pdf', uri: '' }),
+            expect.objectContaining({ id: 'deleted-by-person', deletedAt: now, uri: '' }),
+        ]);
     });
 });
 
@@ -1100,23 +1103,6 @@ describe('sync-helpers computeSyncPayloadFingerprint', () => {
         for (const changed of entityAdditions) {
             expect(computeSyncChangeFingerprint(changed)).not.toBe(baseFingerprint);
         }
-    });
-
-    it('uses a deterministic fallback timestamp for file attachments that are deleted with their task', () => {
-        const data = createData([
-            fileAttachment({
-                updatedAt: '',
-                localStatus: 'missing',
-                cloudKey: undefined,
-            }),
-        ]);
-        data.tasks[0].deletedAt = now;
-
-        const sanitized = sanitizeAppDataForRemote(data);
-        const attachment = sanitized.tasks[0].attachments?.[0];
-        expect(attachment?.updatedAt).toBe('1970-01-01T00:00:00.000Z');
-        expect(attachment?.deletedAt).toBe('1970-01-01T00:00:00.000Z');
-        expect(computeSyncPayloadFingerprint(data)).toBe(computeSyncPayloadFingerprint(data));
     });
 });
 
