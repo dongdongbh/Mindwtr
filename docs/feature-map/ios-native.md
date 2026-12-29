@@ -34,7 +34,7 @@ RN's App Intents and Siri code lives in `apps/mobile`; this client compiles only
 ## Navigation and Menu
 
 - Reach: Bottom tab bar › Focus, Inbox, + (Add Task), the Quick Access tab, Menu. Menu opens a sheet with Trash, Board, History, Settings, Saved Searches, and tiles for Waiting For, Someday, Review or Projects, Reference, Contexts, Calendar.
-- Shortcuts: Swipe right from the left edge (the right edge in right-to-left languages) to go back on Settings and its pages, Project Details, the Menu screens (Waiting For, Someday, Reference, Contexts, History, Trash, saved searches and widget lists) and the Daily and Weekly Review, where it closes the review like the X, as in RN. The page follows your finger. The swipe does what the back arrow does, and it does nothing while the arrow is disabled. Tabs, Board, Calendar, Search and sheets have no back arrow and no edge swipe; sheets still close with a swipe down. Deep link `mindwtr-native-dev://open?task=<id>` or `mindwtr-native-dev://open?project=<id>`. Screen links use the widget routes: `mindwtr-native-dev:///focus`, `/inbox`, `/waiting`, `/someday`, `/capture-quick?mode=text` and `/widget-list/<list id>`.
+- Shortcuts: Swipe right from the left edge (the right edge in right-to-left languages) to go back on Settings and its pages, Project Details, the Menu screens (Waiting For, Someday, Reference, Contexts, History, Trash, saved searches and widget lists), the page of a person and the Daily and Weekly Review, where it closes the review like the X, as in RN. The page follows your finger. The swipe does what the back arrow does, and it does nothing while the arrow is disabled. Tabs, Board, Calendar, Search and sheets have no back arrow and no edge swipe; sheets still close with a swipe down. Deep link `mindwtr-native-dev://open?task=<id>` or `mindwtr-native-dev://open?project=<id>`. Screen links use the widget routes: `mindwtr-native-dev:///focus`, `/inbox`, `/waiting`, `/someday`, `/capture-quick?mode=text` and `/widget-list/<list id>`.
 - Selectors: `tab-focus`, `tab-inbox`, `capture-open`, `tab-menu`, `menu-dismiss`, `menu-saved-search-scroll`, `search-open`, `area-open`
 - Code: `apps/ios-native/App/MindwtrNativeApp.swift`, `apps/ios-native/App/InboxScreen.swift` (edgeSwipeBack), `apps/ios-native/App/MoreMenuSheet.swift`, `apps/ios-native/App/CoreModel.swift`
 - Checks: `apps/ios-native/App/UITests/FoundationUITests.swift` (testQuickAccess…, testNativeEntityLink…, testMenuTabSyncBadge…, testLeftEdgeSwipeGoesBackLikeTheBackArrowOnPushedScreens, testRightEdgeSwipeGoesBackInRightToLeftLanguages), `apps/ios-native/Tests/MindwtrNativeCoreTests/EntityOpenHostTests.swift`, `apps/android-native/bundle/host-sync.test.ts` (Menu tab sync badge)
@@ -327,10 +327,18 @@ RN's App Intents and Siri code lives in `apps/mobile`; this client compiles only
 
 - Reach: Menu › Waiting For. Filter by person.
 - Shortcuts: Swipe right on a deferred project row to reactivate it.
-- Selectors: `waiting-scroll`, `waiting-clear-person`, `waiting-projects-toggle`
+- Selectors: `waiting-scroll`, `waiting-person-page`, `waiting-clear-person`, `waiting-projects-toggle`
 - Code: `apps/ios-native/App/WaitingScreen.swift`
 - Checks: `apps/ios-native/App/UITests/FoundationUITests.swift` (testWaitingPerson…, testDeferredProjectActivation…)
-- Notes: A plain tap on a deferred project opens Project Details; only the swipe or the Reactivate action reactivates it.
+- Notes: A plain tap on a deferred project opens Project Details; only the swipe or the Reactivate action reactivates it. Every row shows "Waiting since <date> · <days>", whatever the Show task age setting; the read asks for it with `personPage: true`. The button to the page is absent when no task is assigned to that person or has the exact `@Name` context.
+
+## Person page
+
+- Reach: Menu › Waiting For › a person chip › Open the page for <name>, or Settings › Manage › People › tap a person. Back and the edge swipe return to the same place in that list.
+- Selectors: `person-page`, `person-title`, `person-back`, `person-all-tasks`, `person-section-`, `person-reorder-toggle`, `manage-person-open-`; the reorder screen uses `focus-reorder-row-` and `focus-reorder-done`
+- Code: `apps/ios-native/App/PersonScreen.swift`, `apps/ios-native/App/WaitingScreen.swift`, `apps/ios-native/App/InboxScreen.swift` (header and reorder screen), `apps/ios-native/App/CoreModel.swift`, `packages/core/src/native-host-contract-person-page.ts`, `packages/core/src/person-agenda-order.ts`
+- Checks: `apps/ios-native/App/UITests/FoundationUITests.swift` (testPersonPage…), `apps/ios-native/App/UITests/LargeScreenUITests.swift` (testLargeAPersonTopicOpensBesideThePage), `apps/ios-native/Tests/MindwtrNativeCoreTests/EntityOpenHostTests.swift` (testPersonPage…), `packages/core/src/native-host-contract-person-page.test.ts`
+- Notes: Same three sections as on Android and the desktop: Waiting For (longest wait first), To discuss, and Later, which is closed at first and absent when empty. The area filter does not change the page. Reorder on the To discuss heading (with two or more topics) opens the reorder screen of Focus, with Move up and Move down for VoiceOver; new topics go last. The order and the open state of Later are device-local view preferences, `mindwtr:view:person:v1` and `mindwtr:view:person:later-open:v1`. The search button in the header (All tasks) opens Search with `person:"<name>"`, finished tasks included. On a wide window a task opens beside the page.
 
 ## Someday/Maybe
 

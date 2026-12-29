@@ -274,6 +274,68 @@ final class EntityOpenHostTests: XCTestCase {
         XCTAssertEqual(try rows(), before)
     }
 
+    private func seedPersonPage() async throws {
+        try await seed()
+        let sqlite = try SQLiteBridge(url: database)
+        defer { sqlite.close() }
+        let at = "2026-01-01T00:00:00.000Z"
+        for (id, status, person, start) in [("person-waits", "waiting", "Ana", NSNull()), ("person-topic-a", "next", "Ana", NSNull()),
+                                            ("person-topic-b", "inbox", "Ana", NSNull()), ("person-topic-c", "next", "Ana", NSNull()),
+                                            ("person-later", "next", "Ana", "2099-01-15"), ("person-other", "next", "Bo", NSNull())] as [(String, String, String, Any)] {
+            _ = try sqlite.execute("INSERT INTO tasks (id, title, status, assignedTo, startTime, waitingSince, tags, contexts, createdAt, updatedAt, rev) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                                   parametersJSON: json([id, "Title " + id, status, person, start, status == "waiting" ? at as Any : NSNull(), "[]", "[]", at, at, 1]))
+        }
+    }
+
+    func testPersonPageReadsTheSectionsAndTheOwnOrderWithoutDomainWrites() async throws {
+        try await seedPersonPage()
+        let core = host(); _ = try await core.start()
+        let before = try rows()
+        func read(_ name: String, _ input: [String: Any]) async throws -> [String: Any] {
+            let raw = try await core.call("menuRead", argumentsJSON: json([name, json(input)]))
+            return try XCTUnwrap(NativeJSON.jsonObject(with: Data(raw.utf8)) as? [String: Any])
+        }
+        func shown(_ page: [String: Any]) -> [String] {
+            (page["items"] as? [[String: Any]] ?? []).map { item in
+                (item["row"] as? [String: Any])?["id"] as? String ?? "\(item["type"] ?? ""):\(item["id"] ?? "")"
+            }
+        }
+        func waitingSince(_ row: [String: Any]?) -> [String] {
+            ((row?["meta"] as? [String: Any])?["parts"] as? [[String: Any]] ?? [])
+                .filter { $0["kind"] as? String == "waitingSince" }.compactMap { $0["text"] as? String }
+        }
+        let closed = try await read("person", ["person": "Ana", "order": NSNull(), "laterOpen": false, "offset": 0, "limit": 50])
+        XCTAssertEqual(shown(closed), ["section:waiting", "person-waits", "section:discuss", "person-topic-a", "person-topic-b", "person-topic-c", "section:later"])
+        XCTAssertEqual(closed["person"] as? String, "Ana")
+        XCTAssertEqual((closed["allTasks"] as? [String: Any])?["query"] as? String, "person:\"Ana\"")
+        XCTAssertEqual(waitingSince((closed["items"] as? [[String: Any]])?[1]["row"] as? [String: Any]).count, 1)
+        let open = try await read("person", ["person": "Ana", "order": NSNull(), "laterOpen": true, "offset": 0, "limit": 50])
+        XCTAssertEqual(shown(open).suffix(2), ["section:later", "person-later"])
+
+        let moved = try await read("personOrder", ["person": "Ana", "order": NSNull(), "move": ["taskId": "person-topic-c", "after": NSNull()]])
+        XCTAssertEqual(shown(moved), ["person-topic-c", "person-topic-a", "person-topic-b"])
+        let order = try XCTUnwrap(moved["order"] as? String)
+        let ordered = try await read("person", ["person": "Ana", "order": order, "laterOpen": false, "offset": 0, "limit": 50])
+        XCTAssertEqual(Array(shown(ordered)[3...5]), ["person-topic-c", "person-topic-a", "person-topic-b"])
+
+        let waiting = try await read("waiting", ["person": "Ana", "personPage": true, "offset": 0, "limit": 50])
+        XCTAssertEqual((waiting["personPage"] as? [String: Any])?["person"] as? String, "Ana")
+        XCTAssertFalse(((waiting["personPage"] as? [String: Any])?["label"] as? String ?? "").isEmpty)
+        XCTAssertEqual(waitingSince((waiting["rows"] as? [[String: Any]])?.first).count, 1)
+
+        let page: [String: Any] = ["person": "Ana", "offset": 0, "limit": 50]
+        for (name, wrong) in [("person", ["person": ""]), ("person", ["limit": 101]), ("person", ["offset": -1]), ("person", ["order": 4]),
+                              ("person", ["laterOpen": 1]), ("person", ["extra": true]),
+                              ("personOrder", ["person": ""]), ("personOrder", ["order": true]), ("personOrder", ["move": ["taskId": "person-topic-a"]]),
+                              ("personOrder", ["move": ["taskId": "", "after": NSNull()]]), ("personOrder", ["extra": true])] as [(String, [String: Any])] {
+            do {
+                _ = try await read(name, (name == "person" ? page : ["person": "Ana"]).merging(wrong) { $1 })
+                XCTFail("Expected a refusal of \(name) \(wrong)")
+            } catch { XCTAssertTrue(String(describing: error).contains("INVALID_INPUT"), "\(name) \(wrong): \(error)") }
+        }
+        XCTAssertEqual(try rows(), before)
+    }
+
     func testReadWaitsForCanonicalStartup() async throws {
         try await seed()
         let core = host()

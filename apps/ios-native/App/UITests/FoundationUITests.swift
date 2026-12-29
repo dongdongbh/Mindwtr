@@ -14592,7 +14592,7 @@ final class FoundationUITests: XCTestCase {
         let trash = app.buttons["manage-person-delete-\(index)"]
         revealPagedElement(app, trash, in: app.scrollViews["manage-someday-scroll"],
             more: "manage-people-more", ready: app.buttons["manage-back"])
-        let name = app.staticTexts["manage-person-name-\(index)"]
+        let name = app.otherElements["manage-person-row-\(index)"]
         XCTAssertTrue(name.exists)
         XCTAssertEqual(name.label, title)
         XCTAssertEqual(trash.label, "Delete")
@@ -14628,9 +14628,9 @@ final class FoundationUITests: XCTestCase {
         task93Person(app, index: 0, title: "Task93 Delete normal")
         task93Confirm(task93Alert(app, index: 0, title: "Task93 Delete normal"))
         boardEnabled(app.buttons["manage-back"], timeout: 20)
-        XCTAssertFalse(app.staticTexts["manage-person-name-0"].exists && app.staticTexts["manage-person-name-0"].label == "Task93 Delete normal")
+        XCTAssertFalse(app.otherElements["manage-person-row-0"].exists && app.otherElements["manage-person-row-0"].label == "Task93 Delete normal")
         app.terminate(); app.launch(); task92OpenPeople(app)
-        XCTAssertFalse(app.staticTexts["manage-person-name-0"].exists && app.staticTexts["manage-person-name-0"].label == "Task93 Delete normal")
+        XCTAssertFalse(app.otherElements["manage-person-row-0"].exists && app.otherElements["manage-person-row-0"].label == "Task93 Delete normal")
         app.terminate()
     }
 
@@ -14693,7 +14693,7 @@ final class FoundationUITests: XCTestCase {
         XCTAssertFalse(failure.exists)
         app.terminate(); app.launchArguments = ["--native-ui-test-library", library]
         app.launch(); task92OpenPeople(app)
-        XCTAssertFalse(app.staticTexts["manage-person-name-0"].exists && app.staticTexts["manage-person-name-0"].label == "Task93 Delete readfailure")
+        XCTAssertFalse(app.otherElements["manage-person-row-0"].exists && app.otherElements["manage-person-row-0"].label == "Task93 Delete readfailure")
         app.terminate()
     }
 
@@ -14760,10 +14760,10 @@ final class FoundationUITests: XCTestCase {
         app.launch()
         XCTAssertTrue(app.buttons["manage-back"].waitForExistence(timeout: 30))
         task92OpenPeople(app)
-        XCTAssertFalse(app.staticTexts["manage-person-name-0"].exists && app.staticTexts["manage-person-name-0"].label == "Task93 Delete savefailure")
+        XCTAssertFalse(app.otherElements["manage-person-row-0"].exists && app.otherElements["manage-person-row-0"].label == "Task93 Delete savefailure")
         XCTAssertFalse(app.staticTexts["manage-person-delete-error"].exists)
         app.terminate(); app.launch(); task92OpenPeople(app)
-        XCTAssertFalse(app.staticTexts["manage-person-name-0"].exists && app.staticTexts["manage-person-name-0"].label == "Task93 Delete savefailure")
+        XCTAssertFalse(app.otherElements["manage-person-row-0"].exists && app.otherElements["manage-person-row-0"].label == "Task93 Delete savefailure")
         app.terminate()
     }
 
@@ -14835,7 +14835,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     private func task91PersonSearch(_ app: XCUIApplication, index: Int, completed: Bool) {
-        let review = app.buttons["manage-person-review-\(index)"]
+        let review = app.buttons["manage-person-open-\(index)"]
         revealPagedElement(app, review, in: app.scrollViews["manage-someday-scroll"],
                            more: "manage-people-more", ready: app.buttons["manage-back"])
         boardEnabled(review)
@@ -14844,6 +14844,7 @@ final class FoundationUITests: XCTestCase {
         if completed { XCTAssertTrue(review.label.contains("2")) }
         review.tap()
         let suffix = String(format: "%03d", index)
+        boardTap(app, "person-all-tasks")
         let query = app.textFields["search-input"]
         XCTAssertTrue(query.waitForExistence(timeout: 10))
         XCTAssertEqual(query.value as? String, "person:\"Task91 Person " + suffix + "\"")
@@ -14853,8 +14854,10 @@ final class FoundationUITests: XCTestCase {
             XCTAssertFalse(app.buttons["search-task-task91-deleted"].exists)
         }
         boardTap(app, "search-close")
+        boardTap(app, "person-back")
         boardEnabled(app.buttons["manage-back"])
         XCTAssertEqual(app.buttons["manage-section-toggle-people"].value as? String, "expanded")
+        XCTAssertTrue(review.isHittable, "Back from the page of a person must show the same place in the list")
     }
 
     private func task91Seed() -> String {
@@ -14873,7 +14876,7 @@ final class FoundationUITests: XCTestCase {
         app.launchArguments = ["--native-ui-test-library", seedLibrary(app, task91Seed())]
         app.launch(); task83OpenManage(app, search: true, ensureOpen: false)
         task91Section(app, "people", open: true)
-        XCTAssertEqual(app.staticTexts["manage-person-name-0"].label, "Task91 Person 000")
+        XCTAssertEqual(app.otherElements["manage-person-row-0"].label, "Task91 Person 000")
         XCTAssertTrue(app.buttons["manage-person-reference-0"].exists)
         XCTAssertFalse(app.buttons["manage-person-reference-1"].exists)
         task91PersonSearch(app, index: 0, completed: true)
@@ -14894,13 +14897,192 @@ final class FoundationUITests: XCTestCase {
         app.terminate()
     }
 
+    private static let personTopics = ["person-topic-a", "person-topic-b", "person-topic-c"]
+
+    private func personPageSeed() -> String {
+        let since = ISO8601DateFormatter().string(from: Date(timeIntervalSinceNow: -12 * 86_400)).replacingOccurrences(of: "Z", with: ".000Z")
+        let waiting = (1...20).map { index in
+            seedTask("person-waits-\(index)", "Waits \(index)", status: "waiting", ["assignedTo": "Ana", "waitingSince": since])
+        }
+        let others = (1...12).map { index in
+            seedTask("other-waits-\(index)", "Other waits \(index)", status: "waiting", ["assignedTo": "Bo", "waitingSince": since])
+        }
+        let topics = Self.personTopics.enumerated().map { index, id in
+            seedTask(id, "Topic \(index + 1)", status: index == 1 ? "inbox" : "next", ["assignedTo": "Ana"])
+        }
+        let later = [seedTask("person-someday", "Someday with Ana", status: "someday", ["assignedTo": "Ana"]),
+                     seedTask("person-starts-later", "Starts later with Ana", status: "next", ["assignedTo": "Ana", "startTime": "2099-01-15"])]
+        return seedDocument(tasks: waiting + others + topics + later, people: [managePerson("person-ana", "Ana"), managePerson("person-bo", "Bo")])
+    }
+
+    private func personPageApp() -> XCUIApplication {
+        let app = uiApp()
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, personPageSeed()), "-AppleLanguages", "(en-US)", "-AppleLocale", "en_US"]
+        app.launch()
+        return app
+    }
+
+    private func personOpenWaiting(_ app: XCUIApplication) {
+        boardEnabled(app.buttons["tab-menu"], timeout: 30)
+        boardTap(app, "tab-menu"); boardTap(app, "menu-waiting")
+        XCTAssertTrue(app.staticTexts["waiting-title"].waitForExistence(timeout: 15))
+    }
+
+    private func personOpenPage(_ app: XCUIApplication) {
+        personOpenWaiting(app)
+        boardTap(app, "waiting-person-Ana")
+        boardTap(app, "waiting-person-page")
+        XCTAssertTrue(app.scrollViews["person-page"].waitForExistence(timeout: 15))
+        boardEnabled(app.buttons["person-all-tasks"])
+    }
+
+    private func personShot(_ app: XCUIApplication, _ name: String) {
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = name; shot.lifetime = .keepAlways; add(shot)
+    }
+
+    private func personTop(in scroll: XCUIElement) -> String {
+        let rows = scroll.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'task-title-'")).allElementsBoundByIndex
+        return rows.first { $0.isHittable && $0.frame.midY > scroll.frame.minY }?.identifier ?? ""
+    }
+
+    func testPersonPageFromWaitingShowsTheSectionsAndRemembersLater() {
+        continueAfterFailure = false
+        let app = personPageApp(); defer { app.terminate() }
+        personOpenWaiting(app)
+        XCTAssertFalse(app.buttons["waiting-person-page"].exists)
+        boardTap(app, "waiting-person-Ana")
+        let open = app.buttons["waiting-person-page"]
+        boardEnabled(open)
+        XCTAssertEqual(open.label, "Open the page for Ana")
+        personShot(app, "Waiting For with the page button")
+        let waitingList = app.scrollViews["waiting-scroll"]
+        waitingList.swipeUp()
+        let place = personTop(in: waitingList)
+        XCTAssertFalse(["", "task-title-person-waits-1"].contains(place))
+        open.tap()
+        let page = app.scrollViews["person-page"]
+        XCTAssertTrue(page.waitForExistence(timeout: 15))
+        XCTAssertEqual(app.staticTexts["person-title"].label, "Ana")
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Waiting since ' AND label ENDSWITH '12 days'")).firstMatch.waitForExistence(timeout: 10))
+        personShot(app, "Person page")
+        let later = app.buttons["person-section-later"]
+        revealPagedElement(app, later, in: page)
+        XCTAssertEqual(later.value as? String, "Expand")
+        XCTAssertFalse(app.buttons["task-title-person-someday"].exists)
+        later.tap()
+        XCTAssertTrue(app.buttons["task-title-person-someday"].waitForExistence(timeout: 10))
+        XCTAssertEqual(later.value as? String, "Collapse")
+        personShot(app, "Person page with Later open")
+
+        let before = personTop(in: page)
+        boardTap(app, "person-all-tasks")
+        let query = app.textFields["search-input"]
+        XCTAssertTrue(query.waitForExistence(timeout: 10))
+        XCTAssertEqual(query.value as? String, "person:\"Ana\"")
+        boardTap(app, "search-close")
+        boardEnabled(app.buttons["person-all-tasks"], timeout: 15)
+        XCTAssertEqual(personTop(in: page), before, "Back from Search must show the same place on the page")
+        edgeSwipe(app)
+        XCTAssertTrue(page.waitForNonExistence(timeout: 10))
+        boardEnabled(app.buttons["waiting-back"], timeout: 15)
+        XCTAssertTrue(app.buttons["waiting-person-Ana"].isSelected)
+        XCTAssertEqual(personTop(in: waitingList), place, "Back from the page must show the same place in Waiting For")
+
+        app.terminate(); app.launch()
+        personOpenPage(app)
+        revealPagedElement(app, later, in: page)
+        XCTAssertEqual(later.value as? String, "Collapse")
+        XCTAssertFalse(app.buttons["persistence-retry"].exists)
+    }
+
+    func testPersonPageKeepsTheOwnOrderOfTheTopicsAndUpdatesInPlace() {
+        continueAfterFailure = false
+        let app = personPageApp(); defer { app.terminate() }
+        personOpenPage(app)
+        let page = app.scrollViews["person-page"], toggle = app.buttons["person-reorder-toggle"]
+        func openOrder() {
+            revealPagedElement(app, toggle, in: page)
+            boardEnabled(toggle); toggle.tap()
+            boardEnabled(app.buttons["focus-reorder-done"])
+        }
+        func position(_ id: String, _ number: Int) {
+            expectation(for: NSPredicate(format: "label CONTAINS %@", "Position \(number) of 3"), evaluatedWith: focusOrderRow(app, id))
+            waitForExpectations(timeout: 15)
+            boardEnabled(app.buttons["focus-reorder-done"])
+        }
+        let topics = Self.personTopics
+        openOrder()
+        XCTAssertEqual(app.staticTexts["focus-reorder-title"].label, "To discuss")
+        position(topics[0], 1); dragFocusOrder(app, topics[0], below: topics[2]); position(topics[0], 3)
+        XCTAssertFalse(app.staticTexts["focus-reorder-error"].exists)
+        personShot(app, "Person page reorder")
+        edgeSwipe(app)
+        XCTAssertTrue(app.buttons["focus-reorder-done"].waitForNonExistence(timeout: 10))
+        boardEnabled(app.buttons["person-all-tasks"])
+        app.terminate(); app.launch()
+        personOpenPage(app)
+        openOrder(); position(topics[1], 1); position(topics[2], 2); position(topics[0], 3)
+        boardTap(app, "focus-reorder-done")
+        boardEnabled(toggle)
+        XCTAssertTrue(toggle.isHittable, "Done must show the same place on the page")
+
+        let first = page.buttons["task-title-" + topics[1]]
+        revealPagedElement(app, first, in: page)
+        let place = personTop(in: page)
+        let status = page.buttons["task-status-" + topics[1]]
+        boardEnabled(status); status.tap()
+        let complete = app.buttons.matching(identifier: "task-complete").firstMatch
+        boardEnabled(complete); complete.tap()
+        XCTAssertTrue(first.waitForNonExistence(timeout: 10))
+        XCTAssertEqual(personTop(in: page), place, "The page must stay in place after a change")
+        XCTAssertFalse(app.buttons["persistence-retry"].exists)
+    }
+
+    func testPersonPageFromManageKeepsEditAndDelete() {
+        continueAfterFailure = false
+        let app = personPageApp(); defer { app.terminate() }
+        task83OpenManage(app, ensureOpen: false)
+        task91Section(app, "people", open: true)
+        let open = app.buttons["manage-person-open-0"]
+        revealPagedElement(app, open, in: app.scrollViews["manage-someday-scroll"])
+        XCTAssertTrue(open.label.hasPrefix("Open the page for Ana, "), open.label)
+        for button in ["manage-person-edit-0", "manage-person-delete-0"] { XCTAssertTrue(app.buttons[button].isHittable, button) }
+        personShot(app, "Manage people")
+        open.tap()
+        XCTAssertTrue(app.scrollViews["person-page"].waitForExistence(timeout: 15))
+        boardTap(app, "person-back")
+        boardEnabled(app.buttons["manage-back"])
+        XCTAssertTrue(open.isHittable)
+    }
+
+    func testPersonPageLargestText() {
+        continueAfterFailure = false
+        let app = personPageApp(); defer { app.terminate() }
+        personOpenWaiting(app)
+        boardTap(app, "waiting-person-Ana")
+        let open = app.buttons["waiting-person-page"], clear = app.buttons["waiting-clear-person"]
+        boardEnabled(open)
+        XCTAssertGreaterThan(open.frame.height, 60, "The whole name must be readable")
+        XCTAssertLessThanOrEqual(open.frame.maxY, clear.frame.minY)
+        personShot(app, "Largest Waiting For")
+        boardTap(app, "waiting-person-page")
+        boardEnabled(app.buttons["person-all-tasks"])
+        personShot(app, "Largest person page")
+        let toggle = app.buttons["person-reorder-toggle"]
+        revealPagedElement(app, toggle, in: app.scrollViews["person-page"])
+        XCTAssertGreaterThanOrEqual(toggle.frame.height, 44 - 0.001)
+        XCTAssertLessThanOrEqual(toggle.frame.maxX, app.frame.maxX)
+        personShot(app, "Largest topics")
+    }
+
     func testManageInventoryLargest() {
         continueAfterFailure = false
         let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", seedLibrary(app, task91Seed())]
         app.launch(); task83OpenManage(app, ensureOpen: false)
         task91Section(app, "people", open: true)
-        let review = app.buttons["manage-person-review-0"]
+        let review = app.buttons["manage-person-open-0"]
         revealPagedElement(app, review, in: app.scrollViews["manage-someday-scroll"])
         let shot = XCTAttachment(screenshot: app.screenshot())
         shot.name = "Largest Manage People inventory"; shot.lifetime = .keepAlways; add(shot)
@@ -14918,7 +15100,11 @@ final class FoundationUITests: XCTestCase {
         app.launch(); task83OpenManage(app, ensureOpen: false)
         task91Section(app, "people", open: true)
         task91PersonSearch(app, index: 105, completed: false)
-        XCTAssertTrue(app.buttons["manage-person-review-105"].exists)
+        XCTAssertTrue(app.buttons["manage-person-open-105"].isHittable, "Back must show the same person")
+        let toggle = app.buttons["manage-section-toggle-people"]
+        for _ in 0..<12 where !(toggle.exists && toggle.isHittable) {
+            app.scrollViews["manage-someday-scroll"].swipeDown(velocity: .fast)
+        }
         task91Section(app, "people", open: false)
         for (section, identifier, value) in [("contexts", "manage-context-row-105", "@Task91 Person 105"),
                                              ("tags", "manage-tag-row-105", "#task91-105")] {
@@ -14945,12 +15131,12 @@ final class FoundationUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["manage-someday-error"].waitForExistence(timeout: 10))
         XCTAssertEqual(app.buttons["manage-section-toggle-people"].value as? String, "collapsed")
         boardTap(app, "manage-someday-retry")
-        boardEnabled(app.buttons["manage-person-review-0"])
+        boardEnabled(app.buttons["manage-person-open-0"])
         XCTAssertEqual(app.buttons["manage-section-toggle-people"].value as? String, "expanded")
         app.terminate(); app.launchArguments = ["--native-ui-test-library", library]
         app.launch(); task83OpenManage(app, ensureOpen: false)
         XCTAssertEqual(app.buttons["manage-section-toggle-people"].value as? String, "expanded")
-        XCTAssertTrue(app.buttons["manage-person-review-0"].exists)
+        XCTAssertTrue(app.buttons["manage-person-open-0"].exists)
         app.terminate()
     }
 
@@ -14963,7 +15149,7 @@ final class FoundationUITests: XCTestCase {
             task91Section(app, section, open: true)
             XCTAssertTrue(app.staticTexts["manage-" + section + "-empty"].exists)
             XCTAssertFalse(app.buttons["manage-" + section + "-more"].exists)
-            XCTAssertFalse(app.buttons["manage-person-review-0"].exists)
+            XCTAssertFalse(app.buttons["manage-person-open-0"].exists)
             task91Section(app, section, open: false)
         }
         app.terminate()
@@ -26165,8 +26351,8 @@ final class FoundationUITests: XCTestCase {
     }
 
     private func task92AssertPerson(_ app: XCUIApplication, _ name: String) {
-        let row = app.staticTexts.matching(NSPredicate(
-            format: "identifier BEGINSWITH %@ AND label == %@", "manage-person-name-", name)).firstMatch
+        let row = app.otherElements.matching(NSPredicate(
+            format: "identifier BEGINSWITH %@ AND label == %@", "manage-person-row-", name)).firstMatch
         revealPagedElement(app, row, in: app.scrollViews["manage-someday-scroll"],
                            more: "manage-people-more", ready: app.buttons["manage-back"])
         XCTAssertEqual(row.label, name)
@@ -43976,7 +44162,7 @@ extension FoundationUITests {
         revealPagedElement(app, waitingTitle, in: app.scrollViews["waiting-scroll"], outerEdge: true)
         boardEnabled(waitingTitle, timeout: 30)
         XCTAssertEqual(waitingTitle.label, "UI20 waiting task")
-        let assignee = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", assigneeName))
+        let assignee = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@ AND label CONTAINS 'Waiting since '", assigneeName))
             .allElementsBoundByIndex.first { $0.frame.minY >= waitingTitle.frame.maxY && app.frame.contains($0.frame) }
         XCTAssertNotNil(assignee)
         XCTAssertFalse(element("task-description-cue-" + waitingID).exists)
