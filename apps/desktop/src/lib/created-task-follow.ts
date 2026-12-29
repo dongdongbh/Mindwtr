@@ -1,8 +1,15 @@
-import { useTaskStore, type Task } from '@mindwtr/core';
+import {
+    isTaskFinished,
+    resolveAreaFilterSelection,
+    taskMatchesAreaFilterSelection,
+    useTaskStore,
+    type Task,
+} from '@mindwtr/core';
 
 import { runAfterTaskEditExit } from '../components/Task/task-edit-session';
 import { useUiStore } from '../store/ui-store';
 import { dispatchNavigateEvent, type DesktopViewId } from './navigation-events';
+import { showAllAreas } from './show-all-areas';
 import { resolveTaskNavigationView, type TaskNavigationInput } from './task-navigation';
 
 
@@ -33,11 +40,29 @@ export function followCreatedTaskAfterEdit(taskId: string, openedIn: DesktopView
     return unsubscribe;
 }
 
-export function openCreatedTaskForEditing(taskId: string, props: Partial<Task>): void {
+function isHiddenByAreaFilter(taskId: string): boolean {
+    const { _allTasks, projects, areas, settings } = useTaskStore.getState();
+    const task = _allTasks.find((candidate) => candidate.id === taskId);
+    return task !== undefined && !taskMatchesAreaFilterSelection(
+        task,
+        resolveAreaFilterSelection(settings?.filters, areas),
+        new Map(projects.map((project) => [project.id, project])),
+        new Map(areas.map((area) => [area.id, area])),
+    );
+}
+
+export function openCreatedTaskForEditing(taskId: string, props: Partial<Task>, t: (key: string) => string): void {
     runAfterTaskEditExit(() => {
+        const created = { ...props, status: props.status ?? 'inbox' };
+        const opensEditor = !isTaskFinished(created);
+        const view = opensEditor ? resolveViewForTask(created) : resolveTaskNavigationView(created);
+        if (view !== 'inbox' && isHiddenByAreaFilter(taskId)) showAllAreas(t);
         useTaskStore.getState().setHighlightTask(taskId);
+        if (!opensEditor) {
+            dispatchNavigateEvent(view);
+            return;
+        }
         useUiStore.getState().setEditingTaskId(taskId);
-        const view = resolveViewForTask({ ...props, status: props.status ?? 'inbox' });
         if (view === 'projects' && props.projectId) {
             useUiStore.getState().setProjectView({ selectedProjectId: props.projectId });
         }

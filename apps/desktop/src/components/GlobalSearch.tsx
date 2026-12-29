@@ -19,7 +19,6 @@ import { shallow,
     isTaskCompleted,
     safeFormatDate,
     TaskStatus,
-    areaFilterSelectionToFilters,
     isAreaFilterSelectionActive,
     resolveAreaFilterSelection,
     taskMatchesAreaFilterSelection,
@@ -43,6 +42,7 @@ import {
 } from '@mindwtr/core/global-search-filter';
 import { resolveTaskNavigationView } from '../lib/task-navigation';
 import { useFutureStartRevealTick, useLocalDayKey } from '../hooks/useLocalDayKey';
+import { showAllAreas } from '../lib/show-all-areas';
 import { runAfterTaskEditExit } from './Task/task-edit-session';
 
 interface GlobalSearchProps {
@@ -405,11 +405,7 @@ export function GlobalSearch({ onNavigate, defaultIncludeCompleted = false }: Gl
                     ? !projectMatchesAreaFilterSelection(result.item as Project, activeAreaFilter, areaById)
                     : !taskMatchesAreaFilterSelection(result.item as Task, activeAreaFilter, projectMap, areaById)
             );
-            if (shouldSwitchToAllAreas) {
-                void updateSettings({ filters: { ...(settings?.filters ?? {}), ...areaFilterSelectionToFilters({ included: [], excluded: [] }) } })
-                    .catch(() => showToast(t('search.areaFilterFailed'), 'error'));
-                showToast(t('search.switchedToAllAreas'), 'info');
-            }
+            if (shouldSwitchToAllAreas) showAllAreas(t);
             if (result.type === 'project') {
                 setProjectView({ selectedProjectId: result.item.id });
                 onNavigate('projects', result.item.id);

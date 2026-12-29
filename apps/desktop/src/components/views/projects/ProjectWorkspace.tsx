@@ -83,6 +83,7 @@ import {
     toDateInputValue,
 } from './projects-utils';
 import { toDateTimeLocalValue } from '../../Task/task-item-helpers';
+import { isTaskEditWithoutEditor } from '../../Task/task-edit-session';
 import { isRowTaskEditorOpen } from '../../Task/task-editor-pane-context';
 import type { ConfirmationRequestOptions } from '../../../hooks/useConfirmDialog';
 import { projectsPanelShortcutLabel } from '../../../contexts/keybinding-context';
@@ -1105,6 +1106,15 @@ export function ProjectWorkspace({
             window.clearTimeout(timer);
         };
     }, [highlightTaskId, orderedProjectTaskList, projectReferenceTasks, setHighlightTask]);
+
+    useEffect(() => {
+        if (!editingTaskId || !isTaskEditWithoutEditor(editingTaskId)) return;
+        const editedTask = selectedProjectTasks.find((task) => task.id === editingTaskId);
+        if (!editedTask) return;
+        if (!editedTask.title.toLowerCase().includes(normalizedSearchQuery)) setSearchQuery('');
+        const section = projectSections.find(({ id }) => id === editedTask.sectionId);
+        if (section?.isCollapsed) handleToggleSection(section);
+    }, [editingTaskId, handleToggleSection, normalizedSearchQuery, projectSections, selectedProjectTasks]);
 
     const revealSectionId = useUiStore((state) => state.projectView.revealSectionId);
     const revealSectionIsListed = Boolean(revealSectionId) && projectSections.some((section) => section.id === revealSectionId);

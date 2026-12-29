@@ -1,4 +1,4 @@
-import { getProjectCalendarReferenceSummary } from '@mindwtr/core';
+import { getProjectCalendarReferenceSummary, isTaskActionable } from '@mindwtr/core';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
     buildQuickAddParseOptions,
@@ -53,6 +53,7 @@ import { useLanguage } from '../../../contexts/language-context';
 import { buildAIConfig, isAIKeyRequired, loadAIKey } from '../../../lib/ai-config';
 import { fetchExternalCalendarEvents, summarizeExternalCalendarWarnings } from '../../../lib/external-calendar-events';
 import { useUiStore } from '../../../store/ui-store';
+import { openCreatedTaskForEditing } from '../../../lib/created-task-follow';
 import { dispatchNavigateEvent } from '../../../lib/navigation-events';
 import { getWorkspaceCache } from '../../../lib/workspace-cache';
 import { ShareCardDialog } from '../../ShareCardDialog';
@@ -675,7 +676,19 @@ export function WeeklyReviewGuideModal({ onClose }: WeeklyReviewGuideModalProps)
         void createProjectTaskFromPrompt(value).then((taskId) => {
 
 
-            if (taskId) runAfterTaskEditExit(() => setEditingTaskId(taskId));
+            if (!taskId) return;
+            runAfterTaskEditExit(() => {
+                const task = useTaskStore.getState()._allTasks.find((candidate) => candidate.id === taskId);
+                const projectId = task?.projectId;
+                if (projectId && isTaskActionable(task) && projectEntries.some(({ project }) => project.id === projectId)) {
+                    setExpandedLaterProjects((current) => new Set(current).add(projectId));
+                    setEditingTaskId(taskId);
+                    return;
+                }
+                onClose();
+                if (projectId && !isTaskFinished(task)) useUiStore.getState().setWeeklyReviewReturn({ projectId, reopenRequested: false });
+                openCreatedTaskForEditing(taskId, task ?? {}, t);
+            });
         });
     };
 

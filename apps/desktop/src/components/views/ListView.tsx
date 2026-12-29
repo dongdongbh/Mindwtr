@@ -58,7 +58,8 @@ import { ListFiltersPanel } from './list/ListFiltersPanel';
 import type { DesktopActiveFilterChip } from './list/FilterDisclosure';
 import { ListQuickAdd } from './list/ListQuickAdd';
 import { AddFieldShortcuts } from '../Task/AddFieldShortcuts';
-import { openCreatedTaskForEditing, resolveViewForTask } from '../../lib/created-task-follow';
+import { isTaskEditWithoutEditor } from '../Task/task-edit-session';
+import { openCreatedTaskForEditing } from '../../lib/created-task-follow';
 import { ViewChrome } from './list/ViewChrome';
 import { QuickAddPreview } from '../QuickAddPreview';
 import { useKeptDateText } from '../../hooks/useKeptDateText';
@@ -263,6 +264,7 @@ const ListViewContent = memo(function ListViewContent({ title, statusFilter }: L
         setListFilters,
     } = useListFilterControls();
     const showToast = useUiStore((state) => state.showToast);
+    const editingTaskId = useUiStore((state) => state.editingTaskId);
     const resolveText = useCallback((key: string, fallback: string) => {
         return resolveI18nText(t, key, { fallback });
     }, [t]);
@@ -1099,16 +1101,7 @@ const ListViewContent = memo(function ListViewContent({ title, statusFilter }: L
                 setHighlightTask(transaction.createdTaskId);
                 const linkCapture = getLinkTitleCapture(transaction.createdTaskId, newTaskTitle);
                 if (linkCapture) enrichDesktopCapturedLinkTitle(linkCapture);
-                if (openAfterSave) {
-                    const { _allTasks, projects: currentProjects } = useTaskStore.getState();
-                    const created = _allTasks.find((task) => task.id === transaction.createdTaskId);
-                    const opensHere = created && resolveViewForTask(created) === statusFilter;
-                    const passesFilters = created
-                        && created.title.toLowerCase().includes(normalizedSearchQuery)
-                        && createTaskFilterPredicate(activeListFilterCriteria, { projects: currentProjects, tokenMatchMode: 'all' })(created);
-                    if (opensHere && !passesFilters) clearListFilters();
-                    openCreatedTaskForEditing(transaction.createdTaskId, transaction.props);
-                }
+                if (openAfterSave) openCreatedTaskForEditing(transaction.createdTaskId, transaction.props, t);
             }
         } catch (error) {
             reportError('Failed to add task from quick add', error);
@@ -1189,6 +1182,11 @@ const ListViewContent = memo(function ListViewContent({ title, statusFilter }: L
         setSelectedWaitingPerson('');
         setIncludeArchivedReferenceProjects(false);
     };
+    useEffect(() => {
+        if (!editingTaskId || deferredFilterInputs !== filterInputs || !isTaskEditWithoutEditor(editingTaskId)) return;
+        const isEditingTask = (task: Task) => task.id === editingTaskId;
+        if (!filteredTasks.some(isEditingTask) && listFilterableTasks.some(isEditingTask)) clearListFilters();
+    }, [deferredFilterInputs, editingTaskId, filterInputs, filteredTasks, listFilterableTasks]);
 
 
     const hasFilterChips = activeFilterChips.length > 0;

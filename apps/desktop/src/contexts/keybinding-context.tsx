@@ -25,6 +25,7 @@ import { foldAllSections, foldSection, focusViewFilter, type FoldAction } from '
 import { navigateToTaskView } from '../lib/created-task-follow';
 import type { NavigationDirection, NavigationInput } from '../lib/navigation-history';
 import type { ReorderDirection } from '../lib/keyboard-reorder';
+import { isTaskEditWithoutEditor } from '../components/Task/task-edit-session';
 import { isRowTaskEditorOpen } from '../components/Task/task-editor-pane-context';
 
 export type KeybindingStyle = 'vim' | 'emacs' | 'standard';
@@ -303,6 +304,12 @@ function triggerTaskEditCancel(taskId: string) {
     window.dispatchEvent(new CancelEvent('mindwtr:cancel-task-edit', { detail: { taskId } }));
 }
 
+const EDITOR_OPEN_TIMEOUT_MS = 4_000;
+
+function endEditWithoutEditor(taskId: string): void {
+    if (isTaskEditWithoutEditor(taskId)) useUiStore.getState().setEditingTaskId(null);
+}
+
 export function KeybindingProvider({
     children,
     currentView,
@@ -413,6 +420,9 @@ export function KeybindingProvider({
 
     useEffect(() => {
         editingTaskIdRef.current = editingTaskId;
+        if (!editingTaskId) return;
+        const timer = window.setTimeout(() => endEditWithoutEditor(editingTaskId), EDITOR_OPEN_TIMEOUT_MS);
+        return () => window.clearTimeout(timer);
     }, [editingTaskId]);
 
     const setStyle = useCallback((next: KeybindingStyle) => {
@@ -1075,6 +1085,7 @@ export function KeybindingProvider({
                         return;
                     }
                     triggerTaskEditCancel(editingTaskIdRef.current);
+                    endEditWithoutEditor(editingTaskIdRef.current);
                     return;
                 }
                 if (editorBlocksListKeys(e.target)) return;
