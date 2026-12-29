@@ -2153,6 +2153,8 @@ export const faOverrides: Record<string, string> = {
         'digest.morningBody': 'برای برنامه‌ریزی روزتان Mindwtr را باز کنید.',
         'digest.eveningTitle': 'مرور عصرگاهی',
         'digest.eveningBody': 'برای مرور و جمع‌بندی، Mindwtr را باز کنید.',
+        'notifications.moreCameDue': 'زمان {{count}} یادآور دیگر رسید',
+        'notifications.moreCameDueSingular': 'زمان {{count}} یادآور دیگر رسید',
         'digest.weeklyReviewTitle': 'مرور هفتگی',
         'digest.weeklyReviewBody': 'برای مرور و بازنشانی هفته خود، Mindwtr را باز کنید.',
         'digest.dueToday': 'سررسید امروز',

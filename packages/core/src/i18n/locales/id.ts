@@ -2145,6 +2145,8 @@ export const idOverrides: Record<string, string> = {
     'digest.morningBody': 'Buka Mindwtr untuk merencanakan hari Anda.',
     'digest.eveningTitle': 'Tinjauan malam',
     'digest.eveningBody': 'Buka Mindwtr untuk meninjau dan menutup hari.',
+    'notifications.moreCameDue': 'Sudah waktunya untuk {{count}} pengingat lagi',
+    'notifications.moreCameDueSingular': 'Sudah waktunya untuk {{count}} pengingat lagi',
     'digest.weeklyReviewTitle': 'Tinjauan mingguan',
     'digest.weeklyReviewBody': 'Buka Mindwtr untuk meninjau dan menata ulang minggu Anda.',
     'digest.dueToday': 'Jatuh tempo hari ini',

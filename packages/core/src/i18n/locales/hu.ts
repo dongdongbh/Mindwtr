@@ -2122,6 +2122,8 @@ export const huOverrides: Record<string, string> = {
     'digest.morningBody': 'Nyissa meg a Mindwtr-t a napja megtervezéséhez.',
     'digest.eveningTitle': 'Esti áttekintés',
     'digest.eveningBody': 'Nyissa meg a Mindwtr-t az áttekintéshez és a nap lezárásához.',
+    'notifications.moreCameDue': 'További {{count}} emlékeztető vált esedékessé',
+    'notifications.moreCameDueSingular': 'További {{count}} emlékeztető vált esedékessé',
     'digest.weeklyReviewTitle': 'Heti áttekintés',
     'digest.weeklyReviewBody': 'Nyissa meg a Mindwtr-t a hete áttekintéséhez és frissítéséhez.',
     'digest.dueToday': 'Ma esedékes',

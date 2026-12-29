@@ -1656,6 +1656,8 @@ export const csOverrides: Record<string, string> = {
         'digest.morningBody': 'Otevřete Mindwtr a naplánujte si den.',
         'digest.eveningTitle': 'Večerní revize',
         'digest.eveningBody': 'Otevřete Mindwtr, zhodnoťte den a uzavřete ho.',
+        'notifications.moreCameDue': 'Další připomínky, jejichž čas nastal: {{count}}',
+        'notifications.moreCameDueSingular': 'Nastal čas ještě {{count}} připomínky',
         'digest.weeklyReviewTitle': 'Týdenní revize',
         'digest.weeklyReviewBody': 'Otevřete Mindwtr a zrevidujte si týden.',
         'digest.dueToday': 'Dnes termín',

@@ -1331,6 +1331,8 @@ export const ruOverrides: Record<string, string> = {
         'digest.morningBody': 'Откройте Mindwtr, чтобы спланировать свой день.',
         'digest.eveningTitle': 'Вечерний обзор',
         'digest.eveningBody': 'Откройте Mindwtr, чтобы просмотреть и подвести итоги.',
+        'notifications.moreCameDue': 'Наступило время других напоминаний: {{count}}',
+        'notifications.moreCameDueSingular': 'Наступило время ещё {{count}} напоминания',
         'digest.weeklyReviewTitle': 'Еженедельный обзор',
         'digest.weeklyReviewBody': 'Откройте Mindwtr, чтобы просмотреть и сбросить данные за неделю.',
         'digest.dueToday': 'Срок сегодня',

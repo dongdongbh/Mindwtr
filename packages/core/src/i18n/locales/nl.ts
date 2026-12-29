@@ -1009,6 +1009,8 @@ export const nlOverrides: Record<string, string> = {
         'digest.morningBody': 'Open Mindwtr om je dag te plannen.',
         'digest.eveningTitle': 'Avondevaluatie',
         'digest.eveningBody': 'Open Mindwtr om je dag te evalueren en af te ronden.',
+        'notifications.moreCameDue': 'Het is tijd voor nog {{count}} herinneringen',
+        'notifications.moreCameDueSingular': 'Het is tijd voor nog {{count}} herinnering',
         'digest.weeklyReviewTitle': 'Weekevaluatie',
         'digest.weeklyReviewBody': 'Open Mindwtr om je week te evalueren en opnieuw in te richten.',
         'digest.dueToday': 'Vandaag te doen',

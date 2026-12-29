@@ -1347,6 +1347,8 @@ export const trOverrides: Record<string, string> = {
         'digest.morningBody': 'Gününüzü planlamak için Mindwtr uygulamasını açın.',
         'digest.eveningTitle': 'Akşam gözden geçirmesi',
         'digest.eveningBody': 'İncelemek ve tamamlamak için Mindwtr açın.',
+        'notifications.moreCameDue': '{{count}} hatırlatıcının daha zamanı geldi',
+        'notifications.moreCameDueSingular': '{{count}} hatırlatıcının daha zamanı geldi',
         'digest.weeklyReviewTitle': 'Haftalık gözden geçirme',
         'digest.weeklyReviewBody': 'Haftanızı gözden geçirmek ve sıfırlamak için Mindwtr açın.',
         'digest.dueToday': 'Bugün vadesi doluyor',

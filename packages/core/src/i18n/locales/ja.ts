@@ -2173,6 +2173,8 @@ export const jaOverrides: Record<string, string> = {
         'digest.morningBody': 'Mindwtr を開いて、今日の計画を立てましょう。',
         'digest.eveningTitle': '夜の振り返り',
         'digest.eveningBody': 'Mindwtr を開いて、1日を振り返りましょう。',
+        'notifications.moreCameDue': 'ほかに {{count}} 件のリマインダーの時刻になりました',
+        'notifications.moreCameDueSingular': 'ほかに {{count}} 件のリマインダーの時刻になりました',
         'digest.weeklyReviewTitle': '週次レビュー',
         'digest.weeklyReviewBody': 'Mindwtr を開いて、1週間を振り返って整えましょう。',
         'digest.dueToday': '今日が期限',

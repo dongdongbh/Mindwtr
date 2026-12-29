@@ -2088,6 +2088,8 @@ export const zhHant: Record<string, string> = {
         'digest.morningBody': '開啟 Mindwtr 規劃今天。',
         'digest.eveningTitle': '晚間回顧',
         'digest.eveningBody': '開啟 Mindwtr 進行回顧與收尾。',
+        'notifications.moreCameDue': '另有 {{count}} 則提醒已到時間',
+        'notifications.moreCameDueSingular': '另有 {{count}} 則提醒已到時間',
         'digest.weeklyReviewTitle': '每週回顧',
         'digest.weeklyReviewBody': '開啟 Mindwtr 進行每週回顧。',
         'digest.dueToday': '今日截止',
