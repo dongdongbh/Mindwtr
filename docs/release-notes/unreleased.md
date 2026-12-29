@@ -81,6 +81,3 @@ Changes collected since the latest stable release.
 - Android: at a large text size, the hint in the search field of Contexts now ends with "…" when it is too long. Before, words of it were missing without a sign.
 - Android: when you open Projects from Menu, the "…" of a project now opens its menu. Before, nothing happened unless Projects was in the bottom bar. Use it to move the project up or down, or to another area.
 - Android, adding a task: with large text or a long language such as German, the Save buttons no longer break in the middle of a word or lose part of their text. A button that does not fit goes to the next line. The title is no longer cut off at the top.
-- iPhone and iPad: in Projects, tapping an area under Someday/Waiting or Archived now opens or closes only that area. Before, the same area under Active Projects opened or closed too, and the list jumped.
-- iPhone and iPad: when you tick a checklist item in a task row on the page of a project, the buttons, headings and other items no longer flash.
-- iPhone: when you change an open task, such as its status, the task no longer moves down as "Draft saved on this device" appears.
