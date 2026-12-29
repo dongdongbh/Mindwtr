@@ -43,7 +43,9 @@ import {
     getMergeComparableSignature,
     toComparableValue,
 } from './sync-signatures';
+import { withoutFilesWaitingHere } from './sync-helpers';
 import { purgeExpiredTombstones } from './sync-tombstones';
+import { isFileSyncGenerationOfOtherContent } from './attachment-paths';
 import { nextRevision, SYNC_BACKUP_RESTORE_REV_BY } from './sync-revision';
 import { normalizeRecurrenceForLoad, parseRRuleString } from './recurrence';
 import { summarizeMergeStats } from './sync-log-utils';
@@ -567,8 +569,13 @@ function* mergeEntitiesPass<T extends MergeableEntity>(
                 normalizedIncomingItem,
                 (item) => getMergeComparableSignature(item, normalizeForComparison),
             );
+        const differsWithoutWaitingFiles = (): boolean => (
+            getMergeComparableSignature(withoutFilesWaitingHere(normalizedLocalItem, normalizedIncomingItem), normalizeForComparison)
+                !== incomingComparableSignature
+        );
         const contentDiff = shouldCheckContentDiff
             ? !comparableContentMatches && !archiveTwin && !strippedArchiveClock && !olderPeerFieldsOnly
+                && differsWithoutWaitingFiles()
             : false;
         const unresolvedDeleteStateDiff = localDeleted !== incomingDeleted && (!hasRevision || revDiff === 0);
         const conflictReasons: ConflictReason[] = [];
@@ -1009,6 +1016,7 @@ export function* mergeAppDataWithStatsPass(local: AppData, incoming: AppData, op
     };
 
     let filesOnlyHereKept = 0;
+    let addressesOfOtherContentReplaced = 0;
     const mergeAttachments = (localAttachments?: Attachment[], incomingAttachments?: Attachment[]): Attachment[] | undefined => {
         const hadExplicitAttachments = localAttachments !== undefined || incomingAttachments !== undefined;
         const localList = localAttachments || [];
@@ -1034,30 +1042,26 @@ export function* mergeAppDataWithStatsPass(local: AppData, incoming: AppData, op
         const hasOwnContent = (attachment: Attachment): boolean => hasAvailableUri(attachment)
             || Boolean(attachment.cloudKey && (attachment.fileHash || attachment.pendingContentUpload !== true));
         const resolveCloudKey = (
-            mergedAttachment: Attachment,
-            localAttachment?: Attachment,
-            incomingAttachment?: Attachment,
+            winner: Attachment,
+            localAttachment: Attachment,
+            incomingAttachment: Attachment,
+            contentSource: Attachment,
         ): string | undefined => {
-            if (mergedAttachment.deletedAt) return mergedAttachment.cloudKey;
-
-
-            if (
+            const prefersIncoming = !incomingAttachment.deletedAt && (
                 options.preferIncomingAttachmentCloudKeys
-                && incomingAttachment
-                && !incomingAttachment.deletedAt
-            ) {
-                return incomingAttachment.cloudKey;
-            }
-            if (
-                incomingAttachment?.cloudKey
-                && !incomingAttachment.deletedAt
-                && options.preferIncomingAttachmentCloudKeyIds?.has(mergedAttachment.id)
-            ) {
-                return incomingAttachment.cloudKey;
-            }
-            return mergedAttachment.cloudKey
-                || localAttachment?.cloudKey
-                || incomingAttachment?.cloudKey;
+                || (Boolean(incomingAttachment.cloudKey) && options.preferIncomingAttachmentCloudKeyIds?.has(winner.id))
+            );
+            const cloudKey = prefersIncoming
+                ? incomingAttachment.cloudKey
+                : winner.cloudKey || localAttachment.cloudKey || incomingAttachment.cloudKey;
+            const localHash = localAttachment.fileHash?.trim().toLowerCase();
+            const incomingHash = incomingAttachment.fileHash?.trim().toLowerCase();
+            if (localHash === incomingHash || contentSource.deletedAt || !contentSource.fileHash) return cloudKey;
+            if (!contentSource.cloudKey || contentSource.cloudKey === cloudKey) return cloudKey;
+            const mayStay = prefersIncoming || !localHash || !incomingHash;
+            if (mayStay && !isFileSyncGenerationOfOtherContent(cloudKey, contentSource.fileHash)) return cloudKey;
+            addressesOfOtherContentReplaced += 1;
+            return contentSource.cloudKey;
         };
 
 
@@ -1065,9 +1069,10 @@ export function* mergeAppDataWithStatsPass(local: AppData, incoming: AppData, op
             winner: Attachment,
             localAttachment: Attachment,
             incomingAttachment: Attachment,
-        ): Pick<Attachment, 'fileHash' | 'contentRev' | 'contentMtimeMs' | 'contentSize' | 'pendingContentUpload' | 'staleContentHash'> => {
+        ): Pick<Attachment, 'cloudKey' | 'fileHash' | 'contentRev' | 'contentMtimeMs' | 'contentSize' | 'pendingContentUpload' | 'staleContentHash'> => {
             if (winner.deletedAt) {
                 return {
+                    cloudKey: winner.cloudKey,
                     fileHash: winner.fileHash,
                     contentRev: winner.contentRev,
                     contentMtimeMs: winner.contentMtimeMs,
@@ -1124,6 +1129,7 @@ export function* mergeAppDataWithStatsPass(local: AppData, incoming: AppData, op
                         ? normalizedLocalFileHash
                         : normalizedLocalStaleHash || normalizedLocalFileHash;
             return {
+                cloudKey: resolveCloudKey(winner, localAttachment, incomingAttachment, contentSource),
                 fileHash,
                 contentRev,
                 contentMtimeMs: localFileStatSource.contentMtimeMs,
@@ -1180,7 +1186,6 @@ export function* mergeAppDataWithStatsPass(local: AppData, incoming: AppData, op
 
             return {
                 ...winner,
-                cloudKey: resolveCloudKey(winner, localAttachment, incomingAttachment),
                 ...resolveContentIdentity(winner, localAttachment, incomingAttachment),
                 uri,
                 localStatus,
@@ -1198,7 +1203,6 @@ export function* mergeAppDataWithStatsPass(local: AppData, incoming: AppData, op
             return {
                 ...attachment,
                 uri: safeUri ?? '',
-                cloudKey: resolveCloudKey(attachment, localFile, incomingFile),
                 fileHash: attachment.deletedAt
                     ? attachment.fileHash
                     : attachment.pendingContentUpload === true
@@ -1325,6 +1329,12 @@ export function* mergeAppDataWithStatsPass(local: AppData, incoming: AppData, op
         logInfo('Sync kept a file that only this device has', {
             scope: 'sync', force: true,
             context: { releaseCheck: 'v1.4.2/only-copy-kept', count: filesOnlyHereKept },
+        });
+    }
+    if (addressesOfOtherContentReplaced > 0) {
+        logInfo('Sync merge kept the address of the newest attachment content', {
+            scope: 'sync', force: true,
+            context: { releaseCheck: 'v1.4.2/attachment-address-follows-content', count: addressesOfOtherContentReplaced },
         });
     }
 

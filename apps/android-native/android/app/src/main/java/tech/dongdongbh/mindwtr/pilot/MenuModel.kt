@@ -47,7 +47,7 @@ enum class MenuScreen(val title: String) {
     Contexts("contexts.title"), Trash("trash.title"), Review("nav.review"), Projects("projects.title"), Weekly("nav.review"), Daily("nav.review"),
     Calendar("nav.calendar"), Board("nav.board"), Settings("settings.title"),
 
-    MindSweep("mindSweep.title"), SavedSearch("search.title"), WidgetList("search.noResults"),
+    MindSweep("mindSweep.title"), SavedSearch("search.title"), WidgetList("search.noResults"), Person("waiting.title"),
 }
 
 
@@ -237,6 +237,12 @@ class MenuModel(internal val shell: InboxViewModel, private val saved: SavedStat
 
     val taskOrder = TaskOrderModel(this)
 
+    val person = PersonModel(this)
+
+    val personFrom: String? get() = saved["personFrom"]
+
+    private var personFromPage: MenuPage? = null
+
     private val linkTitleListener: (JSONObject) -> Unit = { event -> if (event.optString("type") == "linkTitle") shell.ui { whenIdle { shell.refresh() } } }
 
     init {
@@ -277,6 +283,7 @@ class MenuModel(internal val shell: InboxViewModel, private val saved: SavedStat
         MenuScreen.MindSweep -> "mindSweep"
         MenuScreen.SavedSearch -> "savedSearch"
         MenuScreen.WidgetList -> "widgetList"
+        MenuScreen.Person -> "person"
         MenuScreen.Projects -> null
         null -> when {
             shell.screen == Screen.Projects && quickView != "projects" -> quickView
@@ -382,6 +389,20 @@ class MenuModel(internal val shell: InboxViewModel, private val saved: SavedStat
     }
 
 
+    fun openPerson(name: String): Unit = shell.leaveScreens {
+        saved["personFrom"] = screen?.name
+        personFromPage = page
+        keepOwn("person", JSONObject().put("person", name))
+        open(MenuScreen.Person)
+    }
+
+
+    fun openPersonTasks() {
+        val tasks = page?.view?.optJSONObject("allTasks") ?: return
+        shell.openSearch(SearchState(tasks.getString("query"), tasks.getJSONObject("filters")))
+    }
+
+
     fun openMindSweep(): Unit = shell.leaveScreens {
         saved["screenFrom"] = screen?.name
         sweep.reset()
@@ -471,7 +492,15 @@ class MenuModel(internal val shell: InboxViewModel, private val saved: SavedStat
 
         val over = screen == MenuScreen.MindSweep
         if (screen == MenuScreen.MindSweep) sweep.forget()
-        leave(if (flow || over) MenuScreen.entries.firstOrNull { it.name == saved.get<String>(if (over) "screenFrom" else "reviewFrom") } else null)
+        val from = when {
+            flow -> "reviewFrom"
+            over -> "screenFrom"
+            screen == MenuScreen.Person -> "personFrom"
+            else -> null
+        }
+        leave(from?.let { key -> MenuScreen.entries.firstOrNull { it.name == saved.get<String>(key) } })
+        if (from == "personFrom") personFromPage?.let(::restorePage)
+        personFromPage = null
         if (list != null) refresh()
 
         if (list == "calendar") calendarFeed("calendar")
@@ -517,7 +546,8 @@ class MenuModel(internal val shell: InboxViewModel, private val saved: SavedStat
         val own = own(list)
         val kept = { names: List<String> -> JSONObject().apply { for (name in names) if (own.has(name)) put(name, own.get(name)) } }
         return when (list) {
-            "waiting" -> JSONObject().put("person", own.optString("person"))
+            "waiting" -> JSONObject().put("person", own.optString("person")).put("personPage", true)
+            "person" -> person.pageParams()
 
             "someday" -> kept(listOf("sortBy", "groupBy", "showDetails", "filters")).put("projectsInSections", true)
             "reference" -> kept(listOf("includeArchivedProjects", "filters")).apply {
@@ -926,6 +956,7 @@ class MenuModel(internal val shell: InboxViewModel, private val saved: SavedStat
 
     fun toggleGroup(id: String) {
         val list = list ?: return
+        if (list == "person") return person.toggleLater()
         val axis = page?.view?.optString("groupBy")?.ifEmpty { null } ?: return
 
         val collapse = page?.items?.firstOrNull { it.type == "section" && it.json.optString("id") == id }?.json?.optJSONObject("collapseEdit")

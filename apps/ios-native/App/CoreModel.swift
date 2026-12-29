@@ -32074,7 +32074,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         let statuses = bulk.object("bar").objects("statuses")
         guard Set(revisions.keys.map { Data($0.utf8) }) == Set(ids.map { Data($0.utf8) }),
               previous.map({ prior in ids.allSatisfy { id in prior.contains { $0.utf8.elementsEqual(id.utf8) } } }) != false,
-              statuses.map({ $0.text("status") }) == ["inbox", "next", "waiting", "someday", "done", "reference"],
+              statuses.map({ $0.text("status") }) == ["inbox", "next", "waiting", "someday", "reference", "done"],
               statuses.allSatisfy({ option in
                   Set(option.keys) == Set(["status", "label", "accessibilityLabel", "enabled"])
                     && !option.text("label").isEmpty && !option.text("accessibilityLabel").isEmpty
@@ -32946,7 +32946,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         let statuses = bulk.object("bar").objects("statuses")
         guard Set(revisions.keys.map { Data($0.utf8) }) == Set(ids.map { Data($0.utf8) }),
               previous.map({ prior in ids.allSatisfy { id in prior.contains { $0.utf8.elementsEqual(id.utf8) } } }) != false,
-              statuses.map({ $0.text("status") }) == ["inbox", "next", "waiting", "someday", "done", "reference"].filter({ $0 != list }),
+              statuses.map({ $0.text("status") }) == ["inbox", "next", "waiting", "someday", "reference", "done"].filter({ $0 != list }),
               statuses.allSatisfy({ option in
                   Set(option.keys) == Set(["status", "label", "accessibilityLabel", "enabled"])
                     && !option.text("label").isEmpty && !option.text("accessibilityLabel").isEmpty
@@ -37683,7 +37683,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             guard Set(options.keys) == Set(["title", "taskId", "taskRevision", "status", "options"]),
                   options.text("taskId") == id, options.text("taskRevision") == revision,
                   options.text("status") == displayed.text("status"), !options.text("title").isEmpty,
-                  options.objects("options").map({ $0.text("status") }) == ["inbox", "next", "waiting", "someday", "done", "reference"],
+                  options.objects("options").map({ $0.text("status") }) == ["inbox", "next", "waiting", "someday", "reference", "done"],
                   options.objects("options").allSatisfy({ option in
                       Set(option.keys) == Set(["status", "label", "selected"]) && !option.text("label").isEmpty
                           && option.flag("selected") == (option.text("status") == displayed.text("status"))
@@ -37778,7 +37778,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             guard Set(options.keys) == Set(["title", "taskId", "taskRevision", "status", "options"]),
                   options.text("taskId").utf8.elementsEqual(id.utf8), options.text("taskRevision").utf8.elementsEqual(revision.utf8),
                   options.text("status") == "reference", !options.text("title").isEmpty,
-                  options.objects("options").map({ $0.text("status") }) == ["inbox", "next", "waiting", "someday", "done", "reference"],
+                  options.objects("options").map({ $0.text("status") }) == ["inbox", "next", "waiting", "someday", "reference", "done"],
                   options.objects("options").allSatisfy({ option in
                       Set(option.keys) == Set(["status", "label", "selected"]) && !option.text("label").isEmpty
                           && option.flag("selected") == (option.text("status") == "reference")

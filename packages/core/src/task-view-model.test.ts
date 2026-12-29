@@ -21,7 +21,7 @@ import {
 import { formatTaskEditorDate } from './task-editor-schedule';
 import { buildTaskViewModel, type TaskViewModelInput, type TaskViewRow } from './task-view-model';
 import type { Area, Attachment, ChecklistItem, Project, Section, Task } from './types';
-import { clearAttachmentUploadGiveUps, recordNeverUploadedAttachmentRefusal } from './attachment-upload-refusal';
+import { clearAttachmentUploadGiveUps, recordHeldUploads, recordNeverUploadedAttachmentRefusal } from './attachment-upload-refusal';
 
 
 type Handlers = { project: boolean; context: boolean; tag: boolean; status: boolean };
@@ -407,6 +407,9 @@ describe('a file the sync server refused', () => {
             expect(notes()).toEqual([null]);
             for (let attempt = 0; attempt < 3; attempt += 1) recordNeverUploadedAttachmentRefusal(refused);
             expect(notes()).toEqual(['Not synced: the server refused this file']);
+            clearAttachmentUploadGiveUps();
+            recordHeldUploads([refused], Date.now());
+            expect(notes()).toEqual(['Not uploaded yet']);
             clearAttachmentUploadGiveUps();
             expect(notes()).toEqual([null]);
         } finally {

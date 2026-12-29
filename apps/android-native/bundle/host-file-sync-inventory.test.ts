@@ -511,9 +511,12 @@ describe('native Android File Sync: RN fix history through the native binding', 
             app.memory.put(`${MANAGED}a7.txt`, text('big'));
             app.sizes.set(`${MANAGED}a7.txt`, core.MAX_FILE_SYNC_BUFFERED_PLAINTEXT_BYTES + 1);
             const data = withAttachments(fileAttachment('a7', { size: core.MAX_FILE_SYNC_BUFFERED_PLAINTEXT_BYTES + 1 }));
-            const outcome = await pass(folder, app).run(data).then(one, (error: unknown) => error);
+            const outcome = one(await pass(folder, app).run(data));
             expect(folder.ops.filter((op) => op.startsWith('createFile') || op.startsWith('write'))).toEqual([]);
-            expect(outcome).toBeInstanceOf(core.AttachmentUploadTooLargeError);
+            expect(outcome.cloudKey).toBeUndefined();
+            expect(outcome.deletedAt).toBeUndefined();
+            expect(core.getAttachmentUploadNoteKey(outcome)).toBe('attachments.fileTooLarge');
+            core.clearAttachmentUploadGiveUps();
         });
 
         it('a plaintext device meeting an encrypted attachment in the folder uploads nothing, and the location stays paused (129)', async () => {

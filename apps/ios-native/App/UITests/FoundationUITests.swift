@@ -39046,7 +39046,7 @@ extension FoundationUITests {
     func testInboxBulkStatusAllFiveLargestTextAndColdRead() throws { try task740InboxStatus("LARGEST", largest: true) }
 
     private var task740InboxStatuses: [(status: String, label: String)] {
-        [("next", "Next"), ("waiting", "Waiting"), ("someday", "Someday"), ("done", "Done"), ("reference", "Reference")]
+        [("next", "Next"), ("waiting", "Waiting"), ("someday", "Someday"), ("reference", "Reference"), ("done", "Done")]
     }
 
     private func task740InboxStatusReady(_ query: XCUIElement) {
@@ -41635,7 +41635,7 @@ extension FoundationUITests {
         XCTAssertFalse(app.buttons["project-select-project-bulk-ui-readonly"].exists)
         let offered = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "project-bulk-status-"))
         XCTAssertEqual(offered.allElementsBoundByIndex.map { $0.identifier },
-            ["inbox", "next", "waiting", "someday", "done", "reference"].map { "project-bulk-status-" + $0 })
+            ["inbox", "next", "waiting", "someday", "reference", "done"].map { "project-bulk-status-" + $0 })
         let second = row(ids[1]); task740InboxStatusReady(second); second.tap(); count(2)
         let secondCheck = app.buttons["project-select-" + ids[1]]
         XCTAssertTrue(secondCheck.isSelected)

@@ -8,6 +8,7 @@ import { safeParseDate } from './date';
 import type { FocusDateProjection } from './task-utils';
 
 export const TASK_STATUS_VALUES: TaskStatus[] = ['inbox', 'next', 'waiting', 'someday', 'reference', 'done', 'archived'];
+export const UNARCHIVED_TASK_STATUS_VALUES = TASK_STATUS_VALUES.filter((status): status is Exclude<TaskStatus, 'archived'> => status !== 'archived');
 export const TASK_STATUS_SET = new Set<TaskStatus>(TASK_STATUS_VALUES);
 export const TASK_STATUS_ORDER: Record<TaskStatus, number> = {
     inbox: 0,

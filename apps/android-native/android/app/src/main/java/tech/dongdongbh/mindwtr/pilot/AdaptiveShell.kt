@@ -111,8 +111,12 @@ fun AdaptiveShell(model: InboxViewModel, window: AdaptiveWindow, panes: PaneFram
 
     val screens = rememberSaveableStateHolder()
     val shown = if (flow != null) "processing" else if (searching != null) "search" else listed?.name ?: "tabs"
-    var kept by rememberSaveable { mutableStateOf(shown) }
-    LaunchedEffect(shown) { if (kept != shown) { if (kept != "processing" || processing?.visiting != true) screens.removeState(kept); kept = shown } }
+    var kept by rememberSaveable { mutableStateOf(arrayListOf(shown)) }
+    val keeps = screensToKeep(shown, listed, menu.personFrom, processing?.visiting == true)
+    LaunchedEffect(keeps) {
+        kept.filterNot(keeps::contains).forEach(screens::removeState)
+        kept = ArrayList(keeps)
+    }
 
     Box(Modifier.fillMaxSize().background(c.bg)) {
         if (window.isExpanded) NavigationPane(model, window)

@@ -22,7 +22,8 @@
         "decorations": true,
         "titleBarStyle": "Transparent",
         "zoomHotkeysEnabled": false,
-        "dragDropEnabled": false
+        "dragDropEnabled": false,
+        "backgroundThrottling": "throttle"
       }
     ],
     "security": {

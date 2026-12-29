@@ -34,6 +34,59 @@ private final class CalendarPushHostProvider: NativeCalendarWriteWitnessing, @un
     }
 }
 
+private final class CalendarPushStoringProvider: NativeCalendarWriteWitnessing, NativeCalendarNotesSuffixClearing, @unchecked Sendable {
+    static let saveSeconds = 0.2
+    private let lock = NSLock()
+    private var rows: [String: [String: Any]] = [:]
+    private var recorded: [NativeCalendarWriteRequest] = []
+    var writes: [NativeCalendarWriteRequest] { lock.lock(); defer { lock.unlock() }; return recorded }
+    func permissions() throws -> NativeCalendarPermission { .granted }
+    func calendars() throws -> [[String: Any]] {
+        [["id": "target", "title": "Synthetic", "color": "#3B82F6", "allowsModifications": true, "type": "local",
+          "source": ["id": "source", "name": "Synthetic", "type": "local"]]]
+    }
+    func events(calendarIds: [String], start: Date, end: Date) throws -> [[String: Any]] {
+        lock.lock(); defer { lock.unlock() }
+        return Array(rows.values)
+    }
+    func sources() throws -> [NativeCalendarSource] { throw NativeCalendarWriteError.unavailable }
+    func createCalendar(_ details: NativeCalendarCreateDetails) throws -> String { throw NativeCalendarWriteError.unavailable }
+    func updateCalendar(calendarID: String, details: NativeCalendarUpdateDetails) throws { throw NativeCalendarWriteError.unavailable }
+    func deleteCalendar(calendarID: String) throws { throw NativeCalendarWriteError.unavailable }
+    func createEvent(calendarID: String, details: NativeCalendarEventDetails) throws -> String { throw NativeCalendarWriteError.unavailable }
+    func updateEvent(eventID: String, calendarID: String, details: NativeCalendarEventDetails) throws { throw NativeCalendarWriteError.unavailable }
+    func deleteEvent(eventID: String, calendarID: String) throws { throw NativeCalendarWriteError.unavailable }
+    func clearNotesSuffix(eventID: String, calendarID: String, suffix: String) throws {
+        lock.lock(); defer { lock.unlock() }
+        guard let notes = rows[eventID]?["notes"] as? String, notes.hasSuffix(suffix) else { return }
+        rows[eventID]?["notes"] = String(notes.dropLast(suffix.count))
+    }
+    func writeWitnessed(_ request: NativeCalendarWriteRequest, beforeProviderMutation: () -> Void,
+                        confirmedMissingEvent: () -> Void) throws -> NativeCalendarWriteValue {
+        beforeProviderMutation()
+        Thread.sleep(forTimeInterval: Self.saveSeconds)
+        lock.lock(); defer { lock.unlock() }
+        recorded.append(request)
+        switch request {
+        case .createEvent(let calendarID, let details):
+            let id = "event-\(recorded.count)"
+            rows[id] = Self.row(id, calendarID: calendarID, details: details)
+            return .identifier(id)
+        case .updateEvent(let id, let calendarID, let details):
+            rows[id] = Self.row(id, calendarID: calendarID, details: details)
+            return .completed
+        default: throw NativeCalendarWriteError.unavailable
+        }
+    }
+    private static func row(_ id: String, calendarID: String, details: NativeCalendarEventDetails) -> [String: Any] {
+        let formatter = ISO8601DateFormatter()
+        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        return ["id": id, "calendarId": calendarID, "title": details.title, "notes": details.notes, "location": details.location,
+                "startDate": formatter.string(from: details.start), "endDate": formatter.string(from: details.end),
+                "allDay": details.allDay, "isRecurring": false]
+    }
+}
+
 final class NativeCalendarPushHostTests: XCTestCase {
     private var root: URL!, bundle: URL!
     private let namespace = "tech.example.mindwtr.calendar-push"
@@ -383,6 +436,34 @@ final class NativeCalendarPushHostTests: XCTestCase {
             XCTAssertNil(try effects.current())
             for task in tasks { XCTAssertNotNil(try sqlite.readCalendarPushMapping(taskID: task)) }
         }
+    }
+
+    func testPushOfUnchangedTasksSavesNothingAndDoesNotHoldBackOpeningATask() async throws {
+        let bootstrap = try await host(); await bootstrap.close()
+        try Data(json(["mindwtr:calendar-push-sync:enabled": "1", "mindwtr:calendar-push-sync:target-calendar-id": "target",
+                       "mindwtr-system-calendar-settings": "{\"enabled\":false,\"selectAll\":true,\"selectedCalendarIds\":[]}",
+                       "mindwtr-external-calendars": "[]"]).utf8).write(to: manifest)
+        let sqlite = try SQLiteBridge(url: database)
+        for index in 0..<13 {
+            _ = try sqlite.execute("INSERT INTO tasks(id,title,status,contexts,tags,dueDate,createdAt,updatedAt,rev,revBy,isFocusedToday,showFutureRecurrence,suppressMindwtrReminders,pushCount) VALUES (?,?,'next','[]','[]',?,?,?,1,'fixture',0,0,0,0)",
+                parametersJSON: json(["task-\(index)", "Synthetic \(index)", "2026-10-\(index + 10)", "2026-10-01T00:00:00.000Z", "2026-10-01T00:00:00.000Z"]))
+        }
+        sqlite.close()
+        let provider = CalendarPushStoringProvider()
+        let value = try await host(preserveManifest: true, provider: provider)
+        let started = try await value.calendarPush(.start)
+        XCTAssertEqual(started, "true")
+        _ = try await value.calendarPush(.run, argumentsJSON: "{\"ids\":null}")
+        XCTAssertEqual(provider.writes.count, 13)
+
+        let beginning = Date()
+        async let push = value.calendarPush(.run, argumentsJSON: "{\"ids\":null}")
+        try await Task.sleep(nanoseconds: 20_000_000)
+        _ = try await value.call("taskView", argumentsJSON: json([json(["id": "task-3"])]))
+        let waited = Date().timeIntervalSince(beginning)
+        _ = try await push
+        XCTAssertEqual(provider.writes.count, 13)
+        XCTAssertLessThan(waited, 13 * CalendarPushStoringProvider.saveSeconds / 2)
     }
 
     func testReplacingDatabaseFileRevokesPushOwner() async throws {

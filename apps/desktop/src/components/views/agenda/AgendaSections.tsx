@@ -11,7 +11,7 @@ type AgendaCollapsibleSectionProps = {
     controlsId: string;
     count: number;
     expanded: boolean;
-    icon: LucideIcon;
+    icon?: LucideIcon;
     onToggle: () => void;
     title: string;
 };
@@ -46,8 +46,8 @@ export function AgendaCollapsibleSection({
                     ) : (
                         <ChevronRight className="h-4 w-4 text-muted-foreground" />
                     )}
-                    <Icon className="h-5 w-5" />
-                    <span>{title}</span>
+                    {Icon && <Icon className="h-5 w-5" />}
+                    <span>{title}</span>{' '}
                     <span className="font-normal text-muted-foreground">({count})</span>
                 </button>
             </h3>

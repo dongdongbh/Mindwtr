@@ -21,7 +21,7 @@ interface TaskStatusBadgeProps {
     onBackdatedComplete?: () => void;
 }
 
-const QUICK_STATUS_OPTIONS: TaskStatus[] = ['inbox', 'next', 'waiting', 'someday', 'done', 'reference'];
+const QUICK_STATUS_OPTIONS: TaskStatus[] = ['inbox', 'next', 'waiting', 'someday', 'reference', 'done'];
 
 export function TaskStatusBadge({ status, onUpdate, onBackdatedComplete }: TaskStatusBadgeProps) {
     const [modalVisible, setModalVisible] = useState(false);

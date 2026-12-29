@@ -48,10 +48,10 @@ class DraftAttachmentsTest {
         assertTrue(input.getJSONArray("draft").toString() == half.getJSONArray("value").toString())
     }
 
-    @Test fun aRowTheSyncServerRefusedReadsAsRefused() {
+    @Test fun aRowSaysWhyItsFileIsNotUploaded() {
         val row = """{"id":"a","kind":"file","title":"A.pdf","missing":false,"canDownload":false,"downloading":false,"editText":null,"progress":null"""
-        val rows = AttachmentRowView.list(JSONObject("""{"rows":[$row,"refused":true},$row,"refused":false}]}"""))
-        assertEquals(listOf(true, false), rows.map { it.refused })
+        val rows = AttachmentRowView.list(JSONObject("""{"rows":[$row,"uploadNote":"attachments.serverRefused"},$row,"uploadNote":null}]}"""))
+        assertEquals(listOf("attachments.serverRefused", null), rows.map { it.uploadNote })
     }
 
     @Test fun aTaskLinkFieldIsTouchedOnBlurAndAProjectsIsNot() {

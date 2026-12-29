@@ -85,7 +85,8 @@ import { compareAreasByOrder } from './task-utils';
 import { TASK_EDITOR_ENERGY_LEVEL_OPTIONS, TASK_EDITOR_PRIORITY_OPTIONS } from './task-editor-model';
 import { taskGroupShows, type TaskGroupBy, type TaskGroupShows } from './task-group-sections';
 import { DONE_TASK_LIST_SORT_OPTIONS, TASK_LIST_SORT_OPTIONS } from './task-list-sort-options';
-import { tFallback } from './i18n';
+import { formatI18nTemplate, tFallback } from './i18n';
+import { taskMatchesPerson } from './people';
 import type { MultiValueFilterMatchMode, Task, TaskEnergyLevel, TaskPriority, TaskSortBy, TaskStatus, TimeEstimate, TimeEstimateFilterValue, ViewSectionDefinition } from './types';
 import { buildProjectViewSectionUpdate, buildTaskViewSectionUndoUpdates, sortViewSectionDefinitions } from './view-sections';
 
@@ -100,7 +101,7 @@ export type MenuViewDeps = {
 
     formatDate: () => DateFormatter;
 
-    rows: (tasks: readonly Task[], now: Date, groupShows?: readonly (TaskGroupShows | undefined)[]) => NativeTaskRow[];
+    rows: (tasks: readonly Task[], now: Date, groupShows?: readonly (TaskGroupShows | undefined)[], options?: { waitingSince?: boolean }) => NativeTaskRow[];
     requestIdPattern: RegExp;
 };
 
@@ -194,6 +195,8 @@ export type NativeWaitingView = Paged<{
     empty: { title: string; hint: string } | null;
 
     showDetails: true;
+
+    personPage?: { person: string; label: string } | null;
 }>;
 
 export type NativeSomedayItem =
@@ -583,6 +586,12 @@ export function createMenuViewMethods(deps: MenuViewDeps) {
         return value;
     };
 
+    const personPageLink = (person: string) => (
+        person && useTaskStore.getState().tasks.some((task) => taskMatchesPerson(task, person))
+            ? { person, label: formatI18nTemplate(tFallback(deps.t(), 'people.page.open', 'Open the page for {{name}}'), { name: person }) }
+            : null
+    );
+
     const buildMore = (): Built<MoreMenuModel> => {
         const settings = useTaskStore.getState().settings;
         const now = new Date();
@@ -854,7 +863,7 @@ export function createMenuViewMethods(deps: MenuViewDeps) {
         },
 
 
-        getWaitingView(input: { person?: string; offset: number; limit: number; revision?: string }): NativeHostResult<NativeWaitingView> {
+        getWaitingView(input: { person?: string; personPage?: boolean; offset: number; limit: number; revision?: string }): NativeHostResult<NativeWaitingView> {
             const ready = deps.readiness();
             if (!ready.ok) return ready;
             const params = isObjectRecord(input) ? readWaitingParams(input) : null;
@@ -867,13 +876,14 @@ export function createMenuViewMethods(deps: MenuViewDeps) {
             }
             const { model, person, people } = built.data;
             const { labels } = model;
+            const withPersonPage = input.personPage === true;
             return {
                 ok: true,
                 value: {
                     version: NATIVE_HOST_CONTRACT_VERSION,
                     revision: built.revision,
                     total: model.tasks.length,
-                    rows: deps.rows(page(model.tasks, input), built.now),
+                    rows: deps.rows(page(model.tasks, input), built.now, undefined, { waitingSince: withPersonPage }),
                     person,
                     all: { label: labels.all, selected: !person },
                     people: firstWindow(people),
@@ -883,6 +893,7 @@ export function createMenuViewMethods(deps: MenuViewDeps) {
                     deferred: deferredWindow(built.data.deferred),
                     empty: model.showEmptyState ? { title: labels.emptyTitle, hint: labels.emptyHint } : null,
                     showDetails: true,
+                    ...(withPersonPage ? { personPage: personPageLink(person) } : {}),
                 },
             };
         },

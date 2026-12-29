@@ -84,6 +84,26 @@ describe('person agenda', () => {
     });
 
     it('is empty for a blank name', () => {
-        expect(getPersonAgenda([task({ status: 'waiting', assignedTo: 'Ana' })], ' ')).toEqual({ waiting: [], discuss: [] });
+        expect(getPersonAgenda([task({ status: 'waiting', assignedTo: 'Ana' })], ' ')).toEqual({ waiting: [], discuss: [], later: [] });
+    });
+
+    it('puts Someday tasks and actions that start after today in later, dated ones first', () => {
+        const now = new Date(2026, 11, 13, 12);
+        const at = (id: string, overrides: Partial<Task>) => task({ id, assignedTo: 'Ana', ...overrides });
+        const agenda = getPersonAgenda([
+            at('someday', { status: 'someday' }),
+            at('someday-past', { status: 'someday', startTime: '2026-12-01' }),
+            at('january', { status: 'next', startTime: '2027-01-10' }),
+            at('tomorrow', { status: 'inbox', startTime: '2026-12-14' }),
+            at('someday-dated', { status: 'someday', startTime: '2026-12-20' }),
+            at('tonight', { status: 'next', startTime: '2026-12-13T22:00' }),
+            at('started', { status: 'next', startTime: '2026-12-01' }),
+            at('waits', { status: 'waiting', startTime: '2027-02-01' }),
+            at('finished', { status: 'done', startTime: '2027-02-01' }),
+            at('reference', { status: 'reference' }),
+        ], 'Ana', now);
+        expect(agenda.waiting.map(({ id }) => id)).toEqual(['waits']);
+        expect(agenda.discuss.map(({ id }) => id)).toEqual(['tonight', 'started']);
+        expect(agenda.later.map(({ id }) => id)).toEqual(['tomorrow', 'someday-dated', 'january', 'someday', 'someday-past']);
     });
 });

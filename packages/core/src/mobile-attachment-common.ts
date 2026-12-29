@@ -1,7 +1,8 @@
 
 
 
-import type { Attachment } from './types';
+import type { AppData, Attachment } from './types';
+import { holdSelfHostedFilesBesideEncryption } from './self-hosted-upload-hold';
 import { applyAttachmentContentStat, bumpAttachmentContentRevision, checkAttachmentContentChange, isStaleCopyOfRemoteWinner, isUnsentLocalEdit, keepUnsentLocalEdit, logUninstalledRemoteWinner } from './attachment-change-detection';
 import { computeSha256Hex, isSha256Hex } from './attachment-hash';
 import { isAttachmentPresenceRepairCandidate, repairMissingRemoteAttachments } from './attachment-presence-repair';
@@ -257,6 +258,9 @@ export const createMobileAttachmentCommon = (host: MobileAttachmentCommonHost) =
   const assertEncryptionPosture = async (material: SyncKeyMaterial | null | undefined): Promise<void> =>
     assertSyncAttachmentEncryptionPosture(await host.encryption.getSyncEncryptionStatus(), material);
 
+
+  const holdsSelfHostedFilesBesideEncryption = async (data: AppData): Promise<boolean> =>
+    holdSelfHostedFilesBesideEncryption(data, await host.encryption.getSyncEncryptionStatus());
 
   const sealAttachmentBytesForUpload = async (
     bytes: Uint8Array,
@@ -1057,6 +1061,7 @@ export const createMobileAttachmentCommon = (host: MobileAttachmentCommonHost) =
   return {
     assertEncryptionPosture,
     openSelfHostedAttachmentBytes,
+    holdsSelfHostedFilesBesideEncryption,
     sealAttachmentBytesForUpload,
     openAttachmentBytesFromDownload,
     deleteAttachmentDownloadStageBestEffort,

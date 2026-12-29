@@ -973,7 +973,8 @@ function App() {
         };
 
         const storeUnsubscribe = useTaskStore.subscribe((state, prevState) => {
-            if (state.settings.pendingRemoteWriteRetryAt !== prevState.settings.pendingRemoteWriteRetryAt) {
+            if (state.settings.pendingRemoteWriteRetryAt !== prevState.settings.pendingRemoteWriteRetryAt
+                || state.settings.lastSyncAt !== prevState.settings.lastSyncAt) {
                 autoSyncController.refreshRemoteWriteRetry();
             }
             if (state.lastDataChangeAt === prevState.lastDataChangeAt) return;

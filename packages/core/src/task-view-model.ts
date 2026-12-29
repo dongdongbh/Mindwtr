@@ -1,6 +1,6 @@
 import { getAttachmentDisplayTitle } from './attachment-link-utils';
 import { isAttachmentKeptWithoutFile } from './unreachable-attachments';
-import { isNeverUploadedAttachmentRefusedHere } from './attachment-upload-refusal';
+import { getAttachmentUploadNoteKey } from './attachment-upload-refusal';
 import { formatI18nTemplate, tFallback } from './i18n';
 import { formatRecurrenceLabel, formatRecurrencePreview, getRecurrenceStrategy, getRecurringTaskPreviewDate, isProjectedRecurringTask, isProjectedRecurringTaskId } from './recurrence';
 import { hasTimeComponent } from './date';
@@ -190,12 +190,13 @@ export function buildTaskViewModel(input: TaskViewModelInput): TaskViewRow[] {
             items: input.attachments.map((attachment) => {
                 const isMissing = attachment.kind === 'file' && (!attachment.uri || attachment.localStatus === 'missing');
                 const isDownloading = attachment.localStatus === 'downloading';
+                const uploadNote = getAttachmentUploadNoteKey(attachment);
                 const note = isDownloading
                     ? t('common.loading')
                     : isMissing && attachment.cloudKey && !isAttachmentKeptWithoutFile(attachment)
                         ? t('attachments.download')
                         : isMissing ? t('attachments.missing')
-                            : isNeverUploadedAttachmentRefusedHere(attachment) ? t('attachments.serverRefused') : null;
+                            : uploadNote && t(uploadNote);
                 return {
                     attachment,
                     title: getAttachmentDisplayTitle(attachment),

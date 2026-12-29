@@ -97,14 +97,14 @@ class AttachmentFileProvider : FileProvider()
 
 data class AttachmentRowView(
     val id: String, val kind: String, val title: String, val missing: Boolean, val canDownload: Boolean, val downloading: Boolean,
-    val editText: String?, val progress: Boolean, val percentage: Int?, val refused: Boolean,
+    val editText: String?, val progress: Boolean, val percentage: Int?, val uploadNote: String?,
 ) {
     companion object {
         fun list(json: JSONObject) = json.menuObjects("rows").map { row ->
             val progress = row.optJSONObject("progress")
             AttachmentRowView(row.getString("id"), row.getString("kind"), row.getString("title"), row.getBoolean("missing"),
                 row.getBoolean("canDownload"), row.getBoolean("downloading"), row.menuText("editText"), progress != null,
-                progress?.takeUnless { it.isNull("percentage") }?.getInt("percentage"), row.getBoolean("refused"))
+                progress?.takeUnless { it.isNull("percentage") }?.getInt("percentage"), row.menuText("uploadNote"))
         }
     }
 }
@@ -664,9 +664,9 @@ private fun AttachmentList(rows: List<AttachmentRowView>, enabled: Boolean, open
             Row(Modifier.fillMaxWidth().rnBorderBottom(c.border).padding(horizontal = 12.dp, vertical = 10.dp).testTag("attachment-row"),
                 verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f).padding(end = 10.dp).clickable(enabled = !row.downloading, role = Role.Button) { open(row.id) }
-                    .semantics { contentDescription = if (row.refused) "${row.title}, ${t("attachments.serverRefused")}" else row.title; if (row.downloading) disabled() }) {
+                    .semantics { contentDescription = row.uploadNote?.let { "${row.title}, ${t(it)}" } ?: row.title; if (row.downloading) disabled() }) {
                     Text(row.title, style = rnText(13, 600), color = c.tint, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    if (row.refused) Text(t("attachments.serverRefused"), style = rnText(12, 400), color = c.secondaryText, modifier = Modifier.padding(top = 2.dp))
+                    row.uploadNote?.let { Text(t(it), style = rnText(12, 400), color = c.secondaryText, modifier = Modifier.padding(top = 2.dp)) }
 
                     if (row.progress) LinearProgressIndicator(progress = { (row.percentage ?: 0) / 100f }, color = c.tint, trackColor = c.border,
                         modifier = Modifier.padding(top = 4.dp).fillMaxWidth().height(3.dp))
@@ -703,17 +703,18 @@ fun ProjectAttachments(model: InboxViewModel, projectId: String) = with(model.at
 
     LaunchedEffect(projectId, downloading) { while (downloading.isNotEmpty()) { delay(500); readProject(projectId) } }
     val rows = if (this.projectId == projectId) projectRows else emptyList()
-    val canEdit = this.projectId == projectId && projectCanEdit && !model.busy
+    val looksEditable = this.projectId == projectId && projectCanEdit
+    val canEdit = looksEditable && !model.busy
     Column(Modifier.fillMaxWidth().background(c.cardBg).rnBorderBottom(c.border).testTag("project-details-attachments")
         .padding(horizontal = 16.dp, vertical = 12.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(t("attachments.title"), style = rnText(14, 700), color = c.text, modifier = Modifier.weight(1f).semantics { heading() })
-            SmallButton(t("attachments.addFile"), canEdit, "project-attachment-add-file") { pickFile.launch(arrayOf("*/*")) }
+            SmallButton(t("attachments.addFile"), canEdit, "project-attachment-add-file", looksEnabled = looksEditable) { pickFile.launch(arrayOf("*/*")) }
             Spacer(Modifier.width(8.dp))
-            SmallButton(t("attachments.addLink"), canEdit, "project-attachment-add-link") { openLink(owner) }
+            SmallButton(t("attachments.addLink"), canEdit, "project-attachment-add-link", looksEnabled = looksEditable) { openLink(owner) }
         }
         if (rows.isNotEmpty()) AttachmentList(rows, true, open = { open(owner, it) }, download = { download(owner, it) }, top = 10) { row ->
-            Text(t("attachments.remove"), style = rnText(12, 700), color = c.secondaryText, modifier = Modifier.fade(if (canEdit) 1f else 0.5f)
+            Text(t("attachments.remove"), style = rnText(12, 700), color = c.secondaryText, modifier = Modifier.fade(if (looksEditable) 1f else 0.5f)
                 .clickable(enabled = canEdit, role = Role.Button) { remove(owner, row.id) })
         }
     }

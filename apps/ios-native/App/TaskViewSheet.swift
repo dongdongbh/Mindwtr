@@ -1791,8 +1791,8 @@ struct TaskViewSheet: View {
                         } label: {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(entry.text("title")).rnFont(14)
-                                if entry.flag("refused") {
-                                    Text(strings.text("attachments.serverRefused")).rnFont(12).foregroundStyle(palette.secondary)
+                                if !entry.text("uploadNote").isEmpty {
+                                    Text(strings.text(entry.text("uploadNote"))).rnFont(12).foregroundStyle(palette.secondary)
                                 }
                             }
                             .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
@@ -1800,8 +1800,8 @@ struct TaskViewSheet: View {
                         }
                         .foregroundStyle(palette.tint)
                         .disabled(frozen || entry.flag("disabled"))
-                        .accessibilityLabel(entry.flag("refused")
-                            ? entry.text("title") + ", " + strings.text("attachments.serverRefused") : entry.text("title"))
+                        .accessibilityLabel(entry.text("uploadNote").isEmpty
+                            ? entry.text("title") : entry.text("title") + ", " + strings.text(entry.text("uploadNote")))
                         .accessibilityIdentifier("task-attachment-open-" + entry.text("id"))
                     } else {
                         Text(entry.text("title")).rnFont(14).frame(maxWidth: .infinity, alignment: .leading)

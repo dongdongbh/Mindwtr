@@ -59,7 +59,7 @@ it('shares RN filter options, token order, active chips, and adapter fallback', 
         ...options.scope.map(({ label }) => label),
         ...options.areas.map(({ label }) => label),
     ]).toEqual(fixture.optionLabels);
-    expect(options.statuses.map(({ value }) => value)).toEqual(['inbox', 'next', 'waiting', 'someday', 'done', 'reference', 'archived']);
+    expect(options.statuses.map(({ value }) => value)).toEqual(['inbox', 'next', 'waiting', 'someday', 'reference', 'done', 'archived']);
     expect(options.due.map(({ value }) => value)).toEqual(['any', 'overdue', 'today', 'tomorrow', 'this_week', 'next_week', 'none']);
     expect(options.scope.map(({ value }) => value)).toEqual(['all', 'projects', 'tasks', 'project_tasks']);
     expect(options.areas.map(({ value }) => value)).toEqual(['all', 'none', 'area-work']);

@@ -634,6 +634,41 @@ describe('mobile attachment availability', () => {
     expect(memory.read(`${MANAGED}att-1.txt`)).toBeUndefined();
   });
 
+  it.each([true, false])('opens an edited File Sync file from the address of its checksum when the row has the address of the old file, encryption %s', async (encrypted) => {
+    const material: SyncKeyMaterial | undefined = encrypted
+      ? { key: new Uint8Array(32).fill(7), salt: new Uint8Array(16).fill(1), params: SYNC_CRYPTO_DEFAULT_KDF_PARAMS }
+      : undefined;
+    const fileHash = (await computeSha256Hex(REMOTE))!;
+    const oldKey = `attachments/att-1.${'a'.repeat(64)}.txt`;
+    const rightKey = `attachments/att-1.${fileHash}.txt`;
+    const { availability, common, memory, lines, installAttachmentFileGeneration } = setup({ storage: { [SYNC_BACKEND_KEY]: 'file', [SYNC_PATH_KEY]: 'file:///sync/data.json' }, material });
+    installAttachmentFileGeneration.mockImplementation(async (stagedPath, targetPath) => {
+      if (await computeSha256Hex(memory.read(stagedPath)!) !== fileHash) throw new Error('The download has other content');
+      await memory.fs.move(stagedPath, targetPath);
+      return { status: 'installed' };
+    });
+    const requested = remoteAttachment({ cloudKey: oldKey, fileHash });
+    memory.put(`file:///sync/${oldKey}`, await common.sealAttachmentBytesForUpload(new Uint8Array([1, 2, 3]), material ?? null, oldKey));
+    const downloadLogs = () => lines.filter(({ extra }) => extra?.releaseCheck === 'v1.4.2/attachment-download-by-checksum');
+    expect(await availability.ensureAttachmentAvailable(requested)).toBeNull();
+    expect(lines.filter(({ message }) => message === 'Failed to make attachment att-1 available from sync folder')).toHaveLength(1);
+    if (encrypted) expect(lines.at(-1)?.extra?.error).toContain('Integrity validation failed');
+    const correctKey = `attachments/att-2.${fileHash}.txt`;
+    memory.put(`file:///sync/${correctKey}`, await common.sealAttachmentBytesForUpload(REMOTE, material ?? null, correctKey));
+    expect(await availability.ensureAttachmentAvailable(remoteAttachment({ id: 'att-2', cloudKey: correctKey, fileHash }))).not.toBeNull();
+    expect(downloadLogs()).toEqual([]);
+    memory.put(`file:///sync/${rightKey}`, await common.sealAttachmentBytesForUpload(REMOTE, material ?? null, rightKey));
+
+    installAttachmentFileGeneration.mockImplementationOnce(async (stagedPath) => ({ status: 'conflict', preservedPath: stagedPath }) as never);
+    expect(await availability.ensureAttachmentAvailableDetailed(requested)).toEqual({ status: 'generation-conflict' });
+    expect(downloadLogs()).toEqual([]);
+
+    const uri = `${MANAGED}${oldKey.split('/')[1]}`;
+    expect(await availability.ensureAttachmentAvailable(requested)).toEqual({ ...requested, uri, localStatus: 'available' });
+    expect(memory.read(uri)).toEqual(REMOTE);
+    expect(downloadLogs()).toHaveLength(1);
+  });
+
   it('never deletes local bytes when a download fails', async () => {
     const { availability, memory, webdavGetFile } = setup({ storage: webdav });
     webdavGetFile.mockRejectedValueOnce(Object.assign(new Error('Server error'), { status: 500 }));

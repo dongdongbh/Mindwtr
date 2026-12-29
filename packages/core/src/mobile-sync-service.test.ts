@@ -1,3 +1,5 @@
+import { createAutoSyncController } from './auto-sync-controller';
+import { computeSha256Hex } from './attachment-hash';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DOMParser } from '@xmldom/xmldom';
 
@@ -22,7 +24,7 @@ import { getBaseSyncUrl, getCloudBaseUrl } from './attachment-paths';
 import { createWebdavCapabilityProofStore } from './webdav-capability-proof';
 import { SYNC_BACKEND_KEY, SYNC_ENCRYPTION_KEY_KEY, SYNC_ENCRYPTION_STATE_KEY, WEBDAV_PASSWORD_KEY, WEBDAV_URL_KEY, WEBDAV_USERNAME_KEY, CLOUD_PROVIDER_KEY, CLOUD_URL_KEY, CLOUD_TOKEN_KEY, SYNC_PATH_KEY } from './sync-storage-keys';
 import type { AppData, Attachment } from './types';
-import { createAttachmentUploadFailureLedger, recordNeverUploadedAttachmentRefusal } from './attachment-upload-refusal';
+import { clearAttachmentUploadGiveUps, createAttachmentUploadFailureLedger, getAttachmentUploadNoteKey, getHeldUploadRetryAt, recordNeverUploadedAttachmentRefusal } from './attachment-upload-refusal';
 import { consoleLogger, setLogger } from './logger';
 import { findPendingAttachmentUploads } from './sync-helpers';
 import * as payloadTrace from './sync-payload-trace';
@@ -189,14 +191,18 @@ const createFakeHost = (options: FakeOptions = {}) => {
   return { host, values, secrets, logs, syncErrors, store, remote, fenceOwners, saved, encryption };
 };
 
-const useRealAttachmentBackends = <Lease>(host: MobileSyncServiceHost<Lease>, uri: string, onFilePublished: () => void, core: Partial<MobileAttachmentBackendsCoreFunctions> = {}) => {
+const useRealAttachmentBackends = <Lease>(host: MobileSyncServiceHost<Lease>, uri: string, onFilePublished: () => void, core: Partial<MobileAttachmentBackendsCoreFunctions> = {},
+  limits: Pick<Parameters<typeof createMobileAttachmentBackends>[0], 'maxWebdavBufferedUploadBytes' | 'maxCloudBufferedUploadBytes' | 'maxDropboxBufferedUploadBytes'> = {}) => {
   const memory = createMemoryFileSystem({});
   memory.put(uri, new Uint8Array([1, 2, 3]));
   const { log } = createRecordingLog();
   const files = createMobileAttachmentFiles({ fs: memory.fs, storage: host.storage, getSecureConfigValue: host.getSecureConfigValue, log,
     fetch: host.fetch, dropboxAuth: host.dropboxAuth, core: { isSandboxMode: () => false } });
   const installer = {
-    installAttachmentFileGeneration: async () => ({ status: 'installed' as const }),
+    installAttachmentFileGeneration: async (stagedPath: string, targetPath: string) => {
+      await memory.fs.move(stagedPath, targetPath);
+      return { status: 'installed' as const };
+    },
     recoverFileSyncAttachmentPublications: async () => undefined,
     reserveFileSyncAttachmentPublication: async (targetPath: string) => ({ operationId: 'op-1', stagedPath: `${targetPath}.stage`, targetPath }),
     claimFileSyncAttachmentPublication: async () => undefined,
@@ -213,7 +219,7 @@ const useRealAttachmentBackends = <Lease>(host: MobileSyncServiceHost<Lease>, ur
   };
   const common = createMobileAttachmentCommon({ fs: memory.fs, files, crypto: defaultSyncCryptoPrimitives, encryption: host.encryption, installer,
     installerMayBeMissing: () => false, timersPaused: () => true, uploads: { createUploadTask: () => null } });
-  const backends = createMobileAttachmentBackends({ fs: memory.fs, files, common, installer, log, core: { withRetry: (operation) => operation(), ...core } });
+  const backends = createMobileAttachmentBackends({ ...limits, fs: memory.fs, files, common, installer, log, core: { withRetry: (operation) => operation(), ...core } });
   host.attachments = {
     ...host.attachments,
     syncWebdav: (data, config, signal, options) => backends.syncWebdavAttachments(data, config, getBaseSyncUrl(config.url), signal, options),
@@ -2155,13 +2161,342 @@ describe('a readable attachment on a phone that an earlier version locked', () =
   describe.each(Object.keys(BACKENDS) as (keyof typeof BACKENDS)[])('on %s', (backend) => {
     describe.each(['missing', 'readable'] as const)('when the library there is %s', (library) => {
       it.each(['this location', 'another location'] as const)('is never uploaded while the lock belongs to %s', async (lock) => {
-        expect(await syncTwice(backend, lock, library)).toEqual({ attachments: [], documents: [] });
+        expect(await syncTwice(backend, lock, library)).toEqual({ attachments: [], documents: backend === 'self-hosted' ? ['self-hosted'] : [] });
       });
 
       it('is uploaded when the phone does not encrypt', async () => {
         expect((await syncTwice(backend, 'none', library)).attachments).toEqual([backend]);
       });
     });
+  });
+});
+
+describe('an attached file that cannot upload from this phone', () => {
+  const at = '2026-09-01T00:00:00.000Z';
+  const LIMIT = 3;
+  const BIG = `${MANAGED}big.txt`;
+  const SMALL = `${MANAGED}small.txt`;
+  const BACKENDS = {
+    File: { [SYNC_BACKEND_KEY]: 'file', [SYNC_PATH_KEY]: 'file:///sdcard/Mindwtr/data.json' },
+    WebDAV: WEBDAV_VALUES,
+    Dropbox: { [SYNC_BACKEND_KEY]: 'cloud', [CLOUD_PROVIDER_KEY]: 'dropbox' },
+    'self-hosted': { [SYNC_BACKEND_KEY]: 'cloud', [CLOUD_PROVIDER_KEY]: 'selfhosted', [CLOUD_URL_KEY]: 'https://sync.example.com' },
+  };
+  const names = Object.keys(BACKENDS) as (keyof typeof BACKENDS)[];
+  const row = (id: string, uri: string, patch: Partial<Attachment> = {}): Attachment => (
+    { id, kind: 'file', title: `${id}.txt`, uri, localStatus: 'available', createdAt: at, updatedAt: at, ...patch });
+  const task = (id: string, attachments?: Attachment[]) => (
+    { id, title: id, status: 'inbox', tags: [], contexts: [], createdAt: at, updatedAt: at, attachments }) as AppData['tasks'][number];
+
+  const createPhone = (backend: keyof typeof BACKENDS, attachments: Attachment[]) => {
+    const { host, logs } = createFakeHost({
+      values: BACKENDS[backend], dropboxAppKey: 'app-key', secrets: { [WEBDAV_PASSWORD_KEY]: 'made-up', [CLOUD_TOKEN_KEY]: 'made-up' },
+    });
+    const library = {
+      local: { ...emptyData(), tasks: [task('typed-here'), task('with-files', attachments)] } as AppData,
+      server: { ...emptyData(), tasks: [task('typed-there')] } as AppData,
+      documents: 0, uploads: 0, triedAt: [] as number[], uploadError: null as Error | null,
+    };
+    const countUpload = () => {
+      library.triedAt.push(Date.now());
+      if (library.uploadError) throw library.uploadError;
+      library.uploads += 1;
+    };
+    host.localData.getData = async () => structuredClone(library.local);
+    host.localData.saveData = async (data) => { library.local = structuredClone(data); };
+    const writeDocument = (data: AppData) => { library.documents += 1; library.server = structuredClone(data); };
+    const etag = () => `"${library.documents}"`;
+    Object.assign(host.core!, {
+      performSyncCycle, getInMemoryAppDataSnapshot: () => structuredClone(library.local),
+      webdavGetSyncDocument: async () => ({ state: 'data', data: library.server, exists: true, strongEtag: etag() }),
+      webdavPutSyncDocument: async (_url: string, data: AppData) => { writeDocument(data); return { etag: etag() }; },
+      cloudGetJson: async () => library.server,
+      cloudPutJson: async (_url: string, data: AppData) => { writeDocument(data); return {}; },
+      downloadDropboxAppData: async () => ({ data: library.server, rev: etag() }),
+      uploadDropboxAppData: async (_token: string, data: AppData) => { writeDocument(data); return { rev: etag() }; },
+      getDropboxAppDataMetadata: async () => ({ rev: etag() }),
+      webdavHeadFile: async () => ({ exists: true, fingerprint: `webdav:v1:etag=${etag()}`, etag: etag(), lastModified: null, contentLength: null }),
+      cloudHeadJson: async () => ({ exists: true, fingerprint: `cloud:v1:etag=${etag()}`, etag: etag(), lastModified: null, contentLength: null }),
+    });
+    host.fileSync.readVersioned = async () => ({ data: library.server, fingerprint: `file:v1:${library.documents}`, needsRepair: false });
+    host.fileSync.write = async (_path, data) => { writeDocument(data); };
+    const upload = async () => { countUpload(); return { rev: '1' }; };
+    const download = async () => new Uint8Array(LIMIT + 1).fill(9).buffer as ArrayBuffer;
+    const { memory } = useRealAttachmentBackends(host, SMALL, countUpload, {
+      maxFileSyncBufferedPlaintextBytes: () => LIMIT,
+      webdavMakeDirectory: async () => undefined,
+      webdavFileExists: async () => true, cloudAttachmentExists: async () => true,
+      listDropboxFolderFiles: async () => [],
+      webdavHeadFile: (async () => ({ exists: false, fingerprint: null, etag: null, lastModified: null, contentLength: null })) as never,
+      webdavPutFileVersioned: upload as never, cloudPutFile: upload as never,
+      getDropboxFileMetadata: async () => ({ rev: null }), uploadDropboxFileVersioned: upload,
+      webdavGetFile: download, cloudGetFile: download, downloadDropboxFile: download,
+    }, { maxWebdavBufferedUploadBytes: LIMIT, maxCloudBufferedUploadBytes: LIMIT, maxDropboxBufferedUploadBytes: LIMIT });
+    memory.put(BIG, new Uint8Array(LIMIT + 1).fill(9));
+    const service = createMobileSyncService(host);
+    const sync = async (options: Parameters<typeof service.performMobileSync>[1] = {}) => {
+      const result = await service.performMobileSync(undefined, { manual: true, ...options });
+      service.__mobileSyncTestUtils.clearFollowUpForTests();
+      return result;
+    };
+    const sentRows = () => library.server.tasks.find((each) => each.id === 'with-files')?.attachments ?? [];
+    const kept = (id: string) => library.local.tasks.find((each) => each.id === 'with-files')!.attachments!.find((each) => each.id === id)!;
+    return { service, library, memory, sync, sentRows, kept, logs };
+  };
+
+  beforeEach(clearAttachmentUploadGiveUps);
+  afterEach(clearAttachmentUploadGiveUps);
+
+  it.each(names)('does not stop the other changes on %s, and says that the file is too large', async (backend) => {
+    const phone = createPhone(backend, [row('big', BIG), row('small', SMALL)]);
+
+    expect(await phone.sync()).toMatchObject({ success: true });
+
+    expect(phone.library.server.tasks.map((each) => each.id).sort()).toEqual(['typed-here', 'typed-there', 'with-files']);
+    expect(phone.library.local.tasks.map((each) => each.id).sort()).toEqual(['typed-here', 'typed-there', 'with-files']);
+    expect(phone.sentRows().map((each) => each.id)).toEqual(['small']);
+    expect(phone.library.uploads).toBe(1);
+    expect(phone.kept('big')).toEqual(row('big', BIG));
+    expect(phone.memory.read(BIG)).toEqual(new Uint8Array(LIMIT + 1).fill(9));
+    expect(phone.memory.calls.filter((call) => /^(readBytes|readBytesRange|copy|sha256|writeBytes|move|delete) /.test(call) && call.includes('big'))).toEqual([]);
+    expect(getAttachmentUploadNoteKey(phone.kept('big'))).toBe('attachments.fileTooLarge');
+    expect(getAttachmentUploadNoteKey(phone.kept('small'))).toBeNull();
+    expect(getHeldUploadRetryAt()).toBeUndefined();
+  });
+
+  it.each(names)('is not tried again on %s until the file gets smaller', async (backend) => {
+    const phone = createPhone(backend, [row('big', BIG)]);
+    for (let round = 0; round < 3; round += 1) expect(await phone.sync()).toMatchObject({ success: true });
+    expect(phone.library.uploads).toBe(0);
+    expect(getHeldUploadRetryAt()).toBeUndefined();
+    expect(getAttachmentUploadNoteKey(phone.kept('big'))).toBe('attachments.fileTooLarge');
+
+    phone.memory.put(BIG, new Uint8Array(LIMIT).fill(9));
+    expect(await phone.sync()).toMatchObject({ success: true });
+
+    expect(phone.library.uploads).toBe(1);
+    expect(phone.sentRows()).toMatchObject([{ id: 'big', cloudKey: expect.any(String) }]);
+    expect(getAttachmentUploadNoteKey(phone.kept('big'))).toBeNull();
+  });
+
+  it.each(names)('still refuses a move to %s without the file', async (backend) => {
+    const phone = createPhone(backend, [row('big', BIG)]);
+    await phone.sync();
+    const written = phone.library.documents;
+
+    const moved = await phone.sync({ activationProbe: true });
+
+    expect(moved.success).toBe(false);
+    expect(phone.library.documents).toBe(written);
+  });
+
+  it.each(names)('a synced file that grew over the limit on %s keeps its place on the server', async (backend) => {
+    const synced = row('big', BIG, { cloudKey: 'attachments/big.txt', fileHash: 'a'.repeat(64), contentRev: 1, contentSize: 2, contentMtimeMs: 1, size: 2 });
+    const phone = createPhone(backend, [synced]);
+    phone.library.server = { ...emptyData(), tasks: [task('typed-there'), task('with-files', [structuredClone(synced)])] };
+    phone.memory.put('file:///sdcard/Mindwtr/attachments/big.txt', new Uint8Array(2));
+
+    expect(await phone.sync()).toMatchObject({ success: true });
+
+    expect(phone.library.server.tasks.map((each) => each.id).sort()).toEqual(['typed-here', 'typed-there', 'with-files']);
+    expect(phone.sentRows()).toMatchObject([{ id: 'big', cloudKey: 'attachments/big.txt', fileHash: 'a'.repeat(64) }]);
+    expect(phone.sentRows()[0]!.deletedAt).toBeUndefined();
+    expect(phone.library.uploads).toBe(0);
+    expect(phone.memory.read(BIG)).toEqual(new Uint8Array(LIMIT + 1).fill(9));
+    expect(getAttachmentUploadNoteKey(phone.kept('big'))).toBe('attachments.fileTooLarge');
+  });
+
+  it.each(['WebDAV', 'Dropbox'] as const)('is not said of a large file that another device uploaded and %s downloaded here', async (backend) => {
+    const fileHash = (await computeSha256Hex(new Uint8Array(LIMIT + 1).fill(9)))!;
+    const onServer = row('big', '', { cloudKey: 'attachments/big.txt', fileHash, contentRev: 1, size: LIMIT + 1, localStatus: undefined });
+    const phone = createPhone(backend, []);
+    phone.library.local.tasks = phone.library.local.tasks.filter((each) => each.id === 'typed-here');
+    phone.library.server.tasks.push(task('with-files', [onServer]));
+
+    for (let round = 0; round < 4; round += 1) {
+      expect(await phone.sync()).toMatchObject({ success: true });
+      expect(getAttachmentUploadNoteKey(phone.kept('big'))).toBeNull();
+    }
+
+    expect(phone.kept('big')).toMatchObject({ localStatus: 'available', uri: expect.stringContaining('big') });
+    expect(phone.memory.read(phone.kept('big').uri)).toEqual(new Uint8Array(LIMIT + 1).fill(9));
+    expect(phone.sentRows()).toMatchObject([{ id: 'big', cloudKey: onServer.cloudKey, fileHash, contentRev: 1 }]);
+    expect(phone.library.uploads).toBe(0);
+  });
+
+  it.each(names)('is not said of a synced copy on %s whose size and time were never written down', async (backend) => {
+    const synced = row('big', BIG, { cloudKey: 'attachments/big.txt', fileHash: 'a'.repeat(64), contentRev: 1 });
+    const phone = createPhone(backend, [synced]);
+    phone.library.server.tasks.push(task('with-files', [synced]));
+    phone.memory.put('file:///sdcard/Mindwtr/attachments/big.txt', new Uint8Array(LIMIT + 1).fill(9));
+
+    for (let round = 0; round < 2; round += 1) {
+      const result = await phone.sync();
+      expect(result).toMatchObject({ success: true });
+      expect(result.fileAttachmentUploadBlocked).toBeUndefined();
+      expect(getAttachmentUploadNoteKey(phone.kept('big'))).toBeNull();
+    }
+
+    expect(phone.library.server.tasks.map((each) => each.id).sort()).toEqual(['typed-here', 'typed-there', 'with-files']);
+    expect(phone.sentRows()).toMatchObject([{ id: 'big', cloudKey: synced.cloudKey, fileHash: synced.fileHash }]);
+  });
+
+  it.each(names.flatMap((backend) => (['new', 'changed', 'too large'] as const).map((kind) => [backend, kind] as const)))(
+    'shows no sync conflict on %s while a %s file waits, nor after its upload', async (backend, kind) => {
+      const uri = kind === 'too large' ? BIG : SMALL;
+      const phone = createPhone(backend, [row('waits', uri)]);
+      let edits = 0;
+      const syncAfterAnEdit = async () => {
+        edits += 1;
+        phone.library.local.tasks[0] = {
+          ...phone.library.local.tasks[0]!, title: `edit ${edits}`, rev: edits, revBy: 'phone', updatedAt: new Date(Date.now() + edits).toISOString(),
+        };
+        const { success, stats } = await phone.sync();
+        const sent = phone.library.server.tasks.find((each) => each.id === 'typed-here')?.title === `edit ${edits}`;
+        return { success, sent, conflicts: stats?.tasks.conflicts, status: phone.library.local.settings.lastSyncStatus };
+      };
+      const clean = { success: true, sent: true, conflicts: 0, status: 'success' };
+      if (kind === 'changed') {
+        expect(await syncAfterAnEdit()).toEqual(clean);
+        const edited = new Uint8Array([4, 4]);
+        phone.memory.put(uri, edited);
+        Object.assign(phone.kept('waits'), { contentRev: 1, pendingContentUpload: true, fileHash: await computeSha256Hex(edited) });
+      }
+      const uploadsBefore = phone.library.uploads;
+      phone.library.uploadError = Object.assign(new Error('server busy'), { status: 503 });
+
+      for (let run = 0; run < 4; run += 1) expect(await syncAfterAnEdit()).toEqual(clean);
+      expect(getAttachmentUploadNoteKey(phone.kept('waits'))).toBe(kind === 'too large' ? 'attachments.fileTooLarge' : 'attachments.notUploadedYet');
+      expect(phone.library.uploads).toBe(uploadsBefore);
+
+      phone.library.uploadError = null;
+      if (kind === 'too large') phone.memory.put(uri, new Uint8Array([4, 4]));
+      for (let run = 0; run < 2; run += 1) expect(await syncAfterAnEdit()).toEqual(clean);
+      expect(phone.library.uploads).toBeGreaterThan(uploadsBefore);
+      expect(phone.sentRows()).toMatchObject([{ id: 'waits', cloudKey: expect.any(String) }]);
+      expect(getAttachmentUploadNoteKey(phone.kept('waits'))).toBeNull();
+    },
+  );
+
+  describe('a file that the server cannot take for hours', () => {
+    beforeEach(() => { vi.useFakeTimers({ now: Date.parse('2026-12-01T08:00:00.000Z'), toFake: ['Date', 'setTimeout', 'clearTimeout'] }); });
+    afterEach(() => { vi.useRealTimers(); });
+
+    const createApp = (backend: keyof typeof BACKENDS) => {
+      const phone = createPhone(backend, [row('small', SMALL)]);
+      phone.library.uploadError = Object.assign(new Error('server busy'), { status: 503 });
+      let running = 0;
+      const performSync = async (options?: Parameters<typeof phone.sync>[0]) => {
+        running += 1;
+        try { return await phone.service.performMobileSync(undefined, options); } finally { running -= 1; }
+      };
+      const wait = async (minutes: number) => {
+        for (const until = Date.now() + minutes * 60_000; Date.now() < until;) {
+          await vi.advanceTimersByTimeAsync(running > 0 ? 1 : 10_000);
+          await new Promise((resolve) => { setImmediate(resolve); });
+        }
+      };
+      const openApp = () => {
+        const triggers = createMobileSyncTriggers({
+          initialAppState: 'active', performSync: () => performSync(), abortSync: () => undefined, flushPendingSave: async () => undefined,
+          reconcileBackgroundSync: () => undefined, readStoredBackend: async () => BACKENDS[backend][SYNC_BACKEND_KEY], resolveSupportedBackend: (raw) => raw ?? 'off',
+          getSyncChangeFingerprint: () => JSON.stringify(phone.library.local.tasks.map((each) => each.title)),
+          isLikelyOfflineSyncError: () => false, classifySyncFailure: () => 'unknown', reportError: (error) => { throw error; },
+          logWarn: () => undefined, showSyncIssue: () => undefined,
+        });
+        triggers.start();
+        return triggers;
+      };
+      return { ...phone, openApp, performSync, wait, triggers: openApp() };
+    };
+    const minutesBetweenTries = (triedAt: number[]) => (
+      triedAt.slice(1).map((at, index) => Math.floor((at - triedAt[index]!) / 60_000)).filter((minutes) => minutes > 0));
+    const failUntilTheAppStopsTrying = async (app: ReturnType<typeof createApp>) => {
+      app.triggers.requestSync(0);
+      await app.wait(3 * 60);
+      expect(minutesBetweenTries(app.library.triedAt)).toEqual([1, 2, 4, 8, 10, 10]);
+      expect(getAttachmentUploadNoteKey(app.kept('small'))).toBe('attachments.notUploadedYet');
+      expect(app.sentRows()).toEqual([]);
+      app.library.uploadError = null;
+      await app.wait(60);
+      expect(app.library.uploads).toBe(0);
+    };
+    const expectUploaded = (app: ReturnType<typeof createApp>) => {
+      expect(app.library.uploads).toBe(1);
+      expect(app.sentRows()).toMatchObject([{ id: 'small', cloudKey: expect.any(String) }]);
+      expect(getAttachmentUploadNoteKey(app.kept('small'))).toBeNull();
+    };
+    const normalSyncs: Record<string, (app: ReturnType<typeof createApp>) => void> = {
+      'a change': (app) => {
+        app.library.local.tasks[0]!.title = 'edited';
+        app.triggers.handleStoreChange({ lastDataChangeAt: 2 }, { lastDataChangeAt: 1 });
+      },
+      'an app start': (app) => {
+        app.triggers.dispose();
+        clearAttachmentUploadGiveUps();
+        app.openApp().requestSync();
+      },
+      'a manual sync': (app) => { void app.performSync({ manual: true }); },
+    };
+
+    it.each(names.flatMap((backend) => Object.keys(normalSyncs).map((name) => [backend, name] as const)))(
+      'is tried six times by itself on %s, and goes up at the next normal sync: %s', async (backend, name) => {
+        const app = createApp(backend);
+        await failUntilTheAppStopsTrying(app);
+
+        normalSyncs[name]!(app);
+        await app.wait(1);
+
+        expectUploaded(app);
+      });
+
+    it.each(names)('goes up on %s when the app comes to the front', async (backend) => {
+      const app = createApp(backend);
+      app.triggers.requestSync(0);
+      await app.wait(3 * 60);
+      app.triggers.handleAppStateChange('background');
+      await app.wait(60);
+      app.library.uploadError = null;
+      expect(app.library.uploads).toBe(0);
+
+      app.triggers.handleAppStateChange('active');
+      await app.wait(1);
+
+      expectUploaded(app);
+    });
+
+    it.each(names)('is tried at every periodic sync on %s, and goes up at the first one that the server accepts', async (backend) => {
+      const app = createApp(backend);
+      const controller = createAutoSyncController({
+        performSync: () => app.performSync(), flushPendingSave: async () => undefined, isRuntimeActive: () => true,
+        reportError: (_label, error) => { throw error; }, periodicSyncIntervalMs: 15 * 60_000,
+      });
+      controller.scheduleInitialSync();
+      await app.wait(3 * 60);
+      expect(app.library.triedAt.filter((at) => at > Date.now() - 60 * 60_000).length).toBeGreaterThanOrEqual(3);
+      app.library.uploadError = null;
+
+      await app.wait(16);
+      controller.dispose();
+
+      expectUploaded(app);
+    });
+  });
+
+  it.each(names)('new content that waits and grew over the limit on %s leaves the copy on the server alone', async (backend) => {
+    const onServer = row('big', BIG, { cloudKey: 'attachments/big.txt', fileHash: 'a'.repeat(64), contentRev: 1, size: 2 });
+    const phone = createPhone(backend, [{ ...onServer, fileHash: 'b'.repeat(64), contentRev: 2, contentSize: 3, contentMtimeMs: 1, pendingContentUpload: true }]);
+    phone.library.server = { ...emptyData(), tasks: [task('typed-there'), task('with-files', [onServer])] };
+
+    for (let round = 0; round < 3; round += 1) expect(await phone.sync()).toMatchObject({ success: true });
+
+    expect(phone.library.server.tasks.map((each) => each.id).sort()).toEqual(['typed-here', 'typed-there', 'with-files']);
+    expect(phone.sentRows()).toMatchObject([{ id: 'big', cloudKey: onServer.cloudKey, fileHash: onServer.fileHash, contentRev: 1 }]);
+    expect(phone.sentRows()[0]!.deletedAt).toBeUndefined();
+    expect(phone.kept('big')).toMatchObject({ uri: BIG, fileHash: 'b'.repeat(64), pendingContentUpload: true });
+    expect(phone.library.uploads).toBe(0);
+    expect(getAttachmentUploadNoteKey(phone.kept('big'))).toBe('attachments.fileTooLarge');
+    expect(getHeldUploadRetryAt()).toBeUndefined();
   });
 });
 

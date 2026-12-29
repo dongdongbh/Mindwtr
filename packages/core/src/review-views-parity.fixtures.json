@@ -3531,12 +3531,12 @@
        false
       ],
       [
-       "n-van",
+       "n-pack",
        false,
        false
       ],
       [
-       "n-pack",
+       "n-van",
        false,
        false
       ],
@@ -6429,8 +6429,8 @@
       "Next",
       "Waiting",
       "Someday",
-      "Done",
       "Reference",
+      "Done",
       "Cancel"
      ],
      "headers": [
@@ -6703,11 +6703,11 @@
        false
       ],
       [
-       "Done",
+       "Reference",
        false
       ],
       [
-       "Reference",
+       "Done",
        false
       ]
      ],

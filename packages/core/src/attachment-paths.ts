@@ -39,6 +39,15 @@ const FILE_SYNC_GENERATION_CLOUD_KEY_PATTERN = /^attachments\/[^/]+\.[a-f0-9]{64
 export const isFileSyncGenerationCloudKey = (value: unknown): value is string =>
     typeof value === 'string' && FILE_SYNC_GENERATION_CLOUD_KEY_PATTERN.test(value);
 
+export const isFileSyncGenerationOfOtherContent = (cloudKey: string | undefined, fileHash: string | undefined): boolean =>
+    isFileSyncGenerationCloudKey(cloudKey) && !cloudKey.includes(`.${fileHash?.trim().toLowerCase()}`);
+
+export const correctedFileSyncDownloadKey = ({ cloudKey, fileHash }: Pick<Attachment, 'cloudKey' | 'fileHash'>): string | undefined => {
+    const checksum = fileHash?.trim().toLowerCase();
+    if (!isSha256Hex(checksum) || !isFileSyncGenerationOfOtherContent(cloudKey, checksum)) return undefined;
+    return cloudKey?.replace(/\.[a-f0-9]{64}(?=(?:\.[a-z0-9]{1,8})?$)/, `.${checksum}`);
+};
+
 
 export const getBaseSyncUrl = (fullUrl: string): string => {
     const trimmed = fullUrl.replace(/\/+$/, '');

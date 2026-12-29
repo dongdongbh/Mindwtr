@@ -3,13 +3,13 @@ import type { AppData, Attachment } from './types';
 import { computeSha256Hex } from './attachment-hash';
 import { mergeAppData } from './sync';
 import { findPendingAttachmentUploads, sanitizeAppDataForRemote } from './sync-helpers';
-import { clearAttachmentUploadGiveUps, recordNeverUploadedAttachmentRefusal } from './attachment-upload-refusal';
+import { clearAttachmentUploadGiveUps, getAttachmentUploadNoteKey, recordNeverUploadedAttachmentRefusal } from './attachment-upload-refusal';
 import { createMobileAttachmentAvailability } from './mobile-attachment-availability';
 import { SYNC_BACKEND_KEY, WEBDAV_URL_KEY, WEBDAV_USERNAME_KEY } from './sync-storage-keys';
 import { buildFileSyncGenerationCloudKey } from './attachment-paths';
 import { DropboxConflictError, DropboxFileNotFoundError } from './dropbox';
 import { WebDavRemoteWriteConflictError } from './webdav';
-import { createAttachmentTransferAdmission, WebdavHostUploadLimitError } from './attachment-transfer';
+import { createAttachmentTransferAdmission } from './attachment-transfer';
 import { ResponseTooLargeError } from './http-utils';
 import { createMobileAttachmentFiles, type MobileAttachmentSafPort } from './mobile-attachment-files';
 import { createMobileAttachmentCommon, type MobileAttachmentUploadTask } from './mobile-attachment-common';
@@ -272,7 +272,7 @@ describe('WebDAV attachment pass', () => {
     ['pending prepare identity', { cloudKey: 'attachments/att-1.txt', pendingContentUpload: true }, 'prepare'],
     ['prepare content hash', { cloudKey: 'attachments/att-1.txt', fileHash: 'a'.repeat(64), contentSize: 1, contentMtimeMs: 0 }, 'prepare'],
     ['foreign source migration', { uri: 'file:///data/files/provider-copy.txt' }, undefined],
-  ] as const)('refuses an encrypted host wire cap +1 before copying, hashing or sealing for %s', async (_name, overrides, phase) => {
+  ] as const)('keeps a file of the encrypted host wire cap +1 here without copying, hashing or sealing it for %s', async (_name, overrides, phase) => {
     const requests = stubWebdavServer(() => new Response(null, { status: 201 }));
     const seal = vi.fn(defaultSyncCryptoPrimitives.aesGcmSeal);
     const { backends, memory, files, lines } = setup({
@@ -289,7 +289,9 @@ describe('WebDAV attachment pass', () => {
     const hash = vi.spyOn(files, 'computeAttachmentFileHash');
 
     await expect(backends.syncWebdavAttachments(input, webdavConfig, BASE_URL, undefined, { material, phase }))
-      .rejects.toBeInstanceOf(WebdavHostUploadLimitError);
+      .resolves.toBe(false);
+    expect(getAttachmentUploadNoteKey(input.tasks[0].attachments![0])).toBe('attachments.fileTooLarge');
+
 
     expect(input).toEqual(before);
     expect(memory.read(uri)).toEqual(source);
@@ -298,10 +300,7 @@ describe('WebDAV attachment pass', () => {
     expect(seal).not.toHaveBeenCalled();
     expect(memory.calls.filter((call) => /^(readBytes|readBytesRange|copy|sha256|writeBytes|move|delete) /.test(call))).toEqual([]);
     expect(requests.filter((request) => ['MKCOL', 'PUT', 'DELETE'].includes(request.method))).toEqual([]);
-    expect(lines.filter((line) => line.extra?.releaseCheck === 'v1.3.5/webdav-host-upload-limit')).toEqual([{
-      level: 'warn', message: 'WebDAV host upload admission refused',
-      extra: { releaseCheck: 'v1.3.5/webdav-host-upload-limit', operation: 'upload', outcome: 'refused' },
-    }]);
+    expect(lines.some((line) => line.extra?.releaseCheck === 'v1.3.5/webdav-host-upload-limit')).toBe(false);
   });
 
   it.each([
@@ -309,7 +308,7 @@ describe('WebDAV attachment pass', () => {
     ['pending prepare identity', { cloudKey: 'attachments/att-1.txt', pendingContentUpload: true }, 'prepare'],
     ['pending post-merge upload', { cloudKey: 'attachments/att-1.txt', fileHash: 'a'.repeat(64), pendingContentUpload: true }, 'post-merge'],
     ['foreign source migration', { uri: 'file:///data/files/provider-copy.txt' }, undefined],
-  ] as const)('refuses an empty encrypted upload below the envelope cap before local IO for %s', async (_name, overrides, phase) => {
+  ] as const)('keeps an empty file here without local IO when its encrypted form is over the cap for %s', async (_name, overrides, phase) => {
     const requests = stubWebdavServer(() => new Response(null, { status: 201 }));
     const seal = vi.fn(defaultSyncCryptoPrimitives.aesGcmSeal);
     const { backends, memory, lines } = setup({
@@ -324,7 +323,9 @@ describe('WebDAV attachment pass', () => {
     const before = structuredClone(input);
 
     await expect(backends.syncWebdavAttachments(input, webdavConfig, BASE_URL, undefined, { material, phase }))
-      .rejects.toBeInstanceOf(WebdavHostUploadLimitError);
+      .resolves.toBe(false);
+    expect(getAttachmentUploadNoteKey(input.tasks[0].attachments![0])).toBe('attachments.fileTooLarge');
+
 
     expect(input).toEqual(before);
     expect(memory.read(uri)).toEqual(new Uint8Array(0));
@@ -332,10 +333,10 @@ describe('WebDAV attachment pass', () => {
     expect(seal).not.toHaveBeenCalled();
     expect(memory.calls.filter((call) => /^(readBytes|readBytesRange|copy|sha256|writeBytes|move|delete) /.test(call))).toEqual([]);
     expect(requests.filter((request) => ['MKCOL', 'PUT', 'DELETE'].includes(request.method))).toEqual([]);
-    expect(lines.filter((line) => line.extra?.releaseCheck === 'v1.3.5/webdav-host-upload-limit')).toHaveLength(1);
+    expect(lines.some((line) => line.extra?.releaseCheck === 'v1.3.5/webdav-host-upload-limit')).toBe(false);
   });
 
-  it.each(['copy', 'read'] as const)('refuses encrypted snapshot growth at %s before sealing or remote mutation', async (growth) => {
+  it.each(['copy', 'read'] as const)('keeps a file here that grows at %s, before sealing or remote mutation', async (growth) => {
     const requests = stubWebdavServer(() => new Response(null, { status: 201 }));
     const seal = vi.fn(defaultSyncCryptoPrimitives.aesGcmSeal);
     const { backends, memory, files } = setup({
@@ -361,7 +362,9 @@ describe('WebDAV attachment pass', () => {
     const before = structuredClone(input);
 
     await expect(backends.syncWebdavAttachments(input, webdavConfig, BASE_URL, undefined, { material }))
-      .rejects.toBeInstanceOf(WebdavHostUploadLimitError);
+      .resolves.toBe(false);
+    expect(getAttachmentUploadNoteKey(input.tasks[0].attachments![0])).toBeNull();
+
 
     expect(input).toEqual(before);
     expect(memory.read(LOCAL_URI)).toEqual(LOCAL);
@@ -419,7 +422,7 @@ describe('WebDAV attachment pass', () => {
     ['pending post-merge upload', { cloudKey: 'attachments/att-1.txt', fileHash: 'a'.repeat(64), pendingContentUpload: true }, 'post-merge'],
     ['pending prepare identity', { cloudKey: 'attachments/att-1.txt', pendingContentUpload: true }, 'prepare'],
     ['prepare content hash', { cloudKey: 'attachments/att-1.txt', fileHash: 'a'.repeat(64), contentSize: 1, contentMtimeMs: 0 }, 'prepare'],
-  ] as const)('refuses a >16MiB source before reads/copies/writes for %s', async (_name, overrides, phase) => {
+  ] as const)('keeps a >16MiB source here without reads/copies/writes for %s', async (_name, overrides, phase) => {
     const requests = stubWebdavServer(() => new Response(null, { status: 201 }));
     const { backends, memory, lines, files } = setup({
       maxWebdavBufferedUploadBytes: 8 * 1024 * 1024,
@@ -437,20 +440,19 @@ describe('WebDAV attachment pass', () => {
     const before = structuredClone(input);
 
     await expect(backends.syncWebdavAttachments(input, webdavConfig, BASE_URL, undefined, { phase }))
-      .rejects.toBeInstanceOf(WebdavHostUploadLimitError);
+      .resolves.toBe(false);
+    expect(getAttachmentUploadNoteKey(input.tasks[0].attachments![0])).toBe('attachments.fileTooLarge');
+
 
     expect(input).toEqual(before);
     expect(memory.read(LOCAL_URI)).toEqual(LOCAL);
     expect(hash).not.toHaveBeenCalled();
     expect(memory.calls.filter((call) => /^(readBytes|readBytesRange|copy|sha256|writeBytes|move|delete) /.test(call))).toEqual([]);
     expect(requests.filter((request) => ['MKCOL', 'PUT', 'DELETE'].includes(request.method))).toEqual([]);
-    expect(lines.filter((line) => line.extra?.releaseCheck === 'v1.3.5/webdav-host-upload-limit')).toEqual([{
-      level: 'warn', message: 'WebDAV host upload admission refused',
-      extra: { releaseCheck: 'v1.3.5/webdav-host-upload-limit', operation: 'upload', outcome: 'refused' },
-    }]);
+    expect(lines.some((line) => line.extra?.releaseCheck === 'v1.3.5/webdav-host-upload-limit')).toBe(false);
   });
 
-  it.each([undefined, 'prepare'] as const)('refuses unavailable source size before reads in phase %s', async (phase) => {
+  it.each([undefined, 'prepare'] as const)('keeps a file with an unavailable size here without reads in phase %s', async (phase) => {
     const requests = stubWebdavServer(() => new Response(null, { status: 201 }));
     const { backends, memory, files } = setup({ maxWebdavBufferedUploadBytes: LOCAL.byteLength });
     memory.put(LOCAL_URI, LOCAL);
@@ -459,14 +461,16 @@ describe('WebDAV attachment pass', () => {
     const before = structuredClone(input);
 
     await expect(backends.syncWebdavAttachments(input, webdavConfig, BASE_URL, undefined, { phase }))
-      .rejects.toThrow('WebDAV attachment upload cannot be admitted by this host transport');
+      .resolves.toBe(false);
+    expect(getAttachmentUploadNoteKey(input.tasks[0].attachments![0])).toBeNull();
+
 
     expect(input).toEqual(before);
     expect(memory.calls.filter((call) => /^(readBytes|copy|sha256) /.test(call))).toEqual([]);
     expect(requests.filter((request) => ['MKCOL', 'PUT'].includes(request.method))).toEqual([]);
   });
 
-  it('refuses an oversized local migration before copying the source', async () => {
+  it('keeps an oversized local migration where it is without copying the source', async () => {
     const requests = stubWebdavServer(() => new Response(null, { status: 201 }));
     const { backends, memory } = setup({ maxWebdavBufferedUploadBytes: 3 });
     const foreignUri = 'file:///data/files/provider-copy.txt';
@@ -475,14 +479,16 @@ describe('WebDAV attachment pass', () => {
     const before = structuredClone(input);
 
     await expect(backends.syncWebdavAttachments(input, webdavConfig, BASE_URL))
-      .rejects.toBeInstanceOf(WebdavHostUploadLimitError);
+      .resolves.toBe(false);
+    expect(getAttachmentUploadNoteKey(input.tasks[0].attachments![0])).toBe('attachments.fileTooLarge');
+
 
     expect(input).toEqual(before);
     expect(memory.calls.filter((call) => /^(readBytes|copy|sha256) /.test(call))).toEqual([]);
     expect(requests).toEqual([]);
   });
 
-  it('refuses a local migration with unavailable size before copying or reading', async () => {
+  it('keeps a local migration with unavailable size where it is without copying or reading', async () => {
     const requests = stubWebdavServer(() => new Response(null, { status: 201 }));
     const { backends, memory, files } = setup({ maxWebdavBufferedUploadBytes: LOCAL.byteLength });
     const foreignUri = 'file:///data/files/provider-copy.txt';
@@ -492,14 +498,16 @@ describe('WebDAV attachment pass', () => {
     const before = structuredClone(input);
 
     await expect(backends.syncWebdavAttachments(input, webdavConfig, BASE_URL))
-      .rejects.toBeInstanceOf(WebdavHostUploadLimitError);
+      .resolves.toBe(false);
+    expect(getAttachmentUploadNoteKey(input.tasks[0].attachments![0])).toBeNull();
+
 
     expect(input).toEqual(before);
     expect(memory.calls.filter((call) => /^(readBytes|copy|sha256) /.test(call))).toEqual([]);
     expect(requests).toEqual([]);
   });
 
-  it('refuses snapshot growth before hashing or remote mutation and removes only its scratch copy', async () => {
+  it('keeps a file here that grows during its copy, before hashing or remote mutation, and removes only its scratch copy', async () => {
     const requests = stubWebdavServer(() => new Response(null, { status: 201 }));
     const { backends, memory, files } = setup({ maxWebdavBufferedUploadBytes: LOCAL.byteLength });
     memory.put(LOCAL_URI, LOCAL);
@@ -513,7 +521,9 @@ describe('WebDAV attachment pass', () => {
     const before = structuredClone(input);
 
     await expect(backends.syncWebdavAttachments(input, webdavConfig, BASE_URL))
-      .rejects.toBeInstanceOf(WebdavHostUploadLimitError);
+      .resolves.toBe(false);
+    expect(getAttachmentUploadNoteKey(input.tasks[0].attachments![0])).toBeNull();
+
 
     expect(input).toEqual(before);
     expect(memory.read(LOCAL_URI)).toEqual(LOCAL);
@@ -523,7 +533,7 @@ describe('WebDAV attachment pass', () => {
     expect(requests).toEqual([]);
   });
 
-  it('aborts without returning earlier patches after a confirmed upload then an oversized source', async () => {
+  it('uploads the other files of a task when one is oversized', async () => {
     const requests = stubWebdavServer(() => new Response(null, { status: 201 }));
     const { backends, memory } = setup({ maxWebdavBufferedUploadBytes: LOCAL.byteLength });
     const secondUri = `${MANAGED}att-2.txt`;
@@ -533,15 +543,17 @@ describe('WebDAV attachment pass', () => {
     input.tasks[0].attachments!.push(fileAttachment({ id: 'att-2', uri: secondUri, title: 'second.txt' }));
     const before = structuredClone(input);
 
-    await expect(backends.syncWebdavAttachments(input, webdavConfig, BASE_URL))
-      .rejects.toBeInstanceOf(WebdavHostUploadLimitError);
+    const result = await backends.syncWebdavAttachments(input, webdavConfig, BASE_URL);
+
+    expect(result && result.tasks[0].attachments!.map((attachment) => attachment.cloudKey)).toEqual(['attachments/att-1.txt', undefined]);
+    expect(getAttachmentUploadNoteKey(input.tasks[0].attachments![1])).toBe('attachments.fileTooLarge');
 
     expect(requests.filter((request) => request.method === 'PUT')).toHaveLength(1);
     expect(input).toEqual(before);
     expect([...memory.files.keys()].sort()).toEqual([LOCAL_URI, secondUri].sort());
   });
 
-  it('checks the bytes of a snapshot that grows after its stat before hashing/uploading', async () => {
+  it('checks the bytes of a snapshot that grows after its stat before hashing/uploading, and keeps the file here', async () => {
     const requests = stubWebdavServer(() => new Response(null, { status: 201 }));
     const { backends, memory } = setup({ maxWebdavBufferedUploadBytes: LOCAL.byteLength });
     memory.put(LOCAL_URI, LOCAL);
@@ -554,7 +566,9 @@ describe('WebDAV attachment pass', () => {
     const before = structuredClone(input);
 
     await expect(backends.syncWebdavAttachments(input, webdavConfig, BASE_URL))
-      .rejects.toBeInstanceOf(WebdavHostUploadLimitError);
+      .resolves.toBe(false);
+    expect(getAttachmentUploadNoteKey(input.tasks[0].attachments![0])).toBeNull();
+
 
     expect(input).toEqual(before);
     expect(memory.read(LOCAL_URI)).toEqual(LOCAL);
@@ -1533,7 +1547,7 @@ describe('self-hosted cloud attachment pass', () => {
     ['foreign source migration', { uri: 'file:///data/files/provider-copy.txt' }, 'post-merge'],
   ] as const;
   for (const admission of ['oversize', 'unknown size'] as const) {
-    it.each(cloudAdmissionCases)(`refuses ${admission} cloud source before copy/hash/read or remote mutation for %s`, async (_name, overrides, phase) => {
+    it.each(cloudAdmissionCases)(`keeps an ${admission} cloud source here without copy/hash/read or remote mutation for %s`, async (_name, overrides, phase) => {
       const cloudPutFile = vi.fn(async () => undefined);
       const cloudGetFile = vi.fn(async () => toArrayBuffer(REMOTE));
       const { backends, memory, files, lines } = setup({
@@ -1550,7 +1564,8 @@ describe('self-hosted cloud attachment pass', () => {
       const before = structuredClone(input);
 
       await expect(backends.syncCloudAttachments(input, cloudConfig, BASE_URL, { phase }))
-        .rejects.toMatchObject({ name: 'CloudHostUploadLimitError', message: 'Cloud attachment upload cannot be admitted by this host transport' });
+        .resolves.toBe(false);
+      expect(getAttachmentUploadNoteKey(input.tasks[0].attachments![0])).toBe(admission === 'oversize' ? 'attachments.fileTooLarge' : null);
 
       expect(input).toEqual(before);
       expect(memory.read(uri)).toEqual(source);
@@ -1560,14 +1575,11 @@ describe('self-hosted cloud attachment pass', () => {
       expect(memory.calls.filter((call) => /^(readBytes|readBytesRange|copy|sha256|writeBytes|move|delete) /.test(call))).toEqual([]);
       expect(cloudPutFile).not.toHaveBeenCalled();
       expect(cloudGetFile).not.toHaveBeenCalled();
-      expect(lines.filter((line) => line.extra?.releaseCheck === 'v1.3.5/cloud-host-upload-limit')).toEqual([{
-        level: 'warn', message: 'Cloud host upload admission refused',
-        extra: { releaseCheck: 'v1.3.5/cloud-host-upload-limit', operation: 'upload', outcome: 'refused' },
-      }]);
+      expect(lines.some((line) => line.extra?.releaseCheck === 'v1.3.5/cloud-host-upload-limit')).toBe(false);
     });
   }
 
-  it.each(['copy', 'snapshot read', 'upload read'] as const)('refuses cloud snapshot growth at %s and retires only its own scratch file', async (growth) => {
+  it.each(['copy', 'snapshot read', 'upload read'] as const)('keeps a file here that grows at the cloud %s, and retires only its own scratch file', async (growth) => {
     const cloudPutFile = vi.fn(async () => undefined);
     const { backends, memory } = setup({ maxCloudBufferedUploadBytes: LOCAL.byteLength, core: { cloudPutFile } });
     memory.put(LOCAL_URI, LOCAL);
@@ -1594,7 +1606,9 @@ describe('self-hosted cloud attachment pass', () => {
     const before = structuredClone(input);
 
     await expect(backends.syncCloudAttachments(input, cloudConfig, BASE_URL, { phase: 'post-merge' }))
-      .rejects.toMatchObject({ name: 'CloudHostUploadLimitError' });
+      .resolves.toBe(false);
+    expect(getAttachmentUploadNoteKey(input.tasks[0].attachments![0])).toBeNull();
+
 
     expect(input).toEqual(before);
     expect(memory.read(LOCAL_URI)).toEqual(LOCAL);
@@ -1631,29 +1645,41 @@ describe('self-hosted cloud attachment pass', () => {
     expect(lines.some((line) => line.extra?.releaseCheck === 'v1.3.5/cloud-host-upload-limit')).toBe(false);
   });
 
-  it('keeps fatal cloud admission when diagnostics throws and does not publish earlier successful patches', async () => {
+  it('uploads the other files of a task to the cloud when one is oversized', async () => {
     const cloudPutFile = vi.fn(async () => undefined);
-    const { backends, memory, files } = setup({ maxCloudBufferedUploadBytes: LOCAL.byteLength, core: { cloudPutFile } });
+    const { backends, memory } = setup({ maxCloudBufferedUploadBytes: LOCAL.byteLength, core: { cloudPutFile } });
     memory.put(LOCAL_URI, LOCAL);
     const secondUri = `${MANAGED}att-2.txt`;
     memory.put(secondUri, new Uint8Array(LOCAL.byteLength + 1));
-    const warn = files.logAttachmentWarn;
-    vi.spyOn(files, 'logAttachmentWarn').mockImplementation((message, error, extra) => {
-      if (extra?.releaseCheck === 'v1.3.5/cloud-host-upload-limit') throw new Error('synthetic logger failure');
-      warn(message, error, extra);
-    });
     const input = withAttachment(fileAttachment());
-    input.tasks[0].attachments!.push(fileAttachment({ id: 'att-2', uri: secondUri }));
-    const before = structuredClone(input);
+    input.tasks[0].attachments!.unshift(fileAttachment({ id: 'att-2', uri: secondUri }));
 
-    await expect(backends.syncCloudAttachments(input, cloudConfig, BASE_URL, { phase: 'post-merge' }))
-      .rejects.toMatchObject({ name: 'CloudHostUploadLimitError' });
+    const result = await backends.syncCloudAttachments(input, cloudConfig, BASE_URL, { phase: 'post-merge' });
 
+    expect(result && result.tasks[0].attachments!.map((attachment) => attachment.cloudKey)).toEqual([undefined, 'attachments/att-1.txt']);
     expect(cloudPutFile).toHaveBeenCalledTimes(1);
-    expect(input).toEqual(before);
     expect([...memory.files.keys()].sort()).toEqual([LOCAL_URI, secondUri].sort());
-    expect(memory.read(LOCAL_URI)).toEqual(LOCAL);
     expect(memory.read(secondUri)).toEqual(new Uint8Array(LOCAL.byteLength + 1));
+  });
+
+  it.each(['WebDAV', 'Cloud'] as const)('still refuses a move to %s with an oversized file, also when the log is unavailable', async (label) => {
+    const upload = vi.fn(async () => undefined);
+    const { backends, memory, files, lines } = setup({
+      maxWebdavBufferedUploadBytes: 3, maxCloudBufferedUploadBytes: 3, core: { cloudPutFile: upload, webdavPutFileVersioned: upload },
+    });
+    memory.put(LOCAL_URI, LOCAL);
+    const input = withAttachment(fileAttachment());
+    const move = () => (label === 'WebDAV'
+      ? backends.syncWebdavAttachments(input, webdavConfig, BASE_URL, undefined, { activationProbe: true, phase: 'post-merge' })
+      : backends.syncCloudAttachments(input, cloudConfig, BASE_URL, { activationProbe: true, phase: 'post-merge' }));
+    const refusal = { name: `${label === 'WebDAV' ? 'Webdav' : 'Cloud'}HostUploadLimitError` };
+
+    await expect(move()).rejects.toMatchObject(refusal);
+    expect(lines.filter((line) => line.message === `${label} host upload admission refused`)).toHaveLength(1);
+    vi.spyOn(files, 'logAttachmentWarn').mockImplementation(() => { throw new Error('synthetic logger failure'); });
+    await expect(move()).rejects.toMatchObject(refusal);
+    expect(upload).not.toHaveBeenCalled();
+    expect(memory.read(LOCAL_URI)).toEqual(LOCAL);
   });
 
   it('sends every upload through the checked byte PUT, never the native uploader', async () => {
@@ -1720,12 +1746,14 @@ describe('self-hosted cloud attachment pass', () => {
 describe('Dropbox attachment pass', () => {
   const resolveAccessToken = async () => 'token';
 
-  it('refuses an oversized Dropbox snapshot before copy/read/hash or provider writes', async () => {
+  it('keeps an oversized Dropbox file here without copy/read/hash or provider writes, and still refuses a move', async () => {
     const upload = vi.fn(async () => ({ rev: 'new' }));
     const env = setup({ maxDropboxBufferedUploadBytes: LOCAL.byteLength, core: { getDropboxFileMetadata: async () => ({ rev: 'old' }), uploadDropboxFileVersioned: upload } });
     const bytes = new Uint8Array(LOCAL.byteLength + 1).fill(5); env.memory.put(LOCAL_URI, bytes);
     const input = withAttachment(fileAttachment({ size: 1 })), before = structuredClone(input);
-    await expect(env.backends.syncDropboxAttachments(input, 'app-key', vi.fn() as never, { resolveAccessToken }))
+    await expect(env.backends.syncDropboxAttachments(input, 'app-key', vi.fn() as never, { resolveAccessToken })).resolves.toBe(false);
+    expect(getAttachmentUploadNoteKey(input.tasks[0].attachments![0])).toBe('attachments.fileTooLarge');
+    await expect(env.backends.syncDropboxAttachments(input, 'app-key', vi.fn() as never, { resolveAccessToken, activationProbe: true }))
       .rejects.toThrow('Dropbox attachment upload cannot be admitted by this host transport');
     expect(input).toEqual(before); expect(env.memory.read(LOCAL_URI)).toEqual(bytes); expect(upload).not.toHaveBeenCalled();
     expect(env.memory.calls.filter(call => /^(readBytes|readBytesRange|copy|sha256|writeBytes|move|delete) /.test(call))).toEqual([]);
@@ -1942,6 +1970,30 @@ describe('File Sync attachment pass', () => {
     expect(memory.read(target)).toEqual(LOCAL);
     expect(memory.read(`${target}.stage`)).toBeUndefined();
     expect(attachmentOf(result)?.cloudKey).toBe(cloudKey);
+  });
+
+  it.each(['File Sync', 'Dropbox'] as const)('keeps a file here that grows over the %s limit while it is copied, and still refuses a move', async (method) => {
+    const uploadDropboxFileVersioned = vi.fn(async () => ({ rev: 'new' }));
+    const { backends, memory, installer } = setup({
+      maxDropboxBufferedUploadBytes: LOCAL.byteLength,
+      core: { maxFileSyncBufferedPlaintextBytes: () => LOCAL.byteLength, getDropboxFileMetadata: async () => ({ rev: null }), uploadDropboxFileVersioned },
+    });
+    memory.put(LOCAL_URI, LOCAL);
+    const copy = memory.fs.copy;
+    vi.spyOn(memory.fs, 'copy').mockImplementation(async (from, to) => {
+      await copy(from, to);
+      memory.put(to, new Uint8Array(LOCAL.byteLength + 1));
+    });
+    const run = (activationProbe: boolean) => (method === 'Dropbox'
+      ? backends.syncDropboxAttachments(withAttachment(fileAttachment()), 'app-key', vi.fn() as never, { resolveAccessToken: async () => 'token', activationProbe })
+      : backends.syncFileAttachments(withAttachment(fileAttachment()), 'file:///sdcard/Mindwtr/data.json', undefined, { activationProbe }));
+
+    await expect(run(false)).resolves.toBe(false);
+    await expect(run(true)).rejects.toThrow();
+    expect(uploadDropboxFileVersioned).not.toHaveBeenCalled();
+    expect(installer.reserveFileSyncAttachmentPublication).not.toHaveBeenCalled();
+    expect([...memory.files.keys()]).toEqual([LOCAL_URI]);
+    expect(memory.read(LOCAL_URI)).toEqual(LOCAL);
   });
 
   it('keeps a key the folder does not hold yet during activation and logs the proof line', async () => {
@@ -2190,6 +2242,38 @@ describe('File Sync attachment pass', () => {
       expect(saf.createFile).toHaveBeenCalledWith(ATTACHMENTS, filename, 'application/octet-stream');
       expect(memory.read(`${ATTACHMENTS}%2F${filename}`)).toEqual(LOCAL);
       expect(attachmentOf(result)?.cloudKey).toBe(cloudKey);
+    });
+
+    it('downloads from the address of the checksum when the row has the address of the old file', async () => {
+      let put: (uri: string, bytes: Uint8Array) => void = () => undefined;
+      const saf = createSaf((uri, bytes) => put(uri, bytes), true);
+      const { backends, memory } = setup({ saf, eagerFileSyncDownloads: true });
+      put = memory.put;
+      const old = new Uint8Array([1, 1, 1]);
+      const [oldKey, rightKey] = await Promise.all([old, LOCAL].map(async (bytes) => buildFileSyncGenerationCloudKey(fileAttachment(), (await computeSha256Hex(bytes))!)));
+      for (const [key, bytes] of [[oldKey, old], [rightKey, LOCAL]] as const) {
+        memory.put(await saf.createFile!(ATTACHMENTS, key.split('/').pop()!, 'application/octet-stream'), bytes);
+      }
+      const row = fileAttachment({ uri: '', localStatus: 'missing', cloudKey: oldKey, fileHash: (await computeSha256Hex(LOCAL))!, contentRev: 1 });
+
+      const result = await backends.syncFileAttachments(withAttachment(row), TREE);
+
+      expect(memory.read(attachmentOf(result)!.uri)).toEqual(LOCAL);
+      expect(attachmentOf(result)).toMatchObject({ cloudKey: oldKey, fileHash: row.fileHash });
+    });
+
+    it('checks the address of the row when the folder does not have the file of the checksum', async () => {
+      let put: (uri: string, bytes: Uint8Array) => void = () => undefined;
+      const saf = createSaf((uri, bytes) => put(uri, bytes), true);
+      const { backends, memory } = setup({ saf });
+      put = memory.put;
+      const oldKey = `attachments/att-1.${'a'.repeat(64)}.txt`;
+      memory.put(await saf.createFile!(ATTACHMENTS, oldKey.split('/').pop()!, 'application/octet-stream'), new Uint8Array([1, 1, 1]));
+      const row = fileAttachment({ uri: '', localStatus: 'missing', cloudKey: oldKey, fileHash: 'b'.repeat(64), contentRev: 1 });
+
+      const result = await backends.syncFileAttachments(withAttachment(row), TREE, undefined, { activationProbe: true });
+
+      expect(attachmentOf(result)).toMatchObject({ cloudKey: oldKey, localStatus: 'available' });
     });
 
     it('refuses the upload and records no key when the host cannot write SAF folders', async () => {

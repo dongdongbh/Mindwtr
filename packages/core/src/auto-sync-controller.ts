@@ -1,3 +1,4 @@
+import { getHeldUploadRetryAt } from './attachment-upload-refusal';
 import { createSyncOrchestrator } from './sync-orchestrator';
 import { getRetryWaitMs, resolveSyncFailureCooldownMs } from './sync-runtime-utils';
 
@@ -222,7 +223,8 @@ export const createAutoSyncController = (
     };
 
     const refreshRemoteWriteRetry = () => {
-        const retryAtMs = Date.parse(options.getPendingRemoteWriteRetryAt?.() ?? '');
+        const deferredWriteRetryAt = options.getPendingRemoteWriteRetryAt?.();
+        const retryAtMs = Date.parse(deferredWriteRetryAt ?? getHeldUploadRetryAt() ?? '');
         if (remoteWriteRetryTimer && retryAtMs === remoteWriteRetryAtMs) return;
         clearRemoteWriteRetry();
         const waitMs = getRetryWaitMs(retryAtMs, now());
@@ -237,8 +239,8 @@ export const createAutoSyncController = (
             }
             remoteWriteRetryAtMs = null;
             const runtimeActive = options.isRuntimeActive();
-            trace('Auto sync retried a deferred remote write', {
-                releaseCheck: 'v1.3.9/deferred-write-retry',
+            trace(deferredWriteRetryAt ? 'Auto sync retried a deferred remote write' : 'Auto sync tries a waiting file upload again', {
+                releaseCheck: deferredWriteRetryAt ? 'v1.3.9/deferred-write-retry' : 'v1.4.2/waiting-file-retry',
                 latenessMs: String(Math.max(0, now() - retryAtMs)),
                 outcome: runtimeActive ? 'requested' : 'inactive',
             }, true);
@@ -539,6 +541,7 @@ export const createAutoSyncController = (
             autoSyncRetryAfter = 0;
             consecutiveAutoSyncFailures = 0;
             clearSyncThrottle();
+            refreshRemoteWriteRetry();
             if (!owedLocalChangeCycle || disposed || !options.isRuntimeActive()) return;
             trace('Auto sync kept a pending local change owed after another cycle succeeded', {
                 releaseCheck: 'v1.3.9/sync-queued-result',

@@ -17,6 +17,10 @@ const val PROJECT_SHOW_COMPLETED_KEY = "mindwtr:view:project-detail:show-complet
 
 const val PROJECTS_VIEW_KEY = "mindwtr:view:projects:v1"
 
+const val PERSON_ORDER_KEY = "mindwtr:view:person:v1"
+
+const val PERSON_LATER_OPEN_KEY = "mindwtr:view:person:later-open:v1"
+
 const val CHECKLIST_HIDE_DONE_KEY = "mindwtr:view:checklist:hide-done:v1"
 
 const val TASK_MORE_FIELDS_KEY = "mindwtr:view:taskMoreFields:v1"
@@ -70,20 +74,31 @@ class FocusViewState(private val raw: JSONObject, val expanded: Map<String, Bool
 }
 
 
-data class ProjectsViewState(val collapsedAreas: Set<String>, val showDeferred: Boolean, val showArchived: Boolean) {
-    fun save(prefs: SharedPreferences) {
-        val areas = JSONObject()
-        for (id in collapsedAreas) areas.put(id, true)
-        prefs.edit().putString(PROJECTS_VIEW_KEY, JSONObject().put("collapsedAreas", areas)
-            .put("showArchivedProjects", showArchived).put("showDeferredProjects", showDeferred).toString()).apply()
+private val COLLAPSED_AREAS_FIELDS = mapOf("active" to "collapsedAreas", "deferred" to "collapsedDeferredAreas", "archived" to "collapsedArchivedAreas")
+
+data class ProjectsViewState(val collapsedAreas: Map<String, Set<String>>, val showDeferred: Boolean, val showArchived: Boolean) {
+    fun toggledArea(bucket: String, areaId: String): ProjectsViewState {
+        val collapsed = collapsedAreas[bucket].orEmpty()
+        return copy(collapsedAreas = collapsedAreas + (bucket to if (areaId in collapsed) collapsed - areaId else collapsed + areaId))
     }
 
-    companion object {
+    val raw: String get() = JSONObject().apply {
+        for ((bucket, field) in COLLAPSED_AREAS_FIELDS) put(field, JSONObject().apply { for (id in collapsedAreas[bucket].orEmpty()) put(id, true) })
+        put("showArchivedProjects", showArchived)
+        put("showDeferredProjects", showDeferred)
+    }.toString()
 
-        fun read(prefs: SharedPreferences): ProjectsViewState {
-            val raw = runCatching { JSONObject(prefs.getString(PROJECTS_VIEW_KEY, null) ?: "{}") }.getOrDefault(JSONObject())
-            val areas = raw.optJSONObject("collapsedAreas")
-            val collapsed = areas?.keys()?.asSequence()?.filter { it.isNotBlank() && areas.opt(it) == true }?.toSet().orEmpty()
+    fun save(prefs: SharedPreferences) = prefs.edit().putString(PROJECTS_VIEW_KEY, raw).apply()
+
+    companion object {
+        fun read(prefs: SharedPreferences) = parse(prefs.getString(PROJECTS_VIEW_KEY, null))
+
+        fun parse(stored: String?): ProjectsViewState {
+            val raw = runCatching { JSONObject(stored ?: "{}") }.getOrDefault(JSONObject())
+            val collapsed = COLLAPSED_AREAS_FIELDS.mapValues { (_, field) ->
+                val areas = raw.optJSONObject(if (raw.has(field)) field else "collapsedAreas")
+                areas?.keys()?.asSequence()?.filter { it.isNotBlank() && areas.opt(it) == true }?.toSet().orEmpty()
+            }
             return ProjectsViewState(collapsed, raw.opt("showDeferredProjects") == true, raw.opt("showArchivedProjects") == true)
         }
     }

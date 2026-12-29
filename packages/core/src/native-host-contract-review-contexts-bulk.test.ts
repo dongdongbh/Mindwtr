@@ -36,7 +36,7 @@ describe('Review and Contexts bulk selection through the shared bulk read and st
         try {
             const bulk = value(sqlite.host.getBulkActions({ list: 'review', params: REVIEW, taskIds: ['home-1'], selectionEdit: { taskId: 'later' } }));
             expect(bulk.selectedIds).toEqual(['home-1', 'later']);
-            expect(bulk.bar.statuses.map((status) => status.status)).toEqual(['inbox', 'next', 'waiting', 'someday', 'done', 'reference']);
+            expect(bulk.bar.statuses.map((status) => status.status)).toEqual(['inbox', 'next', 'waiting', 'someday', 'reference', 'done']);
             expect(bulk.bar.organize).toMatchObject({ enabled: true });
             expect([bulk.bar.removeTag, bulk.removeTag, bulk.moveToSection]).toEqual([null, null, null]);
             expect(bulk.shareText).toContain('Task home-1');

@@ -93,7 +93,7 @@
   },
   "mobileSnapshot": {
     "constants": {
-      "statuses": ["inbox","next","waiting","someday","done","reference"],
+      "statuses": ["inbox","next","waiting","someday","reference","done"],
       "priorities": ["low","medium","high","urgent"],
       "energyLevels": ["low","medium","high"],
       "recurrences": [{"value":"","label":"None"},{"value":"daily","label":"Daily"},{"value":"weekly","label":"Weekly"},{"value":"monthly","label":"Monthly"},{"value":"yearly","label":"Yearly"}]

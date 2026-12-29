@@ -48,11 +48,12 @@ afterEach(async () => {
     }
 });
 
-const fixture = (options: { platform?: string; push?: boolean; due?: boolean; enabled?: boolean } = {}) => {
+const fixture = (options: { platform?: string; push?: boolean; due?: boolean; enabled?: boolean; listsEvents?: boolean } = {}) => {
     const database = new Database(':memory:');
     const sql: string[] = [], genericCalls: Record<string, any>[] = [], privateCalls: Record<string, any>[] = [];
     const aborted: string[] = [], due: string[][] = [], kv = new Map<string, string>();
     kv.set(pushNames[0], options.enabled === false ? '0' : '1'); kv.set(pushNames[2], 'target'); kv.set(pushNames[3], '#123456');
+    const events = new Map<string, Record<string, any>>();
     const mappings = new Map<string, Record<string, any>>(), ready: Record<string, any>[] = [];
     const debounces = new Map<number, () => void>(), releases: (() => void)[] = [];
     let nextID = 0, nextDebounce = 0, writeID = 0, logText = '', failLog = false, failNext: string | null = null;
@@ -62,7 +63,9 @@ const fixture = (options: { platform?: string; push?: boolean; due?: boolean; en
         if (input.op === 'readState') return pushNames.map((name) => kv.get(name) ?? null);
         if (input.op === 'setState') { if (input.value === null) kv.delete(input.name); else kv.set(input.name, input.value); return null; }
         if (input.op === 'read') return input.request.op === 'permissions' ? { status: 'granted' }
-            : input.request.op === 'calendars' ? structuredClone(calendars) : [];
+            : input.request.op === 'calendars' ? structuredClone(calendars)
+                : [...events.values()].filter((event) => options.listsEvents && Date.parse(event.startDate) < input.request.endMs
+                    && Date.parse(event.endDate) > input.request.startMs);
         if (input.op === 'sources') return [{ id: 'source', name: 'PRIVATE ACCOUNT', type: 'caldav' }];
         if (input.op === 'mapping') return mappings.get(input.taskId) ?? null;
         if (input.op === 'mappings') return [...mappings.values()];
@@ -71,6 +74,10 @@ const fixture = (options: { platform?: string; push?: boolean; due?: boolean; en
             else { for (const [id, row] of mappings) if (row.calendarEventId === 'event-deleted') mappings.delete(id); } return null; }
         if (input.op === 'write') {
             writeID += 1;
+            const { op, details, calendarId } = input.request, eventId = input.request.eventId ?? `event-${writeID}`;
+            if (op === 'createEvent' || op === 'updateEvent') events.set(eventId, { id: eventId, calendarId, title: details.title, notes: details.notes,
+                location: details.location, allDay: details.allDay, isRecurring: false,
+                startDate: new Date(details.startMs).toISOString(), endDate: new Date(details.endMs).toISOString() });
             return { operationId: `11111111-1111-4111-8111-${String(writeID).padStart(12, '0')}`,
                 result: input.request.op.startsWith('create') ? { kind: 'identifier', id: `event-${writeID}` } : { kind: 'completed' } };
         }
@@ -193,6 +200,53 @@ describe('actual private iOS Calendar push host facade', () => {
         expect(f.privateCalls.filter((call) => call.op === 'write').map((call) => [call.request.op, call.taskId]))
             .toEqual([['createEvent', 'é'], ['createEvent', 'e\u0301'], ['updateEvent', 'e\u0301']]);
         expect(f.sql).toEqual([]); expect(f.genericCalls).toEqual([]);
+    });
+
+    const logging = (tasks: Task[]): AppData => {
+        const seed = data(tasks);
+        return { ...seed, settings: { ...seed.settings, diagnostics: { loggingEnabled: true } } };
+    };
+    const compared = (f: ReturnType<typeof fixture>) => f.logText().trim().split('\n').filter(Boolean).map((line) => JSON.parse(line))
+        .filter((line) => line.message === 'Calendar push compared its events');
+
+    it('a second push of the same tasks reads their events once and writes none of them', async () => {
+        const tasks = Array.from({ length: 13 }, (_, index) => task(`task-${index}`));
+        const f = fixture({ listsEvents: true }); await f.boot(logging(tasks));
+        expect(await f.call('iosCalendarPushRun', { ids: null })).toEqual({ ok: true, value: null });
+        expect(f.mappings.size).toBe(13);
+        const before = structuredClone([...f.mappings.values()]);
+        f.privateCalls.length = 0;
+        expect(await f.call('iosCalendarPushRun', { ids: null })).toEqual({ ok: true, value: null });
+        expect(f.privateCalls.filter((call) => ['write', 'ackMapping', 'deleteMapping'].includes(call.op))).toEqual([]);
+        expect(f.privateCalls.filter((call) => call.op === 'read' && call.request.op === 'events')).toHaveLength(1);
+        expect([...f.mappings.values()]).toEqual(before);
+        expect(compared(f).at(-1).context).toMatchObject({ releaseCheck: 'v1.4.2/calendar-push-unchanged', mode: 'full',
+            unchanged: '13', updated: '0', differs: 'none' });
+        f.state.fixture.install(logging(tasks.map((entry) => entry.id === 'task-4' ? { ...entry, title: 'PRIVATE changed' } : entry)));
+        expect(await f.call('iosCalendarPushRun', { ids: null })).toEqual({ ok: true, value: null });
+        expect(f.privateCalls.filter((call) => call.op === 'write').map((call) => [call.request.op, call.taskId])).toEqual([['updateEvent', 'task-4']]);
+    });
+
+    it('a cancelled push logs one line, and the next push writes the rest without a second event', async () => {
+        const tasks = Array.from({ length: 13 }, (_, index) => task(`task-${index}`));
+        const f = fixture({ listsEvents: true }); await f.boot(logging(tasks));
+        expect(await f.call('iosCalendarPushRun', { ids: null })).toEqual({ ok: true, value: null });
+        f.state.fixture.install(logging(tasks.map((entry) => ({ ...entry, title: `${entry.title} changed` }))));
+        f.privateCalls.length = 0;
+        const lines = compared(f).length;
+        f.hold('write', 4);
+        const ticket = f.state.MindwtrHost.iosCalendarPushRun('{"ids":null}');
+        await f.spin(() => f.privateCalls.filter((call) => call.op === 'write').length === 4);
+        f.state.MindwtrHost.cancel(ticket);
+        expect(await f.poll(ticket)).toMatchObject({ ok: false });
+        await f.spin(() => compared(f).length > lines);
+        expect(compared(f)).toHaveLength(lines + 1);
+        expect(compared(f).at(-1)).toMatchObject({ level: 'warn', context: { failed: '13', updated: '0' } });
+        f.releaseAll(); f.state.__resumeHostCalls();
+        expect(await f.call('iosCalendarPushRun', { ids: null })).toEqual({ ok: true, value: null });
+        expect(f.privateCalls.filter((call) => call.op === 'write').some((call) => call.request.op === 'createEvent')).toBe(false);
+        expect(f.mappings.size).toBe(13);
+        expect(compared(f).at(-1).context).toMatchObject({ failed: '0' });
     });
 
     it('keeps the existing four workers and refuses a second owned command during a held run', async () => {

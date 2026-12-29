@@ -9,7 +9,7 @@ import { getGtdSyncSnapshot, isSettingsSyncGroupEnabled } from './settings-optio
 import { normalizeRevision } from './sync-revision';
 import { isNonEmptyString } from './sync-normalization';
 import { SYNC_FILE_NAME } from './sync-service-utils';
-import { isNeverUploadedAttachmentRefusedHere } from './attachment-upload-refusal';
+import { isNeverUploadedAttachmentRefusedHere, isUploadHeldByEncryption, isUploadOversizedHere } from './attachment-upload-refusal';
 import {
     compactPurgedProjectTombstone,
     compactPurgedTaskTombstone,
@@ -98,6 +98,13 @@ const isLiveFileNeverUploaded = (attachment: Attachment): boolean => (
     && !attachment.cloudKey?.trim()
 );
 
+export const withoutFilesWaitingHere = <T extends object>(local: T, remote: T): T => {
+    const localAttachments = (local as Partial<Task>).attachments;
+    const remoteIds = new Set((remote as Partial<Task>).attachments?.map((attachment) => attachment.id));
+    const attachments = localAttachments?.filter((attachment) => remoteIds.has(attachment.id) || !isLiveFileNeverUploaded(attachment));
+    return attachments?.length === localAttachments?.length ? local : { ...local, attachments };
+};
+
 export const countFilesNeverUploaded = (data: AppData): { missingHere: number; inTrash: number } => {
     const count = { missingHere: 0, inTrash: 0 };
     for (const owner of [...data.tasks, ...data.projects]) {
@@ -111,16 +118,24 @@ export const countFilesNeverUploaded = (data: AppData): { missingHere: number; i
     return count;
 };
 
-const withRemoteDeletionsOfHeldFiles = <T extends Task | Project>(owners: T[], remoteOwners: T[]): T[] => {
-    const remoteDeletions = new Map(remoteOwners.flatMap((owner) => (owner.attachments ?? [])
-        .filter((attachment) => attachment.deletedAt)
+const isWaitingContentReplacement = (attachment: Attachment): boolean => (
+    attachment.kind === 'file' && !attachment.deletedAt && Boolean(attachment.cloudKey?.trim()) && attachment.pendingContentUpload === true
+);
+
+const isHeldFile = (attachment: Attachment): boolean => (
+    isLiveFileNeverUploaded(attachment) || isWaitingContentReplacement(attachment)
+);
+
+const withRemoteRowsOfHeldFiles = <T extends Task | Project>(owners: T[], remoteOwners: T[]): T[] => {
+    const remoteRows = new Map(remoteOwners.flatMap((owner) => (owner.attachments ?? [])
+        .filter((attachment) => attachment.deletedAt || attachment.cloudKey?.trim())
         .map((attachment) => [`${owner.id}|${attachment.id}`, attachment] as const)));
-    if (remoteDeletions.size === 0) return owners;
+    if (remoteRows.size === 0) return owners;
     let replaced = false;
     const next = owners.map((owner) => {
         if (owner.purgedAt || !owner.attachments) return owner;
         const attachments = owner.attachments.map((attachment) => (
-            isLiveFileNeverUploaded(attachment) ? remoteDeletions.get(`${owner.id}|${attachment.id}`) ?? attachment : attachment
+            isHeldFile(attachment) ? remoteRows.get(`${owner.id}|${attachment.id}`) ?? attachment : attachment
         ));
         if (attachments.every((attachment, index) => attachment === owner.attachments![index])) return owner;
         replaced = true;
@@ -129,10 +144,10 @@ const withRemoteDeletionsOfHeldFiles = <T extends Task | Project>(owners: T[], r
     return replaced ? next : owners;
 };
 
-export const keepRemoteDeletionsOfHeldFiles = (data: AppData, remote: AppData | null): AppData => {
+export const keepRemoteRowsOfHeldFiles = (data: AppData, remote: AppData | null): AppData => {
     if (!remote) return data;
-    const tasks = withRemoteDeletionsOfHeldFiles(data.tasks, remote.tasks);
-    const projects = withRemoteDeletionsOfHeldFiles(data.projects, remote.projects);
+    const tasks = withRemoteRowsOfHeldFiles(data.tasks, remote.tasks);
+    const projects = withRemoteRowsOfHeldFiles(data.projects, remote.projects);
     return tasks === data.tasks && projects === data.projects ? data : { ...data, tasks, projects };
 };
 
@@ -142,6 +157,22 @@ const getAttachmentUriScheme = (uri: string): string => {
     return match?.[1]?.toLowerCase() ?? (trimmed ? 'file' : 'empty');
 };
 
+const isPendingUpload = (attachment: Attachment): boolean => {
+    if (attachment.kind !== 'file') return false;
+    if (attachment.deletedAt) return false;
+    if (attachment.cloudKey) return attachment.pendingContentUpload === true;
+    if (isNeverUploadedAttachmentRefusedHere(attachment) || isUploadHeldByEncryption(attachment)) return false;
+    if (isUploadOversizedHere(attachment)) return false;
+    return isLocalAttachmentUri(attachment.uri) && attachment.localStatus !== 'missing';
+};
+
+export const findAttachmentsWaitingForUpload = (data: AppData): Attachment[] => (
+    [...data.tasks, ...data.projects]
+        .filter((owner) => !owner.deletedAt)
+        .flatMap((owner) => owner.attachments ?? [])
+        .filter(isPendingUpload)
+);
+
 const collectPendingUploads = (
     ownerType: PendingAttachmentUpload['ownerType'],
     ownerId: string,
@@ -150,13 +181,7 @@ const collectPendingUploads = (
     if (!attachments || attachments.length === 0) return [];
 
     return attachments
-        .filter((attachment) => {
-            if (attachment.kind !== 'file') return false;
-            if (attachment.deletedAt) return false;
-            if (isNeverUploadedAttachmentRefusedHere(attachment)) return false;
-            if (attachment.cloudKey) return attachment.pendingContentUpload === true;
-            return isLocalAttachmentUri(attachment.uri) && attachment.localStatus !== 'missing';
-        })
+        .filter(isPendingUpload)
         .map((attachment) => ({
             ownerType,
             ownerId,
@@ -164,9 +189,7 @@ const collectPendingUploads = (
             title: attachment.title,
             uriScheme: getAttachmentUriScheme(attachment.uri),
             localStatus: attachment.localStatus,
-            reason: attachment.pendingContentUpload === true
-                ? 'content-replacement'
-                : 'missing-cloud-key',
+            reason: attachment.cloudKey ? 'content-replacement' : 'missing-cloud-key',
         }));
 };
 
