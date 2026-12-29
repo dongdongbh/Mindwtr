@@ -243,6 +243,35 @@ describe('full sync cycles after a backup of a computer is loaded on a phone', (
         expect(attachmentOf(phone.data)?.uri).toBe(FILE);
     });
 
+    it.each([['no address', ''], ['an address without a file', `${MANAGED}gone.pdf`]])('keeps syncing after a restore of an older backup, from before the upload, that has %s for the file', async (_label, uri) => {
+        const server = createServer();
+        const computer = createDevice(server, { name: 'computer', data: library([task('with-file', [neverUploaded])]), encrypted: false, newLocation: false, hasFile: true });
+        const phone = createDevice(server, { name: 'phone', data: library([]), encrypted: false, newLocation: false });
+        const syncBoth = async (rounds: number) => {
+            for (let round = 0; round < rounds; round += 1) for (const device of [phone, computer]) {
+                vi.setSystemTime(Date.now() + 60_000);
+                await device.sync();
+            }
+        };
+        await syncBoth(3);
+        const olderBackup = library([task('with-file', [{ ...neverUploaded, uri }]), task('only-in-the-backup')]);
+        phone.data = await markMissingLocalAttachmentFiles(
+            applyImportSource('backup', phone.data, validateBackupJson(serializeBackupData(olderBackup)).data!).data as AppData,
+            async () => 'confirmed-not-found',
+        );
+        await syncBoth(4);
+        const { writes } = server;
+        await syncBoth(3);
+
+        expect([...phone.errors, ...computer.errors]).toEqual([]);
+        expect(server.writes).toBe(writes);
+        expect(computer.data.tasks.map((item) => item.id)).toContain('only-in-the-backup');
+        for (const device of [phone, computer]) {
+            expect(attachmentOf(device.data)).toMatchObject({ cloudKey: 'attachments/x.pdf', localStatus: 'available' });
+            expect(device.memory.read(attachmentOf(device.data)!.uri)).toEqual(BYTES);
+        }
+    });
+
     it('uploads a file that was away for a while, for example on a drive that was not connected', async () => {
         const server = createServer();
         const computer = createDevice(server, { name: 'computer', data: library([task('with-file', [neverUploaded])]), encrypted: false, newLocation: false });

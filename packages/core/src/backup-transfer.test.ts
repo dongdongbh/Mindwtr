@@ -1149,7 +1149,7 @@ describe('backup transfer', () => {
         ['an empty restored URI', '', 'confirmed-not-found'],
         ['confirmed missing restored bytes', '/managed/missing.txt', 'confirmed-not-found'],
     ] as const)(
-        'keeps %s pending and blocks its restored metadata from remote publication',
+        'uses the uploaded copy for %s and does not stop the upload of other changes',
         async (_label, uri, localPresence) => {
             const restoredAt = '2026-04-01T00:00:10.000Z';
             const backup = buildAppData();
@@ -1204,13 +1204,12 @@ describe('backup transfer', () => {
 
             expect(createUploadSnapshot).not.toHaveBeenCalled();
             expect(mergedAttachment).toMatchObject({
-                contentRev: 10,
-                pendingContentUpload: true,
+                cloudKey: 'attachments/attachment-restored-rev9.txt',
+                fileHash: PRE_RESTORE_CONTENT_HASH,
+                localStatus: 'missing',
             });
-            expect(mergedAttachment?.fileHash).toBeUndefined();
-            expect(() => assertNoPendingAttachmentUploads(merged)).toThrow(
-                'Attachment upload incomplete: 1 file attachment(s) are still pending upload',
-            );
+            expect(mergedAttachment?.pendingContentUpload).toBeUndefined();
+            expect(() => assertNoPendingAttachmentUploads(merged)).not.toThrow();
         },
     );
 
