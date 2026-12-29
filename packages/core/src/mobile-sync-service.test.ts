@@ -1,3 +1,4 @@
+import { createAutoSyncController } from './auto-sync-controller';
 import { computeSha256Hex } from './attachment-hash';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DOMParser } from '@xmldom/xmldom';
@@ -2170,7 +2171,7 @@ describe('a readable attachment on a phone that an earlier version locked', () =
   });
 });
 
-describe('an attached file that is too large for the sync method of this phone', () => {
+describe('an attached file that cannot upload from this phone', () => {
   const at = '2026-09-01T00:00:00.000Z';
   const LIMIT = 3;
   const BIG = `${MANAGED}big.txt`;
@@ -2194,7 +2195,12 @@ describe('an attached file that is too large for the sync method of this phone',
     const library = {
       local: { ...emptyData(), tasks: [task('typed-here'), task('with-files', attachments)] } as AppData,
       server: { ...emptyData(), tasks: [task('typed-there')] } as AppData,
-      documents: 0, uploads: 0,
+      documents: 0, uploads: 0, triedAt: [] as number[], uploadError: null as Error | null,
+    };
+    const countUpload = () => {
+      library.triedAt.push(Date.now());
+      if (library.uploadError) throw library.uploadError;
+      library.uploads += 1;
     };
     host.localData.getData = async () => structuredClone(library.local);
     host.localData.saveData = async (data) => { library.local = structuredClone(data); };
@@ -2209,12 +2215,14 @@ describe('an attached file that is too large for the sync method of this phone',
       downloadDropboxAppData: async () => ({ data: library.server, rev: etag() }),
       uploadDropboxAppData: async (_token: string, data: AppData) => { writeDocument(data); return { rev: etag() }; },
       getDropboxAppDataMetadata: async () => ({ rev: etag() }),
+      webdavHeadFile: async () => ({ exists: true, fingerprint: `webdav:v1:etag=${etag()}`, etag: etag(), lastModified: null, contentLength: null }),
+      cloudHeadJson: async () => ({ exists: true, fingerprint: `cloud:v1:etag=${etag()}`, etag: etag(), lastModified: null, contentLength: null }),
     });
     host.fileSync.readVersioned = async () => ({ data: library.server, fingerprint: `file:v1:${library.documents}`, needsRepair: false });
     host.fileSync.write = async (_path, data) => { writeDocument(data); };
-    const upload = async () => { library.uploads += 1; return { rev: '1' }; };
+    const upload = async () => { countUpload(); return { rev: '1' }; };
     const download = async () => new Uint8Array(LIMIT + 1).fill(9).buffer as ArrayBuffer;
-    const { memory } = useRealAttachmentBackends(host, SMALL, () => { library.uploads += 1; }, {
+    const { memory } = useRealAttachmentBackends(host, SMALL, countUpload, {
       maxFileSyncBufferedPlaintextBytes: () => LIMIT,
       webdavMakeDirectory: async () => undefined,
       webdavFileExists: async () => true, cloudAttachmentExists: async () => true,
@@ -2233,7 +2241,7 @@ describe('an attached file that is too large for the sync method of this phone',
     };
     const sentRows = () => library.server.tasks.find((each) => each.id === 'with-files')?.attachments ?? [];
     const kept = (id: string) => library.local.tasks.find((each) => each.id === 'with-files')!.attachments!.find((each) => each.id === id)!;
-    return { library, memory, sync, sentRows, kept, logs };
+    return { service, library, memory, sync, sentRows, kept, logs };
   };
 
   beforeEach(clearAttachmentUploadGiveUps);
@@ -2331,6 +2339,111 @@ describe('an attached file that is too large for the sync method of this phone',
 
     expect(phone.library.server.tasks.map((each) => each.id).sort()).toEqual(['typed-here', 'typed-there', 'with-files']);
     expect(phone.sentRows()).toMatchObject([{ id: 'big', cloudKey: synced.cloudKey, fileHash: synced.fileHash }]);
+  });
+
+  describe('a file that the server cannot take for hours', () => {
+    beforeEach(() => { vi.useFakeTimers({ now: Date.parse('2026-12-01T08:00:00.000Z'), toFake: ['Date', 'setTimeout', 'clearTimeout'] }); });
+    afterEach(() => { vi.useRealTimers(); });
+
+    const createApp = (backend: keyof typeof BACKENDS) => {
+      const phone = createPhone(backend, [row('small', SMALL)]);
+      phone.library.uploadError = Object.assign(new Error('server busy'), { status: 503 });
+      let running = 0;
+      const performSync = async (options?: Parameters<typeof phone.sync>[0]) => {
+        running += 1;
+        try { return await phone.service.performMobileSync(undefined, options); } finally { running -= 1; }
+      };
+      const wait = async (minutes: number) => {
+        for (const until = Date.now() + minutes * 60_000; Date.now() < until;) {
+          await vi.advanceTimersByTimeAsync(running > 0 ? 1 : 10_000);
+          await new Promise((resolve) => { setImmediate(resolve); });
+        }
+      };
+      const openApp = () => {
+        const triggers = createMobileSyncTriggers({
+          initialAppState: 'active', performSync: () => performSync(), abortSync: () => undefined, flushPendingSave: async () => undefined,
+          reconcileBackgroundSync: () => undefined, readStoredBackend: async () => BACKENDS[backend][SYNC_BACKEND_KEY], resolveSupportedBackend: (raw) => raw ?? 'off',
+          getSyncChangeFingerprint: () => JSON.stringify(phone.library.local.tasks.map((each) => each.title)),
+          isLikelyOfflineSyncError: () => false, classifySyncFailure: () => 'unknown', reportError: (error) => { throw error; },
+          logWarn: () => undefined, showSyncIssue: () => undefined,
+        });
+        triggers.start();
+        return triggers;
+      };
+      return { ...phone, openApp, performSync, wait, triggers: openApp() };
+    };
+    const minutesBetweenTries = (triedAt: number[]) => (
+      triedAt.slice(1).map((at, index) => Math.floor((at - triedAt[index]!) / 60_000)).filter((minutes) => minutes > 0));
+    const failUntilTheAppStopsTrying = async (app: ReturnType<typeof createApp>) => {
+      app.triggers.requestSync(0);
+      await app.wait(3 * 60);
+      expect(minutesBetweenTries(app.library.triedAt)).toEqual([1, 2, 4, 8, 10, 10]);
+      expect(getAttachmentUploadNoteKey(app.kept('small'))).toBe('attachments.notUploadedYet');
+      expect(app.sentRows()).toEqual([]);
+      app.library.uploadError = null;
+      await app.wait(60);
+      expect(app.library.uploads).toBe(0);
+    };
+    const expectUploaded = (app: ReturnType<typeof createApp>) => {
+      expect(app.library.uploads).toBe(1);
+      expect(app.sentRows()).toMatchObject([{ id: 'small', cloudKey: expect.any(String) }]);
+      expect(getAttachmentUploadNoteKey(app.kept('small'))).toBeNull();
+    };
+    const normalSyncs: Record<string, (app: ReturnType<typeof createApp>) => void> = {
+      'a change': (app) => {
+        app.library.local.tasks[0]!.title = 'edited';
+        app.triggers.handleStoreChange({ lastDataChangeAt: 2 }, { lastDataChangeAt: 1 });
+      },
+      'an app start': (app) => {
+        app.triggers.dispose();
+        clearAttachmentUploadGiveUps();
+        app.openApp().requestSync();
+      },
+      'a manual sync': (app) => { void app.performSync({ manual: true }); },
+    };
+
+    it.each(names.flatMap((backend) => Object.keys(normalSyncs).map((name) => [backend, name] as const)))(
+      'is tried six times by itself on %s, and goes up at the next normal sync: %s', async (backend, name) => {
+        const app = createApp(backend);
+        await failUntilTheAppStopsTrying(app);
+
+        normalSyncs[name]!(app);
+        await app.wait(1);
+
+        expectUploaded(app);
+      });
+
+    it.each(names)('goes up on %s when the app comes to the front', async (backend) => {
+      const app = createApp(backend);
+      app.triggers.requestSync(0);
+      await app.wait(3 * 60);
+      app.triggers.handleAppStateChange('background');
+      await app.wait(60);
+      app.library.uploadError = null;
+      expect(app.library.uploads).toBe(0);
+
+      app.triggers.handleAppStateChange('active');
+      await app.wait(1);
+
+      expectUploaded(app);
+    });
+
+    it.each(names)('is tried at every periodic sync on %s, and goes up at the first one that the server accepts', async (backend) => {
+      const app = createApp(backend);
+      const controller = createAutoSyncController({
+        performSync: () => app.performSync(), flushPendingSave: async () => undefined, isRuntimeActive: () => true,
+        reportError: (_label, error) => { throw error; }, periodicSyncIntervalMs: 15 * 60_000,
+      });
+      controller.scheduleInitialSync();
+      await app.wait(3 * 60);
+      expect(app.library.triedAt.filter((at) => at > Date.now() - 60 * 60_000).length).toBeGreaterThanOrEqual(3);
+      app.library.uploadError = null;
+
+      await app.wait(16);
+      controller.dispose();
+
+      expectUploaded(app);
+    });
   });
 
   it.each(names)('new content that waits and grew over the limit on %s leaves the copy on the server alone', async (backend) => {
