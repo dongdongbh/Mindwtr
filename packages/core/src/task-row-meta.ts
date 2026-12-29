@@ -15,6 +15,7 @@ import { getChecklistProgress, getTaskAgeLabel, getTaskUrgency } from './task-ut
 import { resolveTaskTextDirection } from './text-direction';
 import { isShownByGroup, valuesNotShownByGroup, type TaskGroupShows } from './task-group-sections';
 import { formatTimeSpentLabel } from './time-spent';
+import { getPersonNameKey } from './people';
 import { getWaitingSinceLabel } from './waiting-since';
 import type { AppSettings, Area, Project, Section, Task, TaskPriority, TaskStatus } from './types';
 import { TASK_REOPEN_FALLBACK_STATUS } from './task-reopen-snapshots';
@@ -240,7 +241,7 @@ export function buildTaskRowMeta(input: TaskRowMetaInput): TaskRowMeta {
     if (!input.hideContexts && contexts.length) {
         add({ kind: 'context', text: contexts[0], overflowCount: contexts.length - 1 });
     }
-    if ((isReference || task.status === 'waiting') && task.assignedTo?.trim()) {
+    if ((isReference || task.status === 'waiting') && task.assignedTo?.trim() && !isShownByGroup(input.groupShows, 'person', getPersonNameKey(task.assignedTo))) {
         add({ kind: 'assignedTo', text: task.assignedTo.trim() });
     }
     const tags = valuesNotShownByGroup(task.tags, input.groupShows, 'tag');

@@ -8,7 +8,7 @@ import type { Area, Project, Task } from './types';
 
 export type TaskGroupBy = 'none' | 'context' | 'area' | 'project' | 'tag' | 'completedDate' | 'dueDate';
 
-export type TaskGroupShows = { kind: 'project' | 'area' | 'context' | 'tag' | 'dueDate'; value: string };
+export type TaskGroupShows = { kind: 'project' | 'area' | 'context' | 'tag' | 'dueDate' | 'person'; value: string };
 
 const SHOWN_GROUP_KINDS: readonly string[] = ['project', 'area', 'context', 'tag', 'dueDate'];
 

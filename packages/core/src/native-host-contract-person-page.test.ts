@@ -21,6 +21,7 @@ const TASKS = [
     task('someday', { status: 'someday' }),
     task('starts-later', { startTime: '2027-01-15' }),
     task('of-bo', { assignedTo: 'Bo' }),
+    task('of-bo-about-dee', { status: 'waiting', assignedTo: 'Bo', contexts: ['@Dee'] }),
     task('done', { status: 'done', completedAt: '2026-12-20T09:00:00.000Z' }),
 ];
 
@@ -56,6 +57,15 @@ describe('native host contract: the page of a person', () => {
     };
     const names = (items: NativePersonPageItem[]) => items.map((item) => (item.type === 'task' ? item.row.id : `${item.type}:${item.id}`));
     const first = { person: ' ana ', offset: 0, limit: 100 };
+
+    it('leaves the name of the person out of the rows, but shows another person who has the task', async () => {
+        const host = await openHost();
+        const assigned = (person: string) => value(host.getPersonPage({ ...first, person })).items.flatMap((item) => (item.type === 'task'
+            ? item.row.meta.parts.filter((part) => part.kind === 'assignedTo').map((part) => part.text) : []));
+
+        expect(assigned('ana')).toEqual([]);
+        expect(assigned('Dee')).toEqual(['Bo']);
+    });
 
     it('lists what the person owes, the topics, and Later closed with its count', async () => {
         const host = await openHost();

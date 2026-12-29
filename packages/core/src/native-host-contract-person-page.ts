@@ -91,7 +91,9 @@ export function createPersonPageMethods(deps: Pick<MenuViewDeps, 'readiness' | '
             if (built?.key !== revision) built = { key: revision, ...buildEntries(person, input.order, laterOpen, now) };
             const { entries, reorderable } = built;
             const shown = page(entries, input);
-            const rows = deps.rows(shown.flatMap((entry) => (entry.type === 'task' ? [entry.task] : [])), now, undefined, { waitingSince: true });
+            const tasks = shown.flatMap((entry) => (entry.type === 'task' ? [entry.task] : []));
+            const personShown = { kind: 'person' as const, value: getPersonNameKey(person) };
+            const rows = deps.rows(tasks, now, tasks.map(() => personShown), { waitingSince: true });
             const t = deps.t();
             return {
                 ok: true,
