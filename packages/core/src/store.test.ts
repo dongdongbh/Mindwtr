@@ -4201,6 +4201,27 @@ describe('TaskStore', () => {
         expect(withDeleted.map((task) => task.title)).toContain('Deleted task');
     });
 
+    it('changes nothing when a task is restored or deleted a second time', async () => {
+        const { addTask, deleteTask, restoreTask } = useTaskStore.getState();
+        await addTask('Repeat me');
+        const { id } = useTaskStore.getState()._allTasks[0];
+        const stored = () => useTaskStore.getState()._tasksById.get(id);
+
+        const live = stored();
+        expect(await restoreTask(id)).toMatchObject({ success: true });
+        expect(stored()).toBe(live);
+
+        await deleteTask(id);
+        const deleted = stored();
+        expect(deleted?.deletedAt).toBeTruthy();
+        expect(await deleteTask(id)).toMatchObject({ success: true });
+        expect(stored()).toBe(deleted);
+
+        await restoreTask(id);
+        expect(stored()?.deletedAt).toBeUndefined();
+        expect(stored()?.rev).toBe((deleted?.rev ?? 0) + 1);
+    });
+
     it('restores deleted tasks without forcing status changes', async () => {
         const { addTask, deleteTask, restoreTask } = useTaskStore.getState();
         addTask('Keep Archived', { status: 'archived' });

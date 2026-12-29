@@ -2731,6 +2731,7 @@ export function createTaskActions({ set, get, getStorage, debouncedSave, flushPe
 
 
     deleteTask: async (id: string) => {
+        if (get()._tasksById.get(id)?.deletedAt) return actionOk();
         return mutateTasks({ set, debouncedSave }, {
             selectTasks: (state) => {
                 const task = state._tasksById.get(id);
@@ -2743,6 +2744,8 @@ export function createTaskActions({ set, get, getStorage, debouncedSave, flushPe
 
 
     restoreTask: async (id: string) => {
+        const current = get()._tasksById.get(id);
+        if (current && !current.deletedAt && !current.purgedAt) return actionOk();
         return mutateTasks({ set, debouncedSave }, {
             selectTasks: (state) => {
                 const task = state._tasksById.get(id);
