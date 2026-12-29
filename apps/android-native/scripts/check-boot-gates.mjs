@@ -3922,6 +3922,8 @@ assert.match(model, /val sheet = runCatching \{ menu\.readSheet\(runtime\) \}\.g
     assert.match(activity, /MindwtrTheme\(if \(model\.loading\) null else ThemeChoice\.current\) \{ AppLockGate\(model\) \{ CompositionLocalProvider\(LocalFailureBanners provides banners, LocalRestart provides model::restart\) \{ with\(model\) \{/);
     assert.match(lockKt, /if \(model\.lock\.locked && !model\.loading\) AppLockScreen\(model\) else screens\.SaveableStateProvider\("app", content\)/);
 
+    assert.match(activity, /if \(writable\) \{\s+LinkCopyAlert\(\)\s+LinkQuestionAlert\(\)\s+AttachmentOverlays\(model\)\s+\}/,
+        'a link question left open in the process waits until the start knows the App Lock state');
 
     assert.match(lockKt, /Lifecycle\.Event\.ON_PAUSE -> model\.lock\.paused\(activity\?\.isChangingConfigurations == true\)/);
     assert.match(lockKt, /if \(!enabled \|\| deviceUnavailable \|\| authenticating \|\| rotating\) return\s+relock\.left\(unlocked = !locked\)\s+locked = true\s+failure = null\s+locks \+= 1/);
@@ -11526,7 +11528,7 @@ console.log('Runner: CoreWork on the one host after the app\'s boot order, the q
         ['UpNoteLink.kt', /if \(offer\.copyFailed\) ThemedAlert\(t\("common\.error"\), t\("markdown\.copyLinkFailed"\), onDismiss = close\)/],
         ['LinkQuestion.kt', /AlertButton\(t\("common\.cancel"\), "cancel", "link-question-cancel"\) \{ answer\(LinkAnswer\.Cancel\) \},\s+\)\) \{ answer\(LinkAnswer\.Cancel\) \}/],
         ['LinkQuestion.kt', /Intent\(Intent\.ACTION_VIEW, Uri\.parse\(it\)\)\.addCategory\(Intent\.CATEGORY_BROWSABLE\)/],
-        ['MainActivity.kt', /FailureBannerHost\(banners, window\)[\s\S]{0,300}?CompositionLocalProvider\(LocalDialogPlace provides [^\n]*\) \{\s+LinkCopyAlert\(\)/],
+        ['MainActivity.kt', /FailureBannerHost\(banners, window\)[\s\S]{0,300}?CompositionLocalProvider\(LocalDialogPlace provides [^\n]*\) \{\s+if \(writable\) \{\s+LinkCopyAlert\(\)/],
     ]) assert.match(code(source(file)), pattern, `${file}: RN's themed alert with RN's button order and styles`);
     console.log('The project header and every alert match RN');
 }
