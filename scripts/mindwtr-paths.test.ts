@@ -265,6 +265,31 @@ describe('automation script explicit paths', () => {
         expect(readFileSync(unrelated, 'utf8')).toBe(contents);
     });
 
+    test('takes the data.json beside the named database, and a named option outranks the environment', () => {
+        const root = makeTempDir();
+        const pathsIn = (name: string) => ({ dataPath: join(root, name, 'data.json'), dbPath: join(root, name, 'mindwtr.db') });
+        clearOverrides();
+        process.env.HOME = root;
+        process.env.XDG_DATA_HOME = join(root, 'share');
+        process.env.XDG_CONFIG_HOME = join(root, 'config');
+        const other = pathsIn('other');
+        expect(resolveMindwtrStoragePaths({ dbPath: other.dbPath })).toEqual(other);
+        expect(resolveMindwtrStoragePaths({ dataPath: other.dataPath })).toEqual(other);
+        expect(resolveMindwtrStoragePaths({ dataPath: other.dataPath, dbPath: join(root, 'split.db') }))
+            .toEqual({ dataPath: other.dataPath, dbPath: join(root, 'split.db') });
+        for (const name of ['MINDWTR_DB_PATH', 'MINDWTR_DB']) {
+            process.env[name] = pathsIn(name).dbPath;
+            expect(resolveMindwtrStoragePaths()).toEqual(pathsIn(name));
+            expect(resolveMindwtrStoragePaths({ dataPath: other.dataPath })).toEqual(other);
+            delete process.env[name];
+        }
+        process.env.MINDWTR_DATA = pathsIn('environment').dataPath;
+        expect(resolveMindwtrStoragePaths()).toEqual(pathsIn('environment'));
+        expect(resolveMindwtrStoragePaths({ dbPath: other.dbPath })).toEqual(other);
+        process.env.MINDWTR_DB_PATH = join(root, 'split.db');
+        expect(resolveMindwtrStoragePaths()).toEqual({ dataPath: pathsIn('environment').dataPath, dbPath: join(root, 'split.db') });
+    });
+
     test('honours MINDWTR_DB_PATH and MINDWTR_DATA the same way', () => {
         const root = makeTempDir();
         const movedDb = join(root, 'data', 'mindwtr.db');

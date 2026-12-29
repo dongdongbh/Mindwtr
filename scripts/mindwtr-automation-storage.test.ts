@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, setDefaultTimeout, spyOn, test } from 'bun:test';
 import { Database } from 'bun:sqlite';
 import { spawn } from 'child_process';
-import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
 import { setTimeout as waitFor } from 'timers/promises';
@@ -386,6 +386,61 @@ describe('automation script sqlite writes', () => {
             .toEqual({ title: 'Captured through a pinned flat path' });
         expect(existsSync(dbPath)).toBe(false);
         expect(existsSync(dataPath)).toBe(false);
+    });
+
+    test.skipIf(process.platform !== 'linux')('reads and writes only the library that the user names', async () => {
+        const root = mkdtempSync(join(tmpdir(), 'mindwtr-two-libraries-'));
+        tempDirs.push(root);
+        const names = ['HOME', 'XDG_DATA_HOME', 'XDG_CONFIG_HOME', 'MINDWTR_DATA', 'MINDWTR_DB_PATH', 'MINDWTR_DB'] as const;
+        const saved = names.map((name) => [name, process.env[name]] as const);
+        const main = join(root, 'share', 'mindwtr');
+        const workspace = join(main, 'workspaces', '0123456789abcdef');
+        const other = join(root, 'other');
+        const pathsIn = (folder: string) => ({ dataPath: join(folder, 'data.json'), dbPath: join(folder, 'mindwtr.db') });
+        const at = '2026-09-22T12:00:00.000Z';
+        const titlesIn = async (options: { dataPath?: string; dbPath?: string }) => (
+            (await createMindwtrAutomationStorage(options).getData()).tasks.map((task) => task.title)
+        );
+        try {
+            for (const name of names) delete process.env[name];
+            process.env.HOME = root;
+            process.env.XDG_DATA_HOME = join(root, 'share');
+            process.env.XDG_CONFIG_HOME = join(root, 'config');
+            for (const folder of [main, workspace, other]) {
+                mkdirSync(folder, { recursive: true });
+                await createMindwtrAutomationStorage(pathsIn(folder)).saveData({
+                    ...emptyData(),
+                    tasks: [{ id: folder, title: folder, status: 'inbox', tags: [], contexts: [], createdAt: at, updatedAt: at }],
+                });
+            }
+            const strayBackup = join(main, 'backup.db');
+            await createMindwtrAutomationStorage({ dataPath: join(root, 'seed.json'), dbPath: strayBackup }).saveData({
+                ...emptyData(),
+                tasks: [{ id: 'backup', title: 'backup', status: 'inbox', tags: [], contexts: [], createdAt: at, updatedAt: at }],
+            });
+
+            for (const folder of [other, workspace]) {
+                expect(await titlesIn({ dbPath: pathsIn(folder).dbPath })).toEqual([folder]);
+                process.env.MINDWTR_DB_PATH = pathsIn(folder).dbPath;
+                expect(await titlesIn({})).toEqual([folder]);
+                expect(await titlesIn({ dataPath: pathsIn(main).dataPath })).toEqual([main]);
+                delete process.env.MINDWTR_DB_PATH;
+            }
+            process.env.MINDWTR_DATA = pathsIn(other).dataPath;
+            expect(await titlesIn({ dbPath: pathsIn(workspace).dbPath })).toEqual([workspace]);
+            delete process.env.MINDWTR_DATA;
+            expect(await titlesIn({ dbPath: strayBackup })).toEqual(['backup']);
+
+            for (const folder of [main, workspace, other]) {
+                expect(readRows(pathsIn(folder).dbPath, 'SELECT title FROM tasks')).toEqual([{ title: folder }]);
+                expect((JSON.parse(readFileSync(pathsIn(folder).dataPath, 'utf8')) as AppData).tasks.map((task) => task.title)).toEqual([folder]);
+            }
+        } finally {
+            for (const [name, value] of saved) {
+                if (value === undefined) delete process.env[name];
+                else process.env[name] = value;
+            }
+        }
     });
 
     test('never rewrites an unrelated data.json that merely shares the name', async () => {
