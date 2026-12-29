@@ -1788,9 +1788,8 @@ class InboxViewModel(app: Application, private val saved: SavedStateHandle) : An
     }
 
 
-    fun toggleArea(areaId: String) {
-        val collapsed = projectsView.collapsedAreas
-        projectsView = projectsView.copy(collapsedAreas = if (areaId in collapsed) collapsed - areaId else collapsed + areaId)
+    fun toggleArea(bucket: String, areaId: String) {
+        projectsView = projectsView.toggledArea(bucket, areaId)
         projectsView.save(prefs)
     }
 

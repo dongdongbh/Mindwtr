@@ -373,8 +373,8 @@ private fun ProjectList(model: InboxViewModel, listState: LazyListState, modifie
                 for (group in groups) {
 
                     val areaKey = group.areaId ?: "no-area"
-                    val folded = areaKey in projectsView.collapsedAreas
-                    item(key = "area:$bucket:${group.areaId}") { AreaHeader(model, group, areaKey, folded) }
+                    val folded = areaKey in projectsView.collapsedAreas[bucket].orEmpty()
+                    item(key = "area:$bucket:${group.areaId}") { AreaHeader(group, folded) { toggleArea(bucket, areaKey) } }
                     if (!folded) for (row in group.projects) {
                         item(key = "project:${row.id}") {
                             val (up, down) = projects?.moves?.get(row.id) ?: (false to false)
@@ -392,7 +392,7 @@ private fun ProjectList(model: InboxViewModel, listState: LazyListState, modifie
 
 
 @Composable
-private fun AreaHeader(model: InboxViewModel, group: ProjectGroup, areaKey: String, folded: Boolean) {
+private fun AreaHeader(group: ProjectGroup, folded: Boolean, toggle: () -> Unit) {
     val c = LocalTheme.current.colors
     val area = group.areaName ?: t("projects.noArea")
     val toggleLabel = t(if (folded) "markdown.expand" else "markdown.collapse")
@@ -401,9 +401,9 @@ private fun AreaHeader(model: InboxViewModel, group: ProjectGroup, areaKey: Stri
             .clearAndSetSemantics {
                 text = AnnotatedString(area)
                 heading()
-                onClick(label = toggleLabel) { model.toggleArea(areaKey); true }
+                onClick(label = toggleLabel) { toggle(); true }
             }
-            .clickable { model.toggleArea(areaKey) }.padding(top = 4.dp, bottom = 8.dp, start = 4.dp),
+            .clickable(onClick = toggle).padding(top = 4.dp, bottom = 8.dp, start = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         val icon = group.areaIcon
