@@ -2283,9 +2283,7 @@ function createTaskChecklistSaveFactory(deps: NativeTaskChecklistSaveDependencie
                     ...(isSave(request) && (request.intent === 'referenceBackdate' || selection?.kind === 'rowBackdate')
                         ? { pomodoro: { linkTask: state.settings.gtd?.pomodoro?.linkTask } } : {}) },
                 ...(isSave(request) && (request.intent === 'referenceBackdate' || selection?.kind === 'rowBackdate')
-                    ? { features: { pomodoro: state.settings.features?.pomodoro } } : {}),
-                ...(isSave(request) && request.intent === 'cancel'
-                    ? { undoNotificationsEnabled: state.settings.undoNotificationsEnabled } : {}) })) as AppData['settings'];
+                    ? { features: { pomodoro: state.settings.features?.pomodoro } } : {}) })) as AppData['settings'];
             const cancelTranslator = isSave(request) && request.intent === 'cancel' ? getTranslator(deps.language()) : null;
             const witness: Witness = {
                 source, lists: { tasks: state._allTasks, projects: state._allProjects,

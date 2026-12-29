@@ -13,12 +13,12 @@ class DatesUndoTest {
     @Test fun aSaveFromTheDatesSheetShowsCoresMessageWithUndo() =
         assertEquals(DatesToast("Call Sam", "Dates updated", "Undo"), datesToast(sheetSave, reply(true, offer)))
 
-    @Test fun nothingShowsForAnUnchangedSaveForUndoItselfOrWhileUndoMessagesAreOff() {
+    @Test fun nothingShowsForAnUnchangedSaveOrForUndoItself() {
         assertNull(datesToast(sheetSave, reply(false)))
         assertNull(datesToast(sheetSave, reply(true)))
     }
 
-    @Test fun aDeferKeepsItsOwnWordsAndLosesOnlyUndoWhileUndoMessagesAreOff() {
+    @Test fun aDeferKeepsItsOwnWordsAndShowsUndoOnlyWhenCoreOffersIt() {
         val dates = JSONObject().put("startTime", "").put("dueDate", "")
         val option = JSONObject().put("draft", dates).put("toast", JSONObject().put("title", "Call Sam").put("message", "Defer until Jan 1, 2027"))
         val defer = deferSave("request-2", "a", JSONObject().put("base", dates), option)

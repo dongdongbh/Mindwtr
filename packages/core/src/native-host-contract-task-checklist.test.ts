@@ -384,16 +384,31 @@ describe('prepared task cancellation and Undo', () => {
         expect(savedTask()).toMatchObject({ title: 'Saved draft', status: original.status, rev: 5 });
     }, 20_000);
 
-    it('freezes the Undo notification setting and rejects an archived parent', async () => {
+    it('a cancellation offers Undo also with the desktop switch for Undo notifications off', async () => {
         const original = source();
         const { host } = await open(original);
         useTaskStore.setState({ settings: { ...useTaskStore.getState().settings, undoNotificationsEnabled: false } });
         const request = cancelRequest(original);
         const prepared = preparedCancel(host, request);
-        expect(prepared.result).toMatchObject({ cancellation: { undoEnabled: false } });
-        useTaskStore.setState({ settings: { ...useTaskStore.getState().settings, undoNotificationsEnabled: true } });
+        expect(prepared.result).toMatchObject({ cancellation: { undoEnabled: true } });
         expect(unwrap(host.validatePreparedTaskChecklistWrite({ request, prepared }))).toEqual(prepared.result);
+        expect(unwrap(await host.commitPreparedTaskChecklistWrite({ request, prepared }))).toEqual(prepared.result);
+    });
 
+    it('reads and replays a cancellation that an older version saved with Undo notifications off', async () => {
+        const original = source();
+        const { host } = await open(original);
+        const request = cancelRequest(original);
+        const saved = structuredClone(preparedCancel(host, request));
+        saved.witness.settings.undoNotificationsEnabled = false;
+        if (!('cancellation' in saved.result)) throw new Error('Expected a cancellation');
+        saved.result.cancellation.undoEnabled = false;
+        expect(unwrap(host.validatePreparedTaskChecklistWrite({ request, prepared: saved }))).toEqual(saved.result);
+        expect(unwrap(await host.commitPreparedTaskChecklistWrite({ request, prepared: saved }))).toEqual(saved.result);
+        expect(savedTask()).toMatchObject({ status: 'archived' });
+    });
+
+    it('rejects a cancellation under an archived parent', async () => {
         const archived: Project = { id: 'archived-parent', title: 'Old', status: 'archived', color: '#94a3b8',
             order: 0, tagIds: [], createdAt: clock, updatedAt: clock };
         const child = source({ projectId: archived.id });

@@ -5044,13 +5044,8 @@ final class FoundationUITests: XCTestCase {
         XCTAssertFalse(app.buttons["task-recovery-open"].exists); app.terminate()
     }
 
-    func testTaskCancellationNoUndoPreference() {
-        let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, scheduledTaskSeed(133, settings: ["undoNotificationsEnabled": false]))]
-        app.launch(); beginTaskCancellation(app)
-        XCTAssertTrue(app.staticTexts["task-cancel-notice"].waitForExistence(timeout: 30))
-        XCTAssertFalse(app.buttons["task-cancel-undo"].exists)
-        app.terminate(); app.launch(); boardEnabled(app.buttons["search-open"], timeout: 30); app.terminate()
+    func testTaskCancellationIgnoresDesktopUndoPreference() {
+        taskCancellationFlow(seed: scheduledTaskSeed(133, settings: ["undoNotificationsEnabled": false]))
     }
 
     private func taskCancellationFailureApp(failures: Int) -> XCUIApplication {

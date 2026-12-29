@@ -150,12 +150,12 @@ describe('native host contract: Review rows and Review\'s Organize sheet', () =>
             if (advance) expect(task(id).reviewAt).toBe(id === 'n-launch' ? '2026-09-30T09:30' : '2026-09-30');
         });
 
-        it('the message has no Undo while Undo notifications are off (#1728)', async () => {
+        it('the message has Undo also with the desktop switch for Undo notifications off (#1728)', async () => {
             freezeClock();
             const { host } = await openHost();
             await useTaskStore.getState().updateSettings({ undoNotificationsEnabled: false });
-            expect(value(await run(host, markAction('w-alice', true))).toast).toEqual({
-                tone: 'success', title: task('w-alice').title, message: t('review.advanceWeekDone'), undo: null,
+            expect(value(await run(host, markAction('w-alice', true))).toast).toMatchObject({
+                message: t('review.advanceWeekDone'), undo: { label: t('common.undo'), action: { type: 'restoreTaskReview', taskId: 'w-alice' } },
             });
         });
 

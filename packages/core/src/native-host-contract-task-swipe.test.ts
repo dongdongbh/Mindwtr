@@ -199,10 +199,10 @@ describe('native host contract: swipe tray', () => {
         expect(stored('a').dueDate).toBe('2030-05-12');
     });
 
-    it('a save sends no message while Undo notifications are off (#1728)', async () => {
+    it('a save offers Undo also with the desktop switch for Undo notifications off (#1728)', async () => {
         const host = await openHost({ tasks: [task('a', 'next')], settings: { deviceId: 'device-a', undoNotificationsEnabled: false } as AppData['settings'] });
         expect(value(await host.saveTaskDates({ requestId: generateUUID(), taskId: 'a', base: { startTime: '', dueDate: '' }, draft: { startTime: '', dueDate: '2030-05-12' } })))
-            .toEqual({ id: 'a', changed: true });
+            .toMatchObject({ id: 'a', changed: true, toast: { message: 'Dates updated', undoLabel: 'Undo' } });
     });
 
     it('Save with no change writes nothing; dates changed since the sheet opened are refused', async () => {
