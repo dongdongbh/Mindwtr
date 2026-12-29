@@ -1029,6 +1029,59 @@ describe('desktop sync attachment backends', () => {
         });
     });
 
+    describe('an upload that failed before', () => {
+        const fetcher = vi.fn(async (_url: string, _init?: RequestInit) => new Response(null, { status: 500 }));
+        const puts = () => fetcher.mock.calls.filter(([, init]) => init?.method === 'PUT').length;
+        const runs = {
+            webdav: [(data: AppData, deps: AttachmentBackendDeps) => syncWebdavAttachments(data, { url: 'https://dav.example/mindwtr', username: 'alice' }, 'https://dav.example/mindwtr', deps), puts],
+            cloud: [(data: AppData, deps: AttachmentBackendDeps) => syncCloudAttachments(data, { url: 'https://cloud.example/v1/data', token: 'token' }, 'https://cloud.example/v1', deps), puts],
+            dropbox: [(data: AppData, deps: AttachmentBackendDeps) => syncDropboxAttachments(data, vi.fn(async () => 'token'), deps), () => dropboxMocks.uploadDropboxFile.mock.calls.length],
+        } as const;
+
+        beforeEach(async () => {
+            const { withRetry } = await vi.importActual<typeof import('@mindwtr/core')>('@mindwtr/core');
+            coreMocks.withRetry.mockImplementation(withRetry as never);
+            fsMocks.readFile.mockResolvedValue(new Uint8Array([1, 2, 3]));
+            fetcher.mockClear();
+            dropboxMocks.getDropboxFileMetadata.mockResolvedValue({ rev: null });
+            dropboxMocks.listDropboxFolderFiles.mockResolvedValue([]);
+            dropboxMocks.uploadDropboxFile.mockRejectedValue(Object.assign(new Error('Dropbox file upload failed: HTTP 500'), { status: 500 }));
+            vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+        });
+        afterEach(() => {
+            vi.useRealTimers();
+            coreMocks.withRetry.mockImplementation((operation: () => Promise<unknown>) => operation());
+        });
+
+        it.each(['webdav', 'cloud', 'dropbox'] as const)('gets one try in the next sync, and five again after an edit (%s)', async (backend) => {
+            const [run, count] = runs[backend];
+            const deps: AttachmentBackendDeps = {
+                getTauriFetch: async () => fetcher as unknown as typeof fetch,
+                isTauriRuntimeEnv: () => true,
+                logSyncInfo: vi.fn(),
+                logSyncWarning: vi.fn(),
+                resolveWebdavPassword: vi.fn(async () => 'secret'),
+            };
+            const sync = async (contentRev?: number) => {
+                const before = count();
+                const data = createCandidateAttachmentData();
+                Object.assign(data.tasks[0].attachments![0], { cloudKey: undefined, contentRev });
+                const running = run(data, deps);
+                for (let step = 0; step < 120; step += 1) {
+                    await vi.advanceTimersByTimeAsync(1000);
+                    await new Promise((resolve) => { setImmediate(resolve); });
+                }
+                await running;
+                return count() - before;
+            };
+
+            expect(await sync()).toBe(5);
+            expect(await sync()).toBe(1);
+            expect(await sync(1)).toBe(5);
+            expect(await sync(1)).toBe(1);
+        });
+    });
+
     describe('self-hosted uploads the server refuses for good', () => {
         const REFUSAL_BYTES = new Uint8Array([1, 2, 3]);
 

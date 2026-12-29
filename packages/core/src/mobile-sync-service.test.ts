@@ -1,4 +1,5 @@
 import { createAutoSyncController } from './auto-sync-controller';
+import { withRetry } from './retry-utils';
 import { computeSha256Hex } from './attachment-hash';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DOMParser } from '@xmldom/xmldom';
@@ -2189,8 +2190,8 @@ describe('an attached file that cannot upload from this phone', () => {
   const task = (id: string, attachments?: Attachment[]) => (
     { id, title: id, status: 'inbox', tags: [], contexts: [], createdAt: at, updatedAt: at, attachments }) as AppData['tasks'][number];
 
-  const createPhone = (backend: keyof typeof BACKENDS, attachments: Attachment[]) => {
-    const { host, logs } = createFakeHost({
+  const createPhone = (backend: keyof typeof BACKENDS, attachments: Attachment[], core: Partial<MobileAttachmentBackendsCoreFunctions> = {}) => {
+    const { host, logs, store } = createFakeHost({
       values: BACKENDS[backend], dropboxAppKey: 'app-key', secrets: { [WEBDAV_PASSWORD_KEY]: 'made-up', [CLOUD_TOKEN_KEY]: 'made-up' },
     });
     const library = {
@@ -2231,7 +2232,7 @@ describe('an attached file that cannot upload from this phone', () => {
       webdavHeadFile: (async () => ({ exists: false, fingerprint: null, etag: null, lastModified: null, contentLength: null })) as never,
       webdavPutFileVersioned: upload as never, cloudPutFile: upload as never,
       getDropboxFileMetadata: async () => ({ rev: null }), uploadDropboxFileVersioned: upload,
-      webdavGetFile: download, cloudGetFile: download, downloadDropboxFile: download,
+      webdavGetFile: download, cloudGetFile: download, downloadDropboxFile: download, ...core,
     }, { maxWebdavBufferedUploadBytes: LIMIT, maxCloudBufferedUploadBytes: LIMIT, maxDropboxBufferedUploadBytes: LIMIT });
     memory.put(BIG, new Uint8Array(LIMIT + 1).fill(9));
     const service = createMobileSyncService(host);
@@ -2242,7 +2243,7 @@ describe('an attached file that cannot upload from this phone', () => {
     };
     const sentRows = () => library.server.tasks.find((each) => each.id === 'with-files')?.attachments ?? [];
     const kept = (id: string) => library.local.tasks.find((each) => each.id === 'with-files')!.attachments!.find((each) => each.id === id)!;
-    return { service, library, memory, sync, sentRows, kept, logs };
+    return { service, library, memory, sync, sentRows, kept, logs, store };
   };
 
   beforeEach(clearAttachmentUploadGiveUps);
@@ -2430,10 +2431,10 @@ describe('an attached file that cannot upload from this phone', () => {
 
   describe('a file that the server cannot take for hours', () => {
     beforeEach(() => { vi.useFakeTimers({ now: Date.parse('2026-12-01T08:00:00.000Z'), toFake: ['Date', 'setTimeout', 'clearTimeout'] }); });
-    afterEach(() => { vi.useRealTimers(); });
+    afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); });
 
-    const createApp = (backend: keyof typeof BACKENDS) => {
-      const phone = createPhone(backend, [row('small', SMALL)]);
+    const createApp = (backend: keyof typeof BACKENDS, core?: Partial<MobileAttachmentBackendsCoreFunctions>) => {
+      const phone = createPhone(backend, [row('small', SMALL)], core);
       phone.library.uploadError = Object.assign(new Error('server busy'), { status: 503 });
       let running = 0;
       const performSync = async (options?: Parameters<typeof phone.sync>[0]) => {
@@ -2499,6 +2500,26 @@ describe('an attached file that cannot upload from this phone', () => {
 
         expectUploaded(app);
       });
+
+    it('sends each of ten changes, one per minute, before the next one while the WebDAV server refuses the file', async () => {
+      vi.spyOn(Math, 'random').mockReturnValue(0.5);
+      const app = createApp('WebDAV', { withRetry });
+      const delays: number[] = [];
+      app.triggers.requestSync(0);
+      for (let edit = 1; edit <= 10; edit += 1) {
+        const title = `edit ${edit}`;
+        const editedAt = Date.now();
+        app.library.local.tasks[0] = { ...app.library.local.tasks[0]!, title, rev: edit, revBy: 'phone', updatedAt: new Date(editedAt).toISOString() };
+        app.store.lastDataChangeAt += 1;
+        app.triggers.handleStoreChange({ lastDataChangeAt: app.store.lastDataChangeAt }, { lastDataChangeAt: app.store.lastDataChangeAt - 1 });
+        while (Date.now() < editedAt + 60_000) {
+          await app.wait(1 / 60);
+          if (delays.length < edit && app.library.server.tasks.some((each) => each.title === title)) delays.push(Math.round((Date.now() - editedAt) / 1000));
+        }
+      }
+      expect(delays).toHaveLength(10);
+      expect(app.library.triedAt.length).toBeLessThanOrEqual(20);
+    });
 
     it.each(names)('goes up on %s when the app comes to the front', async (backend) => {
       const app = createApp(backend);

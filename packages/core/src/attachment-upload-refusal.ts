@@ -4,6 +4,7 @@ import { isAttachmentUploadAdmissionError, isAttachmentUploadTooLargeError } fro
 import { getErrorStatus, getRetryWaitMs, resolveSyncFailureCooldownMs } from './sync-runtime-utils';
 import { markAttachmentUnrecoverable, preserveRefusedAttachmentContentUpload } from './attachment-validation';
 import { logInfo } from './logger';
+import type { RetryOptions } from './retry-utils';
 
 export const ATTACHMENT_UPLOAD_REFUSAL_MAX_ATTEMPTS = 3;
 
@@ -109,6 +110,25 @@ export const recordHeldUploads = (attachments: readonly RefusalSubject[], nowMs:
 export const getHeldUploadRetryAt = (): string | undefined => (
     heldUploads?.retryAtMs == null ? undefined : new Date(heldUploads.retryAtMs).toISOString()
 );
+
+const failedUploads = new Map<string, string>();
+
+export const getAttachmentUploadRetryOptions = (attachment: RefusalSubject, options: RetryOptions): RetryOptions => {
+    const identity = localFileIdentity(attachment);
+    if (failedUploads.get(attachment.id) === identity) {
+        logInfo('Attachment upload that failed before gets one try in this sync', {
+            scope: 'sync', force: true, context: { releaseCheck: 'v1.4.2/failed-upload-one-try' },
+        });
+        return { ...options, maxAttempts: 1 };
+    }
+    return {
+        ...options,
+        onRetry: (...retry) => {
+            failedUploads.set(attachment.id, identity);
+            options.onRetry?.(...retry);
+        },
+    };
+};
 
 let uploadsHeldByEncryption = new Map<string, string | null>();
 
@@ -273,6 +293,7 @@ export const clearAttachmentUploadGiveUps = (): void => {
     const resetsLiveCounts = neverUploadedRefusals.size > 0 || liveUploadFailures > 0;
     neverUploadedRefusals.clear();
     heldUploads = null;
+    failedUploads.clear();
     uploadsHeldByEncryption = new Map();
     oversizedUploads = new Map();
     liveUploadFailures = 0;
