@@ -1126,6 +1126,11 @@ export function* mergeAppDataWithStatsPass(local: AppData, incoming: AppData, op
 
 
             const localFileStatSource = localIdentitySurvived ? localAttachment : contentSource;
+            const localFileWasNeverIdentified = incomingHasOtherContentOfSameRev
+                && hasAvailableUri(localAttachment)
+                && !localAttachment.fileHash
+                && !localAttachment.staleContentHash
+                && (localAttachment.pendingContentUpload === true || !localAttachment.cloudKey);
 
 
             const hasRecordedFileStat = (attachment: Attachment) => attachment.contentMtimeMs !== undefined && attachment.contentSize !== undefined;
@@ -1142,7 +1147,8 @@ export function* mergeAppDataWithStatsPass(local: AppData, incoming: AppData, op
                     ? localAttachment.staleContentHash
                     : hasRecordedFileStat(localAttachment)
                         ? normalizedLocalFileHash
-                        : normalizedLocalStaleHash || normalizedLocalFileHash;
+                        : normalizedLocalStaleHash || normalizedLocalFileHash
+                            || (localFileWasNeverIdentified ? normalizedResolvedFileHash : undefined);
             return {
                 cloudKey: resolveCloudKey(winner, localAttachment, incomingAttachment, contentSource),
                 fileHash,

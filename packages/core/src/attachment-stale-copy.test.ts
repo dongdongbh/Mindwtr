@@ -275,11 +275,41 @@ describe('an edit of a file that the server got before this device recorded its 
         expect(result.row.staleContentHash).toBeUndefined();
     });
 
+    it.each([
+        ['added here', base({ cloudKey: undefined }), onServer()],
+        ['added here, and renamed on another device', base({ cloudKey: undefined }), onServer({ updatedAt: LATER })],
+    ])('is kept, and the next sync sends it: %s', async (_name, row, server) => {
+        const first = await syncOnce(row, server, edited);
+        expect(first).toMatchObject({ downloads: 0, uploads: 0 });
+        const second = await syncOnce(first.row, server, edited);
+        expect(second).toMatchObject({ downloads: 0, uploads: 1, row: { fileHash: EDIT, contentRev: 1 } });
+    });
+
+    it('is not replaced when a file that waits without a checksum loses the merge', async () => {
+        const merged = attachmentOf(mergeAppData(docWith(base(restored)), docWith(onServer({ contentRev: 1, updatedAt: LATER }))));
+        const onDownload = vi.fn(async () => true);
+        await pass(merged, 'post-merge', edited, { onDownload });
+        expect(onDownload).not.toHaveBeenCalled();
+    });
+
     it('loses its mark with the higher version, so a later version from another device still wins', () => {
         const waiting = base({ ...restored, fileHash: EDIT, staleContentHash: EDIT, contentMtimeMs: 3000, contentSize: 30 });
         const merged = attachmentOf(mergeAppData(docWith(waiting), docWith(onServer({ contentRev: 1 }))));
         expect(merged).toMatchObject({ fileHash: EDIT, contentRev: 2, pendingContentUpload: true });
         expect(merged.staleContentHash).toBeUndefined();
+    });
+
+    it('is not assumed by the merge for a file that was linked to the server before', async () => {
+        const merged = attachmentOf(mergeAppData(docWith(base({})), docWith(onServer())));
+        expect(merged.staleContentHash).toBeUndefined();
+        const onDownload = vi.fn(async () => true);
+        await pass(merged, 'post-merge', { hash: NEW, stat: { mtimeMs: 1000, size: 10 } }, { onDownload });
+        expect(onDownload).toHaveBeenCalledTimes(1);
+    });
+
+    it('is not assumed for a file that is not here', () => {
+        const absent = base({ cloudKey: undefined, uri: '', localStatus: 'missing' });
+        expect(attachmentOf(mergeAppData(docWith(absent), docWith(onServer()))).staleContentHash).toBeUndefined();
     });
 
     it.each([
