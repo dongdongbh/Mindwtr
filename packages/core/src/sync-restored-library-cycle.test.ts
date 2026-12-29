@@ -30,11 +30,12 @@ const neverUploaded: Attachment = {
     id: 'x', kind: 'file', title: 'x.pdf', uri: FILE, localStatus: 'available', createdAt: STAMP, updatedAt: STAMP,
 };
 
-type Server = { document: AppData | null; writes: number; files: Map<string, { bytes: Uint8Array; version: number }> };
+const SYNC_FOLDER = 'file:///sync-folder/';
+type Server = { document: AppData | null; writes: number; files: Map<string, { bytes: Uint8Array; version: number }>; folder: ReturnType<typeof createMemoryFileSystem>['files'] };
 
-const createServer = (): Server => ({ document: null, writes: 0, files: new Map() });
+const createServer = (): Server => ({ document: null, writes: 0, files: new Map(), folder: new Map() });
 
-const createDevice = (server: Server, options: { name: string; data: AppData; encrypted: boolean; newLocation: boolean; hasFile?: boolean; refusesUploads?: boolean; mergingServer?: boolean; checksFilesEverySync?: boolean; keepsExistingFiles?: boolean }) => {
+const createDevice = (server: Server, options: { name: string; data: AppData; encrypted: boolean; newLocation: boolean; hasFile?: boolean; refusesUploads?: boolean; mergingServer?: boolean; checksFilesEverySync?: boolean; keepsExistingFiles?: boolean; usesFileSync?: boolean }) => {
     const memory = createMemoryFileSystem();
     const { log } = createRecordingLog();
     const material = options.encrypted ? MATERIAL : null;
@@ -43,12 +44,20 @@ const createDevice = (server: Server, options: { name: string; data: AppData; en
         fetch: vi.fn() as unknown as typeof fetch, dropboxAuth: {} as never, core: { isSandboxMode: () => false },
     });
     const installer = { installAttachmentFileGeneration: async (staged: string, target: string, expected: { kind: string }, downloadSha256: string) => {
+        if (await computeSha256Hex(memory.read(staged)!) !== downloadSha256.toLowerCase()) throw new Error('The download has other content');
         const existing = memory.read(target);
         const hasOtherContent = existing && await computeSha256Hex(existing) !== downloadSha256.toLowerCase();
         if (options.keepsExistingFiles && expected.kind === 'absent' && hasOtherContent) return { status: 'conflict', preservedPath: staged };
         await memory.fs.move(staged, target);
         return { status: 'installed' };
-    }, hashAttachmentFileGeneration: async (path: string) => ({ sha256: await computeSha256Hex(memory.read(path)!) }) } as never;
+    }, hashAttachmentFileGeneration: async (path: string) => ({ sha256: await computeSha256Hex(memory.read(path)!) }),
+        recoverFileSyncAttachmentPublications: async () => undefined, clearFileSyncAttachmentPublicationRecovery: async () => undefined,
+        reserveFileSyncAttachmentPublication: async (target: string) => ({ stagedPath: `${target}.stage` }),
+        claimFileSyncAttachmentPublication: async () => undefined, completeFileSyncAttachmentPublication: async () => undefined,
+        publishImmutableAttachmentFileGeneration: async (staged: string, target: string) => {
+            await memory.fs.move(staged, target);
+            return { status: 'published' };
+        } } as never;
     const common = createMobileAttachmentCommon({
         fs: memory.fs, files, installer, crypto: defaultSyncCryptoPrimitives,
         encryption: { logSyncEncryptionEvent: async () => undefined, getSyncEncryptionStatus: async () => ({ state: material ? 'enabled' : 'off' }) },
@@ -57,7 +66,7 @@ const createDevice = (server: Server, options: { name: string; data: AppData; en
     const keyOf = (url: string) => url.slice(BASE_URL.length + 1);
     const etagOf = (key: string) => (server.files.has(key) ? `"v${server.files.get(key)!.version}"` : null);
     const backends = createMobileAttachmentBackends({
-        fs: memory.fs, files, common, installer, log,
+        fs: memory.fs, files, common, installer, log, eagerFileSyncDownloads: true,
         core: {
             withRetry: (operation) => operation(),
             webdavMakeDirectory: async () => undefined,
@@ -79,10 +88,11 @@ const createDevice = (server: Server, options: { name: string; data: AppData; en
     });
     if (options.hasFile) memory.put(FILE, BYTES);
 
-    const device = { name: options.name, data: options.data, memory, files, errors: [] as string[], logs: [] as { message: string; extra?: Record<string, string> }[] };
+    const device = { name: options.name, data: options.data, memory, files, errors: [] as string[], logs: [] as { message: string; extra?: Record<string, string> }[], failsNextWrite: false };
     let completedSyncs = 0;
     const sync = async () => {
         clearIdleSyncCycleSnapshot();
+        for (const [path, file] of server.folder) memory.files.set(path, file);
         const result = await runSharedSyncCycle({
             options: { manual: true, activationProbe: completedSyncs === 0 && options.newLocation, ignorePendingRemoteWriteBackoff: completedSyncs < 2 && options.newLocation },
             storage: {
@@ -116,10 +126,14 @@ const createDevice = (server: Server, options: { name: string; data: AppData; en
             },
             hooks: {
                 setupCycle: async () => ({
-                    kind: 'ready' as const, backend: 'webdav' as const, cloudProvider: 'selfhosted' as const, fastSyncScope: null, locationScope: null,
+                    kind: 'ready' as const, backend: options.usesFileSync ? 'file' as const : 'webdav' as const, cloudProvider: 'selfhosted' as const, fastSyncScope: null, locationScope: null,
                     io: {
                         readRemote: async () => (server.document ? cloneAppData(server.document) : null),
                         writeRemote: async (data) => {
+                            if (device.failsNextWrite) {
+                                device.failsNextWrite = false;
+                                throw new Error('The sync location is not available');
+                            }
                             const incoming = JSON.parse(JSON.stringify(data)) as AppData;
                             const stored = options.mergingServer && server.document
                                 ? sanitizeAppDataForRemote(mergeAppData(server.document, incoming))
@@ -130,7 +144,9 @@ const createDevice = (server: Server, options: { name: string; data: AppData; en
                             return { serverMergedRemoteData };
                         },
                         readRemoteFingerprint: async () => null,
-                        syncAttachments: async (data, helpers) => backends.syncWebdavAttachments(
+                        syncAttachments: async (data, helpers) => options.usesFileSync ? backends.syncFileAttachments(
+                            data, SYNC_FOLDER, undefined, { phase: helpers.phase, activationProbe: helpers.activationProbe, material },
+                        ) : backends.syncWebdavAttachments(
                             data, { url: `${BASE_URL}/data.json`, username: 'u', password: 'p' }, BASE_URL, undefined,
                             { phase: helpers.phase, activationProbe: helpers.activationProbe, material },
                         ),
@@ -151,6 +167,8 @@ const createDevice = (server: Server, options: { name: string; data: AppData; en
             },
             now: () => new Date(),
         });
+        server.folder = new Map([...memory.files].filter(([path]) => path.startsWith(SYNC_FOLDER)));
+        for (const path of server.folder.keys()) memory.files.delete(path);
         if (result.success) completedSyncs += 1;
         else device.errors.push(String(result.error));
     };
@@ -878,6 +896,32 @@ describe('a backup is restored on a phone that does not have the attached file',
         expect(data.tasks[0].attachments![0]).toEqual({ ...waiting, contentRev: 3, pendingContentUpload: undefined });
         expect(data.tasks[0].attachments!.slice(1)).toEqual(local.tasks[0].attachments!.slice(1));
         expect(data.tasks[1]).toEqual(local.tasks[1]);
+    });
+
+    describe.each([true, false])('with File Sync, encryption %s', (encrypted) => {
+        it.each(['an edit', 'an edit and a failed write of the library', 'an edit on each device'] as const)('gives two devices the same file after %s', async (moment) => {
+            for (let round = 0; round < 8; round += 1) {
+                const server = createServer();
+                const computer = createDevice(server, { name: 'computer', data: library([task('with-file', [neverUploaded])]), encrypted, newLocation: false, hasFile: true, usesFileSync: true, keepsExistingFiles: true });
+                const phone = createDevice(server, { name: 'phone', data: library([]), encrypted, newLocation: false, usesFileSync: true, keepsExistingFiles: true });
+                for (const device of [computer, phone]) await syncLater(device);
+                expect(contentOn(phone)).toEqual(BYTES);
+
+                const edits = [new Uint8Array([9, 9, 9, round]), new Uint8Array([8, 8, 8, 8, round])];
+                computer.memory.put(attachmentOf(computer.data)!.uri, edits[0]);
+                if (moment === 'an edit on each device') phone.memory.put(attachmentOf(phone.data)!.uri, edits[1]);
+                computer.failsNextWrite = moment === 'an edit and a failed write of the library';
+                const expectedErrors = computer.failsNextWrite ? 1 : 0;
+                for (const device of [computer, computer, phone, computer, phone]) await syncLater(device, DAY);
+
+                expect([computer.errors.length, phone.errors.length]).toEqual([expectedErrors, 0]);
+                expect(contentOn(phone)).toEqual(contentOn(computer));
+                expect(moment === 'an edit on each device' ? edits : [edits[0]]).toContainEqual(contentOn(computer));
+                const { cloudKey, fileHash } = attachmentOf(server.document!)!;
+                expect(cloudKey).toContain(fileHash);
+                expect(server.folder.has(`${SYNC_FOLDER}${cloudKey}`)).toBe(true);
+            }
+        });
     });
 
     it('drops only an upload whose file is gone, and then takes the content of the sync location', async () => {

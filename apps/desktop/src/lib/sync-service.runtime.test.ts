@@ -2834,6 +2834,156 @@ describe('desktop sync-service runtime', () => {
             await expectSyncAfterRestore(service, uri, presentPath);
         });
 
+        describe('two computers that edit an attached file with File Sync', () => {
+            type Disk = Map<string, { bytes: Uint8Array; mtimeMs: number }>;
+            const MANAGED_FILE = '/data/mindwtr/attachments/att-1.txt';
+            const DAY = 24 * 60 * 60 * 1000;
+
+            const openComputers = async () => {
+                const { SyncService, state } = await openLibrary('File');
+                const folder: Disk = new Map();
+                const disks: Record<'one' | 'two', Disk> = { one: new Map(), two: new Map() };
+                const libraries = { one: libraryAt(5), two: libraryAt(5, []) };
+                let active: 'one' | 'two' = 'one';
+                let failNextWrite = false;
+                const locate = (path: string, options?: { baseDir?: unknown }): [Disk, string] => {
+                    const full = options?.baseDir ? `/data/${path}` : path;
+                    return [full.startsWith('/sync/') ? folder : disks[active], full];
+                };
+                const entryAt = (path: string, options?: { baseDir?: unknown }) => {
+                    const [disk, full] = locate(path, options);
+                    const entry = disk.get(full);
+                    if (!entry) throw new Error(`No such file: ${full}`);
+                    return entry;
+                };
+                const put = (path: string, bytes: Uint8Array, options?: { baseDir?: unknown }) => {
+                    const [disk, full] = locate(path, options);
+                    disk.set(full, { bytes: Uint8Array.from(bytes), mtimeMs: Date.now() });
+                };
+                const move = (from: string, to: string) => {
+                    const { bytes } = entryAt(from);
+                    put(to, bytes);
+                    locate(from)[0].delete(from);
+                };
+                const exists = async (path: string, options?: { baseDir?: unknown }) => {
+                    const [disk, full] = locate(path, options);
+                    return disk.has(full);
+                };
+                fsMocks.exists.mockImplementation(exists);
+                fsMocks.readFile.mockImplementation(async (path: string, options?: { baseDir?: unknown }) => Uint8Array.from(entryAt(path, options).bytes));
+                fsMocks.writeFile.mockImplementation(async (path: string, bytes: Uint8Array, options?: { baseDir?: unknown }) => put(path, bytes, options));
+                fsMocks.remove.mockImplementation(async (path: string) => { locate(path)[0].delete(path); });
+                fsMocks.stat.mockImplementation(async (path: string, options?: { baseDir?: unknown }) => {
+                    const { bytes, mtimeMs } = entryAt(path, options);
+                    return { mtime: new Date(mtimeMs), size: bytes.byteLength };
+                });
+                fsMocks.open.mockImplementation(async (path: string, options?: { write?: boolean }) => {
+                    if (options?.write) {
+                        return { write: async (bytes: Uint8Array) => { put(path, bytes); return bytes.byteLength; }, close: async () => undefined };
+                    }
+                    let unread: Uint8Array | null = entryAt(path).bytes;
+                    return {
+                        read: async (buffer: Uint8Array) => {
+                            const next = unread;
+                            unread = null;
+                            if (next) buffer.set(next);
+                            return next ? next.byteLength : null;
+                        },
+                        close: async () => undefined,
+                    };
+                });
+                syncFsMocks.exists.mockImplementation(exists);
+                syncFsMocks.stat.mockImplementation(async (path: string) => {
+                    const { bytes, mtimeMs } = entryAt(path);
+                    return { mtimeMs, size: bytes.byteLength };
+                });
+                let target = '';
+                syncFsMocks.reserveAttachmentGeneration.mockImplementation(async (_lease: string, targetPath: string) => {
+                    target = targetPath;
+                    return { operationId: 'publication', scratchPath: '/sync/attachments/publication.tmp' };
+                });
+                syncFsMocks.publishAttachmentGeneration.mockImplementation(async () => {
+                    move('/sync/attachments/publication.tmp', target);
+                    return { status: 'published' };
+                });
+                vi.stubGlobal('__TAURI_INTERNALS__', {});
+                setNativeInvokeTransport(async <T,>(command: string, args?: Record<string, unknown>): Promise<T> => {
+                    if (command !== 'install_attachment_download') return null as T;
+                    const { stagedPath, targetPath, expected } = args as { stagedPath: string; targetPath: string; expected: { kind: string } };
+                    if (expected.kind === 'absent' && await exists(targetPath)) return { kind: 'conflict', reason: 'target-exists' } as T;
+                    move(stagedPath, targetPath);
+                    return { kind: 'installed' } as T;
+                });
+                const answer = invokeMock.getMockImplementation()!;
+                invokeMock.mockImplementation(async (command: string, args?: Record<string, unknown>) => {
+                    if (command === 'write_sync_file' && failNextWrite) {
+                        failNextWrite = false;
+                        throw new Error('The folder is not available');
+                    }
+                    return answer(command, args);
+                });
+                const attachmentIn = (data: AppData | null) => data!.tasks.find((task) => task.id === 'a')?.attachments?.[0];
+                const startAndSyncOn = async (computer: 'one' | 'two', { writeFails = false } = {}) => {
+                    active = computer;
+                    vi.setSystemTime(Date.now() + 2 * DAY);
+                    localStorage.clear();
+                    await SyncService.resetForTests();
+                    (SyncService as unknown as { didMigrate: boolean }).didMigrate = true;
+                    replaceDatabase(state, libraries[computer]);
+                    expect(await SyncService.performSync({ manual: true })).toMatchObject({ success: true });
+                    failNextWrite = writeFails;
+                    const result = await SyncService.performSync({ manual: true });
+                    libraries[computer] = structuredClone(state.local);
+                    return result;
+                };
+                return {
+                    startAndSyncOn,
+                    attach: (bytes: Uint8Array) => {
+                        disks.one.set(MANAGED_FILE, { bytes, mtimeMs: Date.now() });
+                        const attachment: Attachment = {
+                            id: 'att-1', kind: 'file', title: 'doc.txt', uri: MANAGED_FILE, localStatus: 'available',
+                            createdAt: '2026-04-01T00:00:00.000Z', updatedAt: '2026-04-01T00:00:00.000Z',
+                        };
+                        libraries.one = { ...libraries.one, tasks: libraries.one.tasks.map((task) => (task.id === 'a' ? { ...task, attachments: [attachment] } : task)) };
+                        state.remote = libraryAt(5, []);
+                    },
+                    edit: (computer: 'one' | 'two', bytes: Uint8Array) => {
+                        disks[computer].set(attachmentIn(libraries[computer])!.uri, { bytes, mtimeMs: Date.now() });
+                    },
+                    contentOn: (computer: 'one' | 'two') => disks[computer].get(attachmentIn(libraries[computer])!.uri)?.bytes,
+                    contentInFolder: () => folder.get(`/sync/${attachmentIn(state.remote)!.cloudKey}`)?.bytes,
+                };
+            };
+
+            beforeEach(() => { vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-07-15T00:00:00.000Z') }); });
+            afterEach(() => { vi.useRealTimers(); });
+
+            it.each(['an edit', 'an edit, but the first write to the folder fails', 'an edit on each computer'] as const)('gives both computers the same file after %s', async (moment) => {
+                const winner = moment === 'an edit on each computer' ? 'two' : 'one';
+                for (let round = 0; round < 8; round += 1) {
+                    const computers = await openComputers();
+                    computers.attach(new Uint8Array([1, 2, round]));
+                    await computers.startAndSyncOn('one');
+                    await computers.startAndSyncOn('two');
+                    expect(computers.contentOn('two')).toEqual(new Uint8Array([1, 2, round]));
+
+                    const edits = { one: new Uint8Array([9, 9, 9, round]), two: new Uint8Array([8, 8, 8, 8, round]) };
+                    computers.edit('one', edits.one);
+                    if (moment === 'an edit on each computer') computers.edit('two', edits.two);
+                    if (moment === 'an edit, but the first write to the folder fails') {
+                        expect(await computers.startAndSyncOn('one', { writeFails: true })).toMatchObject({ success: false });
+                    }
+                    for (const computer of ['one', 'two', 'one', 'two', 'one'] as const) {
+                        expect(await computers.startAndSyncOn(computer)).toMatchObject({ success: true });
+                    }
+
+                    expect(computers.contentOn('one')).toEqual(edits[winner]);
+                    expect(computers.contentOn('two')).toEqual(edits[winner]);
+                    expect(computers.contentInFolder()).toEqual(edits[winner]);
+                }
+            }, 60_000);
+        });
+
         it.each(['WebDAV', 'Dropbox', 'self-hosted', 'File'] as const)('brings every %s task back when the app starts with a new empty database', async (service) => {
             const { SyncService, state } = await openSyncedLibrary(service);
             if (service !== 'File') await restartApp(SyncService);
