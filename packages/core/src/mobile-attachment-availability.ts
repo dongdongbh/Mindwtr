@@ -485,11 +485,9 @@ export const createMobileAttachmentAvailability = (host: MobileAttachmentAvailab
           });
         });
         assertAttachmentSyncNotAborted(signal);
-        const material = await host.encryption.getSyncEncryptionMaterial();
-        assertAttachmentSyncNotAborted(signal);
-        const bytes = await common.openAttachmentBytesFromDownload(
+        const bytes = await common.openSelfHostedAttachmentBytes(
           data instanceof ArrayBuffer ? new Uint8Array(data) : new Uint8Array(data as ArrayBuffer),
-          material,
+          () => host.encryption.getSyncEncryptionMaterial(),
           localAttachment.cloudKey,
         );
         assertAttachmentSyncNotAborted(signal);

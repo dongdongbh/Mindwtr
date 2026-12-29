@@ -19,7 +19,7 @@ import { bytesToBase64 } from './base64-bytes';
 import { MAX_DOWNLOAD_BYTES, ResponseTooLargeError } from './http-utils';
 import { encryptSyncArtifact, inspectSyncArtifact, SyncCryptoUnsupportedError, type SyncCryptoPrimitives, type SyncKeyMaterial } from './sync-crypto';
 import { buildSyncEncryptionRemoteReadExtra, SYNC_ENCRYPTION_LOG_EVENTS, type SyncEncryptionRemoteReadLogInput } from './sync-encryption-diagnostics';
-import { assertSyncAttachmentEncryptionPosture, decryptRemoteArtifactOrThrow, SyncEncryptionPartlyEncryptedError, SyncEncryptionTerminalError } from './sync-encryption';
+import { assertReadableSelfHostedDownloadAllowed, assertSyncAttachmentEncryptionPosture, decryptRemoteArtifactOrThrow, SyncEncryptionPartlyEncryptedError, SyncEncryptionTerminalError } from './sync-encryption';
 import { applyDefaultWebdavUserAgent, WebDavRemoteWriteConflictError } from './webdav';
 import { assertMobileWebdavConnection } from './mobile-sync-utils';
 import { DEFAULT_ATTACHMENT_CONTENT_TYPE, isHttpAttachmentUri, type MobileAttachmentFiles, type MobileAttachmentFileSystemPort } from './mobile-attachment-files';
@@ -272,6 +272,16 @@ export const createMobileAttachmentCommon = (host: MobileAttachmentCommonHost) =
     return bytes;
   };
 
+
+  const openSelfHostedAttachmentBytes = async (
+    bytes: Uint8Array,
+    readMaterial: () => Promise<SyncKeyMaterial | null>,
+    artifact?: string | null,
+  ): Promise<Uint8Array> => {
+    if (inspectSyncArtifact(bytes).kind !== 'plaintext') return openAttachmentBytesFromDownload(bytes, await readMaterial(), artifact);
+    assertReadableSelfHostedDownloadAllowed(await host.encryption.getSyncEncryptionStatus());
+    return bytes;
+  };
 
   const openAttachmentBytesFromDownload = async (
     bytes: Uint8Array,
@@ -1043,6 +1053,7 @@ export const createMobileAttachmentCommon = (host: MobileAttachmentCommonHost) =
 
   return {
     assertEncryptionPosture,
+    openSelfHostedAttachmentBytes,
     sealAttachmentBytesForUpload,
     openAttachmentBytesFromDownload,
     deleteAttachmentDownloadStageBestEffort,

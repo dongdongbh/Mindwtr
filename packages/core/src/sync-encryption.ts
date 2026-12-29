@@ -307,6 +307,19 @@ export const assertSyncAttachmentEncryptionPosture = (status: SyncEncryptionStat
 };
 
 
+let loggedSelfHostedDownloadBesideEncryption = false;
+
+export const assertReadableSelfHostedDownloadAllowed = (status: SyncEncryptionStatus): void => {
+    if (status.incompleteTransition) throw new SyncEncryptionTransitionIncompleteError(status.incompleteTransition);
+    if (status.partlyEncrypted) throw new SyncEncryptionPartlyEncryptedError();
+    if (status.state === 'off' || loggedSelfHostedDownloadBesideEncryption) return;
+    loggedSelfHostedDownloadBesideEncryption = true;
+    logInfo('Readable Self-Hosted attachment accepted while encryption of another sync method is kept', {
+        scope: 'sync', force: true,
+        context: { releaseCheck: 'v1.4.2/self-hosted-attachment-opens', state: status.state },
+    });
+};
+
 export function isPlaintextSyncArtifact(bytes: Uint8Array | null | undefined): boolean {
     if (!bytes || bytes.length === 0) return false;
     if (inspectSyncArtifact(bytes).kind !== 'plaintext') return false;
