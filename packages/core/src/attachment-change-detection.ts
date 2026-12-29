@@ -1,5 +1,6 @@
-import type { Attachment } from './types';
+import type { Attachment, Project, Task } from './types';
 import { logInfo } from './logger';
+import { SYNC_BACKUP_RESTORE_REV_BY } from './sync-revision';
 
 
 export type LocalFileStat = {
@@ -51,6 +52,48 @@ export const isStaleCopyOfRemoteWinner = (
 );
 
 
+export const isWaitingForNewerFile = (attachment: Attachment): boolean => (
+    attachment.kind === 'file'
+    && !attachment.deletedAt
+    && attachment.localStatus === 'available'
+    && attachment.pendingContentUpload !== true
+    && Boolean(attachment.cloudKey && attachment.fileHash && attachment.staleContentHash)
+    && attachment.staleContentHash?.toLowerCase() !== attachment.fileHash?.toLowerCase()
+);
+
+
+const CONTENT_OF_NO_FILE = '0'.repeat(64);
+
+
+const awaitsReturnOfUnsentEdit = (attachment: Pick<Attachment, 'staleContentHash'>): boolean => (
+    attachment.staleContentHash === CONTENT_OF_NO_FILE
+);
+
+
+export const staleContentHashOfUnsentEdit = (
+    attachment: Pick<Attachment, 'contentMtimeMs' | 'contentSize' | 'staleContentHash' | 'updatedAt'>,
+    owner: Pick<Task | Project, 'revBy' | 'updatedAt'>,
+): string | undefined => {
+    if (awaitsReturnOfUnsentEdit(attachment)) return CONTENT_OF_NO_FILE;
+    const { contentMtimeMs, contentSize } = attachment;
+    if (contentMtimeMs === undefined || !Number.isFinite(contentMtimeMs) || !Number.isFinite(contentSize)) return undefined;
+    const isUnchangedSinceRestore = owner.revBy === SYNC_BACKUP_RESTORE_REV_BY
+        && attachment.updatedAt === owner.updatedAt
+        && contentMtimeMs <= Date.parse(owner.updatedAt);
+    return isUnchangedSinceRestore ? undefined : CONTENT_OF_NO_FILE;
+};
+
+
+export const downloadPathOfAwayEdit = (
+    attachment: Pick<Attachment, 'staleContentHash'>,
+    editPath: string,
+    downloadPath: string,
+): string => {
+    const folderOf = (path: string) => path.replace(/[^\\/]*$/, '');
+    return awaitsReturnOfUnsentEdit(attachment) && folderOf(editPath) === folderOf(downloadPath) ? editPath : downloadPath;
+};
+
+
 export const isUnsentLocalEdit = (
     attachment: Pick<Attachment, 'contentMtimeMs' | 'contentSize' | 'staleContentHash'>,
     diskHash: string,
@@ -99,6 +142,12 @@ export function applyAttachmentContentStat(
     stat: LocalFileStat,
     hash?: string,
 ): void {
+    if (awaitsReturnOfUnsentEdit(attachment) && hash && hash.toLowerCase() !== attachment.fileHash?.toLowerCase()) {
+        logInfo('Edited attachment is back on this device and will be uploaded', {
+            scope: 'attachment',
+            context: { releaseCheck: 'v1.4.2/away-edit-returned' },
+        });
+    }
     attachment.contentMtimeMs = stat.mtimeMs;
     attachment.contentSize = stat.size;
     if (hash) attachment.fileHash = hash;

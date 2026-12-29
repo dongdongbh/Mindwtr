@@ -2321,6 +2321,24 @@ describe('runSharedSyncCycle', () => {
         expect(syncAttachments).not.toHaveBeenCalled();
     });
 
+    it.each([
+        ['a new file', undefined],
+        ['a file of the earlier sync location', 'attachments/from-old-backend.txt'],
+        ['a file from iCloud', 'cloudkit:old-backend'],
+    ])('says that the upload failed when the new location did not get %s of this device', async (_name, cloudKey) => {
+        const localTask = createTask('t-attached', 'Attached task');
+        localTask.attachments = [{ id: 'attachment-new', kind: 'file', title: 'Notes', uri: '/local/notes.txt', cloudKey, localStatus: 'available', createdAt: STAMP, updatedAt: STAMP }];
+        const { run } = createHarness({
+            local: createData([localTask]),
+            activationProbe: true,
+            io: { syncAttachments: vi.fn(async () => false) },
+        });
+
+        const result = await run();
+
+        expect(result).toMatchObject({ success: false, error: expect.stringContaining('this device could not upload the file to the new sync location') });
+    });
+
     it('rejects activation when an existing cloud key is not proved on the candidate', async () => {
         const localTask = createTask('t-attached', 'Attached task');
         localTask.attachments = [{

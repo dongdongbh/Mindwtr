@@ -2,6 +2,7 @@ import { toSyncedAIProvider } from './ai-openai-compatible';
 import type { AppData, Attachment, SavedFilter, SettingsSyncGroup } from './types';
 import { prepareRestoredTaxonomyCatalog, retainTaxonomyEffects } from './taxonomy-catalog';
 import { createImportDiagnostics, type ImportDiagnostic } from './import-diagnostics';
+import { staleContentHashOfUnsentEdit } from './attachment-change-detection';
 import { logInfo } from './logger';
 import { keepSavedFilters } from './saved-filters';
 import { isSettingsSyncGroupEnabled } from './settings-options';
@@ -465,7 +466,7 @@ const sanitizeRestoredAttachments = <T extends { attachments?: Attachment[] }>(i
 );
 
 
-const prepareRestoredAttachmentsForSync = <T extends { attachments?: Attachment[]; deletedAt?: string }>(
+const prepareRestoredAttachmentsForSync = <T extends { attachments?: Attachment[]; deletedAt?: string; revBy?: string; updatedAt: string }>(
     item: T,
     restoredAt: string,
     previous?: T,
@@ -482,6 +483,7 @@ const prepareRestoredAttachmentsForSync = <T extends { attachments?: Attachment[
     );
     const refreshed = restoredAttachments.map((attachment) => {
         const previousAttachment = previousAttachmentsById.get(attachment.id);
+        const holdsUnsentEdit = previousAttachment?.pendingContentUpload === true && previousAttachment.fileHash === attachment.fileHash;
         const shouldPublishRestoredBytes = attachment.kind === 'file'
             && !item.deletedAt
             && !attachment.deletedAt;
@@ -495,7 +497,9 @@ const prepareRestoredAttachmentsForSync = <T extends { attachments?: Attachment[
             } : {}),
             ...(shouldPublishRestoredBytes ? { pendingContentUpload: true } : {}),
 
-            staleContentHash: undefined,
+            contentMtimeMs: undefined,
+            contentSize: undefined,
+            staleContentHash: previous && holdsUnsentEdit ? staleContentHashOfUnsentEdit(previousAttachment, previous) : undefined,
             ...(attachment.deletedAt ? { deletedAt: restoredAt } : {}),
             updatedAt: restoredAt,
         };
