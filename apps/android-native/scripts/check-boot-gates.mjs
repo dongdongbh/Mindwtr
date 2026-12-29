@@ -1028,8 +1028,10 @@ for (const [file, opener] of [['TaskRowView.kt', /private fun DatesSheet[\s\S]{0
     assert.doesNotMatch(focus, /fun GrowingChipRows\(/, 'one growing chip row, shared from MenuWidgets.kt');
     assert.match(menuWidgets, /internal fun SheetChip\([^\n]*\n[^\n]*\n[^\n]*\n[^\n]*\n\s+Row\(Modifier\.heightIn\(min = 44\.dp\)\.clip\(shape\)/,
         'a strip chip (Focus active filters, Contexts saved filters) fits its text, as RN\'s FilterChip does in a horizontal scroll; growing rows set the 104 dp basis themselves');
-    assert.match(menuWidgets, /overflow = TextOverflow\.Ellipsis, modifier = if \(remove == null\) Modifier else Modifier\.weight\(1f, fill = false\)\)\s+remove\?\.let \{ spoken ->\s+Box\(Modifier\.size\(28\.dp\)\.requiredSize\(48\.dp\)\.clickable\(/,
+    assert.match(menuWidgets, /overflow = TextOverflow\.Ellipsis, modifier = if \(remove == null\) Modifier else Modifier\.weight\(1f, fill = false\)\)\s+if \(remove != null\) \{\s+Box\(Modifier\.size\(28\.dp\)\.requiredSize\(48\.dp\)\.clickable\(/,
         'a long name in an active filter chip ends with an ellipsis and never pushes its remove button away, which keeps a 48 dp touch area');
+    assert.match(menuWidgets, /else Modifier\.clearAndSetSemantics \{\s+contentDescription = if \(excluded\) "\$remove \(\$\{t\("filters\.excluded"\)\}\)" else remove\s+role = Role\.Button\s+if \(enabled\) this\.onClick \{ onClick\(\); true \} else disabled\(\)\s+\}\)/,
+        'TalkBack stops once on an active filter chip, says what it removes, and a double tap removes it');
     assert.doesNotMatch(menuWidgets, /widthIn\(min = 104\.dp\)/, 'no chip carries its own 104 dp minimum width');
     assert.match(menuWidgets, /internal fun ChipFlow\(options: List<JSONObject>, enabled: Boolean, onEdit: \(JSONObject\) -> Unit\) = GrowingChipRows\(options\.size\)/,
         'filter sheet chips (status, task dates, time, energy, priority) grow like RN\'s FilterChip, not fit their text');
@@ -11506,6 +11508,8 @@ console.log('Runner: CoreWork on the one host after the app\'s boot order, the q
     assert.match(themed, /fun ThemedAlert\(title: String, message: String\?, okTag: String\? = null, onDismiss: \(\) -> Unit\) =\s+ThemedAlert\(title, message, listOf\(AlertButton\(t\("common\.ok"\), "default", okTag, onDismiss\)\), onDismiss\)/,
         'a bare alert gets one OK button, as RN\'s normalizeButtons gives it');
     assert.match(themed, /button\.tag\?\.let \{ testTag = it \}/, 'alert buttons keep their device-check tags');
+    assert.match(themed, /background\(theme\.alertScrim\)\.pointerInput\(onDismiss\) \{ detectTapGestures \{ onDismiss\(\) \} \}\.semantics \{ testTagsAsResourceId = true \}/,
+        'the dimmed area is no button around the card, so TalkBack reads the title and the message, such as the address of a link');
     assert.match(readFileSync(resolve(app, '../mobile/components/themed-alert.tsx'), 'utf8'), /messageContent: \{\s+paddingRight: 2,\s+\}/, 'RN keeps 2 free at the message\'s right edge');
     assert.match(themed, /Modifier\.heightIn\(max = 240\.dp\)\.verticalScroll\(rememberScrollState\(\)\)\.padding\(end = 2\.dp\)/, 'the message wraps at RN\'s width');
     for (const [file, pattern] of [

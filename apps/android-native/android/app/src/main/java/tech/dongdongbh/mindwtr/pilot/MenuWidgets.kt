@@ -855,13 +855,18 @@ internal fun SheetChip(label: String, selected: Boolean, excluded: Boolean, remo
     Row(Modifier.heightIn(min = 44.dp).clip(shape).background(if (selected && !excluded) c.tint else c.filterBg)
         .rnBorder(1.dp, if (excluded) c.danger else if (selected) c.tint else c.border, shape)
         .then(if (remove == null) Modifier.selectable(selected = selected, enabled = enabled, role = Role.Button, onClick = onClick)
-            .semantics { contentDescription = if (excluded) "$label (${t("filters.excluded")})" else label } else Modifier)
+            .semantics { contentDescription = if (excluded) "$label (${t("filters.excluded")})" else label }
+        else Modifier.clearAndSetSemantics {
+            contentDescription = if (excluded) "$remove (${t("filters.excluded")})" else remove
+            role = Role.Button
+            if (enabled) this.onClick { onClick(); true } else disabled()
+        })
         .padding(horizontal = 10.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically) {
         Text(label, style = rnText(12, 600).copy(textDecoration = if (excluded) TextDecoration.LineThrough else null), color = color,
             textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = if (remove == null) Modifier else Modifier.weight(1f, fill = false))
-        remove?.let { spoken ->
-            Box(Modifier.size(28.dp).requiredSize(48.dp).clickable(enabled = enabled, role = Role.Button, onClick = onClick).semantics { contentDescription = spoken },
+        if (remove != null) {
+            Box(Modifier.size(28.dp).requiredSize(48.dp).clickable(enabled = enabled, role = Role.Button, onClick = onClick),
                 contentAlignment = Alignment.Center) { Icon(Lucide.X, null, tint = color, modifier = Modifier.size(16.dp)) }
         }
     }
