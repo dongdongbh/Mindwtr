@@ -367,13 +367,13 @@ describe('full sync cycles after a backup of a computer is loaded on a phone', (
         const computer = createDevice(server, options);
         const syncComputer = async () => { vi.setSystemTime(Date.now() + 60_000); await computer.sync(); };
         await syncComputer();
-        expect(computer.errors).toHaveLength(1);
+        expect(server.document && attachmentOf(server.document)).toBeFalsy();
         computer.memory.put(FILE, edited);
         options.refusesUploads = false;
         await syncComputer();
         await syncComputer();
 
-        expect(computer.errors).toHaveLength(1);
+        expect(computer.errors).toEqual([]);
         expect(server.files.get('attachments/x.pdf')?.bytes).toEqual(edited);
         expect(attachmentOf(computer.data)?.pendingContentUpload).toBeUndefined();
     });

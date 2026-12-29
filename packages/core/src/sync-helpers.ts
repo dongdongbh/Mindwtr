@@ -111,16 +111,16 @@ export const countFilesNeverUploaded = (data: AppData): { missingHere: number; i
     return count;
 };
 
-const withRemoteDeletionsOfHeldFiles = <T extends Task | Project>(owners: T[], remoteOwners: T[]): T[] => {
-    const remoteDeletions = new Map(remoteOwners.flatMap((owner) => (owner.attachments ?? [])
-        .filter((attachment) => attachment.deletedAt)
+const withRemoteRowsOfHeldFiles = <T extends Task | Project>(owners: T[], remoteOwners: T[]): T[] => {
+    const remoteRows = new Map(remoteOwners.flatMap((owner) => (owner.attachments ?? [])
+        .filter((attachment) => attachment.deletedAt || attachment.cloudKey?.trim())
         .map((attachment) => [`${owner.id}|${attachment.id}`, attachment] as const)));
-    if (remoteDeletions.size === 0) return owners;
+    if (remoteRows.size === 0) return owners;
     let replaced = false;
     const next = owners.map((owner) => {
         if (owner.purgedAt || !owner.attachments) return owner;
         const attachments = owner.attachments.map((attachment) => (
-            isLiveFileNeverUploaded(attachment) ? remoteDeletions.get(`${owner.id}|${attachment.id}`) ?? attachment : attachment
+            isLiveFileNeverUploaded(attachment) ? remoteRows.get(`${owner.id}|${attachment.id}`) ?? attachment : attachment
         ));
         if (attachments.every((attachment, index) => attachment === owner.attachments![index])) return owner;
         replaced = true;
@@ -129,10 +129,10 @@ const withRemoteDeletionsOfHeldFiles = <T extends Task | Project>(owners: T[], r
     return replaced ? next : owners;
 };
 
-export const keepRemoteDeletionsOfHeldFiles = (data: AppData, remote: AppData | null): AppData => {
+export const keepRemoteRowsOfHeldFiles = (data: AppData, remote: AppData | null): AppData => {
     if (!remote) return data;
-    const tasks = withRemoteDeletionsOfHeldFiles(data.tasks, remote.tasks);
-    const projects = withRemoteDeletionsOfHeldFiles(data.projects, remote.projects);
+    const tasks = withRemoteRowsOfHeldFiles(data.tasks, remote.tasks);
+    const projects = withRemoteRowsOfHeldFiles(data.projects, remote.projects);
     return tasks === data.tasks && projects === data.projects ? data : { ...data, tasks, projects };
 };
 
@@ -142,6 +142,21 @@ const getAttachmentUriScheme = (uri: string): string => {
     return match?.[1]?.toLowerCase() ?? (trimmed ? 'file' : 'empty');
 };
 
+const isPendingUpload = (attachment: Attachment): boolean => {
+    if (attachment.kind !== 'file') return false;
+    if (attachment.deletedAt) return false;
+    if (isNeverUploadedAttachmentRefusedHere(attachment)) return false;
+    if (attachment.cloudKey) return attachment.pendingContentUpload === true;
+    return isLocalAttachmentUri(attachment.uri) && attachment.localStatus !== 'missing';
+};
+
+export const findAttachmentsWaitingForFirstUpload = (data: AppData): Attachment[] => (
+    [...data.tasks, ...data.projects]
+        .filter((owner) => !owner.deletedAt)
+        .flatMap((owner) => owner.attachments ?? [])
+        .filter((attachment) => !attachment.cloudKey && isPendingUpload(attachment))
+);
+
 const collectPendingUploads = (
     ownerType: PendingAttachmentUpload['ownerType'],
     ownerId: string,
@@ -150,13 +165,7 @@ const collectPendingUploads = (
     if (!attachments || attachments.length === 0) return [];
 
     return attachments
-        .filter((attachment) => {
-            if (attachment.kind !== 'file') return false;
-            if (attachment.deletedAt) return false;
-            if (isNeverUploadedAttachmentRefusedHere(attachment)) return false;
-            if (attachment.cloudKey) return attachment.pendingContentUpload === true;
-            return isLocalAttachmentUri(attachment.uri) && attachment.localStatus !== 'missing';
-        })
+        .filter(isPendingUpload)
         .map((attachment) => ({
             ownerType,
             ownerId,
@@ -164,9 +173,7 @@ const collectPendingUploads = (
             title: attachment.title,
             uriScheme: getAttachmentUriScheme(attachment.uri),
             localStatus: attachment.localStatus,
-            reason: attachment.pendingContentUpload === true
-                ? 'content-replacement'
-                : 'missing-cloud-key',
+            reason: attachment.cloudKey ? 'content-replacement' : 'missing-cloud-key',
         }));
 };
 

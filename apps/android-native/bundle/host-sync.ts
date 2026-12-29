@@ -75,6 +75,7 @@ import {
     type SyncCryptoPrimitives,
     type SyncSecretStoragePort,
     type SyncSecretAccessibility,
+    getHeldUploadRetryAt,
     getRetryWaitMs,
 } from '@mindwtr/core';
 
@@ -685,8 +686,9 @@ export const createNativeSync = (bindings: NativeSyncBindings, fileEncryptionSta
         } catch { }
     };
     let iosRetriedRemoteWriteAt: string | undefined;
+    const iosPendingRetryAt = (): string | undefined => useTaskStore.getState().settings.pendingRemoteWriteRetryAt ?? getHeldUploadRetryAt();
     const iosRemoteWriteRetryDueAt = (): number | null => {
-        const retryAt = useTaskStore.getState().settings.pendingRemoteWriteRetryAt;
+        const retryAt = iosPendingRetryAt();
         const retryAtMs = Date.parse(retryAt ?? '');
         if (!retryAt || retryAt === iosRetriedRemoteWriteAt || !Number.isFinite(retryAtMs)) return null;
         const nowMs = Date.now();
@@ -736,9 +738,12 @@ export const createNativeSync = (bindings: NativeSyncBindings, fileEncryptionSta
 
     const performSync: NativeSyncSettingsHost['performSync'] = async (syncPathOverride, options) => {
         if (fatalCleanupError) throw fatalCleanupError;
+        const retryAt = platform === 'ios' ? iosPendingRetryAt() : undefined;
+        const retryWasDue = retryAt !== undefined && getRetryWaitMs(Date.parse(retryAt), Date.now()) === 0;
         if (platform === 'ios' && bindings.performFileSync
             && (options.configOverride?.backend ?? await keyValue.get(SYNC_BACKEND_KEY)) === 'file') {
             const answer = await bindings.performFileSync(syncPathOverride, options);
+            if (retryWasDue) iosRetriedRemoteWriteAt = retryAt;
             if (answer.success && (!answer.skipped || answer.skipped === 'unchanged') && !options.activationProbe) {
                 confirmIosUpload(answer);
                 if (options.manual) iosAutomaticController?.notifyExternalSyncSuccess();
@@ -755,11 +760,9 @@ export const createNativeSync = (bindings: NativeSyncBindings, fileEncryptionSta
         try {
             const before = platform === 'ios' && options.manual && !options.activationProbe
                 ? useTaskStore.getState().settings : null;
-            const retryAt = platform === 'ios' ? useTaskStore.getState().settings.pendingRemoteWriteRetryAt : undefined;
-            const startedAt = Date.now();
             const answer = await service.performMobileSync(syncPathOverride, options);
             if (fatalCleanupError) throw fatalCleanupError;
-            if (retryAt && getRetryWaitMs(Date.parse(retryAt), startedAt) === 0) iosRetriedRemoteWriteAt = retryAt;
+            if (retryWasDue) iosRetriedRemoteWriteAt = retryAt;
             if (before) {
                 const after = useTaskStore.getState().settings;
                 if ((after.lastSyncStatus === 'success' || after.lastSyncStatus === 'conflict')
@@ -868,6 +871,7 @@ export const createNativeSync = (bindings: NativeSyncBindings, fileEncryptionSta
         if (reason === 'change') iosChangeDueAt = null;
         const retryDueAt = reason === 'change' ? iosRemoteWriteRetryDueAt() : null;
         const remoteWriteRetry = retryDueAt !== null && retryDueAt <= Date.now();
+        const retriesRemoteWrite = Boolean(useTaskStore.getState().settings.pendingRemoteWriteRetryAt);
         const frame: AutomaticFrame = { result: null };
         iosAutomaticFrame = frame;
         try {
@@ -915,8 +919,8 @@ export const createNativeSync = (bindings: NativeSyncBindings, fileEncryptionSta
             });
             if (fatalCleanupError) throw fatalCleanupError;
             if (remoteWriteRetry) try {
-                await logLine('info', 'Native iOS sync retried a deferred remote write', { scope: 'native-ios', force: true,
-                    extra: { releaseCheck: 'v1.3.9/deferred-write-retry', outcome: frame.result ? 'ran' : 'not-run' } });
+                await logLine('info', retriesRemoteWrite ? 'Native iOS sync retried a deferred remote write' : 'Native iOS sync tries a waiting file upload again', { scope: 'native-ios', force: true,
+                    extra: { releaseCheck: retriesRemoteWrite ? 'v1.3.9/deferred-write-retry' : 'v1.4.2/waiting-file-retry', outcome: frame.result ? 'ran' : 'not-run' } });
             } catch { }
             if (reason === 'change' && (!frame.result || frame.result.skipped) && hasPendingLocalChange() && iosChangeDueAt === null) {
                 iosChangeDueAt = Date.now() + getMobileAutoSyncCadence(backend).debounceContinuousChangeMs;
@@ -944,7 +948,8 @@ export const createNativeSync = (bindings: NativeSyncBindings, fileEncryptionSta
             iosChangeDueAt = nowMs + (iosChangeDueAt === null ? cadence.debounceFirstChangeMs : cadence.debounceContinuousChangeMs);
             iosChangeSeenAt = changeAt;
         }
-        const retryDueAt = blocked ? null : iosRemoteWriteRetryDueAt();
+        const changeWaits = iosChangeDueAt !== null && !useTaskStore.getState().settings.pendingRemoteWriteRetryAt;
+        const retryDueAt = blocked || changeWaits ? null : iosRemoteWriteRetryDueAt();
         if (iosChangeDueAt === null && retryDueAt === null) return { delayMs: null };
         return { delayMs: Math.max(0, (iosChangeDueAt ?? nowMs) - nowMs, (retryDueAt ?? nowMs) - nowMs,
             iosAutomaticController?.getAutoSyncWaitMs() ?? 0) };

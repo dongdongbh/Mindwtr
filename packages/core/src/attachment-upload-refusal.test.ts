@@ -8,8 +8,11 @@ import {
     clearAttachmentUploadGiveUps,
     countNeverUploadedRefusal,
     createAttachmentUploadFailureLedger,
+    getAttachmentUploadNoteKey,
+    getHeldUploadRetryAt,
     isNeverUploadedAttachmentRefusedHere,
     isPermanentAttachmentUploadRefusal,
+    recordHeldUploads,
     recordNeverUploadedAttachmentRefusal,
 } from './attachment-upload-refusal';
 import { consoleLogger, setLogger } from './logger';
@@ -207,5 +210,65 @@ describe('attachment upload give-ups cleared line', () => {
         recordNeverUploadedAttachmentRefusal(refused);
         expect(clearLines(clearAttachmentUploadGiveUps)).toBe(1);
         expect(clearLines(clearAttachmentUploadGiveUps)).toBe(0);
+    });
+});
+
+describe('a file a finished sync left on this device', () => {
+    const NOW = Date.parse('2026-07-03T00:00:00.000Z');
+    const waitMinutes = (nowMs: number) => (Date.parse(getHeldUploadRetryAt() ?? '') - nowMs) / 60_000;
+
+    it('tries again after a growing wait and then stops', () => {
+        const waits: number[] = [];
+        let now = NOW;
+        for (let round = 0; round < 20; round += 1) {
+            recordHeldUploads([refused], now);
+            const retryAt = getHeldUploadRetryAt();
+            if (!retryAt) break;
+            waits.push(waitMinutes(now));
+            now = Date.parse(retryAt) + 1_000;
+        }
+
+        expect(waits).toEqual([1, 2, 4, 8, 10, 10]);
+        recordHeldUploads([refused], now + 3_600_000);
+        expect(getHeldUploadRetryAt()).toBeUndefined();
+        expect(getAttachmentUploadNoteKey(refused)).toBe('attachments.notUploadedYet');
+    });
+
+    it('does not use up its tries when other syncs run during the wait', () => {
+        for (let second = 0; second < 50; second += 1) recordHeldUploads([{ ...refused }], NOW + second * 1_000);
+        expect(getHeldUploadRetryAt()).toBe(new Date(NOW + 60_000).toISOString());
+    });
+
+    it('starts the tries again for a new file and after a corrected clock', () => {
+        recordHeldUploads([refused], NOW);
+        recordHeldUploads([refused], NOW + 61_000);
+        expect(waitMinutes(NOW + 61_000)).toBe(2);
+        recordHeldUploads([refused, { ...refused, id: 'y' }], NOW + 62_000);
+        expect(waitMinutes(NOW + 62_000)).toBe(1);
+
+        const yearBefore = NOW - 365 * 86_400_000;
+        recordHeldUploads([refused, { ...refused, id: 'y' }], yearBefore);
+        expect(waitMinutes(yearBefore)).toBe(2);
+    });
+
+    it('is named on the file until it uploads, changes, or the sync settings change', () => {
+        expect(getAttachmentUploadNoteKey(refused)).toBeNull();
+        recordHeldUploads([refused], NOW);
+        expect(getAttachmentUploadNoteKey(refused)).toBe('attachments.notUploadedYet');
+        expect(getAttachmentUploadNoteKey({ ...refused, id: 'added-later' })).toBeNull();
+        expect(getAttachmentUploadNoteKey({ ...refused, updatedAt: T1 })).toBeNull();
+        expect(getAttachmentUploadNoteKey({ ...refused, cloudKey: 'attachments/x.jpg' })).toBeNull();
+
+        refuseThreeTimes(refused);
+        expect(getAttachmentUploadNoteKey(refused)).toBe('attachments.serverRefused');
+
+        clearAttachmentUploadGiveUps();
+        expect(getAttachmentUploadNoteKey(refused)).toBeNull();
+        expect(getHeldUploadRetryAt()).toBeUndefined();
+
+        recordHeldUploads([refused], NOW);
+        recordHeldUploads([], NOW);
+        expect(getAttachmentUploadNoteKey(refused)).toBeNull();
+        expect(getHeldUploadRetryAt()).toBeUndefined();
     });
 });

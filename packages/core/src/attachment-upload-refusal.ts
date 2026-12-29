@@ -1,5 +1,5 @@
 import type { Attachment } from './types';
-import { getErrorStatus } from './sync-runtime-utils';
+import { getErrorStatus, getRetryWaitMs, resolveSyncFailureCooldownMs } from './sync-runtime-utils';
 import { markAttachmentUnrecoverable, preserveRefusedAttachmentContentUpload } from './attachment-validation';
 import { logInfo } from './logger';
 
@@ -58,6 +58,55 @@ export const isNeverUploadedAttachmentRefusedHere = (attachment: RefusalSubject)
     return refusal !== undefined
         && refusal.attempts >= ATTACHMENT_UPLOAD_REFUSAL_MAX_ATTEMPTS
         && refusal.identity === neverUploadedIdentity(attachment);
+};
+
+const HELD_UPLOAD_MAX_RETRIES = 6;
+const HELD_UPLOAD_RETRY_BASE_MS = 60_000;
+const HELD_UPLOAD_RETRY_MAX_MS = 10 * 60_000;
+
+type HeldUploads = { identities: Map<string, string>; attempts: number; retryAtMs: number | null };
+
+let heldUploads: HeldUploads | null = null;
+
+const holdsSameFiles = (held: HeldUploads, identities: Map<string, string>): boolean => (
+    held.identities.size === identities.size
+    && [...identities].every(([id, identity]) => held.identities.get(id) === identity)
+);
+
+export const recordHeldUploads = (attachments: readonly RefusalSubject[], nowMs: number): void => {
+    const identities = new Map<string, string>();
+    for (const attachment of attachments) {
+        const identity = neverUploadedIdentity(attachment);
+        if (identity !== null) identities.set(attachment.id, identity);
+    }
+    if (identities.size === 0) {
+        heldUploads = null;
+        return;
+    }
+    const previous = heldUploads && holdsSameFiles(heldUploads, identities) ? heldUploads : null;
+    if (previous && (previous.retryAtMs === null || getRetryWaitMs(previous.retryAtMs, nowMs) > 0)) return;
+    const attempts = (previous?.attempts ?? 0) + 1;
+    heldUploads = {
+        identities,
+        attempts,
+        retryAtMs: attempts > HELD_UPLOAD_MAX_RETRIES ? null : nowMs + resolveSyncFailureCooldownMs({
+            consecutiveFailures: attempts,
+            baseMs: HELD_UPLOAD_RETRY_BASE_MS,
+            maxMs: HELD_UPLOAD_RETRY_MAX_MS,
+        }),
+    };
+};
+
+export const getHeldUploadRetryAt = (): string | undefined => (
+    heldUploads?.retryAtMs == null ? undefined : new Date(heldUploads.retryAtMs).toISOString()
+);
+
+export type AttachmentUploadNoteKey = 'attachments.serverRefused' | 'attachments.notUploadedYet';
+
+export const getAttachmentUploadNoteKey = (attachment: RefusalSubject): AttachmentUploadNoteKey | null => {
+    if (isNeverUploadedAttachmentRefusedHere(attachment)) return 'attachments.serverRefused';
+    const held = heldUploads?.identities.get(attachment.id);
+    return held !== undefined && held === neverUploadedIdentity(attachment) ? 'attachments.notUploadedYet' : null;
 };
 
 export type UploadFailureOutcome = {
@@ -157,6 +206,7 @@ export const createAttachmentUploadFailureLedger = () => {
 export const clearAttachmentUploadGiveUps = (): void => {
     const resetsLiveCounts = neverUploadedRefusals.size > 0 || liveUploadFailures > 0;
     neverUploadedRefusals.clear();
+    heldUploads = null;
     liveUploadFailures = 0;
     giveUpGeneration += 1;
     if (!resetsLiveCounts) return;

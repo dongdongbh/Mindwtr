@@ -47,7 +47,7 @@ import { AttachmentUploadTooLargeError, applyAttachmentPatches, runAttachmentTra
 import { buildCloudKey } from './attachment-paths';
 import { isAttachmentKeptWithoutFile } from './unreachable-attachments';
 import { markAttachmentUnrecoverable } from './attachment-validation';
-import { clearAttachmentUploadGiveUps, recordNeverUploadedAttachmentRefusal } from './attachment-upload-refusal';
+import { clearAttachmentUploadGiveUps, getAttachmentUploadNoteKey, getHeldUploadRetryAt, recordNeverUploadedAttachmentRefusal } from './attachment-upload-refusal';
 import { createMobileAttachmentFiles } from './mobile-attachment-files';
 import { createMobileAttachmentCommon } from './mobile-attachment-common';
 import { createMobileAttachmentBackends } from './mobile-attachment-backends';
@@ -1158,6 +1158,124 @@ describe('runSharedSyncCycle', () => {
         });
     });
 
+    describe('a file that is not uploaded yet', () => {
+        const waitingTask = (extra: Partial<Attachment> = {}): Task => ({
+            ...createTask('t-waiting', 'Waiting file'),
+            attachments: [{
+                id: 'attachment-waiting', kind: 'file', title: 'photo.jpg', uri: '/local/photo.jpg', localStatus: 'available',
+                createdAt: STAMP, updatedAt: STAMP, ...extra,
+            }],
+        });
+        const uploadFails = () => ({ syncAttachments: vi.fn(async () => false as const) });
+        const waiting = waitingTask().attachments![0]!;
+        beforeEach(clearAttachmentUploadGiveUps);
+        afterEach(clearAttachmentUploadGiveUps);
+
+        it('names the file and plans the next try before the app shows the finished sync, and forgets both once it uploads', async () => {
+            const seenAtFinish: Array<[string | null, string | undefined]> = [];
+            let uploads = false;
+            const { run } = createHarness({
+                local: createData([waitingTask()]),
+                remote: createData([]),
+                backend: 'webdav',
+                io: { syncAttachments: vi.fn(async (data: AppData) => {
+                    if (!uploads) return false;
+                    const next = cloneAppData(data);
+                    next.tasks[0]!.attachments![0]!.cloudKey = 'attachments/attachment-waiting.jpg';
+                    return next;
+                }) },
+                hooks: { finalizeSuccess: vi.fn(async () => { seenAtFinish.push([getAttachmentUploadNoteKey(waiting), getHeldUploadRetryAt()]); }) },
+            });
+
+            await run();
+            uploads = true;
+            await run();
+
+            expect(seenAtFinish).toEqual([
+                ['attachments.notUploadedYet', new Date(NOW.getTime() + 60_000).toISOString()],
+                [null, undefined],
+            ]);
+        });
+
+        it('says nothing about the file after a failed sync or a check of a new location', async () => {
+            const local = createData([waitingTask()]);
+            const failing = createHarness({ local, remote: createData([]), backend: 'webdav', io: { ...uploadFails(), writeRemote: vi.fn(async () => { throw new Error('offline'); }) } });
+            expect(await failing.run()).toMatchObject({ success: false });
+            await createHarness({ local, remote: createData([]), backend: 'webdav', activationProbe: true, policy: { attachmentPhasesEnabled: false }, io: uploadFails() }).run();
+
+            expect(getAttachmentUploadNoteKey(waiting)).toBeNull();
+            expect(getHeldUploadRetryAt()).toBeUndefined();
+        });
+
+        it.each((['webdav', 'cloud', 'file', 'cloudkit'] as const).flatMap((backend) => [
+            [backend, 'a new file', {}] as const,
+            [backend, 'a restored file', { pendingContentUpload: true, contentRev: 3, fileHash: 'ab'.repeat(32) }] as const,
+        ]))('%s: %s stays on this device and every other change still syncs', async (backend, _case, extra) => {
+            const { harness, io, run } = createHarness({
+                local: createData([waitingTask(extra), createTask('t-local', 'Local edit')]),
+                remote: createData([createTask('t-remote', 'Remote edit')]),
+                backend,
+                io: uploadFails(),
+            });
+
+            expect(await run()).toMatchObject({ success: true });
+
+            expect(io.writeRemote).toHaveBeenCalledTimes(1);
+            expect(harness.remote?.tasks.map((task) => task.id).sort()).toEqual(['t-local', 't-remote', 't-waiting']);
+            expect(harness.remote?.tasks.find((task) => task.id === 't-waiting')?.attachments ?? []).toEqual([]);
+            expect(harness.persisted.tasks.map((task) => task.id).sort()).toEqual(['t-local', 't-remote', 't-waiting']);
+            const kept = harness.persisted.tasks.find((task) => task.id === 't-waiting')?.attachments?.[0];
+            expect(kept).toMatchObject({ uri: '/local/photo.jpg', localStatus: 'available', ...extra });
+            expect(kept?.deletedAt).toBeUndefined();
+            expect(harness.persisted.settings.pendingRemoteWriteRetryAt).toBeUndefined();
+            expect(harness.infos).toContainEqual({
+                message: 'Sync held file attachments until their upload finishes',
+                extra: { releaseCheck: 'v1.4.2/waiting-file-held', backend, held: '1' },
+            });
+        });
+
+        it('leaves the server row of the file as it is and does not write again at the next sync', async () => {
+            const onServer = waitingTask({ uri: '', localStatus: undefined, cloudKey: 'attachments/attachment-waiting.jpg', fileHash: 'cd'.repeat(32), contentRev: 1 });
+            const { harness, io, run } = createHarness({
+                local: createData([waitingTask({ pendingContentUpload: true, contentRev: 3, fileHash: 'ab'.repeat(32) }), createTask('t-local', 'Local edit')]),
+                remote: createData([onServer]),
+                backend: 'webdav',
+                io: uploadFails(),
+                performSyncCycle: async (cycle) => performSyncCycle({
+                    ...cycle,
+                    prepareRemoteWrite: async (data) => {
+                        const next = cloneAppData(data);
+                        const row = next.tasks.find((task) => task.id === 't-waiting')!.attachments![0]!;
+                        delete row.cloudKey;
+                        return next;
+                    },
+                }),
+            });
+
+            expect(await run()).toMatchObject({ success: true });
+            expect(await run()).toMatchObject({ success: true });
+
+            expect(io.writeRemote).toHaveBeenCalledTimes(1);
+            expect(harness.remote?.tasks.find((task) => task.id === 't-waiting')?.attachments).toEqual([
+                expect.objectContaining({ cloudKey: 'attachments/attachment-waiting.jpg', fileHash: 'cd'.repeat(32), contentRev: 1 }),
+            ]);
+        });
+
+        it.each(['webdav', 'cloud', 'file'] as const)('%s: a move to this location still refuses to finish without the file', async (backend) => {
+            const { io, run } = createHarness({
+                local: createData([waitingTask()]),
+                remote: createData([]),
+                backend,
+                activationProbe: true,
+                policy: { attachmentPhasesEnabled: false },
+                io: uploadFails(),
+            });
+
+            expect(await run()).toMatchObject({ success: false });
+            expect(io.writeRemote).not.toHaveBeenCalled();
+        });
+    });
+
     it('writes the document without a never-uploaded attachment the server refused three times and keeps it on this device', async () => {
         const localTask = createTask('t-refused', 'Refused upload');
         const refused: Attachment = {
@@ -1171,9 +1289,6 @@ describe('runSharedSyncCycle', () => {
         };
         localTask.attachments = [refused];
         const local = createData([localTask]);
-        const blocked = createHarness({ local, remote: createData([]), backend: 'webdav', io: { syncAttachments: vi.fn(async () => false) } });
-        expect(await blocked.run()).toMatchObject({ success: false, error: expect.stringContaining('Attachment upload incomplete') });
-        expect(blocked.io.writeRemote).not.toHaveBeenCalled();
 
         try {
             for (let attempt = 0; attempt < 3; attempt += 1) recordNeverUploadedAttachmentRefusal(refused);

@@ -1432,6 +1432,50 @@ describe('event-owned iOS stored/resume pacing', () => {
         expect(fixture.sync.syncChangeSchedule(true)).toEqual({ delayMs: 11_000 });
     });
 
+    it('schedules a sync for a file that is not uploaded yet, never holds back an edit for it, and does not repeat a try that failed', async () => {
+        resetForTests(); serve();
+        let now = 100_000;
+        spyOn(Date, 'now').mockImplementation(() => now);
+        const fixture = configured();
+        expect(await fixture.sync.performStoredAutomaticSync('startup')).toEqual({ success: true, skipped: false });
+        expect(fixture.sync.syncChangeSchedule(true)).toEqual({ delayMs: null });
+        core.clearAttachmentUploadGiveUps();
+        try {
+            core.recordHeldUploads([{ id: 'photo', uri: 'file:///photo.jpg', updatedAt: '2026-11-16T11:00:00.000Z' }], now);
+            expect(fixture.sync.syncChangeSchedule(false)).toEqual({ delayMs: null });
+            expect(fixture.sync.syncChangeSchedule(true)).toEqual({ delayMs: 61_000 });
+
+            const heldUntil = core.getHeldUploadRetryAt();
+            now += 61_000;
+            globalThis.fetch = (async () => new Response('denied', { status: 403 })) as typeof fetch;
+            await fixture.sync.performStoredAutomaticSync('change');
+            expect(fixture.entries.find((entry) => entry.message === 'Native iOS sync tries a waiting file upload again')?.context)
+                .toMatchObject({ releaseCheck: 'v1.4.2/waiting-file-retry', outcome: 'ran' });
+            expect(core.getHeldUploadRetryAt()).toBe(heldUntil);
+            expect(fixture.sync.syncChangeSchedule(true)).toEqual({ delayMs: null });
+        } finally {
+            core.clearAttachmentUploadGiveUps();
+        }
+    });
+
+    it('sends an edit at its normal time while a file waits for its next upload try', async () => {
+        resetForTests(); serve();
+        let now = 100_000;
+        spyOn(Date, 'now').mockImplementation(() => now);
+        const fixture = configured();
+        expect(await fixture.sync.performStoredAutomaticSync('startup')).toEqual({ success: true, skipped: false });
+        fixture.sync.syncChangeSchedule(true);
+        core.clearAttachmentUploadGiveUps();
+        try {
+            now += 30_000;
+            core.recordHeldUploads([{ id: 'photo', uri: 'file:///photo.jpg', updatedAt: '2026-11-16T11:00:00.000Z' }], now);
+            core.useTaskStore.setState((state) => ({ lastDataChangeAt: core.getNextDataChangeAt(state.lastDataChangeAt, now) }) as never);
+            expect(fixture.sync.syncChangeSchedule(true).delayMs).toBeLessThan(10_000);
+        } finally {
+            core.clearAttachmentUploadGiveUps();
+        }
+    });
+
     it('runs a deferred remote write at once, and only once, when its retry time lies a year ahead of a corrected clock', async () => {
         resetForTests(); serve();
         let now = Date.parse('2026-11-16T12:00:00.000Z');
