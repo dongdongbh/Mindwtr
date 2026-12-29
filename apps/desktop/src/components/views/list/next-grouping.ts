@@ -352,6 +352,7 @@ export type GroupTasksInputs = {
     viewSectionDefinitions?: readonly ViewSectionDefinition[];
     matrix?: FocusMatrixClock;
     recentlyCompleted?: ReadonlyMap<string, Task>;
+    keepOrder?: boolean;
 };
 
 
@@ -363,7 +364,7 @@ export function groupTasks(axis: TaskGroupAxis, inputs: GroupTasksInputs): TaskG
     });
 }
 
-function groupTasksOnAxis(axis: TaskGroupAxis, { tasks, areas, projectMap, t, theme, viewSectionDefinitions, matrix, recentlyCompleted }: GroupTasksInputs): TaskGroup[] {
+function groupTasksOnAxis(axis: TaskGroupAxis, { tasks, areas, projectMap, t, theme, viewSectionDefinitions, matrix, recentlyCompleted, keepOrder }: GroupTasksInputs): TaskGroup[] {
     switch (axis) {
         case 'none':
             return [];
@@ -392,7 +393,7 @@ function groupTasksOnAxis(axis: TaskGroupAxis, { tasks, areas, projectMap, t, th
 
             return buildCompletionDateSections({ tasks, t });
         case 'dueDate':
-            return buildDueDateSections({ tasks, t, recentlyCompleted });
+            return buildDueDateSections({ tasks, t, recentlyCompleted, keepOrder });
         case 'viewSection':
             return groupTasksByViewSection(
                 tasks,

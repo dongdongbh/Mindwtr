@@ -11,12 +11,13 @@ const timedFirst = (a: Task, b: Task): number => {
     return time(a) - time(b);
 };
 
-export function buildDueDateSections({ tasks, t, now = new Date(), formatDate = safeFormatDate, recentlyCompleted }: {
+export function buildDueDateSections({ tasks, t, now = new Date(), formatDate = safeFormatDate, recentlyCompleted, keepOrder = false }: {
     tasks: readonly Task[];
     t: TranslateFn;
     now?: Date;
     formatDate?: DateFormatter;
     recentlyCompleted?: ReadonlyMap<string, Task>;
+    keepOrder?: boolean;
 }): CompletionDateSection<Task>[] {
     const overdue: Task[] = [];
     const earlier: Task[] = [];
@@ -44,7 +45,7 @@ export function buildDueDateSections({ tasks, t, now = new Date(), formatDate = 
         ...[...days].sort(([a], [b]) => a.localeCompare(b)).flatMap(([key, day]) => section(
             ['today', 'tomorrow'][differenceInCalendarDays(day.date, now)] ?? key,
             formatNearDay(day.date, now, formatDate, t) ?? formatDate(day.date, 'P', key),
-            day.tasks.sort(timedFirst),
+            keepOrder ? day.tasks : day.tasks.sort(timedFirst),
         )),
         ...section('earlier', tFallback(t, 'list.completedGroup.earlier', 'Earlier'), earlier),
         ...section('none', tFallback(t, 'search.due.none', 'No due date'), undated, true),

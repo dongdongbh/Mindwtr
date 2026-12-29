@@ -347,6 +347,48 @@ describe('My order in Contexts (#1590)', () => {
         expect(orderOf('shop')).toEqual(['b', 'a', 'c']);
     });
 
+    describe('grouped by due date', () => {
+        const timed = [
+            task('nine', { dueDate: '2026-11-11T09:00' }), task('ten', { dueDate: '2026-11-11T10:00' }),
+            task('day', { dueDate: '2026-11-11' }), task('later', { dueDate: '2026-11-12' }),
+        ];
+        const showDueDateGroups = (active: boolean) => {
+            seed(timed, [filter('shop', 'contexts'), order('shop', ['nine', 'ten', 'day', 'later'], active)]);
+            const { container } = renderView('contexts');
+            applyFilter('shop');
+            selectToolbarOption('Group', 'Due date');
+            return container;
+        };
+
+        it('shows, stores and says the same place after a keyboard move', async () => {
+            const container = showDueDateGroups(true);
+            openTask(container, 'nine');
+            press('ArrowDown', { altKey: true });
+            await waitFor(() => expect(orderOf('shop')).toEqual(['ten', 'nine', 'day', 'later']));
+            expect(rowIds(container)).toEqual(['ten', 'nine', 'day', 'later']);
+            await waitFor(() => expect(announcement()).toBe('Task nine: position 2 of 3'));
+        });
+
+        it('shows a drop where it was made and refuses a drop on another day', async () => {
+            const container = showDueDateGroups(true);
+            await dropOn('dueDate:tomorrow:day', 'dueDate:tomorrow:nine');
+            expect(orderOf('shop')).toEqual(['day', 'nine', 'ten', 'later']);
+            expect(rowIds(container)).toEqual(['day', 'nine', 'ten', 'later']);
+            const settingsBefore = settingsNow();
+            await dropOn('dueDate:tomorrow:day', 'dueDate:2026-11-12:later');
+            expect(settingsNow()).toBe(settingsBefore);
+            expect(useTaskStore.getState()._allTasks.map(({ dueDate }) => dueDate)).toEqual(timed.map(({ dueDate }) => dueDate));
+        });
+
+        it('puts the times of a day first again when My order is off', () => {
+            seed([timed[2], timed[1], timed[0]], [filter('shop', 'contexts')]);
+            const { container } = renderView('contexts');
+            applyFilter('shop');
+            selectToolbarOption('Group', 'Due date');
+            expect(rowIds(container)).toEqual(['nine', 'ten', 'day']);
+        });
+    });
+
     it('says that the list is sorted while My order is off', async () => {
         seed(three, [filter('shop', 'contexts'), order('shop', ['c', 'a', 'b'], false)]);
         const { container } = renderView('contexts');
