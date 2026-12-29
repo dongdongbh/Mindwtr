@@ -48779,4 +48779,54 @@ extension FoundationUITests {
         boardEnabled(area("archived"))
         assertAreas(["active": "Expand", "deferred": "Collapse", "archived": "Collapse"], "after a restart")
     }
+
+    func testChecklistTickKeepsTheProjectPageStill() {
+        continueAfterFailure = false
+        let taskID = "still-task", sectionID = "still-section", stamp = "2026-01-01T00:00:00.000Z"
+        let app = uiApp()
+        app.launchArguments = task350Arguments(seedLibrary(app, seedDocument(
+            tasks: [seedTask(taskID, "Still task", status: "next", ["projectId": "still-project", "sectionId": sectionID,
+                "checklist": (1...3).map { ["id": "still-\($0)", "title": "Step \($0)", "isCompleted": $0 == 3] as [String: Any] }])],
+            projects: [seedProject("still-project", "Still project")],
+            sections: [["id": sectionID, "projectId": "still-project", "title": "Still section", "order": 0,
+                        "createdAt": stamp, "updatedAt": stamp]])))
+            + ["--native-held-tap-busy-hold-once", "--native-save-busy-hold"]
+        app.launch(); defer { app.terminate() }
+        boardEnabled(app.buttons["tab-menu"], timeout: 40)
+        boardTap(app, "tab-menu"); boardTap(app, "menu-projects")
+        boardTap(app, "project-open-still-project")
+        boardTap(app, "task-inline-checklist-" + taskID)
+        func item(_ number: Int) -> XCUIElement { app.buttons["task-inline-checklist-toggle-\(taskID)-still-\(number)"] }
+        boardEnabled(item(1), timeout: 30)
+        let input = editorTextInput(app, "task-inline-checklist-input-" + taskID)
+        boardEnabled(input)
+        let steady = ["project-back", "project-task-view-options-button", "project-section-toggle-" + sectionID,
+                      "project-section-add-task-" + sectionID, "task-inline-checklist-" + taskID, "task-status-" + taskID]
+            .map { app.buttons[$0] } + [item(2), item(3), input]
+        let status = app.buttons["task-status-" + taskID], place = status.frame.minY
+        for number in 1...2 {
+            item(number).tap()
+            let end = Date().addingTimeInterval(1.5)
+            repeat {
+                for element in steady {
+                    XCTAssertTrue(element.exists && element.isEnabled, "\(element) stays enabled while step \(number) is saved")
+                }
+                XCTAssertEqual(status.frame.minY, place, accuracy: 1, "The task row keeps its height")
+            } while Date() < end
+            XCTAssertTrue(item(number).isSelected)
+            RunLoop.current.run(until: Date().addingTimeInterval(2))
+        }
+        item(1).tap()
+        app.buttons["project-section-toggle-" + sectionID].tap()
+        XCTAssertTrue(app.buttons["task-title-" + taskID].waitForNonExistence(timeout: 15),
+                      "A tap on the section heading while a tick is saved still works when the save ends")
+        app.buttons["project-section-toggle-" + sectionID].tap()
+        boardTap(app, "task-inline-checklist-" + taskID)
+        boardEnabled(item(1), timeout: 30)
+        XCTAssertFalse(item(1).isSelected)
+        item(1).tap()
+        app.buttons["project-back"].tap()
+        XCTAssertTrue(app.buttons["project-open-still-project"].waitForExistence(timeout: 15),
+                      "A tap on Back while a tick is saved still works when the save ends")
+    }
 }

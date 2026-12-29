@@ -3618,7 +3618,7 @@ struct TaskCard: View {
                     }
                     .onChange(of: model.inlineChecklistQueues[row.text("id")]?.refused) { showRefusedChecklistItem() }
                     .accessibilityIdentifier("task-inline-checklist-input-" + row.text("id"))
-                    .disabled(!checklistWritable && !checklistInputFocused && !checklistRefocus)
+                    .disabled(!(checklistTicksSaving ? checklistAcceptsNextTick : checklistWritable) && !checklistInputFocused && !checklistRefocus)
             }
         }
         .padding(.top, 4)
