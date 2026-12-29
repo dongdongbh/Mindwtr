@@ -447,4 +447,74 @@ describe('a file that was never uploaded, on a task or project in Trash', () => 
         expect(fileRow(server.document!)?.deletedAt).toBe(STAMP);
         expect(devices.find((device) => device.name === 'computer')!.memory.read(FILE)).toEqual(BYTES);
     });
+
+    const deletionByOlderVersion: Attachment = { ...neverUploaded, uri: '', localStatus: undefined, deletedAt: STAMP };
+    const guardCases = cases.filter(({ actor }) => actor === 'computer').flatMap((item) => (['live', 'in Trash', 'restored later'] as const).map((state) => ({ ...item, state })));
+
+    it.each(guardCases)('is kept when a phone with an older version sent it as deleted: $kind, $state, devices $names, upload refused $refusesUploads, server merges $mergingServer', async ({ kind, names, refusesUploads, mergingServer, state }) => {
+        const server = createServer();
+        const devices = createDevices(server, names, ownersWithFile(kind, neverUploaded), { refusesUploads, mergingServer });
+        const computer = devices.find((device) => device.name === 'computer')!;
+        for (const device of devices) if (device !== computer) device.data = ownersWithFile(kind, deletionByOlderVersion);
+        if (state !== 'live') moveToTrash(computer);
+        server.document = sanitizeAppDataForRemote(ownersWithFile(kind, deletionByOlderVersion));
+        await syncAndCleanUp(devices, 3);
+        if (state === 'restored later') {
+            restoreFromTrash(computer);
+            await syncAndCleanUp(devices, 3);
+        }
+        const { writes } = server;
+        const updatedAt = fileRow(computer.data)?.updatedAt;
+        await syncAndCleanUp(devices, 10);
+
+        expect(server.writes).toBe(writes);
+        expect(writes).toBeLessThanOrEqual(6);
+        expect(computer.memory.read(FILE)).toEqual(BYTES);
+        expect(fileRow(computer.data)).toMatchObject({ uri: FILE, updatedAt });
+        expect(fileRow(computer.data)?.deletedAt).toBeUndefined();
+        if (refusesUploads || state === 'in Trash') return;
+        for (const device of devices) {
+            expect(fileRow(device.data)?.deletedAt).toBeUndefined();
+            expect(device.memory.read(fileRow(device.data)!.uri)).toEqual(BYTES);
+        }
+    });
+
+    it('is removed when the person deletes it on this device, also when the server holds an older deletion', async () => {
+        const server = createServer();
+        const devices = createDevices(server, ['computer', 'phone'], ownersWithFile('task', neverUploaded), { refusesUploads: true });
+        const computer = devices[0]!;
+        server.document = sanitizeAppDataForRemote(ownersWithFile('task', deletionByOlderVersion));
+        await syncAndCleanUp(devices, 3);
+        const deletedAt = new Date().toISOString();
+        computer.data = { ...computer.data, tasks: computer.data.tasks.map((owner) => ({
+            ...owner, updatedAt: deletedAt, rev: (owner.rev ?? 0) + 1, attachments: owner.attachments?.map((item) => ({ ...item, deletedAt, updatedAt: deletedAt })),
+        })) };
+        await syncAndCleanUp(devices, 3);
+
+        expect(fileRow(computer.data)?.deletedAt).toBe(deletedAt);
+        expect(fileRow(server.document!)?.deletedAt).toBe(deletedAt);
+        expect(computer.memory.read(FILE)).toBeUndefined();
+    });
+
+    it('stays deleted when the person deletes it while a sync runs', () => {
+        const before = ownersWithFile('task', neverUploaded);
+        const deletedMeanwhile = ownersWithFile('task', { ...neverUploaded, deletedAt: '2026-07-15T00:00:00.000Z', updatedAt: '2026-07-15T00:00:00.000Z' });
+
+        expect(fileRow(mergeAppData(before, deletedMeanwhile))?.deletedAt).toBe('2026-07-15T00:00:00.000Z');
+    });
+
+    it('is removed when it was uploaded and the person deletes it on another device', async () => {
+        const server = createServer();
+        const devices = createDevices(server, ['computer', 'phone'], ownersWithFile('task', neverUploaded));
+        await syncAndCleanUp(devices, 3);
+        const phone = devices[1]!;
+        const deletedAt = new Date().toISOString();
+        phone.data = { ...phone.data, tasks: phone.data.tasks.map((owner) => ({
+            ...owner, updatedAt: deletedAt, rev: (owner.rev ?? 0) + 1, attachments: owner.attachments?.map((item) => ({ ...item, deletedAt, updatedAt: deletedAt })),
+        })) };
+        await syncAndCleanUp(devices, 3);
+
+        expect(fileRow(devices[0]!.data)?.deletedAt).toBe(deletedAt);
+        expect(devices[0]!.memory.read(FILE)).toBeUndefined();
+    });
 });
