@@ -1597,19 +1597,26 @@ export function createProjectedRecurringTask(
     };
 }
 
-function isUndatedAfterCompletionTask(task: Task): boolean {
-    return getRecurrenceStrategy(task.recurrence) === 'fluid'
-        && !task.startTime && !task.dueDate && !task.reviewAt
-        && !task.deletedAt && isTaskActionable(task) && !isProjectedRecurringTask(task);
+const isUndatedStrictTask = (task: Task): boolean => (
+    getRecurrenceStrategy(task.recurrence) !== 'fluid' && !task.startTime && !task.dueDate && !task.reviewAt
+);
+
+function getNextDateOnCompletion(task: Task, completedAtIso: string): string | undefined {
+    if (task.deletedAt || !isTaskActionable(task) || isProjectedRecurringTask(task)) return undefined;
+    const candidate = projectNextRecurringTask(task, completedAtIso)?.candidate;
+    if (!candidate) return undefined;
+    const count = getRecurrenceCountValue(task.recurrence);
+    if (count && (getRecurrenceCompletedOccurrencesValue(task.recurrence) ?? 0) + 1 >= count) return undefined;
+    if (shouldStopAtUntil(candidate.dueDate ?? candidate.startTime ?? candidate.reviewAt, getRecurrenceUntilValue(task.recurrence))) return undefined;
+    return getTaskCalendarOccurrenceDate(candidate);
 }
 
 export function getProjectedRecurringTaskCalendarDate(
     task: Task,
     projectedAtIso: string = new Date().toISOString()
 ): string | undefined {
-    const nextTask = isUndatedAfterCompletionTask(task)
-        ? createNextRecurringTask(task, projectedAtIso, task.status)
-        : createProjectedRecurringTask(task, projectedAtIso);
+    if (!isUndatedStrictTask(task)) return getNextDateOnCompletion(task, projectedAtIso);
+    const nextTask = createProjectedRecurringTask(task, projectedAtIso);
     return nextTask ? getTaskCalendarOccurrenceDate(nextTask) : undefined;
 }
 
@@ -1625,10 +1632,10 @@ export function getRecurringTaskPreviewDate(
     task: Task,
     projectedAtIso: string = new Date().toISOString()
 ): string | undefined {
+    if (!isUndatedStrictTask(task)) return getNextDateOnCompletion(task, projectedAtIso);
     const previewSource: Task = task.showFutureRecurrence ? task : { ...task, showFutureRecurrence: true };
-    const current = createCurrentRecurringCalendarTask(previewSource, projectedAtIso);
-    if (current?.startTime && !isUndatedAfterCompletionTask(task)) return current.startTime;
-    return getProjectedRecurringTaskCalendarDate(previewSource, projectedAtIso);
+    return createCurrentRecurringCalendarTask(previewSource, projectedAtIso)?.startTime
+        ?? getProjectedRecurringTaskCalendarDate(previewSource, projectedAtIso);
 }
 
 export function createCurrentRecurringCalendarTask(

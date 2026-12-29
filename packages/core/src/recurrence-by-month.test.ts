@@ -117,11 +117,11 @@ const matrix = RULE_CASES.flatMap((ruleCase) => (['strict', 'fluid'] as const).f
     ))
 )));
 
-const fastestPreviewMilliseconds = (task: Task, now: string): number => {
+const fastestMilliseconds = (project: () => unknown): number => {
     let fastest = Number.POSITIVE_INFINITY;
     for (let batch = 0; batch < 5; batch += 1) {
         const started = performance.now();
-        for (let run = 0; run < 10; run += 1) getRecurringTaskPreviewDate(task, now);
+        for (let run = 0; run < 10; run += 1) project();
         fastest = Math.min(fastest, (performance.now() - started) / 10);
     }
     return fastest;
@@ -347,7 +347,7 @@ describe('recurrence limited to chosen months (#1664)', () => {
             createdAt: '2026-12-01T00:00:00.000Z', updatedAt: '2026-12-01T00:00:00.000Z',
         };
         getRecurringTaskPreviewDate(task, '2027-01-10T12:00:00');
-        expect(fastestPreviewMilliseconds(task, '2027-01-10T12:00:00')).toBeLessThan(5);
+        expect(fastestMilliseconds(() => getRecurringTaskPreviewDate(task, '2027-01-10T12:00:00'))).toBeLessThan(5);
         expect(getRecurringTaskPreviewDate(task, '2027-01-10T12:00:00')).toBe('2028-02-01');
     });
 
@@ -378,10 +378,10 @@ describe('recurrence limited to chosen months (#1664)', () => {
             ['yearly', 'yearly', 'FREQ=YEARLY;BYMONTH=6,12', 5, '2026-12-31'],
         ] as const)('%s', (_name, rule, rrule, lastOccurrence, expected) => {
             const last = overdue(rule, rrule, lastOccurrence);
-            expect(getRecurringTaskPreviewDate(last, now)).toBe(expected);
+            expect(createProjectedRecurringTask(last, now)?.dueDate).toBe(expected);
             const range = expandCalendarRecurringTasksInRange(last, { startIso: '2026-12-01T00:00:00', endIso: '2027-01-01T00:00:00' }, now);
             expect(range.slice(1).map((task) => task.dueDate)).toEqual([expected]);
-            expect(getRecurringTaskPreviewDate(overdue(rule, rrule, lastOccurrence - 1), now)).toBeUndefined();
+            expect(createProjectedRecurringTask(overdue(rule, rrule, lastOccurrence - 1), now)).toBeNull();
         });
 
         it('stays fast when overdue by ten years', () => {
@@ -391,10 +391,12 @@ describe('recurrence limited to chosen months (#1664)', () => {
                 if (day.getMonth() !== 0) chosenDays += 1;
             }
             const task = overdue('daily', rrule, chosenDays, '2017-12-31');
-            getRecurringTaskPreviewDate(task, '2027-03-05T12:00:00');
-            expect(fastestPreviewMilliseconds(task, '2027-03-05T12:00:00')).toBeLessThan(5);
-            expect(getRecurringTaskPreviewDate(task, '2027-03-05T12:00:00')).toBe('2027-03-06');
-            expect(getRecurringTaskPreviewDate(overdue('daily', rrule, chosenDays - 1, '2017-12-31'), '2027-03-05T12:00:00')).toBeUndefined();
+            const now = '2027-03-05T12:00:00';
+            expect(createProjectedRecurringTask(task, now)?.dueDate).toBe('2027-03-06');
+            expect(getRecurringTaskPreviewDate(task, now)).toBe('2018-02-01');
+            expect(fastestMilliseconds(() => createProjectedRecurringTask(task, now))).toBeLessThan(5);
+            expect(fastestMilliseconds(() => getRecurringTaskPreviewDate(task, now))).toBeLessThan(5);
+            expect(createProjectedRecurringTask(overdue('daily', rrule, chosenDays - 1, '2017-12-31'), now)).toBeNull();
         });
     });
 
