@@ -1067,7 +1067,9 @@ describe('desktop sync attachment backends', () => {
                 const data = createCandidateAttachmentData();
                 Object.assign(data.tasks[0].attachments![0], { cloudKey: undefined, contentRev });
                 const running = run(data, deps);
-                for (let step = 0; step < 120; step += 1) {
+                let ended = false;
+                void running.then(() => { ended = true; }, () => { ended = true; });
+                while (!ended) {
                     await vi.advanceTimersByTimeAsync(1000);
                     await new Promise((resolve) => { setImmediate(resolve); });
                 }
