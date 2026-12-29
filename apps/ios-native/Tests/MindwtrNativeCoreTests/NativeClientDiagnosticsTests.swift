@@ -111,6 +111,12 @@ final class NativeClientDiagnosticsTests: XCTestCase {
         for outcome in ["notified", "quiet", "failed"] {
             result.append(("Native iOS context automation handled", ["releaseCheck": "v1.3.9/ios-context-automation", "outcome": outcome]))
         }
+        for outcome in ["kept", "unblocked", "absent", "blocked"] {
+            for state in ["background", "foreground"] {
+                result.append(("Native iOS Shortcuts list checked with App Lock off", [
+                    "releaseCheck": "v1.4.2/ios-shortcuts-list-kept", "outcome": outcome, "state": state]))
+            }
+        }
         for outcome in ["opened", "skipped", "unavailable"] {
             result.append(("Native iOS shortcut capture opened", ["releaseCheck": "v1.3.9/ios-shortcut-capture", "outcome": outcome]))
         }
