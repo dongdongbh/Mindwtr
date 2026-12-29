@@ -4155,7 +4155,7 @@ describe('runSharedSyncCycle', () => {
                 ...createTask('t-local', 'Local task'),
                 attachments: [{
                     id: 'response', kind: 'file', title: 'private filename.txt', uri: activationProbe ? '' : uri,
-                    cloudKey: 'attachments/response.txt', fileHash: 'a'.repeat(64), contentSize: 1, contentMtimeMs: 0,
+                    cloudKey: 'attachments/response.txt', fileHash: 'a'.repeat(64),
                     localStatus: activationProbe ? 'missing' : 'available', createdAt: STAMP, updatedAt: STAMP,
                 }],
             }]);
