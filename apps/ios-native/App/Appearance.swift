@@ -126,7 +126,7 @@ struct AppPalette: Equatable {
         "gruvbox-light": ["F2E5BC", "FBF1C7", "FBF1C7", "3C3836", "665C54", "D5C4A1", "076678", "FBF1C7", "EBDBB2", "9D0006", "79740E", "AD3903", "EBDBB2"],
         "gruvbox-dark": ["282828", "32302F", "32302F", "EBDBB2", "BDAE93", "504945", "9EB9AE", "282828", "3C3836", "FB4934", "B8BB26", "FABD2F", "3C3836"],
         "sepia": ["F4ECD8", "FAF3E3", "FAF3E3", "3B2F2F", "7A5C3E", "E2D3B5", "956735", "FFF6E7", "F0E3C8", "B44B3B", "5F7D4A", "B5813C", "EFE2C7"],
-        "oled": ["000000", "000000", "000000", "E5E7EB", "9CA3AF", "1F2937", "4F9DFF", "000000", "0B0B0B", "F87171", "34D399", "FBBF24", "0B0B0B"],
+        "oled": ["000000", "000000", "000000", "E5E7EB", "9CA3AF", "374151", "4F9DFF", "000000", "0B0B0B", "F87171", "34D399", "FBBF24", "0B0B0B"],
     ]
 }
 
