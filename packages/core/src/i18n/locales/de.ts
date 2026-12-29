@@ -264,7 +264,7 @@ export const deOverrides: Record<string, string> = {
     'dataFolder.troubleTitle': "Mindwtr kann deinen Datenordner nicht öffnen",
     'dataFolder.reasonSourceChanged': "Deine Daten haben sich während des Verschiebens geändert.",
     'dataFolder.reasonCopyDiffers': "Die Kopie stimmte nicht mit dem Original überein. Das neue Laufwerk hat möglicherweise einen Defekt.",
-    'dataFolder.reasonSourceDamaged': "Die Datenbank in deinem aktuellen Ordner ist beschädigt. Stelle zuerst unter Einstellungen › Daten einen Schnappschuss wieder her.",
+    'dataFolder.reasonSourceDamaged': "Die Datenbank in deinem aktuellen Ordner ist beschädigt. Stelle zuerst unter Einstellungen › Synchronisieren einen Schnappschuss wieder her.",
     'dataFolder.reasonSourceHasLink': "Dein Datenordner enthält eine Verknüpfung oder einen Link zu einem anderen Ort. Ersetze dies zuerst durch den echten Ordner.",
     'dataFolder.reasonNotEnoughSpace': "Auf dem neuen Laufwerk ist nicht genug freier Speicherplatz vorhanden.",
     'dataFolder.reasonNotWritable': "Mindwtr kann nicht in den neuen Ordner schreiben.",

@@ -344,7 +344,7 @@ export const ukOverrides: Record<string, string> = {
     "dataFolder.troubleTitle": "Mindwtr не може відкрити вашу папку даних",
     "dataFolder.reasonSourceChanged": "Ваші дані змінилися під час перенесення.",
     "dataFolder.reasonCopyDiffers": "Копія не збігалася з оригіналом. Можливо, новий диск несправний.",
-    "dataFolder.reasonSourceDamaged": "Базу даних у вашій поточній папці пошкоджено. Спочатку відновіть знімок у розділі Налаштування › Дані.",
+    "dataFolder.reasonSourceDamaged": "Базу даних у вашій поточній папці пошкоджено. Спочатку відновіть знімок у розділі Налаштування › Синхронізувати.",
     "dataFolder.reasonSourceHasLink": "Ваша папка даних містить ярлик або посилання на інше місце. Спочатку замініть його справжньою папкою.",
     "dataFolder.reasonNotEnoughSpace": "На новому диску недостатньо вільного місця.",
     "dataFolder.reasonNotWritable": "Mindwtr не може записувати в нову папку.",

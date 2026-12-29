@@ -117,6 +117,13 @@ describe('locale parity', () => {
         expect(translationsByLocale[lang]['bulk.exportCsv']).toBeTruthy();
     });
 
+    it.each([['en', en], ...Object.entries(translationsByLocale)] as Array<[string, Record<string, string>]>)(
+        'sends the owner of a damaged database to the page that restores snapshots in %s', (_lang, translations) => {
+            const text = translations['dataFolder.reasonSourceDamaged'];
+            if (text) expect(text).toContain(`${translations['settings.title']} › ${translations['settings.sync']}`);
+        },
+    );
+
     it.each(fullParityLocales)('keeps %s in full key parity with English', (lang) => {
         const englishKeys = Object.keys(en);
         const missing = englishKeys.filter((key) => !translationsByLocale[lang][key]);

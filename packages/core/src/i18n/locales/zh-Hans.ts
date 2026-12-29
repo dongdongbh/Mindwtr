@@ -305,7 +305,7 @@ export const zhHans: Record<string, string> = {
     'dataFolder.troubleTitle': "Mindwtr 无法打开你的数据文件夹",
     'dataFolder.reasonSourceChanged': "你的数据在移动期间发生了更改。",
     'dataFolder.reasonCopyDiffers': "副本与原件不一致。新磁盘可能有故障。",
-    'dataFolder.reasonSourceDamaged': "当前文件夹中的数据库已损坏。请先在设置 › 数据中恢复快照。",
+    'dataFolder.reasonSourceDamaged': "当前文件夹中的数据库已损坏。请先在设置 › 同步中恢复快照。",
     'dataFolder.reasonSourceHasLink': "你的数据文件夹包含指向其他位置的快捷方式或链接。请先将其替换为真实的文件夹。",
     'dataFolder.reasonNotEnoughSpace': "新磁盘上的可用空间不足。",
     'dataFolder.reasonNotWritable': "Mindwtr 无法写入新文件夹。",

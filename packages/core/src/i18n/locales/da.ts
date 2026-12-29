@@ -309,7 +309,7 @@ export const daOverrides: Record<string, string> = {
     'dataFolder.troubleTitle': "Mindwtr kan ikke åbne din datamappe",
     'dataFolder.reasonSourceChanged': "Dine data blev ændret under flytningen.",
     'dataFolder.reasonCopyDiffers': "Kopien svarede ikke til originalen. Der er muligvis en fejl på det nye drev.",
-    'dataFolder.reasonSourceDamaged': "Databasen i din nuværende mappe er beskadiget. Gendan først et øjebliksbillede i Indstillinger › Data.",
+    'dataFolder.reasonSourceDamaged': "Databasen i din nuværende mappe er beskadiget. Gendan først et øjebliksbillede i Indstillinger › Synkronisering.",
     'dataFolder.reasonSourceHasLink': "Din datamappe indeholder en genvej eller et link til et andet sted. Erstat det først med den rigtige mappe.",
     'dataFolder.reasonNotEnoughSpace': "Der er ikke nok ledig plads på det nye drev.",
     'dataFolder.reasonNotWritable': "Mindwtr kan ikke skrive til den nye mappe.",

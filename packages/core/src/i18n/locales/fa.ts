@@ -315,7 +315,7 @@ export const faOverrides: Record<string, string> = {
     'dataFolder.troubleTitle': "Mindwtr نمی‌تواند پوشه داده‌های شما را باز کند",
     'dataFolder.reasonSourceChanged': "داده‌های شما هنگام جابه‌جایی تغییر کردند.",
     'dataFolder.reasonCopyDiffers': "نسخه کپی با نسخه اصلی یکسان نبود. شاید درایو جدید ایرادی دارد.",
-    'dataFolder.reasonSourceDamaged': "پایگاه داده در پوشه فعلی شما آسیب دیده است. ابتدا از تنظیمات › داده یک عکس فوری بازگردانی کنید.",
+    'dataFolder.reasonSourceDamaged': "پایگاه داده در پوشه فعلی شما آسیب دیده است. ابتدا از تنظیمات › همگام‌سازی یک عکس فوری بازگردانی کنید.",
     'dataFolder.reasonSourceHasLink': "پوشه داده‌های شما شامل یک میان‌بر یا پیوند به جای دیگری است. ابتدا پوشه واقعی را جایگزین آن کنید.",
     'dataFolder.reasonNotEnoughSpace': "فضای خالی کافی در درایو جدید وجود ندارد.",
     'dataFolder.reasonNotWritable': "Mindwtr نمی‌تواند در پوشه جدید بنویسد.",

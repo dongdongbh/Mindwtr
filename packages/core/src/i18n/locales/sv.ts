@@ -315,7 +315,7 @@ export const svOverrides: Record<string, string> = {
     'dataFolder.troubleTitle': "Mindwtr kan inte öppna din datamapp",
     'dataFolder.reasonSourceChanged': "Din data ändrades under flytten.",
     'dataFolder.reasonCopyDiffers': "Kopian var inte likadan som originalet. Det kan vara fel på den nya disken.",
-    'dataFolder.reasonSourceDamaged': "Databasen i din nuvarande mapp är skadad. Återställ först en ögonblicksbild i Inställningar › Data.",
+    'dataFolder.reasonSourceDamaged': "Databasen i din nuvarande mapp är skadad. Återställ först en ögonblicksbild i Inställningar › Synk.",
     'dataFolder.reasonSourceHasLink': "Din datamapp innehåller en genväg eller länk till en annan plats. Ersätt den med den riktiga mappen först.",
     'dataFolder.reasonNotEnoughSpace': "Det finns inte tillräckligt med ledigt utrymme på den nya disken.",
     'dataFolder.reasonNotWritable': "Mindwtr kan inte skriva till den nya mappen.",

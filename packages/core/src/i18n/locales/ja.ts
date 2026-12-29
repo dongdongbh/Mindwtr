@@ -309,7 +309,7 @@ export const jaOverrides: Record<string, string> = {
     'dataFolder.troubleTitle': "Mindwtr はデータフォルダーを開けません",
     'dataFolder.reasonSourceChanged': "移動中にデータが変更されました。",
     'dataFolder.reasonCopyDiffers': "コピーが元のデータと一致しませんでした。新しいドライブに問題がある可能性があります。",
-    'dataFolder.reasonSourceDamaged': "現在のフォルダーにあるデータベースが破損しています。先に設定 › データでスナップショットを復元してください。",
+    'dataFolder.reasonSourceDamaged': "現在のフォルダーにあるデータベースが破損しています。先に設定 › 同期でスナップショットを復元してください。",
     'dataFolder.reasonSourceHasLink': "データフォルダーに別の場所へのショートカットまたはリンクが含まれています。先に実際のフォルダーに置き換えてください。",
     'dataFolder.reasonNotEnoughSpace': "新しいドライブに十分な空き容量がありません。",
     'dataFolder.reasonNotWritable': "Mindwtr は新しいフォルダーに書き込めません。",
