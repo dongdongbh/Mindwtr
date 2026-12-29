@@ -80,11 +80,11 @@ const createDevice = (server: Server, options: { name: string; data: AppData; en
     if (options.hasFile) memory.put(FILE, BYTES);
 
     const device = { name: options.name, data: options.data, memory, files, errors: [] as string[], logs: [] as { message: string; extra?: Record<string, string> }[] };
-    let firstSync = true;
+    let completedSyncs = 0;
     const sync = async () => {
         clearIdleSyncCycleSnapshot();
         const result = await runSharedSyncCycle({
-            options: { manual: true, activationProbe: firstSync && options.newLocation, ignorePendingRemoteWriteBackoff: true },
+            options: { manual: true, activationProbe: completedSyncs === 0 && options.newLocation, ignorePendingRemoteWriteBackoff: completedSyncs < 2 && options.newLocation },
             storage: {
                 readPersistedLocal: async () => cloneAppData(device.data),
                 persistLocal: async (data) => { device.data = cloneAppData(data); },
@@ -151,7 +151,7 @@ const createDevice = (server: Server, options: { name: string; data: AppData; en
             },
             now: () => new Date(),
         });
-        if (result.success) firstSync = false;
+        if (result.success) completedSyncs += 1;
         else device.errors.push(String(result.error));
     };
     return Object.assign(device, { sync });
@@ -394,6 +394,7 @@ describe('full sync cycles after a backup of a computer is loaded on a phone', (
         expect(attachmentOf(phone.data)?.deletedAt).toBeUndefined();
         expect(server.document && attachmentOf(server.document)).toBeFalsy();
 
+        vi.setSystemTime(Date.now() + 60_000);
         await phone.sync();
 
         expect(attachmentOf(server.document!)).toMatchObject({ cloudKey: 'attachments/x.pdf' });
