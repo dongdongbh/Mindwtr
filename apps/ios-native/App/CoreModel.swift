@@ -2205,6 +2205,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     private(set) var reviewCurrentShown = false
     private(set) var projectCurrentShown = false
     private(set) var listsCurrentShown: Set<Surface> = []
+    @ObservationIgnored private var uploadNotesRefresh: Task<Void, Never>?
     @ObservationIgnored private var busyShownTicket = 0
     @ObservationIgnored private var busyQuiet = false
     @ObservationIgnored private var shownStatePublishScheduled = false
@@ -4647,6 +4648,9 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             && projectAttachmentRevision == projectDetail.text("mutationRevision")
     }
     var projectAttachmentsVisible: Bool { projectAttachmentScopeCurrent && projectAttachmentsCurrent }
+    var projectAttachmentRowsShown: Bool {
+        selectedSurface == .project && !projectAttachmentRows.isEmpty && projectAttachmentProjectID == projectHeader.text("id")
+    }
     var projectAttachmentWritePending: Bool { projectAttachmentWriteRequest != nil }
     var projectFileAddPending: Bool { projectFileAddOperation != nil || !projectFileAddSummary.isEmpty }
     var projectFileAddRecoveryVisible: Bool {
@@ -12913,6 +12917,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         admitAppleRemindersAutoImport()
         admitCalendarPushLifecycle()
         observeSyncBadge()
+        refreshUploadNotesAfterSync()
         if deferred, foregroundSyncSceneActive {
             if let requeue, foregroundSyncIntent == nil {
                 foregroundSyncIntent = ForegroundSyncIntent(id: UUID(), host: owner, startupToken: token,
@@ -13365,6 +13370,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                     if self.host === owner.host {
                         if current { self.finishOperation() }
                         else { self.finishStaleSyncOperation(owner) }
+                        self.refreshUploadNotesAfterSync()
                     }
                 }
             }
@@ -13464,7 +13470,25 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         }
     }
 
+    private func refreshUploadNotesAfterSync() {
+        uploadNotesRefresh?.cancel()
+        uploadNotesRefresh = Task { [weak self] in
+            while let model = self, model.busy || model.projectAttachmentLoading {
+                do { try await Task.sleep(nanoseconds: 100_000_000) } catch { return }
+            }
+            guard let self, !Task.isCancelled else { return }
+            if self.taskPresented, self.taskChecklistLoaded {
+                try? await self.refreshTaskAttachmentRows()
+                await self.refreshTaskViewRows()
+            }
+            if self.selectedSurface == .project, self.projectAttachmentsVisible {
+                await self.readProjectAttachments(force: true)
+            }
+        }
+    }
+
     private func finishReturnableSyncOperation(_ owner: ForegroundSyncOwner, current: Bool) {
+        defer { refreshUploadNotesAfterSync() }
         let released = syncBusyReleasedOwner == owner.id
         if released { syncBusyReleasedOwner = nil }
         if released && busy { return }
@@ -40517,9 +40541,9 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         let session = projectFilterSession
         projectAttachmentReadGeneration += 1
         let generation = projectAttachmentReadGeneration
+        if projectAttachmentProjectID != id { projectAttachmentRows = [] }
         projectAttachmentProjectID = id
         projectAttachmentRevision = revision
-        projectAttachmentRows = []
         projectAttachmentsCurrent = false
         projectAttachmentError = nil
         projectAttachmentLoading = true
@@ -40545,6 +40569,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             if ownedGuard?() != false, projectAttachmentReadGeneration == generation, selectedSurface == .project,
                projectFilterSession == session, projectHeader.text("id") == id,
                projectDetail.text("mutationRevision") == revision {
+                projectAttachmentRows = []
                 projectAttachmentError = labelWithFallback("settings.feedback.actionFailed", fallback: "Couldn't complete this action. Try again.")
             }
         }
@@ -45544,7 +45569,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
 
     func refreshTaskViewRows() async {
-        guard ready, taskPresented, !taskEditor.isEmpty, !taskEditor.flag("readOnly"), !taskView.isEmpty, taskChecklistLoaded,
+        guard ready, taskPresented, !taskEditor.isEmpty, !taskView.isEmpty, taskChecklistLoaded,
               !busy, !retryNeeded, taskChecklistWriteKind == nil, !taskChecklistReadPending, !taskViewRefreshHeld else { return }
         let id = viewedTaskID, session = taskChecklistSession
         let draft = taskDraft, checklist = taskChecklist, attachments = taskAttachments
@@ -45554,7 +45579,8 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 && (try? json(draft)) == (try? json(taskDraft)) && taskDraftValuesEqual(checklist, taskChecklist)
                 && taskDraftValuesEqual(attachments, taskAttachments)
         }
-        let base: CoreObject = ["id": id, "draft": draft, "checklist": checklist, "attachments": attachments]
+        let base: CoreObject = taskEditor.flag("readOnly")
+            ? ["id": id] : ["id": id, "draft": draft, "checklist": checklist, "attachments": attachments]
         do {
             var next = try await query("taskView", [try json(base.merging(["offset": 0, "limit": pageSize]) { $1 })])
             guard current(), next.text("id") == id else { return }
