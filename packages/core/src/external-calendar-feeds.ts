@@ -85,6 +85,7 @@ export type DeviceCalendarEvent = {
     isRecurring?: boolean;
     notes?: string | null;
     location?: string | null;
+    url?: string | null;
 };
 
 

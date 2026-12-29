@@ -33,6 +33,8 @@ export type CalendarPushUpdateResult =
     | { status: 'updated'; eventId: string }
     | { status: 'missing' };
 
+export type CalendarPushMappedTask = { entry: CalendarSyncEntry; task: Task };
+
 export type CalendarPushRunPorts = {
     platform: string;
     nowIso: () => string;
@@ -46,6 +48,7 @@ export type CalendarPushRunPorts = {
     getAllSyncEntries: () => Promise<CalendarSyncEntry[]>;
     upsertSyncEntry: (entry: CalendarSyncEntry) => Promise<void>;
     deleteSyncEntry: (taskId: string) => Promise<void>;
+    findUnchangedTaskIds?: (mapped: readonly CalendarPushMappedTask[]) => Promise<ReadonlySet<string>>;
 };
 
 export type CalendarPushFullSyncOptions = {
@@ -145,6 +148,22 @@ async function removeCalendarTask(
     await removeCalendarEntry(entry, ports);
 }
 
+async function findUnchangedTaskIds(
+    tasks: readonly Task[],
+    target: CalendarPushRunTarget,
+    ports: CalendarPushRunPorts,
+    dateOptions: CalendarPushTaskDateOptions,
+): Promise<ReadonlySet<string>> {
+    if (!ports.findUnchangedTaskIds) return new Set();
+    const mapped: CalendarPushMappedTask[] = [];
+    for (const task of tasks) {
+        if (shouldRemoveCalendarPushTask(task, dateOptions)) continue;
+        const entry = await ports.getSyncEntry(task.id).catch(() => null);
+        if (entry?.calendarId === target.id) mapped.push({ entry, task });
+    }
+    return mapped.length > 0 ? ports.findUnchangedTaskIds(mapped) : new Set();
+}
+
 async function syncCalendarPushTask(
     task: Task,
     target: CalendarPushRunTarget,
@@ -195,8 +214,9 @@ export async function runCalendarPushFullSync(
     };
     const concurrency = options.concurrency ?? 4;
     const dateOptions: CalendarPushTaskDateOptions = { includeStartDates: options.includeStartDates };
+    const unchanged = await findUnchangedTaskIds(calendarTasks, options.target, runPorts, dateOptions);
     const results = await runLimitedSettled(
-        calendarTasks,
+        calendarTasks.filter((task) => !unchanged.has(task.id)),
         concurrency,
         (task) => syncCalendarPushTask(task, options.target, runPorts, dateOptions),
     );
@@ -249,8 +269,9 @@ export async function runCalendarPushPartialSync(
 
     const concurrency = options.concurrency ?? 4;
     const dateOptions: CalendarPushTaskDateOptions = { includeStartDates: options.includeStartDates };
+    const unchanged = await findUnchangedTaskIds(targets, options.target, options.ports, dateOptions);
     const syncResults = await runLimitedSettled(
-        targets,
+        targets.filter((task) => !unchanged.has(task.id)),
         concurrency,
         (task) => syncCalendarPushTask(task, options.target, options.ports, dateOptions),
     );
