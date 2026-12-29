@@ -2989,6 +2989,7 @@ private struct ProjectCalendarReferenceCard: View {
     @Bindable var model: CoreModel
     let palette: AppPalette
     @AccessibilityFocusState private var searchFocused: Bool
+    @State private var candidatesHeight: CGFloat = 260
     var body: some View {
         let options = model.projectCalendarReferenceOptions
         let reference = options.object("current")
@@ -3125,8 +3126,9 @@ private struct ProjectCalendarReferenceCard: View {
                             .accessibilityIdentifier("project-calendar-event-\(index)")
                         }
                     }
+                    .onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { candidatesHeight = $0 }
                 }
-                .frame(maxHeight: 260)
+                .containerRelativeFrame(.vertical, alignment: .top) { height, _ in min(candidatesHeight, max(260, height * 0.6)) }
             }
             outlined(model.label("common.cancel"), color: palette.text, disabled: model.projectCalendarReferencePending,
                      id: "project-calendar-cancel") {

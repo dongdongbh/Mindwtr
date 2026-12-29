@@ -4096,7 +4096,7 @@ private struct TaskDestinationPicker: View {
     private var frozen: Bool { model.busy || model.retryNeeded }
 
     var body: some View {
-        GeometryReader { geometry in
+        GeometryReader { _ in
             ZStack {
                 Color.black.opacity(0.4).ignoresSafeArea().accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 0) {
@@ -4110,7 +4110,7 @@ private struct TaskDestinationPicker: View {
                         .overlay(RoundedRectangle(cornerRadius: 10).stroke(palette.border, lineWidth: 1))
                         .disabled(frozen).accessibilityLabel(field.text("label"))
                         .accessibilityHint(model.label("common.search")).accessibilityIdentifier(prefix + "-query")
-                    ScrollView {
+                    PickerListScroll {
                         LazyVStack(alignment: .leading, spacing: 0) {
                             if let error = model.taskDestinationError {
                                 Text(error).rnFont(13).foregroundStyle(palette.danger).textSelection(.enabled)
@@ -4150,7 +4150,6 @@ private struct TaskDestinationPicker: View {
                         .padding(.vertical, 4)
                     }
                     .scrollDismissesKeyboard(.interactively)
-                    .frame(maxHeight: min(260, geometry.size.height * 0.48))
                     .background(palette.input, in: RoundedRectangle(cornerRadius: 12))
                     .overlay(RoundedRectangle(cornerRadius: 12).stroke(palette.border, lineWidth: 1)).padding(.top, 12)
                     HStack {
@@ -4166,8 +4165,7 @@ private struct TaskDestinationPicker: View {
                     }
                     .padding(.top, 14)
                 }
-                .padding(16).frame(maxWidth: 420, maxHeight: geometry.size.height * 0.9)
-                .fixedSize(horizontal: false, vertical: true)
+                .padding(16).frame(maxWidth: 420)
                 .background(palette.card, in: RoundedRectangle(cornerRadius: 12))
                 .overlay(RoundedRectangle(cornerRadius: 12).stroke(palette.border, lineWidth: 1)).padding(16)
             }
@@ -5600,7 +5598,7 @@ private struct TaskEditorRowView: View {
             let statuses = options["statuses"] as? [String] ?? []
             ForEach(Array(statuses.enumerated()), id: \.offset) { _, status in
                 let selected = draft.text("status") == status
-                Button {
+                Toggle(isOn: Binding(get: { selected }, set: { _ in
                     guard model.taskStatusEditable(status) else { return }
                     if status == "waiting" && !selected {
                         let current = model.taskTokenInputs["assignedTo"] ?? draft.text("assignedTo")
@@ -5609,11 +5607,13 @@ private struct TaskEditorRowView: View {
                         beforeAction()
                         Task { _ = await model.editTaskStatus(status) }
                     }
-                } label: {
-                    if selected {
-                        Label(strings.text("status." + status), systemImage: "checkmark")
-                    } else {
+                })) {
+                    Label {
                         Text(strings.text("status." + status))
+                    } icon: {
+                        if let icon = statusMenuIcon(status, color: palette.statusText(model.theme, status, fallback: palette.text)) {
+                            Image(uiImage: icon)
+                        }
                     }
                 }
                 .accessibilityIdentifier("task-editor-status-" + status)
