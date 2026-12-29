@@ -48862,6 +48862,47 @@ extension FoundationUITests {
             extra: ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"], limit: 80)
     }
 
+    func testEditorStatusMenuShowsASymbolForEachStatusAndMarksTheCurrentOne() {
+        continueAfterFailure = true
+        let app = uiApp()
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seedDocument(tasks: [seedTask("symbol-task", "Symbol task")]))]
+        app.launch(); defer { app.terminate() }
+        boardEnabled(app.buttons["tab-inbox"], timeout: 40); boardTap(app, "tab-inbox")
+        boardEnabled(app.buttons["task-title-symbol-task"], timeout: 30); boardTap(app, "task-title-symbol-task")
+        showTaskForm(app)
+        let status = app.descendants(matching: .any).matching(
+            NSPredicate(format: "identifier IN %@", ["task-editor-row-status", "task-editor-status"])).firstMatch
+        boardEnabled(status, timeout: 30); status.tap()
+        boardEnabled(app.buttons["task-editor-status-inbox"])
+        let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = "status-menu"; shot.lifetime = .keepAlways; add(shot)
+        for value in ["inbox", "next", "waiting", "someday", "reference", "done"] {
+            let item = app.buttons["task-editor-status-" + value]
+            if value != "inbox" {
+                XCTAssertGreaterThan(colorfulPixels(item.screenshot().image, leadingShare: 0.35), 40, value + " shows its symbol in the color of the status")
+            }
+            XCTAssertEqual(item.isSelected, value == "inbox", value + " is marked only when it is the current status")
+        }
+        app.buttons["task-editor-status-someday"].tap()
+        editorRowValue(app, "status", equals: "Someday")
+    }
+
+    private func colorfulPixels(_ image: UIImage, leadingShare: CGFloat) -> Int {
+        guard let source = image.cgImage else { return 0 }
+        let width = Int(CGFloat(source.width) * leadingShare), height = source.height
+        var bytes = [UInt8](repeating: 0, count: width * height * 4)
+        let drawn = bytes.withUnsafeMutableBytes { buffer -> Bool in
+            guard let context = CGContext(data: buffer.baseAddress, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
+                                          space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return false }
+            context.draw(source, in: CGRect(x: 0, y: 0, width: source.width, height: height))
+            return true
+        }
+        guard drawn else { return 0 }
+        return stride(from: 0, to: bytes.count, by: 4).filter { index in
+            let channels = bytes[index..<index + 3]
+            return Int(channels.max()!) - Int(channels.min()!) > 110
+        }.count
+    }
+
     private func destinationListUsesTheFreeHeight(extra: [String] = []) {
         continueAfterFailure = true
         let app = uiApp()

@@ -200,6 +200,11 @@ private let statusIconNames = ["inbox": "inbox", "next": "arrow-right", "waiting
 
 func statusIconName(_ status: String) -> String { statusIconNames[status] ?? "status" }
 
+func statusMenuIcon(_ status: String, color: Color) -> UIImage? {
+    guard let icon = UIImage(named: "icon-" + statusIconName(status))?.withTintColor(UIColor(color)) else { return nil }
+    let bounds = CGRect(x: 0, y: 0, width: 20, height: 20)
+    return UIGraphicsImageRenderer(bounds: bounds).image { _ in icon.draw(in: bounds) }.withRenderingMode(.alwaysOriginal)
+}
 
 struct PickerListScroll<Content: View>: View {
     @ViewBuilder let content: Content

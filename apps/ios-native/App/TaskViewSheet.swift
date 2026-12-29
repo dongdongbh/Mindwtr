@@ -5598,7 +5598,7 @@ private struct TaskEditorRowView: View {
             let statuses = options["statuses"] as? [String] ?? []
             ForEach(Array(statuses.enumerated()), id: \.offset) { _, status in
                 let selected = draft.text("status") == status
-                Button {
+                Toggle(isOn: Binding(get: { selected }, set: { _ in
                     guard model.taskStatusEditable(status) else { return }
                     if status == "waiting" && !selected {
                         let current = model.taskTokenInputs["assignedTo"] ?? draft.text("assignedTo")
@@ -5607,11 +5607,13 @@ private struct TaskEditorRowView: View {
                         beforeAction()
                         Task { _ = await model.editTaskStatus(status) }
                     }
-                } label: {
-                    if selected {
-                        Label(strings.text("status." + status), systemImage: "checkmark")
-                    } else {
+                })) {
+                    Label {
                         Text(strings.text("status." + status))
+                    } icon: {
+                        if let icon = statusMenuIcon(status, color: palette.statusText(model.theme, status, fallback: palette.text)) {
+                            Image(uiImage: icon)
+                        }
                     }
                 }
                 .accessibilityIdentifier("task-editor-status-" + status)
