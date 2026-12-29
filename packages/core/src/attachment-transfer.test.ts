@@ -1085,8 +1085,6 @@ describe('runAttachmentTransferLifecycle', () => {
                 cloudKey: 'attachments/attachment-1.txt',
                 fileHash: 'winner-hash',
                 contentRev: 5,
-                contentMtimeMs: 9000,
-                contentSize: 90,
                 localStatus: 'available',
             });
             const onDownload = vi.fn(async () => true);
@@ -1115,7 +1113,7 @@ describe('runAttachmentTransferLifecycle', () => {
 
 
             expect(after().fileHash).toBe('winner-hash');
-            expect(after().contentMtimeMs).toBe(9000);
+            expect(after().contentMtimeMs).toBeUndefined();
         });
 
         it('post-merge phase: a download skipped by the local-edit race never consults the download budget', async () => {
@@ -1123,8 +1121,6 @@ describe('runAttachmentTransferLifecycle', () => {
                 cloudKey: 'attachments/attachment-1.txt',
                 fileHash: 'winner-hash',
                 contentRev: 5,
-                contentMtimeMs: 9000,
-                contentSize: 90,
                 localStatus: 'available',
             });
             const onDownload = vi.fn(async () => true);
@@ -1213,8 +1209,6 @@ describe('runAttachmentTransferLifecycle', () => {
                 cloudKey: 'attachments/attachment-1.txt',
                 fileHash: 'winner-hash',
                 contentRev: 5,
-                contentMtimeMs: 9000,
-                contentSize: 90,
                 localStatus: 'available',
             });
             const onUpload = vi.fn(async () => true);
@@ -1428,8 +1422,6 @@ describe('runAttachmentTransferLifecycle purity (frozen inputs)', () => {
         const attachment = makeAttachment({
             cloudKey: 'attachments/attachment-1.txt',
             fileHash: 'winner-hash',
-            contentMtimeMs: 9000,
-            contentSize: 90,
             localStatus: 'available',
         });
         const { patches } = await frozenRun([attachment], {
@@ -1443,7 +1435,7 @@ describe('runAttachmentTransferLifecycle purity (frozen inputs)', () => {
         });
         expect(patches.get('attachment-1')?.uri).toBe('/local/downloaded.txt');
         expect(attachment.uri).toBe('/local/file.txt');
-        expect(attachment.contentMtimeMs).toBe(9000);
+        expect(attachment.contentMtimeMs).toBeUndefined();
     });
 
     it('post-merge fileHash backfill never writes through (BUG-16)', async () => {

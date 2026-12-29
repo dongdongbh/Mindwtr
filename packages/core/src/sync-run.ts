@@ -31,7 +31,7 @@ import type {
 import { SyncRemoteWriteConflict, type SyncFollowUpReason } from './sync-run-ports';
 import { parseUnreachableAttachments, pruneUnreachableAttachments, rememberUnreachableAttachments, type UnreachableAttachments } from './unreachable-attachments';
 import { LocalSyncAbort, captureInMemoryAppDataSnapshot, ensureFreshLocalSyncSnapshot, getInMemoryAppDataSnapshot, shouldRunAttachmentCleanup } from './sync-client-helpers';
-import { hasFreshAttachmentCleanupWork } from './attachment-cleanup';
+import { dropLostAttachmentUploads, hasFreshAttachmentCleanupWork, leaveOutUploadsOnServer } from './attachment-cleanup';
 import { NativeAttachmentCleanupUnconfirmedError } from './native-attachment-cleanup';
 import { createAttachmentTransferAdmission, isAttachmentUploadTooLargeError, isCloudHostUploadLimitError, isWebdavHostUploadLimitError } from './attachment-transfer';
 import { isSyncEncryptionPartlyEncryptedError } from './sync-encryption';
@@ -1652,7 +1652,36 @@ class SharedSyncRunMachine {
             && await this.mustReadServerBeforeUpload(await this.readFastSyncState(this.state.fastSyncScope!), localData)) {
             this.state.localOnlyUploadFingerprint = null;
         }
-        return localData;
+        return this.withoutLostAttachmentUploads(localData);
+    }
+
+    private async withoutLostAttachmentUploads(localData: AppData): Promise<AppData> {
+        const { isAttachmentUploadSourceGone } = this.hooks;
+        if (!isAttachmentUploadSourceGone) return localData;
+        const { data, dropped } = await dropLostAttachmentUploads(localData, isAttachmentUploadSourceGone);
+        if (dropped === 0) return localData;
+        this.state.localDataCache = { changeAt: this.state.localSnapshotChangeAt, data };
+        this.state.localSnapshotMatchesDisk = false;
+        this.notifier.logInfo('Attachment uploads without a file on this device dropped', {
+            releaseCheck: 'v1.4.2/lost-upload-dropped',
+            backend: this.backend,
+            count: String(dropped),
+        });
+        return data;
+    }
+
+    private async withoutUploadsOnServer(mergedData: AppData): Promise<AppData> {
+        const { canUploadAttachment } = this.hooks;
+        const serverData = this.state.remoteDataForCompare;
+        if (!canUploadAttachment || !serverData) return mergedData;
+        const { data, leftOut } = await leaveOutUploadsOnServer(mergedData, serverData, canUploadAttachment);
+        if (leftOut === 0) return mergedData;
+        this.notifier.logInfo('Attachment uploads that the server already has left out', {
+            releaseCheck: 'v1.4.2/upload-already-on-server',
+            backend: this.backend,
+            count: String(leftOut),
+        });
+        return data;
     }
 
     private async tryArmLocalOnlyUploadFastPath(): Promise<boolean> {
@@ -2172,7 +2201,7 @@ class SharedSyncRunMachine {
         await this.ensureRemoteMutationFence();
         const result = await this.syncAttachmentsKeepingUnreachable(data, this.attachmentHelpers('post-merge'));
         await this.assertRemoteMutationFenceHeld();
-        const nextData = result && typeof result === 'object' ? result : data;
+        const nextData = await this.withoutUploadsOnServer(result && typeof result === 'object' ? result : data);
         const remainingUploads = findPendingAttachmentUploads(nextData);
         this.notifier.logInfo('Attachment final sync done', {
             backend: this.backend,

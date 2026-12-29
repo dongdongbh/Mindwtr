@@ -3,6 +3,8 @@ import {
     bumpAttachmentContentRevision,
     checkAttachmentContentChange,
     isStaleCopyOfRemoteWinner,
+    isUnsentLocalEdit,
+    keepUnsentLocalEdit,
     logUninstalledRemoteWinner,
     type LocalFileStat,
 } from './attachment-change-detection';
@@ -480,6 +482,13 @@ export async function runAttachmentTransferLifecycle(
         }
     };
 
+    const pendingUploadNeedsNewIdentity = async (attachment: Attachment, localPath: string): Promise<boolean> => {
+        if (!isSha256Hex(attachment.fileHash)) return true;
+        if (hasCloudCopy(attachment) || !options.getLocalFileStat) return false;
+        const stat = await options.getLocalFileStat(localPath, attachment).catch(() => null);
+        return stat !== null && (stat.mtimeMs !== attachment.contentMtimeMs || stat.size !== attachment.contentSize);
+    };
+
     const admit = (
         attachment: Attachment,
         direction: AttachmentTransferDirection,
@@ -541,11 +550,18 @@ export async function runAttachmentTransferLifecycle(
             hasPendingContentUpload
             && options.deferUploads
             && mayReadForSync
-            && !isSha256Hex(attachment.fileHash)
+            && await pendingUploadNeedsNewIdentity(attachment, localPath)
         ) {
+            const savedHash = attachment.fileHash?.trim().toLowerCase();
             try {
                 if (await provePendingUploadIdentity(attachment, localPath)) {
                     itemMutated = true;
+                    if (isSha256Hex(savedHash) && attachment.fileHash !== savedHash) {
+                        logInfo('Attachment waiting for its first upload has new content', {
+                            scope: 'attachment',
+                            context: { attachmentId: attachment.id, releaseCheck: 'v1.4.2/waiting-upload-new-content' },
+                        });
+                    }
                 }
             } catch (error) {
                 if (options.isFatalError?.(error)) throw error;
@@ -764,6 +780,8 @@ export async function runAttachmentTransferLifecycle(
                             options.onUploadError(attachment, error);
                         }
                     }
+                } else if (isUnsentLocalEdit(attachment, check.hash)) {
+                    if (keepUnsentLocalEdit(attachment)) itemMutated = true;
                 } else {
 
 

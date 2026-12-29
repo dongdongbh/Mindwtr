@@ -653,6 +653,25 @@ export const createMobileAttachmentFiles = (host: MobileAttachmentFilesHost) => 
   };
 
 
+  const isAttachmentUploadSourceGone = async (attachment: Pick<Attachment, 'uri'>): Promise<boolean> => {
+    const uri = attachment.uri || '';
+    if (!uri || isHttpAttachmentUri(uri)) return true;
+    const attachmentsDir = getManagedAttachmentsDir();
+    if (!attachmentsDir || uri.startsWith('content://')) return false;
+    const presence = await getLocalAttachmentPresence(uri);
+    if (presence === 'present') return false;
+    if (canUploadAttachmentFrom(uri)) return presence === 'confirmed-not-found';
+    const leaf = /[\\/]attachments[\\/]([^\\/?#]+)$/.exec(uri)?.[1];
+    if (!leaf) return presence === 'confirmed-not-found';
+    return await getLocalAttachmentPresence(`${attachmentsDir}${leaf}`) === 'confirmed-not-found';
+  };
+
+
+  const canUploadAttachment = async ({ uri }: Pick<Attachment, 'uri'>): Promise<boolean> => (
+    canUploadAttachmentFrom(uri) || await getLocalAttachmentPresence(uri) === 'present'
+  );
+
+
   const statAttachmentFile = async (uri: string): Promise<LocalFileStat | null> => {
     if (uri.startsWith('content://')) return null;
     try {
@@ -950,6 +969,8 @@ export const createMobileAttachmentFiles = (host: MobileAttachmentFilesHost) => 
     readFileAsBytes,
     getAttachmentByteSize,
     getLocalAttachmentPresence,
+    isAttachmentUploadSourceGone,
+    canUploadAttachment,
     statAttachmentFile,
     computeAttachmentFileHash,
     persistAttachmentLocallyDetailed,

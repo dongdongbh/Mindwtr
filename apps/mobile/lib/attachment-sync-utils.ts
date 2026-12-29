@@ -242,6 +242,9 @@ export const getAttachmentByteSize: Files['getAttachmentByteSize'] = (...args) =
 export const getLocalAttachmentPresence: Files['getLocalAttachmentPresence'] = (...args) => (
   mobileAttachmentFiles().getLocalAttachmentPresence(...args)
 );
+export const isAttachmentUploadSourceGone: Files['isAttachmentUploadSourceGone'] = (...args) => (
+  mobileAttachmentFiles().isAttachmentUploadSourceGone(...args)
+);
 export const statAttachmentFile: Files['statAttachmentFile'] = (...args) => (
   mobileAttachmentFiles().statAttachmentFile(...args)
 );

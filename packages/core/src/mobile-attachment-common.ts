@@ -2,7 +2,7 @@
 
 
 import type { Attachment } from './types';
-import { applyAttachmentContentStat, bumpAttachmentContentRevision, checkAttachmentContentChange, isStaleCopyOfRemoteWinner, logUninstalledRemoteWinner } from './attachment-change-detection';
+import { applyAttachmentContentStat, bumpAttachmentContentRevision, checkAttachmentContentChange, isStaleCopyOfRemoteWinner, isUnsentLocalEdit, keepUnsentLocalEdit, logUninstalledRemoteWinner } from './attachment-change-detection';
 import { computeSha256Hex, isSha256Hex } from './attachment-hash';
 import { isAttachmentPresenceRepairCandidate, repairMissingRemoteAttachments } from './attachment-presence-repair';
 import {
@@ -759,6 +759,9 @@ export const createMobileAttachmentCommon = (host: MobileAttachmentCommonHost) =
     }
     if (!isSha256Hex(expectedRemoteHash)) {
       return { kind: 'none', metadataChanged: false };
+    }
+    if (isUnsentLocalEdit(attachment, check.hash)) {
+      return { kind: 'none', metadataChanged: keepUnsentLocalEdit(attachment) };
     }
 
     const restat = await files.statAttachmentFile(localPath);

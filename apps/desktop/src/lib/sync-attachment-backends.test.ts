@@ -7,6 +7,7 @@ import {
     MAX_DOWNLOAD_BYTES,
     SyncRemoteMutationFenceLostError,
     type AppData,
+    type Attachment,
 } from '@mindwtr/core';
 
 import {
@@ -25,6 +26,8 @@ import {
     syncWebdavAttachments,
     isAttachmentDownloadBackedOff,
     getLocalAttachmentPresence,
+    canUploadAttachment,
+    isAttachmentUploadSourceGone,
     type AttachmentBackendDeps,
 } from './sync-attachment-backends';
 
@@ -520,6 +523,34 @@ describe('desktop sync attachment backends', () => {
         )).resolves.toBe(expected);
     });
 
+    const OWN_FILE = '/app-data/mindwtr/attachments/attachment-1.txt';
+    const BOBS_FILE = 'C:\\Users\\Bob\\attachments\\attachment-1.txt';
+    const refuseBobsFolder = (hasCopy: boolean) => async (path: string) => {
+        if (path.startsWith('C:')) throw new Error('forbidden path');
+        return hasCopy;
+    };
+    it.each([
+        ['a file here', OWN_FILE, async () => true, false],
+        ['an own file that is gone', OWN_FILE, async () => false, true],
+        ['an own file that cannot be read now', OWN_FILE, async () => { throw new Error('denied'); }, false],
+        ['a path of another computer', BOBS_FILE, refuseBobsFolder(false), true],
+        ['a path of another computer, with a copy here', BOBS_FILE, refuseBobsFolder(true), false],
+        ['a network path of another computer', '\\\\server\\share\\attachment-1.txt', async () => false, true],
+        ['no path', '', async () => true, true],
+    ])('knows whether the file of a waiting upload is gone: %s', async (_label, uri, exists, expected) => {
+        fsMocks.exists.mockImplementation(exists);
+
+        await expect(isAttachmentUploadSourceGone({ id: 'attachment-1', uri })).resolves.toBe(expected);
+    });
+
+    it.each([
+        ['its own folder', OWN_FILE, true],
+        ['another folder of this computer', '/home/me/doc.txt', false],
+        ['a path of another computer', BOBS_FILE, false],
+    ])('knows whether this computer can upload from %s', async (_label, uri, expected) => {
+        await expect(canUploadAttachment({ uri })).resolves.toBe(expected);
+    });
+
     it.each(['webdav', 'cloud', 'dropbox', 'file', 'cloudkit'] as const)('%s: a restored attachment without a file and without a cloud copy no longer waits for an upload', async (backend) => {
         const appData = createDownloadData(backend);
         Object.assign(appData.tasks[0].attachments![0], {
@@ -577,8 +608,7 @@ describe('desktop sync attachment backends', () => {
             uri: canonicalPath,
             localStatus: 'available',
             fileHash: DOWNLOAD_BYTES_HASH,
-            contentMtimeMs: 1000,
-            contentSize: localBytes.length,
+            staleContentHash: localBytesHash,
         });
         const fetcher = vi.fn(async () => new Response(DOWNLOAD_BYTES.slice().buffer, { status: 200 }));
         const deps: AttachmentBackendDeps = {
@@ -629,8 +659,6 @@ describe('desktop sync attachment backends', () => {
             uri: canonicalPath,
             localStatus: 'available',
             fileHash: DOWNLOAD_BYTES_HASH,
-            contentMtimeMs: 1000,
-            contentSize: localBytes.length,
         });
     });
 
@@ -2139,6 +2167,71 @@ describe('desktop sync attachment backends', () => {
         expect(ensureLocalSnapshotFresh).toHaveBeenCalledTimes(2);
         const putCalls = fetcher.mock.calls.filter(([, init]) => (init as RequestInit)?.method === 'PUT');
         expect(putCalls).toHaveLength(0);
+    });
+
+    describe.each<DownloadBackend>(['webdav', 'cloud', 'dropbox', 'cloudkit', 'file'])('an attached file edited on this computer (%s)', (backend) => {
+        const EDITED_BYTES = new Uint8Array([9, 9, 9, 9]);
+        const localPath = '/app-data/mindwtr/attachments/attachment-1.txt';
+        let localBytes = EDITED_BYTES;
+
+        const rowWith = (state: Partial<Attachment>): AppData => {
+            const data = createDownloadData(backend);
+            Object.assign(data.tasks[0].attachments![0], {
+                uri: localPath, localStatus: 'available', fileHash: DOWNLOAD_BYTES_HASH, contentRev: 1, ...state,
+            });
+            return data;
+        };
+        const run = async (data: AppData, phase: 'prepare' | 'post-merge') => {
+            const deps: AttachmentBackendDeps = {
+                getTauriFetch: async () => vi.fn(async () => new Response(DOWNLOAD_BYTES.slice().buffer, { status: 200 })) as unknown as typeof fetch,
+                isTauriRuntimeEnv: () => true,
+                logSyncInfo: vi.fn(),
+                logSyncWarning: vi.fn(),
+                resolveWebdavPassword: vi.fn(async () => 'secret'),
+            };
+            const result = await runDownload(backend, data, deps, { activationProbe: false, ensureLocalSnapshotFresh: vi.fn(), phase } as never);
+            return (result || data).tasks[0].attachments![0];
+        };
+
+        beforeEach(() => {
+            localBytes = EDITED_BYTES;
+            fsMocks.exists.mockResolvedValue(true);
+            syncFsMocks.exists.mockResolvedValue(true);
+            fsMocks.stat.mockImplementation(async () => ({ mtime: new Date(2000), size: localBytes.length }));
+            fsMocks.readFile.mockImplementation(async (path: string) => (path.startsWith('/sync-root/') || path.includes('mindwtr-download-') ? DOWNLOAD_BYTES : localBytes));
+            dropboxMocks.downloadDropboxFile.mockResolvedValue(DOWNLOAD_BYTES.slice().buffer);
+            cloudKitMocks.fetchCloudKitAttachmentAsset.mockResolvedValue({ sha256: DOWNLOAD_BYTES_HASH, size: DOWNLOAD_BYTES.length });
+        });
+
+        it('is not replaced by the server copy when only the pass after the merge runs, and the next sync sends it', async () => {
+            const kept = await run(rowWith({ contentMtimeMs: 1000, contentSize: 3 }), 'post-merge');
+
+            expect(installerMocks.installAttachmentDownload).not.toHaveBeenCalled();
+            expect(kept).toMatchObject({ fileHash: DOWNLOAD_BYTES_HASH, contentRev: 1 });
+            expect(kept.contentMtimeMs).toBeUndefined();
+
+            const keptAgain = await run(rowWith(kept), 'post-merge');
+            expect(installerMocks.installAttachmentDownload).not.toHaveBeenCalled();
+
+            const prepared = await run(rowWith(keptAgain), 'prepare');
+            expect(prepared).toMatchObject({ contentRev: 2, pendingContentUpload: true, contentMtimeMs: 2000 });
+            expect(prepared.fileHash).not.toBe(DOWNLOAD_BYTES_HASH);
+        });
+
+        it('gets a new checksum while it still waits for its first upload', async () => {
+            const waiting = { cloudKey: undefined, pendingContentUpload: true, contentMtimeMs: 1000, contentSize: 3 };
+            const prepared = await run(rowWith(waiting), 'prepare');
+
+            expect(prepared).toMatchObject({ pendingContentUpload: true, contentMtimeMs: 2000, contentSize: 4 });
+            expect(prepared.fileHash).not.toBe(DOWNLOAD_BYTES_HASH);
+        });
+
+        it('still gives way to a newer server copy while it holds exactly the old content', async () => {
+            const { computeSha256Hex } = await vi.importActual<typeof import('@mindwtr/core')>('@mindwtr/core');
+            await run(rowWith({ staleContentHash: (await computeSha256Hex(EDITED_BYTES))! }), 'post-merge');
+
+            expect(installerMocks.installAttachmentDownload).toHaveBeenCalledTimes(1);
+        });
     });
 
     describe('check-on-touch content change detection (#1057)', () => {

@@ -4124,6 +4124,25 @@ describe('runSharedSyncCycle', () => {
         },
     );
 
+    it('saves a dropped upload also when the sync changes nothing else', async () => {
+        const row: Attachment = {
+            id: 'lost', kind: 'file', title: 'x.pdf', uri: '/gone/x.pdf', cloudKey: 'attachments/lost.pdf',
+            localStatus: 'missing', createdAt: STAMP, updatedAt: STAMP,
+        };
+        const stored = createData([{ ...createTask('t-local', 'Local task'), attachments: [row] }]);
+        const remote = mergeAppData(stored, stored);
+        const local = cloneAppData(remote);
+        local.tasks[0].attachments![0].pendingContentUpload = true;
+        const bundle = createHarness({
+            backend: 'webdav', local, remote,
+            io: { syncAttachments: vi.fn(async () => false) },
+            hooks: { shouldRunAttachmentPhase: vi.fn(async () => false), isAttachmentUploadSourceGone: async () => true },
+        });
+
+        expect(await bundle.run()).toMatchObject({ success: true });
+        expect(bundle.harness.persisted.tasks[0].attachments?.[0].pendingContentUpload).toBeUndefined();
+    });
+
     it.each(['post-merge winner', 'activation candidate'] as const)(
         'skips the real Cloud %s download over the host cap with an attachment warning, not a host-limit failure', async (site) => {
             const failure = Object.assign(new TypeError('Response exceeds the 8 byte download limit'), {
@@ -4155,7 +4174,7 @@ describe('runSharedSyncCycle', () => {
                 ...createTask('t-local', 'Local task'),
                 attachments: [{
                     id: 'response', kind: 'file', title: 'private filename.txt', uri: activationProbe ? '' : uri,
-                    cloudKey: 'attachments/response.txt', fileHash: 'a'.repeat(64), contentSize: 1, contentMtimeMs: 0,
+                    cloudKey: 'attachments/response.txt', fileHash: 'a'.repeat(64),
                     localStatus: activationProbe ? 'missing' : 'available', createdAt: STAMP, updatedAt: STAMP,
                 }],
             }]);

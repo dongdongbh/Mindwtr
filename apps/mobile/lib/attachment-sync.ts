@@ -8,6 +8,7 @@ export {
     getCloudBaseUrl,
     hasCompletedAttachmentPresenceReconciliation,
     hasPendingAttachmentSyncWork,
+    isAttachmentUploadSourceGone,
     persistAttachmentLocally,
     persistAttachmentLocallyDetailed,
 } from './attachment-sync-utils';
