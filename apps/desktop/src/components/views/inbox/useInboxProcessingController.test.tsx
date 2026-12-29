@@ -1411,6 +1411,92 @@ describe('useInboxProcessingController when the chosen project closes', () => {
     });
 });
 
+describe('useInboxProcessingController when another device moved the open item', () => {
+    const row = { createdAt: '2026-07-15T00:00:00.000Z', updatedAt: '2026-07-15T00:00:00.000Z' };
+    const later = '2026-07-16T00:00:00.000Z';
+    type Row = { id: string; deletedAt?: string };
+    const projects = ['p-work', 'p-home'].map((id) => ({ id, title: id, status: 'active', color: '#000', order: 0, tagIds: [], ...row }) as Project);
+    const sections = [['s-design', 'p-work'], ['s-garden', 'p-home']].map(([id, projectId]) => ({ id, projectId, title: id, order: 0, ...row }));
+    const areas = ['a-work', 'a-home'].map((id) => ({ id, name: id, color: '#000', order: 0, ...row }) as Area);
+    const put = (task: Task, changes: Record<string, object> = {}) => {
+        const change = <T extends Row>(rows: readonly T[]) => rows.map((item) => ({ ...item, ...changes[item.id] }) as T);
+        const live = <T extends Row>(rows: readonly T[]) => rows.filter((item) => !item.deletedAt);
+        useTaskStore.setState({
+            tasks: [task], _allTasks: [task], _tasksById: new Map([[task.id, task]]),
+            projects: live(change(projects)), _allProjects: change(projects),
+            sections: live(change(sections)), _allSections: change(sections),
+            areas: live(change(areas)), _allAreas: change(areas),
+        } as never);
+    };
+    const open = async (destination: Partial<Task>) => {
+        const opened = { ...makeTask('one'), tags: [], contexts: [], ...destination } as Task;
+        put(opened);
+        useUiStore.setState({ toasts: [] });
+        const { result } = renderHook(() => {
+            const [isProcessing, setIsProcessing] = useState(true);
+            const store = useTaskStore();
+            return useInboxProcessingController({
+                t: (key) => key, tasks: store.tasks, projects: store.projects, areas: store.areas, settings: {},
+                addProject: store.addProject, addTask: store.addTask, updateTask: store.updateTask, deleteTask: store.deleteTask,
+                allContexts: [], allTags: [], isProcessing, setIsProcessing,
+            });
+        });
+        await waitFor(() => { expect(result.current.wizardProps.processingTask?.id).toBe('one'); });
+        act(() => { result.current.wizardProps.setField('title', 'Typed title'); });
+        const sync = (move: Partial<Task>, changes: Record<string, object>) => put({ ...opened, ...move, updatedAt: later }, changes);
+        return { result, sync };
+    };
+    const saved = () => useTaskStore.getState()._tasksById.get('one');
+    const messages = () => useUiStore.getState().toasts.map((toast) => toast.message);
+
+    afterEach(async () => {
+        await flushPendingSave();
+        useTaskStore.setState({ tasks: [], _allTasks: [], _tasksById: new Map(), projects: [], _allProjects: [], sections: [], _allSections: [], areas: [], _allAreas: [] });
+        useUiStore.setState({ toasts: [] });
+    });
+
+    it.each([
+        ['project', { projectId: 'p-work', sectionId: 's-design' }, { projectId: 'p-home', sectionId: 's-garden' }, { 'p-work': { status: 'archived' } }],
+        ['project', { projectId: 'p-work', sectionId: 's-design' }, { projectId: 'p-home', sectionId: 's-garden' }, { 'p-work': { deletedAt: later } }],
+        ['section', { projectId: 'p-work', sectionId: 's-design' }, { projectId: 'p-home', sectionId: 's-garden' }, { 's-design': { deletedAt: later } }],
+        ['project', { projectId: 'p-work' }, { projectId: undefined, areaId: 'a-home' }, { 'p-work': { status: 'archived' } }],
+        ['area', { areaId: 'a-work' }, { areaId: 'a-home' }, { 'a-work': { deletedAt: later } }],
+    ] as [string, Partial<Task>, Partial<Task>, Record<string, object>][])('keeps the new place when the old %s closed: %o to %o, %o', async (_name, from, to, changes) => {
+        const { result, sync } = await open(from);
+        act(() => sync(to, changes));
+
+        expect(result.current.wizardProps.projectUnavailable).toBeNull();
+        expect(result.current.wizardProps.draft).toMatchObject({ title: 'Typed title', projectId: to.projectId ?? '', sectionId: to.sectionId ?? '', areaId: to.areaId ?? '' });
+        await act(async () => { await result.current.wizardProps.handleConfirmReference(); });
+
+        expect(messages()).toEqual([]);
+        expect(saved()).toMatchObject({ title: 'Typed title', status: 'reference', ...to });
+    });
+
+    it('keeps the new project when the change arrives in the same moment as the click', async () => {
+        const { result, sync } = await open({ projectId: 'p-work' });
+        await act(async () => {
+            const { handleConfirmReference } = result.current.wizardProps;
+            sync({ projectId: 'p-home' }, { 'p-work': { deletedAt: later } });
+            await handleConfirmReference();
+        });
+
+        expect(messages()).toEqual([]);
+        expect(saved()).toMatchObject({ title: 'Typed title', status: 'reference', projectId: 'p-home' });
+    });
+
+    it('drops a project that the person chose and that then closed, and says so', async () => {
+        const { result, sync } = await open({});
+        act(() => result.current.wizardProps.setField('projectId', 'p-work'));
+        act(() => sync({ projectId: 'p-home' }, { 'p-work': { status: 'archived' } }));
+
+        expect(result.current.wizardProps.projectUnavailable).toBe('process.projectUnavailable');
+        await act(async () => { await result.current.wizardProps.handleConfirmReference(); });
+        expect(messages()).toEqual(['process.projectUnavailable']);
+        expect(saved()).toMatchObject({ status: 'inbox', projectId: 'p-home' });
+    });
+});
+
 describe('useInboxProcessingController draft across a reload (#1302)', () => {
     const renderController = (tasks: Task[]) => renderHook(() => {
         const [isProcessing, setIsProcessing] = useState(false);

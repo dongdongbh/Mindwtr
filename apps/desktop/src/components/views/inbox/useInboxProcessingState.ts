@@ -312,6 +312,22 @@ export function useInboxProcessingState({
 
     const defaultAreaIdRef = useRef<string | undefined>(undefined);
     defaultAreaIdRef.current = resolveDefaultNewTaskAreaId(settings, areas);
+    const createProcessingDraft = useCallback((task: Task): TaskDraft => {
+        const taskDraft = createTaskDraft(task);
+        const defaultAreaId = defaultAreaIdRef.current;
+        if (task.projectId) return setTaskDraftField(taskDraft, 'areaId', '');
+        return !task.areaId && defaultAreaId ? setTaskDraftField(taskDraft, 'areaId', defaultAreaId) : taskDraft;
+    }, []);
+    const takeTaskDestination = useCallback((task: Task) => {
+        const { projectId, sectionId, areaId } = task;
+        if (processingBaseRef.current) processingBaseRef.current = { ...processingBaseRef.current, projectId, sectionId, areaId };
+        const taken = createProcessingDraft(task);
+        setDraft((current) => ({ ...current, projectId: taken.projectId, sectionId: taken.sectionId, areaId: taken.areaId }));
+        void logInfo('Process Inbox took the synced destination', {
+            scope: 'inbox',
+            extra: { releaseCheck: 'v1.4.2/inbox-moved-destination' },
+        });
+    }, [createProcessingDraft]);
     const hydrateProcessingTask = useCallback((
         task: Task,
         session?: ProcessInboxSession<ProcessingStep>,
@@ -324,11 +340,7 @@ export function useInboxProcessingState({
         setQuickExecutionChoice('defer');
 
 
-        const taskDraft = createTaskDraft(task);
-        const defaultAreaId = defaultAreaIdRef.current;
-        setDraft(task.projectId
-            ? setTaskDraftField(taskDraft, 'areaId', '')
-            : !task.areaId && defaultAreaId ? setTaskDraftField(taskDraft, 'areaId', defaultAreaId) : taskDraft);
+        setDraft(createProcessingDraft(task));
         setCustomContext('');
         setCustomTag('');
         setProjectSearch('');
@@ -387,7 +399,7 @@ export function useInboxProcessingState({
             scope: 'inbox',
             extra: { releaseCheck: 'v1.4.1/inbox-process-draft-restored', step: saved.step ?? 'refine' },
         });
-    }, []);
+    }, [createProcessingDraft]);
 
     useEffect(() => {
         const base = processingBaseRef.current;
@@ -719,6 +731,8 @@ export function useInboxProcessingState({
         resetProcessingSession,
         hydrateProcessingTask,
         processingBaseRef,
+        createProcessingDraft,
+        takeTaskDestination,
         suggestedContexts,
         suggestedTags,
         scheduleDate,

@@ -906,6 +906,12 @@ export const canProcessInboxFileIntoProject = (
     return projectId === task.projectId || isSelectableProjectForTaskAssignment(project);
 };
 
+export const isProcessInboxAreaOpen = (areaId: string | null | undefined, areas: readonly Area[]): boolean => {
+    if (!areaId) return true;
+    const area = areas.find((candidate) => candidate.id === areaId);
+    return Boolean(area && !area.deletedAt);
+};
+
 export const isProcessInboxSectionOpen = (
     sectionId: string | null | undefined,
     projectId: string | null | undefined,
@@ -913,6 +919,28 @@ export const isProcessInboxSectionOpen = (
 ): boolean => !sectionId || sections.some((section) => (
     section.id === sectionId && section.projectId === projectId && !section.deletedAt
 ));
+
+type ProcessInboxDestination = { projectId?: string | null; sectionId?: string | null; areaId?: string | null };
+
+const PROCESS_INBOX_DESTINATION_FIELDS = ['projectId', 'sectionId', 'areaId'] as const;
+
+const sameProcessInboxDestination = (left: ProcessInboxDestination, right: ProcessInboxDestination): boolean => (
+    PROCESS_INBOX_DESTINATION_FIELDS.every((field) => (left[field] || null) === (right[field] || null))
+);
+
+export const isProcessInboxDestinationClosedAfterSyncedMove = (
+    { draft, openedDraft, openedTask, latestTask }: {
+        draft: ProcessInboxDestination;
+        openedDraft: ProcessInboxDestination;
+        openedTask: ProcessInboxDestination;
+        latestTask: Task;
+    },
+    { projects, sections, areas }: { projects: readonly Project[]; sections: readonly Section[]; areas: readonly Area[] },
+): boolean => sameProcessInboxDestination(draft, openedDraft)
+    && !sameProcessInboxDestination(openedTask, latestTask)
+    && !(canProcessInboxFileIntoProject(draft.projectId, latestTask, projects)
+        && isProcessInboxSectionOpen(draft.sectionId, draft.projectId, sections)
+        && isProcessInboxAreaOpen(draft.areaId, areas));
 
 export type ProcessInboxNoticeReason =
     | 'invalid-date-command'

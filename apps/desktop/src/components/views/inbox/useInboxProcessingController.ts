@@ -5,6 +5,8 @@ import {
     addBreadcrumb,
     buildQuickAddParseOptions,
     canProcessInboxFileIntoProject,
+    isProcessInboxAreaOpen,
+    isProcessInboxDestinationClosedAfterSyncedMove,
     isProcessInboxSectionOpen,
     commitProcessInboxWorkflowEvent,
     DEFAULT_PROJECT_COLOR,
@@ -169,6 +171,8 @@ export function useInboxProcessingController({
         resetProcessingSession,
         hydrateProcessingTask,
         processingBaseRef,
+        createProcessingDraft,
+        takeTaskDestination,
         suggestedContexts,
         suggestedTags,
         scheduleDate,
@@ -404,20 +408,40 @@ export function useInboxProcessingController({
     ), [draft.projectId, projects]);
     const processingTaskId = processingTask?.id;
     useEffect(() => setProjectUnavailable('none'), [processingTaskId]);
-    useEffect(() => {
-        if (!processingTask || canFileIntoDraftProject(processingTask, storedProjects)) return;
-        setField('projectId', '');
-        setProjectUnavailable('untold');
-    }, [canFileIntoDraftProject, processingTask, setField, storedProjects]);
-    useEffect(() => {
-        if (processingTask && !isProcessInboxSectionOpen(draft.sectionId, draft.projectId, sections)) setField('sectionId', '');
-    }, [draft.projectId, draft.sectionId, processingTask, sections, setField]);
     const storedAreas = useTaskStore((state) => state._allAreas);
+    const draftPlaceClosedAfterSyncedMove = useCallback((latestTask: Task, stored: { projects: readonly Project[]; areas: readonly Area[] }) => {
+        const openedTask = processingBaseRef.current;
+        return openedTask?.id === latestTask.id && isProcessInboxDestinationClosedAfterSyncedMove(
+            { draft, openedDraft: createProcessingDraft(openedTask), openedTask, latestTask },
+            { projects: [...stored.projects, ...projects], sections, areas: [...stored.areas, ...areas] },
+        );
+    }, [areas, createProcessingDraft, draft, processingBaseRef, projects, sections]);
     useEffect(() => {
-        if (!processingTask || !draft.areaId) return;
-        const area = [...storedAreas, ...areas].find((candidate) => candidate.id === draft.areaId);
-        if (!area || area.deletedAt) setField('areaId', '');
-    }, [areas, draft.areaId, processingTask, setField, storedAreas]);
+        if (!processingTask) return;
+        if (draftPlaceClosedAfterSyncedMove(processingTask, { projects: storedProjects, areas: storedAreas })) {
+            takeTaskDestination(processingTask);
+            return;
+        }
+        if (!canFileIntoDraftProject(processingTask, storedProjects)) {
+            setField('projectId', '');
+            setProjectUnavailable('untold');
+        }
+        if (!isProcessInboxSectionOpen(draft.sectionId, draft.projectId, sections)) setField('sectionId', '');
+        if (!isProcessInboxAreaOpen(draft.areaId, [...storedAreas, ...areas])) setField('areaId', '');
+    }, [
+        areas,
+        canFileIntoDraftProject,
+        draft.areaId,
+        draft.projectId,
+        draft.sectionId,
+        draftPlaceClosedAfterSyncedMove,
+        processingTask,
+        sections,
+        setField,
+        storedAreas,
+        storedProjects,
+        takeTaskDestination,
+    ]);
     const setChosenField = useCallback<TaskDraftSetter>((field, value) => {
         if (field === 'projectId') setProjectUnavailable('none');
         setField(field, value);
@@ -443,11 +467,12 @@ export function useInboxProcessingController({
         } = {},
     ): Promise<boolean> => {
         if (!processingTask) return false;
-        const stored = useTaskStore.getState()._allProjects;
+        const { _allProjects: stored, _allAreas, _tasksById } = useTaskStore.getState();
         const chosenId = options.fields?.projectId;
         const closed = options.projectChosenNow
             ? stored.some((project) => project.id === chosenId) && !canProcessInboxFileIntoProject(chosenId, processingTask, stored)
-            : !canFileIntoDraftProject(processingTask, stored);
+            : !canFileIntoDraftProject(processingTask, stored)
+                && !draftPlaceClosedAfterSyncedMove(_tasksById.get(processingTask.id) ?? processingTask, { projects: stored, areas: _allAreas });
         const untold = projectUnavailable === 'untold' && !options.projectChosenNow && decision.type !== 'skip';
         if (decision.type !== 'discard' && (closed || untold)) {
             if (closed) setField('projectId', '');
@@ -504,6 +529,7 @@ export function useInboxProcessingController({
         applySessionTransition,
         canFileIntoDraftProject,
         deleteTask,
+        draftPlaceClosedAfterSyncedMove,
         eligibleInboxTasks,
         pendingLinks,
         prepareDraftCommit,

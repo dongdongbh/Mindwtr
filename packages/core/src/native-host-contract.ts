@@ -122,7 +122,7 @@ import { resolveLanguageFromLocale } from './i18n/i18n-storage';
 import type { Language } from './i18n/i18n-types';
 import type { Area, Attachment, ChecklistItem, Project, RecurrenceWeekday, RelativeStartOffsetUnit, Task, TaskPriority, TaskStatus, TimeEstimate } from './types';
 import { generateUUID } from './uuid';
-import { isNativeInboxResume, ontoLatestInboxTask, rebaseInboxDraft, type NativeInboxResume, type NativeInboxSessionState } from './native-host-contract-inbox-resume';
+import { isNativeInboxResume, ontoLatestInboxTask, rebaseInboxDraft, withInboxDestinationOf, type NativeInboxResume, type NativeInboxSessionState } from './native-host-contract-inbox-resume';
 import {
     isNativeInboxWriteRequest,
     INBOX_NOTE_LIMIT,
@@ -153,6 +153,8 @@ import {
     formatProcessInboxProgressLabel,
     getProcessInboxProgress,
     canProcessInboxFileIntoProject,
+    isProcessInboxAreaOpen,
+    isProcessInboxDestinationClosedAfterSyncedMove,
     isProcessInboxSectionOpen,
     getProcessInboxNotice,
     getProcessInboxProjectChoices,
@@ -4027,8 +4029,16 @@ function createInboxProcessingMethods(deps: InboxProcessingDeps) {
 
     const dropClosedDestination = (entry: InboxProcessingEntry, task: Task) => {
         const { _allProjects, sections, _allAreas } = useTaskStore.getState();
+        if (entry.mergeSyncedChanges && isProcessInboxDestinationClosedAfterSyncedMove({
+            draft: entry.draft, openedDraft: createProcessInboxDraft(entry.base, processInboxDefaultAreaId()), openedTask: entry.base, latestTask: task,
+        }, { projects: _allProjects, sections, areas: _allAreas })) {
+            Object.assign(entry, withInboxDestinationOf(entry, task, processInboxDefaultAreaId()));
+            logInfo('Process Inbox took the synced destination', {
+                scope: 'native-host', category: 'sync', force: true, context: { releaseCheck: 'v1.4.2/inbox-moved-destination' },
+            });
+        }
         const { projectId, sectionId, areaId } = entry.draft;
-        if (areaId && !_allAreas.some((area) => area.id === areaId && !area.deletedAt)) entry.draft = { ...entry.draft, areaId: null };
+        if (!isProcessInboxAreaOpen(areaId, _allAreas)) entry.draft = { ...entry.draft, areaId: null };
         if (!canProcessInboxFileIntoProject(projectId, task, _allProjects)) {
             entry.draft = { ...entry.draft, projectId: null, sectionId: null };
             entry.projectUnavailable = 'untold';
