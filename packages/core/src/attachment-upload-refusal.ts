@@ -101,10 +101,22 @@ export const getHeldUploadRetryAt = (): string | undefined => (
     heldUploads?.retryAtMs == null ? undefined : new Date(heldUploads.retryAtMs).toISOString()
 );
 
-export type AttachmentUploadNoteKey = 'attachments.serverRefused' | 'attachments.notUploadedYet';
+let uploadsHeldByEncryption = new Map<string, string | null>();
+
+export const recordUploadsHeldByEncryption = (attachments: readonly RefusalSubject[]): void => {
+    uploadsHeldByEncryption = new Map(attachments.map((attachment) => [attachment.id, neverUploadedIdentity(attachment)]));
+};
+
+export const isUploadHeldByEncryption = (attachment: RefusalSubject): boolean => {
+    const held = uploadsHeldByEncryption.get(attachment.id);
+    return typeof held === 'string' && held === neverUploadedIdentity(attachment);
+};
+
+export type AttachmentUploadNoteKey = 'attachments.serverRefused' | 'attachments.heldByEncryption' | 'attachments.notUploadedYet';
 
 export const getAttachmentUploadNoteKey = (attachment: RefusalSubject): AttachmentUploadNoteKey | null => {
     if (isNeverUploadedAttachmentRefusedHere(attachment)) return 'attachments.serverRefused';
+    if (isUploadHeldByEncryption(attachment)) return 'attachments.heldByEncryption';
     const held = heldUploads?.identities.get(attachment.id);
     return held !== undefined && held === neverUploadedIdentity(attachment) ? 'attachments.notUploadedYet' : null;
 };
@@ -207,6 +219,7 @@ export const clearAttachmentUploadGiveUps = (): void => {
     const resetsLiveCounts = neverUploadedRefusals.size > 0 || liveUploadFailures > 0;
     neverUploadedRefusals.clear();
     heldUploads = null;
+    uploadsHeldByEncryption = new Map();
     liveUploadFailures = 0;
     giveUpGeneration += 1;
     if (!resetsLiveCounts) return;

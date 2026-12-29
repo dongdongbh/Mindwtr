@@ -5,6 +5,7 @@ import {
     clearAttachmentUploadGiveUps,
     countNeverUploadedRefusal,
     createAttachmentUploadFailureLedger,
+    holdSelfHostedFilesBesideEncryption,
     isNeverUploadedAttachmentRefusedHere,
     type UploadFailureOutcome,
     type Attachment,
@@ -72,7 +73,7 @@ import {
     reserveAttachmentGeneration as syncFsReserveAttachmentGeneration,
     stat as syncFsStat,
 } from './sync-fs';
-import { assertPlaintextAttachmentTransfer, openAttachmentBytes, sealAttachmentBytes } from './sync-encryption-service';
+import { assertPlaintextAttachmentTransfer, getSyncEncryptionStatus, openAttachmentBytes, sealAttachmentBytes } from './sync-encryption-service';
 import {
     isAttachmentPresenceReconciliationDue,
     markAttachmentPresenceReconciled,
@@ -1060,7 +1061,8 @@ export async function syncCloudAttachments(
     helpers?: SyncRunAttachmentHelpers,
 ): Promise<AppData | false> {
     if (!deps.isTauriRuntimeEnv() || !cloudConfig.url) return false;
-    await assertPlaintextAttachmentTransfer();
+    if (helpers?.activationProbe) await assertPlaintextAttachmentTransfer();
+    else if (holdSelfHostedFilesBesideEncryption(appData, await getSyncEncryptionStatus())) return false;
 
     const fetcher = await deps.getTauriFetch();
     const { BaseDirectory, exists, mkdir, readFile, stat, writeFile, remove } = await import('@tauri-apps/plugin-fs');

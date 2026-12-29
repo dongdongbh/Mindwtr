@@ -309,10 +309,14 @@ export const assertSyncAttachmentEncryptionPosture = (status: SyncEncryptionStat
 
 let loggedSelfHostedDownloadBesideEncryption = false;
 
+export const keepsEncryptionOfAnotherSyncMethod = (selfHostedStatus: SyncEncryptionStatus): boolean => {
+    if (selfHostedStatus.incompleteTransition) throw new SyncEncryptionTransitionIncompleteError(selfHostedStatus.incompleteTransition);
+    if (selfHostedStatus.partlyEncrypted) throw new SyncEncryptionPartlyEncryptedError();
+    return selfHostedStatus.state !== 'off';
+};
+
 export const assertReadableSelfHostedDownloadAllowed = (status: SyncEncryptionStatus): void => {
-    if (status.incompleteTransition) throw new SyncEncryptionTransitionIncompleteError(status.incompleteTransition);
-    if (status.partlyEncrypted) throw new SyncEncryptionPartlyEncryptedError();
-    if (status.state === 'off' || loggedSelfHostedDownloadBesideEncryption) return;
+    if (!keepsEncryptionOfAnotherSyncMethod(status) || loggedSelfHostedDownloadBesideEncryption) return;
     loggedSelfHostedDownloadBesideEncryption = true;
     logInfo('Readable Self-Hosted attachment accepted while encryption of another sync method is kept', {
         scope: 'sync', force: true,

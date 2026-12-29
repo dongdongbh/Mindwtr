@@ -2155,7 +2155,7 @@ describe('a readable attachment on a phone that an earlier version locked', () =
   describe.each(Object.keys(BACKENDS) as (keyof typeof BACKENDS)[])('on %s', (backend) => {
     describe.each(['missing', 'readable'] as const)('when the library there is %s', (library) => {
       it.each(['this location', 'another location'] as const)('is never uploaded while the lock belongs to %s', async (lock) => {
-        expect(await syncTwice(backend, lock, library)).toEqual({ attachments: [], documents: [] });
+        expect(await syncTwice(backend, lock, library)).toEqual({ attachments: [], documents: backend === 'self-hosted' ? ['self-hosted'] : [] });
       });
 
       it('is uploaded when the phone does not encrypt', async () => {

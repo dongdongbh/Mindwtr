@@ -502,6 +502,7 @@ export const hiOverrides: Record<string, string> = {
         'attachments.missing': 'गुम फ़ाइल',
         'attachments.serverRefused': 'सिंक नहीं हुआ: सर्वर ने इस फ़ाइल को अस्वीकार कर दिया',
         'attachments.notUploadedYet': 'अभी तक अपलोड नहीं हुआ',
+        'attachments.heldByEncryption': 'अपलोड नहीं हुआ: किसी दूसरे सिंक तरीके का एन्क्रिप्शन अभी भी चालू है',
         'attachments.downloadConflict': 'डाउनलोड के दौरान यह अटैचमेंट बदल गया। आपकी स्थानीय फ़ाइल सुरक्षित रखी गई। टकराव सुलझाने के लिए फिर से सिंक करें।',
         'attachments.unrecoverable': 'यह अटैचमेंट अब सिंक किए गए स्टोरेज में उपलब्ध नहीं है। इसका टूटा हुआ संदर्भ हटा दिया गया।',
         'attachments.remove': 'हटाएँ',

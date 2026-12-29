@@ -9,7 +9,7 @@ import { getGtdSyncSnapshot, isSettingsSyncGroupEnabled } from './settings-optio
 import { normalizeRevision } from './sync-revision';
 import { isNonEmptyString } from './sync-normalization';
 import { SYNC_FILE_NAME } from './sync-service-utils';
-import { isNeverUploadedAttachmentRefusedHere } from './attachment-upload-refusal';
+import { isNeverUploadedAttachmentRefusedHere, isUploadHeldByEncryption } from './attachment-upload-refusal';
 import {
     compactPurgedProjectTombstone,
     compactPurgedTaskTombstone,
@@ -145,7 +145,7 @@ const getAttachmentUriScheme = (uri: string): string => {
 const isPendingUpload = (attachment: Attachment): boolean => {
     if (attachment.kind !== 'file') return false;
     if (attachment.deletedAt) return false;
-    if (isNeverUploadedAttachmentRefusedHere(attachment)) return false;
+    if (isNeverUploadedAttachmentRefusedHere(attachment) || isUploadHeldByEncryption(attachment)) return false;
     if (attachment.cloudKey) return attachment.pendingContentUpload === true;
     return isLocalAttachmentUri(attachment.uri) && attachment.localStatus !== 'missing';
 };

@@ -2336,10 +2336,12 @@ for (const name of labelKeys) assert(enKeys.has(name), `LABEL_KEYS: ${name} is n
     const gmailErrorKeys = quoted(/gmailCaptureErrorTranslation = [\s\S]*?\}\)\[error\.kind\]/.exec(coreSource('gmail-capture.ts'))[0]);
     const kotlinLiterals = [];
     const projectRepeatUnitKeys = quoted(/PROJECT_REPEAT_UNITS = \[([^\]]+)\]/.exec(coreSource('project-sync-schema.ts'))[1]).map((unit) => `recurrence.${unit}Unit`);
+    const uploadNoteKeys = quoted(/export type AttachmentUploadNoteKey = ([^;]+);/.exec(coreSource('attachment-upload-refusal.ts'))[1]);
     const DYNAMIC_LABEL_SITES = {
         'AdaptiveShell.kt: t(Screen.Focus.label)': [1, kotlinLiterals],
         'AdaptiveShell.kt: t(Screen.Inbox.label)': [1, kotlinLiterals],
         'AdaptiveShell.kt: t(menu.quickLabel)': [1, kotlinLiterals],
+        'Attachments.kt: t(it)': [2, uploadNoteKeys],
         'FocusScreen.kt: t("status.${project.status}")': [1, statusKeys],
         'GmailCapture.kt: t(key)': [2, gmailErrorKeys],
         'InboxViewModel.kt: t(notice.messageKey)': [2, kotlinLiterals],

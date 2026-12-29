@@ -268,6 +268,7 @@ export * from './cloudkit-write-baseline';
 export { CLOUDKIT_LIBRARY_SIZE_STORAGE_KEY } from './cloudkit-library-size';
 export * from './attachment-validation';
 export * from './attachment-upload-refusal';
+export * from './self-hosted-upload-hold';
 export * from './attachment-change-detection';
 export * from './attachment-progress';
 export * from './attachment-transfer';

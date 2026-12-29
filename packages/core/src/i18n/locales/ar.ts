@@ -506,6 +506,7 @@ export const arOverrides: Record<string, string> = {
         'attachments.missing': 'ملف مفقود',
         'attachments.serverRefused': 'لم تتم المزامنة: رفض الخادم هذا الملف',
         'attachments.notUploadedYet': 'لم يتم الرفع بعد',
+        'attachments.heldByEncryption': 'لم يتم الرفع: تشفير طريقة مزامنة أخرى ما زال مفعّلًا',
         'attachments.downloadConflict': 'تغيّر هذا المرفق أثناء التنزيل. تم الاحتفاظ بملفك المحلي. زامِن مرة أخرى لحل التعارض.',
         'attachments.unrecoverable': 'لم يعد هذا المرفق متاحًا في مساحة التخزين المتزامنة. تمت إزالة مرجعه المعطّل.',
         'attachments.remove': 'إزالة',

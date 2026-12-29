@@ -102,6 +102,7 @@ export const nlOverrides: Record<string, string> = {
     "attachments.webUploadFailed": "De bijlage is niet opgeslagen.",
     "attachments.serverRefused": "Niet gesynchroniseerd: de server heeft dit bestand geweigerd",
     "attachments.notUploadedYet": "Nog niet geüpload",
+    "attachments.heldByEncryption": "Niet geüpload: de versleuteling van een andere synchronisatiemethode staat nog aan",
     "attachments.takePhoto": "Foto maken",
     "attachments.chooseFromLibrary": "Kiezen uit bibliotheek",
     "attachments.cameraUnavailable": "Camera is niet beschikbaar op dit apparaat.",

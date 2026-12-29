@@ -594,6 +594,7 @@ export const csOverrides: Record<string, string> = {
         'attachments.missing': 'Chybějící soubor',
         'attachments.serverRefused': 'Nesynchronizováno: server tento soubor odmítl',
         'attachments.notUploadedYet': 'Zatím nenahráno',
+        'attachments.heldByEncryption': 'Nenahráno: šifrování jiné metody synchronizace je stále zapnuté',
         'attachments.downloadConflict': 'Tato příloha se během stahování změnila. Místní soubor byl zachován. Pro vyřešení konfliktu znovu synchronizujte.',
         'attachments.unrecoverable': 'Tato příloha už není dostupná v synchronizovaném úložišti. Její nefunkční odkaz byl odstraněn.',
         'attachments.remove': 'Odebrat',

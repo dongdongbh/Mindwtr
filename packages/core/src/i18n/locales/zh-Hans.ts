@@ -825,6 +825,7 @@ export const zhHans: Record<string, string> = {
         'attachments.missing': '文件缺失',
         'attachments.serverRefused': '未同步：服务器拒绝了此文件',
         'attachments.notUploadedYet': '尚未上传',
+        'attachments.heldByEncryption': '未上传：另一种同步方式的加密仍处于开启状态',
         'attachments.downloadConflict': '此附件在下载期间发生了更改。本地文件已保留。请再次同步以解决冲突。',
         'attachments.unrecoverable': '此附件已无法从同步存储中获取。已移除失效的引用。',
         'attachments.remove': '移除',

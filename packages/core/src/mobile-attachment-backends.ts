@@ -917,7 +917,8 @@ export const createMobileAttachmentBackends = (host: MobileAttachmentBackendsHos
     baseSyncUrl: string,
     options: CloudAttachmentSyncOptions = {}
   ): Promise<AppData | false> => {
-    await common.assertEncryptionPosture(null);
+    if (options.activationProbe) await common.assertEncryptionPosture(null);
+    else if (await common.holdsSelfHostedFilesBesideEncryption(appData)) return false;
     const attachmentsDir = await files.getAttachmentsDir();
 
     const attachmentsById = collectAttachmentsById(appData);
