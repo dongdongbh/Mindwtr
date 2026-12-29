@@ -320,6 +320,12 @@ struct TaskViewSheet: View {
         .accessibilityAction(.escape) { fieldSheet = nil }
     }
 
+    private var draftSavedLineReserved: Bool { !model.taskPaneAvailable && !readOnly && !model.taskEditor.isEmpty }
+
+    private var saveTitle: some View {
+        Text(strings.text("common.save")).rnFont(18, .bold).lineLimit(1).minimumScaleFactor(0.5)
+    }
+
     private var draftSavedNotice: some View {
         Text(strings.text("taskEdit.draftSavedOnDevice"))
             .rnFont(13).foregroundStyle(palette.secondary)
@@ -338,7 +344,10 @@ struct TaskViewSheet: View {
                 .accessibilityLabel(strings.text("common.close")).accessibilityIdentifier("task-view-close")
                 if model.taskPaneAvailable, model.taskRecoveryDraftSavedShown {
                     draftSavedNotice.multilineTextAlignment(.center)
-                } else { Spacer() }
+                } else {
+                    Spacer()
+                    saveTitle.fixedSize().frame(width: 0).hidden()
+                }
                 if !model.taskEditor.isEmpty {
                     Menu {
                         let taskID = model.taskEditor.text("id")
@@ -406,7 +415,7 @@ struct TaskViewSheet: View {
                         endEditingBeforeAction()
                         Task { await model.saveOpenTask() }
                     } label: {
-                        Text(strings.text("common.save")).rnFont(18, .bold).frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
+                        saveTitle.frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
                     }
                     .buttonStyle(.plain).disabled(frozen || model.taskPersonCreateNeedsReview || model.taskLinkSheetActive).accessibilityIdentifier("task-editor-save")
                 }
@@ -418,7 +427,11 @@ struct TaskViewSheet: View {
                     .foregroundStyle(palette.text).background(palette.filter)
                     .accessibilityIdentifier("task-editor-copy-notice")
             }
-            if !model.taskPaneAvailable, model.taskRecoveryDraftSavedShown { draftSavedNotice }
+            if draftSavedLineReserved {
+                draftSavedNotice.hidden()
+                    .overlay { if model.taskRecoveryDraftSavedShown { draftSavedNotice } }
+                    .lineLimit(1).minimumScaleFactor(0.4).padding(.horizontal, 20)
+            }
 
             ScrollViewReader { reader in
                 ScrollView {
@@ -484,7 +497,7 @@ struct TaskViewSheet: View {
                             retryButton
                         }
                     }
-                    .padding(20)
+                    .padding([.horizontal, .bottom], 20).padding(.top, draftSavedLineReserved ? 0 : 20)
                     .frame(maxWidth: windowLayout.readingColumn).frame(maxWidth: .infinity)
                     .padding(.bottom, keyboardHeight > 0 ? Self.keyboardSuggestionBarAllowance : 0)
                     .background(EnclosingScrollViewFinder(box: editorScrollBox))

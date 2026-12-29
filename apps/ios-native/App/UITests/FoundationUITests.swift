@@ -8072,7 +8072,7 @@ final class FoundationUITests: XCTestCase {
             let keyboard = app.keyboards.firstMatch
             let bottom = keyboard.exists ? min(scroll.frame.maxY, keyboard.frame.minY) - 60 : scroll.frame.maxY - 20
             let frame = element.frame
-            if !frame.minY.isFinite || frame.minY < scroll.frame.minY + 20 { scroll.swipeDown() }
+            if !frame.minY.isFinite || frame.minY < scroll.frame.minY - 1 { scroll.swipeDown() }
             else if frame.maxY > bottom { scroll.swipeUp() }
             else { break }
             RunLoop.current.run(until: Date().addingTimeInterval(1))
@@ -48828,5 +48828,37 @@ extension FoundationUITests {
         app.buttons["project-back"].tap()
         XCTAssertTrue(app.buttons["project-open-still-project"].waitForExistence(timeout: 15),
                       "A tap on Back while a tick is saved still works when the save ends")
+    }
+
+    private func draftSavedLineKeepsTheEditorStill(language: String, extra: [String] = [], limit: CGFloat) {
+        continueAfterFailure = false
+        let app = uiApp()
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seedDocument(tasks: [seedTask("still-draft", "Still draft")],
+            settings: ["language": language]))] + extra
+        app.launch(); defer { app.terminate() }
+        boardEnabled(app.buttons["tab-inbox"], timeout: 40); boardTap(app, "tab-inbox")
+        boardEnabled(app.buttons["task-title-still-draft"], timeout: 30); boardTap(app, "task-title-still-draft")
+        let title = editorTextInput(app, "task-editor-title"), status = app.descendants(matching: .any).matching(
+            NSPredicate(format: "identifier IN %@", ["task-editor-row-status", "task-editor-status"])).firstMatch
+        boardEnabled(title, timeout: 30); boardEnabled(status)
+        let line = app.staticTexts["task-recovery-protected"]
+        XCTAssertFalse(line.exists)
+        let titlePlace = title.frame.minY, statusPlace = status.frame.minY
+        status.tap(); boardTap(app, "task-editor-status-someday")
+        XCTAssertTrue(line.waitForExistence(timeout: 30))
+        let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = "draft-saved-line"; shot.lifetime = .keepAlways; add(shot)
+        XCTAssertEqual(title.frame.minY, titlePlace, accuracy: 1, "The title keeps its place")
+        XCTAssertEqual(status.frame.minY, statusPlace, accuracy: 1, "The status keeps its place")
+        XCTAssertLessThanOrEqual(line.frame.maxY, title.frame.minY + 1, "The line does not cover the title")
+        XCTAssertLessThanOrEqual(line.frame.height, limit, "The line stays on one row")
+    }
+
+    func testDraftSavedLineKeepsTheEditorStill() {
+        draftSavedLineKeepsTheEditorStill(language: "en", limit: 32)
+    }
+
+    func testDraftSavedLineKeepsTheEditorStillInGermanAtTheLargestText() {
+        draftSavedLineKeepsTheEditorStill(language: "de",
+            extra: ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"], limit: 80)
     }
 }
