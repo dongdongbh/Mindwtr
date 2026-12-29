@@ -183,7 +183,7 @@ describe('shared task mutation row planner', () => {
         expect(await useTaskStore.getState().restoreTask('purged')).toEqual({ success: false, error: 'Task not found' });
         expect(await useTaskStore.getState().restoreTask('missing')).toEqual({ success: false, error: 'Task not found' });
         expect(await useTaskStore.getState().restoreTask('live')).toEqual({ success: true });
-        expect(useTaskStore.getState()._tasksById.get('live')?.rev).toBe(4);
+        expect(useTaskStore.getState()._tasksById.get('live')).toEqual(before.tasks[1]);
     });
 
     it('matches shared restore container rules for live/archived/missing/deleted/purged parents, sections and Areas', async () => {
