@@ -75,6 +75,17 @@ describe('PersonView', () => {
         expect(view.queryByText('Other person')).not.toBeInTheDocument();
     });
 
+    it('leaves the name of the person off the rows, but shows another person who has the task', () => {
+        seed([
+            makeTask('w1', { status: 'waiting', assignedTo: 'ana silva' }),
+            makeTask('w2', { status: 'waiting', assignedTo: 'Bo', contexts: ['@Ana Silva'] }),
+        ]);
+        const waiting = renderPerson().getByRole('region', { name: 'Waiting For (2)' });
+
+        expect(within(waiting).queryByText(/ana silva$/)).not.toBeInTheDocument();
+        expect(within(waiting).getByText('Assigned To: Bo')).toBeInTheDocument();
+    });
+
     it('shows an empty state for each section and opens the full search for the person', () => {
         seed([]);
         const view = renderPerson('Bo');
