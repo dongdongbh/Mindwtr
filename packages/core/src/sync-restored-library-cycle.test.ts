@@ -374,6 +374,52 @@ describe('full sync cycles after a backup of a computer is loaded on a phone', (
     });
 });
 
+describe('a new device joins a sync location that lost an uploaded file', () => {
+    beforeEach(() => { clearAttachmentUploadGiveUps(); vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-07-15T00:00:00.000Z') }); });
+    afterEach(() => { vi.useRealTimers(); });
+
+    it.each([false, true])('joins, keeps the attachment, and the only copy on the computer stays, server merges %s', async (mergingServer) => {
+        const server = createServer();
+        const options = { encrypted: false, mergingServer };
+        const computer = createDevice(server, { name: 'computer', data: library([task('with-file', [neverUploaded])]), newLocation: false, hasFile: true, ...options });
+        await computer.sync();
+        const uploaded = server.files.get('attachments/x.pdf')!;
+        server.files.clear();
+        const phone = createDevice(server, { name: 'phone', data: library([]), newLocation: true, ...options });
+        const removed: string[] = [];
+        const syncBoth = async (rounds: number) => {
+            for (let round = 0; round < rounds; round += 1) for (const device of [phone, computer]) {
+                vi.setSystemTime(Date.now() + 60_000);
+                await device.sync();
+                device.data = (await runAttachmentCleanupLifecycle({
+                    appData: device.data, deleteLocalAttachment: async (item) => { removed.push(item.uri); return true; },
+                })).appData;
+            }
+        };
+        await syncBoth(3);
+        const { writes } = server;
+        await syncBoth(3);
+
+        expect([...phone.errors, ...computer.errors]).toEqual([]);
+        expect(removed).toEqual([]);
+        expect(server.writes).toBe(writes);
+        for (const data of [phone.data, computer.data, server.document!]) {
+            expect(attachmentOf(data)).toMatchObject({ cloudKey: 'attachments/x.pdf' });
+            expect(attachmentOf(data)?.deletedAt).toBeUndefined();
+        }
+        expect(attachmentOf(phone.data)?.localStatus).toBe('missing');
+        expect(phone.logs).toContainEqual({
+            message: 'Sync setup kept attachments whose file the sync location does not have',
+            extra: { releaseCheck: 'v1.4.2/setup-keeps-missing-attachment', backend: 'webdav', count: '1' },
+        });
+
+        server.files.set('attachments/x.pdf', uploaded);
+        phone.files.clearWebdavDownloadBackoff('x');
+        await syncBoth(1);
+        expect(phone.memory.read(attachmentOf(phone.data)!.uri)).toEqual(BYTES);
+    });
+});
+
 describe('a file that was never uploaded, on a task or project in Trash', () => {
     beforeEach(() => { clearAttachmentUploadGiveUps(); vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-07-15T00:00:00.000Z') }); });
     afterEach(() => { vi.useRealTimers(); });
