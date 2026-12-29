@@ -899,6 +899,23 @@ describe('a backup is restored on a phone that does not have the attached file',
     });
 
     describe.each([true, false])('with File Sync, encryption %s', (encrypted) => {
+        it('brings an edit to a device that restored its backup without the file before it synced the edit', async () => {
+            const server = createServer();
+            const computer = createDevice(server, { name: 'computer', data: library([task('with-file', [neverUploaded])]), encrypted, newLocation: false, hasFile: true, usesFileSync: true, keepsExistingFiles: true });
+            const phone = createDevice(server, { name: 'phone', data: library([]), encrypted, newLocation: false, usesFileSync: true, keepsExistingFiles: true });
+            for (const device of [computer, phone]) await syncLater(device);
+            const edit = new Uint8Array([9, 9, 9]);
+            computer.memory.put(attachmentOf(computer.data)!.uri, edit);
+            const backup = serializeBackupData(phone.data);
+            phone.memory.files.clear();
+            phone.data = await markMissingLocalAttachmentFiles(restore(phone.data, backup), phone.files.getLocalAttachmentPresence);
+            for (const device of [computer, phone, computer, phone]) await syncLater(device, DAY);
+
+            expect([computer.errors, phone.errors]).toEqual([[], []]);
+            expect(contentOn(phone)).toEqual(edit);
+            expect(contentOn(computer)).toEqual(edit);
+        });
+
         it.each(['an edit', 'an edit and a failed write of the library', 'an edit on each device'] as const)('gives two devices the same file after %s', async (moment) => {
             for (let round = 0; round < 8; round += 1) {
                 const server = createServer();

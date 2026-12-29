@@ -1050,9 +1050,10 @@ export function* mergeAppDataWithStatsPass(local: AppData, incoming: AppData, op
                 : winner.cloudKey || localAttachment.cloudKey || incomingAttachment.cloudKey;
             const localHash = localAttachment.fileHash?.trim().toLowerCase();
             const incomingHash = incomingAttachment.fileHash?.trim().toLowerCase();
-            if (!localHash || !incomingHash || localHash === incomingHash || contentSource.deletedAt) return cloudKey;
+            if (localHash === incomingHash || contentSource.deletedAt || !contentSource.fileHash) return cloudKey;
             if (!contentSource.cloudKey || contentSource.cloudKey === cloudKey) return cloudKey;
-            if (prefersIncoming && !isFileSyncGenerationOfOtherContent(cloudKey, contentSource.fileHash)) return cloudKey;
+            const mayStay = prefersIncoming || !localHash || !incomingHash;
+            if (mayStay && !isFileSyncGenerationOfOtherContent(cloudKey, contentSource.fileHash)) return cloudKey;
             addressesOfOtherContentReplaced += 1;
             return contentSource.cloudKey;
         };

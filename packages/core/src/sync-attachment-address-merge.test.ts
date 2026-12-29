@@ -58,6 +58,15 @@ describe('address of an attached file after a merge in File Sync', () => {
         }
     });
 
+    it('names the edited version after a device restored a row of the old version that has no checksum any more', async () => {
+        for (const { before, after } of await pairs()) {
+            const edited = version(after, 1);
+            const restored = version(before, undefined, { fileHash: undefined, localStatus: 'missing', updatedAt: LATER });
+            expect(contentOf(merge(restored, edited))).toEqual(contentOf(edited));
+            expect(contentOf(merge({ ...edited, ...HERE }, restored))).toEqual(contentOf(edited));
+        }
+    });
+
     it('gives both devices the same version after an edit on each', async () => {
         const winners = new Set<boolean>();
         for (const { before, after } of await pairs()) {
@@ -114,7 +123,7 @@ describe('address of an attached file after a merge in File Sync', () => {
         })]);
     });
 
-    it('does not change the address of a deleted row, a row without a checksum or a row without an address', async () => {
+    it('does not change the address of a deleted row, a row without an address, or a row without a checksum at an address of all versions', async () => {
         for (const { before, after } of await pairs()) {
             const older = version(before);
             const deleted = version(before, undefined, { deletedAt: LATER, updatedAt: LATER });
@@ -125,9 +134,9 @@ describe('address of an attached file after a merge in File Sync', () => {
                 expect(merge(restored, deletedBefore, options).cloudKey).toBe(older.cloudKey);
             }
             const newerByDate = version(before, undefined, { updatedAt: LATER });
-            const withoutChecksum = { ...newerByDate, fileHash: undefined };
-            expect(merge(version(after, 1, HERE), withoutChecksum).cloudKey).toBe(older.cloudKey);
-            expect(merge(withoutChecksum, version(after, 1)).cloudKey).toBe(older.cloudKey);
+            const plainAddress = { ...newerByDate, fileHash: undefined, cloudKey: 'attachments/x.pdf' };
+            expect(merge(version(after, 1, HERE), plainAddress).cloudKey).toBe(plainAddress.cloudKey);
+            expect(merge(plainAddress, version(after, 1)).cloudKey).toBe(plainAddress.cloudKey);
             expect(merge({ ...version(after, 1, HERE), fileHash: undefined }, newerByDate).cloudKey).toBe(older.cloudKey);
             expect(merge({ ...version(after, 1, HERE), cloudKey: undefined }, newerByDate).cloudKey).toBe(older.cloudKey);
         }
