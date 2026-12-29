@@ -135,15 +135,17 @@ describe('the Android Sandbox boot (RN #1196, #1273, #1340)', () => {
         }
     });
 
-    it('writes the switch and exit lines to the diagnostics log even with Debug logging off', async () => {
+    it('writes the switch, exit and background App Lock lines to the diagnostics log even with Debug logging off', async () => {
         const f = await personal();
         const context = JSON.stringify({ releaseCheck: 'v1.3.9/native-sandbox', outcome: 'exited' });
-        for (const message of ['Native Android sandbox switch requested', 'Native Android sandbox closed', 'Native Android other line']) {
+        const withdrawn = 'Native Android content withdrawn for App Lock releaseCheck=v1.4.2/android-app-lock-withdraw';
+        for (const message of [withdrawn, 'Native Android sandbox switch requested', 'Native Android sandbox closed', 'Native Android other line']) {
             await f.poll(f.state.MindwtrHost.logLine(message, context));
         }
         for (let step = 0; step < 50 && !f.logText.value.includes('sandbox closed'); step++) await new Promise((done) => setTimeout(done, 10));
         expect(f.logText.value).toContain('Native Android sandbox switch requested');
         expect(f.logText.value).toContain('Native Android sandbox closed');
+        expect(f.logText.value).toContain(withdrawn);
         expect(f.logText.value).not.toContain('Native Android other line');
     });
 
