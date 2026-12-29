@@ -61,6 +61,7 @@ import {
 } from './server-auth';
 import {
     CLOUD_API_REV_BY,
+    CORS_ALLOWED_REQUEST_HEADERS,
     corsOrigin,
     createInternalServerErrorResponse,
     errorResponse,
@@ -207,7 +208,7 @@ const attachRequestId = (response: Response, requestId: string): void => {
 const emptyCorsResponse = (status: number): Response => {
     const headers = new Headers({
         'Access-Control-Allow-Origin': corsOrigin,
-        'Access-Control-Allow-Headers': 'Authorization, Content-Type, If-Match',
+        'Access-Control-Allow-Headers': CORS_ALLOWED_REQUEST_HEADERS,
         'Access-Control-Allow-Methods': 'GET,HEAD,PUT,POST,PATCH,DELETE,OPTIONS',
     });
     return new Response(null, { status, headers });

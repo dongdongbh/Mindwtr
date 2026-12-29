@@ -250,9 +250,11 @@ export function parsePagination(searchParams: URLSearchParams): { limit: number;
     return { limit, offset };
 }
 
+export const CORS_ALLOWED_REQUEST_HEADERS = 'Authorization, Content-Type, If-Match, Idempotency-Key';
+
 const applyCorsHeaders = (headers: Headers): Headers => {
     headers.set('Access-Control-Allow-Origin', corsOrigin);
-    headers.set('Access-Control-Allow-Headers', 'Authorization, Content-Type, If-Match');
+    headers.set('Access-Control-Allow-Headers', CORS_ALLOWED_REQUEST_HEADERS);
     headers.set('Access-Control-Allow-Methods', 'GET,HEAD,PUT,POST,PATCH,DELETE,OPTIONS');
     headers.set('Access-Control-Expose-Headers', 'ETag, Last-Modified, Content-Length');
     return headers;
