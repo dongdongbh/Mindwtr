@@ -272,6 +272,38 @@ describe('full sync cycles after a backup of a computer is loaded on a phone', (
         }
     });
 
+    it.each([false, true])('stops writing after the update when the restored attachment of an older version waits in Trash without a checksum, server merges %s', async (mergingServer) => {
+        const uploaded: Attachment = { ...neverUploaded, cloudKey: 'attachments/x.pdf', fileHash: 'a'.repeat(64), contentRev: 1 };
+        const waiting: Attachment = { ...neverUploaded, cloudKey: 'attachments/x.pdf', contentRev: 1, localStatus: 'missing', pendingContentUpload: true };
+        const inTrash = (attachment: Attachment) => library([{ ...task('with-file', [attachment]), deletedAt: STAMP }]);
+        const server = createServer();
+        server.document = sanitizeAppDataForRemote(inTrash(uploaded));
+        const computer = createDevice(server, { name: 'computer', data: inTrash(uploaded), encrypted: false, newLocation: false, hasFile: true, mergingServer });
+        const phone = createDevice(server, { name: 'phone', data: inTrash(waiting), encrypted: false, newLocation: false, mergingServer });
+        const syncBoth = async (rounds: number) => {
+            for (let round = 0; round < rounds; round += 1) for (const device of [phone, computer]) {
+                vi.setSystemTime(Date.now() + 60_000);
+                await device.sync();
+            }
+        };
+        await syncBoth(3);
+        const { writes } = server;
+        await syncBoth(10);
+
+        expect(server.writes).toBe(writes);
+        expect(attachmentOf(server.document!)?.fileHash).toBe('a'.repeat(64));
+        expect(attachmentOf(phone.data)?.pendingContentUpload).toBeUndefined();
+    });
+
+    it('still waits to upload the new content of a replaced file while that file is away', () => {
+        const before: Attachment = { ...neverUploaded, uri: '', localStatus: undefined, cloudKey: 'attachments/x.pdf', fileHash: 'a'.repeat(64) };
+        const replaced: Attachment = { ...before, uri: FILE, localStatus: 'missing', fileHash: 'b'.repeat(64), contentRev: 1, pendingContentUpload: true };
+
+        expect(attachmentOf(mergeAppData(library([task('with-file', [replaced])]), library([task('with-file', [before])])))).toMatchObject({
+            fileHash: 'b'.repeat(64), pendingContentUpload: true,
+        });
+    });
+
     it('uploads a file that was away for a while, for example on a drive that was not connected', async () => {
         const server = createServer();
         const computer = createDevice(server, { name: 'computer', data: library([task('with-file', [neverUploaded])]), encrypted: false, newLocation: false });
