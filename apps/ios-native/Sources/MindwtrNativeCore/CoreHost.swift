@@ -6365,7 +6365,7 @@ private final class Engine: @unchecked Sendable {
         guard let turn = calendarPushTurn, calendarSubscriptionSettingTurn === turn.parent, pending == nil else {
             throw NativeCalendarWriteError.unavailable
         }
-        try turn.cancellation.check()
+        guard !turn.cancellation.isCancelled else { throw HostFailure("CANCELLED: Calendar push was cancelled") }
         try requireCalendarSubscriptionSettingTurn()
         try requireCalendarPushSettlement(turn)
         return turn
