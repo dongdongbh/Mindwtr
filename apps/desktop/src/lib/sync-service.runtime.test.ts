@@ -3,7 +3,7 @@ import {
     clearAttachmentPresenceStamp,
     markAttachmentPresenceReconciled,
 } from './attachment-presence-scope';
-import { computeStableValueFingerprint, computeSyncPayloadFingerprint, consoleLogger, deriveSyncKeyMaterial, encryptSyncArtifact, getInMemoryAppDataSnapshot, inspectSyncArtifact, performSyncCycle, setLogger, useTaskStore, type AppData, type Attachment, type LogPayload, buildSyncLocationScope, syncEncryptionScopeLabel } from '@mindwtr/core';
+import { applyImportSource, serializeBackupData, validateBackupJson, computeStableValueFingerprint, computeSyncPayloadFingerprint, consoleLogger, deriveSyncKeyMaterial, encryptSyncArtifact, getInMemoryAppDataSnapshot, inspectSyncArtifact, performSyncCycle, setLogger, useTaskStore, type AppData, type Attachment, type LogPayload, buildSyncLocationScope, syncEncryptionScopeLabel } from '@mindwtr/core';
 import { clearSyncEncryptionMaterialCache } from './sync-encryption-service';
 import { setNativeInvokeTransport } from './tauri-invoke';
 import { rememberWebdavCapabilityProof } from './webdav-capability-proof';
@@ -2839,8 +2839,11 @@ describe('desktop sync-service runtime', () => {
             const MANAGED_FILE = '/data/mindwtr/attachments/att-1.txt';
             const DAY = 24 * 60 * 60 * 1000;
 
-            const openComputers = async () => {
+            const openComputers = async ({ encrypted = false } = {}) => {
                 const { SyncService, state } = await openLibrary('File');
+                const kdfParams = { mKib: 8, t: 1, p: 1 };
+                const material = await deriveSyncKeyMaterial('made-up passphrase', new Uint8Array(16).fill(7), kdfParams);
+                clearSyncEncryptionMaterialCache();
                 const folder: Disk = new Map();
                 const disks: Record<'one' | 'two', Disk> = { one: new Map(), two: new Map() };
                 const libraries = { one: libraryAt(5), two: libraryAt(5, []) };
@@ -2908,6 +2911,10 @@ describe('desktop sync-service runtime', () => {
                 });
                 vi.stubGlobal('__TAURI_INTERNALS__', {});
                 setNativeInvokeTransport(async <T,>(command: string, args?: Record<string, unknown>): Promise<T> => {
+                    if (encrypted && command === 'get_sync_encryption_status') return { state: 'enabled', kdfParams, hasKey: true } as T;
+                    if (encrypted && command === 'get_sync_encryption_key_material') {
+                        return { key: btoa(String.fromCharCode(...material.key)), salt: '07'.repeat(16), kdfParams } as T;
+                    }
                     if (command !== 'install_attachment_download') return null as T;
                     const { stagedPath, targetPath, expected } = args as { stagedPath: string; targetPath: string; expected: { kind: string } };
                     if (expected.kind === 'absent' && await exists(targetPath)) return { kind: 'conflict', reason: 'target-exists' } as T;
@@ -2936,8 +2943,34 @@ describe('desktop sync-service runtime', () => {
                     libraries[computer] = structuredClone(state.local);
                     return result;
                 };
+                const setRow = (data: AppData, change: Partial<Attachment>): AppData => ({ ...data, tasks: data.tasks.map((task) => (
+                    task.id === 'a' ? { ...task, attachments: [{ ...task.attachments![0], ...change }] } : task
+                )) });
                 return {
                     startAndSyncOn,
+                    syncAgainOn: async (computer: 'one' | 'two') => {
+                        const result = await SyncService.performSync({ manual: true });
+                        libraries[computer] = structuredClone(state.local);
+                        return result;
+                    },
+                    writeOldAddress: (old: Attachment) => {
+                        const { cloudKey, fileHash, contentRev } = attachmentIn(state.remote)!;
+                        const wrongRow = { cloudKey: old.cloudKey, fileHash, contentRev };
+                        state.remote = setRow(state.remote!, wrongRow);
+                        libraries.one = setRow(libraries.one, wrongRow);
+                        libraries.two = setRow(libraries.two, { ...wrongRow, staleContentHash: old.fileHash, contentMtimeMs: undefined, contentSize: undefined });
+                        const putInFolder = async (bytes: Uint8Array) => {
+                            const stored = encrypted ? await encryptSyncArtifact(bytes, material, undefined, { kind: 'attachment', cloudKey: cloudKey! }) : bytes;
+                            folder.set(`/sync/${cloudKey}`, { bytes: stored, mtimeMs: 1 });
+                        };
+                        return { wrongRow, rightFile: `/sync/${cloudKey}`, putInFolder };
+                    },
+                    restoreOwnBackup: (computer: 'one' | 'two') => {
+                        const backup = validateBackupJson(serializeBackupData(libraries[computer])).data!;
+                        libraries[computer] = applyImportSource('backup', libraries[computer], backup).data as AppData;
+                    },
+                    rowIn: (place: 'one' | 'two' | 'folder') => attachmentIn(place === 'folder' ? state.remote : libraries[place])!,
+                    folder,
                     attach: (bytes: Uint8Array) => {
                         disks.one.set(MANAGED_FILE, { bytes, mtimeMs: Date.now() });
                         const attachment: Attachment = {
@@ -2956,7 +2989,10 @@ describe('desktop sync-service runtime', () => {
             };
 
             beforeEach(() => { vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-07-15T00:00:00.000Z') }); });
-            afterEach(() => { vi.useRealTimers(); });
+            afterEach(() => {
+                vi.useRealTimers();
+                clearSyncEncryptionMaterialCache();
+            });
 
             it.each(['an edit', 'an edit, but the first write to the folder fails', 'an edit on each computer'] as const)('gives both computers the same file after %s', async (moment) => {
                 const winner = moment === 'an edit on each computer' ? 'two' : 'one';
@@ -2982,6 +3018,59 @@ describe('desktop sync-service runtime', () => {
                     expect(computers.contentInFolder()).toEqual(edits[winner]);
                 }
             }, 60_000);
+
+            describe.each([false, true])('after a computer with an older version wrote an edit with the address of the old file, encryption %s', (encrypted) => {
+                const [OLD, EDIT] = [new Uint8Array([1, 2, 3]), new Uint8Array([9, 9, 9, 9])];
+                const downloadLogs = () => logInfoMock.mock.calls.filter(([, context]) => (
+                    (context as { extra?: Record<string, string> } | undefined)?.extra?.releaseCheck === 'v1.4.2/attachment-download-by-checksum'
+                ));
+                const openWrongLibrary = async () => {
+                    logInfoMock.mockClear();
+                    const computers = await openComputers({ encrypted });
+                    computers.attach(OLD);
+                    await computers.startAndSyncOn('one');
+                    await computers.startAndSyncOn('two');
+                    const old = computers.rowIn('folder');
+                    computers.edit('one', EDIT);
+                    await computers.startAndSyncOn('one');
+                    expect([...computers.folder.values()].some(({ bytes }) => String(bytes) === String(EDIT))).toBe(!encrypted);
+                    expect(downloadLogs()).toEqual([]);
+                    return { computers, ...computers.writeOldAddress(old) };
+                };
+                it('brings the edit to the other computer, leaves the row as it is, and keeps the edit after a restore', async () => {
+                    const { computers, wrongRow } = await openWrongLibrary();
+                    expect(await computers.startAndSyncOn('two')).toMatchObject({ success: true });
+                    expect(computers.contentOn('two')).toEqual(EDIT);
+                    for (const place of ['one', 'two', 'folder'] as const) expect(computers.rowIn(place)).toMatchObject(wrongRow);
+                    expect(downloadLogs()).toHaveLength(1);
+
+                    computers.restoreOwnBackup('two');
+                    for (const computer of ['two', 'one', 'two', 'one'] as const) await computers.startAndSyncOn(computer);
+                    for (const computer of ['one', 'two'] as const) expect(computers.contentOn(computer)).toEqual(EDIT);
+                });
+
+                it.each(['is not in the folder', 'has other content'] as const)('keeps the old file and waits before the next try when the file of the edit %s', async (fileState) => {
+                    const { computers, wrongRow, rightFile, putInFolder } = await openWrongLibrary();
+                    if (fileState === 'is not in the folder') computers.folder.delete(rightFile);
+                    else await putInFolder(new Uint8Array([6, 6, 6, 6]));
+                    const files = [...computers.folder.keys()];
+                    expect(await computers.startAndSyncOn('two')).toMatchObject({ success: true });
+                    fsMocks.open.mockClear();
+                    syncFsMocks.exists.mockClear();
+                    expect(await computers.syncAgainOn('two')).toMatchObject({ success: true });
+
+                    expect(fsMocks.open).not.toHaveBeenCalled();
+                    expect(syncFsMocks.exists).not.toHaveBeenCalledWith(rightFile);
+                    expect(computers.contentOn('two')).toEqual(OLD);
+                    expect(computers.contentOn('one')).toEqual(EDIT);
+                    for (const place of ['one', 'two', 'folder'] as const) {
+                        expect(computers.rowIn(place)).toMatchObject(wrongRow);
+                        expect(computers.rowIn(place).deletedAt).toBeUndefined();
+                    }
+                    expect([...computers.folder.keys()]).toEqual(files);
+                    expect(downloadLogs()).toEqual([]);
+                });
+            });
         });
 
         it.each(['WebDAV', 'Dropbox', 'self-hosted', 'File'] as const)('brings every %s task back when the app starts with a new empty database', async (service) => {

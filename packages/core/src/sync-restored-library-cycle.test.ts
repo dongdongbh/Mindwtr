@@ -9,7 +9,7 @@ import { applyImportSource } from './import-runner';
 import { createMobileAttachmentBackends } from './mobile-attachment-backends';
 import { createMobileAttachmentCommon } from './mobile-attachment-common';
 import { createMobileAttachmentFiles } from './mobile-attachment-files';
-import { defaultSyncCryptoPrimitives, inspectSyncArtifact, SYNC_CRYPTO_DEFAULT_KDF_PARAMS, type SyncKeyMaterial } from './sync-crypto';
+import { defaultSyncCryptoPrimitives, encryptSyncArtifact, inspectSyncArtifact, SYNC_CRYPTO_DEFAULT_KDF_PARAMS, type SyncKeyMaterial } from './sync-crypto';
 import { mergeAppData } from './sync';
 import { areSyncPayloadsEqual, sanitizeAppDataForRemote } from './sync-helpers';
 import { normalizeAppData } from './sync-normalization';
@@ -37,7 +37,7 @@ const createServer = (): Server => ({ document: null, writes: 0, files: new Map(
 
 const createDevice = (server: Server, options: { name: string; data: AppData; encrypted: boolean; newLocation: boolean; hasFile?: boolean; refusesUploads?: boolean; mergingServer?: boolean; checksFilesEverySync?: boolean; keepsExistingFiles?: boolean; usesFileSync?: boolean }) => {
     const memory = createMemoryFileSystem();
-    const { log } = createRecordingLog();
+    const { log, lines } = createRecordingLog();
     const material = options.encrypted ? MATERIAL : null;
     const files = createMobileAttachmentFiles({
         fs: memory.fs, storage: createMemoryStorage().storage, log, getSecureConfigValue: async () => null,
@@ -88,7 +88,7 @@ const createDevice = (server: Server, options: { name: string; data: AppData; en
     });
     if (options.hasFile) memory.put(FILE, BYTES);
 
-    const device = { name: options.name, data: options.data, memory, files, errors: [] as string[], logs: [] as { message: string; extra?: Record<string, string> }[], failsNextWrite: false };
+    const device = { name: options.name, data: options.data, memory, files, errors: [] as string[], logs: [] as { message: string; extra?: Record<string, string> }[], failsNextWrite: false, fileLogs: lines };
     let completedSyncs = 0;
     const sync = async () => {
         clearIdleSyncCycleSnapshot();
@@ -937,6 +937,107 @@ describe('a backup is restored on a phone that does not have the attached file',
                 const { cloudKey, fileHash } = attachmentOf(server.document!)!;
                 expect(cloudKey).toContain(fileHash);
                 expect(server.folder.has(`${SYNC_FOLDER}${cloudKey}`)).toBe(true);
+            }
+        });
+    });
+
+    describe.each([true, false])('with File Sync, encryption %s, after a device with an older version wrote an edit with the address of the old file', (encrypted) => {
+        const EDIT = new Uint8Array([9, 9, 9, 9, 9]);
+        const downloadLogs = (device: ReturnType<typeof createDevice>) => device.fileLogs.filter(({ extra }) => (
+            extra?.releaseCheck === 'v1.4.2/attachment-download-by-checksum'
+        ));
+        const addTask = (device: ReturnType<typeof createDevice>, id: string) => { device.data = { ...device.data, tasks: [...device.data.tasks, task(id)] }; };
+        const openLibrary = async () => {
+            const server = createServer();
+            const phone = createDevice(server, { name: 'phone', data: library([]), encrypted, newLocation: false, usesFileSync: true, keepsExistingFiles: true });
+            const computer = createDevice(server, { name: 'computer', data: library([task('with-file', [neverUploaded])]), encrypted, newLocation: false, hasFile: true, usesFileSync: true, keepsExistingFiles: true });
+            for (const device of [computer, phone]) await syncLater(device);
+            const old = attachmentOf(server.document!)!;
+            computer.memory.put(attachmentOf(computer.data)!.uri, EDIT);
+            await syncLater(computer, DAY);
+            const edited = attachmentOf(server.document!)!;
+            const withRow = (data: AppData, change: Partial<Attachment>): AppData => ({ ...data, tasks: data.tasks.map((item) => (
+                item.id === 'with-file' ? { ...item, attachments: [{ ...item.attachments![0], ...change }] } : item
+            )) });
+            const wrongRow = { cloudKey: old.cloudKey, fileHash: edited.fileHash, contentRev: edited.contentRev };
+            server.document = withRow(server.document!, wrongRow);
+            computer.data = withRow(computer.data, wrongRow);
+            phone.data = withRow(phone.data, { ...wrongRow, staleContentHash: old.fileHash, contentMtimeMs: undefined, contentSize: undefined });
+            return { server, phone, computer, wrongRow, rightKey: edited.cloudKey! };
+        };
+        const syncWithNewTasks = async (devices: ReturnType<typeof createDevice>[], round: string) => {
+            for (const [index, device] of devices.entries()) {
+                addTask(device, `${round}-${index}`);
+                await syncLater(device, DAY);
+            }
+        };
+
+        it('brings the edit to the other device and to a new device, and leaves the row as it is', async () => {
+            const { server, phone, computer, wrongRow } = await openLibrary();
+            const laptop = createDevice(server, { name: 'laptop', data: library([]), encrypted, newLocation: false, usesFileSync: true, keepsExistingFiles: true });
+            await syncWithNewTasks([phone, computer, laptop], 'first');
+            for (const device of [phone, computer, laptop]) expect(contentOn(device)).toEqual(EDIT);
+            for (const data of [server.document!, phone.data, computer.data, laptop.data]) expect(attachmentOf(data)).toMatchObject(wrongRow);
+            for (const device of [phone, laptop]) expect(downloadLogs(device)).toHaveLength(1);
+            expect(downloadLogs(computer)).toEqual([]);
+
+            const writes = server.writes;
+            for (const device of [phone, computer, laptop, phone, computer, laptop]) await syncLater(device, DAY);
+            expect(server.writes).toBe(writes);
+            expect([phone.errors, computer.errors, laptop.errors]).toEqual([[], [], []]);
+            expect(downloadLogs(phone)).toHaveLength(1);
+        });
+
+        it('keeps the edit when the other device then restores its own backup', async () => {
+            const { phone, computer } = await openLibrary();
+            await syncWithNewTasks([phone, computer], 'first');
+            phone.data = await markMissingLocalAttachmentFiles(restore(phone.data, serializeBackupData(phone.data)), phone.files.getLocalAttachmentPresence);
+            await syncWithNewTasks([phone, computer, phone, computer], 'second');
+
+            for (const device of [phone, computer]) expect(contentOn(device)).toEqual(EDIT);
+        });
+
+        it.each(['is not in the folder', 'has other content'] as const)('keeps the old file and tries no more often when the file of the edit %s', async (state) => {
+            const { server, phone, computer, wrongRow, rightKey } = await openLibrary();
+            const rightFile = `${SYNC_FOLDER}${rightKey}`;
+            const otherContent = new Uint8Array([6, 6, 6, 6, 6]);
+            const stored = encrypted ? await encryptSyncArtifact(otherContent, MATERIAL, undefined, { kind: 'attachment', cloudKey: rightKey }) : otherContent;
+            if (state === 'is not in the folder') server.folder.delete(rightFile);
+            else server.folder.set(rightFile, { bytes: stored, mtimeMs: 1 });
+            const files = [...server.folder.keys()];
+            await syncWithNewTasks([phone, computer, phone, computer], 'first');
+
+            expect(contentOn(phone)).toEqual(BYTES);
+            expect(contentOn(computer)).toEqual(EDIT);
+            expect([phone.errors, computer.errors]).toEqual([[], []]);
+            for (const data of [server.document!, phone.data, computer.data]) {
+                expect(attachmentOf(data)).toMatchObject(wrongRow);
+                expect(attachmentOf(data)!.deletedAt).toBeUndefined();
+            }
+            expect([...server.folder.keys()]).toEqual(files);
+            expect(downloadLogs(phone)).toEqual([]);
+        });
+
+        it('brings an edit of a file in Trash to the other device after the task is restored', async () => {
+            for (let round = 0; round < 8; round += 1) {
+                const server = createServer();
+                const computer = createDevice(server, { name: 'computer', data: library([task('with-file', [neverUploaded])]), encrypted, newLocation: false, hasFile: true, usesFileSync: true, keepsExistingFiles: true });
+                const phone = createDevice(server, { name: 'phone', data: library([]), encrypted, newLocation: false, usesFileSync: true, keepsExistingFiles: true });
+                for (const device of [computer, phone]) await syncLater(device);
+                const setDeleted = (device: ReturnType<typeof createDevice>, deletedAt: string | undefined) => {
+                    device.data = { ...device.data, tasks: device.data.tasks.map((item) => (
+                        item.id === 'with-file' ? { ...item, deletedAt, rev: (item.rev ?? 0) + 1, revBy: device.name, updatedAt: new Date().toISOString() } : item
+                    )) };
+                };
+                setDeleted(phone, new Date().toISOString());
+                await syncLater(phone);
+                const edit = new Uint8Array([9, 9, 9, round]);
+                computer.memory.put(attachmentOf(computer.data)!.uri, edit);
+                for (const device of [computer, phone]) await syncLater(device, DAY);
+                setDeleted(phone, undefined);
+                await syncWithNewTasks([phone, computer, phone, computer, phone], 'after');
+
+                for (const device of [phone, computer]) expect(contentOn(device)).toEqual(edit);
             }
         });
     });

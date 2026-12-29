@@ -2192,6 +2192,38 @@ describe('File Sync attachment pass', () => {
       expect(attachmentOf(result)?.cloudKey).toBe(cloudKey);
     });
 
+    it('downloads from the address of the checksum when the row has the address of the old file', async () => {
+      let put: (uri: string, bytes: Uint8Array) => void = () => undefined;
+      const saf = createSaf((uri, bytes) => put(uri, bytes), true);
+      const { backends, memory } = setup({ saf, eagerFileSyncDownloads: true });
+      put = memory.put;
+      const old = new Uint8Array([1, 1, 1]);
+      const [oldKey, rightKey] = await Promise.all([old, LOCAL].map(async (bytes) => buildFileSyncGenerationCloudKey(fileAttachment(), (await computeSha256Hex(bytes))!)));
+      for (const [key, bytes] of [[oldKey, old], [rightKey, LOCAL]] as const) {
+        memory.put(await saf.createFile!(ATTACHMENTS, key.split('/').pop()!, 'application/octet-stream'), bytes);
+      }
+      const row = fileAttachment({ uri: '', localStatus: 'missing', cloudKey: oldKey, fileHash: (await computeSha256Hex(LOCAL))!, contentRev: 1 });
+
+      const result = await backends.syncFileAttachments(withAttachment(row), TREE);
+
+      expect(memory.read(attachmentOf(result)!.uri)).toEqual(LOCAL);
+      expect(attachmentOf(result)).toMatchObject({ cloudKey: oldKey, fileHash: row.fileHash });
+    });
+
+    it('checks the address of the row when the folder does not have the file of the checksum', async () => {
+      let put: (uri: string, bytes: Uint8Array) => void = () => undefined;
+      const saf = createSaf((uri, bytes) => put(uri, bytes), true);
+      const { backends, memory } = setup({ saf });
+      put = memory.put;
+      const oldKey = `attachments/att-1.${'a'.repeat(64)}.txt`;
+      memory.put(await saf.createFile!(ATTACHMENTS, oldKey.split('/').pop()!, 'application/octet-stream'), new Uint8Array([1, 1, 1]));
+      const row = fileAttachment({ uri: '', localStatus: 'missing', cloudKey: oldKey, fileHash: 'b'.repeat(64), contentRev: 1 });
+
+      const result = await backends.syncFileAttachments(withAttachment(row), TREE, undefined, { activationProbe: true });
+
+      expect(attachmentOf(result)).toMatchObject({ cloudKey: oldKey, localStatus: 'available' });
+    });
+
     it('refuses the upload and records no key when the host cannot write SAF folders', async () => {
       const { backends, memory, lines } = setup({ saf: createSaf(() => undefined, false) });
       memory.put(LOCAL_URI, LOCAL);

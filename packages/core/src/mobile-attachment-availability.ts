@@ -3,7 +3,7 @@
 
 import type { Attachment } from './types';
 import { computeSha256Hex, isSha256Hex } from './attachment-hash';
-import { extractExtension, getBaseSyncUrl, getCloudBaseUrl } from './attachment-paths';
+import { correctedFileSyncDownloadKey, extractExtension, getBaseSyncUrl, getCloudBaseUrl } from './attachment-paths';
 import { reportProgress, validateAttachmentHash } from './attachment-transfer';
 import { cloudGetFile } from './cloud';
 import { parseCloudKitAttachmentKey } from './cloudkit-attachments';
@@ -14,7 +14,7 @@ import { isSandboxMode } from './sandbox';
 import { CLOUD_PROVIDER_DROPBOX, CLOUD_PROVIDER_KEY, SYNC_BACKEND_KEY, SYNC_PATH_KEY, type SyncKeyValueStoragePort } from './sync-storage-keys';
 import { webdavGetFile } from './webdav';
 import { getMobileCloudRequestOptions, getMobileWebDavRequestOptions } from './mobile-sync-utils';
-import { isHttpAttachmentUri, type MobileAttachmentFiles } from './mobile-attachment-files';
+import { isHttpAttachmentUri, logDownloadByChecksum, type MobileAttachmentFiles } from './mobile-attachment-files';
 import { assertAttachmentSyncNotAborted, type MobileAttachmentCommon, type PreparedAttachmentDownloadBytes } from './mobile-attachment-common';
 import type { MobileSyncEncryptionPort } from './mobile-sync-service';
 
@@ -209,6 +209,7 @@ export const createMobileAttachmentAvailability = (host: MobileAttachmentAvailab
     stagedPath: string,
     targetUri: string,
     material: Awaited<ReturnType<MobileSyncEncryptionPort['getSyncEncryptionMaterial']>>,
+    cloudKey: string,
   ): Promise<InternalAvailabilityOutcome> => {
     let installHelperOwnsStage = false;
     try {
@@ -217,7 +218,7 @@ export const createMobileAttachmentAvailability = (host: MobileAttachmentAvailab
         : null;
       if (!expectedStagedHash) {
         const wireBytes = await common.readAttachmentDownloadStageBytes(stagedPath);
-        const plaintextBytes = await common.openAttachmentBytesFromDownload(wireBytes, material, attachment.cloudKey);
+        const plaintextBytes = await common.openAttachmentBytesFromDownload(wireBytes, material, cloudKey);
         const plaintextHash = await computeSha256Hex(plaintextBytes);
         if (!plaintextHash) throw new Error('Attachment download hash is unavailable');
         await validateAttachmentHash(attachment, plaintextBytes);
@@ -267,19 +268,21 @@ export const createMobileAttachmentAvailability = (host: MobileAttachmentAvailab
 
 
       const material = await host.encryption.getSyncEncryptionMaterial();
-      let sourceUri: string;
-      if (syncDir.type === 'file') {
-        sourceUri = `${syncDir.attachmentsDirUri}${filename}`;
-        const sourcePresence = await files.getLocalAttachmentPresence(sourceUri);
-        if (sourcePresence !== 'present') return null;
-      } else {
-        const entry = await files.findSafEntry(syncDir.attachmentsDirUri, filename);
-        if (!entry) return null;
-        sourceUri = entry;
-      }
+      const locate = async (sourceName: string): Promise<string | null> => {
+        if (syncDir.type !== 'file') return files.findSafEntry(syncDir.attachmentsDirUri, sourceName);
+        const uri = `${syncDir.attachmentsDirUri}${sourceName}`;
+        return await files.getLocalAttachmentPresence(uri) === 'present' ? uri : null;
+      };
+      const correctedKey = correctedFileSyncDownloadKey(attachment);
+      const correctedUri = correctedKey ? await locate(getAttachmentDownloadFileName({ ...attachment, cloudKey: correctedKey })) : null;
+      const sourceUri = correctedUri ?? await locate(filename);
+      if (!sourceUri) return null;
       stagedPath = await common.copyAttachmentDownloadToStage(attachment, attachmentsDir, sourceUri);
       installerOwnsStage = true;
-      return await installMissingAttachmentStage(attachment, stagedPath, targetUri, material);
+      const cloudKey = correctedUri && correctedKey ? correctedKey : attachment.cloudKey;
+      const outcome = await installMissingAttachmentStage(attachment, stagedPath, targetUri, material, cloudKey);
+      if (correctedUri && outcome !== GENERATION_CONFLICT) logDownloadByChecksum(files);
+      return outcome;
     } catch (error) {
       if (stagedPath && !installerOwnsStage) {
         await common.deleteAttachmentDownloadStageBestEffort(stagedPath);
