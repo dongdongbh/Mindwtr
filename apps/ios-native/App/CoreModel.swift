@@ -12106,8 +12106,8 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             let observation = try await owner.host.searchObservation()
             guard self.searchOwnerCurrent(owner), observation.ready else { throw CancellationError() }
             self.installSearchDeadline(observation.nextAt, owner: owner)
-            let raw = try await owner.host.call("iosTaskIconBadgeCount")
-            guard self.searchOwnerCurrent(owner), let count = Int(raw) else { throw CancellationError() }
+            let raw = await self.refusalLogged("iosTaskIconBadgeCount") { try await owner.host.call("iosTaskIconBadgeCount") }
+            guard self.searchOwnerCurrent(owner), let raw, let count = Int(raw) else { throw CancellationError() }
             return count
         }
     }
@@ -12122,8 +12122,8 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             guard self.workspaceAdmissionsOpen, self.host === targetHost, isCurrent(), observation.ready else {
                 throw CancellationError()
             }
-            let raw = try await targetHost.call("iosTaskIconBadgeCount")
-            guard self.workspaceAdmissionsOpen, self.host === targetHost, isCurrent(), let count = Int(raw) else {
+            let raw = await self.refusalLogged("iosTaskIconBadgeCount") { try await targetHost.call("iosTaskIconBadgeCount") }
+            guard self.workspaceAdmissionsOpen, self.host === targetHost, isCurrent(), let raw, let count = Int(raw) else {
                 throw CancellationError()
             }
             return count

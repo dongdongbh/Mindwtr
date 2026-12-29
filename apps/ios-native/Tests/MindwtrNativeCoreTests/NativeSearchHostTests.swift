@@ -84,6 +84,20 @@ final class NativeSearchHostTests: XCTestCase {
         XCTAssertFalse(FileManager.default.fileExists(atPath: database.appendingPathExtension("pending.json").path))
     }
 
+    func testAppIconBadgeCountsTasksDueTodayOrEarlier() async throws {
+        let core = host()
+        _ = try await core.start()
+        for due in ["yesterday", "today", "tomorrow"] {
+            let raw = try await core.call("captureOpen")
+            let opened = try XCTUnwrap(NativeJSON.jsonObject(with: Data(raw.utf8)) as? [String: Any])
+            _ = try await core.call("captureSubmit", argumentsJSON: json([json([
+                "text": "Badge /due:" + due, "options": XCTUnwrap(opened["options"]), "captureId": UUID().uuidString, "openAfterSave": false,
+            ])]))
+        }
+        let observation = try await core.searchObservation(); XCTAssertTrue(observation.ready)
+        let count = try await core.call("iosTaskIconBadgeCount"); XCTAssertEqual(count, "2")
+    }
+
     private func observedBundle() throws -> URL {
         let suffix = """
         ;(() => {
