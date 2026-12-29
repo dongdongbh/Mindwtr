@@ -30,8 +30,8 @@ const seedPeople = async (page: Page) => {
 
 const expectAlexPage = async (page: Page) => {
     await expect(page.getByRole('heading', { level: 2, name: 'Alex' })).toBeVisible();
-    const waiting = page.getByRole('region', { name: /Waiting for Alex/ });
-    const discuss = page.getByRole('region', { name: /To discuss with Alex/ });
+    const waiting = page.getByRole('region', { name: /^Waiting For/ });
+    const discuss = page.getByRole('region', { name: /^To discuss/ });
     for (const title of ['Await the budget', 'Confirm the dates']) {
         await expect(waiting.getByText(title, { exact: true })).toHaveCount(1);
     }
@@ -116,7 +116,7 @@ test('the To discuss list reorders by keyboard and mouse and keeps the order on 
     await page.goto('/?view=person:Alex');
     await expect(page.getByRole('heading', { level: 2, name: 'Alex' })).toBeVisible({ timeout: 30_000 });
     await expectAlexPage(page);
-    const discuss = page.getByRole('region', { name: /To discuss with Alex/ });
+    const discuss = page.getByRole('region', { name: /^To discuss/ });
     const rowIds = () => discuss.locator('[data-task-id]').evaluateAll((rows) => rows.map((row) => row.getAttribute('data-task-id')));
     const dataBefore = await page.evaluate(() => localStorage.getItem('mindwtr-data'));
     await expect.poll(rowIds).toEqual(['context', 'captured']);
@@ -142,7 +142,7 @@ test('the To discuss list reorders by keyboard and mouse and keeps the order on 
     await expect(venueHandle).toBeFocused();
     await page.screenshot({ path: testInfo.outputPath('person-order-after.png'), fullPage: true });
 
-    await expect(page.getByRole('region', { name: /Waiting for Alex/ }).locator('[data-task-id]'))
+    await expect(page.getByRole('region', { name: /^Waiting For/ }).locator('[data-task-id]'))
         .toHaveCount(2);
     expect(await page.evaluate(() => localStorage.getItem('mindwtr-data'))).toBe(dataBefore);
     expect(await page.evaluate(() => JSON.parse(localStorage.getItem('mindwtr:view:person:v1')!)))

@@ -1,4 +1,4 @@
-import { baseTextCollator } from './task-utils';
+import { baseTextCollator, getTaskDeferUntil, isTaskFutureStart } from './task-utils';
 import type { Person, Task } from './types';
 import { nextRevision } from './sync-revision';
 import { generateUUID } from './uuid';
@@ -62,25 +62,33 @@ export function getPersonTaskCounts(tasks: readonly Task[]): Map<string, number>
 export type PersonAgenda = {
     waiting: Task[];
     discuss: Task[];
+    later: Task[];
 };
 
 const PERSON_DISCUSS_STATUSES = new Set<Task['status']>(['next', 'inbox']);
 
-export function getPersonAgenda(tasks: readonly Task[], personName: unknown): PersonAgenda {
+export function getPersonAgenda(tasks: readonly Task[], personName: unknown, now: Date = new Date()): PersonAgenda {
     const waiting: Array<{ task: Task; since: number }> = [];
     const discuss: Task[] = [];
+    const later: Array<{ task: Task; startsAt: number }> = [];
     for (const task of tasks) {
         if (!taskMatchesPerson(task, personName)) continue;
         if (task.status === 'waiting') {
             const since = Date.parse(getWaitingSince(task)?.since ?? '');
             waiting.push({ task, since: Number.isFinite(since) ? since : 0 });
-        } else if (PERSON_DISCUSS_STATUSES.has(task.status)) {
-            discuss.push(task);
+        } else if (task.status === 'someday' || PERSON_DISCUSS_STATUSES.has(task.status)) {
+            const startsAt = isTaskFutureStart(task, now) ? getTaskDeferUntil(task)?.getTime() : undefined;
+            if (startsAt !== undefined || task.status === 'someday') {
+                later.push({ task, startsAt: startsAt ?? Number.MAX_SAFE_INTEGER });
+            } else {
+                discuss.push(task);
+            }
         }
     }
     return {
         waiting: waiting.sort((a, b) => a.since - b.since).map(({ task }) => task),
         discuss,
+        later: later.sort((a, b) => a.startsAt - b.startsAt).map(({ task }) => task),
     };
 }
 

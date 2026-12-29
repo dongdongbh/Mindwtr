@@ -1,9 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, waitFor, within } from '@testing-library/react';
 import { useTaskStore, type Task } from '@mindwtr/core';
 
 import { LanguageProvider } from '../../contexts/language-context';
+import { useTaskListScope } from './list/task-list-scope';
 import { PersonView } from './PersonView';
+
+vi.mock('./list/task-list-scope', async (importOriginal) => {
+    const original = await importOriginal<typeof import('./list/task-list-scope')>();
+    return { ...original, useTaskListScope: vi.fn(original.useTaskListScope) };
+});
 
 const initialTaskState = useTaskStore.getState();
 const nowIso = '2026-12-13T12:00:00.000Z';
@@ -59,10 +65,10 @@ describe('PersonView', () => {
         const view = renderPerson();
 
         expect(view.getByRole('heading', { level: 2, name: 'Ana Silva' })).toBeInTheDocument();
-        const waiting = view.getByRole('region', { name: 'Waiting for Ana Silva 1' });
+        const waiting = view.getByRole('region', { name: 'Waiting For (1)' });
         expect(within(waiting).getByText('Signed contract')).toBeInTheDocument();
         expect(within(waiting).getByText(/Waiting since .* · 12 days/)).toBeInTheDocument();
-        const discuss = view.getByRole('region', { name: 'To discuss with Ana Silva 2' });
+        const discuss = view.getByRole('region', { name: 'To discuss (2)' });
         expect(within(discuss).getByText('Ask about the budget')).toBeInTheDocument();
         expect(within(discuss).getByText('Raise the venue question')).toBeInTheDocument();
         expect(view.queryByText('Someday idea')).not.toBeInTheDocument();
@@ -72,8 +78,9 @@ describe('PersonView', () => {
     it('shows an empty state for each section and opens the full search for the person', () => {
         seed([]);
         const view = renderPerson('Bo');
-        expect(view.getByText('Nothing you are waiting for from Bo.')).toBeInTheDocument();
-        expect(view.getByText('No next actions or Inbox items with Bo.')).toBeInTheDocument();
+        expect(view.getByText('Nothing you are waiting for.')).toBeInTheDocument();
+        expect(view.getByText('No next actions or Inbox items.')).toBeInTheDocument();
+        expect(view.queryByRole('button', { name: /^Later/ })).not.toBeInTheDocument();
 
         const opened = vi.fn();
         window.addEventListener('mindwtr:open-search', opened);
@@ -99,7 +106,7 @@ describe('PersonView', () => {
         try {
             const view = renderPerson();
             const { tasks: tasksBefore, settings: settingsBefore } = useTaskStore.getState();
-            const discuss = view.getByRole('region', { name: 'To discuss with Ana Silva 2' });
+            const discuss = view.getByRole('region', { name: 'To discuss (2)' });
             const handle = within(discuss).getByRole('button', { name: 'Reorder task: Raise the venue question' });
             handle.focus();
             fireEvent.keyDown(handle, { code: 'Space' });
@@ -110,7 +117,7 @@ describe('PersonView', () => {
             fireEvent.keyDown(document, { code: 'Space' });
 
             await waitFor(() => expect(rowIds(discuss)).toEqual(['i1', 'n1']));
-            expect(rowIds(view.getByRole('region', { name: /Waiting for Ana Silva/ }))).toEqual(['w1', 'w2']);
+            expect(rowIds(view.getByRole('region', { name: /Waiting For/ }))).toEqual(['w1', 'w2']);
             expect(JSON.parse(localStorage.getItem('mindwtr:view:person:v1')!)).toEqual({ 'ana silva': ['i1', 'n1'] });
             expect(useTaskStore.getState().tasks).toBe(tasksBefore);
             expect(useTaskStore.getState().settings).toBe(settingsBefore);
@@ -130,11 +137,52 @@ describe('PersonView', () => {
             makeTask('b2', { title: 'Bo second', assignedTo: 'Bo' }),
         ]);
         const ana = renderPerson();
-        expect(rowIds(ana.getByRole('region', { name: /To discuss with Ana Silva/ }))).toEqual(['i1', 'n1', 'x1']);
+        expect(rowIds(ana.getByRole('region', { name: /To discuss/ }))).toEqual(['i1', 'n1', 'x1']);
         ana.unmount();
 
         const bo = renderPerson('Bo');
-        expect(rowIds(bo.getByRole('region', { name: /To discuss with Bo/ }))).toEqual(['b1', 'b2']);
+        expect(rowIds(bo.getByRole('region', { name: /To discuss/ }))).toEqual(['b1', 'b2']);
+    });
+
+    it('keeps later topics in a section that starts closed, stays out of keyboard navigation and is remembered open', () => {
+        localStorage.setItem('mindwtr:view:person:v1', JSON.stringify({ 'ana silva': ['n2', 'january', 'n1'] }));
+        const tasks = [
+            makeTask('w1', { status: 'waiting', assignedTo: 'Ana Silva', startTime: '2027-02-01' }),
+            makeTask('n1', { assignedTo: 'Ana Silva' }),
+            makeTask('someday', { title: 'Someday idea', status: 'someday', assignedTo: 'Ana Silva' }),
+            makeTask('january', { title: 'January topic', assignedTo: 'Ana Silva', startTime: '2027-01-10' }),
+            makeTask('n2', { assignedTo: 'Ana Silva' }),
+        ];
+        seed(tasks);
+        const view = renderPerson();
+        const reachable = () => vi.mocked(useTaskListScope).mock.lastCall![0].getTasks().map(({ id }) => id);
+        const toggle = view.getByRole('button', { name: 'Later (2)' });
+        expect(toggle).toHaveAttribute('aria-expanded', 'false');
+        expect(view.queryByText('Someday idea')).not.toBeInTheDocument();
+        expect(reachable()).toEqual(['w1', 'n2', 'n1']);
+
+        fireEvent.click(toggle);
+        expect(toggle).toHaveAttribute('aria-expanded', 'true');
+        expect(rowIds(view.getByRole('region', { name: 'Later (2)' }))).toEqual(['january', 'someday']);
+        expect(reachable()).toEqual(['w1', 'n2', 'n1', 'january', 'someday']);
+        view.unmount();
+
+        const reopened = renderPerson();
+        expect(reopened.getByRole('button', { name: 'Later (2)' })).toHaveAttribute('aria-expanded', 'true');
+
+        act(() => seed(tasks.map((task) => (task.id === 'january' ? { ...task, startTime: undefined } : task))));
+        expect(rowIds(reopened.getByRole('region', { name: 'To discuss (3)' }))).toEqual(['n2', 'january', 'n1']);
+    });
+
+    it('moves a topic from Later to To discuss when its start day begins', () => {
+        vi.useFakeTimers();
+        vi.setSystemTime(new Date(2026, 11, 13, 23, 59));
+        seed([makeTask('n1', { assignedTo: 'Ana Silva', startTime: '2026-12-14' })]);
+        const view = renderPerson();
+        expect(view.getByRole('button', { name: 'Later (1)' })).toBeInTheDocument();
+        act(() => { vi.advanceTimersByTime(2 * 60 * 1000); });
+        expect(view.queryByRole('button', { name: /^Later/ })).not.toBeInTheDocument();
+        expect(rowIds(view.getByRole('region', { name: 'To discuss (1)' }))).toEqual(['n1']);
     });
 
     it('shows no reorder handle when there is only one item to discuss', () => {
