@@ -847,18 +847,19 @@ private fun ManagePeople(model: InboxViewModel, page: SettingsPage) = with(model
     for (row in page.list("people")) {
         val name = row.getString("name")
         Row(Modifier.fillMaxWidth().rnBorderBottom(c.border).padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(34.dp).clip(CircleShape).background(c.bg).rnBorder(1.dp, c.border, CircleShape), contentAlignment = Alignment.Center) {
-                Text(row.getString("initial"), style = rnText(14, 700), color = c.text)
+            val opens = "${t("people.page.open").replace("{{name}}", name)}, ${row.getString("countLabel")}"
+            Row(Modifier.weight(1f).heightIn(min = 48.dp).clip(RoundedCornerShape(8.dp))
+                .clearAndSetSemantics { contentDescription = opens; role = Role.Button; testTag = "manage-person-open"; if (idle) onClick { openPerson(name); true } else disabled() }
+                .clickable(enabled = idle) { openPerson(name) }, verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(34.dp).clip(CircleShape).background(c.bg).rnBorder(1.dp, c.border, CircleShape), contentAlignment = Alignment.Center) {
+                    Text(row.getString("initial"), style = rnText(14, 700), color = c.text)
+                }
+                Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                    Text(name, style = rnText(16, 500, 21), color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    row.menuText("detail")?.let { Text(it, style = rnText(13, 400, 18), color = c.secondaryText, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                }
+                Text(row.getString("countLabel"), style = rnText(13, 400), color = c.secondaryText, modifier = Modifier.padding(horizontal = 8.dp))
             }
-            Column(Modifier.weight(1f).padding(start = 12.dp)) {
-                Text(name, style = rnText(16, 500, 21), color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                row.menuText("detail")?.let { Text(it, style = rnText(13, 400, 18), color = c.secondaryText, maxLines = 1, overflow = TextOverflow.Ellipsis) }
-            }
-
-            val count = row.getString("countAccessibilityLabel")
-            Text(row.getString("countLabel"), style = rnText(13, 400), color = c.secondaryText, modifier = Modifier
-                .clearAndSetSemantics { contentDescription = count; role = Role.Button; onClick { model.openSearch(); model.editSearch(row.getString("searchQuery")); true } }
-                .clickable { model.openSearch(); model.editSearch(row.getString("searchQuery")) }.padding(8.dp))
             row.optJSONObject("askReferenceLink")?.let { link ->
                 RowButton(SettingsIonicons.OpenOutline, text.getString("openReference"), c.secondaryText, true) {
                     askExternalLink(context, link) { outcome -> model.anyTime({ it.logLinkQuestion(outcome, "person") }, {}) }

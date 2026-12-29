@@ -298,11 +298,20 @@ Every alert (questions, notices and errors) uses `ThemedAlert`, the native copy 
 
 ## Waiting For
 
-- Reach: Menu › Waiting For. Person chips (All, each person, Clear) narrow the list.
+- Reach: Menu › Waiting For. Person chips (All, each person, Clear) narrow the list. With a person chosen, Open the page for <name> under the chips opens the page of that person.
+- Selectors: `waiting-person-page`
 - Shortcuts: Link `mindwtr-native-dev:///waiting`.
 - Code: `apps/android-native/android/app/src/main/java/tech/dongdongbh/mindwtr/pilot/WaitingScreen.kt`
 - Checks: `apps/android-native/scripts/check-menu-device.mjs`, `apps/android-native/scripts/check-next-action-device.mjs`
-- Notes: Parked projects show here too. Swipe a parked project right to make it active.
+- Notes: Parked projects show here too. Swipe a parked project right to make it active. Every row shows "Waiting since <date> · <days>", whatever the Show task age setting; the read asks for it with `personPage: true`. The button to the page is absent when no task is assigned to that person or has the exact `@Name` context (a name that only stands in a description).
+
+## Person page
+
+- Reach: Menu › Waiting For › a person chip › Open the page for <name>, or Settings › Manage › People › tap a person. Back returns to the same place in that list.
+- Selectors: `person-page`, `person-all-tasks`, `person-topic-order`, `person-topic-order-done`, `manage-person-open`
+- Code: `apps/android-native/android/app/src/main/java/tech/dongdongbh/mindwtr/pilot/PersonScreen.kt`, `apps/android-native/android/app/src/main/java/tech/dongdongbh/mindwtr/pilot/AdaptiveShell.kt` (keeps the place under the page), `packages/core/src/native-host-contract-person-page.ts`, `packages/core/src/person-agenda-order.ts`, `packages/core/src/people.ts`
+- Checks: `apps/android-native/android/app/src/test/java/tech/dongdongbh/mindwtr/pilot/PersonPageTest.kt`, `packages/core/src/native-host-contract-person-page.test.ts`, `packages/core/src/person-agenda-order.test.ts`
+- Notes: Same three sections as the desktop page: Waiting For (longest wait first, with Waiting since; the name stands on a row only when another person has the task), To discuss, and Later, which is closed at first and absent when empty. The area filter does not change the page. Reorder on the To discuss heading (with two or more topics) opens the reorder screen of projects and Focus, with Move up and Move down for TalkBack; new topics go last. The order and the open state of Later are device-local, in the view preferences `mindwtr:view:person:v1` and `mindwtr:view:person:later-open:v1`. The search button in the header (All tasks) opens Search with `person:"<name>"`, finished tasks included. On a wide window a task opens beside the page.
 
 ## Someday/Maybe
 
@@ -426,7 +435,9 @@ Every alert (questions, notices and errors) uses `ThemedAlert`, the native copy 
 - Code: `apps/android-native/android/app/src/main/java/tech/dongdongbh/mindwtr/pilot/Attachments.kt`, `apps/android-native/bundle/host-attachments.ts`
 - Checks: `apps/android-native/scripts/check-attachments-device.mjs`, `apps/android-native/android/app/src/test/java/tech/dongdongbh/mindwtr/pilot/DraftAttachmentsTest.kt`, `apps/android-native/android/app/src/test/java/tech/dongdongbh/mindwtr/pilot/AttachmentListStateTest.kt`, `apps/android-native/android/app/src/test/java/tech/dongdongbh/mindwtr/pilot/AttachmentLogTest.kt`
 - Notes: In the task editor, None shows only when the task has no attachments. Until the list is read it says Loading, and a failed read shows the error with Try again. Files are copied into the app and named by their IDs. Remove soft-deletes the attachment (it sets deletedAt).
-- A file the sync server refused 3 times shows "Not synced: the server refused this file" under its title in the editor and project rows and under its View tile, photos included (core's `refused` row flag and View `note`, from `packages/core/src/attachment-upload-refusal.ts` (`isNeverUploadedAttachmentRefusedHere`)). It goes away when the upload succeeds, the sync settings change, or the app restarts.
+- A file the sync server refused 3 times shows "Not synced: the server refused this file" under its title in the editor and project rows and under its View tile, photos included (core's `uploadNote` row field and View `note`, from `packages/core/src/attachment-upload-refusal.ts` (`getAttachmentUploadNoteKey`)). It goes away when the upload succeeds, the sync settings change, or the app restarts.
+- A new or changed file that a finished sync could not upload shows "Not uploaded yet" in the same places. All other changes still sync, and the app tries again by itself. With Self-Hosted sync, while encryption of another sync method is on, it says "Not uploaded: the encryption of another sync method is still on" instead (`packages/core/src/self-hosted-upload-hold.ts`), and the file is not sent.
+- A file over the File Sync limit shows "File is too large to upload." in the same places. All other changes still sync. The app measures the file again at each sync and uploads it when it is small enough. A move to File Sync still refuses to finish with such a file.
 - A bare URL added in the task editor gets its page title as the link label after Save, unless Look up page titles is off (#1606).
 
 ## Missing attachment files
@@ -500,7 +511,7 @@ Every alert (questions, notices and errors) uses `ThemedAlert`, the native copy 
 
 ## Manage
 
-- Reach: Settings › Manage. Core's five sections include areas, people, contexts, and tags. A row opens the editor dialog. Areas is the only place to rename, recolor, delete or order areas (#1302, dd 2026-12-06): each area row's … menu has Move up, Move down and Color: None, and the Sort menu above the list has Sort A–Z and Sort by color. Color: None clears the area's color and repaints its projects that have no color of their own. The order sets the Projects list's area groups.
+- Reach: Settings › Manage. Core's five sections include areas, people, contexts, and tags. The pencil of a row opens the editor dialog. A tap on a person opens the page of that person. Areas is the only place to rename, recolor, delete or order areas (#1302, dd 2026-12-06): each area row's … menu has Move up, Move down and Color: None, and the Sort menu above the list has Sort A–Z and Sort by color. Color: None clears the area's color and repaints its projects that have no color of their own. The order sets the Projects list's area groups.
 - Selectors: `manage-editor`, `manage-editor-name`, `manage-editor-save`, `manage-area-add`, `manage-area-more-`, `manage-area-up-`, `manage-area-down-`, `manage-area-color-none-`, `manage-area-sort`, `manage-area-sortName`, `manage-area-sortColor`
 - Code: `apps/android-native/android/app/src/main/java/tech/dongdongbh/mindwtr/pilot/SettingsScreen.kt`, `apps/android-native/android/app/src/main/java/tech/dongdongbh/mindwtr/pilot/AreaOrder.kt`, `packages/core/src/native-host-contract-area-order.ts`
 - Checks: `apps/android-native/scripts/check-settings-editor-device.mjs`, `apps/android-native/android/app/src/test/java/tech/dongdongbh/mindwtr/pilot/AreaOrderMovesTest.kt`, `packages/core/src/native-host-contract-area-order.test.ts`

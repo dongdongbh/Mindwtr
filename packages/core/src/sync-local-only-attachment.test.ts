@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { AppData, Attachment, Task } from './types';
-import { mergeAppData } from './sync';
+import type { AppData, Attachment, Project, Task } from './types';
+import { mergeAppData, mergeAppDataWithStats, performSyncCycle } from './sync';
 import { normalizeAppData } from './sync-normalization';
 import { areSyncPayloadsEqual, sanitizeAppDataForRemote } from './sync-helpers';
 
@@ -45,5 +45,54 @@ describe('a file attachment not yet uploaded from this device', () => {
         expect(a.data.tasks[0]!.attachments).toEqual([expect.objectContaining({ id: 'x', uri: 'file:///a/p.jpg', localStatus: 'available' })]);
         expect(a.data.tasks[0]!.attachments![0]!.deletedAt).toBeUndefined();
         expect(b.data.tasks[0]!.attachments ?? []).toEqual([]);
+    });
+});
+
+describe('a file that waits for its upload is not a sync conflict', () => {
+    const project = (patch: Partial<Project> = {}): Project => ({
+        id: 'p1', title: 'P', status: 'active', color: '#fff', order: 0, tagIds: [], createdAt: T0, updatedAt: T0, rev: 1, revBy: 'a', ...patch,
+    } as Project);
+    const library = (attachments: Attachment[], patch: { title?: string } = {}): AppData => ({
+        ...doc(task({ attachments, ...patch })), projects: [project({ attachments, ...patch })],
+    });
+    const conflicts = (local: AppData, remote: AppData) => {
+        const { stats } = mergeAppDataWithStats(local, remote);
+        return { tasks: stats.tasks.conflicts, projects: stats.projects.conflicts };
+    };
+    const uploaded: Attachment = { ...localOnly, id: 'y', cloudKey: 'attachments/y.jpg' };
+
+    it('ends the sync with success and keeps the file, on a task and on a project', async () => {
+        const local = library([localOnly]);
+        const result = await performSyncCycle({
+            readLocal: async () => local,
+            readRemote: async () => sanitizeAppDataForRemote(local),
+            writeLocal: async () => undefined,
+            writeRemote: async () => undefined,
+        });
+
+        expect(result.status).toBe('success');
+        expect(result.stats.tasks).toMatchObject({ conflicts: 0, conflictIds: [], conflictSamples: [] });
+        expect(result.stats.projects).toMatchObject({ conflicts: 0, conflictIds: [], conflictSamples: [] });
+        expect(result.data.tasks[0]!.attachments).toEqual([expect.objectContaining({ id: 'x', uri: 'file:///a/p.jpg' })]);
+        expect(result.data.projects[0]!.attachments).toEqual([expect.objectContaining({ id: 'x', uri: 'file:///a/p.jpg' })]);
+    });
+
+    it('still counts a real conflict beside the waiting file', () => {
+        const remote = sanitizeAppDataForRemote(library([localOnly], { title: 'Edited elsewhere' }));
+        expect(conflicts(library([localOnly]), remote)).toEqual({ tasks: 1, projects: 1 });
+    });
+
+    it.each([
+        ['an uploaded file', uploaded],
+        ['a deleted file', { ...localOnly, id: 'y', deletedAt: T1 }],
+        ['a link', { ...localOnly, id: 'y', kind: 'link' as const, uri: 'https://example.com' }],
+    ])('still counts %s that only one side has', (_case, other) => {
+        expect(conflicts(library([localOnly, other]), sanitizeAppDataForRemote(library([])))).toEqual({ tasks: 1, projects: 1 });
+        expect(conflicts(library([localOnly]), sanitizeAppDataForRemote(library([other])))).toEqual({ tasks: 1, projects: 1 });
+    });
+
+    it('counts nothing when the server already has one of two waiting files', () => {
+        expect(conflicts(library([localOnly, { ...localOnly, id: 'z' }]), sanitizeAppDataForRemote(library([{ ...localOnly, cloudKey: 'attachments/x.jpg' }]))))
+            .toEqual({ tasks: 0, projects: 0 });
     });
 });

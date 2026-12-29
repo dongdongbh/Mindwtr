@@ -2336,10 +2336,12 @@ for (const name of labelKeys) assert(enKeys.has(name), `LABEL_KEYS: ${name} is n
     const gmailErrorKeys = quoted(/gmailCaptureErrorTranslation = [\s\S]*?\}\)\[error\.kind\]/.exec(coreSource('gmail-capture.ts'))[0]);
     const kotlinLiterals = [];
     const projectRepeatUnitKeys = quoted(/PROJECT_REPEAT_UNITS = \[([^\]]+)\]/.exec(coreSource('project-sync-schema.ts'))[1]).map((unit) => `recurrence.${unit}Unit`);
+    const uploadNoteKeys = quoted(/export type AttachmentUploadNoteKey = ([^;]+);/.exec(coreSource('attachment-upload-refusal.ts'))[1]);
     const DYNAMIC_LABEL_SITES = {
         'AdaptiveShell.kt: t(Screen.Focus.label)': [1, kotlinLiterals],
         'AdaptiveShell.kt: t(Screen.Inbox.label)': [1, kotlinLiterals],
         'AdaptiveShell.kt: t(menu.quickLabel)': [1, kotlinLiterals],
+        'Attachments.kt: t(it)': [2, uploadNoteKeys],
         'FocusScreen.kt: t("status.${project.status}")': [1, statusKeys],
         'GmailCapture.kt: t(key)': [2, gmailErrorKeys],
         'InboxViewModel.kt: t(notice.messageKey)': [2, kotlinLiterals],
@@ -3260,7 +3262,7 @@ assert.match(windowUi, /val framed: Boolean get\(\) = isExpanded \|\| activeFeat
 assert.match(windowUi, /val single = if \(folded\) foldHalf\(contentFrame, activeFeature!!\) else contentFrame/);
 assert.match(shellUi, /else if \(listed != null\) MenuScreenHost\(model, listed\)/);
 
-for (const key of ['menuSheet', 'menuScreen', 'historyTab', 'menuState', 'menuDialog', 'quickAccess', 'reviewFrom']) assert.match(menuModel, new RegExp(`saved(\\.get<\\w+>\\("${key}"\\)|\\["${key}"\\])`), `${key} rides the Bundle`);
+for (const key of ['menuSheet', 'menuScreen', 'historyTab', 'menuState', 'menuDialog', 'quickAccess', 'reviewFrom', 'personFrom']) assert.match(menuModel, new RegExp(`saved(\\.get<\\w+>\\("${key}"\\)|\\["${key}"\\])`), `${key} rides the Bundle`);
 assert.match(menuUi, /BackHandler\(enabled = failedAction == null\) \{ if \(menu\.dialog != null\) menu\.backInDialog\(\) else if \(menu\.page\?\.bulk != null\) menu\.list\?\.let\(menu::endBulk\) else menu\.closeScreen\(\) \}/);
 
 
@@ -4061,7 +4063,7 @@ assert.match(model, /val sheet = runCatching \{ menu\.readSheet\(runtime\) \}\.g
     assert.equal(code(weeklyUi).match(/openMindSweep\(\)/g).length, 2);
     assert.match(menuModel, /private fun isSavedSearch\(id: String\) = more\?\.collection\("savedSearches"\)\?\.any \{ it\.getString\("id"\) == id && it\.getString\("route"\)\.startsWith\("\/saved-search\/"\) \} == true/);
     assert.match(menuModel, /else -> if \(isSavedSearch\(id\)\) openSavedSearch\(id\)/);
-    assert.match(menuModel, /leave\(if \(flow \|\| over\) MenuScreen\.entries\.firstOrNull \{ it\.name == saved\.get<String>\(if \(over\) "screenFrom" else "reviewFrom"\) \} else null\)/);
+    assert.match(menuModel, /flow -> "reviewFrom"\s+over -> "screenFrom"\s+screen == MenuScreen\.Person -> "personFrom"[\s\S]*?leave\(from\?\.let \{ key -> MenuScreen\.entries\.firstOrNull \{ it\.name == saved\.get<String>\(key\) \} \}\)/);
     assert.match(menuUi, /MenuScreen\.MindSweep -> MindSweepScreen\(model\)/);
     assert.match(menuUi, /"savedSearch" -> SavedSearchList\(model\)/);
 

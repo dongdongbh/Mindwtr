@@ -43,6 +43,7 @@ import {
     getMergeComparableSignature,
     toComparableValue,
 } from './sync-signatures';
+import { withoutFilesWaitingHere } from './sync-helpers';
 import { purgeExpiredTombstones } from './sync-tombstones';
 import { isFileSyncGenerationOfOtherContent } from './attachment-paths';
 import { nextRevision, SYNC_BACKUP_RESTORE_REV_BY } from './sync-revision';
@@ -568,8 +569,13 @@ function* mergeEntitiesPass<T extends MergeableEntity>(
                 normalizedIncomingItem,
                 (item) => getMergeComparableSignature(item, normalizeForComparison),
             );
+        const differsWithoutWaitingFiles = (): boolean => (
+            getMergeComparableSignature(withoutFilesWaitingHere(normalizedLocalItem, normalizedIncomingItem), normalizeForComparison)
+                !== incomingComparableSignature
+        );
         const contentDiff = shouldCheckContentDiff
             ? !comparableContentMatches && !archiveTwin && !strippedArchiveClock && !olderPeerFieldsOnly
+                && differsWithoutWaitingFiles()
             : false;
         const unresolvedDeleteStateDiff = localDeleted !== incomingDeleted && (!hasRevision || revDiff === 0);
         const conflictReasons: ConflictReason[] = [];

@@ -15,6 +15,8 @@ import { getChecklistProgress, getTaskAgeLabel, getTaskUrgency } from './task-ut
 import { resolveTaskTextDirection } from './text-direction';
 import { isShownByGroup, valuesNotShownByGroup, type TaskGroupShows } from './task-group-sections';
 import { formatTimeSpentLabel } from './time-spent';
+import { getPersonNameKey } from './people';
+import { getWaitingSinceLabel } from './waiting-since';
 import type { AppSettings, Area, Project, Section, Task, TaskPriority, TaskStatus } from './types';
 import { TASK_REOPEN_FALLBACK_STATUS } from './task-reopen-snapshots';
 
@@ -55,6 +57,7 @@ type TaskRowMetaPartBody =
     | { kind: 'due'; tone: TaskRowDueTone; accessibilityLabel?: string }
     | { kind: 'start'; accessibilityLabel?: string }
     | { kind: 'dateIssue' | 'recurrence' | 'estimate' }
+    | { kind: 'waitingSince'; accessibilityLabel: string }
     | { kind: 'timeSpent' | 'attachments'; accessibilityLabel: string }
     | { kind: 'checklist'; completed: number; total: number };
 
@@ -125,6 +128,7 @@ export type TaskRowMetaInput = {
     sequenceCue?: ProjectSequenceTaskCue;
     sequenceLabel?: string;
     relativeScheduleDates?: boolean;
+    waitingSince?: boolean;
     themePreset?: string | null;
 };
 
@@ -158,7 +162,7 @@ const HOUR_MS = 60 * 60 * 1000;
 const DAY_MS = 24 * HOUR_MS;
 
 
-export function getTaskRowMetaValidUntil(task: Task, now: Date, features: Pick<TaskRowFeatures, 'taskAge'>, options: Pick<TaskRowMetaInput, 'relativeScheduleDates' | 'groupShows'> = {}): number | null {
+export function getTaskRowMetaValidUntil(task: Task, now: Date, features: Pick<TaskRowFeatures, 'taskAge'>, options: Pick<TaskRowMetaInput, 'relativeScheduleDates' | 'groupShows' | 'waitingSince'> = {}): number | null {
     const nowMs = now.getTime();
     if (!Number.isFinite(nowMs)) return null;
     let next = Infinity;
@@ -169,6 +173,7 @@ export function getTaskRowMetaValidUntil(task: Task, now: Date, features: Pick<T
     if (standsUnderDayHeading) consider(midnight.getTime());
     if (task.status === 'reference') return standsUnderDayHeading ? next : null;
     if (options.relativeScheduleDates && (safeParseDate(task.startTime) || safeParseDueDate(task.dueDate))) consider(midnight.getTime());
+    if (options.waitingSince && task.status === 'waiting') consider(midnight.getTime());
     const due = isTaskActionable(task) ? safeParseDueDate(task.dueDate)?.getTime() : undefined;
 
     if (due !== undefined) for (const before of [72 * HOUR_MS, 0]) consider(due - before + 1);
@@ -236,7 +241,7 @@ export function buildTaskRowMeta(input: TaskRowMetaInput): TaskRowMeta {
     if (!input.hideContexts && contexts.length) {
         add({ kind: 'context', text: contexts[0], overflowCount: contexts.length - 1 });
     }
-    if ((isReference || task.status === 'waiting') && task.assignedTo?.trim()) {
+    if ((isReference || task.status === 'waiting') && task.assignedTo?.trim() && !isShownByGroup(input.groupShows, 'person', getPersonNameKey(task.assignedTo))) {
         add({ kind: 'assignedTo', text: task.assignedTo.trim() });
     }
     const tags = valuesNotShownByGroup(task.tags, input.groupShows, 'tag');
@@ -294,6 +299,9 @@ export function buildTaskRowMeta(input: TaskRowMetaInput): TaskRowMeta {
         });
     }
 
+    const waitingSince = input.waitingSince ? getWaitingSinceLabel(task, t, now) : null;
+    if (waitingSince) add({ kind: 'waitingSince', text: waitingSince.label, accessibilityLabel: waitingSince.exactLabel });
+
     const ageLabel = features.taskAge && task.status !== 'done' && !isReference
         ? getTaskAgeLabel(task.createdAt, input.language, now)
         : null;
@@ -321,6 +329,7 @@ export function buildTaskRowMeta(input: TaskRowMetaInput): TaskRowMeta {
                 features.priorities && task.priority
                     ? `${tFallback(t, 'taskEdit.priorityLabel', 'Priority')}: ${t(`priority.${task.priority}`)}`
                     : null,
+                waitingSince?.label ?? null,
                 input.sequenceCue === 'available' ? input.sequenceLabel : null,
                 input.projectDeadlineLabel,
                 recurrenceLabel ? `${tFallback(t, 'taskEdit.recurrenceLabel', 'Recurrence')}: ${recurrenceLabel}` : null,

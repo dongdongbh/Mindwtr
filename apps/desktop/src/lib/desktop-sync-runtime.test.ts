@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import tauriConfig from '../../src-tauri/tauri.conf.json';
 import { createAutoSyncController } from '../../../../packages/core/src/auto-sync-controller';
 import {
     isDesktopSyncRuntimeActive,
@@ -9,6 +10,11 @@ import {
 
 describe('desktop sync runtime helpers', () => {
     afterEach(() => vi.useRealTimers());
+
+    it('asks macOS to keep the main window timers running while the window is hidden', () => {
+        const mainWindow = tauriConfig.app.windows.find((window) => window.label === 'main');
+        expect(mainWindow).toMatchObject({ backgroundThrottling: 'throttle' });
+    });
 
     it('keeps the actual periodic controller running while hidden, with editor and disposal gates intact', async () => {
         vi.useFakeTimers();
@@ -39,7 +45,7 @@ describe('desktop sync runtime helpers', () => {
         expect(performSync).toHaveBeenCalledTimes(1);
         expect(writeLog).toHaveBeenCalledWith('Auto sync periodic fired', {
             scope: 'sync', force: true, extra: {
-                releaseCheck: 'v1.3.7/windowless-sync', documentVisibility: 'hidden',
+                releaseCheck: 'v1.4.2/hidden-window-timers', documentVisibility: 'hidden',
                 delayMs: '900000', latenessMs: '0', runtimeActive: 'true', editorPause: 'false', outcome: 'requested',
             },
         });

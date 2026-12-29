@@ -32,6 +32,7 @@ import { SyncRemoteWriteConflict, type SyncFollowUpReason } from './sync-run-por
 import { parseUnreachableAttachments, pruneUnreachableAttachments, rememberUnreachableAttachments, type UnreachableAttachments } from './unreachable-attachments';
 import { LocalSyncAbort, captureInMemoryAppDataSnapshot, ensureFreshLocalSyncSnapshot, getInMemoryAppDataSnapshot, shouldRunAttachmentCleanup } from './sync-client-helpers';
 import { dropLostAttachmentUploads, hasFreshAttachmentCleanupWork, leaveOutUploadsOnServer } from './attachment-cleanup';
+import { hasOversizedUploads, recordHeldUploads } from './attachment-upload-refusal';
 import { NativeAttachmentCleanupUnconfirmedError } from './native-attachment-cleanup';
 import { createAttachmentTransferAdmission, isAttachmentUploadTooLargeError, isCloudHostUploadLimitError, isWebdavHostUploadLimitError } from './attachment-transfer';
 import { isSyncEncryptionPartlyEncryptedError } from './sync-encryption';
@@ -45,10 +46,11 @@ import {
     assertNoPendingAttachmentUploads,
     computeSyncChangeFingerprintPass,
     countFilesNeverUploaded,
+    findAttachmentsWaitingForUpload,
     findPendingAttachmentUploads,
     hasPendingSyncSideEffects,
     isLocalPersistEquivalent,
-    keepRemoteDeletionsOfHeldFiles,
+    keepRemoteRowsOfHeldFiles,
     fingerprintStableSyncJsonPass,
     sanitizeAppDataForRemote,
     toStableSyncJson,
@@ -151,6 +153,7 @@ type SharedSyncRunState = {
     lastRemoteWriteMergedServerData: boolean;
     remoteHasUnreadChanges: boolean;
     uploadedLocalData: AppData | null;
+    heldUploads: Attachment[];
     webdavRemoteCorrupted: boolean;
     hadAttachmentWarning: boolean;
     fileAttachmentUploadBlocked: 'too-large' | null;
@@ -687,6 +690,7 @@ class SharedSyncRunMachine {
         lastRemoteWriteMergedServerData: false,
         remoteHasUnreadChanges: false,
         uploadedLocalData: null,
+        heldUploads: [],
         webdavRemoteCorrupted: false,
         hadAttachmentWarning: false,
         fileAttachmentUploadBlocked: null,
@@ -1430,6 +1434,22 @@ class SharedSyncRunMachine {
         });
     }
 
+    private logHeldAttachments(count: number): void {
+        if (count === 0) return;
+        const held = String(count);
+        this.notifier.logInfo('Sync held file attachments until their upload finishes', {
+            releaseCheck: 'v1.4.2/waiting-file-held',
+            backend: this.backend,
+            held,
+        });
+        if (this.backend !== 'cloudkit') return;
+        this.notifier.logInfo('CloudKit held file attachments until their upload finishes', {
+            releaseCheck: 'v1.4.0/cloudkit-keyless-attachment-held',
+            backend: this.backend,
+            held,
+        });
+    }
+
     private async writeRemoteForCycle(data: AppData): Promise<void> {
         this.assertLocalOnlyUploadIsCanonical(data);
         await this.ensureRemoteMutationFence();
@@ -1440,25 +1460,13 @@ class SharedSyncRunMachine {
         state.lastRemoteWriteMergedServerData = false;
         state.remoteHasUnreadChanges = false;
         const pending = findPendingAttachmentUploads(data);
-        if (this.backend === 'cloudkit') {
-
-
-            this.logPendingAttachmentUploads('CloudKit sync has local-only file attachments', 'cloudkit-write', pending);
-            assertNoPendingAttachmentContentReplacements(data);
-            const held = pending.filter((item) => item.reason === 'missing-cloud-key').length;
-            if (held > 0) {
-                this.notifier.logInfo('CloudKit held file attachments until their upload finishes', {
-                    releaseCheck: 'v1.4.0/cloudkit-keyless-attachment-held',
-                    backend: this.backend,
-                    held: String(held),
-                });
-            }
-        } else {
-            this.logPendingAttachmentUploads('Remote write blocked by pending attachment uploads', 'remote-write', pending);
-            assertNoPendingAttachmentUploads(data);
-        }
+        this.logPendingAttachmentUploads('Remote write holds file attachments that are not uploaded', 'remote-write', pending);
+        if (this.options.activationProbe && this.backend !== 'cloudkit') assertNoPendingAttachmentUploads(data);
         const previousRemoteData = state.remoteDataForCompare;
-        const outgoing = keepRemoteDeletionsOfHeldFiles(data, previousRemoteData);
+        const outgoing = keepRemoteRowsOfHeldFiles(data, previousRemoteData);
+        assertNoPendingAttachmentContentReplacements(this.options.activationProbe || this.backend === 'cloudkit' ? data : outgoing);
+        state.heldUploads = findAttachmentsWaitingForUpload(data);
+        this.logHeldAttachments(state.heldUploads.length);
         const sanitized = toRemoteSyncDocument(outgoing);
         const remoteDocument = keepRemoteAIProviderForm(sanitized, previousRemoteData);
         const outgoingForStable = remoteDocument === sanitized ? outgoing : remoteDocument;
@@ -2185,7 +2193,7 @@ class SharedSyncRunMachine {
             return provenData;
         }
         const pendingUploads = findPendingAttachmentUploads(data);
-        if (pendingUploads.length === 0) return PREPARED_UNCHANGED;
+        if (pendingUploads.length === 0 && !hasOversizedUploads()) return PREPARED_UNCHANGED;
         const io = this.requireIo();
         if (!io.syncAttachments) return PREPARED_UNCHANGED;
 
@@ -2257,7 +2265,12 @@ class SharedSyncRunMachine {
         data: AppData,
         helpers: ReturnType<SharedSyncRunMachine['attachmentHelpers']>,
     ): Promise<AppData | boolean | null | undefined> {
-        const syncAttachments = this.requireIo().syncAttachments!;
+        const runAttachmentPass = this.requireIo().syncAttachments!;
+        const syncAttachments: typeof runAttachmentPass = async (...args) => {
+            const passResult = await runAttachmentPass(...args);
+            if (this.backend === 'file' && hasOversizedUploads()) this.state.fileAttachmentUploadBlocked = 'too-large';
+            return passResult;
+        };
         const unreachable = await this.readUnreachableAttachments();
         if (!unreachable || Object.keys(unreachable.record).length === 0) return syncAttachments(data, helpers);
         const { scope, record } = unreachable;
@@ -2548,6 +2561,7 @@ class SharedSyncRunMachine {
         await this.assertRemoteMutationFenceHeld();
         const localWriteSkipped = syncResult.localWriteSkipped && !this.state.wroteLocal ? true : undefined;
         await this.rememberCloudKitLibrarySize(mergedData);
+        recordHeldUploads(this.state.heldUploads, Date.parse(this.nowIso()));
         await this.hooks.finalizeSuccess(mergedData, {
             status: syncResult.status,
             wroteLocal: this.state.wroteLocal,
@@ -2555,8 +2569,11 @@ class SharedSyncRunMachine {
             getLocalSnapshotChangeAt: () => this.state.localSnapshotChangeAt,
             acceptCoveredSnapshot: (expectedData) => this.acceptCoveredLocalSnapshot(expectedData),
         });
+        const heldFilesOnThisDevice = new Set(this.state.heldUploads
+            .filter((attachment) => attachment.localStatus !== 'missing')
+            .map((attachment) => attachment.id));
         const attachmentWriteDeferred = findPendingAttachmentUploads(mergedData)
-            .some((pending) => pending.reason === 'content-replacement');
+            .some((pending) => pending.reason === 'content-replacement' && !heldFilesOnThisDevice.has(pending.attachmentId));
         if (mergedData.settings.pendingRemoteWriteRetryAt) {
             return {
                 success: true,
@@ -2580,9 +2597,9 @@ class SharedSyncRunMachine {
     }
 
     private async handleRunError(error: unknown): Promise<SyncRunResult> {
-        if (isAttachmentUploadTooLargeError(error)) {
+        if (this.options.activationProbe && isAttachmentUploadTooLargeError(error)) {
             return {
-                success: !this.options.activationProbe,
+                success: false,
                 fileAttachmentUploadBlocked: 'too-large',
             };
         }

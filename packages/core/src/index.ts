@@ -161,6 +161,7 @@ export {
     getRecentTaskTokensFromUsage,
 } from './task-token-usage';
 export * from './people';
+export * from './person-agenda-order';
 export * from './bulk-task-tokens';
 export * from './task-list-bulk-actions';
 export * from './contexts';
@@ -268,6 +269,7 @@ export * from './cloudkit-write-baseline';
 export { CLOUDKIT_LIBRARY_SIZE_STORAGE_KEY } from './cloudkit-library-size';
 export * from './attachment-validation';
 export * from './attachment-upload-refusal';
+export * from './self-hosted-upload-hold';
 export * from './attachment-change-detection';
 export * from './attachment-progress';
 export * from './attachment-transfer';

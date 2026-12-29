@@ -484,7 +484,7 @@ describe('design D9b W7: another writer replaces the uploaded blob right after o
         if (cell.backend === 'file' || (cell.backend === 'webdav' && cell.etag !== 'strong')) {
 
 
-            expect(result.success).toBe(false);
+            expect(result.success).toBe(true);
             expect(attachmentsOf(local).get('up')?.cloudKey).toBeUndefined();
             expect(attachmentsOf(w.world.remoteDoc!).has('up')).toBe(false);
             return;

@@ -10,7 +10,7 @@ import java.util.Collections
 
 
 val LABEL_KEYS = listOf(
-    "tab.inbox", "tab.next", "nav.projects",
+    "tab.inbox", "tab.next", "nav.projects", "people.page.open",
     "savedFilters.saveTitle", "savedFilters.namePlaceholder", "savedFilters.moveEarlier", "savedFilters.moveLater",
     "nav.addTask", "quickAdd.inputLabel", "quickAdd.bulkImportTextFile", "quickAdd.bulkImportTextFileLabel", "common.more", "common.retry", "common.restart", "common.appStopped", "common.done", "common.edit", "common.back", "taskEdit.moreFields",
     "agenda.laterToday", "calendar.chooseTask", "calendar.prevMonth", "calendar.nextMonth", "calendar.today", "calendar.year", "keybindings.toggleSidebar",
@@ -92,7 +92,7 @@ val LABEL_KEYS = listOf(
     "appLock.title", "appLock.description", "appLock.prompt", "appLock.unlock", "appLock.authenticating",
     "appLock.unavailable", "appLock.cancelled", "appLock.failed",
 
-    "attachments.addFile", "attachments.addPhoto", "attachments.takePhoto", "attachments.chooseFromLibrary", "attachments.cameraUnavailable", "attachments.addLink", "attachments.download", "attachments.missing", "attachments.serverRefused", "attachments.remove",
+    "attachments.addFile", "attachments.addPhoto", "attachments.takePhoto", "attachments.chooseFromLibrary", "attachments.cameraUnavailable", "attachments.addLink", "attachments.download", "attachments.missing", "attachments.serverRefused", "attachments.fileTooLarge", "attachments.notUploadedYet", "attachments.heldByEncryption", "attachments.remove",
     "attachments.linkPlaceholder", "attachments.linkInputHint", "attachments.linkBatchHint", "common.validationRequired", "common.share",
     "share.unavailable", "common.play", "common.pause", "audio.loading", "quickAdd.audioNoteTitle", "quickAdd.audioErrorBody",
 

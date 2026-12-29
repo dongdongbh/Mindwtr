@@ -1,6 +1,6 @@
 import { AlertTriangle, AlignLeft, Folder, Calendar as CalendarIcon, Tag, Trash2, ArrowRight, Repeat, Check, Circle, CheckCircle2, Clock, Timer, Link2, ListChecks, Paperclip, RotateCcw, Copy, MapPin, History, Hourglass, Play, Zap, MoreHorizontal, X, XCircle } from 'lucide-react';
 import type { AppTheme, Area, Attachment, Project, RangeSelectionOptions, Section, Task, TaskStatus, RecurrenceRule, RecurrenceStrategy, Language } from '@mindwtr/core';
-import { DEFAULT_AREA_COLOR, getTaskPriorityColors, resolveThemeStatusPreset, themeAccentDisplayColor, formatRecurrenceLabel, formatRecurrencePreview, formatTimeEstimateLabel, formatTimeSpentLabel, getChecklistProgress, getContextColor, getInlineMarkdownPreview, getRecurrenceStrategy, getRecurringTaskPreviewDate, getTaskAgeLabel, getTaskDateCoherenceIssues, getTaskUrgency, getWaitingSinceLabel, hasTimeComponent, formatTaskScheduleDisplay, getDateFormattingConfig, isTaskActionable, isTaskCancelled, isTaskCompleted, isTaskFinished, isNeverUploadedAttachmentRefusedHere, safeFormatDate, resolveTaskTextDirection, tFallback, isShownByGroup, valuesNotShownByGroup } from '@mindwtr/core';
+import { DEFAULT_AREA_COLOR, getTaskPriorityColors, resolveThemeStatusPreset, themeAccentDisplayColor, formatRecurrenceLabel, formatRecurrencePreview, formatTimeEstimateLabel, formatTimeSpentLabel, getChecklistProgress, getContextColor, getInlineMarkdownPreview, getPersonNameKey, getRecurrenceStrategy, getRecurringTaskPreviewDate, getTaskAgeLabel, getTaskDateCoherenceIssues, getTaskUrgency, getWaitingSinceLabel, hasTimeComponent, formatTaskScheduleDisplay, getDateFormattingConfig, isTaskActionable, isTaskCancelled, isTaskCompleted, isTaskFinished, safeFormatDate, resolveTaskTextDirection, tFallback, isShownByGroup, valuesNotShownByGroup } from '@mindwtr/core';
 import { cn } from '../../lib/utils';
 import { isImeComposing } from '../../lib/ime';
 import { STATUS_PILL_CLASSES } from '../../lib/status-colors';
@@ -8,6 +8,7 @@ import { isFolderLinkAttachment, useBareFileReferenceCheck } from '../../lib/att
 import { getAttachmentDisplayTitle } from '../../lib/attachment-utils';
 import { MetadataBadge } from '../ui/MetadataBadge';
 import { AttachmentProgressIndicator } from '../AttachmentProgressIndicator';
+import { AttachmentUploadNote } from '../AttachmentUploadNote';
 import { RichMarkdown } from '../RichMarkdown';
 import { InlineMarkdown } from '../Markdown';
 import type { KeyboardEvent, MouseEvent, ReactNode } from 'react';
@@ -237,7 +238,7 @@ export const TaskItemDisplay = memo(function TaskItemDisplay({
     const area = (isReference || !taskProject) && !isShownByGroup(groupShows, 'area', taskArea?.id) ? taskArea : undefined;
     const contexts = valuesNotShownByGroup(task.contexts, groupShows, 'context');
     const tags = valuesNotShownByGroup(task.tags, groupShows, 'tag');
-    const assignedTo = task.assignedTo?.trim();
+    const assignedTo = isShownByGroup(groupShows, 'person', getPersonNameKey(task.assignedTo)) ? undefined : task.assignedTo?.trim();
     const waitingAssignee = task.status === 'waiting' ? assignedTo : undefined;
     const checklistProgress = isReference ? null : getChecklistProgress(task);
     const recurrenceLabel = formatRecurrenceLabel({ recurrence: task.recurrence, t, locale: language });
@@ -1206,9 +1207,7 @@ export const TaskItemDisplay = memo(function TaskItemDisplay({
                                                                 <div className="truncate text-foreground">{displayTitle}</div>
                                                                 {isDownloading ? (
                                                                     <div className="text-[11px] text-muted-foreground">{t('common.loading')}</div>
-                                                                ) : isNeverUploadedAttachmentRefusedHere(attachment) ? (
-                                                                    <div className="text-[11px] text-muted-foreground">{t('attachments.serverRefused')}</div>
-                                                                ) : null}
+                                                                ) : <AttachmentUploadNote attachment={attachment} t={t} />}
                                                             </div>
                                                             <AttachmentProgressIndicator attachmentId={attachment.id} />
                                                         </div>
@@ -1240,9 +1239,7 @@ export const TaskItemDisplay = memo(function TaskItemDisplay({
                                                     >
                                                         {displayTitle}
                                                     </button>
-                                                    {isNeverUploadedAttachmentRefusedHere(attachment) ? (
-                                                        <span className="text-[11px] text-muted-foreground">{t('attachments.serverRefused')}</span>
-                                                    ) : null}
+                                                    <AttachmentUploadNote attachment={attachment} t={t} />
                                                 </div>
                                                 <AttachmentProgressIndicator attachmentId={attachment.id} />
                                             </div>

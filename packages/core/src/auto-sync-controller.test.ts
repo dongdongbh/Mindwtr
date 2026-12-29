@@ -1,4 +1,5 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { clearAttachmentUploadGiveUps, recordHeldUploads } from './attachment-upload-refusal';
 import { createAutoSyncController } from './auto-sync-controller';
 import { NativeAttachmentCleanupUnconfirmedError } from './native-attachment-cleanup';
 
@@ -1559,6 +1560,67 @@ describe('createAutoSyncController deferred remote write retry', () => {
             expect.objectContaining({ releaseCheck: 'v1.3.9/deferred-write-retry', outcome: 'requested' }),
             true,
         );
+    });
+
+    describe('for a file that is not uploaded yet', () => {
+        const waiting = { id: 'photo', uri: 'file:///photo.jpg', updatedAt: '2026-11-16T11:00:00.000Z' };
+        beforeEach(clearAttachmentUploadGiveUps);
+        afterEach(clearAttachmentUploadGiveUps);
+
+        const createHoldingHarness = () => {
+            const harness = createDeferringHarness();
+            const state = { uploads: false };
+            harness.performSync.mockImplementation(async () => {
+                recordHeldUploads(state.uploads ? [] : [waiting], harness.scheduler.now());
+                return { success: true, error: undefined };
+            });
+            return { ...harness, state };
+        };
+
+        it('syncs again by itself with growing waits, and stops after six tries', async () => {
+            const { scheduler, performSync, controller, logInfo, timerDelays } = createHoldingHarness();
+            await controller.requestSync();
+
+            for (const [index, minutes] of [1, 2, 4, 8, 10, 10].entries()) {
+                await scheduler.advanceBy(minutes * 60_000);
+                await settle();
+                expect(performSync).toHaveBeenCalledTimes(index + 1);
+                await scheduler.advanceBy(1_000);
+                await waitForAssertion(() => expect(performSync).toHaveBeenCalledTimes(index + 2));
+                await settle();
+            }
+            await scheduler.advanceBy(24 * 60 * 60_000);
+            await settle();
+
+            expect(performSync).toHaveBeenCalledTimes(7);
+            expect(scheduler.getTimerCount()).toBe(0);
+            expect(timerDelays).toHaveLength(6);
+            expect(logInfo).toHaveBeenCalledWith(
+                'Auto sync tries a waiting file upload again',
+                expect.objectContaining({ releaseCheck: 'v1.4.2/waiting-file-retry', outcome: 'requested' }),
+                true,
+            );
+            expect(logInfo.mock.calls.some(([message]) => message === 'Auto sync retried a deferred remote write')).toBe(false);
+        });
+
+        it('stops as soon as the file is uploaded', async () => {
+            const { scheduler, performSync, controller, state } = createHoldingHarness();
+            await controller.requestSync();
+            state.uploads = true;
+            await scheduler.advanceBy(61_000);
+            await waitForAssertion(() => expect(performSync).toHaveBeenCalledTimes(2));
+            await scheduler.advanceBy(24 * 60 * 60_000);
+            await settle();
+            expect(performSync).toHaveBeenCalledTimes(2);
+        });
+
+        it('also starts after a sync that another part of the app ran', async () => {
+            const { scheduler, performSync, controller } = createHoldingHarness();
+            recordHeldUploads([waiting], scheduler.now());
+            controller.notifyExternalSyncSuccess();
+            await scheduler.advanceBy(61_000);
+            await waitForAssertion(() => expect(performSync).toHaveBeenCalledTimes(1));
+        });
     });
 
     it('replaces the retry when a newer deferral moves the retry time', async () => {

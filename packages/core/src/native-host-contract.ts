@@ -295,8 +295,10 @@ import {
     type ListConfirmation,
 } from './trash-view-model';
 import type { TaskSortBy } from './types';
+import { createPersonPageMethods } from './native-host-contract-person-page';
 import {
     createMenuViewMethods,
+    type MenuViewDeps,
     isFoldIdList,
     isFilterEdit,
     isPreservedFilterCriteria,
@@ -1868,16 +1870,17 @@ export function createNativeHostContract(options: {
     };
 
 
+    const menuRows: MenuViewDeps['rows'] = (tasks, now, groupShows, details) => {
+        const titles = new Map(useTaskStore.getState().projects.map((project) => [project.id, project.title]));
+        return tasks.map((task, index) => toNativeTaskRow(task, titles, rowMeta(task, now, { ...details, groupShows: groupShows?.[index] })));
+    };
     const menuViewMethods = createMenuViewMethods({
         readiness,
         save,
         t: () => translate,
         formatDate: () => createDateFormatter(dateFormatting()),
         revision: (now) => `${revision()}:${displayRevision(now)}`,
-        rows: (tasks, now, groupShows) => {
-            const titles = new Map(useTaskStore.getState().projects.map((project) => [project.id, project.title]));
-            return tasks.map((task, index) => toNativeTaskRow(task, titles, rowMeta(task, now, { groupShows: groupShows?.[index] })));
-        },
+        rows: menuRows,
         requestIdPattern: CAPTURE_ID_PATTERN,
     });
     const inboxViewMethods = createInboxViewMethods({
@@ -1969,6 +1972,7 @@ export function createNativeHostContract(options: {
         ...listViewMethods,
 
         ...menuViewMethods,
+        ...createPersonPageMethods({ readiness, t: () => translate, revision: (now) => `${revision()}:${displayRevision(now)}`, rows: menuRows }),
 
         ...createReviewViewMethods({
             readiness,

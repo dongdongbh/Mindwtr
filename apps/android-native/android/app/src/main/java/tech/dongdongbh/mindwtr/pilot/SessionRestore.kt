@@ -29,7 +29,7 @@ fun lastRouteOf(
         MenuScreen.Calendar -> LastRoute("/calendar")
         MenuScreen.Board -> LastRoute("/board")
         MenuScreen.SavedSearch -> savedSearchId?.let { LastRoute("/saved-search/$it") }
-        MenuScreen.Settings, MenuScreen.Weekly, MenuScreen.Daily, MenuScreen.MindSweep, MenuScreen.WidgetList -> null
+        MenuScreen.Settings, MenuScreen.Weekly, MenuScreen.Daily, MenuScreen.MindSweep, MenuScreen.WidgetList, MenuScreen.Person -> null
 
         null -> if (sheetOpen) LastRoute("/menu") else when (screen) {
             Screen.Focus -> LastRoute("/focus")

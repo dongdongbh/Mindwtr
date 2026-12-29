@@ -31,7 +31,7 @@ export function logDesktopAutoSyncTrace(
         void writeLog(message, { scope: 'sync', extra });
     }
     const receipt: Record<string, string> = {
-        releaseCheck: 'v1.3.7/windowless-sync',
+        releaseCheck: message === 'Auto sync periodic fired' ? 'v1.4.2/hidden-window-timers' : 'v1.3.7/windowless-sync',
         documentVisibility: visibility,
     };
     for (const field of fields) {
