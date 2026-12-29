@@ -3043,6 +3043,40 @@ describe('createNextRecurringTask late completion coherence', () => {
     );
 });
 
+describe('an undated repeating task counts from the local day of completion', () => {
+    const undated = (rule: 'daily' | 'weekly' | 'monthly' | 'yearly', strategy: 'strict' | 'fluid'): Task => ({
+        id: 'undated-local-day', title: 'Water the plants', status: 'next', tags: [], contexts: [],
+        recurrence: { rule, strategy }, createdAt: '2026-12-01T12:00:00.000Z', updatedAt: '2026-12-01T12:00:00.000Z',
+    });
+    const inTimeZone = (timeZone: string, run: () => void) => {
+        const originalTimeZone = process.env.TZ;
+        process.env.TZ = timeZone;
+        try {
+            run();
+        } finally {
+            if (originalTimeZone === undefined) delete process.env.TZ;
+            else process.env.TZ = originalTimeZone;
+        }
+    };
+    const rules = [
+        ['daily', '2026-12-28'], ['weekly', '2027-01-03'], ['monthly', '2027-01-27'], ['yearly', '2027-12-27'],
+    ] as const;
+    const completions = [
+        ['America/New_York', '2026-12-28T02:00:00.000Z'],
+        ['Asia/Tokyo', '2026-12-26T18:00:00.000Z'],
+        ['America/New_York', '2026-12-27'],
+        ['Asia/Tokyo', '2026-12-27'],
+    ] as const;
+
+    it.each(completions.flatMap(([timeZone, completedAt]) => rules.flatMap(([rule, expected]) => (
+        (['strict', 'fluid'] as const).map((strategy) => ({ timeZone, completedAt, rule, expected, strategy }))
+    ))))('$strategy $rule completed at $completedAt in $timeZone', ({ timeZone, completedAt, rule, expected, strategy }) => {
+        inTimeZone(timeZone, () => {
+            expect(createNextRecurringTask(undated(rule, strategy), completedAt, 'next')?.startTime).toBe(expected);
+        });
+    });
+});
+
 describe('getRecurringTaskPreviewDate', () => {
     it.each([
         { rule: 'daily', rrule: 'FREQ=DAILY;INTERVAL=60' },

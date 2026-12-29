@@ -1558,6 +1558,42 @@
     "localApi": "match"
   },
   {
+    "name": "undated daily completed in the New York evening",
+    "timeZone": "UTC",
+    "posixTimeZone": "UTC0",
+    "completedAt": "2026-12-19T02:00:00.000Z",
+    "previousStatus": "next",
+    "task": {
+      "id": "matrix-task",
+      "title": "Matrix task",
+      "status": "next",
+      "recurrence": {
+        "rule": "daily",
+        "strategy": "fluid"
+      },
+      "tags": [],
+      "contexts": [],
+      "createdAt": "2026-01-01T00:00:00.000Z",
+      "updatedAt": "2026-01-01T00:00:00.000Z"
+    },
+    "expected": {
+      "title": "Matrix task",
+      "status": "next",
+      "startTime": "2026-12-20",
+      "recurrence": {
+        "rule": "daily",
+        "strategy": "fluid",
+        "seriesId": "matrix-task"
+      },
+      "tags": [],
+      "contexts": [],
+      "isFocusedToday": false,
+      "createdAt": "2026-12-19T02:00:00.000Z",
+      "updatedAt": "2026-12-19T02:00:00.000Z"
+    },
+    "localApi": "match"
+  },
+  {
     "name": "trace a: fluid weekly with start and due completed on the due day",
     "timeZone": "UTC",
     "posixTimeZone": "UTC0",
@@ -4279,6 +4315,42 @@
     "localApi": "match"
   },
   {
+    "name": "undated daily completed in the New York evening",
+    "timeZone": "America/New_York",
+    "posixTimeZone": "EST5EDT,M3.2.0/2,M11.1.0/2",
+    "completedAt": "2026-12-19T02:00:00.000Z",
+    "previousStatus": "next",
+    "task": {
+      "id": "matrix-task",
+      "title": "Matrix task",
+      "status": "next",
+      "recurrence": {
+        "rule": "daily",
+        "strategy": "fluid"
+      },
+      "tags": [],
+      "contexts": [],
+      "createdAt": "2026-01-01T00:00:00.000Z",
+      "updatedAt": "2026-01-01T00:00:00.000Z"
+    },
+    "expected": {
+      "title": "Matrix task",
+      "status": "next",
+      "startTime": "2026-12-19",
+      "recurrence": {
+        "rule": "daily",
+        "strategy": "fluid",
+        "seriesId": "matrix-task"
+      },
+      "tags": [],
+      "contexts": [],
+      "isFocusedToday": false,
+      "createdAt": "2026-12-19T02:00:00.000Z",
+      "updatedAt": "2026-12-19T02:00:00.000Z"
+    },
+    "localApi": "match"
+  },
+  {
     "name": "trace a: fluid weekly with start and due completed on the due day",
     "timeZone": "America/New_York",
     "posixTimeZone": "EST5EDT,M3.2.0/2,M11.1.0/2",
@@ -6118,7 +6190,7 @@
     "expected": {
       "title": "Matrix task",
       "status": "next",
-      "startTime": "2026-12-19",
+      "startTime": "2026-12-20",
       "recurrence": {
         "rule": "daily",
         "seriesId": "matrix-task"
@@ -6152,7 +6224,7 @@
     "expected": {
       "title": "Matrix task",
       "status": "next",
-      "startTime": "2026-12-25",
+      "startTime": "2026-12-26",
       "recurrence": {
         "rule": "weekly",
         "seriesId": "matrix-task"
@@ -6186,7 +6258,7 @@
     "expected": {
       "title": "Matrix task",
       "status": "next",
-      "startTime": "2027-01-18",
+      "startTime": "2027-01-19",
       "recurrence": {
         "rule": "monthly",
         "seriesId": "matrix-task"
@@ -6913,7 +6985,7 @@
     "expected": {
       "title": "Matrix task",
       "status": "next",
-      "startTime": "2026-12-19",
+      "startTime": "2026-12-20",
       "recurrence": {
         "rule": "daily",
         "strategy": "fluid",
@@ -6949,7 +7021,7 @@
     "expected": {
       "title": "Matrix task",
       "status": "next",
-      "startTime": "2026-12-25",
+      "startTime": "2026-12-26",
       "recurrence": {
         "rule": "weekly",
         "strategy": "fluid",
@@ -6985,7 +7057,7 @@
     "expected": {
       "title": "Matrix task",
       "status": "next",
-      "startTime": "2027-01-18",
+      "startTime": "2027-01-19",
       "recurrence": {
         "rule": "monthly",
         "strategy": "fluid",
@@ -6996,6 +7068,42 @@
       "isFocusedToday": false,
       "createdAt": "2026-12-18T23:30:00.000Z",
       "updatedAt": "2026-12-18T23:30:00.000Z"
+    },
+    "localApi": "match"
+  },
+  {
+    "name": "undated daily completed in the New York evening",
+    "timeZone": "Asia/Shanghai",
+    "posixTimeZone": "CST-8",
+    "completedAt": "2026-12-19T02:00:00.000Z",
+    "previousStatus": "next",
+    "task": {
+      "id": "matrix-task",
+      "title": "Matrix task",
+      "status": "next",
+      "recurrence": {
+        "rule": "daily",
+        "strategy": "fluid"
+      },
+      "tags": [],
+      "contexts": [],
+      "createdAt": "2026-01-01T00:00:00.000Z",
+      "updatedAt": "2026-01-01T00:00:00.000Z"
+    },
+    "expected": {
+      "title": "Matrix task",
+      "status": "next",
+      "startTime": "2026-12-20",
+      "recurrence": {
+        "rule": "daily",
+        "strategy": "fluid",
+        "seriesId": "matrix-task"
+      },
+      "tags": [],
+      "contexts": [],
+      "isFocusedToday": false,
+      "createdAt": "2026-12-19T02:00:00.000Z",
+      "updatedAt": "2026-12-19T02:00:00.000Z"
     },
     "localApi": "match"
   },

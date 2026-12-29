@@ -74,6 +74,12 @@ const matrixCases = (): MatrixCase[] => {
 
 const namedCases = (): MatrixCase[] => [
     {
+        name: 'undated daily completed in the New York evening',
+        completedAt: '2026-12-19T02:00:00.000Z',
+        schedule: {},
+        recurrence: recurrenceFor('fluid', 'daily'),
+    },
+    {
         name: 'trace a: fluid weekly with start and due completed on the due day',
         completedAt: '2026-12-18T12:00:00.000Z',
         schedule: { startTime: '2026-12-16', dueDate: '2026-12-18' },

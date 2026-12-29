@@ -2114,9 +2114,8 @@ export function projectNextRecurringTask(
     if (!anchorField && !nextStartTime && !nextDueDate && !nextReviewAt) {
 
 
-        const completedAtDatePart = /^\d{4}-\d{2}-\d{2}/.exec(completedAtIso)?.[0]
-            ?? format(completedAtDate, 'yyyy-MM-dd');
-        nextStartTime = nextFluidIsoFrom(completedAtDatePart, rule, completedAtDate, byDay, interval, byMonthDay, weekStart, bySetPos, byMonth);
+        const completedLocalDay = format(completedAtDate, 'yyyy-MM-dd');
+        nextStartTime = nextFluidIsoFrom(completedLocalDay, rule, completedAtDate, byDay, interval, byMonthDay, weekStart, bySetPos, byMonth);
     }
 
     const nextOccurrenceAnchor = nextDueDate ?? nextStartTime ?? nextReviewAt;
