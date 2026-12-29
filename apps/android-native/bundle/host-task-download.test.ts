@@ -116,15 +116,13 @@ describe('selected Task Download private JS producer', () => {
         expect(f.fileCalls).toEqual([]); expect(f.secretCalls).toEqual([]); expect(f.requests).toEqual([]); expect(f.sources).toEqual([]);
     });
 
-    it.each(['enabled', 'remote-encrypted-no-key', 'remote-plaintext', 'off'])('retains complete encryption posture %s for plaintext cloud availability', async (posture) => {
+    it.each(['enabled', 'remote-encrypted-no-key', 'remote-plaintext', 'off'])('opens a readable Self-Hosted file whose checksum matches while the kept encryption state is %s', async (posture) => {
         const f = fixture(); f.key(bytesToBase64(new Uint8Array(32).fill(7)));
         const state = JSON.stringify({ state: posture, discoveredSalt: '01'.repeat(16), discoveredParams: SYNC_CRYPTO_DEFAULT_KDF_PARAMS,
             ...(posture === 'off' ? { partlyEncryptedScope: JSON.stringify(['webdav', 'https://other.invalid', 'synthetic']) } : {}) });
         const captured = cloudConfig({ encryptionStateJSON: state });
-        const encrypted = posture !== 'off';
-        expect((await f.runConfig(captured)).status).toBe(encrypted ? 'unavailable' : 'prepared'); expect(f.bindings.rawConfigJSON).toBe(rawConfig());
-        if (encrypted) expect(f.sources).toEqual([]);
-        else { expect(f.sources[0].base64).toBe(bytesToBase64(BYTES)); expect(f.sources[0].metadata.sha256).toBe(digest(BYTES)); }
+        expect((await f.runConfig(captured)).status).toBe('prepared'); expect(f.bindings.rawConfigJSON).toBe(rawConfig());
+        expect(f.sources[0].base64).toBe(bytesToBase64(BYTES)); expect(f.sources[0].metadata.sha256).toBe(digest(BYTES));
         expect(f.requests).toHaveLength(1); expect(f.legacyCalls).toEqual([]); expect(f.memory.files.size).toBe(0);
     });
 
