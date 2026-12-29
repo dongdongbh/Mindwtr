@@ -124,7 +124,7 @@ export function Dialog({
                 pressStartedOnBackdrop.current = event.target === event.currentTarget;
             }}
             onClick={(event: MouseEvent<HTMLDivElement>) => {
-                if (!closeOnBackdrop) return;
+                if (!closeOnBackdrop || event.detail > 1) return;
                 if (event.target !== event.currentTarget) return;
                 if (!pressStartedOnBackdrop.current) return;
                 pressStartedOnBackdrop.current = false;

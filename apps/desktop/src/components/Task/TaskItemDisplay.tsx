@@ -17,6 +17,7 @@ import { AttachmentImage } from './AttachmentImage';
 import { FocusStarIcon } from '../FocusStarIcon';
 import { ToolbarSelect } from '../views/list/ToolbarSelect';
 import { useTaskDisplayClock } from '../../hooks/useTaskDisplayClock';
+import { useSingleClick } from '../../hooks/useSingleClick';
 import { copyTaskReference } from '../../lib/task-clipboard';
 import { useUiStore } from '../../store/ui-store';
 import { TaskGroupShowsContext } from './task-group-shows-context';
@@ -24,6 +25,7 @@ import { TaskGroupShowsContext } from './task-group-shows-context';
 interface TaskItemDisplayActions {
     onToggleSelect?: (options?: RangeSelectionOptions) => void;
     onToggleView: () => void;
+    onSingleClick?: () => void;
     onEdit: () => void;
     onRenameTitle?: (title: string) => void;
     onDelete: () => void;
@@ -166,6 +168,7 @@ export const TaskItemDisplay = memo(function TaskItemDisplay({
     const {
         onToggleSelect,
         onToggleView,
+        onSingleClick,
         onEdit,
         onRenameTitle,
         onDelete,
@@ -340,18 +343,7 @@ export const TaskItemDisplay = memo(function TaskItemDisplay({
         return attachment.localStatus !== 'missing';
     });
     const otherAttachments = visibleAttachments.filter((attachment) => !imageAttachments.includes(attachment));
-    const clickTimerRef = useRef<number | null>(null);
-    const clearClickTimer = () => {
-        if (clickTimerRef.current !== null) {
-            window.clearTimeout(clickTimerRef.current);
-            clickTimerRef.current = null;
-        }
-    };
-    useEffect(() => {
-        return () => {
-            clearClickTimer();
-        };
-    }, []);
+    const titleClick = useSingleClick();
     const [renameDraft, setRenameDraft] = useState<string | null>(null);
     const canInlineRename = !readOnly && !selectionMode && Boolean(onRenameTitle);
 
@@ -373,7 +365,7 @@ export const TaskItemDisplay = memo(function TaskItemDisplay({
         if (selectionMode || (event.detail > 0 && !event.altKey
             && (event.shiftKey || (IS_MAC_PLATFORM ? event.metaKey : event.ctrlKey))
             && onToggleSelect && !interactionDisabled)) {
-            clearClickTimer();
+            titleClick.cancel();
             event.stopPropagation();
             if (event.detail >= 2) return;
             event.preventDefault();
@@ -387,21 +379,17 @@ export const TaskItemDisplay = memo(function TaskItemDisplay({
         }
         if (!readOnly && event.detail >= 2) {
             event.stopPropagation();
-            clearClickTimer();
+            titleClick.cancel();
             onEdit();
             return;
         }
-        clearClickTimer();
-        clickTimerRef.current = window.setTimeout(() => {
-            onToggleView();
-            clickTimerRef.current = null;
-        }, 180);
+        titleClick.schedule(onSingleClick ?? onToggleView);
     };
     const handleTitleDoubleClick = (event: MouseEvent<HTMLButtonElement>) => {
         if (selectionMode || readOnly || (onToggleSelect && !event.altKey
             && (event.shiftKey || (IS_MAC_PLATFORM ? event.metaKey : event.ctrlKey)))) return;
         event.stopPropagation();
-        clearClickTimer();
+        titleClick.cancel();
         onEdit();
     };
     const handleProjectClick = (event: MouseEvent<HTMLSpanElement>, projectId: string) => {

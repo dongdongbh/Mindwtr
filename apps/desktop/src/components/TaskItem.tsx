@@ -88,8 +88,10 @@ import { setCalendarTaskDragData } from '../lib/calendar-task-drag';
 import { useTaskItemStoreState, useTaskItemUiState } from './Task/useTaskItemStoreState';
 import type { TaskInputAcceptedSuggestion } from './Task/TaskInput';
 import { TASK_ROW_ACTION_EVENT, type TaskRowAction } from '../lib/task-row-actions';
+import { useSingleClick } from '../hooks/useSingleClick';
 
 const IS_MAC_PLATFORM = typeof navigator !== 'undefined' && /mac/i.test(navigator.platform);
+const ROW_CLICK_IGNORE_SELECTOR = 'button, a, input, select, textarea, [role="button"], [contenteditable], [data-task-row-ignore-double-click]';
 
 interface TaskItemProps {
     task: Task;
@@ -620,19 +622,19 @@ export const TaskItem = memo(function TaskItem({
 
 
     const editSessionOwnerRef = useRef<object>({});
-    const startEditingAt = useCallback((field: TaskQuickEditField | null) => {
+    const startEditingAt = useCallback((field: TaskQuickEditField | null, keepListFocus = false) => {
         if (effectiveReadOnly || isEditing) return;
         if (paneRoutesEditor) {
             const ui = useUiStore.getState();
             if (ui.editorPane?.taskId === task.id) {
                 if (field) ui.setEditorPane({ ...ui.editorPane, field });
-                else document.querySelector<HTMLElement>('[data-task-editor-pane] input, [data-task-editor-pane] textarea')?.focus();
+                else if (!keepListFocus) document.querySelector<HTMLElement>('[data-task-editor-pane] input, [data-task-editor-pane] textarea')?.focus();
                 return;
             }
             runAfterTaskEditExit(() => {
                 if (!taskRootRef.current?.isConnected) return;
                 setTaskExpanded(task.id, false);
-                useUiStore.getState().setEditorPane({ taskId: task.id, inboxSession, field });
+                useUiStore.getState().setEditorPane({ taskId: task.id, inboxSession, field, keepListFocus });
             });
             return;
         }
@@ -648,6 +650,9 @@ export const TaskItem = memo(function TaskItem({
         });
     }, [effectiveReadOnly, inboxSession, isEditing, paneRoutesEditor, resetEditState, setEditingTaskId, setTaskExpanded, task.id]);
     const startEditing = useCallback(() => startEditingAt(null), [startEditingAt]);
+    const clickShowsInPane = useUiStore((state) => paneRoutesEditor && !effectiveReadOnly && state.editorPane !== null);
+    const showInOpenPane = useCallback(() => startEditingAt(null, true), [startEditingAt]);
+    const rowClick = useSingleClick();
 
     useEffect(() => {
         if (!isEditing) setRevealedQuickEditField(null);
@@ -890,6 +895,7 @@ export const TaskItem = memo(function TaskItem({
     }, [editingTaskId, effectiveReadOnly, inEditorPane, inboxSession, isEditing, paneRoutesEditor, setTaskExpanded, task.id]);
 
     const [paneOpeningField] = useState(() => (inEditorPane ? useUiStore.getState().editorPane?.field ?? null : null));
+    const [paneKeepsListFocus] = useState(() => inEditorPane && Boolean(useUiStore.getState().editorPane?.keepListFocus));
     useEffect(() => {
         if (!inEditorPane) return;
         if (effectiveReadOnly || !tryClaimTaskEditSession(task.id, editSessionOwnerRef.current)) {
@@ -901,7 +907,7 @@ export const TaskItem = memo(function TaskItem({
         const field = paneOpeningField;
         if (ui.editorPane?.field) ui.setEditorPane({ ...ui.editorPane, field: null });
         setRevealedQuickEditField(field);
-        setAutoFocusTitle(field === null);
+        setAutoFocusTitle(field === null && !paneKeepsListFocus);
         setIsEditing(true);
         setEditingTaskId(task.id);
     }, []);
@@ -1767,6 +1773,7 @@ export const TaskItem = memo(function TaskItem({
     const displayActions = useMemo(() => ({
         onToggleSelect,
         onToggleView: () => toggleTaskExpanded(task.id),
+        onSingleClick: clickShowsInPane ? showInOpenPane : undefined,
         onEdit: startEditing,
         onRenameTitle: (nextTitle: string) => {
             void updateTask(task.id, { title: nextTitle });
@@ -1803,6 +1810,8 @@ export const TaskItem = memo(function TaskItem({
         project,
         requestBackdatedComplete,
         requestEditCompletedAt,
+        clickShowsInPane,
+        showInOpenPane,
         startEditing,
         task.id,
         toggleTaskExpanded,
@@ -1844,9 +1853,14 @@ export const TaskItem = memo(function TaskItem({
                     onSelect?.();
                 } : undefined}
                 onClick={(event) => {
-                    if (!onToggleSelect || interactionDisabled || event.detail === 0 || event.detail >= 2
-                        || event.altKey || !(event.shiftKey || (IS_MAC_PLATFORM ? event.metaKey : event.ctrlKey))) return;
-                    if (event.target instanceof Element && event.target.closest('button, a, input, select, textarea, [role="button"], [contenteditable], [data-task-row-ignore-double-click]')) return;
+                    if (event.detail >= 2) rowClick.cancel();
+                    if (event.detail !== 1 || interactionDisabled || event.altKey) return;
+                    if (event.target instanceof Element && event.target.closest(ROW_CLICK_IGNORE_SELECTOR)) return;
+                    if (!(event.shiftKey || (IS_MAC_PLATFORM ? event.metaKey : event.ctrlKey))) {
+                        if (clickShowsInPane && !selectionMode && window.getSelection()?.isCollapsed !== false) rowClick.schedule(showInOpenPane);
+                        return;
+                    }
+                    if (!onToggleSelect) return;
                     event.preventDefault();
                     onToggleSelect({ range: event.shiftKey });
                 }}
@@ -1854,7 +1868,7 @@ export const TaskItem = memo(function TaskItem({
                     if (!enableDoubleClickEdit || selectionMode || effectiveReadOnly || isEditing
                         || (onToggleSelect && !event.altKey
                             && (event.shiftKey || (IS_MAC_PLATFORM ? event.metaKey : event.ctrlKey)))) return;
-                    if (event.target instanceof Element && event.target.closest('button, a, input, select, textarea, [role="button"], [contenteditable], [data-task-row-ignore-double-click]')) return;
+                    if (event.target instanceof Element && event.target.closest(ROW_CLICK_IGNORE_SELECTOR)) return;
                     event.stopPropagation();
                     startEditing();
                 }}
@@ -1927,7 +1941,7 @@ export const TaskItem = memo(function TaskItem({
                                 actionsOverlay={actionsOverlay}
                                 dragHandle={dragHandle}
                                 showTaskAge={showTaskAge}
-                                showHoverHint={showHoverHint}
+                                showHoverHint={showHoverHint && !clickShowsInPane}
                                 relativeScheduleDates={relativeScheduleDates}
                                 appearsAtLabel={appearsAtLabel}
                                 projectDeadlineLabel={projectDeadlineLabel}

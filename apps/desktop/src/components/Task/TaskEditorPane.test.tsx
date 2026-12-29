@@ -264,6 +264,116 @@ describe('TaskEditorPane', () => {
         expect(updateTask).not.toHaveBeenCalled();
     });
 
+    describe('one click on a task while the pane is open (#1407)', () => {
+        const second: Task = { ...task, id: 'second-task', title: 'Call Bob', description: 'About the invoice' };
+        const rowOf = (view: ReturnType<typeof render>, id: string) => view.container.querySelector<HTMLElement>(`[data-task-id="${id}"]`)!;
+        const titleOf = (view: ReturnType<typeof render>, id: string) => rowOf(view, id).querySelector<HTMLElement>('[data-task-view-toggle]')!;
+        const click = (element: Element, detail = 1) => {
+            fireEvent.click(element, { detail });
+            act(() => { vi.advanceTimersByTime(200); });
+        };
+        const paneTitle = (view: ReturnType<typeof render>) => (
+            within(pane(view.container)!).getByRole('combobox', { name: 'Title' })
+        );
+        const detailsOpen = (view: ReturnType<typeof render>, id: string) => titleOf(view, id).getAttribute('aria-expanded');
+
+        beforeEach(() => {
+            vi.useFakeTimers();
+            act(() => useTaskStore.setState({ _allTasks: [task, second] }));
+        });
+        afterEach(() => vi.useRealTimers());
+
+        it.each([
+            ['title', '[data-task-view-toggle]'],
+            ['rest of the row', ''],
+        ])('on the %s shows that task in the pane and leaves the focus in the list', (_, selector) => {
+            const { view } = openPane();
+            act(() => { vi.advanceTimersByTime(200); });
+            const row = rowOf(view, 'second-task');
+            titleOf(view, 'second-task').focus();
+            click(selector ? row.querySelector(selector)! : row);
+
+            expect(paneTitle(view)).toHaveValue('Call Bob');
+            act(() => { vi.advanceTimersByTime(200); });
+            expect(titleOf(view, 'second-task')).toHaveFocus();
+            expect(detailsOpen(view, 'second-task')).toBe('false');
+        });
+
+        it('leaves the open task alone when its own row is clicked', () => {
+            const { view, editor } = openPane();
+            fireEvent.change(within(editor).getByRole('combobox', { name: 'Title' }), { target: { value: 'Plan the trip' } });
+            click(titleOf(view, 'pane-task'));
+
+            expect(paneTitle(view)).toHaveValue('Plan the trip');
+            expect(view.queryByRole('dialog', { name: 'Unsaved changes' })).toBeNull();
+            expect(detailsOpen(view, 'pane-task')).toBe('false');
+        });
+
+        it('asks about unsaved changes first, and Stay keeps them', () => {
+            const { view, editor } = openPane();
+            fireEvent.change(within(editor).getByRole('combobox', { name: 'Title' }), { target: { value: 'Plan the trip' } });
+            click(titleOf(view, 'second-task'));
+
+            const prompt = view.getByRole('dialog', { name: 'Unsaved changes' });
+            expect(paneTitle(view)).toHaveValue('Plan the trip');
+            fireEvent.click(within(prompt).getByRole('button', { name: 'Stay' }));
+            expect(paneTitle(view)).toHaveValue('Plan the trip');
+        });
+
+        it('a second click puts the cursor in the title', () => {
+            const { view } = openPane();
+            click(titleOf(view, 'second-task'));
+            fireEvent.click(titleOf(view, 'second-task'), { detail: 2 });
+            act(() => { vi.advanceTimersByTime(200); });
+
+            expect(paneTitle(view)).toHaveValue('Call Bob');
+            expect(paneTitle(view)).toHaveFocus();
+        });
+
+        it('Enter on a task still toggles its details in the list', () => {
+            const { view } = openPane();
+            click(titleOf(view, 'second-task'), 0);
+
+            expect(paneTitle(view)).toHaveValue('Plan trip');
+            expect(detailsOpen(view, 'second-task')).toBe('true');
+        });
+
+        it('still toggles the details of a done task, which has no editor', () => {
+            act(() => useTaskStore.setState({ _allTasks: [task, { ...second, status: 'done' }] }));
+            const { view } = openPane();
+            click(titleOf(view, 'second-task'));
+
+            expect(paneTitle(view)).toHaveValue('Plan trip');
+            expect(detailsOpen(view, 'second-task')).toBe('true');
+        });
+
+        it.each([
+            ['the pane is closed', true],
+            ['the window is narrow', false],
+        ])('still toggles the details when %s', (_, paneAvailable) => {
+            const view = render(<Screen paneAvailable={paneAvailable} />);
+            click(titleOf(view, 'second-task'));
+
+            expect(pane(view.container)).toBeNull();
+            expect(detailsOpen(view, 'second-task')).toBe('true');
+        });
+
+        it('does nothing on the rest of the row when the pane is closed', () => {
+            const view = render(<Screen />);
+            click(rowOf(view, 'second-task'));
+
+            expect(pane(view.container)).toBeNull();
+            expect(detailsOpen(view, 'second-task')).toBe('false');
+        });
+
+        it('shows the click hint only while a click toggles the details', () => {
+            const { view, editor } = openPane();
+            expect(titleOf(view, 'second-task')).not.toHaveAttribute('title');
+            fireEvent.click(within(editor).getByRole('button', { name: 'Close' }));
+            expect(titleOf(view, 'second-task')).toHaveAttribute('title');
+        });
+    });
+
     it('opens the pane at the field picked from the task menu', async () => {
         const view = render(<Screen />);
         fireEvent.contextMenu(view.container.querySelector('[data-task-id="pane-task"]')!);

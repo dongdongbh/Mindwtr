@@ -75,6 +75,45 @@ test('the list keeps its keys while the pane is open, and e opens the selected t
     await expect(pane(page)).toHaveCount(0);
 });
 
+test('with the pane open one click on another task shows it there, and the keys stay in the list (#1407)', async ({ page }) => {
+    await page.setViewportSize({ width: 1600, height: 800 });
+    await seed(page);
+    await page.goto('/?view=next');
+    await page.getByText('Call the bank', { exact: true }).click();
+    await expect(page.locator('[data-task-id="second"] [data-task-view-toggle]')).toHaveAttribute('aria-expanded', 'true');
+    await expect(pane(page)).toHaveCount(0);
+
+    await page.getByText('Book flights', { exact: true }).dblclick();
+    await expect(title(page)).toHaveValue('Book flights');
+    await page.getByText('Call the bank', { exact: true }).click();
+    await expect(title(page)).toHaveValue('Call the bank');
+    await expect(page.locator('[data-task-id="second"] [data-task-view-toggle]')).toHaveAttribute('aria-expanded', 'false');
+    await expect(title(page)).not.toBeFocused();
+    await page.keyboard.press('j');
+    await page.keyboard.press('e');
+    await expect(title(page)).toHaveValue('Water the plants');
+    await expect(title(page)).toBeFocused();
+
+    const row = page.locator('[data-task-id="first"]');
+    const box = (await row.boundingBox())!;
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height - 4);
+    await expect(title(page)).toHaveValue('Book flights');
+
+    await title(page).fill('Book flights soon');
+    const other = (await page.getByText('Call the bank', { exact: true }).boundingBox())!;
+    await page.mouse.move(other.x + 10, other.y + 5);
+    await page.mouse.down({ clickCount: 1 });
+    await page.mouse.up({ clickCount: 1 });
+    const prompt = page.getByRole('dialog', { name: 'Unsaved changes' });
+    await expect(prompt).toBeVisible();
+    await page.mouse.down({ clickCount: 2 });
+    await page.mouse.up({ clickCount: 2 });
+    await expect(prompt).toBeVisible();
+    await prompt.getByRole('button', { name: 'Discard', exact: true }).click();
+    await expect(title(page)).toHaveValue('Call the bank');
+    await expect.poll(() => readTask(page, 'first')).toMatchObject({ title: 'Book flights' });
+});
+
 test('closing a pane with unsaved changes asks first', async ({ page }) => {
     await page.setViewportSize({ width: 1600, height: 800 });
     await seed(page);

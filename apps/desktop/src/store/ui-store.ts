@@ -247,7 +247,7 @@ export type ProjectNextActionPromptState = {
     sectionTitle?: string;
 };
 
-export type TaskEditorPaneState = { taskId: string; inboxSession: boolean; field?: TaskQuickEditField | null };
+export type TaskEditorPaneState = { taskId: string; inboxSession: boolean; field?: TaskQuickEditField | null; keepListFocus?: boolean };
 
 function readStoredHideDoneChecklistItems(): boolean {
     try {

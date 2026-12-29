@@ -326,6 +326,16 @@ describe('Dialog', () => {
         expect(onClose).not.toHaveBeenCalled();
     });
 
+    it('ignores the second click of a double click that opened the dialog', () => {
+        const { onClose } = renderDialog();
+        const backdrop = getBackdrop();
+
+        fireEvent.mouseDown(backdrop, { detail: 2 });
+        fireEvent.click(backdrop, { detail: 2 });
+
+        expect(onClose).not.toHaveBeenCalled();
+    });
+
     it('keeps the backdrop inert when closeOnBackdrop is off', () => {
         const { onClose } = renderDialog({ closeOnBackdrop: false });
         clickBackdrop(getBackdrop());
