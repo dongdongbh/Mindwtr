@@ -105,8 +105,8 @@ describe('Focus bulk selection', () => {
         useTaskStore.setState({ projects: [project], _allProjects: [project] });
         const view = renderAgenda();
         fireEvent.click(view.getByRole('button', { name: /Today's Focus/ }));
-        fireEvent.click(view.getByRole('button', { name: /^Today\(1\)$/ }));
-        fireEvent.click(view.getByRole('button', { name: /^Upcoming · Next 7 Days\(1\)$/ }));
+        fireEvent.click(view.getByRole('button', { name: /^Today \(1\)$/ }));
+        fireEvent.click(view.getByRole('button', { name: /^Upcoming · Next 7 Days \(1\)$/ }));
         fireEvent.click(view.getByRole('button', { name: 'Select' }));
         fireEvent.click(view.getByRole('button', { name: 'Select All' }));
         expect(view.getByText('2 selected - 2 tasks')).toBeInTheDocument();
@@ -309,7 +309,7 @@ describe('Focus reveals the highlighted task (#1668)', () => {
         const view = renderAgenda();
         highlightTarget();
         await waitFor(() => expect(targetRow(view)).not.toBeNull());
-        fireEvent.click(view.getByRole('button', { name: /^Next Actions\(2\)$/ }));
+        fireEvent.click(view.getByRole('button', { name: /^Next Actions \(2\)$/ }));
         expect(targetRow(view)).toBeNull();
         expect(JSON.parse(window.localStorage.getItem('mindwtr:view:focus:v1') ?? '{}').expandedSections.nextActions).toBe(false);
     });
