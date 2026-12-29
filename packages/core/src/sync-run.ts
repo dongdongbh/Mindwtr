@@ -1488,7 +1488,8 @@ class SharedSyncRunMachine {
         this.logPendingAttachmentUploads('Remote write holds file attachments that are not uploaded', 'remote-write', pending);
         if (this.options.activationProbe && this.backend !== 'cloudkit') assertNoPendingAttachmentUploads(data);
         const previousRemoteData = state.remoteDataForCompare;
-        const outgoing = keepRemoteRowsOfHeldFiles(data, previousRemoteData);
+        const serverWasRead = state.localOnlyUploadFingerprint === null;
+        const outgoing = keepRemoteRowsOfHeldFiles(data, previousRemoteData, serverWasRead && this.backend !== 'cloudkit');
         assertNoPendingAttachmentContentReplacements(this.options.activationProbe || this.backend === 'cloudkit' ? data : outgoing);
         state.heldUploads = findAttachmentsWaitingForUpload(data);
         this.logHeldAttachments(state.heldUploads.length);

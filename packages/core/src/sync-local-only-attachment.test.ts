@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { AppData, Attachment, Project, Task } from './types';
 import { mergeAppData, mergeAppDataWithStats, performSyncCycle } from './sync';
 import { normalizeAppData } from './sync-normalization';
-import { areSyncPayloadsEqual, sanitizeAppDataForRemote } from './sync-helpers';
+import { areSyncPayloadsEqual, keepRemoteRowsOfHeldFiles, sanitizeAppDataForRemote } from './sync-helpers';
 
 const T0 = '2026-07-01T00:00:00.000Z';
 const T1 = '2026-07-02T00:00:00.000Z';
@@ -89,6 +89,23 @@ describe('a file that waits for its upload is not a sync conflict', () => {
     ])('still counts %s that only one side has', (_case, other) => {
         expect(conflicts(library([localOnly, other]), sanitizeAppDataForRemote(library([])))).toEqual({ tasks: 1, projects: 1 });
         expect(conflicts(library([localOnly]), sanitizeAppDataForRemote(library([other])))).toEqual({ tasks: 1, projects: 1 });
+    });
+
+    it('leaves a changed file out of the sent task and project only when the server has no row of it', () => {
+        const changed: Attachment = { ...uploaded, pendingContentUpload: true, contentRev: 2, fileHash: 'ab'.repeat(32) };
+        const synced: Attachment = { ...uploaded, id: 'synced', cloudKey: 'attachments/synced.jpg' };
+        const local = library([synced, changed]);
+        const older = { id: 'y', cloudKey: 'attachments/y.jpg', fileHash: 'cd'.repeat(32) };
+        const sentFiles = (remote: AppData | null) => {
+            const sent = sanitizeAppDataForRemote(keepRemoteRowsOfHeldFiles(local, remote, true));
+            return [sent.tasks[0]!.attachments, sent.projects[0]!.attachments];
+        };
+
+        for (const files of [...sentFiles(library([synced])), ...sentFiles(null)]) expect(files).toEqual([expect.objectContaining({ id: 'synced' })]);
+        for (const files of sentFiles(library([synced, { ...uploaded, ...older }]))) {
+            expect(files).toEqual([expect.objectContaining({ id: 'synced' }), expect.objectContaining(older)]);
+        }
+        expect(conflicts(local, sanitizeAppDataForRemote(library([synced])))).toEqual({ tasks: 0, projects: 0 });
     });
 
     it('counts nothing when the server already has one of two waiting files', () => {

@@ -232,15 +232,21 @@ describe('attachments on Self-Hosted sync while encryption of another sync metho
         expect(getHeldUploadRetryAt()).toBeUndefined();
     });
 
-    it('sends no library that names the new version of a changed file when the server has no row of it', async () => {
+    it('keeps a changed file on this device and out of the sent library when the server has no row of it', async () => {
         const phone = await createPhone(keptStates[0]![1], true);
         phone.memory.put(TARGET, LOCAL_BYTES);
-        phone.library.local = libraryWith({ ...toUpload, cloudKey: 'attachments/x.txt', fileHash: 'ab'.repeat(32), contentRev: 2, pendingContentUpload: true });
+        const changed = { cloudKey: 'attachments/x.txt', fileHash: 'ab'.repeat(32), contentRev: 2, pendingContentUpload: true };
+        phone.library.local = libraryWith({ ...toUpload, ...changed });
+        phone.library.local.tasks.push({ ...phone.library.local.tasks[0]!, id: 'typed-here', attachments: [] });
 
-        expect(await phone.sync()).toMatchObject({ success: false, error: expect.stringContaining('Attachment upload incomplete') });
+        expect(await phone.sync()).toMatchObject({ success: true });
 
         expect(phone.put).not.toHaveBeenCalled();
-        expect(phone.library.writes).toBe(0);
+        expect(phone.library.server?.tasks.map((task) => task.id).sort()).toEqual(['t', 'typed-here']);
+        expect(phone.library.server?.tasks.flatMap((task) => task.attachments ?? [])).toEqual([]);
+        const kept = phone.library.local.tasks.find((task) => task.id === 't')!.attachments![0]!;
+        expect(kept).toMatchObject({ uri: TARGET, ...changed });
+        expect(getAttachmentUploadNoteKey(kept)).toBe('attachments.heldByEncryption');
     });
 
     it('uploads the file at the next sync after the encryption is off', async () => {
