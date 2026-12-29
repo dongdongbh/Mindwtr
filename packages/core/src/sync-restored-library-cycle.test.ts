@@ -1089,11 +1089,12 @@ describe('a backup is restored on a phone that does not have the attached file',
         }
     });
 
+    const AWAY_EDIT = '0'.repeat(16) + 'a'.repeat(48);
     it.each([
         ['a file with the time of before the restore', {}, {}, 'a'.repeat(64)],
-        ['a file that changed after the restore', { contentMtimeMs: Date.parse(STAMP) + 1 }, {}, '0'.repeat(64)],
-        ['an owner that was changed after the restore', {}, { updatedAt: '2026-07-02T00:00:00.000Z', revBy: 'computer' }, '0'.repeat(64)],
-        ['an owner that was never restored', {}, { revBy: 'computer' }, '0'.repeat(64)],
+        ['a file that changed after the restore', { contentMtimeMs: Date.parse(STAMP) + 1 }, {}, AWAY_EDIT],
+        ['an owner that was changed after the restore', {}, { updatedAt: '2026-07-02T00:00:00.000Z', revBy: 'computer' }, AWAY_EDIT],
+        ['an owner that was never restored', {}, { revBy: 'computer' }, AWAY_EDIT],
     ])('takes the missing file for an old copy only when the row is as version 1.4.1 restored it: %s', async (_label, row, owner, expected) => {
         const waiting: Attachment = {
             ...neverUploaded, cloudKey: 'attachments/x.pdf', fileHash: 'a'.repeat(64), contentMtimeMs: Date.parse(STAMP), contentSize: 3, pendingContentUpload: true, ...row,
@@ -1260,6 +1261,60 @@ describe.each(['WebDAV', 'File Sync', 'Self-Hosted', 'Dropbox'] as const)('the f
         for (const device of [editor, other]) expect(contentOn(device)).toEqual(EDIT);
         expect([editor.errors, other.errors]).toEqual([[], []]);
         expect(lines.filter((line) => line.context?.releaseCheck === 'v1.4.2/away-edit-returned')).toHaveLength(what === 'the folder' || !downloadsWithoutOpening ? 1 : 0);
+    });
+
+    it.each([false, true].flatMap((otherEditsFirst) => [1, 3].map((laterEdits) => ({ otherEditsFirst, laterEdits }))))('gives way to a version that came to the sync location while the folder was away, other device edits before $otherEditsFirst, edits later $laterEdits', async ({ otherEditsFirst, laterEdits }) => {
+        const { server, editor, other } = await openWaitingEdit();
+        const newDevice = createDevice(server, { name: 'tablet', data: library([]), encrypted: false, newLocation: false, usesFileSync: method === 'File Sync',
+            ...(method === 'Self-Hosted' || method === 'Dropbox' ? { service: method, mergingServer: method === 'Self-Hosted' } : {}) });
+        const comeBack = takeAway(editor, 'the folder');
+        if (otherEditsFirst) {
+            edit(other, OTHER);
+            await syncLater(other);
+        }
+        await syncLater(editor, editor);
+        const laterVersion = (count: number) => new Uint8Array([7, 7, 7, 7, count]);
+        for (let count = 1; count <= laterEdits; count += 1) {
+            edit(other, laterVersion(count));
+            await syncLater(other, editor);
+        }
+        const { writes } = server;
+        const storedFiles = () => [...server.files.values(), ...server.folder.values()].map(({ bytes }) => String(bytes));
+        const storedBefore = storedFiles();
+        comeBack();
+        const lines: LogPayload[] = [];
+        setLogger((payload) => { lines.push(payload); });
+        try { await syncLater(editor, other, editor, other, newDevice); } finally { setLogger(consoleLogger); }
+
+        for (const device of [editor, other]) expect(contentOn(device)).toEqual(laterVersion(laterEdits));
+        if (downloadsWithoutOpening) expect(contentOn(newDevice)).toEqual(laterVersion(laterEdits));
+        expect(server.writes).toBe(writes);
+        expect(storedFiles()).toEqual(storedBefore);
+        expect(lines.map((line) => line.context?.releaseCheck)).not.toContain('v1.4.2/away-edit-returned');
+        expect(attachmentOf(editor.data)).toMatchObject({ localStatus: 'available', fileHash: await computeSha256Hex(laterVersion(laterEdits)) });
+        expect([editor.errors, other.errors, newDevice.errors]).toEqual([[], [], []]);
+    });
+
+    it.each([
+        ['another name', { title: 'renamed.pdf' }],
+        ['another version number', { contentRev: 7 }],
+    ])('still uploads the edit when the row at the sync location only gets %s while the folder is away', async (_label, change) => {
+        const { server, editor, other } = await openWaitingEdit();
+        const comeBack = takeAway(editor, 'the folder');
+        await syncLater(editor);
+        const { fileHash } = attachmentOf(server.document!)!;
+        vi.setSystemTime(Date.now() + DAY);
+        const updatedAt = new Date().toISOString();
+        other.data = { ...other.data, tasks: other.data.tasks.map((item) => ({
+            ...item, updatedAt, rev: (item.rev ?? 0) + 1, revBy: 'phone', attachments: item.attachments?.map((attachment) => ({ ...attachment, ...change, updatedAt })),
+        })) };
+        await syncLater(other, editor);
+        expect(attachmentOf(editor.data)).toMatchObject({ ...change, fileHash, localStatus: 'missing' });
+        comeBack();
+        await syncLater(editor, other, editor, other);
+
+        for (const device of [editor, other]) expect(contentOn(device)).toEqual(EDIT);
+        expect([editor.errors, other.errors]).toEqual([[], []]);
     });
 
     it('keeps the edit when the task is opened while the file is away', async () => {
