@@ -399,6 +399,22 @@ describe('getTaskRowMetaValidUntil', () => {
         expect(buildTaskRowMeta({ ...input, now: midnight }).parts.find((part) => part.kind === 'start')?.text).toBe('Start: Today');
     });
 
+    it('counts the days of a waiting row anew at local midnight, only for a list that shows Waiting since', () => {
+        const before = new Date(2026, 10, 10, 23, 59);
+        const midnight = new Date(2026, 10, 11);
+        const row = task({ status: 'waiting', waitingSince: new Date(2026, 10, 8, 9).toISOString() });
+        const withoutAge = { ...features, taskAge: false };
+        expect(getTaskRowMetaValidUntil(row, before, withoutAge)).toBeNull();
+        expect(getTaskRowMetaValidUntil(row, before, withoutAge, { waitingSince: true })).toBe(midnight.getTime());
+        expect(getTaskRowMetaValidUntil(task({}), before, withoutAge, { waitingSince: true })).toBeNull();
+        const input = { task: row, lookup: {}, features: withoutAge, language: 'en' as const, dateFormatting: {}, t };
+        expect(buildTaskRowMeta({ ...input, now: before }).parts).toEqual([]);
+        const shown = buildTaskRowMeta({ ...input, waitingSince: true, now: before });
+        expect(shown.parts).toMatchObject([{ kind: 'waitingSince', text: expect.stringMatching(/^Waiting since .+ · 2 days$/), detail: false }]);
+        expect(shown.accessibilityLabel).toContain(shown.parts[0].text);
+        expect(buildTaskRowMeta({ ...input, waitingSince: true, now: midnight }).parts[0].text).toMatch(/ · 3 days$/);
+    });
+
     it('keeps an earlier due-tone transition ahead of the wording midnight', () => {
         const before = new Date(2026, 10, 10, 23, 59);
         const due = new Date(2026, 10, 10, 23, 59, 20);

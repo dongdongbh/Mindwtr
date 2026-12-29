@@ -1635,6 +1635,8 @@ const MENU_READS: Record<string, (input: never) => Reply> = {
     projectAreaManager: () => contract.getProjectAreaManager(),
     areaRenameCheck: (input) => contract.checkAreaRename(input),
     waiting: (input) => contract.getWaitingView(input),
+    person: (input) => contract.getPersonPage(input),
+    personOrder: (input) => contract.getPersonPageOrder(input),
     someday: (input) => contract.getSomedayView(input),
     reference: (input) => contract.getReferenceView(input),
     done: (input) => contract.getDoneView(input),

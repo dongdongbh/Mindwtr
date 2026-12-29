@@ -1,10 +1,16 @@
 import { useCallback, useId, useMemo, useState, type ReactNode } from 'react';
 import { Search } from 'lucide-react';
 import {
+    EMPTY_PERSON_AGENDA_ORDERS,
+    PERSON_AGENDA_ORDER_STORAGE_KEY,
+    PERSON_LATER_OPEN_STORAGE_KEY,
+    applyPersonAgendaOrder,
     buildPersonSearchQuery,
     getPersonAgenda,
     getPersonNameKey,
     normalizePersonName,
+    rememberPersonAgendaOrder,
+    sanitizePersonAgendaOrders,
     tFallback,
     useTaskStore,
     type Task,
@@ -13,13 +19,6 @@ import { ErrorBoundary } from '../ErrorBoundary';
 import { useLanguage } from '../../contexts/language-context';
 import { useLocalDayKey } from '../../hooks/useLocalDayKey';
 import { usePersistedViewState } from '../../hooks/usePersistedViewState';
-import {
-    EMPTY_PERSON_AGENDA_ORDERS,
-    PERSON_AGENDA_ORDER_STORAGE_KEY,
-    applyPersonAgendaOrder,
-    rememberPersonAgendaOrder,
-    sanitizePersonAgendaOrders,
-} from '../../lib/person-agenda-order';
 import { AgendaCollapsibleSection } from './agenda/AgendaSections';
 import { DRAG_HANDLE_SPACER, SortableStoreTaskRow } from './list/SortableStoreTaskRow';
 import { TaskReorderArea } from './list/TaskReorderArea';
@@ -28,7 +27,6 @@ import { useTaskListScope } from './list/task-list-scope';
 import { LIST_END_GAP } from './list/list-toolbar';
 import { cn } from '../../lib/utils';
 
-const LATER_OPEN_STORAGE_KEY = 'mindwtr:view:person:later-open:v1';
 const SECTION_HEADING = 'text-sm uppercase tracking-wide text-foreground/90';
 
 const sanitizeOpen = (value: unknown, fallback: boolean) => (typeof value === 'boolean' ? value : fallback);
@@ -122,7 +120,7 @@ export function PersonView({ personName }: { personName: string }) {
         sanitizePersonAgendaOrders,
     );
     const discuss = useMemo(() => applyPersonAgendaOrder(agenda.discuss, orders[personKey]), [agenda.discuss, orders, personKey]);
-    const [laterOpen, setLaterOpen] = usePersistedViewState(LATER_OPEN_STORAGE_KEY, false, sanitizeOpen);
+    const [laterOpen, setLaterOpen] = usePersistedViewState(PERSON_LATER_OPEN_STORAGE_KEY, false, sanitizeOpen);
     const orderedTasks = useMemo(
         () => [...agenda.waiting, ...discuss, ...(laterOpen ? agenda.later : [])],
         [agenda.waiting, agenda.later, discuss, laterOpen],
