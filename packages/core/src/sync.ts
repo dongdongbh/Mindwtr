@@ -1031,6 +1031,8 @@ export function* mergeAppDataWithStatsPass(local: AppData, incoming: AppData, op
                 && attachment.localStatus !== 'missing'
                 && !!sanitizeMergedAttachmentUri(attachment.uri);
         };
+        const hasOwnContent = (attachment: Attachment): boolean => hasAvailableUri(attachment)
+            || Boolean(attachment.cloudKey && (attachment.fileHash || attachment.pendingContentUpload !== true));
         const resolveCloudKey = (
             mergedAttachment: Attachment,
             localAttachment?: Attachment,
@@ -1076,14 +1078,16 @@ export function* mergeAppDataWithStatsPass(local: AppData, incoming: AppData, op
             }
             const localRev = localAttachment.contentRev ?? 0;
             const incomingRev = incomingAttachment.contentRev ?? 0;
-            const contentSource = localRev === incomingRev
+            const localHoldsPendingContent = localAttachment.pendingContentUpload === true && hasOwnContent(localAttachment);
+            const uploadedCopy = !hasOwnContent(localAttachment) && incomingAttachment.cloudKey
+                ? incomingAttachment
+                : !hasOwnContent(incomingAttachment) && localAttachment.cloudKey ? localAttachment : undefined;
+            const contentSource = uploadedCopy ?? (localRev === incomingRev
                 ? winner
-                : (localRev > incomingRev ? localAttachment : incomingAttachment);
+                : (localRev > incomingRev ? localAttachment : incomingAttachment));
             const contentRev = contentSource.contentRev;
 
 
-            const localHoldsPendingContent = localAttachment.pendingContentUpload === true
-                && (hasAvailableUri(localAttachment) || Boolean(localAttachment.cloudKey && localAttachment.fileHash));
             const localPendingCandidateWon = localHoldsPendingContent
                 && contentSource === localAttachment;
             const fileHash = localPendingCandidateWon

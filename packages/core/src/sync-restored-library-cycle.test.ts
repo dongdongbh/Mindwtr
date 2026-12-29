@@ -33,7 +33,7 @@ type Server = { document: AppData | null; writes: number; files: Map<string, { b
 
 const createServer = (): Server => ({ document: null, writes: 0, files: new Map() });
 
-const createDevice = (server: Server, options: { name: string; data: AppData; encrypted: boolean; newLocation: boolean; hasFile?: boolean; refusesUploads?: boolean; mergingServer?: boolean }) => {
+const createDevice = (server: Server, options: { name: string; data: AppData; encrypted: boolean; newLocation: boolean; hasFile?: boolean; refusesUploads?: boolean; mergingServer?: boolean; checksFilesEverySync?: boolean }) => {
     const memory = createMemoryFileSystem();
     const { log } = createRecordingLog();
     const material = options.encrypted ? MATERIAL : null;
@@ -132,7 +132,7 @@ const createDevice = (server: Server, options: { name: string; data: AppData; en
                         ),
                     },
                 }),
-                shouldRunAttachmentPhase: (data) => files.hasPendingAttachmentSyncWork(data),
+                shouldRunAttachmentPhase: (data) => options.checksFilesEverySync === true || files.hasPendingAttachmentSyncWork(data),
                 requestFollowUp: () => undefined,
                 requestFollowUpAfter: () => undefined,
                 formatErrorMessage: (error) => (error instanceof Error ? error.message : String(error)),
@@ -271,6 +271,36 @@ describe('full sync cycles after a backup of a computer is loaded on a phone', (
             expect(device.memory.read(attachmentOf(device.data)!.uri)).toEqual(BYTES);
         }
     });
+
+    it.each((['before', 'after'] as const).flatMap((when) => (['phone', 'computer'] as const).map((first) => ({ when, first }))))(
+        'a restore without the file never replaces the newer file of the computer: replaced $when the restore, $first syncs first',
+        async ({ when, first }) => {
+            const newer = new Uint8Array([9, 9, 9, 9, 9]);
+            const server = createServer();
+            const options = { encrypted: false, newLocation: false, checksFilesEverySync: true };
+            const computer = createDevice(server, { name: 'computer', data: library([task('with-file', [neverUploaded])]), hasFile: true, ...options });
+            const phone = createDevice(server, { name: 'phone', data: library([]), ...options });
+            const syncBoth = async (devices: ReturnType<typeof createDevice>[], rounds: number) => {
+                for (let round = 0; round < rounds; round += 1) for (const device of devices) {
+                    vi.setSystemTime(Date.now() + 60_000);
+                    await device.sync();
+                }
+            };
+            await syncBoth([computer, phone], 3);
+            if (when === 'before') computer.memory.put(FILE, newer);
+            vi.setSystemTime(Date.now() + 60_000);
+            phone.data = await markMissingLocalAttachmentFiles(
+                applyImportSource('backup', phone.data, validateBackupJson(serializeBackupData(library([task('with-file', [{ ...neverUploaded, uri: '' }])]))).data!).data as AppData,
+                async () => 'confirmed-not-found',
+            );
+            if (when === 'after') computer.memory.put(FILE, newer);
+            await syncBoth(first === 'phone' ? [phone, computer] : [computer, phone], 4);
+
+            expect([...phone.errors, ...computer.errors]).toEqual([]);
+            expect(server.files.get('attachments/x.pdf')?.bytes).toEqual(newer);
+            for (const device of [phone, computer]) expect(device.memory.read(attachmentOf(device.data)!.uri)).toEqual(newer);
+        },
+    );
 
     it.each([false, true])('stops writing after the update when the restored attachment of an older version waits in Trash without a checksum, server merges %s', async (mergingServer) => {
         const uploaded: Attachment = { ...neverUploaded, cloudKey: 'attachments/x.pdf', fileHash: 'a'.repeat(64), contentRev: 1 };
