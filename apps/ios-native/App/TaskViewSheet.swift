@@ -2419,9 +2419,11 @@ enum NativeLinkQuestion {
     static func ask(_ href: String, type: String, labels: CoreObject, answered: @escaping (Answer) -> Void) {
         guard shown == nil else { return }
         let alert = UIAlertController(title: labels.text("links.askTitle"), message: href, preferredStyle: .alert)
-        alert.addAction(UIAlertAction(title: labels.text("common.open"), style: .default) { _ in answered(.open) })
-        alert.addAction(UIAlertAction(title: labels.text("links.alwaysOpen").replacingOccurrences(of: "{{type}}", with: type),
-                                      style: .default) { _ in answered(.always) })
+        let open = UIAlertAction(title: labels.text("common.open"), style: .default) { _ in answered(.open) }
+        let always = UIAlertAction(title: labels.text("links.alwaysOpen").replacingOccurrences(of: "{{type}}", with: type),
+                                   style: .default) { _ in answered(.always) }
+        let openStaysInSightNextToCancel = UIApplication.shared.preferredContentSizeCategory.isAccessibilityCategory
+        for action in openStaysInSightNextToCancel ? [always, open] : [open, always] { alert.addAction(action) }
         let cancel = UIAlertAction(title: labels.text("common.cancel"), style: .cancel) { _ in answered(.cancel) }
         alert.addAction(cancel)
         alert.preferredAction = cancel
