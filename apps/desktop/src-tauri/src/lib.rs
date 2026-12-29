@@ -198,8 +198,8 @@ mod app_lock;
 use config::read_config_toml;
 pub(crate) use config::{
     emit_keyring_fallback_warning, lock_config_read_modify_write, parse_toml_string_value,
-    read_bound_credential, read_config, update_bound_credential, write_config_files,
-    CredentialSecretUpdate, CredentialService,
+    read_bound_credential, read_config, read_config_without_password_store,
+    update_bound_credential, write_config_files, CredentialSecretUpdate, CredentialService,
 };
 #[cfg(test)]
 use install::parse_flatpak_install_channel;
@@ -2184,7 +2184,7 @@ pub fn run() {
             #[cfg(target_os = "windows")]
             install::configure_store_attachment_access(app.handle());
 
-            let config = read_config(&app.handle());
+            let config = read_config_without_password_store(app.handle());
 
 
             autostart::migrate_autostart_entry_if_pending(&app.handle());
