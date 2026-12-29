@@ -5,7 +5,7 @@ import { createCalendarLocaleDates, getProjectedRecurrenceDisplayLabel, hasTimeC
 import { cn } from '../../../lib/utils';
 import { reportError } from '../../../lib/report-error';
 import { setCalendarTaskDragData } from '../../../lib/calendar-task-drag';
-import { TimeInput } from '../../ui/TimeInput';
+import { TimeInput, refuseWrongTime } from '../../ui/TimeInput';
 import type { DesktopCalendarController } from './useDesktopCalendarController';
 
 type CalendarSelectedDayPanelController = Pick<
@@ -273,7 +273,9 @@ export function CalendarSelectedDayPanel({ controller }: CalendarSelectedDayPane
                                                 <button
                                                     type="button"
                                                     className="h-8 rounded bg-primary px-2 text-xs text-primary-foreground"
-                                                    onClick={commitEditScheduledTime}
+                                                    onClick={(event) => {
+                                                        if (!refuseWrongTime(event.currentTarget.parentElement)) commitEditScheduledTime();
+                                                    }}
                                                 >
                                                     {t('common.save')}
                                                 </button>

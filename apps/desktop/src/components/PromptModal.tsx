@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useState, type KeyboardEvent, type MouseEvent } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react';
 import { normalizeTimeSpentMinutes, tFallback } from '@mindwtr/core';
 import { useLanguage } from '../contexts/language-context';
 import { useNativeDateInputLocale } from '../hooks/use-native-date-input-locale';
@@ -9,7 +9,7 @@ import {
     splitDateTimeLocal,
 } from '../lib/datetime-local-value';
 import { DateField } from './ui/DateField';
-import { TimeInput } from './ui/TimeInput';
+import { TimeInput, refuseWrongTime } from './ui/TimeInput';
 import { AutocompleteTextInput } from './ui/AutocompleteTextInput';
 import { Button } from './ui/Button';
 import { Dialog, DialogBody, DialogHeader } from './ui/Dialog';
@@ -99,7 +99,9 @@ export function PromptModal({
     const showValidation = !allowEmptyConfirm && hasInteracted && !hasValue;
 
 
+    const dateTimeFieldsRef = useRef<HTMLDivElement>(null);
     const confirmWithValue = () => {
+        if (refuseWrongTime(dateTimeFieldsRef.current)) return;
         if (numericField) {
             onConfirm(value, normalizeTimeSpentMinutes(Number(numericDraft)));
         } else {
@@ -153,7 +155,7 @@ export function PromptModal({
                 {inputType === 'datetime-local' ? (
 
 
-                    <div onKeyDown={handleFieldKeyDown}>
+                    <div ref={dateTimeFieldsRef} onKeyDown={handleFieldKeyDown}>
                     <DateField
                         autoFocus
                         t={t}

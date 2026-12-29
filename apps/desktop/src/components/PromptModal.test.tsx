@@ -55,6 +55,24 @@ describe('PromptModal browse', () => {
     });
 });
 
+describe('PromptModal wrong time', () => {
+    it('stays open with the cursor in the time field until the time is right', () => {
+        const onConfirm = vi.fn();
+        render(<PromptModal {...baseProps} inputType="datetime-local" defaultValue="2026-11-10T09:00" onConfirm={onConfirm} />);
+        const time = screen.getByRole('textbox', { name: 'Time' });
+        fireEvent.focus(time);
+        fireEvent.change(time, { target: { value: '25:00' } });
+        fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+        expect(onConfirm).not.toHaveBeenCalled();
+        expect(time).toHaveFocus();
+        expect(time).toHaveValue('25:00');
+
+        fireEvent.change(time, { target: { value: '15:00' } });
+        fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+        expect(onConfirm).toHaveBeenCalledExactlyOnceWith('2026-11-10T15:00');
+    });
+});
+
 describe('PromptModal refused value', () => {
     it('keeps confirm off and says why while validate refuses the typed value', () => {
         const onConfirm = vi.fn();
