@@ -10531,12 +10531,12 @@ globalThis.standStore = useTaskStore;
         permissionGranted: () => true,
         apply: (json) => { localizedApplied.push(JSON.parse(json)); },
         cleanupRn: () => 0,
-        notificationStrings: () => ({ channelName: 'Mindwtr-Erinnerungen', notificationActions: { complete: 'Erledigen', snooze: 'Schlummern', dismiss: 'Schließen' } }),
+        notificationStrings: () => ({ channelName: 'Mindwtr-Erinnerungen', notificationActions: { complete: 'Erledigt', snooze: 'Schlummern', dismiss: 'Schließen' } }),
     });
     await localized.cycle(false);
     await localized.snooze({ key: 'snooze:l', id: 1073741901, fireAtMs: 5, repeat: 'once', details: {}, replacing: null });
     assert.deepEqual(localizedApplied.map(({ channelName, notificationActions }) => [channelName, notificationActions]),
-        [0, 1].map(() => ['Mindwtr-Erinnerungen', { complete: 'Erledigen', snooze: 'Schlummern', dismiss: 'Schließen' }]), 'cycles and snoozes carry the app-language channel and action labels');
+        [0, 1].map(() => ['Mindwtr-Erinnerungen', { complete: 'Erledigt', snooze: 'Schlummern', dismiss: 'Schließen' }]), 'cycles and snoozes carry the app-language channel and action labels');
     const hostEntry = readFileSync(resolve(app, 'bundle/host-entry.ts'), 'utf8');
     assert.match(hostEntry, /notificationStrings: \(\) => \{\s+const read = contract\.getStrings\(\{ keys: \['os\.notification\.reminderChannel', 'os\.notification\.complete', 'os\.notification\.snooze', 'common\.dismiss'\] \}\);\s+const strings: Record<string, string> = read\.ok \? read\.value\.strings : \{\};\s+const button = \(key: string, english: string\) => \(strings\[key\] \?\? english\)\.toLocaleUpperCase\(read\.ok \? read\.value\.language : 'en'\);/,
         'the reminder labels come from core in the app language, fall back to English when strings are unavailable, and keep RN\'s upper-case buttons');

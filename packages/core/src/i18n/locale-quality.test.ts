@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { hasMixedEnglishText, hasTranslatableEnglishText } from './locale-quality';
 import { en } from './locales/en';
 import { koOverrides } from './locales/ko';
+import { deOverrides } from './locales/de';
 
 describe('mixed-English locale quality', () => {
     it.each([
@@ -55,5 +56,11 @@ describe('mixed-English locale quality', () => {
         expect(hasTranslatableEnglishText('Focus')).toBe(true);
         expect(hasTranslatableEnglishText('Thinking')).toBe(true);
         expect(hasTranslatableEnglishText('Window decorations')).toBe(true);
+    });
+});
+
+describe('German completion wording', () => {
+    it('uses the status word on the reminder button', () => {
+        expect(deOverrides['os.notification.complete']).toBe(deOverrides['status.done']);
     });
 });
