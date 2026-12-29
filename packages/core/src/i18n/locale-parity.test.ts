@@ -113,9 +113,24 @@ describe('locale parity', () => {
         expect(translations['settings.aiRequestTimeoutSeconds']).toContain('{{seconds}}');
     });
 
+    it.each(locales)('keeps the question before a link to another app translated in %s', (lang) => {
+        const translations = translationsByLocale[lang];
+        for (const key of ['links.refused', 'links.askTitle', 'links.alwaysOpen', 'links.alwaysOpenList']) {
+            expect(translations[key], key).toBeTruthy();
+        }
+        expect(translations['links.alwaysOpen']).toContain('{{type}}');
+    });
+
     it.each(locales)('keeps the selected-task CSV action translated in %s', (lang) => {
         expect(translationsByLocale[lang]['bulk.exportCsv']).toBeTruthy();
     });
+
+    it.each([['en', en], ...Object.entries(translationsByLocale)] as Array<[string, Record<string, string>]>)(
+        'sends the owner of a damaged database to the page that restores snapshots in %s', (_lang, translations) => {
+            const text = translations['dataFolder.reasonSourceDamaged'];
+            if (text) expect(text).toContain(`${translations['settings.title']} › ${translations['settings.sync']}`);
+        },
+    );
 
     it.each(fullParityLocales)('keeps %s in full key parity with English', (lang) => {
         const englishKeys = Object.keys(en);

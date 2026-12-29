@@ -362,6 +362,10 @@ export const itOverrides: Record<string, string> = {
         'markdown.copyLink': "Copia link",
         'markdown.openLinkFailed': "Impossibile aprire questo link. Verifica che l’app corrispondente sia installata. Puoi copiare il link e aprirlo lì.",
         'markdown.copyLinkFailed': "Impossibile copiare questo link.",
+        'links.refused': "Mindwtr non ha aperto questo link perché potrebbe non essere sicuro.",
+        'links.askTitle': "Aprire questo link in un’altra app?",
+        'links.alwaysOpen': "Apri sempre i link «{{type}}»",
+        'links.alwaysOpenList': "Link che si aprono senza chiedere",
 
 
         'nav.main': 'Principale',

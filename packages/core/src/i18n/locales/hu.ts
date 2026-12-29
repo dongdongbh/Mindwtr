@@ -312,7 +312,7 @@ export const huOverrides: Record<string, string> = {
     'dataFolder.troubleTitle': "A Mindwtr nem tudja megnyitni az adatmappáját",
     'dataFolder.reasonSourceChanged': "Az adatai megváltoztak az áthelyezés közben.",
     'dataFolder.reasonCopyDiffers': "A másolat nem egyezett az eredetivel. Lehet, hogy az új meghajtó hibás.",
-    'dataFolder.reasonSourceDamaged': "A jelenlegi mappájában lévő adatbázis megsérült. Először állítson vissza egy pillanatképet a Beállítások › Adatok menüben.",
+    'dataFolder.reasonSourceDamaged': "A jelenlegi mappájában lévő adatbázis megsérült. Először állítson vissza egy pillanatképet a Beállítások › Szinkronizálás menüben.",
     'dataFolder.reasonSourceHasLink': "Az adatmappája parancsikont vagy más helyre mutató hivatkozást tartalmaz. Először cserélje le a valódi mappára.",
     'dataFolder.reasonNotEnoughSpace': "Nincs elég szabad hely az új meghajtón.",
     'dataFolder.reasonNotWritable': "A Mindwtr nem tud írni az új mappába.",

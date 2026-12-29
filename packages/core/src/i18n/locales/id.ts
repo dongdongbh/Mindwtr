@@ -277,7 +277,7 @@ export const idOverrides: Record<string, string> = {
     'dataFolder.troubleTitle': "Mindwtr tidak dapat membuka folder data Anda",
     'dataFolder.reasonSourceChanged': "Data Anda berubah selama pemindahan.",
     'dataFolder.reasonCopyDiffers': "Salinan tidak sama dengan aslinya. Drive baru mungkin bermasalah.",
-    'dataFolder.reasonSourceDamaged': "Basis data di folder Anda saat ini rusak. Pulihkan snapshot di Pengaturan › Data terlebih dahulu.",
+    'dataFolder.reasonSourceDamaged': "Basis data di folder Anda saat ini rusak. Pulihkan snapshot di Pengaturan › Sinkronisasi terlebih dahulu.",
     'dataFolder.reasonSourceHasLink': "Folder data Anda berisi pintasan atau tautan ke lokasi lain. Ganti dengan folder yang sebenarnya terlebih dahulu.",
     'dataFolder.reasonNotEnoughSpace': "Ruang kosong di drive baru tidak cukup.",
     'dataFolder.reasonNotWritable': "Mindwtr tidak dapat menulis ke folder baru.",

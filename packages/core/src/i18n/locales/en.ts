@@ -279,7 +279,7 @@ const labels = {
     'dataFolder.troubleTitle': "Mindwtr cannot open your data folder",
     'dataFolder.reasonSourceChanged': "Your data changed during the move.",
     'dataFolder.reasonCopyDiffers': "The copy was not the same as the original. The new drive may have a fault.",
-    'dataFolder.reasonSourceDamaged': "The database in your current folder is damaged. Restore a snapshot in Settings › Data first.",
+    'dataFolder.reasonSourceDamaged': "The database in your current folder is damaged. Restore a snapshot in Settings › Sync first.",
     'dataFolder.reasonSourceHasLink': "Your data folder contains a shortcut or link to another place. Replace it with the real folder first.",
     'dataFolder.reasonNotEnoughSpace': "There is not enough free space on the new drive.",
     'dataFolder.reasonNotWritable': "Mindwtr cannot write to the new folder.",

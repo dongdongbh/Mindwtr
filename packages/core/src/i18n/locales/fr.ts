@@ -292,7 +292,7 @@ export const frOverrides: Record<string, string> = {
     'dataFolder.troubleTitle': "Mindwtr ne peut pas ouvrir votre dossier de données",
     'dataFolder.reasonSourceChanged': "Vos données ont changé pendant le déplacement.",
     'dataFolder.reasonCopyDiffers': "La copie n’était pas identique à l’original. Le nouveau lecteur a peut-être un défaut.",
-    'dataFolder.reasonSourceDamaged': "La base de données de votre dossier actuel est endommagée. Restaurez d’abord un snapshot dans Paramètres › Données.",
+    'dataFolder.reasonSourceDamaged': "La base de données de votre dossier actuel est endommagée. Restaurez d’abord un snapshot dans Paramètres › Synchronisation.",
     'dataFolder.reasonSourceHasLink': "Votre dossier de données contient un raccourci ou un lien vers un autre emplacement. Remplacez-le d’abord par le vrai dossier.",
     'dataFolder.reasonNotEnoughSpace': "Il n’y a pas assez d’espace libre sur le nouveau lecteur.",
     'dataFolder.reasonNotWritable': "Mindwtr ne peut pas écrire dans le nouveau dossier.",

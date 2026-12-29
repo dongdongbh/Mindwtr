@@ -312,7 +312,7 @@ export const esOverrides: Record<string, string> = {
     'dataFolder.troubleTitle': "Mindwtr no puede abrir tu carpeta de datos",
     'dataFolder.reasonSourceChanged': "Tus datos cambiaron durante el traslado.",
     'dataFolder.reasonCopyDiffers': "La copia no era igual que el original. Puede que la unidad nueva tenga un fallo.",
-    'dataFolder.reasonSourceDamaged': "La base de datos de tu carpeta actual está dañada. Restaura primero una instantánea en Ajustes › Datos.",
+    'dataFolder.reasonSourceDamaged': "La base de datos de tu carpeta actual está dañada. Restaura primero una instantánea en Ajustes › Sincronizar.",
     'dataFolder.reasonSourceHasLink': "Tu carpeta de datos contiene un acceso directo o un enlace a otro sitio. Reemplázalo primero por la carpeta real.",
     'dataFolder.reasonNotEnoughSpace': "No hay suficiente espacio libre en la unidad nueva.",
     'dataFolder.reasonNotWritable': "Mindwtr no puede escribir en la carpeta nueva.",

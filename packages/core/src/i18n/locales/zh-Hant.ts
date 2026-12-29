@@ -305,7 +305,7 @@ export const zhHant: Record<string, string> = {
     'dataFolder.troubleTitle': "Mindwtr 無法開啟你的資料資料夾",
     'dataFolder.reasonSourceChanged': "你的資料在移動期間發生了變更。",
     'dataFolder.reasonCopyDiffers': "副本與原始內容不一致。新磁碟可能有故障。",
-    'dataFolder.reasonSourceDamaged': "目前資料夾中的資料庫檔案已損毀。請先在設定 › 資料中恢復快照。",
+    'dataFolder.reasonSourceDamaged': "目前資料夾中的資料庫檔案已損毀。請先在設定 › 同步中恢復快照。",
     'dataFolder.reasonSourceHasLink': "你的資料資料夾包含指向其他位置的捷徑或連結。請先將其替換為真實的資料夾。",
     'dataFolder.reasonNotEnoughSpace': "新磁碟上的可用空間不足。",
     'dataFolder.reasonNotWritable': "Mindwtr 無法寫入新資料夾。",
