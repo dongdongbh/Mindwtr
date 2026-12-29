@@ -21,6 +21,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import java.net.URLEncoder
 import java.security.MessageDigest
 import org.json.JSONObject
+import tech.dongdongbh.mindwtr.androidwidget.WidgetPayloadStore
 import tech.dongdongbh.mindwtr.pilot.core.AppSearchIndexNotFilled
 import tech.dongdongbh.mindwtr.pilot.core.CoreHost
 import tech.dongdongbh.mindwtr.pilot.core.MindwtrAppSearchDoc
@@ -63,7 +64,7 @@ internal fun untitledItem(id: String, scheme: String): MindwtrAppSearchDoc? {
   return MindwtrAppSearchDoc(id, kind, "", null, null, null, "$scheme://open?$kind=${URLEncoder.encode(item, "UTF-8").replace("+", "%20")}")
 }
 
-internal fun launcherAnswer(allowed: Boolean, path: List<String>, search: String?, savedId: String?, scheme: String,
+internal fun launcherAnswer(allowed: Boolean, appLocked: Boolean?, path: List<String>, search: String?, savedId: String?, scheme: String,
   find: (title: String?, id: String?) -> List<MindwtrAppSearchDoc>): List<MindwtrAppSearchDoc>? {
   if (!allowed) return null
   val title = if (path == listOf("search")) launcherQuery(search) else null
@@ -73,7 +74,7 @@ internal fun launcherAnswer(allowed: Boolean, path: List<String>, search: String
     else -> null
   }
   if (title == null && id == null) return if (path == listOf("refresh")) null else emptyList()
-  return runCatching { find(title, id) }.getOrElse { failure ->
+  return runCatching { if (appLocked == false) find(title, id) else throw AppSearchIndexNotFilled() }.getOrElse { failure ->
     if (id != null && (path.first() == "root" || failure is AppSearchIndexNotFilled)) listOfNotNull(untitledItem(id, scheme)) else null
   }
 }
@@ -170,7 +171,7 @@ class KvaesitsoProvider : ContentProvider() {
     val app = context ?: return null
     val allowed = canSearch(callingPackage, home(app), isAllowed(app), MindwtrAppSearchIndex.isSupported())
     val answer = asMindwtr {
-      launcherAnswer(allowed, uri.pathSegments, uri.getQueryParameter("query"), queryArgs?.getString("id"), app.getString(R.string.mindwtr_link_scheme)) { title, id ->
+      launcherAnswer(allowed, WidgetPayloadStore.publishedAppLock(app), uri.pathSegments, uri.getQueryParameter("query"), queryArgs?.getString("id"), app.getString(R.string.mindwtr_link_scheme)) { title, id ->
         MindwtrAppSearchIndex.launcherResults(app, title, id)
       }
     } ?: return null

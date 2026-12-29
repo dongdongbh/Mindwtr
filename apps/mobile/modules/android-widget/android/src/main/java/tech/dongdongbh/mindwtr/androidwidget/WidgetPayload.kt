@@ -784,6 +784,7 @@ internal fun wallpaperWarning(accent: Int, dark: Boolean): Int {
 object WidgetPayloadStore {
   const val PREFS_NAME = "mindwtr_widget"
   const val KEY_PAYLOAD = "payload"
+  private const val KEY_APP_LOCKED = "appLocked"
 
   fun readRaw(context: Context): String? =
     context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).getString(KEY_PAYLOAD, null)
@@ -796,6 +797,15 @@ object WidgetPayloadStore {
 
 
     context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit().putString(KEY_PAYLOAD, json).commit()
+
+  fun publish(context: Context, json: String): Boolean {
+    val appLocked = try { JSONObject(json).optBoolean("appLocked") } catch (_: JSONException) { true }
+    return context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit()
+      .putString(KEY_PAYLOAD, json).putBoolean(KEY_APP_LOCKED, appLocked).commit()
+  }
+
+  fun publishedAppLock(context: Context): Boolean? =
+    context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).all[KEY_APP_LOCKED] as? Boolean
 
 
   fun incrementInboxCount(context: Context) {

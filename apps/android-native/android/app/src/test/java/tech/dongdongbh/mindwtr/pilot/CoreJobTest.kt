@@ -27,6 +27,8 @@ class CoreJobTest {
     private var workerStartsProcess = false
     private var bootIngests = false
     private var coldToken: String? = null
+    private var appLocked = false
+    private val searchWithdrawals = mutableListOf<String>()
 
     private val calls = object : CoreJob.Calls {
         override fun recover(): Boolean {
@@ -58,6 +60,11 @@ class CoreJobTest {
             calendarPushes += "$job $snapshot after ${events.last()}"
             calendarFailure?.let { throw it }
             return calendarOutcome
+        }
+        override fun appLocked() = appLocked
+        override fun withdrawSearch() {
+            searchWithdrawals += "after ${events.last()}"
+            throw IllegalStateException("AppSearch is away")
         }
         override fun reminderDone(requestId: String, taskId: String): JSONObject {
             events += "done $taskId"
@@ -97,6 +104,28 @@ class CoreJobTest {
         assertEquals(listOf("Native Android core work widgetRefresh success"), lines)
         assertEquals("v1.3.8/widget-selection-refresh", diagnostics.single().getString("releaseCheck"))
         assertEquals("requested", diagnostics.single().getString("refresh"))
+    }
+
+    @Test fun withAppLockOnEveryBackgroundJobEmptiesTheSystemSearchAfterItsWork() {
+        val jobs = listOf(CoreJob.REMINDERS to mapOf("mode" to "rebuild"), CoreJob.SYNC to emptyMap(), CoreJob.INGEST to emptyMap(),
+            CoreJob.CONTEXT to mapOf("action" to "activate", "context" to "@home"))
+        for ((job, input) in jobs) assertEquals(CoreJob.Outcome.Success, run(job, input))
+        assertEquals(emptyList<String>(), searchWithdrawals)
+
+        appLocked = true
+        for ((job, input) in jobs) assertEquals(CoreJob.Outcome.Success, run(job, input))
+        assertEquals(List(jobs.size) { "after widgets" }, searchWithdrawals)
+    }
+
+    @Test fun aJobLeavesTheSystemSearchToTheOpenAppAndAFailedReminderPlanDoesNotKeepTheTitles() {
+        appLocked = true
+        appActive = true
+        run(CoreJob.SYNC)
+        assertEquals(emptyList<String>(), searchWithdrawals)
+        appActive = false
+        remindersFailure = IllegalStateException("NOT_READY: storage")
+        assertEquals(CoreJob.Outcome.Retry, run(CoreJob.REMINDERS, mapOf("mode" to "rebuild")))
+        assertEquals(1, searchWithdrawals.size)
     }
 
     @Test fun selectingAWidgetListWaitsForCanonicalRecovery() {

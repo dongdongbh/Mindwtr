@@ -18,6 +18,7 @@ import androidx.work.WorkerParameters
 import org.json.JSONObject
 import tech.dongdongbh.mindwtr.pilot.core.CoreHost
 import tech.dongdongbh.mindwtr.pilot.core.HostNetwork
+import tech.dongdongbh.mindwtr.pilot.core.MindwtrAppSearchIndex
 import tech.dongdongbh.mindwtr.pilot.core.debugProperty
 import java.util.concurrent.TimeUnit
 
@@ -158,6 +159,13 @@ class CoreWork(context: Context, params: WorkerParameters) : Worker(context, par
                         if (outcome == "pushed" || outcome == "failed" || outcome == "timeout") host.logLine("Native Android calendar push after background work releaseCheck=v1.3.9/native-calendar-push-background",
                             JSONObject().put("releaseCheck", "v1.3.9/native-calendar-push-background").put("job", job).put("outcome", outcome))
                         return outcome
+                    }
+                    override fun appLocked() = host.appLock().getBoolean("value")
+                    override fun withdrawSearch() {
+                        val removed = runCatching { MindwtrAppSearchIndex.withdraw(app) }
+                        if (removed.getOrNull() != false) host.logLine("Native Android content withdrawn for App Lock releaseCheck=v1.4.2/android-app-lock-withdraw",
+                            JSONObject().put("releaseCheck", "v1.4.2/android-app-lock-withdraw").put("surface", "search")
+                                .put("outcome", if (removed.isSuccess) "withdrawn" else "failed"))
                     }
                 }
             },

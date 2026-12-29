@@ -632,8 +632,8 @@ assert.match(hostEntry, /calendarPushSnapshot\(\): string \{\s+return submit\(as
 assert.ok(Number(/const CALENDAR_BACKGROUND_PUSH_MS = ([\d_]+);/.exec(hostEntry)[1].replace(/_/g, '')) < Number(/OPERATION_DEADLINE_MS = ([\d_]+)L?/.exec(coreHost)[1].replace(/_/g, '')),
     'a slow background calendar push answers timeout before the host call deadline cancels other host calls');
 assert.match(readFileSync(resolve(app, 'android/app/src/main/java/tech/dongdongbh/mindwtr/pilot/CoreJob.kt'), 'utf8'),
-    /private val TASK_CHANGING_JOBS = setOf\(INGEST, REMINDER_DONE, SYNC\)[\s\S]*?val host = boot\(name in TASK_CHANGING_JOBS\)\.also \{ calls = it \}\s+if \(name in TASK_CHANGING_JOBS && !host\.appActive\(\)\) snapshot = host\.coldCalendarSnapshot\(\) \?: runCatching \{ host\.calendarSnapshot\(\) \}\.getOrNull\(\)\s+worked = host\.recover\(\) && host\.drain\(\)[\s\S]*?if \(outcome == Outcome\.Success && name != WIDGET_REFRESH\) refreshWidgets\(\)\s+val taken = snapshot\s+val host = calls\s+if \(worked && taken != null && host != null && !host\.appActive\(\)\) runCatching \{ host\.calendarPush\(name\.orEmpty\(\), taken\) \}\s+return outcome/,
-    'after a capture or check-off ingest, a notification Done or a background sync, a closed app pushes the calendar; an open app pushes through its own subscription');
+    /private val TASK_CHANGING_JOBS = setOf\(INGEST, REMINDER_DONE, SYNC\)[\s\S]*?val host = boot\(name in TASK_CHANGING_JOBS\)\.also \{ calls = it \}\s+if \(name in TASK_CHANGING_JOBS && !host\.appActive\(\)\) snapshot = host\.coldCalendarSnapshot\(\) \?: runCatching \{ host\.calendarSnapshot\(\) \}\.getOrNull\(\)\s+worked = host\.recover\(\) && host\.drain\(\)[\s\S]*?if \(outcome == Outcome\.Success && name != WIDGET_REFRESH\) refreshWidgets\(\)\s+val taken = snapshot\s+val host = calls\s+if \(worked && host != null && !host\.appActive\(\)\) runCatching \{ if \(host\.appLocked\(\)\) host\.withdrawSearch\(\) \}\s+if \(worked && taken != null && host != null && !host\.appActive\(\)\) runCatching \{ host\.calendarPush\(name\.orEmpty\(\), taken\) \}\s+return outcome/,
+    'after a capture or check-off ingest, a notification Done or a background sync, a closed app pushes the calendar; an open app pushes through its own subscription; with App Lock on, every job of a closed app empties the system search');
 assert.match(readFileSync(resolve(app, 'android/app/src/main/java/tech/dongdongbh/mindwtr/pilot/CoreWork.kt'), 'utf8'),
     /override fun calendarPush\(job: String, snapshot: String\): String \{\s+val outcome = runCatching \{ host\.calendarPushBackground\(snapshot\) \}\.getOrDefault\("failed"\)\s+if \(outcome == "pushed" \|\| outcome == "failed" \|\| outcome == "timeout"\) host\.logLine\("Native Android calendar push after background work releaseCheck=v1\.3\.9\/native-calendar-push-background"/,
     'the background push logs only a push that ran, never while push is off or when nothing changed');
@@ -4953,7 +4953,7 @@ assert.match(model, /val sheet = runCatching \{ menu\.readSheet\(runtime\) \}\.g
 
     const hostWidgetsKt = readFileSync(resolve(app, 'android/app/src/main/java/tech/dongdongbh/mindwtr/pilot/core/HostWidgets.kt'), 'utf8');
     assert.match(hostWidgetsKt, /\.put\("stale", stale\)/);
-    assert.match(hostWidgetsKt, /check\(WidgetPayloadStore\.write\(app, payload\)\) \{ "[^"]+" \}/, 'a payload that did not reach the disk keeps the publication stale');
+    assert.match(hostWidgetsKt, /check\(WidgetPayloadStore\.publish\(app, payload\)\) \{ "[^"]+" \}/, 'a payload that did not reach the disk keeps the publication stale');
     assert.match(hostWidgetsKt, /\}\.onSuccess \{ stale = false \}\.onFailure \{\s+stale = true/);
 
 

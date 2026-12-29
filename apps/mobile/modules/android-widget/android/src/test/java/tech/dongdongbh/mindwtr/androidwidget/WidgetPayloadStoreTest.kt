@@ -7,6 +7,7 @@ import androidx.test.core.app.ApplicationProvider
 import java.lang.reflect.Proxy
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -22,6 +23,21 @@ class WidgetPayloadStoreTest {
   fun aStoredPayloadReportsSuccess() {
     assertTrue(WidgetPayloadStore.write(context, """{"items":[]}"""))
     assertEquals("""{"items":[]}""", WidgetPayloadStore.readRaw(context))
+  }
+
+  @Test
+  fun theAppLockStateIsKnownOnlyFromAPublishedPayload() {
+    context.getSharedPreferences(WidgetPayloadStore.PREFS_NAME, Context.MODE_PRIVATE).edit().clear().commit()
+    assertNull(WidgetPayloadStore.publishedAppLock(context))
+    WidgetPayloadStore.write(context, """{"items":[],"inboxCount":1}""")
+    WidgetPayloadStore.incrementInboxCount(context)
+    assertNull(WidgetPayloadStore.publishedAppLock(context))
+
+    for ((payload, appLocked) in listOf("""{"items":[]}""" to false, """{"items":[],"appLocked":true}""" to true, "not a payload" to true)) {
+      assertTrue(WidgetPayloadStore.publish(context, payload))
+      assertEquals(payload, WidgetPayloadStore.readRaw(context))
+      assertEquals(appLocked, WidgetPayloadStore.publishedAppLock(context))
+    }
   }
 
   @Test
