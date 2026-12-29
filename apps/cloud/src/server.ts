@@ -494,6 +494,7 @@ const readEntityObjectBody = async (
     }
     const bodyRecord = readObjectBody(body);
     if (!bodyRecord) return { ok: false, response: errorResponse('Invalid JSON body') };
+    if (isNestedTooDeeply(bodyRecord)) return { ok: false, response: errorResponse('Request is nested too deeply', 400) };
     return { ok: true, body: bodyRecord };
 };
 
@@ -1225,7 +1226,6 @@ const createGuardedTask = async (req: Request, context: EntityRouteContext): Pro
     }
     const bodyResult = await readEntityObjectBody(req, context.maxBodyBytes, context.signal);
     if (!bodyResult.ok) return bodyResult.response;
-    if (isNestedTooDeeply(bodyResult.body)) return errorResponse('Request is nested too deeply', 400);
     const guardedId = buildGuardedTaskId(context.key, idempotencyKey, bodyResult.body);
 
     return await changeCloudDocument(context, finalizeWith(TASK_ROUTE.finalizeOptions), (data, nowIso) => {
