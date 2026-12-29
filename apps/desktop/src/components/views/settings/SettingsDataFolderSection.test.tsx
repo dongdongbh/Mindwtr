@@ -136,6 +136,9 @@ describe('SettingsDataFolderSection', () => {
         fireEvent.click(screen.getByRole('button', { name: 'Move…' }));
         expect((await screen.findByRole('alert')).textContent).toContain('already holds a Mindwtr library');
         expect(screen.queryByRole('dialog')).toBeNull();
+        answers.data_folder_preview = { reason: 'inMemory', detail: null };
+        fireEvent.click(screen.getByRole('button', { name: 'Move…' }));
+        await waitFor(() => expect(screen.getByRole('alert').textContent).toContain('lost when the computer restarts'));
         answers.data_folder_preview = { ...preview, isPrivate: false };
         fireEvent.click(screen.getByRole('button', { name: 'Move…' }));
         expect((await screen.findByRole('dialog')).textContent).toContain('Other accounts');

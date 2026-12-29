@@ -320,6 +320,7 @@ export const esOverrides: Record<string, string> = {
     'dataFolder.reasonNotEmpty': "La carpeta nueva no está vacía. Elige otro sitio.",
     'dataFolder.reasonHasLibrary': "Esta carpeta ya contiene una biblioteca de Mindwtr. Elige otro sitio.",
     'dataFolder.reasonSynced': "La carpeta nueva está sincronizada o en una unidad de red. Elige una carpeta en una unidad de este equipo.",
+    'dataFolder.reasonInMemory': "La carpeta nueva está solo en la memoria y se pierde al reiniciar el equipo. Elige una carpeta en una unidad de este equipo.",
     'dataFolder.reasonDatabase': "La unidad nueva no puede contener una base de datos de Mindwtr.",
     'dataFolder.reasonUnsuitable': "Esta carpeta no puede contener tus datos. Elige otra.",
     'dataFolder.reasonNotThatFolder': "Esta no es la carpeta que busca Mindwtr.",

@@ -313,6 +313,7 @@ export const zhHant: Record<string, string> = {
     'dataFolder.reasonNotEmpty': "新資料夾不為空。請選擇其他位置。",
     'dataFolder.reasonHasLibrary': "此資料夾中已有 Mindwtr 資料庫。請選擇其他位置。",
     'dataFolder.reasonSynced': "新資料夾處於同步狀態或位於網路磁碟上。請選擇此電腦磁碟上的資料夾。",
+    'dataFolder.reasonInMemory': "新資料夾只存在於記憶體中，電腦重新啟動後就會遺失。請選擇此電腦磁碟上的資料夾。",
     'dataFolder.reasonDatabase': "新磁碟無法存放 Mindwtr 資料庫檔案。",
     'dataFolder.reasonUnsuitable': "此資料夾無法存放你的資料。請選擇其他資料夾。",
     'dataFolder.reasonNotThatFolder': "這不是 Mindwtr 正在尋找的資料夾。",

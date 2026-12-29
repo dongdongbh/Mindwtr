@@ -317,6 +317,7 @@ export const jaOverrides: Record<string, string> = {
     'dataFolder.reasonNotEmpty': "新しいフォルダーが空ではありません。別の場所を選んでください。",
     'dataFolder.reasonHasLibrary': "このフォルダーにはすでに Mindwtr のライブラリがあります。別の場所を選んでください。",
     'dataFolder.reasonSynced': "新しいフォルダーは同期されているか、ネットワークドライブ上にあります。このコンピューターのドライブにあるフォルダーを選んでください。",
+    'dataFolder.reasonInMemory': "新しいフォルダーはメモリ上にしかなく、コンピューターを再起動すると失われます。このコンピューターのドライブにあるフォルダーを選んでください。",
     'dataFolder.reasonDatabase': "新しいドライブには Mindwtr のデータベースを保存できません。",
     'dataFolder.reasonUnsuitable': "このフォルダーにはデータを保存できません。別のフォルダーを選んでください。",
     'dataFolder.reasonNotThatFolder': "これは Mindwtr が探しているフォルダーではありません。",

@@ -272,6 +272,7 @@ export const deOverrides: Record<string, string> = {
     'dataFolder.reasonNotEmpty': "Der neue Ordner ist nicht leer. Wähle einen anderen Ort.",
     'dataFolder.reasonHasLibrary': "Dieser Ordner enthält bereits eine Mindwtr-Bibliothek. Wähle einen anderen Ort.",
     'dataFolder.reasonSynced': "Der neue Ordner wird synchronisiert oder liegt auf einem Netzlaufwerk. Wähle einen Ordner auf einem Laufwerk dieses Computers.",
+    'dataFolder.reasonInMemory': "Der neue Ordner liegt nur im Arbeitsspeicher und geht beim Neustart des Computers verloren. Wähle einen Ordner auf einem Laufwerk dieses Computers.",
     'dataFolder.reasonDatabase': "Das neue Laufwerk kann keine Mindwtr-Datenbank aufnehmen.",
     'dataFolder.reasonUnsuitable': "Dieser Ordner kann deine Daten nicht aufnehmen. Wähle einen anderen.",
     'dataFolder.reasonNotThatFolder': "Das ist nicht der Ordner, nach dem Mindwtr sucht.",

@@ -300,6 +300,7 @@ export const frOverrides: Record<string, string> = {
     'dataFolder.reasonNotEmpty': "Le nouveau dossier n’est pas vide. Choisissez un autre emplacement.",
     'dataFolder.reasonHasLibrary': "Ce dossier contient déjà une bibliothèque Mindwtr. Choisissez un autre emplacement.",
     'dataFolder.reasonSynced': "Le nouveau dossier est synchronisé ou se trouve sur un lecteur réseau. Choisissez un dossier sur un lecteur de cet ordinateur.",
+    'dataFolder.reasonInMemory': "Le nouveau dossier se trouve uniquement en mémoire et disparaît au redémarrage de l’ordinateur. Choisissez un dossier sur un lecteur de cet ordinateur.",
     'dataFolder.reasonDatabase': "Le nouveau lecteur ne peut pas accueillir une base de données Mindwtr.",
     'dataFolder.reasonUnsuitable': "Ce dossier ne peut pas accueillir vos données. Choisissez-en un autre.",
     'dataFolder.reasonNotThatFolder': "Ce n’est pas le dossier que Mindwtr recherche.",

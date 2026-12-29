@@ -287,6 +287,7 @@ const labels = {
     'dataFolder.reasonNotEmpty': "The new folder is not empty. Choose another place.",
     'dataFolder.reasonHasLibrary': "This folder already holds a Mindwtr library. Choose another place.",
     'dataFolder.reasonSynced': "The new folder is synced or on a network drive. Choose a folder on a drive of this computer.",
+    'dataFolder.reasonInMemory': "The new folder is only in memory and is lost when the computer restarts. Choose a folder on a drive of this computer.",
     'dataFolder.reasonDatabase': "The new drive cannot hold a Mindwtr database.",
     'dataFolder.reasonUnsuitable': "This folder cannot hold your data. Choose another one.",
     'dataFolder.reasonNotThatFolder': "This is not the folder that Mindwtr is looking for.",

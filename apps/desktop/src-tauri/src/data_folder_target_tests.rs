@@ -7,9 +7,19 @@ fn folder(root: &Path, name: &str) -> PathBuf {
 }
 
 fn lab() -> (tempfile::TempDir, PathBuf) {
-    let temp = tempfile::tempdir().unwrap();
+    let temp = temporary_folder_on_a_drive();
     let root = dunce::canonicalize(temp.path()).unwrap();
     (temp, root)
+}
+
+pub(crate) fn temporary_folder_on_a_drive() -> tempfile::TempDir {
+    let usual = tempfile::tempdir().unwrap();
+    #[cfg(target_os = "linux")]
+    if is_on_mount(usual.path(), is_memory_mount) {
+        let test_program = std::env::current_exe().unwrap();
+        return tempfile::tempdir_in(test_program.parent().unwrap()).unwrap();
+    }
+    usual
 }
 
 #[test]
@@ -214,6 +224,36 @@ fn network_mounts_are_recognized_by_the_deepest_mount() {
             "{path}"
         );
     }
+}
+
+#[test]
+fn a_folder_in_memory_is_recognized_by_the_deepest_mount() {
+    let mounts = "\
+22 1 8:2 / / rw shared:1 - ext4 /dev/sda2 rw
+30 22 0:44 / /tmp rw - tmpfs tmpfs rw,size=32g
+31 22 0:45 / /mnt/ram rw - ramfs ramfs rw
+32 30 8:33 / /tmp/disk rw - ext4 /dev/sdc1 rw
+33 22 0:50 / /mnt/nas rw - nfs4 host:/srv rw
+";
+    for (path, expected) in [
+        ("/tmp/Mindwtr", true),
+        ("/mnt/ram/Mindwtr", true),
+        ("/tmp/disk/Mindwtr", false),
+        ("/tmpfiles", false),
+        ("/home/a", false),
+        ("/mnt/nas/Mindwtr", false),
+    ] {
+        assert_eq!(is_memory_mount(mounts, Path::new(path)), expected, "{path}");
+    }
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn a_folder_in_memory_is_refused_with_its_own_reason() {
+    let temp = tempfile::tempdir_in("/dev/shm").unwrap();
+    let refusal = check_destination(temp.path(), &TargetRules::default()).unwrap_err();
+    assert_eq!(refusal, Refusal::InMemory);
+    assert_eq!(refusal.reason(), "inMemory");
 }
 
 #[cfg(unix)]
