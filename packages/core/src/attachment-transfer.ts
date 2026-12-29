@@ -6,6 +6,7 @@ import {
     isUnsentLocalEdit,
     keepUnsentLocalEdit,
     logUninstalledRemoteWinner,
+    recordWaitingContentIdentity,
     type LocalFileStat,
 } from './attachment-change-detection';
 import { computeSha256Hex, isSha256Hex } from './attachment-hash';
@@ -471,7 +472,7 @@ export async function runAttachmentTransferLifecycle(
                 return false;
             }
             assertUploadStatAllowed(snapshot.stat);
-            applyAttachmentContentStat(attachment, snapshot.stat, snapshotHash);
+            recordWaitingContentIdentity(attachment, snapshot.stat, snapshotHash);
             return true;
         } finally {
             try {

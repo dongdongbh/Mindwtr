@@ -75,7 +75,7 @@ export const isWaitingForNewerFile = (attachment: Attachment): boolean => (
 );
 
 
-const awaitsReturnOfUnsentEdit = (attachment: Pick<Attachment, 'staleContentHash'>): boolean => (
+export const awaitsReturnOfUnsentEdit = (attachment: Pick<Attachment, 'staleContentHash'>): boolean => (
     attachment.staleContentHash?.startsWith(AWAY_EDIT_START) === true
 );
 
@@ -176,3 +176,17 @@ export function applyAttachmentContentStat(
 
     attachment.staleContentHash = undefined;
 }
+
+
+export const recordWaitingContentIdentity = (attachment: Attachment, stat: LocalFileStat, hash: string): void => {
+    const isNewContent = attachment.fileHash?.trim().toLowerCase() !== hash;
+    applyAttachmentContentStat(attachment, stat, hash);
+    if (isNewContent) attachment.staleContentHash = hash;
+};
+
+
+export const isWaitingContentNeverSent = (attachment: Pick<Attachment, 'fileHash' | 'pendingContentUpload' | 'staleContentHash'>): boolean => (
+    attachment.pendingContentUpload === true
+    && Boolean(attachment.fileHash)
+    && attachment.staleContentHash?.trim().toLowerCase() === attachment.fileHash?.trim().toLowerCase()
+);
