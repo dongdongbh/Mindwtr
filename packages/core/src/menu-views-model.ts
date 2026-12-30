@@ -12,7 +12,6 @@ import { TIME_ESTIMATE_FILTER_OPTIONS, TIME_ESTIMATE_OPTIONS } from './calendar-
 import { safeParseDueDate, type DateFormatter } from './date';
 import { countActiveFilterCriteria } from './filter-criteria';
 import { tFallback } from './i18n';
-import { isTaskInActiveProject } from './project-utils';
 import { createReferenceSearchPredicate, isReferenceInVisibleProject } from './reference';
 import { resolveFeatureFlags } from './resolve-feature-flags';
 import { SAVED_FILTER_NO_PROJECT_ID } from './saved-filters';
@@ -516,11 +515,8 @@ export function selectStatusListTasks(input: {
     const areaProjectLookup = input.kind === 'reference' ? allProjectById : projectById;
     return input.tasks.filter((task) => {
         if (task.deletedAt) return false;
-        if (input.kind === 'reference') {
-            if (!isReferenceInVisibleProject(task, allProjectById, input.includeArchivedProjects === true)) return false;
-        } else if (!isTaskInActiveProject(task, projectById)) {
-            return false;
-        }
+        if (input.kind === 'reference'
+            && !isReferenceInVisibleProject(task, allProjectById, input.includeArchivedProjects === true)) return false;
         return taskMatchesAreaFilterSelection(task, input.resolvedAreaFilter, areaProjectLookup, input.areaById)
             && task.status === input.kind;
     });

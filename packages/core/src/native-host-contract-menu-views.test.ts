@@ -324,6 +324,34 @@ describe('native host contract: More sheet and list views', () => {
         expect(archived?.type === 'task' && archived.row.readOnly).toBe(true);
     });
 
+    it('keeps completed tasks in Done when their project is archived or parked', async () => {
+        freezeClock();
+        const { host } = await openHost(scenario('someday', 'sections'));
+        const store = useTaskStore.getState();
+        const projectIds: Record<string, string> = {};
+        const taskIds: Record<string, string> = {};
+        for (const status of ['active', 'archived', 'someday', 'waiting'] as const) {
+            const project = (await store.addProject(`${status} project`, '#94a3b8'))!;
+            projectIds[status] = project.id;
+            const added = await store.addTask(`${status} task`, { status: 'done', projectId: project.id });
+            taskIds[status] = added.id!;
+        }
+        for (const status of ['archived', 'someday', 'waiting'] as const) {
+            await store.updateProject(projectIds[status], { status });
+        }
+
+        const view = value(host.getDoneView({ offset: 0, limit: 100 }));
+        const readOnlyById = Object.fromEntries(view.items.flatMap((item) => (
+            item.type === 'task' ? [[item.row.id, item.row.readOnly]] : []
+        )));
+        expect(readOnlyById).toMatchObject({
+            [taskIds.active]: false,
+            [taskIds.archived]: true,
+            [taskIds.someday]: false,
+            [taskIds.waiting]: false,
+        });
+    });
+
     it('offers no Due date group in Reference, where core clears every due date', async () => {
         freezeClock();
         const { host } = await openHost(scenario('someday', 'sections'));

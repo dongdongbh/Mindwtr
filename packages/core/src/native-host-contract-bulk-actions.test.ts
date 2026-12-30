@@ -70,12 +70,12 @@ describe('Task182 readonly Done selection', () => {
             expect(range.selectedIds).toEqual([...expected.selectedIds]); expect(range.anchorId).toBe(expected.anchorId);
             expect(range.selectedIds).not.toContain('done-020'); expect(range.selectedIds).not.toContain('done-030');
             expect(range.taskRevisions).toEqual(Object.fromEntries(range.selectedIds.map((id) => [id, taskRevisionOf(useTaskStore.getState()._tasksById.get(id)!)])));
-            expect([...firstPage.items, ...secondPage.items].some((item) => item.type === 'task' && item.row.id === 'done-020')).toBe(false);
-            expect(host.getBulkActions({ list: 'done', params, selectionEdit: { taskId: 'done-020' } })).toMatchObject({ ok: false, error: { code: 'INVALID_INPUT' } });
-            expect([...firstPage.items, ...secondPage.items].find((item) => item.type === 'task' && item.row.id === 'done-030'))
-                .toMatchObject({ type: 'task', row: { readOnly: true } });
-            expect(value(host.getBulkActions({ list: 'done', params, selectionEdit: { taskId: 'done-030' } })))
-                .toMatchObject({ selectedIds: [], anchorId: null });
+            for (const readOnlyId of ['done-020', 'done-030']) {
+                expect([...firstPage.items, ...secondPage.items].find((item) => item.type === 'task' && item.row.id === readOnlyId))
+                    .toMatchObject({ type: 'task', row: { readOnly: true } });
+                expect(value(host.getBulkActions({ list: 'done', params, selectionEdit: { taskId: readOnlyId } })))
+                    .toMatchObject({ selectedIds: [], anchorId: null });
+            }
             expect(value(host.getBulkActions({ list: 'done', params, taskIds: ['done-020', 'done-030'] })).selectedIds).toEqual([]);
             const filtered = value(host.getBulkActions({ list: 'done', params: { ...params, filters: { searchQuery: 'Done 13' } }, taskIds: range.selectedIds }));
             expect(filtered.selectedIds).toEqual(['done-130']);

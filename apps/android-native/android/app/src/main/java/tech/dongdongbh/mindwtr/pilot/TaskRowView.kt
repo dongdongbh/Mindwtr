@@ -159,7 +159,7 @@ fun TaskRowItem(
     val trayActions = tray?.let { it.swipeRight + it.swipeLeft }.orEmpty().filter(trayEnabled)
     val onLongDone = if (task.status != "done" && canComplete) { { completedAt.open(task, "complete") } } else null
 
-    val editCompleted = if (canEdit && !selecting && meta.parts.any { it.kind == "completed" }) { { completedAt.open(task, "edit") } } else null
+    val editCompleted = if (canEdit && completable && !selecting && meta.parts.any { it.kind == "completed" }) { { completedAt.open(task, "edit") } } else null
     val onTap = { if (selecting) actions?.select?.invoke() else openEditor(task.id) }
     val longPress = actions?.longPress ?: actions?.select
     val currentLongPress by rememberUpdatedState(longPress)
