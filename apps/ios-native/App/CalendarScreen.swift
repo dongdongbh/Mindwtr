@@ -32,7 +32,13 @@ struct CalendarScreen: View {
     private var monthFitsScreen: Bool { phoneSideways && content.text("mode") == "month" }
     private func screenTooLow(top: CGFloat) -> Bool {
         if windowLayout.opensTaskInSheet { return verticalSizeClass == .compact }
-        return windowLayout.heightWithoutKeyboard(below: top) < 360
+        return windowLayout.heightWithoutKeyboard(below: top) < (content.text("mode") == "day" ? 400 : 360)
+    }
+    private var dayShowsAllDayItems: Bool {
+        content.text("mode") == "day" && entries.contains { $0.text("type") == "item" && $0.text("lane") == "allDay" }
+    }
+    private var emptyCorner: Alignment {
+        content.text("mode") == "week" || content.text("mode") == "day" && !dayShowsAllDayItems ? .topLeading : .topTrailing
     }
     private var weekdayRowHeight: CGFloat { phoneSideways ? 20 : 30 }
     private let selectedWeekHeight: CGFloat = 48
@@ -54,7 +60,7 @@ struct CalendarScreen: View {
     private var allDayListCap: CGFloat { dynamicTypeSize.isAccessibilitySize ? 260 : 200 }
     private var minimumContentHeight: CGFloat {
         let previous = max(320, weekHeaderHeight + allDayRowHeight + 4 + 48 + 160)
-        guard content.text("mode") == "day", entries.contains(where: { $0.text("type") == "item" && $0.text("lane") == "allDay" }) else { return previous }
+        guard dayShowsAllDayItems else { return previous }
         return max(previous, allDayListCap + 2 * max(44, allDayRowHeight) + 28 + 160 + 48)
     }
 
@@ -102,8 +108,10 @@ struct CalendarScreen: View {
                 else if content.text("mode") == "schedule" { schedule }
                 else { Spacer() }
             }.frame(height: contentHeight)
+            .overlay(alignment: emptyCorner) {
+                if model.busy { ProgressView().padding(4).allowsHitTesting(false).accessibilityLabel(model.label("common.loading")) }
+            }
             if content.text("mode") == "week" { weekDensity }
-            if model.busy { ProgressView().padding(6).accessibilityLabel(model.label("common.loading")) }
         }
     }
 

@@ -510,7 +510,7 @@ extension FoundationUITests {
         app.terminate()
     }
 
-    func testLargeCalendarDaySearchTakesTextSideways() throws {
+    func testLargeCalendarMonthSearchTakesTextSideways() throws {
         let app = try largeApp(seedDocument(tasks: [seedTask("large-1", "Large task 1")],
             settings: ["calendar": ["viewMode": "month"]]))
         defer { XCUIDevice.shared.orientation = .portrait }
