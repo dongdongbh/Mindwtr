@@ -327,7 +327,7 @@ Every alert (questions, notices and errors) uses `ThemedAlert`, the native copy 
 - Shortcuts: On Archived, swipe right to Restore and left to Delete.
 - Code: `apps/android-native/android/app/src/main/java/tech/dongdongbh/mindwtr/pilot/StatusListScreen.kt`, `apps/android-native/android/app/src/main/java/tech/dongdongbh/mindwtr/pilot/ArchiveScreen.kt`, `packages/core/src/native-host-contract-menu-views.ts`
 - Checks: `apps/android-native/scripts/check-menu-device.mjs`, `apps/android-native/scripts/check-journal-device.mjs`, `apps/android-native/scripts/check-toolbars-device.mjs`, `apps/android-native/android/app/src/test/java/tech/dongdongbh/mindwtr/pilot/RememberedGroupByTest.kt`, `packages/core/src/completed-date-filter.test.ts`
-- Notes: Restore puts a task back in the Inbox. Done also lists completed tasks of archived, Someday and Waiting projects; a task of an archived project opens read-only. History keeps its open tab through rotation and process death. Filters on Done and Archived show Completed date presets (Any time, Today, Yesterday, Last 7 days, Last 30 days, This month, Last month) from core instead of future Task dates.
+- Notes: Restore puts a task back in the Inbox. Done also lists completed tasks of archived, Someday and Waiting projects, and the open tasks that Complete on a project completed with it; a task of an archived project opens read-only. History keeps its open tab through rotation and process death. Filters on Done and Archived show Completed date presets (Any time, Today, Yesterday, Last 7 days, Last 30 days, This month, Last month) from core instead of future Task dates.
 
 ## My order in a saved filter
 
