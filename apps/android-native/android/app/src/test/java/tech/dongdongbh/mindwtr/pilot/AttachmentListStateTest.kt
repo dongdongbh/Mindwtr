@@ -7,7 +7,7 @@ import org.junit.Test
 class AttachmentListStateTest {
     private val stored = """[{"id":"a"}]"""
     private val row = AttachmentRowView("a", "file", "Plan.pdf", missing = false, canDownload = false, downloading = false, editText = null,
-        progress = false, percentage = null, refused = false)
+        progress = false, percentage = null, uploadNote = null)
 
     private fun state(read: AttachmentRead?, list: String = stored) = attachmentListState("t1", list, read)
 
