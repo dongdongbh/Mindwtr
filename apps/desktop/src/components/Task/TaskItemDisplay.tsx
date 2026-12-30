@@ -1365,7 +1365,7 @@ export const TaskItemDisplay = memo(function TaskItemDisplay({
                                                 }}
                                                 placeholder={addChecklistItemLabel}
                                                 aria-label={addChecklistItemLabel}
-                                                className="min-w-0 flex-1 bg-transparent text-xs text-foreground placeholder:text-muted-foreground focus:outline-none"
+                                                className="min-h-6 min-w-0 flex-1 bg-transparent text-xs text-foreground placeholder:text-muted-foreground focus:outline-none"
                                             />
                                         </div>
                                     )}

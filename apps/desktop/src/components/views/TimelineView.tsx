@@ -832,8 +832,8 @@ export function TimelineView() {
                 <div
                     data-testid={showSeparator ? 'timeline-group-separator' : undefined}
                     className={cn(
-                        'flex border-b border-t border-b-divider',
-                        showSeparator ? 'border-t-border' : 'border-t-divider',
+                        'flex [&>*]:border-b [&>*]:border-t [&>*]:border-b-divider',
+                        showSeparator ? '[&>*]:border-t-border' : '[&>*]:border-t-divider',
                     )}
                     style={{ height: ROW_HEIGHT }}
                 >
@@ -964,7 +964,7 @@ export function TimelineView() {
             ? `${row.task.title}. ${label}. ${dateDescription}`
             : `${row.task.title}. ${label}`;
         return (
-            <div className="group/timeline-row flex border-b border-divider" style={{ height: ROW_HEIGHT }}>
+            <div className="group/timeline-row flex [&>*]:border-b [&>*]:border-b-divider" style={{ height: ROW_HEIGHT }}>
                 {
                                                                                        }
                 <div

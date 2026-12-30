@@ -581,7 +581,7 @@ export function CalendarView() {
                             <div
                                 key={day.toString()}
                                 className={cn(
-                                    "group relative min-h-24 cursor-pointer bg-card p-1 transition-colors hover:bg-accent/50 sm:min-h-[128px] sm:p-2",
+                                    "calendar-month-day group relative min-h-24 cursor-pointer bg-card p-1 transition-colors hover:bg-accent/50 sm:min-h-[128px] sm:p-2",
                                     !isSameCalendarMonth(day, currentMonth, calendarSystem) && "bg-muted text-muted-foreground",
                                     isSelected && "ring-2 ring-primary"
                                 )}
@@ -600,7 +600,7 @@ export function CalendarView() {
                                                 event.stopPropagation();
                                                 openDayViewForDate(day);
                                             }}
-                                            className="hit-area flex h-5 w-5 items-center justify-center rounded-full text-xs font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 sm:h-6 sm:w-6 sm:text-sm"
+                                            className="hit-area flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-xs font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 sm:h-6 sm:w-6 sm:text-sm"
                                             style={todayMarkerStyle}
                                         >
                                             <span className="tabular-nums leading-none">
@@ -630,7 +630,7 @@ export function CalendarView() {
                                         if (item.kind === 'event') {
                                             const content = (
                                                 <>
-                                                    {timeLabel && <span className="mr-1 text-[10px]">{timeLabel}</span>}
+                                                    {timeLabel && <span className="calendar-month-day__time mr-1 text-[10px]">{timeLabel}</span>}
                                                     <span>{item.title}</span>
                                                 </>
                                             );
@@ -639,7 +639,7 @@ export function CalendarView() {
                                                     key={item.id}
                                                     className="truncate rounded border-l-[3px] bg-muted/70 px-1.5 py-1 text-xs text-muted-foreground"
                                                     style={{ borderLeftColor: getExternalCalendarColor(item.event.sourceId) }}
-                                                    title={item.title}
+                                                    title={[timeLabel, item.title].filter(Boolean).join(' ')}
                                                 >
                                                     {content}
                                                 </div>
@@ -654,7 +654,7 @@ export function CalendarView() {
                                             : '';
                                         const content = (
                                             <>
-                                                {timeLabel && <span className="mr-1 text-[10px]">{timeLabel}</span>}
+                                                {timeLabel && <span className="calendar-month-day__time mr-1 text-[10px]">{timeLabel}</span>}
                                                 <span className={cn(completed && 'line-through')}>{getCalendarMonthItemTitle(item, day, { formatDate: safeFormatDate, t })}</span>
                                                 {projected && <span className="ml-1 text-[10px]">{projectedLabel}</span>}
                                             </>
@@ -681,7 +681,7 @@ export function CalendarView() {
                                                 style={!projected && !completed && item.kind !== 'scheduled'
                                                     ? { borderLeftColor: getTaskAccentColor(task) }
                                                     : undefined}
-                                                title={projected ? `${task.title} (${projectedLabel})` : task.title}
+                                                title={[timeLabel, task.title, projected && `(${projectedLabel})`].filter(Boolean).join(' ')}
                                                 onDragStart={(event) => handleCalendarTaskDragStart(event, task, item.kind)}
                                                 onClick={(e) => {
                                                     e.stopPropagation();

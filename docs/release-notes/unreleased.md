@@ -93,3 +93,4 @@ Changes collected since the latest stable release.
 - Desktop: the filter panel and the bar for selected tasks are lower, and selecting tasks no longer moves their titles. (#1734)
 - Desktop, Settings: Sync no longer shows its name twice, and all pages use the same spacing. (#1734)
 - Desktop: small buttons, such as close buttons, checklist circles, project and context badges and switches, are easier to hit. In the weekly review, Mind Sweep shows once in the first step, and tasks have a line between them. (#1734)
+- Desktop, Calendar: in a narrow window or with large text, a day in the month shows the names of its tasks and leaves out their times. The time is in the tooltip. (#1734)

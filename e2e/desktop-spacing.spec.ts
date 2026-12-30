@@ -455,3 +455,20 @@ test('selecting tasks moves no title', async ({ page }) => {
     await expect(page.getByRole('checkbox', { name: 'Select task' }).first()).toBeVisible();
     expect(Math.round((await title.boundingBox())!.x)).toBe(Math.round(before!.x));
 });
+
+for (const [width, timeShown] of [[1200, true], [420, false]] as const) {
+    test(`a narrow month column shows the task name instead of its time (${width} px)`, async ({ page }) => {
+        await page.setViewportSize({ width, height: 800 });
+        await dismissOnboarding(page);
+        const today = new Date();
+        today.setHours(10, 0, 0, 0);
+        await seedAppData(page, { tasks: [{ id: 'timed', title: 'Draft the plan', status: 'next', startTime: today.toISOString() }] });
+        await page.goto('/?view=calendar');
+        const chip = page.locator('#main-content [data-task-id="timed"]').first();
+        await expect(chip.getByText('Draft the plan', { exact: true })).toBeVisible();
+        await expect(chip).toHaveAttribute('title', /10:00.*Draft the plan/);
+        await expect(chip.getByText(/10:00/)).toBeVisible({ visible: timeShown });
+        const day = await chip.evaluate((element) => element.closest('[data-calendar-drop-date]')!.querySelector('button')!.getBoundingClientRect().toJSON());
+        expect(day.width).toBe(day.height);
+    });
+}

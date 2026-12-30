@@ -75,6 +75,7 @@
     --mindwtr-text-scale: 1;
 
     --row-details-pull: 0rem;
+    --row-details-gap: 0.25rem;
     --row-pad: 1rem;
     --row-title: 1rem;
     --nav-row: 2.5rem;
@@ -88,6 +89,7 @@
   [data-density='compact'] {
     --row-title: 0.9375rem;
     --row-details-pull: -0.125rem;
+    --row-details-gap: 0.125rem;
     --row-pad: 0.5625rem;
     --nav-row: 2.125rem;
     --project-row: 2.25rem;
@@ -99,6 +101,7 @@
 
   [data-density='condensed'] {
     --row-details-pull: -0.25rem;
+    --row-details-gap: 0.125rem;
     --row-pad: 0.25rem;
     --row-title: 0.875rem;
     --nav-row: 1.875rem;
@@ -1074,7 +1077,17 @@
   }
 
   .task-item-display__details + .task-item-display__details {
-    margin-top: 0;
+    margin-top: var(--row-details-gap);
+  }
+
+  .calendar-month-day {
+    container-type: inline-size;
+  }
+
+  @container (max-width: 6rem) {
+    .calendar-month-day__time {
+      display: none;
+    }
   }
 
   .board-card {

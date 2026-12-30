@@ -1890,7 +1890,7 @@ export const TaskItem = memo(function TaskItem({
             >
                 <div className="flex items-start gap-3">
                     {selectionMode && !interactionDisabled && !isRecentlyCompleted && (
-                        <label className="-me-1 flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center">
+                        <label className="-me-1 mt-0.5 flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center">
                             <input
                                 type="checkbox"
                                 data-task-selection-checkbox
