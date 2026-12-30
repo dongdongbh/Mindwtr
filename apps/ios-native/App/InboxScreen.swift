@@ -2911,8 +2911,8 @@ private struct EdgeSwipeBack: ViewModifier {
     private func finish(_ commit: Bool, width: CGFloat, velocityX: CGFloat) {
         guard commit else { return returnToPlace() }
         leaving = true
-        guard !reduceMotion else { return changePage() }
         let target = isRightToLeft ? -width : width
+        guard !reduceMotion else { offset = target; return changePage() }
         let slide = Animation.interpolatingSpring(
             duration: 0.25, bounce: 0,
             initialVelocity: EdgeSwipeBackMath.relativeVelocity(velocityX, from: offset, to: target))
