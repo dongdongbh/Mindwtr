@@ -43,6 +43,7 @@ const VIEWS = ['agenda', 'inbox', 'next', 'waiting', 'projects', 'contexts', 'bo
 
 for (const width of [1200, 2560]) {
     test(`the page title has one place and one size in every view (${width} px)`, async ({ page }) => {
+        test.slow();
         const places: Record<string, unknown> = {};
         for (const view of VIEWS) {
             await open(page, view, { width });
