@@ -32,8 +32,9 @@ struct CalendarScreen: View {
     private var monthFitsScreen: Bool { phoneSideways && content.text("mode") == "month" }
     private func screenTooLow(top: CGFloat) -> Bool {
         if windowLayout.opensTaskInSheet { return verticalSizeClass == .compact }
-        return windowLayout.heightWithoutKeyboard(below: top) < (content.text("mode") == "day" ? 400 : 360)
+        return windowLayout.heightWithoutKeyboard(below: top) < lowestHeightThatKeepsSearchAboveKeyboard
     }
+    private var lowestHeightThatKeepsSearchAboveKeyboard: CGFloat { content.text("mode") == "day" ? 400 : 360 }
     private var dayShowsAllDayItems: Bool {
         content.text("mode") == "day" && entries.contains { $0.text("type") == "item" && $0.text("lane") == "allDay" }
     }
