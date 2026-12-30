@@ -41,7 +41,6 @@ import { ListFiltersPanel } from './list/ListFiltersPanel';
 import type { DesktopActiveFilterChip } from './list/FilterDisclosure';
 import { DONE_TASK_LIST_SORT_OPTIONS, LIST_END_GAP, ToolbarButton, VIEW_FILTER_INPUT } from './list/list-toolbar';
 import { ViewControls } from './list/ViewControls';
-import { ViewHeaderActions } from './list/ViewHeaderActions';
 import { FocusModeFilterChip, ViewChrome, useIsFocusMode } from './list/ViewChrome';
 import {
     PRIORITY_FILTER_OPTIONS,
@@ -583,7 +582,7 @@ export function ArchiveView() {
             <PageHeader
                 title={t('archived.title')}
                 toolbar={(
-                    <ViewHeaderActions>
+                    <ViewChrome>
                         <Toolbar>
                             <div className="toolbar-row__search">
                                 <input
@@ -596,6 +595,32 @@ export function ArchiveView() {
                                     onChange={(e) => setSearchQuery(e.target.value)}
                                     className={VIEW_FILTER_INPUT}
                                 />
+                            </div>
+                            <div className="inline-flex h-8 shrink-0 items-center rounded-md border border-border bg-muted/40 p-px">
+                                <button
+                                    type="button"
+                                    onClick={() => handleSegmentChange('tasks')}
+                                    className={cn(
+                                        'h-7 px-2.5 rounded text-xs font-medium transition-colors',
+                                        segment === 'tasks'
+                                            ? 'bg-primary text-primary-foreground'
+                                            : 'text-muted-foreground hover:text-foreground'
+                                    )}
+                                >
+                                    {tFallback(t, 'archived.tasksSegment', 'Tasks')}
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => handleSegmentChange('projects')}
+                                    className={cn(
+                                        'h-7 px-2.5 rounded text-xs font-medium transition-colors',
+                                        segment === 'projects'
+                                            ? 'bg-primary text-primary-foreground'
+                                            : 'text-muted-foreground hover:text-foreground'
+                                    )}
+                                >
+                                    {t('projects.title')}
+                                </button>
                             </div>
                             {segment === 'tasks' && (
                                 <>
@@ -633,7 +658,7 @@ export function ArchiveView() {
                                 </>
                             )}
                         </Toolbar>
-                    </ViewHeaderActions>
+                    </ViewChrome>
                 )}
                 meta={(
                     <>
@@ -656,34 +681,7 @@ export function ArchiveView() {
                         )}
                     </>
                 )}
-            >
-                <div className="inline-flex h-8 items-center rounded-md border border-border bg-muted/40 p-px">
-                    <button
-                        type="button"
-                        onClick={() => handleSegmentChange('tasks')}
-                        className={cn(
-                            'h-7 px-2.5 rounded text-xs font-medium transition-colors',
-                            segment === 'tasks'
-                                ? 'bg-primary text-primary-foreground'
-                                : 'text-muted-foreground hover:text-foreground'
-                        )}
-                    >
-                        {tFallback(t, 'archived.tasksSegment', 'Tasks')}
-                    </button>
-                    <button
-                        type="button"
-                        onClick={() => handleSegmentChange('projects')}
-                        className={cn(
-                            'h-7 px-2.5 rounded text-xs font-medium transition-colors',
-                            segment === 'projects'
-                                ? 'bg-primary text-primary-foreground'
-                                : 'text-muted-foreground hover:text-foreground'
-                        )}
-                    >
-                        {t('projects.title')}
-                    </button>
-                </div>
-            </PageHeader>
+            />
 
 
             <ViewChrome>

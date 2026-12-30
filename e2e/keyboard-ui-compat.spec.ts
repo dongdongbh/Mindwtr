@@ -138,7 +138,7 @@ test('direct toolbar controls and disclosures keep keyboard focus and shortcut s
     });
     await page.goto('/?view=next');
 
-    const sort = page.getByRole('combobox', { name: 'Sort', exact: true });
+    const sort = page.getByRole('combobox', { name: /^Sort/ });
     const initialSort = await sort.textContent();
     await sort.focus();
     await page.keyboard.press('Enter');
@@ -152,7 +152,7 @@ test('direct toolbar controls and disclosures keep keyboard focus and shortcut s
     await expect(sort).toBeFocused();
     expect(await sort.textContent()).toBe(chosenSort);
 
-    const group = page.getByRole('combobox', { name: 'Group', exact: true });
+    const group = page.getByRole('combobox', { name: /^Group/ });
     const initialGroup = await group.textContent();
     await group.focus();
     await page.keyboard.press('Enter');

@@ -179,8 +179,8 @@ export function ToolbarSelect({ active = false, label, icon, value, options, onC
                     {icon}
                     {compact ? (
                         <span data-toolbar-label={icon ? '' : undefined} className="min-w-0 flex-1 truncate pe-7 text-start">
-                            <span data-toolbar-name={icon ? '' : undefined} className="text-muted-foreground">{label}</span>
-                            <span className="pl-2">{selected?.label ?? ''}</span>
+                            <span data-toolbar-name={icon ? '' : undefined} className="inline-block text-muted-foreground">{label}</span>
+                            <span className="ps-2">{selected?.label ?? ''}</span>
                         </span>
                     ) : <>
                         <span className={TOOLBAR_SELECT_LABEL}>{label}</span>

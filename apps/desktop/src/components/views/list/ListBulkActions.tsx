@@ -64,14 +64,11 @@ export function ListBulkActions({
     const bulkStatusOptions = getListBulkMoveStatusOptions(currentStatus);
 
     return (
-        <div data-bulk-actions className="flex flex-wrap items-center gap-2 bg-card border border-border rounded-lg p-3">
-            <span className="text-sm text-muted-foreground">
-                {selectionCount} {t('bulk.selected')}
-            </span>
+        <div data-bulk-actions className="flex flex-wrap items-center gap-2">
             {onBulkOrganize && (
                 <button
                     onClick={onBulkOrganize}
-                    className="inline-flex items-center gap-1.5 rounded bg-primary px-2 py-1 text-xs font-medium text-primary-foreground transition-colors hover:bg-primary/90"
+                    className="inline-flex items-center gap-1.5 rounded bg-primary h-7 px-2 text-xs font-medium text-primary-foreground transition-colors hover:bg-primary/90"
                     aria-label={tFallback(t, 'bulk.organize', 'Bulk organize')}
                 >
                     <ClipboardCheck className="h-3.5 w-3.5" aria-hidden="true" />
@@ -86,7 +83,7 @@ export function ListBulkActions({
                     onMoveToStatus(value);
                     event.currentTarget.value = '';
                 }}
-                className="text-xs px-2 py-1 rounded bg-muted/50 border border-border hover:bg-muted transition-colors"
+                className="h-7 text-xs px-2 rounded bg-muted/50 border border-border hover:bg-muted transition-colors"
                 aria-label={statusLabel}
             >
                 <option value="">{statusLabel}</option>
@@ -100,7 +97,7 @@ export function ListBulkActions({
                 <button
                     type="button"
                     onClick={onMoveToSomedaySection}
-                    className="rounded border border-border bg-muted/50 px-2 py-1 text-xs transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    className="rounded border border-border bg-muted/50 h-7 px-2 text-xs transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                     {tFallback(t, 'viewSections.moveToSection', 'Move to section…')}
                 </button>
@@ -132,7 +129,7 @@ export function ListBulkActions({
                         onAssignEnergyLevel(value);
                         event.currentTarget.value = '';
                     }}
-                    className="text-xs px-2 py-1 rounded bg-muted/50 border border-border hover:bg-muted transition-colors"
+                    className="h-7 text-xs px-2 rounded bg-muted/50 border border-border hover:bg-muted transition-colors"
                     aria-label={energyLabel}
                 >
                     <option value="">{energyLabel}</option>
@@ -145,7 +142,7 @@ export function ListBulkActions({
             )}
             <button
                 onClick={onAddTag}
-                className="text-xs px-2 py-1 rounded bg-muted/50 hover:bg-muted transition-colors"
+                className="h-7 text-xs px-2 rounded bg-muted/50 hover:bg-muted transition-colors"
                 aria-label={t('bulk.addTag')}
             >
                 {t('bulk.addTag')}
@@ -154,7 +151,7 @@ export function ListBulkActions({
                 <button
                     onClick={onRemoveTag}
                     disabled={disableRemoveTag}
-                    className="text-xs px-2 py-1 rounded bg-muted/50 hover:bg-muted transition-colors disabled:cursor-not-allowed disabled:opacity-50"
+                    className="h-7 text-xs px-2 rounded bg-muted/50 hover:bg-muted transition-colors disabled:cursor-not-allowed disabled:opacity-50"
                     aria-label={removeTagLabel}
                 >
                     {removeTagLabel}
@@ -162,7 +159,7 @@ export function ListBulkActions({
             )}
             <button
                 onClick={onAddContext}
-                className="text-xs px-2 py-1 rounded bg-muted/50 hover:bg-muted transition-colors"
+                className="h-7 text-xs px-2 rounded bg-muted/50 hover:bg-muted transition-colors"
                 aria-label={t('bulk.addContext')}
             >
                 {t('bulk.addContext')}
@@ -171,7 +168,7 @@ export function ListBulkActions({
                 <button
                     onClick={onRemoveContext}
                     disabled={disableRemoveContext}
-                    className="text-xs px-2 py-1 rounded bg-muted/50 hover:bg-muted transition-colors disabled:cursor-not-allowed disabled:opacity-50"
+                    className="h-7 text-xs px-2 rounded bg-muted/50 hover:bg-muted transition-colors disabled:cursor-not-allowed disabled:opacity-50"
                     aria-label={t('bulk.removeContext')}
                 >
                     {t('bulk.removeContext')}
@@ -183,7 +180,7 @@ export function ListBulkActions({
                     onClick={onExportCsv}
                     disabled={isExporting}
                     aria-busy={isExporting}
-                    className="inline-flex items-center gap-1.5 rounded bg-muted/50 px-2 py-1 text-xs transition-colors hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50"
+                    className="inline-flex items-center gap-1.5 rounded bg-muted/50 h-7 px-2 text-xs transition-colors hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50"
                     aria-label={tFallback(t, 'bulk.exportCsv', 'Export selected tasks as CSV')}
                 >
                     <Download className="h-3.5 w-3.5" aria-hidden="true" />
@@ -192,7 +189,7 @@ export function ListBulkActions({
             )}
             <button
                 onClick={onDelete}
-                className="text-xs px-2 py-1 rounded bg-destructive/10 text-destructive hover:bg-destructive/20 transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
+                className="h-7 text-xs px-2 rounded bg-destructive/10 text-destructive hover:bg-destructive/20 transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
                 aria-label={t('bulk.delete')}
                 disabled={isDeleting}
                 aria-busy={isDeleting}

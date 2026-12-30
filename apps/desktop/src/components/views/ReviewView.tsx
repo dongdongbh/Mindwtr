@@ -5,8 +5,9 @@ import { ReviewFiltersBar } from './review/ReviewFiltersBar';
 import { ReviewBulkActions } from './review/ReviewBulkActions';
 import { ReviewTaskList } from './review/ReviewTaskList';
 import { StoreTaskItem } from './list/StoreTaskItem';
-import { LIST_END_GAP } from './list/list-toolbar';
+import { LIST_END_GAP, VIEW_FILTER_INPUT } from './list/list-toolbar';
 import { useTaskListScope } from './list/task-list-scope';
+import { Toolbar } from '../ui/PageHeader';
 import { BulkSelectionToolbar } from './list/BulkSelectionToolbar';
 import { FocusModeFilterChip, ViewChrome } from './list/ViewChrome';
 import { TaskBulkOrganizeModal } from './list/TaskBulkOrganizeModal';
@@ -358,7 +359,7 @@ export function ReviewView() {
 
     return (
         <ErrorBoundary>
-            <div className={`space-y-5 ${LIST_END_GAP}`} data-list-end>
+            <div className={`space-y-3 ${LIST_END_GAP}`} data-list-end>
                 <ReviewHeader
                     title={t('review.title')}
                     taskCountLabel={formatListItemCount(filteredTasks.length, 'task', t)}
@@ -370,14 +371,14 @@ export function ReviewView() {
                     }}
                 />
                 <div className="flex flex-wrap items-center gap-3">
-                    <div className="inline-flex rounded-lg border border-border p-1" role="group" aria-label={t('review.title')}>
+                    <div className="inline-flex h-8 items-center rounded-md border border-border bg-card p-px" role="group" aria-label={t('review.title')}>
                         {(['due', 'all'] as const).map((choice) => (
                             <button
                                 key={choice}
                                 type="button"
                                 aria-pressed={scope === choice}
                                 onClick={() => { if (choice !== scope) { exitSelectionMode(); setFilterStatus('all'); setScope(choice); } }}
-                                className={`rounded-md px-3 py-1.5 text-sm ${scope === choice ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:bg-muted'}`}
+                                className={`h-7 rounded px-3 text-sm ${scope === choice ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:bg-muted'}`}
                             >
                                 {t(choice === 'due' ? 'review.scopeDue' : 'review.scopeAll')}
                             </button>
@@ -400,7 +401,8 @@ export function ReviewView() {
                     t={t}
                 />
                 <ViewChrome>
-                    <div className="review-toolbar relative z-10 flex flex-col gap-2 lg:flex-row lg:items-center">
+                    <Toolbar className="review-toolbar">
+                        <div className="toolbar-row__search">
                         <input
                             type="text"
                             data-view-filter-input
@@ -408,11 +410,9 @@ export function ReviewView() {
                             aria-label={t('common.search')}
                             value={searchQuery}
                             onChange={(event) => setSearchQuery(event.target.value)}
-
-
-                            className="h-9 min-w-0 flex-1 rounded-lg border border-border bg-background px-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 lg:min-w-48"
+                            className={VIEW_FILTER_INPUT}
                         />
-                        <div className="flex flex-wrap items-center gap-2 lg:justify-end">
+                        </div>
                             {scope === 'all' && <ReviewFiltersBar
                                 filterStatus={filterStatus}
                                 statusOptions={statusOptions}
@@ -436,8 +436,7 @@ export function ReviewView() {
                                     exitSelect: t('bulk.exitSelect'),
                                 }}
                             />
-                        </div>
-                    </div>
+                    </Toolbar>
                 </ViewChrome>
 
                 {selectionMode && (

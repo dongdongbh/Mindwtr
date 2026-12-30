@@ -761,7 +761,7 @@ export function TimelineView() {
                         event.stopPropagation();
                         if (!dateEditing.consumeClick(target)) open();
                     }}
-                    className="absolute inset-0 rounded-[inherit] cursor-grab touch-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 disabled:cursor-wait"
+                    className="absolute inset-0 rounded-[inherit] cursor-grab touch-none before:absolute before:left-1/2 before:top-1/2 before:h-6 before:w-full before:min-w-6 before:-translate-x-1/2 before:-translate-y-1/2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 disabled:cursor-wait"
                 />
                 {(['start', 'due'] as const).map((edge) => (edge === 'start' ? resizeStart : resizeDue) && (
                     <button
@@ -782,6 +782,7 @@ export function TimelineView() {
         );
     };
 
+    const handleSpace = <span className="w-6 shrink-0" />;
     const renderDeadlineLabel = (markerLeft: number, title: string) => {
         const rightLabelLeft = markerLeft + MARKER_WIDTH + DEADLINE_LABEL_GAP;
         const rightRoom = trackWidth - rightLabelLeft;
@@ -796,8 +797,8 @@ export function TimelineView() {
             <span
                 data-testid="timeline-deadline-label"
                 aria-hidden="true"
-                className="pointer-events-none absolute z-10 truncate whitespace-nowrap text-[11px] leading-none text-muted-foreground"
-                style={{ ...placement, top: (ROW_HEIGHT - 11) / 2 }}
+                className="pointer-events-none absolute z-10 truncate whitespace-nowrap text-[11px] leading-4 text-muted-foreground"
+                style={{ ...placement, top: (ROW_HEIGHT - 16) / 2 }}
             >
                 {title}
             </span>
@@ -837,7 +838,7 @@ export function TimelineView() {
                     style={{ height: ROW_HEIGHT }}
                 >
                     <div className={gutterClassName} style={{ width: GUTTER_WIDTH }}>
-                    {handle}
+                    {handle ?? handleSpace}
                     {project && row.taskCount > 0 ? (
                         <button
                             type="button"
@@ -847,7 +848,7 @@ export function TimelineView() {
                             aria-label={`${t('timeline.toggleProjectTasks')}: ${row.label}`}
                             title={`${t('timeline.toggleProjectTasks')}: ${row.label}`}
                             onClick={() => toggleProjectFold(project.id)}
-                            className="flex h-5 w-5 shrink-0 items-center justify-center rounded text-muted-foreground transition-colors hover:bg-muted/70 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                            className="flex h-6 w-6 shrink-0 items-center justify-center rounded text-muted-foreground transition-colors hover:bg-muted/70 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                         >
                             {row.folded
                                 ? <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
@@ -970,7 +971,7 @@ export function TimelineView() {
                     className="sticky left-0 z-20 flex shrink-0 items-center border-r border-divider bg-card pl-6 pr-3 group-hover/timeline-row:bg-muted"
                     style={{ width: GUTTER_WIDTH }}
                 >
-                {handle}
+                {handle ?? handleSpace}
                 <button
                     type="button"
                     data-testid="timeline-row-label"
@@ -1161,8 +1162,8 @@ export function TimelineView() {
             <SortableContext items={rows.map((row) => `timeline:${row.kind}:${row.key}`)} strategy={() => null}>
             <div className="sr-only" aria-live="assertive">{keyboardOrderAnnouncement}</div>
             <div className="flex h-full min-h-0 flex-col">
-                <div className="mb-section flex min-h-8 shrink-0 items-center justify-between gap-3">
-                    <div className="flex min-w-0 flex-1 items-baseline gap-3 overflow-hidden">
+                <div className="mb-section flex min-h-8 shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-2">
+                    <div className="flex min-w-48 flex-1 items-baseline gap-3 overflow-hidden">
                         <PageTitle className="shrink-0 whitespace-nowrap">{tFallback(t, 'nav.timeline', 'Timeline')}</PageTitle>
                         <span className="shrink-0 whitespace-nowrap text-sm text-muted-foreground">
                             {formatListItemCount(taskRowCount, 'task', t)}
@@ -1175,7 +1176,7 @@ export function TimelineView() {
                             </div>
                         )}
                     </div>
-                    <div className="flex shrink-0 items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
                         {foldableProjectIds.length > 0 && (
                             <div className="flex items-center h-8 rounded-md border border-border bg-card p-px">
                                 <button
@@ -1218,7 +1219,7 @@ export function TimelineView() {
                                 aria-controls={statusFilterOpen ? statusPanelId : undefined}
                                 aria-label={statusFilterLabel}
                                 onClick={() => setStatusFilterOpen((open) => !open)}
-                                className="flex items-center gap-1.5 rounded-md border border-border bg-card px-2.5 py-1 text-xs font-medium text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                                className="flex h-8 items-center gap-1.5 rounded-md border border-border bg-card px-2.5 text-xs font-medium text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                             >
                                 {statusFilterLabel}
                                 {hasStatusFilter && <span className="text-muted-foreground">{statuses.length}</span>}
@@ -1272,13 +1273,13 @@ export function TimelineView() {
                             <button
                                 type="button"
                                 onClick={scrollToToday}
-                                className="rounded-md border border-border bg-card px-2.5 py-1 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                                className="h-8 rounded-md border border-border bg-card px-2.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
                             >
                                 {tFallback(t, 'calendar.today', 'Today')}
                             </button>
                         )}
                         <div
-                            className="flex items-center rounded-md border border-border bg-card p-0.5"
+                            className="flex h-8 items-center rounded-md border border-border bg-card p-px"
                             role="group"
                             aria-label={tFallback(t, 'timeline.zoomLabel', 'Timeline zoom')}
                         >
@@ -1289,7 +1290,7 @@ export function TimelineView() {
                                     aria-pressed={zoom === level}
                                     onClick={() => setPersistedViewState((current) => ({ ...current, zoom: level }))}
                                     className={cn(
-                                        'rounded px-2.5 py-1 text-xs font-medium transition-colors',
+                                        'h-7 rounded px-2.5 text-xs font-medium transition-colors',
                                         zoom === level
                                             ? 'bg-muted text-foreground'
                                             : 'text-muted-foreground hover:text-foreground',
@@ -1329,7 +1330,7 @@ export function TimelineView() {
                                         <button
                                             type="button"
                                             onClick={showEarlierWindow}
-                                            className="rounded-md border border-border bg-card px-2.5 py-1 text-xs font-medium text-foreground transition-colors hover:bg-muted"
+                                            className="h-8 rounded-md border border-border bg-card px-2.5 text-xs font-medium text-foreground transition-colors hover:bg-muted"
                                         >
                                             {tFallback(t, 'list.completedGroup.earlier', 'Earlier')}
                                         </button>
@@ -1338,7 +1339,7 @@ export function TimelineView() {
                                         <button
                                             type="button"
                                             onClick={showLaterWindow}
-                                            className="rounded-md border border-border bg-card px-2.5 py-1 text-xs font-medium text-foreground transition-colors hover:bg-muted"
+                                            className="h-8 rounded-md border border-border bg-card px-2.5 text-xs font-medium text-foreground transition-colors hover:bg-muted"
                                         >
                                             {tFallback(t, 'settings.later', 'Later')}
                                         </button>

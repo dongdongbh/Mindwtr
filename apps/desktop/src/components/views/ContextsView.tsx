@@ -729,7 +729,7 @@ export function ContextsView({ onSelectionChange }: { onSelectionChange?: (selec
                     onClick={onToggle}
                     aria-expanded={!collapsed}
                     aria-label={`${label} (${tokens.length})`}
-                    className="flex w-full items-center gap-2 px-1 py-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground transition-colors hover:text-foreground"
+                    className="flex min-h-6 w-full items-center gap-2 px-1 py-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground transition-colors hover:text-foreground"
                 >
                     <ToggleIcon className="h-3.5 w-3.5" aria-hidden="true" />
                     <Icon className="h-3.5 w-3.5" aria-hidden="true" />
@@ -882,7 +882,7 @@ export function ContextsView({ onSelectionChange }: { onSelectionChange?: (selec
                                         else if (value) toggleSelectedContext(value);
                                         else setSelectedContext(null);
                                     }}
-                                    className="h-10 w-full rounded-lg border border-border bg-card px-3 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40"
+                                    className="h-8 w-full rounded-md border border-border bg-card px-3 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40"
                                 >
                                     <option value="">{allTokensLabel}</option>
                                     {(selectedContexts.length > 0 || noContextSelected) && (
@@ -1081,7 +1081,7 @@ export function ContextsView({ onSelectionChange }: { onSelectionChange?: (selec
 
                         <div
                             ref={listScrollRef}
-                            className="flex-1 min-h-0 overflow-y-auto pr-2"
+                            className="flex-1 min-h-0 overflow-y-auto"
                         >
                             <div data-list-end className={LIST_END_GAP}>
                             {listedTasks.length > 0 ? (

@@ -5,7 +5,7 @@ import { FOCUS_AXES, type TaskListGroupBy } from './next-grouping';
 import { PageHeader, Toolbar } from '../../ui/PageHeader';
 import { ToolbarButton } from './list-toolbar';
 import { ViewControls } from './ViewControls';
-import { ViewHeaderActions } from './ViewHeaderActions';
+import { ViewChrome } from './ViewChrome';
 import { FocusModeFilterChip, useIsFocusMode } from './ViewChrome';
 import { useMenuKeyboard } from '../../../hooks/use-menu-keyboard';
 
@@ -110,7 +110,7 @@ export function ListHeader({
                 </>
             )}
             toolbar={(
-                <ViewHeaderActions>
+                <ViewChrome>
                     <Toolbar>
                         {search}
                         {showFiltersButton && onToggleFilters && (
@@ -186,7 +186,7 @@ export function ListHeader({
                             </div>
                         )}
                     </Toolbar>
-                </ViewHeaderActions>
+                </ViewChrome>
             )}
             meta={(
                 <>

@@ -5,7 +5,7 @@ import { useLanguage } from '../../contexts/language-context';
 import { cn } from '../../lib/utils';
 import { ArchiveView } from './ArchiveView';
 import { ListView } from './ListView';
-import { ViewHeaderActionsTarget } from './list/ViewHeaderActions';
+import { PageHeaderFrameContext } from '../ui/PageHeader';
 
 export type HistoryTab = 'done' | 'archived';
 
@@ -18,7 +18,7 @@ export function HistoryView({ selectedTab, onSelectTab }: HistoryViewProps) {
     const { t } = useLanguage();
     const idBase = useId();
     const panelId = `${idBase}-panel`;
-    const [toolbarTarget, setToolbarTarget] = useState<HTMLDivElement | null>(null);
+    const [headerTarget, setHeaderTarget] = useState<HTMLDivElement | null>(null);
     const tabRefs = useRef<Record<HistoryTab, HTMLButtonElement | null>>({
         done: null,
         archived: null,
@@ -44,45 +44,46 @@ export function HistoryView({ selectedTab, onSelectTab }: HistoryViewProps) {
         selectAndFocus(next);
     };
 
-    return (
-        <ViewHeaderActionsTarget.Provider value={toolbarTarget}>
-            <div className="space-y-4">
-                <div className="flex flex-wrap items-center justify-between gap-3" data-history-header>
-                    <div
-                        role="tablist"
-                        aria-label={t('nav.history')}
-                        className="inline-flex h-8 items-center rounded-md border border-border bg-muted/30 p-px"
+    const tablist = (
+        <div
+            role="tablist"
+            aria-label={t('nav.history')}
+            className="inline-flex h-8 shrink-0 items-center rounded-md border border-border bg-muted/30 p-px"
+        >
+            {tabs.map((tab) => {
+                const selected = selectedTab === tab.id;
+                const Icon = tab.icon;
+                return (
+                    <button
+                        key={tab.id}
+                        ref={(node) => { tabRefs.current[tab.id] = node; }}
+                        id={`${idBase}-${tab.id}`}
+                        type="button"
+                        role="tab"
+                        aria-selected={selected}
+                        aria-controls={panelId}
+                        tabIndex={selected ? 0 : -1}
+                        onClick={() => selectAndFocus(tab.id)}
+                        onKeyDown={(event) => handleTabKeyDown(event, tab.id)}
+                        className={cn(
+                            'inline-flex h-7 items-center gap-2 rounded px-3 text-sm font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 motion-reduce:transition-none',
+                            selected
+                                ? 'bg-background text-foreground shadow-sm'
+                                : 'text-muted-foreground hover:text-foreground',
+                        )}
                     >
-                        {tabs.map((tab) => {
-                            const selected = selectedTab === tab.id;
-                            const Icon = tab.icon;
-                            return (
-                                <button
-                                    key={tab.id}
-                                    ref={(node) => { tabRefs.current[tab.id] = node; }}
-                                    id={`${idBase}-${tab.id}`}
-                                    type="button"
-                                    role="tab"
-                                    aria-selected={selected}
-                                    aria-controls={panelId}
-                                    tabIndex={selected ? 0 : -1}
-                                    onClick={() => onSelectTab(tab.id)}
-                                    onKeyDown={(event) => handleTabKeyDown(event, tab.id)}
-                                    className={cn(
-                                        'inline-flex h-7 items-center gap-2 rounded px-3 text-sm font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 motion-reduce:transition-none',
-                                        selected
-                                            ? 'bg-background text-foreground shadow-sm'
-                                            : 'text-muted-foreground hover:text-foreground',
-                                    )}
-                                >
-                                    <Icon className="h-4 w-4" aria-hidden="true" />
-                                    {tab.label}
-                                </button>
-                            );
-                        })}
-                    </div>
-                    <div ref={setToolbarTarget} className="min-w-0 flex-1" data-history-toolbar />
-                </div>
+                        <Icon className="h-4 w-4" aria-hidden="true" />
+                        {tab.label}
+                    </button>
+                );
+            })}
+        </div>
+    );
+
+    return (
+        <PageHeaderFrameContext.Provider value={{ target: headerTarget, tabs: tablist }}>
+            <div className="space-y-3">
+                <div ref={setHeaderTarget} data-history-header />
                 <div
                     id={panelId}
                     role="tabpanel"
@@ -93,6 +94,6 @@ export function HistoryView({ selectedTab, onSelectTab }: HistoryViewProps) {
                         : <ArchiveView />}
                 </div>
             </div>
-        </ViewHeaderActionsTarget.Provider>
+        </PageHeaderFrameContext.Provider>
     );
 }

@@ -30,7 +30,7 @@ export function BulkSelectionToolbar({
                     type="button"
                     onClick={onSelectAll}
                     disabled={totalCount === 0 || allSelected}
-                    className="rounded-md border border-border bg-background px-2.5 py-1 text-xs font-medium text-foreground transition-colors hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50"
+                    className="rounded-md border border-border bg-background min-h-6 px-2.5 py-1 text-xs font-medium text-foreground transition-colors hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50"
                 >
                     {selectAllLabel}
                 </button>
@@ -38,7 +38,7 @@ export function BulkSelectionToolbar({
                     type="button"
                     onClick={onClearSelection}
                     disabled={selectionCount === 0}
-                    className="rounded-md border border-border bg-background px-2.5 py-1 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50"
+                    className="rounded-md border border-border bg-background min-h-6 px-2.5 py-1 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50"
                 >
                     {clearSelectionLabel}
                 </button>

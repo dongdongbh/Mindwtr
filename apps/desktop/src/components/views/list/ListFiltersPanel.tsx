@@ -163,7 +163,7 @@ export function ListFiltersPanel({
                         <button
                             type="button"
                             onClick={onClearFilters}
-                            className="text-xs text-muted-foreground transition-colors hover:text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40"
+                            className="min-h-6 rounded px-1.5 text-xs text-muted-foreground transition-colors hover:text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40"
                         >
                             {t('filters.clear')}
                         </button>
@@ -172,7 +172,7 @@ export function ListFiltersPanel({
                         <button
                             type="button"
                             onClick={closePanel}
-                            className="text-xs text-muted-foreground transition-colors hover:text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40"
+                            className="min-h-6 rounded px-1.5 text-xs text-muted-foreground transition-colors hover:text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40"
                         >
                             {t('filters.hide')}
                         </button>
@@ -193,7 +193,7 @@ export function ListFiltersPanel({
                             <span>{t('reference.includeArchivedProjects')}</span>
                         </label>
                     )}
-                    <div className="rounded-md border border-divider px-2">
+                    <div>
                     {onCompletedDateRangeChange ? (
                         <CompletedDateFilter
                             id="list-completed-date-filters"
@@ -262,7 +262,7 @@ export function ListFiltersPanel({
                                                 )}
                                             >
                                                 {token}
-                                                {tokenCounts[token] > 0 && <span className="ml-1 opacity-70">({tokenCounts[token]})</span>}
+                                                {tokenCounts[token] > 0 && <span className="ml-1">({tokenCounts[token]})</span>}
                                             </button>
                                         );
                                     })}

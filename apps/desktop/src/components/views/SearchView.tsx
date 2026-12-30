@@ -19,7 +19,7 @@ import {
 } from '@mindwtr/core';
 import type { BulkOrganizeTaskUpdateInput, Task } from '@mindwtr/core';
 import { useLanguage } from '../../contexts/language-context';
-import { Trash2 } from 'lucide-react';
+import { CheckSquare, Trash2 } from 'lucide-react';
 import { useLocalDayKey } from '../../hooks/useLocalDayKey';
 import { usePerformanceMonitor } from '../../hooks/usePerformanceMonitor';
 import { checkBudget } from '../../config/performanceBudgets';
@@ -44,7 +44,7 @@ import { groupTasks } from './list/next-grouping';
 import { StoreTaskItem } from './list/StoreTaskItem';
 import { useRecentlyCompletedRows } from './list/useRecentlyCompletedRows';
 import { useTaskListScope } from './list/task-list-scope';
-import { LIST_END_GAP, SortBySelect } from './list/list-toolbar';
+import { LIST_END_GAP, SortBySelect, ToolbarButton } from './list/list-toolbar';
 import { useCollapsedGroupsViewState, useTaskGroupCollapse } from './list/useTaskGroupCollapse';
 import { useTaskSelection } from './list/useTaskSelection';
 import { useUiStore } from '../../store/ui-store';
@@ -303,7 +303,6 @@ const energyInUse = useTaskStore((state) => hasTaskEnergyLevel(state.tasks));
                                 selected: ownSortBy === null,
                                 onSelect: () => { void setSavedSearchSortById(savedSearchId, null); },
                             }}
-                            className="w-[220px]"
                             t={t}
                         />
                         <GroupBySelect
@@ -313,24 +312,22 @@ const energyInUse = useTaskStore((state) => hasTaskEnergyLevel(state.tasks));
                             onChange={(next) => { void setSavedSearchGroupById(savedSearchId, next); }}
                             t={t}
                         />
-                        <button
+                        <ToolbarButton
+                            active={selectionMode}
                             data-task-selection-toggle
                             onClick={toggleSelectionMode}
-                            className={cn(
-                                "h-8 text-xs px-3 rounded-md border transition-colors",
-                                selectionMode
-                                    ? "bg-primary/10 text-primary border-primary"
-                                    : "bg-muted/50 text-muted-foreground border-border hover:bg-muted hover:text-foreground"
-                            )}
+                            aria-pressed={selectionMode}
+                            icon={<CheckSquare className="h-3.5 w-3.5" aria-hidden="true" />}
                         >
                             {selectionMode ? t('bulk.exitSelect') : t('bulk.select')}
-                        </button>
+                        </ToolbarButton>
                         <button
                             onClick={handleDelete}
                             className="inline-flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive"
                             title={tFallback(t, 'common.delete', 'Delete')}
+                            aria-label={tFallback(t, 'common.delete', 'Delete')}
                         >
-                            <Trash2 className="w-4 h-4" />
+                            <Trash2 className="w-4 h-4" aria-hidden="true" />
                         </button>
                     </>
                 )}
@@ -378,7 +375,7 @@ const energyInUse = useTaskStore((state) => hasTaskEnergyLevel(state.tasks));
                 ref={listScrollRef}
                 className={shouldVirtualize ? "flex-1 min-h-0 overflow-y-auto" : undefined}
             >
-                <div data-list-end className={cn(LIST_END_GAP, !shouldVirtualize && !isGrouping && "space-y-3")}>
+                <div data-list-end className={cn(LIST_END_GAP, !shouldVirtualize && !isGrouping && "divide-y divide-divider")}>
                 {isGrouping ? (
                     <GroupedTaskList
                         groups={groupedTasks}
@@ -411,7 +408,7 @@ const energyInUse = useTaskStore((state) => hasTaskEnergyLevel(state.tasks));
                                         transform: `translateY(${virtualRow.start}px)`,
                                     }}
                                 >
-                                    <div className="pb-3">{renderSearchTask(task)}</div>
+                                    <div className={cn(virtualRow.index < listedTasks.length - 1 && 'border-b border-divider')}>{renderSearchTask(task)}</div>
                                 </div>
                             );
                         })}

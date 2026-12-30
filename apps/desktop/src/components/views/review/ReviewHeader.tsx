@@ -90,13 +90,12 @@ export function ReviewListControls({
         : tFallback(t, 'list.showDetails', 'Show details');
 
     return (
-        <div className="flex min-w-0 max-w-full flex-wrap items-center justify-end gap-2">
+        <>
             <SortBySelect
                 value={sortBy}
                 defaultValue="default"
                 onChange={onChangeSortBy}
                 t={t}
-                className="min-w-0 max-w-full"
             />
             <GroupBySelect
                 value={groupBy}
@@ -105,7 +104,6 @@ export function ReviewListControls({
                 disabledAxes={disableStatusGrouping ? ['status'] : []}
                 onChange={onChangeGroupBy}
                 t={t}
-                className="min-w-0 max-w-full"
             />
             <ToolbarButton
                 active={showListDetails}
@@ -124,6 +122,6 @@ export function ReviewListControls({
             >
                 {selectionMode ? labels.exitSelect : labels.select}
             </ToolbarButton>
-        </div>
+        </>
     );
 }

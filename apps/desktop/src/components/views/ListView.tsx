@@ -1400,7 +1400,7 @@ const ListViewContent = memo(function ListViewContent({ title, statusFilter }: L
                     )}
 
                     {showDeferredProjectSection && (
-                        <div className="rounded-lg border border-border bg-card/50 p-4">
+                        <div className="border-b border-divider pb-2">
                             <button
                                 type="button"
                                 aria-expanded={!collapsedProjectLists[statusFilter]}
@@ -1410,7 +1410,7 @@ const ListViewContent = memo(function ListViewContent({ title, statusFilter }: L
                                 {collapsedProjectLists[statusFilter] ? <ChevronRight className="h-4 w-4 shrink-0" aria-hidden="true" /> : <ChevronDown className="h-4 w-4 shrink-0" aria-hidden="true" />}
                                 {tFallback(t, 'projects.title', 'Projects')} ({deferredProjects.length})
                             </button>
-                            {!collapsedProjectLists[statusFilter] && <div className="mt-3 space-y-2">
+                            {!collapsedProjectLists[statusFilter] && <div className="divide-y divide-divider">
                                 {deferredProjects.map((project) => (
                                     <DeferredProjectRow
                                         key={project.id}
@@ -1447,14 +1447,14 @@ const ListViewContent = memo(function ListViewContent({ title, statusFilter }: L
 
                     <ViewChrome>
                         {isWaitingView && !isProcessing && (
-                            <div className="flex flex-wrap items-center gap-2 rounded-lg border border-divider bg-muted/20 px-3 py-2">
+                            <div className="flex flex-wrap items-center gap-2">
                                 <span className="text-xs font-medium text-muted-foreground">{t('process.delegateWhoLabel')}</span>
                                 <div className="relative max-w-full">
                                     <select
                                         aria-label={t('process.delegateWhoLabel')}
                                         value={selectedWaitingPerson}
                                         onChange={(event) => setSelectedWaitingPerson(event.target.value)}
-                                        className={`max-w-full appearance-none rounded border border-divider bg-transparent py-1 pl-2 pr-7 text-xs hover:border-border focus-visible:outline-none focus-visible:border-primary/60 focus-visible:ring-2 focus-visible:ring-primary/40 ${selectedWaitingPerson ? 'text-foreground' : 'text-muted-foreground'}`}
+                                        className={`max-w-full appearance-none h-7 rounded-md border border-divider bg-transparent pl-2 pr-7 text-xs hover:border-border focus-visible:outline-none focus-visible:border-primary/60 focus-visible:ring-2 focus-visible:ring-primary/40 ${selectedWaitingPerson ? 'text-foreground' : 'text-muted-foreground'}`}
                                     >
                                         <option value="">{t('common.all')}</option>
                                         {waitingPeople.map((person) => (
@@ -1469,7 +1469,7 @@ const ListViewContent = memo(function ListViewContent({ title, statusFilter }: L
                                     <button
                                         type="button"
                                         onClick={() => setSelectedWaitingPerson('')}
-                                        className="rounded border border-border px-2 py-1 text-xs text-muted-foreground hover:bg-muted/60 hover:text-foreground"
+                                        className="h-7 rounded-md border border-border px-2 text-xs text-muted-foreground hover:bg-muted/60 hover:text-foreground"
                                     >
                                         {t('common.clear')}
                                     </button>
@@ -1625,7 +1625,7 @@ const ListViewContent = memo(function ListViewContent({ title, statusFilter }: L
                                             {t('copilot.applyAll')}
                                         </button>
                                     )}
-                                    <span className="text-muted-foreground/70">{t('copilot.applyHint')}</span>
+                                    <span className="text-muted-foreground">{t('copilot.applyHint')}</span>
                                 </div>
                             )}
                             {aiEnabled && (copilotContext || copilotTags.length > 0) && (

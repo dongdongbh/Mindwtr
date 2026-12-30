@@ -132,7 +132,7 @@ function DroppableColumn({
             title={toggleLabel}
             className={folded
                 ? 'flex h-full w-full flex-col items-center gap-3 rounded-b-lg px-1 py-3 text-muted-foreground hover:bg-muted/40 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50'
-                : 'shrink-0 rounded p-1 text-muted-foreground/70 hover:bg-muted/50 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50'}
+                : 'hit-area shrink-0 rounded p-1 text-muted-foreground/70 hover:bg-muted/50 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50'}
         >
             {folded ? (
                 <>
@@ -179,7 +179,7 @@ function DroppableColumn({
                             <button
                                 type="button"
                                 onClick={() => onQuickAdd(id)}
-                                className="mt-1 text-xs px-2 py-1 rounded bg-primary text-primary-foreground hover:bg-primary/90 transition-colors"
+                                className="mt-1 min-h-6 text-xs px-2 py-1 rounded bg-primary text-primary-foreground hover:bg-primary/90 transition-colors"
                             >
                                 {emptyState.action}
                             </button>
@@ -241,7 +241,7 @@ function DraggableTask({ task, dragLabel }: { task: Task; dragLabel: string }) {
                         {...listeners}
                         {...attributes}
                         onClick={(event) => event.stopPropagation()}
-                        className="text-muted-foreground/70 hover:text-foreground p-1 rounded hover:bg-muted/50 cursor-grab active:cursor-grabbing"
+                        className="hit-area text-muted-foreground/70 hover:text-foreground p-1 rounded hover:bg-muted/50 cursor-grab active:cursor-grabbing"
                         aria-label={dragLabel}
                         title={dragLabel}
                     >

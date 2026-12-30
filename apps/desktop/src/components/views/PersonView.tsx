@@ -51,7 +51,7 @@ function PersonSection({ heading, emptyLabel, tasks, children }: PersonSectionPr
             {tasks.length === 0 ? (
                 <p className="text-sm text-muted-foreground">{emptyLabel}</p>
             ) : (
-                <div className="space-y-3">{children}</div>
+                <div className="divide-y divide-divider">{children}</div>
             )}
         </section>
     );
@@ -208,7 +208,7 @@ export function PersonView({ personName }: { personName: string }) {
                                     onToggle={() => setLaterOpen((open) => !open)}
                                     controlsId="person-later"
                                 >
-                                    <div className="space-y-3">
+                                    <div className="divide-y divide-divider">
                                         <PersonRows
                                             tasks={agenda.later}
                                             firstIndex={agenda.waiting.length + discuss.length}

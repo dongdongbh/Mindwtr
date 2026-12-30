@@ -1503,7 +1503,7 @@ export function AgendaView() {
                                                 <div data-testid={`focus-matrix-empty-${quadrant}`}>
                                                     <GroupedTaskSectionHeader group={empty} collapsed={false} />
                                                     {empty.description && <p className="px-3 pt-2 text-xs text-muted-foreground">{empty.description}</p>}
-                                                    <p className="px-3 py-4 text-sm text-muted-foreground/70">
+                                                    <p className="px-3 py-4 text-sm text-muted-foreground">
                                                         {resolveText('focus.matrix.empty', 'Drag a task here, or set its priority to this quadrant.')}
                                                     </p>
                                                 </div>

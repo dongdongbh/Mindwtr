@@ -39,11 +39,7 @@ export function ReviewBulkActions({
     if (selectionCount === 0) return null;
 
     return (
-        <div data-bulk-actions className="flex flex-wrap items-center gap-3 bg-card border border-border rounded-lg p-3">
-            <div className="flex items-center gap-3">
-                <span className="text-sm text-muted-foreground">
-                    {selectionCount} {t('bulk.selected')}
-                </span>
+        <div data-bulk-actions className="flex flex-wrap items-center gap-2">
                 <div className="flex items-center gap-2">
                     <label htmlFor="review-bulk-move" className="text-xs text-muted-foreground">
                         {t('bulk.moveTo')}
@@ -56,7 +52,7 @@ export function ReviewBulkActions({
                             onChangeMoveToStatus(nextStatus);
                             await onMoveToStatus(nextStatus);
                         }}
-                        className="text-xs bg-muted/50 text-foreground border border-border rounded px-2 py-1 hover:bg-muted transition-colors focus:outline-none focus:ring-2 focus:ring-primary/40"
+                        className="h-7 text-xs bg-muted/50 text-foreground border border-border rounded px-2 hover:bg-muted transition-colors focus:outline-none focus:ring-2 focus:ring-primary/40"
                     >
                         <option value="" disabled>
                             {t('bulk.moveTo')}
@@ -68,20 +64,18 @@ export function ReviewBulkActions({
                         ))}
                     </select>
                 </div>
-            </div>
-            <div className="flex items-center gap-2">
                 {onMarkReviewed && <button
                     type="button"
                     onClick={onMarkReviewed}
                     disabled={markReviewedBusy}
-                    className="text-xs px-2 py-1 rounded bg-primary text-primary-foreground disabled:opacity-50"
+                    className="h-7 text-xs px-2 rounded bg-primary text-primary-foreground disabled:opacity-50"
                 >
                     {t('review.markReviewed')}
                 </button>}
                 {onBulkOrganize && (
                     <button
                         onClick={onBulkOrganize}
-                        className="inline-flex items-center gap-1.5 rounded bg-primary px-2 py-1 text-xs font-medium text-primary-foreground transition-colors hover:bg-primary/90"
+                        className="inline-flex items-center gap-1.5 rounded bg-primary h-7 px-2 text-xs font-medium text-primary-foreground transition-colors hover:bg-primary/90"
                         aria-label={tFallback(t, 'bulk.organize', 'Bulk organize')}
                     >
                         <ClipboardCheck className="h-3.5 w-3.5" aria-hidden="true" />
@@ -90,7 +84,7 @@ export function ReviewBulkActions({
                 )}
                 <button
                     onClick={onAddTag}
-                    className="text-xs px-2 py-1 rounded bg-muted/50 hover:bg-muted transition-colors"
+                    className="h-7 text-xs px-2 rounded bg-muted/50 hover:bg-muted transition-colors"
                 >
                     {t('bulk.addTag')}
                 </button>
@@ -98,7 +92,7 @@ export function ReviewBulkActions({
                     <button
                         onClick={onRemoveTag}
                         disabled={disableRemoveTag}
-                        className="text-xs px-2 py-1 rounded bg-muted/50 hover:bg-muted transition-colors disabled:cursor-not-allowed disabled:opacity-50"
+                        className="h-7 text-xs px-2 rounded bg-muted/50 hover:bg-muted transition-colors disabled:cursor-not-allowed disabled:opacity-50"
                     >
                         {t('bulk.removeTag')}
                     </button>
@@ -109,7 +103,7 @@ export function ReviewBulkActions({
                         onClick={onExportCsv}
                         disabled={isExporting}
                         aria-busy={isExporting}
-                        className="inline-flex items-center gap-1.5 rounded bg-muted/50 px-2 py-1 text-xs transition-colors hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50"
+                        className="inline-flex items-center gap-1.5 rounded bg-muted/50 h-7 px-2 text-xs transition-colors hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50"
                         aria-label={tFallback(t, 'bulk.exportCsv', 'Export selected tasks as CSV')}
                     >
                         <Download className="h-3.5 w-3.5" aria-hidden="true" />
@@ -118,11 +112,10 @@ export function ReviewBulkActions({
                 )}
                 <button
                     onClick={onDelete}
-                    className="text-xs px-2 py-1 rounded bg-destructive/10 text-destructive hover:bg-destructive/20 transition-colors"
+                    className="h-7 text-xs px-2 rounded bg-destructive/10 text-destructive hover:bg-destructive/20 transition-colors"
                 >
                     {t('bulk.delete')}
                 </button>
-            </div>
         </div>
     );
 }

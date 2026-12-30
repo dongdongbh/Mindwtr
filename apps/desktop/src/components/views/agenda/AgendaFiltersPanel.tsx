@@ -237,7 +237,7 @@ export function AgendaFiltersPanel({
                         <button
                             type="button"
                             onClick={onClearFilters}
-                            className="text-xs text-muted-foreground transition-colors hover:text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40"
+                            className="min-h-6 rounded px-1.5 text-xs text-muted-foreground transition-colors hover:text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40"
                         >
                             {t('filters.clear')}
                         </button>
@@ -246,7 +246,7 @@ export function AgendaFiltersPanel({
                         type="button"
                         onClick={showFiltersPanel ? closePanel : onToggleFiltersOpen}
                         aria-expanded={showFiltersPanel}
-                        className="text-xs text-muted-foreground transition-colors hover:text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40"
+                        className="min-h-6 rounded px-1.5 text-xs text-muted-foreground transition-colors hover:text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40"
                     >
                         {showFiltersPanel ? t('filters.hide') : t('filters.show')}
                     </button>
@@ -278,7 +278,7 @@ export function AgendaFiltersPanel({
                 </label>
             )}
             {showFiltersPanel && (
-                <div className="rounded-md border border-divider px-2">
+                <div>
                     {onAnyDateRangeChange && (
                         <TaskDateFilter id="agenda-date-filters" value={anyDateRange} onChange={onAnyDateRangeChange}
                             expanded={expandedCategory === 'dates'} onToggle={() => toggleCategory('dates')} t={t} />
