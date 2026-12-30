@@ -51,6 +51,7 @@ import type { BulkOrganizeTaskUpdateInput } from '@mindwtr/core';
 import type { TaskSortBy } from '@mindwtr/core';
 import { ErrorBoundary } from '../ErrorBoundary';
 import { ListEmptyState } from './list/ListEmptyState';
+import { cn } from '../../lib/utils';
 import { ListHeader } from './list/ListHeader';
 import { BulkSelectionToolbar } from './list/BulkSelectionToolbar';
 import { ListBulkActions } from './list/ListBulkActions';
@@ -1293,9 +1294,20 @@ const ListViewContent = memo(function ListViewContent({ title, statusFilter }: L
     return (
         <ErrorBoundary>
             <div className="flex h-full flex-col">
-                <div className="space-y-6">
+                <div className="space-y-3">
                     <ListHeader
                         title={title}
+                        search={!isProcessing && (
+                            <input
+                                type="text"
+                                data-view-filter-input
+                                placeholder={t('common.search')}
+                                aria-label={t('common.search')}
+                                value={searchQuery}
+                                onChange={(event) => setSearchQuery(event.target.value)}
+                                className={cn(VIEW_FILTER_INPUT, 'toolbar-row__search')}
+                            />
+                        )}
                         showNextCount={isNextView}
                         nextCount={nextCount}
                         taskCount={filteredTasks.length}
@@ -1433,18 +1445,6 @@ const ListViewContent = memo(function ListViewContent({ title, statusFilter }: L
                     />
 
                     <ViewChrome>
-                        {!isProcessing && (
-                            <input
-                                type="text"
-                                data-view-filter-input
-                                placeholder={t('common.search')}
-                                aria-label={t('common.search')}
-                                value={searchQuery}
-                                onChange={(event) => setSearchQuery(event.target.value)}
-                                className={VIEW_FILTER_INPUT}
-                            />
-                        )}
-
                         {isWaitingView && !isProcessing && (
                             <div className="flex flex-wrap items-center gap-2 rounded-lg border border-divider bg-muted/20 px-3 py-2">
                                 <span className="text-xs font-medium text-muted-foreground">{t('process.delegateWhoLabel')}</span>

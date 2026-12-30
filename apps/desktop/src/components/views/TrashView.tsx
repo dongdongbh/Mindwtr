@@ -1,4 +1,5 @@
 import { useMemo, useRef, useState, useEffect, useCallback } from 'react';
+import { PageHeader } from '../ui/PageHeader';
 import { ErrorBoundary } from '../ErrorBoundary';
 import {
     formatListItemCount,
@@ -315,30 +316,27 @@ export function TrashView() {
     return (
         <ErrorBoundary>
             <div className={`space-y-6 ${LIST_END_GAP}`} data-list-end>
-            <header className="flex items-center justify-between">
-                <h2 className="text-3xl font-bold tracking-tight">{t('trash.title')}</h2>
-                <div className="flex items-center gap-3">
-                    <div className="text-sm text-muted-foreground">
-                        {formatListItemCount(trashedTasks.length, 'task', t)} · {trashedProjects.length} {t('projects.title')}
-                    </div>
-                    {trashedItemCount > 0 && (
-                        <button
-                            type="button"
-                            onClick={toggleSelectionMode}
-                            className="text-xs px-3 py-1 rounded-md border transition-colors bg-card text-foreground border-border hover:bg-muted"
-                        >
-                            {selectionMode ? t('common.done') : t('bulk.select')}
-                        </button>
-                    )}
+            <PageHeader
+                title={t('trash.title')}
+                meta={`${formatListItemCount(trashedTasks.length, 'task', t)} · ${trashedProjects.length} ${t('projects.title')}`}
+            >
+                {trashedItemCount > 0 && (
                     <button
-                        onClick={handleClearTrash}
-                        disabled={trashedItemCount === 0}
-                        className="text-xs px-3 py-1 rounded-md border transition-colors bg-muted/50 text-muted-foreground border-border hover:bg-muted hover:text-foreground disabled:opacity-50 disabled:cursor-not-allowed"
+                        type="button"
+                        onClick={toggleSelectionMode}
+                        className="h-8 text-xs px-3 rounded-md border transition-colors bg-card text-foreground border-border hover:bg-muted"
                     >
-                        {t('trash.clearAll')}
+                        {selectionMode ? t('common.done') : t('bulk.select')}
                     </button>
-                </div>
-            </header>
+                )}
+                <button
+                    onClick={handleClearTrash}
+                    disabled={trashedItemCount === 0}
+                    className="h-8 text-xs px-3 rounded-md border transition-colors bg-muted/50 text-muted-foreground border-border hover:bg-muted hover:text-foreground disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                    {t('trash.clearAll')}
+                </button>
+            </PageHeader>
 
             {trashedItemCount > 0 && (
                 <p className="text-sm text-muted-foreground">

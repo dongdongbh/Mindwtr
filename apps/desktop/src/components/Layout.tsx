@@ -386,25 +386,6 @@ export function Layout({
         }
         return count;
     }, [tasks, projectMap]);
-    const wideViews = new Set([
-        'inbox',
-        'next',
-        'focus',
-        'someday',
-        'reference',
-        'waiting',
-        'history',
-        'done',
-        'archived',
-        'trash',
-        'review',
-        'projects',
-        'contexts',
-        'search',
-        'agenda',
-        'obsidian',
-    ]);
-    const isWideView = wideViews.has(contentView);
     const fullWidthViews = new Set([
         'board',
         'projects',
@@ -1135,18 +1116,16 @@ export function Layout({
                 aria-label={tFallback(t, 'accessibility.mainContent', 'Main content')}
             >
                 <div className={cn(
-                    (contentView === 'projects' || contentView === 'contexts') ? "mx-auto h-full" : "mx-auto h-full px-4 pt-4 lg:px-6 lg:pt-6 2xl:px-8 2xl:pt-8",
+                    "h-full px-4 pt-4 lg:px-6 lg:pt-6 2xl:px-8 2xl:pt-8",
                     isFocusMode
-                        ? "max-w-[800px]"
+                        ? "mx-auto max-w-[800px]"
                         : isFullWidthView
                             ? "w-full max-w-none"
 
 
                             : contentView === 'calendar' || contentView === 'timeline'
                             ? "w-full max-w-screen-2xl"
-                            : isWideView
-                            ? "w-full max-w-6xl"
-                            : "max-w-4xl"
+                            : "w-full max-w-6xl"
                 )}>
                     {error && (
                         <div

@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { CheckSquare, Filter, List, MoreHorizontal, Plus, SlidersHorizontal } from 'lucide-react';
 import { formatListItemCount, tFallback, type TaskSortBy } from '@mindwtr/core';
 import { FOCUS_AXES, type TaskListGroupBy } from './next-grouping';
+import { PageHeader, Toolbar } from '../../ui/PageHeader';
 import { ToolbarButton } from './list-toolbar';
 import { ViewControls } from './ViewControls';
 import { ViewHeaderActions } from './ViewHeaderActions';
@@ -10,6 +11,8 @@ import { useMenuKeyboard } from '../../../hooks/use-menu-keyboard';
 
 type ListHeaderProps = {
     title: string;
+    primaryActions?: ReactNode;
+    search?: ReactNode;
     showNextCount: boolean;
     nextCount: number;
     taskCount: number;
@@ -41,6 +44,8 @@ type ListHeaderProps = {
 
 export function ListHeader({
     title,
+    primaryActions,
+    search,
     showNextCount,
     nextCount,
     taskCount,
@@ -93,46 +98,48 @@ export function ListHeader({
     }, [overflowOpen]);
 
     return (
-        <header className="flex flex-col gap-3 xl:flex-row xl:items-end xl:justify-between">
-            {
-
-
-                                                                    }
-            <div className="space-y-1">
-                <h2 className="break-words text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
-                    {title}
-                    {showNextCount && (
-                        <span className="ml-2 align-baseline text-base font-medium text-muted-foreground sm:text-lg">
-                            ({nextCount})
-                        </span>
-                    )}
-                </h2>
-                <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground" aria-live="polite">
-                    <span>{formatListItemCount(taskCount, 'task', t)}</span>
-                    {scopeLabel && !isFocusMode && (
-                        <span className="rounded-full border border-border bg-muted/40 px-2 py-0.5 text-xs font-medium">
-                            {scopeLabel}
-                        </span>
-                    )}
-                    {onClearFilters && (
-                        <FocusModeFilterChip
-                            active={hasFilters}
-                            label={`${filterSummaryLabel}${filterSummarySuffix}`}
-                            onClear={onClearFilters}
-                            t={t}
-                        />
-                    )}
-                    {hasFilters && !(isFocusMode && onClearFilters) && (
-                        <span className="inline-flex max-w-full items-center gap-1 rounded-full border border-primary/20 bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary sm:max-w-[420px]">
-                            <SlidersHorizontal className="h-3 w-3 shrink-0" aria-hidden="true" />
-                            <span className="truncate">{filterSummaryLabel}{filterSummarySuffix}</span>
-                        </span>
-                    )}
-                </div>
-            </div>
-
+        <>
+            <PageHeader
+                title={(
+                    <>
+                        {title}
+                        {showNextCount && (
+                            <span className="ml-2 align-baseline text-base font-medium text-muted-foreground">
+                                ({nextCount})
+                            </span>
+                        )}
+                    </>
+                )}
+                meta={(
+                    <>
+                        <span>{formatListItemCount(taskCount, 'task', t)}</span>
+                        {scopeLabel && !isFocusMode && (
+                            <span className="rounded-full border border-border bg-muted/40 px-2 py-0.5 text-xs font-medium">
+                                {scopeLabel}
+                            </span>
+                        )}
+                        {onClearFilters && (
+                            <FocusModeFilterChip
+                                active={hasFilters}
+                                label={`${filterSummaryLabel}${filterSummarySuffix}`}
+                                onClear={onClearFilters}
+                                t={t}
+                            />
+                        )}
+                        {hasFilters && !(isFocusMode && onClearFilters) && (
+                            <span className="inline-flex max-w-full items-center gap-1 rounded-full border border-primary/20 bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary sm:max-w-[420px]">
+                                <SlidersHorizontal className="h-3 w-3 shrink-0" aria-hidden="true" />
+                                <span className="truncate">{filterSummaryLabel}{filterSummarySuffix}</span>
+                            </span>
+                        )}
+                    </>
+                )}
+            >
+                {primaryActions}
+            </PageHeader>
             <ViewHeaderActions>
-                <div className="flex min-w-0 max-w-full flex-wrap items-center justify-end gap-2">
+                <Toolbar>
+                    {search}
                     {showFiltersButton && onToggleFilters && (
                         <ToolbarButton
                             active={filtersOpen}
@@ -182,12 +189,12 @@ export function ListHeader({
                                 aria-haspopup="menu"
                                 aria-expanded={overflowOpen}
                                 onClick={() => setOverflowOpen((open) => !open)}
-                                className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-border bg-card text-muted-foreground transition-colors hover:bg-muted/70 hover:text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40"
+                                className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-border bg-card text-muted-foreground transition-colors hover:bg-muted/70 hover:text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40"
                             >
                                 <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
                             </button>
                             {overflowOpen && (
-                                <div role="menu" aria-label={moreOptionsLabel} className="absolute right-0 top-full z-50 mt-2 w-48 rounded-lg border border-border bg-popover p-1 text-popover-foreground shadow-lg">
+                                <div role="menu" aria-label={moreOptionsLabel} className="absolute end-0 top-full z-50 mt-2 w-48 rounded-lg border border-border bg-popover p-1 text-popover-foreground shadow-lg">
                                     <button
                                         type="button"
                                         role="menuitem"
@@ -204,8 +211,8 @@ export function ListHeader({
                             )}
                         </div>
                     )}
-                </div>
+                </Toolbar>
             </ViewHeaderActions>
-        </header>
+        </>
     );
 }

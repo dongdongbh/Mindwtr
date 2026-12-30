@@ -235,7 +235,7 @@ describe('Layout content width', () => {
     });
 
     it.each([
-        ['savedSearch:one', 'max-w-4xl'],
+        ['savedSearch:one', 'max-w-6xl'],
         ['next', 'max-w-6xl'],
         ['calendar', 'max-w-screen-2xl'],
         ['settings', 'max-w-none'],

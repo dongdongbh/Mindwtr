@@ -286,6 +286,13 @@ Source: `apps/desktop/src` (Tauri + React). Labels come from `packages/core/src/
 - Checks: `e2e/saved-filter-my-order.spec.ts`, `apps/desktop/src/components/views/saved-filter-task-order.test.tsx`, `apps/desktop/src/components/views/list/TaskReorderArea.test.tsx`, `packages/core/src/saved-filter-task-order.test.ts`
 - Notes: Each saved filter keeps its own order (#1590). The first time, My order starts with the order on the screen. Another sort choice turns it off and keeps the places, so My order brings them back. Choosing the sort the filter already has keeps the filter on. New tasks go to the end. A move stays inside its section or group; a drop anywhere else changes nothing. Upcoming stays in date order. In the Eisenhower matrix a drag still changes the quadrant, so only the keys move a task. While My order is on, a Contexts row cannot be dragged to a context in the side panel, because the row has a reorder handle. The desktop widgets do not use saved filters.
 
+## Page header and toolbar
+
+- Reach: The title at the top of every view, with its count beside it. The controls stand in the same row (Focus, Review, Board) or in the row under it (lists, Archived).
+- Code: `apps/desktop/src/components/ui/PageHeader.tsx`, `apps/desktop/src/hooks/use-icons-when-tight.ts`, `apps/desktop/src/components/Layout.tsx`
+- Checks: `e2e/desktop-spacing.spec.ts`, `apps/desktop/src/hooks/use-icons-when-tight.test.tsx`
+- Notes: Every view starts at the left edge of the content area, so the title keeps its place at every window width. When the labels of a toolbar do not fit in one row, its buttons show only their icon; the name stays for screen readers and in the tooltip. The header does not change with the density.
+
 ## List presentation
 
 - Reach: Any task list › Show details / Hide details. Settings › General › Look & Feel › Density.

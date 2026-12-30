@@ -80,3 +80,4 @@ Changes collected since the latest stable release.
 - Android: at a large text size, the hint in the search field of Contexts now ends with "…" when it is too long. Before, words of it were missing without a sign.
 - Android: when you open Projects from Menu, the "…" of a project now opens its menu. Before, nothing happened unless Projects was in the bottom bar. Use it to move the project up or down, or to another area.
 - Android, adding a task: with large text or a long language such as German, the Save buttons no longer break in the middle of a word or lose part of their text. A button that does not fit goes to the next line. The title is no longer cut off at the top.
+- Desktop: the page title now has the same size and the same place in every view, and the count stands beside it. When the buttons of a toolbar do not fit in one row, for example with large text or in German, they show only their icon. The name stays in the tooltip. (#1734)

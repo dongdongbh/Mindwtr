@@ -52,6 +52,7 @@ import { useTaskFilterSelections } from '@mindwtr/core/task-filter-selections';
 import { BulkSelectionToolbar } from './list/BulkSelectionToolbar';
 import { ListBulkActions } from './list/ListBulkActions';
 import { TaskBulkOrganizeModal } from './list/TaskBulkOrganizeModal';
+import { PageTitle } from '../ui/PageHeader';
 import { cn } from '../../lib/utils';
 import { useLanguage } from '../../contexts/language-context';
 import { usePerformanceMonitor } from '../../hooks/usePerformanceMonitor';
@@ -758,8 +759,8 @@ export function ContextsView({ onSelectionChange }: { onSelectionChange?: (selec
 
     const contextNavigation = (
         <div data-context-navigation-root id="contexts-sidebar-panel" hidden={sidebarCollapsed || isCompactLayout} className={cn("min-h-0 min-w-[13.5rem] w-[clamp(13.5rem,16vw,15.5rem)] flex-shrink-0 flex-col gap-4 border-r border-border pr-5 xl:pr-6", sidebarCollapsed || isCompactLayout ? "hidden" : "flex")}>
-                        <div className="flex items-center justify-between">
-                            <h2 className="text-xl font-bold tracking-tight">{t('contexts.title')}</h2>
+                        <div className="flex min-h-8 items-center justify-between">
+                            <PageTitle>{t('contexts.title')}</PageTitle>
                             <button type="button" onClick={() => setSidebarCollapsed(true)}
                                 aria-label={t('contexts.collapseSidebar')} title={t('contexts.collapseSidebar')}
                                 aria-expanded="true" aria-controls="contexts-sidebar-panel"
@@ -835,24 +836,21 @@ export function ContextsView({ onSelectionChange }: { onSelectionChange?: (selec
             <PromptModal isOpen={saveFilterOpen} title={t('savedFilters.saveTitle')} placeholder={t('savedFilters.namePlaceholder')}
                 defaultValue={selectedContexts.join(' + ')} confirmLabel={t('common.save')} cancelLabel={t('common.cancel')}
                 onConfirm={saveContextFilter} onCancel={() => setSaveFilterOpen(false)} />
-            <div className="h-full px-4 pt-3">
-                <div ref={contextsLayoutRef} className={cn("mx-auto flex h-full w-full max-w-[84rem] min-w-0 2xl:max-w-[88rem]", !isCompactLayout && "gap-5 xl:gap-6")}>
+            <div className="h-full">
+                <div ref={contextsLayoutRef} className={cn("flex h-full w-full max-w-[84rem] min-w-0 2xl:max-w-[88rem]", !isCompactLayout && "gap-5 xl:gap-6")}>
                     {contextNavigation}
 
                     {                   }
                     <div className="min-w-0 flex-1 flex flex-col h-full overflow-hidden">
-                        <header className="mb-6 flex flex-wrap items-center gap-3">
+                        <header className="mb-section flex min-h-8 flex-wrap items-center gap-3">
                             {sidebarCollapsed && !isCompactLayout && <button type="button" onClick={() => setSidebarCollapsed(false)}
                                 aria-label={t('contexts.expandSidebar')} title={t('contexts.expandSidebar')}
                                 aria-expanded="false" aria-controls="contexts-sidebar-panel"
                                 className="inline-flex rounded-md p-1.5 text-muted-foreground hover:bg-muted/40 focus:outline-none focus:ring-2 focus:ring-primary/40">
                                 <PanelLeftOpen className="h-4 w-4" />
                             </button>}
-                            <div className="p-2 bg-primary/10 rounded-lg">
-                                <Tag className="w-6 h-6 text-primary" />
-                            </div>
-                            <div className="min-w-0 flex-1">
-                                <h2 className="truncate text-3xl font-bold tracking-tight">
+                            <div className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-3">
+                                <h2 className="truncate text-xl font-semibold tracking-tight">
                                     {noContextSelected ? t('contexts.none') : (selectedContexts.length ? selectedContexts.join(matchMode === 'any' ? ' / ' : ' + ') : allTokensLabel)}
                                 </h2>
                                 <p className="text-muted-foreground text-sm">

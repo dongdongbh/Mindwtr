@@ -28,6 +28,7 @@ import { BulkSelectionToolbar } from './list/BulkSelectionToolbar';
 import { TaskBulkOrganizeModal } from './list/TaskBulkOrganizeModal';
 import { PromptModal } from '../PromptModal';
 import { TokenPickerModal } from '../TokenPickerModal';
+import { PageHeader } from '../ui/PageHeader';
 import { cn } from '../../lib/utils';
 import { resolveAreaFilterSelection, taskMatchesAreaFilterSelection } from '@mindwtr/core';
 import { useConfirmDialog } from '../../hooks/useConfirmDialog';
@@ -288,19 +289,12 @@ const energyInUse = useTaskStore((state) => hasTaskEnergyLevel(state.tasks));
     return (
         <ErrorBoundary>
             <div className={cn("flex flex-col gap-4", shouldVirtualize && "h-full min-h-0")}>
-            <header className="flex flex-wrap items-center justify-between gap-3">
-                <div className="min-w-0 space-y-1">
-                    <h2 className="break-words text-3xl font-bold tracking-tight">
-                        {savedSearch?.name || t('search.savedSearches')}
-                    </h2>
-                    {query && (
-                        <p className="break-words text-sm text-muted-foreground">
-                            {query}
-                        </p>
-                    )}
-                </div>
+            <PageHeader
+                title={savedSearch?.name || t('search.savedSearches')}
+                meta={query && <span className="break-words">{query}</span>}
+            >
                 {savedSearch && (
-                    <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
+                    <>
                         <SortBySelect
                             value={sortBy}
                             onChange={(next) => { void setSavedSearchSortById(savedSearchId, next); }}
@@ -323,7 +317,7 @@ const energyInUse = useTaskStore((state) => hasTaskEnergyLevel(state.tasks));
                             data-task-selection-toggle
                             onClick={toggleSelectionMode}
                             className={cn(
-                                "text-xs px-3 py-1 rounded-md border transition-colors",
+                                "h-8 text-xs px-3 rounded-md border transition-colors",
                                 selectionMode
                                     ? "bg-primary/10 text-primary border-primary"
                                     : "bg-muted/50 text-muted-foreground border-border hover:bg-muted hover:text-foreground"
@@ -333,14 +327,14 @@ const energyInUse = useTaskStore((state) => hasTaskEnergyLevel(state.tasks));
                         </button>
                         <button
                             onClick={handleDelete}
-                            className="p-2 text-muted-foreground hover:text-destructive hover:bg-destructive/10 rounded-lg transition-colors"
+                            className="inline-flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive"
                             title={tFallback(t, 'common.delete', 'Delete')}
                         >
-                            <Trash2 className="w-5 h-5" />
+                            <Trash2 className="w-4 h-4" />
                         </button>
-                    </div>
+                    </>
                 )}
-            </header>
+            </PageHeader>
 
             {selectionMode && (
                 <div className="space-y-3">

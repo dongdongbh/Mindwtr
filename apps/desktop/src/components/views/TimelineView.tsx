@@ -37,6 +37,7 @@ import type { TimelineDateEditTarget } from '../../lib/timeline-date-edit';
 import { useTimelineDateEditing } from './timeline/useTimelineDateEditing';
 import { TASK_STATUS_ICONS } from '../../lib/task-status-icons';
 import { useDropdownPosition } from '../ui/use-dropdown-position';
+import { PageTitle } from '../ui/PageHeader';
 import { cn } from '../../lib/utils';
 import { getSystemDefaultLocale } from '../../lib/system-locale';
 import { dispatchNavigateEvent } from '../../lib/navigation-events';
@@ -1160,10 +1161,10 @@ export function TimelineView() {
             <SortableContext items={rows.map((row) => `timeline:${row.kind}:${row.key}`)} strategy={() => null}>
             <div className="sr-only" aria-live="assertive">{keyboardOrderAnnouncement}</div>
             <div className="flex h-full min-h-0 flex-col">
-                <div className="flex h-11 shrink-0 items-center justify-between gap-3 pb-3">
+                <div className="mb-section flex min-h-8 shrink-0 items-center justify-between gap-3">
                     <div className="flex min-w-0 flex-1 items-baseline gap-3 overflow-hidden">
-                        <h2 className="shrink-0 whitespace-nowrap text-3xl font-bold tracking-tight">{tFallback(t, 'nav.timeline', 'Timeline')}</h2>
-                        <span className="shrink-0 whitespace-nowrap text-xs text-muted-foreground">
+                        <PageTitle className="shrink-0 whitespace-nowrap">{tFallback(t, 'nav.timeline', 'Timeline')}</PageTitle>
+                        <span className="shrink-0 whitespace-nowrap text-sm text-muted-foreground">
                             {formatListItemCount(taskRowCount, 'task', t)}
                         </span>
                         {dateEditing.preview && (
@@ -1176,21 +1177,21 @@ export function TimelineView() {
                     </div>
                     <div className="flex shrink-0 items-center gap-2">
                         {foldableProjectIds.length > 0 && (
-                            <div className="flex items-center rounded-md border border-border bg-card p-0.5">
+                            <div className="flex items-center h-8 rounded-md border border-border bg-card p-px">
                                 <button
                                     type="button"
                                     onClick={() => setPersistedViewState((current) => ({
                                         ...current,
                                         foldedProjects: [...new Set([...current.foldedProjects, ...foldableProjectIds])],
                                     }))}
-                                    className="rounded px-2.5 py-1 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                                    className="h-7 rounded px-2.5 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                                 >
                                     {t('review.collapseEverything')}
                                 </button>
                                 <button
                                     type="button"
                                     onClick={() => setPersistedViewState((current) => ({ ...current, foldedProjects: [] }))}
-                                    className="rounded px-2.5 py-1 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                                    className="h-7 rounded px-2.5 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                                 >
                                     {t('timeline.expandAll')}
                                 </button>
@@ -1202,7 +1203,7 @@ export function TimelineView() {
                             aria-checked={showUnscheduled}
                             onClick={() => setPersistedViewState((current) => ({ ...current, showUnscheduled: !current.showUnscheduled }))}
                             className={cn(
-                                'rounded-md border border-border px-2.5 py-1 text-xs font-medium transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary',
+                                'h-8 rounded-md border border-border px-2.5 text-xs font-medium transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary',
                                 showUnscheduled ? 'bg-muted text-foreground' : 'bg-card text-muted-foreground hover:text-foreground',
                             )}
                         >

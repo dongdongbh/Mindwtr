@@ -1,6 +1,7 @@
 import { CheckSquare, ChevronsDown, ChevronsUp, Filter, List } from 'lucide-react';
 import { DEFAULT_FOCUS_SORT_BY, FOCUS_SORT_OPTIONS, tFallback, withManualSortOption, type SortField } from '@mindwtr/core';
 
+import { PageHeader } from '../../ui/PageHeader';
 import { ToolbarButton } from '../list/list-toolbar';
 import { ViewControls } from '../list/ViewControls';
 import { AGENDA_AXES, type AgendaGroupBy } from '../list/next-grouping';
@@ -61,77 +62,74 @@ export function AgendaHeader({
         : tFallback(t, 'agenda.expandOtherSections', 'Expand sections');
 
     return (
-        <header className="flex flex-wrap items-start justify-between gap-3">
-            <div>
-                <h2 className="text-3xl font-bold tracking-tight">
-                    {t('agenda.title')}
-                </h2>
-                <p className="mt-1 text-sm text-muted-foreground">
-                    {nextActionsCount} {tFallback(t, 'list.next', t('agenda.nextActions'))}
-                </p>
-                {onClearFilters && (
-                    <FocusModeFilterChip active={filterCount > 0} onClear={onClearFilters} t={t} className="mt-1" />
-                )}
-            </div>
+        <PageHeader
+            title={t('agenda.title')}
+            meta={(
+                <>
+                    <span>{nextActionsCount} {tFallback(t, 'list.next', t('agenda.nextActions'))}</span>
+                    {onClearFilters && (
+                        <FocusModeFilterChip active={filterCount > 0} onClear={onClearFilters} t={t} />
+                    )}
+                </>
+            )}
+        >
             <ViewChrome>
-                <div className="flex min-w-0 max-w-full flex-wrap items-center justify-end gap-2">
-                    <ToolbarButton
-                        onClick={onToggleOtherSections}
-                        disabled={!canToggleOtherSections}
-                        title={otherSectionsLabel}
-                        icon={collapseOtherSections
-                            ? <ChevronsUp className="h-3.5 w-3.5" aria-hidden="true" />
-                            : <ChevronsDown className="h-3.5 w-3.5" aria-hidden="true" />}
-                    >
-                        {otherSectionsLabel}
-                    </ToolbarButton>
-                    <ToolbarButton
-                        active={filtersActive}
-                        onClick={onToggleFilters}
-                        aria-expanded={filtersOpen}
-                        aria-controls="agenda-filters-panel"
-                        aria-pressed={filtersActive}
-                        data-view-filter-toggle
-                        title={filtersLabel}
-                        icon={<Filter className="h-3.5 w-3.5" aria-hidden="true" />}
-                    >
-                        <span>{filtersLabel}</span>
-                        {filterCount > 0 && (
-                            <span className="ml-0.5 rounded-full bg-primary/15 px-1.5 py-0.5 text-[10px] font-semibold leading-none text-primary">
-                                {filterCount}
-                            </span>
-                        )}
-                    </ToolbarButton>
-                    <ViewControls
-                        sortBy={focusSortBy}
-                        defaultSortBy={DEFAULT_FOCUS_SORT_BY}
-                        sortByOptions={withManualSortOption(FOCUS_SORT_OPTIONS.filter((option) => option !== 'energy' || energyInUse), hasSavedFilter)}
-                        onChangeSortBy={onChangeSortBy}
-                        groupBy={nextGroupBy}
-                        defaultGroupBy="none"
-                        groupByOptions={AGENDA_AXES.filter((axis) => axis !== 'energy' || energyInUse)}
-                        onChangeGroupBy={onChangeGroupBy}
-                        t={t}
-                    />
-                    <ToolbarButton
-                        active={showListDetails}
-                        onClick={onToggleDetails}
-                        title={detailsLabel}
-                        icon={<List className="h-3.5 w-3.5" aria-hidden="true" />}
-                    >
-                        {detailsLabel}
-                    </ToolbarButton>
-                    <ToolbarButton
-                        active={selectionMode}
-                        data-task-selection-toggle
-                        onClick={onToggleSelection}
-                        aria-pressed={selectionMode}
-                        icon={<CheckSquare className="h-3.5 w-3.5" aria-hidden="true" />}
-                    >
-                        {t(selectionMode ? 'bulk.exitSelect' : 'bulk.select')}
-                    </ToolbarButton>
-                </div>
+                <ToolbarButton
+                    onClick={onToggleOtherSections}
+                    disabled={!canToggleOtherSections}
+                    title={otherSectionsLabel}
+                    icon={collapseOtherSections
+                        ? <ChevronsUp className="h-3.5 w-3.5" aria-hidden="true" />
+                        : <ChevronsDown className="h-3.5 w-3.5" aria-hidden="true" />}
+                >
+                    {otherSectionsLabel}
+                </ToolbarButton>
+                <ToolbarButton
+                    active={filtersActive}
+                    onClick={onToggleFilters}
+                    aria-expanded={filtersOpen}
+                    aria-controls="agenda-filters-panel"
+                    aria-pressed={filtersActive}
+                    data-view-filter-toggle
+                    title={filtersLabel}
+                    icon={<Filter className="h-3.5 w-3.5" aria-hidden="true" />}
+                    badge={filterCount > 0 && (
+                        <span className="rounded-full bg-primary/15 px-1.5 py-0.5 text-[10px] font-semibold leading-none text-primary">
+                            {filterCount}
+                        </span>
+                    )}
+                >
+                    {filtersLabel}
+                </ToolbarButton>
+                <ViewControls
+                    sortBy={focusSortBy}
+                    defaultSortBy={DEFAULT_FOCUS_SORT_BY}
+                    sortByOptions={withManualSortOption(FOCUS_SORT_OPTIONS.filter((option) => option !== 'energy' || energyInUse), hasSavedFilter)}
+                    onChangeSortBy={onChangeSortBy}
+                    groupBy={nextGroupBy}
+                    defaultGroupBy="none"
+                    groupByOptions={AGENDA_AXES.filter((axis) => axis !== 'energy' || energyInUse)}
+                    onChangeGroupBy={onChangeGroupBy}
+                    t={t}
+                />
+                <ToolbarButton
+                    active={showListDetails}
+                    onClick={onToggleDetails}
+                    title={detailsLabel}
+                    icon={<List className="h-3.5 w-3.5" aria-hidden="true" />}
+                >
+                    {detailsLabel}
+                </ToolbarButton>
+                <ToolbarButton
+                    active={selectionMode}
+                    data-task-selection-toggle
+                    onClick={onToggleSelection}
+                    aria-pressed={selectionMode}
+                    icon={<CheckSquare className="h-3.5 w-3.5" aria-hidden="true" />}
+                >
+                    {t(selectionMode ? 'bulk.exitSelect' : 'bulk.select')}
+                </ToolbarButton>
             </ViewChrome>
-        </header>
+        </PageHeader>
     );
 }

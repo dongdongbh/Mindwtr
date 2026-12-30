@@ -15,12 +15,12 @@ import { cn } from '../../../lib/utils';
 import { ToolbarSelect } from './ToolbarSelect';
 
 
-export const TOOLBAR_CONTROL_BASE = 'h-9 text-xs border transition-colors focus:outline-none focus:ring-2 focus:ring-primary/40';
+export const TOOLBAR_CONTROL_BASE = 'h-8 whitespace-nowrap text-xs border transition-colors focus:outline-none focus:ring-2 focus:ring-primary/40';
 export const TOOLBAR_CONTROL_MUTED = 'bg-card text-muted-foreground border-border hover:bg-muted/70 hover:text-foreground';
 export const TOOLBAR_CONTROL_ACTIVE = 'bg-primary/10 text-primary border-primary';
 
 
-export const VIEW_FILTER_INPUT = 'w-full rounded border border-border bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30';
+export const VIEW_FILTER_INPUT = 'h-8 w-full rounded-md border border-border bg-background px-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30';
 
 
 export const LIST_END_GAP = 'pb-4';
@@ -29,6 +29,7 @@ export { DONE_TASK_LIST_SORT_OPTIONS, TASK_LIST_SORT_OPTIONS };
 
 type ToolbarButtonProps = {
     active?: boolean;
+    badge?: ReactNode;
     children: ReactNode;
     disabled?: boolean;
     icon?: ReactNode;
@@ -42,23 +43,24 @@ type ToolbarButtonProps = {
 };
 
 
-export function ToolbarButton({ active = false, children, disabled = false, icon, onClick, title, ...aria }: ToolbarButtonProps) {
+export function ToolbarButton({ active = false, badge, children, disabled = false, icon, onClick, title, ...aria }: ToolbarButtonProps) {
     return (
         <button
             type="button"
             disabled={disabled}
             onClick={onClick}
-            title={title}
+            title={title ?? (typeof children === 'string' ? children : undefined)}
             {...aria}
             className={cn(
                 TOOLBAR_CONTROL_BASE,
-                'inline-flex items-center gap-1.5 rounded-lg px-3',
+                'relative inline-flex shrink-0 items-center gap-1.5 rounded-md px-2.5',
                 active ? TOOLBAR_CONTROL_ACTIVE : TOOLBAR_CONTROL_MUTED,
                 'disabled:cursor-not-allowed disabled:opacity-50',
             )}
         >
             {icon}
-            {children}
+            <span data-toolbar-label={icon ? '' : undefined}>{children}</span>
+            {badge}
         </button>
     );
 }

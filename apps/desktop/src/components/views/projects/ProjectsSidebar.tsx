@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { AlertTriangle, ChevronDown, ChevronRight, ChevronsLeft, Folder, Plus } from 'lucide-react';
+import { PageTitle } from '../../ui/PageHeader';
 import { cn } from '../../../lib/utils';
 import { isImeComposing } from '../../../lib/ime';
 import { FocusStarIcon } from '../../FocusStarIcon';
@@ -539,9 +540,9 @@ export function ProjectsSidebar({
             data-project-navigation-root
             className="w-full h-full min-h-0 flex flex-col gap-4 border-r border-border pr-5 xl:pr-6"
         >
-            <div data-projects-sidebar-header className="flex flex-wrap items-center justify-between gap-2">
+            <div data-projects-sidebar-header className="flex min-h-8 flex-wrap items-center justify-between gap-2">
                 <div className="flex max-w-full flex-none items-center gap-2 min-w-0">
-                    <h2 className="shrink-0 whitespace-nowrap text-xl font-bold tracking-tight">{t('projects.title')}</h2>
+                    <PageTitle className="shrink-0 whitespace-nowrap">{t('projects.title')}</PageTitle>
                     {areaFilterLabel && (
                         <span className="text-[10px] uppercase tracking-wide bg-muted/40 text-muted-foreground border border-divider rounded-full px-2 py-0.5 truncate max-w-[180px]">
                             {t('projects.areaLabel')}: {areaFilterLabel}

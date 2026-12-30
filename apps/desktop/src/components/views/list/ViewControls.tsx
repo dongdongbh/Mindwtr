@@ -31,7 +31,7 @@ export function ViewControls<Axis extends TaskGroupAxis, Sort extends SortField 
     t,
 }: ViewControlsProps<Axis, Sort>) {
     return (
-        <div className="flex min-w-0 max-w-full flex-wrap items-center justify-end gap-2">
+        <div className="contents">
             {sortBy !== undefined && onChangeSortBy && (
                 <SortBySelect
                     value={sortBy}

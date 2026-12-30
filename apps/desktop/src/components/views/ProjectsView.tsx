@@ -860,7 +860,7 @@ export function ProjectsView() {
 
     return (
         <ErrorBoundary>
-            <div className="h-full px-4 pt-3">
+            <div className="h-full">
                 <DndContext
                     sensors={dndSensors}
                     collisionDetection={projectsViewCollisionDetection}
@@ -871,7 +871,7 @@ export function ProjectsView() {
                 >
                 <div
                     ref={projectsLayoutRef}
-                    className="relative mx-auto flex h-full w-full min-w-0 gap-5 xl:gap-6"
+                    className="relative flex h-full w-full min-w-0 gap-5 xl:gap-6"
                     style={{ maxWidth: `${projectsLayoutMaxWidth}px` }}
                 >
                     {(isCompactProjectsLayout || projectsSidebarVisible) && (

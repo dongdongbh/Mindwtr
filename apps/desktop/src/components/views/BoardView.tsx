@@ -38,6 +38,8 @@ import { usePerformanceMonitor } from '../../hooks/usePerformanceMonitor';
 import { checkBudget } from '../../config/performanceBudgets';
 import { isTaskVisibleInArea, projectMatchesAreaFilterSelection } from '@mindwtr/core';
 import { useAreaVisibility } from '../../hooks/useVisibleTaskContext';
+import { PageHeader } from '../ui/PageHeader';
+import { cn } from '../../lib/utils';
 import { usePersistedViewState } from '../../hooks/usePersistedViewState';
 import { useTaskListScope } from './list/task-list-scope';
 import { planKeyboardMove } from '../../lib/keyboard-reorder';
@@ -689,27 +691,8 @@ export function BoardView() {
     return (
         <ErrorBoundary>
             <div className="flex h-full min-h-0 flex-col">
-                <div className="shrink-0 px-4 pb-4">
-                    <div className="flex items-center justify-between">
-                        <div className="flex items-center gap-3">
-                            <h2 className="text-3xl font-bold tracking-tight">{t('board.title')}</h2>
-                            <span className="text-xs text-muted-foreground">
-                                {formatListItemCount(filteredTasks.length, 'task', t)}
-                            </span>
-                        </div>
-                        <div className="flex items-center gap-2">
-                            <ToolbarButton
-                                active={showFiltersPanel || hasBoardFilters}
-                                onClick={() => setPersistedViewState((current) => ({ ...current, filtersOpen: !current.filtersOpen }))}
-                                aria-expanded={showFiltersPanel}
-                                aria-controls="board-filters-panel"
-                                icon={<Filter className="h-3.5 w-3.5" aria-hidden="true" />}
-                            >
-                                {t('filters.label')}
-                            </ToolbarButton>
-                        </div>
-                    </div>
-                    <div className="mt-3">
+                <div className="shrink-0 pb-section">
+                    <PageHeader title={t('board.title')} meta={formatListItemCount(filteredTasks.length, 'task', t)}>
                         <input
                             type="text"
                             data-view-filter-input
@@ -717,9 +700,18 @@ export function BoardView() {
                             aria-label={searchTasksLabel}
                             value={searchQuery}
                             onChange={(event) => setSearchQuery(event.target.value)}
-                            className={VIEW_FILTER_INPUT}
+                            className={cn(VIEW_FILTER_INPUT, 'w-64')}
                         />
-                    </div>
+                        <ToolbarButton
+                            active={showFiltersPanel || hasBoardFilters}
+                            onClick={() => setPersistedViewState((current) => ({ ...current, filtersOpen: !current.filtersOpen }))}
+                            aria-expanded={showFiltersPanel}
+                            aria-controls="board-filters-panel"
+                            icon={<Filter className="h-3.5 w-3.5" aria-hidden="true" />}
+                        >
+                            {t('filters.label')}
+                        </ToolbarButton>
+                    </PageHeader>
                     {sortBy !== 'default' && (
                         <p className="mt-2 text-xs text-muted-foreground">
                             {resolveText('board.reorderFollowsSort', 'Ordering follows the selected sort. Switch to default sort to reorder cards.')}
@@ -759,7 +751,7 @@ export function BoardView() {
                 </div>
 
                 <div className="flex-1 min-h-0 overflow-x-auto overflow-y-hidden">
-                    <div className="flex gap-4 h-full min-w-full pb-4 px-4">
+                    <div className="flex gap-4 h-full min-w-full pb-4">
                         <DndContext
                             onDragStart={handleDragStart}
                             onDragEnd={handleDragEnd}

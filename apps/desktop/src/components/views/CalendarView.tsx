@@ -18,6 +18,7 @@ import {
 } from '@mindwtr/core';
 
 import { ErrorBoundary } from '../ErrorBoundary';
+import { PageHeader } from '../ui/PageHeader';
 import { cn } from '../../lib/utils';
 import { getAccentTint } from '../../lib/task-accent-color';
 import { reportError } from '../../lib/report-error';
@@ -319,23 +320,20 @@ export function CalendarView() {
     return (
         <ErrorBoundary>
             <div className={cn("space-y-6", LIST_END_GAP)} data-list-end>
-            <header className="flex flex-wrap items-center justify-between gap-4">
-                <div className="space-y-1">
-                    <h2 className="text-3xl font-bold tracking-tight">{t('nav.calendar')}</h2>
-                    <p className="text-sm text-muted-foreground">
-                        {resolveText('calendar.tasksAndEvents', 'Tasks and external events by date')}
-                    </p>
-                </div>
-                <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+            <PageHeader
+                title={t('nav.calendar')}
+                meta={resolveText('calendar.tasksAndEvents', 'Tasks and external events by date')}
+            >
+                <div className="flex flex-wrap items-center gap-2">
                     <button
                         type="button"
                         onClick={handleToday}
-                        className="inline-flex h-9 items-center gap-2 rounded-md border border-border bg-card px-3 text-sm font-medium text-foreground hover:bg-muted focus:outline-none focus:ring-2 focus:ring-primary/40"
+                        className="inline-flex h-8 items-center gap-2 rounded-md border border-border bg-card px-3 text-sm font-medium text-foreground hover:bg-muted focus:outline-none focus:ring-2 focus:ring-primary/40"
                     >
                         <CalendarDays className="h-4 w-4 text-primary" aria-hidden="true" />
                         {resolveText('calendar.today', 'Today')}
                     </button>
-                    <div className="grid w-full grid-cols-2 rounded-md border border-border bg-card p-1 sm:inline-flex sm:w-auto">
+                    <div className="grid w-full grid-cols-2 rounded-md border border-border bg-card p-px sm:inline-flex sm:w-auto">
                         {([
                             ['day', resolveText('calendar.day', 'Day')],
                             ['week', resolveText('calendar.week', 'Week')],
@@ -360,12 +358,12 @@ export function CalendarView() {
                     {
                                                                                         }
                     {viewMode === 'week' && (
-                        <div className="flex items-center gap-1 rounded-md border border-border bg-card p-1">
+                        <div className="flex items-center gap-1 rounded-md border border-border bg-card p-px">
                             <button
                                 type="button"
                                 onClick={() => setTimelineDayCount(timelineDayCount - 1)}
                                 disabled={timelineDayCount <= CALENDAR_TIMELINE_DAY_COUNT_MIN}
-                                className="inline-flex h-8 w-8 items-center justify-center rounded text-muted-foreground hover:bg-muted hover:text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40 disabled:pointer-events-none disabled:opacity-40"
+                                className="inline-flex h-7 w-7 items-center justify-center rounded text-muted-foreground hover:bg-muted hover:text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40 disabled:pointer-events-none disabled:opacity-40"
                                 aria-label={resolveText('calendar.mobile.showFewerDays', 'Show fewer days')}
                                 title={resolveText('calendar.mobile.showFewerDays', 'Show fewer days')}
                             >
@@ -383,7 +381,7 @@ export function CalendarView() {
                                 type="button"
                                 onClick={() => setTimelineDayCount(timelineDayCount + 1)}
                                 disabled={timelineDayCount >= CALENDAR_TIMELINE_DAY_COUNT_MAX}
-                                className="inline-flex h-8 w-8 items-center justify-center rounded text-muted-foreground hover:bg-muted hover:text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40 disabled:pointer-events-none disabled:opacity-40"
+                                className="inline-flex h-7 w-7 items-center justify-center rounded text-muted-foreground hover:bg-muted hover:text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40 disabled:pointer-events-none disabled:opacity-40"
                                 aria-label={resolveText('calendar.mobile.showMoreDays', 'Show more days')}
                                 title={resolveText('calendar.mobile.showMoreDays', 'Show more days')}
                             >
@@ -391,11 +389,11 @@ export function CalendarView() {
                             </button>
                         </div>
                     )}
-                    <div className="flex w-full items-center gap-1 rounded-md border border-border bg-card p-1 sm:w-auto">
+                    <div className="flex w-full items-center gap-1 rounded-md border border-border bg-card p-px sm:w-auto">
                         <button
                             type="button"
                             onClick={handlePrevMonth}
-                            className="inline-flex h-8 w-8 items-center justify-center rounded text-muted-foreground hover:bg-muted hover:text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40"
+                            className="inline-flex h-7 w-7 items-center justify-center rounded text-muted-foreground hover:bg-muted hover:text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40"
                             aria-label={periodNavigationLabels.previous}
                             title={periodNavigationLabels.previous}
                         >
@@ -447,7 +445,7 @@ export function CalendarView() {
                         <button
                             type="button"
                             onClick={handleNextMonth}
-                            className="inline-flex h-8 w-8 items-center justify-center rounded text-muted-foreground hover:bg-muted hover:text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40"
+                            className="inline-flex h-7 w-7 items-center justify-center rounded text-muted-foreground hover:bg-muted hover:text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40"
                             aria-label={periodNavigationLabels.next}
                             title={periodNavigationLabels.next}
                         >
@@ -455,7 +453,7 @@ export function CalendarView() {
                         </button>
                     </div>
                 </div>
-            </header>
+            </PageHeader>
             <div className="mb-4 space-y-2">
                 <div className="flex flex-col gap-2 sm:flex-row">
                     <div className="relative min-w-0 flex-1">

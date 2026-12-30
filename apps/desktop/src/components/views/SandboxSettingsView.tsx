@@ -58,7 +58,7 @@ export function SandboxSettingsView() {
 
     return (
         <div className="h-full overflow-y-auto">
-            <div className={`mx-auto max-w-3xl space-y-6 px-4 pt-3 ${LIST_END_GAP}`} data-sandbox-settings>
+            <div className={`max-w-3xl space-y-6 ${LIST_END_GAP}`} data-sandbox-settings>
                 <header>
                     <h2 className="flex items-center gap-2 text-xl font-semibold tracking-tight">
                         <FlaskConical className="h-5 w-5 text-primary" aria-hidden="true" />

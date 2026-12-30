@@ -20,6 +20,7 @@ import { DEFAULT_TASKNOTES_FOLDER, safeFormatDate, translateWithFallback, useTas
 
 import { ObsidianService } from '../../lib/obsidian-service';
 import { dispatchNavigateEvent } from '../../lib/navigation-events';
+import { PageTitle } from '../ui/PageHeader';
 import { cn } from '../../lib/utils';
 import { isImeComposing } from '../../lib/ime';
 import { LIST_END_GAP } from './list/list-toolbar';
@@ -32,8 +33,8 @@ const navigateToSettings = () => {
     dispatchNavigateEvent('settings');
 };
 
-const pageShellClassName = 'h-full px-4 pt-3';
-const pageContentClassName = 'mx-auto w-full max-w-[84rem] min-w-0 2xl:max-w-[88rem]';
+const pageShellClassName = 'h-full';
+const pageContentClassName = 'w-full max-w-[84rem] min-w-0 2xl:max-w-[88rem]';
 const MAX_TASKNOTES_DETECTED_PATHS = 6;
 const OBSIDIAN_VIEW_STATE_STORAGE_KEY = 'mindwtr:view:obsidian:v1';
 
@@ -450,7 +451,7 @@ export function ObsidianView() {
     return (
         <div className={pageShellClassName}>
             <div className={cn(pageContentClassName, 'space-y-6', LIST_END_GAP)} data-list-end>
-                <section className="rounded-3xl border border-border bg-card/95 p-8 shadow-sm">
+                <section className="rounded-lg border border-border bg-card/95 p-8 shadow-sm">
                     <div className="flex flex-col gap-6 lg:flex-row lg:items-start lg:justify-between">
                         <div className="space-y-3">
                             <div className="inline-flex items-center gap-2 rounded-full border border-border bg-background/70 px-3 py-1 text-xs font-medium text-muted-foreground">
@@ -458,9 +459,9 @@ export function ObsidianView() {
                                 {resolveText('nav.obsidian', 'Obsidian')}
                             </div>
                             <div className="space-y-2">
-                                <h1 className="text-3xl font-semibold tracking-tight">
+                                <PageTitle as="h1">
                                     {resolveText('obsidian.title', 'Obsidian Tasks')}
-                                </h1>
+                                </PageTitle>
                                 <p className="max-w-3xl text-sm leading-6 text-muted-foreground">
                                     {resolveText(
                                         'obsidian.description',

@@ -13,7 +13,7 @@ import { useDropdownPosition } from '../../ui/use-dropdown-position';
 
 
 const TOOLBAR_SELECT_TRIGGER =
-    'relative flex h-9 select-none items-center rounded-lg border pl-2 text-xs transition-colors focus:outline-none focus:ring-2 focus:ring-primary/40';
+    'relative flex h-8 select-none items-center rounded-md border ps-2.5 text-xs transition-colors focus:outline-none focus:ring-2 focus:ring-primary/40';
 const TOOLBAR_SELECT_LABEL = 'text-[10px] font-medium uppercase tracking-wide text-muted-foreground';
 const TOOLBAR_SELECT_VALUE = 'min-w-0 flex-1 truncate pl-2 pr-8 text-left';
 
@@ -177,7 +177,7 @@ export function ToolbarSelect({ active = false, label, icon, value, options, onC
                 {pill ? <span className="truncate">{selected?.label ?? ''}</span> : <>
                     {icon}
                     {compact ? (
-                        <span className="min-w-0 flex-1 truncate pr-8 text-left">
+                        <span data-toolbar-label={icon ? '' : undefined} className="min-w-0 flex-1 truncate pe-7 text-start">
                             <span className="text-muted-foreground">{label}</span>
                             <span className="pl-2">{selected?.label ?? ''}</span>
                         </span>
@@ -187,7 +187,7 @@ export function ToolbarSelect({ active = false, label, icon, value, options, onC
                     </>}
                     <ChevronDown
                         className={cn(
-                            'pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground transition-transform',
+                            'pointer-events-none absolute end-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground transition-transform',
                             open && 'rotate-180',
                         )}
                         aria-hidden="true"

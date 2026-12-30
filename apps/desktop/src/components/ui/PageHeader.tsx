@@ -1,0 +1,38 @@
+import type { ReactNode } from 'react';
+import { useIconsWhenTight } from '../../hooks/use-icons-when-tight';
+import { cn } from '../../lib/utils';
+
+export function PageTitle({ as: Heading = 'h2', className, children }: {
+    as?: 'h1' | 'h2';
+    className?: string;
+    children: ReactNode;
+}) {
+    return (
+        <Heading data-page-title className={cn('break-words text-2xl font-semibold tracking-tight text-foreground', className)}>
+            {children}
+        </Heading>
+    );
+}
+
+export function PageHeader({ title, meta, children, className }: {
+    title: ReactNode;
+    meta?: ReactNode;
+    children?: ReactNode;
+    className?: string;
+}) {
+    const rowRef = useIconsWhenTight<HTMLElement>();
+    return (
+        <header ref={rowRef} className={cn('toolbar-row min-h-8 !items-start', className)}>
+            <div className="toolbar-row__text flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                <PageTitle>{title}</PageTitle>
+                {meta && <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground" aria-live="polite">{meta}</div>}
+            </div>
+            {children}
+        </header>
+    );
+}
+
+export function Toolbar({ children, className }: { children: ReactNode; className?: string }) {
+    const rowRef = useIconsWhenTight<HTMLDivElement>();
+    return <div ref={rowRef} className={cn('toolbar-row', className)}>{children}</div>;
+}

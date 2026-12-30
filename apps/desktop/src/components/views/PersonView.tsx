@@ -26,6 +26,7 @@ import { TaskReorderArea } from './list/TaskReorderArea';
 import { StoreTaskItem } from './list/StoreTaskItem';
 import { useTaskListScope } from './list/task-list-scope';
 import { LIST_END_GAP } from './list/list-toolbar';
+import { PageHeader } from '../ui/PageHeader';
 import { cn } from '../../lib/utils';
 
 const SECTION_HEADING = 'text-sm uppercase tracking-wide text-foreground/90';
@@ -149,17 +150,16 @@ export function PersonView({ personName }: { personName: string }) {
     return (
         <ErrorBoundary>
             <div className="flex flex-col gap-6">
-                <header className="flex items-center justify-between gap-3">
-                    <h2 className="min-w-0 truncate text-3xl font-bold tracking-tight">{name}</h2>
+                <PageHeader title={name}>
                     <button
                         type="button"
                         onClick={openSearch}
-                        className="inline-flex shrink-0 items-center gap-1.5 rounded-md border border-border bg-muted/50 px-3 py-1 text-xs text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md border border-border bg-muted/50 px-3 text-xs text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     >
                         <Search className="h-3.5 w-3.5" aria-hidden="true" />
                         {allTasksLabel}
                     </button>
-                </header>
+                </PageHeader>
                 <TaskGroupShowsContext.Provider value={personShown}>
                     <div data-list-end className={cn(LIST_END_GAP, 'space-y-8')}>
                         <PersonSection
