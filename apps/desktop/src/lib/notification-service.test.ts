@@ -607,6 +607,16 @@ describe('desktop reminders after a long pause', () => {
             expect(delivered).toHaveBeenCalledTimes(1);
         });
 
+        it('still shows a missed reminder when the stored list of shown reminders is damaged', async () => {
+            for (const shown of ['x', 5, null, [1, null, ['a'], [{}, 'b']]]) {
+                delivered.mockClear();
+                setTasks([taskDue('Call Ana', 1)]);
+                localStorage.setItem('mindwtr:reminders:last-check:v1', JSON.stringify({ at: pausedAt.getTime(), dateOnly: {}, shown }));
+                await reopenAfter(20);
+                expect(titles()).toEqual(['Call Ana']);
+            }
+        });
+
         it('shows nothing from a stored time that is damaged or in the future', async () => {
             setTasks([taskDue('Call Ana', 1)]);
             for (const stored of ['{', '{"at":"soon"}', JSON.stringify({ at: pausedAt.getTime() + 24 * 60 * 60_000, dateOnly: {} })]) {
