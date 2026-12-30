@@ -255,7 +255,7 @@ fn is_store_install() -> bool {
     crate::install::is_windows_store_install()
 }
 
-const SHOWN_ON_WINDOWS: bool = cfg!(debug_assertions);
+const SHOWN_ON_WINDOWS: bool = true;
 const SHOWN_ON_MACOS: bool = cfg!(debug_assertions);
 
 fn is_shown_on_this_system() -> bool {
