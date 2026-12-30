@@ -30,6 +30,10 @@ struct CalendarScreen: View {
         windowLayout.opensTaskInSheet && verticalSizeClass == .compact && !dynamicTypeSize.isAccessibilitySize
     }
     private var monthFitsScreen: Bool { phoneSideways && content.text("mode") == "month" }
+    private func screenTooLow(top: CGFloat) -> Bool {
+        if windowLayout.opensTaskInSheet { return verticalSizeClass == .compact }
+        return windowLayout.heightWithoutKeyboard(below: top) < 360
+    }
     private var weekdayRowHeight: CGFloat { phoneSideways ? 20 : 30 }
     private let selectedWeekHeight: CGFloat = 48
     private var viewportKey: String {
@@ -56,8 +60,7 @@ struct CalendarScreen: View {
 
     var body: some View {
         GeometryReader { geometry in
-            let heightWithoutKeyboard = geometry.size.height + geometry.safeAreaInsets.bottom
-            if !monthFitsScreen && (heightWithoutKeyboard < 360 || dynamicTypeSize.isAccessibilitySize) {
+            if !monthFitsScreen && (screenTooLow(top: geometry.frame(in: .global).minY) || dynamicTypeSize.isAccessibilitySize) {
                 ScrollView {
                     calendarLayout(contentHeight: minimumContentHeight)
                 }

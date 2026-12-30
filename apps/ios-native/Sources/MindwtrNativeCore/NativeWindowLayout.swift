@@ -153,6 +153,11 @@ public struct NativeWindowLayout: Equatable, Sendable {
         }
     }
 
+    public func heightWithoutKeyboard(below top: CGFloat) -> CGFloat {
+        let bar = navigation == .bottomBar ? Self.bottomBarHeight : 0
+        return max(0, min(content.maxY, window.size.height - window.bottom - bar) - top)
+    }
+
     public var dialogArea: CGRect {
         guard let fold = window.bentFold else { return CGRect(origin: .zero, size: window.size) }
         if let largerHalf { return largerHalf }
