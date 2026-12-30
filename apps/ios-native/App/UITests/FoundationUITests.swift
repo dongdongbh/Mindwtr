@@ -15071,7 +15071,7 @@ final class FoundationUITests: XCTestCase {
             let person = app.buttons[row], place = person.frame.minY
             person.tap()
             boardEnabled(app.buttons["person-all-tasks"], timeout: 15)
-            if swipes { edgeSwipe(app) } else { boardTap(app, "person-back") }
+            if swipes && UIDevice.current.userInterfaceIdiom == .phone { edgeSwipe(app) } else { boardTap(app, "person-back") }
             boardEnabled(app.buttons["manage-back"], timeout: 15)
             XCTAssertEqual(person.frame.minY, place, accuracy: 1, "Back must show the person at the same height: " + row)
         }
