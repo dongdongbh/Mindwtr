@@ -35,8 +35,8 @@ const AUR_BIN_PACKAGE_URL = "https://aur.archlinux.org/packages/mindwtr-bin";
 const FLATHUB_PACKAGE_URL = "https://flathub.org/apps/tech.dongdongbh.mindwtr";
 const SNAPCRAFT_PACKAGE_URL = "https://snapcraft.io/mindwtr";
 const APP_STORE_BUNDLE_ID = "tech.dongdongbh.mindwtr";
-const APP_STORE_LOOKUP_URL = `https://itunes.apple.com/lookup?bundleId=${encodeURIComponent(APP_STORE_BUNDLE_ID)}&country=US`;
-const APP_STORE_LOOKUP_FALLBACK_URL = `https://itunes.apple.com/lookup?bundleId=${encodeURIComponent(APP_STORE_BUNDLE_ID)}`;
+const APP_STORE_LOOKUP_URL = `https://itunes.apple.com/lookup?bundleId=${encodeURIComponent(APP_STORE_BUNDLE_ID)}&entity=desktopSoftware&country=US`;
+const APP_STORE_LOOKUP_FALLBACK_URL = `https://itunes.apple.com/lookup?bundleId=${encodeURIComponent(APP_STORE_BUNDLE_ID)}&entity=desktopSoftware`;
 const APP_STORE_LISTING_URL = "https://apps.apple.com/app/mindwtr/id6758597144";
 
 export type InstallSource =

@@ -154,6 +154,28 @@ describe("update-service channel selection", () => {
     expect(result.sourceFallback).toBe(false);
   });
 
+  it("ignores a newer iPhone version while the Mac App Store still has the installed one", async () => {
+    globalThis.fetch = vi.fn(async (input: RequestInfo | URL) => {
+      const url = new URL(String(input));
+      if (url.hostname !== "itunes.apple.com") return jsonResponse({}, 404);
+      const asksForMacApps =
+        url.searchParams.get("entity") === "desktopSoftware";
+      return jsonResponse({
+        results: [{ version: asksForMacApps ? "1.4.0" : "1.4.1" }],
+      });
+    }) as unknown as typeof fetch;
+
+    const result = await checkForUpdates("1.4.0", {
+      installSource: "mac-app-store",
+    });
+
+    expect(result).toMatchObject({
+      hasUpdate: false,
+      latestVersion: "1.4.0",
+      source: "app-store",
+    });
+  });
+
   it("falls back to github when managed source lookup fails", async () => {
     const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
       const url = String(input);
