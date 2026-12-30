@@ -607,6 +607,35 @@ describe('desktop reminders after a long pause', () => {
             expect(delivered).toHaveBeenCalledTimes(1);
         });
 
+        it('shows a reminder at its real time after a clock that ran a day ahead is set right', async () => {
+            const dayAndMinutes = (minutes: number) => new Date(minutesLater(24 * 60 + minutes));
+            setTasks([taskDue('Call Ana', 24 * 60 + 5)]);
+            vi.setSystemTime(dayAndMinutes(0));
+            await openApp();
+            await vi.advanceTimersByTimeAsync(10 * 60_000);
+            expect(titles()).toEqual(['Call Ana']);
+            await reopenAfter(11);
+            expect(delivered).not.toHaveBeenCalled();
+            stopDesktopNotifications();
+            vi.setSystemTime(dayAndMinutes(0));
+            await openApp();
+            await vi.advanceTimersByTimeAsync(10 * 60_000);
+            expect(titles()).toEqual(['Call Ana']);
+        });
+
+        it('shows the Weekly Review reminder after a restart when the system refused it before', async () => {
+            setTasks([], { weeklyReviewEnabled: true, weeklyReviewDay: 3, weeklyReviewTime: '18:00' });
+            vi.stubGlobal('Notification', Object.assign(function () {}, { permission: 'denied' }));
+            vi.setSystemTime(new Date(2026, 5, 17, 18, 5));
+            await openApp();
+            await vi.advanceTimersByTimeAsync(60_000);
+            stopDesktopNotifications();
+            vi.stubGlobal('Notification', Object.assign(function (...args: unknown[]) { delivered(...args); }, { permission: 'granted' }));
+            vi.setSystemTime(new Date(2026, 5, 17, 18, 30));
+            await openApp();
+            expect(titles()).toEqual(['Weekly review']);
+        });
+
         it('still shows a missed reminder when the stored list of shown reminders is damaged', async () => {
             for (const shown of ['x', 5, null, [1, null, ['a'], [{}, 'b']]]) {
                 delivered.mockClear();

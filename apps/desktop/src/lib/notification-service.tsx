@@ -35,6 +35,7 @@ const deliveredReminders = new Map<string, number>();
 const advanceObservedByTask = new Set<string>();
 const digestSentOnByKind = new Map<'morning' | 'evening', string>();
 let weeklyReviewSentOnDate: string | null = null;
+let weeklyReviewShownOnDate: string | null = null;
 let intervalId: number | null = null;
 let storeSubscription: (() => void) | null = null;
 let started = false;
@@ -107,7 +108,7 @@ function rememberCheck(nowMs: number, showedSomething: boolean): void {
         at: missedRemindersArePending ? previousCheck!.at : nowMs,
         dateOnly: missedRemindersArePending ? previousCheck!.dateOnly : Object.fromEntries(dateOnlyPreferences),
         shown: [...deliveredReminders].filter(([, fireAt]) => Math.abs(nowMs - fireAt) <= 2 * MAX_CATCH_UP_MS),
-        weeklyReview: weeklyReviewSentOnDate,
+        weeklyReview: weeklyReviewShownOnDate,
     };
     try {
         localStorage.setItem(LAST_CHECK_STORAGE_KEY, JSON.stringify(check));
@@ -490,7 +491,6 @@ function checkDueAndNotify(afterStart = false) {
     const lookbackFrom = new Date(now.getTime() - catchUpMs);
     const lookaheadTo = afterLongPause ? now : new Date(now.getTime() + CHECK_INTERVAL_MS);
     const pending: PendingReminder[] = [];
-    let weeklyReviewSent = false;
 
     const digest = getDigestSchedule(settings);
     const gates = resolveDesktopReminderGates(settings, digest);
@@ -635,13 +635,16 @@ function checkDueAndNotify(afterStart = false) {
         const reviewDateKey = localDateKey(reviewAt);
         const isDue = daysSinceReviewDay === 0 ? reviewAt <= now : reviewAt > lookbackFrom;
         if (isDue && weeklyReviewSentOnDate !== reviewDateKey) {
-            void sendNotification(text('digest.weeklyReviewTitle', 'Weekly review'), text('digest.weeklyReviewBody', 'Open Mindwtr to review and reset your week.'));
             weeklyReviewSentOnDate = reviewDateKey;
-            weeklyReviewSent = true;
+            void sendNotification(text('digest.weeklyReviewTitle', 'Weekly review'), text('digest.weeklyReviewBody', 'Open Mindwtr to review and reset your week.')).then((shown) => {
+                if (!shown || !started) return;
+                weeklyReviewShownOnDate = reviewDateKey;
+                rememberCheck(Date.now(), true);
+            });
         }
     }
 
-    rememberCheck(now.getTime(), pending.length > 0 || weeklyReviewSent);
+    rememberCheck(now.getTime(), pending.length > 0);
 }
 
 export async function startDesktopNotifications() {
@@ -660,8 +663,12 @@ export async function startDesktopNotifications() {
         if (!started) return;
 
         previousCheck = readRememberedCheck();
-        for (const [reminder, fireAt] of previousCheck?.shown ?? []) deliveredReminders.set(reminder, fireAt);
-        weeklyReviewSentOnDate = previousCheck?.weeklyReview ?? null;
+        const latestShownTime = Date.now() + CHECK_INTERVAL_MS;
+        for (const [reminder, fireAt] of previousCheck?.shown ?? []) {
+            if (fireAt <= latestShownTime) deliveredReminders.set(reminder, fireAt);
+        }
+        weeklyReviewShownOnDate = previousCheck?.weeklyReview ?? null;
+        weeklyReviewSentOnDate = weeklyReviewShownOnDate;
 
         if (intervalId) clearInterval(intervalId);
         intervalId = window.setInterval(() => checkDueAndNotify(), CHECK_INTERVAL_MS);
