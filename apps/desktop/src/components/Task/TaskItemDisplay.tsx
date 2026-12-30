@@ -772,8 +772,8 @@ export const TaskItemDisplay = memo(function TaskItemDisplay({
             aria-label={quickActionIsPromote ? t('status.next') : tFallback(t, 'review.markDone', 'Mark Done')}
             className={cn(
                 quickActionIsPromote
-                    ? "hit-area text-info hover:text-info/80 p-1 rounded hover:bg-info/20"
-                    : "hit-area text-muted-foreground p-0.5 rounded-full focus:outline-none focus-visible:text-foreground focus-visible:ring-2 focus-visible:ring-primary/40",
+                    ? "hit-area text-info hover:text-info/80 p-[max(0.25rem,calc(12px-0.5rem))] rounded hover:bg-info/20"
+                    : "hit-area text-muted-foreground p-[max(0.125rem,calc(12px-0.625rem))] rounded-full focus:outline-none focus-visible:text-foreground focus-visible:ring-2 focus-visible:ring-primary/40",
             )}
         >
             {quickActionIsPromote ? <ArrowRight className="w-4 h-4" /> : <Circle className="w-5 h-5" strokeWidth={1.5} />}
@@ -791,7 +791,7 @@ export const TaskItemDisplay = memo(function TaskItemDisplay({
             }}
             title={tFallback(t, 'task.markNotDone', 'Mark as not done')}
             aria-label={tFallback(t, 'review.markDone', 'Mark Done')}
-            className="hit-area p-0.5 rounded-full text-success hover:text-success/80 hover:bg-muted/50 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+            className="hit-area p-[max(0.125rem,calc(12px-0.625rem))] rounded-full text-success hover:text-success/80 hover:bg-muted/50 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
         >
             <CheckCircle2 className="w-5 h-5" />
         </button>

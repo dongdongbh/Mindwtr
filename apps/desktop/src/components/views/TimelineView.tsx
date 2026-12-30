@@ -39,6 +39,7 @@ import { TASK_STATUS_ICONS } from '../../lib/task-status-icons';
 import { useDropdownPosition } from '../ui/use-dropdown-position';
 import { PageTitle } from '../ui/PageHeader';
 import { cn } from '../../lib/utils';
+import { getDesktopTextScale } from '../../lib/text-size';
 import { getSystemDefaultLocale } from '../../lib/system-locale';
 import { dispatchNavigateEvent } from '../../lib/navigation-events';
 import { useUiStore } from '../../store/ui-store';
@@ -307,6 +308,7 @@ export function TimelineView() {
     }, [calendarLocale]);
     const scrollRef = React.useRef<HTMLDivElement>(null);
     const [viewportWidth, setViewportWidth] = React.useState(0);
+    const gutterWidth = Math.max(GUTTER_WIDTH, Math.min(GUTTER_WIDTH * getDesktopTextScale(), viewportWidth * 0.4));
     const [openTaskId, setOpenTaskId] = React.useState<string | null>(null);
     const [windowStart, setWindowStart] = React.useState<Date | null>(null);
     const localDayKey = useLocalDayKey();
@@ -575,7 +577,7 @@ export function TimelineView() {
     const { dayWidth, trackWidth, fitted } = resolveTimelineTrack(
         range?.days ?? 0,
         DAY_WIDTH[zoom],
-        Math.max(0, viewportWidth - GUTTER_WIDTH),
+        Math.max(0, viewportWidth - gutterWidth),
     );
     const dateEditing = useTimelineDateEditing({
         dayWidth,
@@ -591,7 +593,7 @@ export function TimelineView() {
     const [activeOrderScope, setActiveOrderScope] = React.useState<string | null>(null);
     const [orderPending, setOrderPending] = React.useState(false);
     const orderSensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }));
-    const contentWidth = GUTTER_WIDTH + trackWidth + (fitted ? 0 : TRACK_TAIL);
+    const contentWidth = gutterWidth + trackWidth + (fitted ? 0 : TRACK_TAIL);
     const todayIndex = range ? differenceInCalendarDays(today, range.from) : -1;
     const todayVisible = range ? todayIndex >= 0 && todayIndex < range.days : false;
     const todayLeft = todayIndex * dayWidth;
@@ -685,8 +687,8 @@ export function TimelineView() {
     const scrollToToday = React.useCallback(() => {
         const scroller = scrollRef.current;
         if (!scroller || !todayVisible) return;
-        scroller.scrollLeft = Math.max(0, GUTTER_WIDTH + todayLeft - scroller.clientWidth / 2);
-    }, [todayLeft, todayVisible]);
+        scroller.scrollLeft = Math.max(0, gutterWidth + todayLeft - scroller.clientWidth / 2);
+    }, [gutterWidth, todayLeft, todayVisible]);
 
 
     const centeredZoomRef = React.useRef<TimelineZoom | null>(null);
@@ -837,7 +839,7 @@ export function TimelineView() {
                     )}
                     style={{ height: ROW_HEIGHT }}
                 >
-                    <div className={gutterClassName} style={{ width: GUTTER_WIDTH }}>
+                    <div className={gutterClassName} style={{ width: gutterWidth }}>
                     {handle ?? handleSpace}
                     {project && row.taskCount > 0 ? (
                         <button
@@ -969,7 +971,7 @@ export function TimelineView() {
                                                                                        }
                 <div
                     className="sticky left-0 z-20 flex shrink-0 items-center border-r border-divider bg-card pl-6 pr-3 group-hover/timeline-row:bg-muted"
-                    style={{ width: GUTTER_WIDTH }}
+                    style={{ width: gutterWidth }}
                 >
                 {handle ?? handleSpace}
                 <button
@@ -1370,7 +1372,7 @@ export function TimelineView() {
                                     >
                                         <div
                                             className="sticky left-0 z-40 shrink-0 border-r border-divider bg-card"
-                                            style={{ width: GUTTER_WIDTH }}
+                                            style={{ width: gutterWidth }}
                                         />
                                         <div className="relative h-full" style={{ width: trackWidth }}>
                                             {axis.monthLines.map((left) => (
@@ -1419,7 +1421,7 @@ export function TimelineView() {
                                         <div
                                             aria-hidden
                                             className="pointer-events-none absolute inset-y-0 z-0"
-                                            style={{ left: GUTTER_WIDTH, width: trackWidth }}
+                                            style={{ left: gutterWidth, width: trackWidth }}
                                         >
                                             {axis.minorLines.map((left) => (
                                                 <div
@@ -1441,7 +1443,7 @@ export function TimelineView() {
                                             <div
                                                 data-testid="timeline-today-line"
                                                 className="pointer-events-none absolute inset-y-0 z-[5] w-0.5 bg-primary"
-                                                style={{ left: GUTTER_WIDTH + todayLeft - 1 }}
+                                                style={{ left: gutterWidth + todayLeft - 1 }}
                                             />
                                         )}
                                         {shouldVirtualize

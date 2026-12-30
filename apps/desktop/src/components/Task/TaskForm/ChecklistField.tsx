@@ -515,7 +515,7 @@ export function ChecklistField({
                                                     }
                                                 }}
                                                 className={cn(
-                                                    'flex-1 bg-transparent text-sm focus:outline-none border-b border-transparent focus:border-primary/50 px-1',
+                                                    'min-h-6 flex-1 bg-transparent text-sm focus:outline-none border-b border-transparent focus:border-primary/50 px-1',
                                                     item.isCompleted && 'text-muted-foreground line-through'
                                                 )}
                                                 placeholder={t('taskEdit.itemNamePlaceholder')}

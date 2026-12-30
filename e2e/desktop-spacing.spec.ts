@@ -472,3 +472,18 @@ for (const [width, timeShown] of [[1200, true], [420, false]] as const) {
         expect(day.width).toBe(day.height);
     });
 }
+
+for (const [textSize, width] of [['default', 224], ['extra-large', 280]] as const) {
+    test(`the names in the Timeline grow with the text (${textSize})`, async ({ page }) => {
+        await page.setViewportSize({ width: 1200, height: 800 });
+        await dismissOnboarding(page);
+        await page.addInitScript((size) => localStorage.setItem('mindwtr-text-size', size), textSize);
+        await seedAppData(page, {
+            tasks: [{ id: 'timed', title: 'Draft the plan', status: 'next', dueDate: new Date().toISOString().slice(0, 10) }],
+            settings: { features: { timeline: true }, appearance: { textSize } },
+        });
+        await page.goto('/?view=timeline');
+        const names = page.getByTestId('timeline-row-label').first().locator('xpath=..');
+        await expect.poll(() => names.evaluate((element) => element.getBoundingClientRect().width)).toBe(width);
+    });
+}

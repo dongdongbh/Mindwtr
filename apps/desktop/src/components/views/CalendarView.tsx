@@ -472,6 +472,7 @@ export function CalendarView() {
                         type="button"
                         onClick={toggleShowScheduled}
                         aria-pressed={showScheduled}
+                        aria-label={resolveText('calendar.showScheduled', 'Starts')}
                         className={cn(
                             'inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md border px-2 text-xs transition-colors focus:outline-none focus:ring-2 focus:ring-primary/40',
                             showScheduled
@@ -487,6 +488,7 @@ export function CalendarView() {
                         type="button"
                         onClick={toggleShowCompleted}
                         aria-pressed={showCompleted}
+                        aria-label={resolveText('calendar.showCompleted', 'Completed')}
                         className={cn(
                             'inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md border px-2 text-xs transition-colors focus:outline-none focus:ring-2 focus:ring-primary/40',
                             showCompleted

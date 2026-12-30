@@ -683,7 +683,7 @@ export function ProjectsSidebar({
                     <div className="flex items-center justify-between gap-2 text-xs font-medium text-muted-foreground uppercase tracking-wide">
                         {t('projects.activeSection')}
                         {tasksByProjectId && expandable.length > 0 && (
-                            <button type="button" className="hit-area normal-case hover:underline"
+                            <button type="button" className="min-h-6 normal-case hover:underline"
                                 onClick={() => setExpanded(new Set(allExpanded ? [] : expandable))}>
                                 {t(allExpanded ? 'review.collapseEverything' : 'review.expandEverything')}
                             </button>
