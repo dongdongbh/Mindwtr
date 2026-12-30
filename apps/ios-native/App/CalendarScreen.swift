@@ -61,10 +61,15 @@ struct CalendarScreen: View {
     var body: some View {
         GeometryReader { geometry in
             if !monthFitsScreen && (screenTooLow(top: geometry.frame(in: .global).minY) || dynamicTypeSize.isAccessibilitySize) {
-                ScrollView {
-                    calendarLayout(contentHeight: minimumContentHeight)
+                ScrollViewReader { reader in
+                    ScrollView {
+                        calendarLayout(contentHeight: minimumContentHeight).id("calendar-layout")
+                    }
+                    .accessibilityIdentifier("calendar-layout-scroll")
+                    .onChange(of: geometry.size.height) {
+                        if queryFocused && content.text("mode") == "day" { reader.scrollTo("calendar-layout", anchor: .bottom) }
+                    }
                 }
-                .accessibilityIdentifier("calendar-layout-scroll")
             } else {
                 calendarLayout(contentHeight: nil)
             }
@@ -136,7 +141,7 @@ struct CalendarScreen: View {
                         periodButton("next", symbol: "chevron.right")
                     }
                     .layoutPriority(1)
-                    viewSwitch.frame(maxWidth: 460).frame(maxWidth: .infinity, alignment: .trailing)
+                    viewSwitch.frame(minWidth: 300, maxWidth: 460).frame(maxWidth: .infinity, alignment: .trailing)
                 }
                 .frame(height: 44)
             } else {
@@ -1026,7 +1031,12 @@ private struct CalendarViewSwitch: View {
     let setCompleted: (Bool) -> Void
     private let controlHeight: CGFloat = 32
     private let hitHeight: CGFloat = 44
+    @ScaledMetric(relativeTo: .body) var nameSize = NativeTextSize.drawn(12)
     private var overhang: CGFloat { (hitHeight - controlHeight) / 2 }
+    private var smallestNameScale: CGFloat {
+        let size = NativeTextSize.drawn(12)
+        return 0.8 * size / min(max(nameSize, size), size * 1.3)
+    }
 
     var body: some View {
         HStack(spacing: 8 - overhang) {
@@ -1044,7 +1054,7 @@ private struct CalendarViewSwitch: View {
                 let mode = modes[index]
                 let selected = mode.flag("selected")
                 Button { select(mode.text("mode")) } label: {
-                    Text(mode.text("label")).rnFont(12, .heavy, maxScale: 1.3).lineLimit(1).minimumScaleFactor(0.8)
+                    Text(mode.text("label")).rnFont(12, .heavy, maxScale: 1.3).lineLimit(1).minimumScaleFactor(smallestNameScale)
                         .foregroundStyle(selected ? palette.onTint : palette.secondary).padding(.horizontal, 4)
                         .frame(maxWidth: .infinity, minHeight: controlHeight - 4, maxHeight: controlHeight - 4)
                         .background(selected ? palette.tint : Color.clear, in: RoundedRectangle(cornerRadius: 8))

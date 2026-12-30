@@ -44576,6 +44576,37 @@ extension FoundationUITests {
 
     func testCalendarDaySearchKeepsTheKeyboardOpen() { assertCalendarSearchTakesText("day") }
 
+    func testCalendarDaySidewaysShowsTheSearchTextAboveTheKeyboard() {
+        let app = calendarSearchApp("day"); defer { app.terminate(); XCUIDevice.shared.orientation = .portrait }
+        calendarSearchTurn(app, .landscapeLeft)
+        let field = app.textFields["calendar-query"], keyboard = app.keyboards.firstMatch, tabs = app.buttons["tab-menu"]
+        XCTAssertTrue(field.waitForExistence(timeout: 20))
+        for _ in 0..<24 where !field.isHittable || field.frame.maxY > tabs.frame.minY {
+            let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.75))
+            start.press(forDuration: 0.02, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.3)))
+        }
+        field.tap()
+        XCTAssertTrue(keyboard.waitForExistence(timeout: 10))
+        app.typeText("Paint")
+        XCTAssertEqual(field.value as? String, "Paint")
+        let page = app.scrollViews["calendar-layout-scroll"]
+        expectation(for: NSPredicate { _, _ in page.frame.maxY <= keyboard.frame.minY && page.frame.contains(field.frame) }, evaluatedWith: app)
+        waitForExpectations(timeout: 5)
+        let result = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Paint 1'")).firstMatch
+        XCTAssertTrue(result.waitForExistence(timeout: 10))
+        for _ in 0..<8 where !page.frame.contains(result.frame) {
+            let start = page.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.8))
+            start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -40)), withVelocity: .slow, thenHoldForDuration: 0.3)
+        }
+        XCTAssertTrue(page.frame.contains(result.frame), "\(result.frame) in \(page.frame)")
+    }
+
+    func testCalendarDaySidewaysLeavesRoomForTheViewNames() {
+        let app = calendarSearchApp("day"); defer { app.terminate(); XCUIDevice.shared.orientation = .portrait }
+        calendarSearchTurn(app, .landscapeLeft)
+        XCTAssertGreaterThanOrEqual(app.buttons["calendar-mode-schedule"].frame.width, 60)
+    }
+
     func testCalendarSearchSurvivesATurnWithTheKeyboardOpen() {
         let app = calendarSearchApp("month"); defer { app.terminate(); XCUIDevice.shared.orientation = .portrait }
         let field = app.textFields["calendar-query"], keyboard = app.keyboards.firstMatch
