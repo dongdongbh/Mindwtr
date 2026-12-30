@@ -1925,6 +1925,8 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     private(set) var personCaller: Surface = .waiting
     @ObservationIgnored private var personLoadedDepth = 50
     @ObservationIgnored var managedPersonReturn: Int?
+    @ObservationIgnored var managedPersonHeights: [Int: CGFloat] = [:]
+    @ObservationIgnored private(set) var managedPersonReturnHeight: CGFloat = 0.5
     var personActionsEnabled: Bool { personActions(shown: false) }
     var personActionsShown: Bool { personActions(shown: true) }
     private func personActions(shown: Bool) -> Bool {
@@ -19772,6 +19774,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
 
     func openManagedPerson(index: Int) async {
         guard manageInventoryActionsEnabled, let rows = managedInventoryRows["people"], rows.indices.contains(index) else { return }
+        managedPersonReturnHeight = managedPersonHeights[index] ?? 0.5
         await openPerson(rows[index].text("name"))
     }
 

@@ -69,8 +69,38 @@ const LINUX_NOTIFICATION_ERROR_TYPES = [
 const LONG_PAUSE_MS = 5 * 60_000;
 const MAX_CATCH_UP_MS = 24 * 60 * 60_000;
 const MAX_REMINDERS_AFTER_PAUSE = 3;
+const LAST_CHECK_STORAGE_KEY = 'mindwtr:reminders:last-check:v1';
+const REMEMBER_CHECK_INTERVAL_MS = 60_000;
+type DateOnlyPreference = { signature: string; sinceMs: number };
+type RememberedCheck = { at: number; dateOnly: Partial<Record<'start' | 'due', DateOnlyPreference>> };
 let lastPollAt: number | null = null;
-const dateOnlyPreferences = new Map<'start' | 'due', { signature: string; sinceMs: number }>();
+let remembersChecks = false;
+let lastRememberedAt = 0;
+const dateOnlyPreferences = new Map<'start' | 'due', DateOnlyPreference>();
+
+function readRememberedCheck(): RememberedCheck | null {
+    try {
+        const stored = JSON.parse(localStorage.getItem(LAST_CHECK_STORAGE_KEY) ?? 'null') as Partial<RememberedCheck> | null;
+        return Number.isFinite(stored?.at) ? { at: Number(stored?.at), dateOnly: stored?.dateOnly ?? {} } : null;
+    } catch {
+        return null;
+    }
+}
+
+function rememberCheck(nowMs: number, delivered: PendingReminder[]): void {
+    if (!remembersChecks) return;
+    if (delivered.length === 0 && Math.abs(nowMs - lastRememberedAt) < REMEMBER_CHECK_INTERVAL_MS) return;
+    lastRememberedAt = nowMs;
+    const check: RememberedCheck = {
+        at: Math.max(nowMs, ...delivered.map((reminder) => reminder.fireAt.getTime())),
+        dateOnly: Object.fromEntries(dateOnlyPreferences),
+    };
+    try {
+        localStorage.setItem(LAST_CHECK_STORAGE_KEY, JSON.stringify(check));
+    } catch {
+        return;
+    }
+}
 
 function observeDateOnlyPreferences(settings: NotificationSettings, nowMs: number): void {
     for (const kind of ['start', 'due'] as const) {
@@ -414,7 +444,17 @@ export function resolveDesktopReminderGates(
     };
 }
 
-function checkDueAndNotify() {
+function observeAdvanceReminders(tasks: Task[], settings: NotificationSettings, at: Date): void {
+    for (const task of tasks) {
+        const plan = getTaskReminderPlan(task, at, { includeStartTime: settings.startDateNotificationsEnabled !== false, includeDueDate: areDueDateRemindersEnabled(settings), taskReminderDefault: settings.taskReminderDefault,
+            dateOnlyStartReminderTime: settings.dateOnlyStartReminderTime, dateOnlyDueReminderTime: settings.dateOnlyDueReminderTime });
+        for (const advance of [plan.advance, plan.startAdvance]) {
+            if (advance) advanceObservedByTask.add(advance.key);
+        }
+    }
+}
+
+function checkDueAndNotify(afterStart = false) {
     const now = new Date();
     const { tasks, projects, settings } = useTaskStore.getState();
     observeDateOnlyPreferences(settings, now.getTime());
@@ -531,19 +571,16 @@ function checkDueAndNotify() {
             shown: String(shown.length),
             combined: String(combined),
             pauseMinutes: String(Math.round(pauseMs / 60_000)),
+            afterStart: String(afterStart),
         } });
     } else {
         for (const reminder of pending) reminder.deliver();
     }
 
+    rememberCheck(now.getTime(), pending);
+
     advanceObservedByTask.clear();
-    for (const task of gates.taskRemindersEnabled ? tasks : []) {
-        const plan = getTaskReminderPlan(task, now, { includeStartTime: settings.startDateNotificationsEnabled !== false, includeDueDate, taskReminderDefault: settings.taskReminderDefault,
-            dateOnlyStartReminderTime: settings.dateOnlyStartReminderTime, dateOnlyDueReminderTime: settings.dateOnlyDueReminderTime });
-        for (const advance of [plan.advance, plan.startAdvance]) {
-            if (advance) advanceObservedByTask.add(advance.key);
-        }
-    }
+    if (gates.taskRemindersEnabled) observeAdvanceReminders(tasks, settings, now);
 
     const nowMinutes = now.getHours() * 60 + now.getMinutes();
 
@@ -592,10 +629,7 @@ function checkDueAndNotify() {
 }
 
 export async function startDesktopNotifications() {
-    if (startPromise) {
-        await startPromise;
-        return;
-    }
+    while (startPromise) await startPromise;
     if (started) return;
     startPromise = (async () => {
         started = true;
@@ -607,9 +641,10 @@ export async function startDesktopNotifications() {
             started = false;
             throw error;
         }
+        if (!started) return;
 
         if (intervalId) clearInterval(intervalId);
-        intervalId = window.setInterval(checkDueAndNotify, CHECK_INTERVAL_MS);
+        intervalId = window.setInterval(() => checkDueAndNotify(), CHECK_INTERVAL_MS);
         checkDueAndNotify();
 
 
@@ -638,6 +673,23 @@ export async function startDesktopNotifications() {
     }
 }
 
+export async function showRemindersMissedWhileClosed(): Promise<void> {
+    while (startPromise) await startPromise;
+    if (!started || remembersChecks) return;
+    remembersChecks = true;
+    const previous = readRememberedCheck();
+    if (previous) {
+        const { tasks, settings } = useTaskStore.getState();
+        lastPollAt = previous.at;
+        for (const kind of ['start', 'due'] as const) {
+            const preference = previous.dateOnly[kind];
+            if (preference) dateOnlyPreferences.set(kind, preference);
+        }
+        if (areTaskRemindersEnabled(settings)) observeAdvanceReminders(tasks, settings, new Date(previous.at));
+    }
+    checkDueAndNotify(true);
+}
+
 export function stopDesktopNotifications() {
     if (intervalId) {
         clearInterval(intervalId);
@@ -655,6 +707,8 @@ export function stopDesktopNotifications() {
     deliveredReminders.clear();
     advanceObservedByTask.clear();
     lastPollAt = null;
+    remembersChecks = false;
+    lastRememberedAt = 0;
     dateOnlyPreferences.clear();
     digestSentOnByKind.clear();
     weeklyReviewSentOnDate = null;

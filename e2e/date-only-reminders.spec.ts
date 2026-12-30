@@ -64,3 +64,36 @@ test('date-only reminder settings persist independently without editing tasks', 
     })).toEqual({ start: '08:00', due: '', date: dueDate });
     await page.screenshot({ path: testInfo.outputPath('date-only-settings.png') });
 });
+
+test('a reminder that came due while the app was closed shows once at the next start', async ({ page }) => {
+    const now = Date.now();
+    await page.addInitScript(() => {
+        const shown = () => JSON.parse(sessionStorage.getItem('shown-notifications') || '[]') as string[];
+        class RecordedNotification {
+            static permission = 'granted';
+            constructor(title: string) {
+                sessionStorage.setItem('shown-notifications', JSON.stringify([...shown(), title]));
+            }
+        }
+        Object.defineProperty(window, 'Notification', { configurable: true, value: RecordedNotification });
+    });
+    await page.addInitScript((at) => {
+        const name = 'mindwtr:reminders:last-check:v1';
+        if (!localStorage.getItem(name)) localStorage.setItem(name, JSON.stringify({ at, dateOnly: {} }));
+    }, now - 2 * 60 * 60_000);
+    await dismissOnboarding(page);
+    await seedAppData(page, {
+        tasks: [{ id: 'missed', title: 'Call the dentist', status: 'next', dueDate: new Date(now - 60 * 60_000).toISOString() }],
+        settings: { notificationsEnabled: true },
+    });
+    const shown = () => page.evaluate(() => JSON.parse(sessionStorage.getItem('shown-notifications') || '[]'));
+    const lastCheck = () => page.evaluate(() => JSON.parse(localStorage.getItem('mindwtr:reminders:last-check:v1') || '{}').at);
+    await page.goto('/');
+    await expect(page.locator('[data-sidebar-item][data-view="inbox"]')).toBeVisible({ timeout: 20_000 });
+    await expect.poll(shown).toEqual(['Call the dentist']);
+    await expect.poll(lastCheck).toBeGreaterThanOrEqual(now);
+    await page.reload();
+    await expect(page.locator('[data-sidebar-item][data-view="inbox"]')).toBeVisible();
+    await page.waitForTimeout(3_000);
+    expect(await shown()).toEqual(['Call the dentist']);
+});

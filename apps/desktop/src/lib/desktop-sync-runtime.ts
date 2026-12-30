@@ -40,6 +40,21 @@ export function logDesktopAutoSyncTrace(
     void writeLog(message, { scope: 'sync', force: true, extra: receipt });
 }
 
+export const FIRST_SYNC_WAIT_MS = 60_000;
+
+export async function waitForFirstSync(canSync: () => Promise<boolean>, firstSyncEnded: Promise<void>): Promise<void> {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const timeLimit = new Promise<void>((resolve) => {
+        timer = setTimeout(resolve, FIRST_SYNC_WAIT_MS);
+    });
+    const syncAnswer = canSync().then(
+        (syncs) => (syncs ? firstSyncEnded : undefined),
+        () => undefined,
+    );
+    await Promise.race([syncAnswer, timeLimit]);
+    clearTimeout(timer);
+}
+
 export function isDesktopSyncRuntimeActive(isAppActive: boolean): boolean {
     return isAppActive;
 }

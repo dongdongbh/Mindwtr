@@ -64,7 +64,7 @@ import { runAfterTaskEditExit } from './components/Task/task-edit-session';
 import { isRowTaskEditorOpen } from './components/Task/task-editor-pane-context';
 import { CloseBehaviorModal } from './components/CloseBehaviorModal';
 import { PersistenceFailureBanner } from './components/PersistenceFailureBanner';
-import { startDesktopNotifications, stopDesktopNotifications } from './lib/notification-service';
+import { showRemindersMissedWhileClosed, startDesktopNotifications, stopDesktopNotifications } from './lib/notification-service';
 import {
     runFullDesktopCalendarPushSync,
     startDesktopCalendarPushSync,
@@ -129,6 +129,7 @@ import {
     logDesktopAutoSyncTrace,
     resolveVisibilitySyncAction,
     shouldHandleDesktopManualSyncShortcut,
+    waitForFirstSync,
 } from './lib/desktop-sync-runtime';
 import { resolveCloseBehavior } from './lib/window-behavior';
 import { handleDesktopCloseRequest } from './lib/close-request-handler';
@@ -802,6 +803,10 @@ function App() {
         let cancelled = false;
         let disposed = false;
         let stopCalendarPush: (() => void) | null = null;
+        let endFirstSync = () => {};
+        const firstSyncEnded = new Promise<void>((resolve) => {
+            endFirstSync = resolve;
+        });
 
         const reportError = (label: string, error: unknown) => {
             const message = error instanceof Error ? error.message : String(error);
@@ -832,6 +837,11 @@ function App() {
                     runFullDesktopCalendarPushSync()
                         .catch((error) => reportError('Calendar push failed', error));
                     startDesktopWidgetSync();
+                }
+                if (!sandboxMode && !disposed && !useTaskStore.getState().error) {
+                    waitForFirstSync(() => canDesktopAutoSync(SyncService), firstSyncEnded)
+                        .then(() => (disposed ? undefined : showRemindersMissedWhileClosed()))
+                        .catch((error) => reportError('Notifications failed', error));
                 }
             })
             .catch((error) => reportError('Data load failed', error));
@@ -882,7 +892,11 @@ function App() {
         isActiveRef.current = true;
 
         const performSync = async () => {
-            return SyncService.performSync();
+            try {
+                return await SyncService.performSync();
+            } finally {
+                endFirstSync();
+            }
         };
 
         const handleSyncFailure = (message: string) => {

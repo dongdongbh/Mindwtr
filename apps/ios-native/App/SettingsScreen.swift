@@ -3539,7 +3539,7 @@ struct SettingsScreen: View {
             .onAppear {
                 guard let index = model.managedPersonReturn else { return }
                 model.managedPersonReturn = nil
-                scroll.scrollTo("manage-person-row-\(index)", anchor: .center)
+                scroll.scrollTo("manage-person-row-\(index)", anchor: UnitPoint(x: 0.5, y: model.managedPersonReturnHeight))
             }
         }
         .disabled(model.settingsTaxonomyActive || model.settingsPersonCreatePresented || model.settingsPersonEditPresented)
@@ -3667,6 +3667,10 @@ struct SettingsScreen: View {
         .accessibilityLabel(row.text("name"))
         .accessibilityIdentifier("manage-person-row-\(index)")
         .id("manage-person-row-\(index)")
+        .onGeometryChange(for: CGFloat.self, of: { proxy in
+            let room = (proxy.bounds(of: .scrollView(axis: .vertical))?.height ?? 0) - proxy.size.height
+            return room > 0 ? proxy.frame(in: .scrollView(axis: .vertical)).minY / room : 0.5
+        }) { model.managedPersonHeights[index] = $0 }
     }
 
     private func inventoryValueRow(_ row: CoreObject, key: String, index: Int) -> some View {

@@ -1,12 +1,46 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import tauriConfig from '../../src-tauri/tauri.conf.json';
 import { createAutoSyncController } from '../../../../packages/core/src/auto-sync-controller';
 import {
+    FIRST_SYNC_WAIT_MS,
     isDesktopSyncRuntimeActive,
     logDesktopAutoSyncTrace,
     resolveVisibilitySyncAction,
     shouldHandleDesktopManualSyncShortcut,
+    waitForFirstSync,
 } from './desktop-sync-runtime';
+
+describe('waitForFirstSync', () => {
+    beforeEach(() => vi.useFakeTimers());
+    afterEach(() => vi.useRealTimers());
+    const never = new Promise<void>(() => {});
+
+    it.each([
+        ['sync is off', async () => false],
+        ['the sync setup cannot be read', async () => { throw new Error('unreadable'); }],
+    ])('does not wait when %s', async (_, canSync) => {
+        await waitForFirstSync(canSync, never);
+        expect(vi.getTimerCount()).toBe(0);
+    });
+
+    it('waits until the first sync ends', async () => {
+        let endFirstSync = () => {};
+        const ended = vi.fn();
+        void waitForFirstSync(async () => true, new Promise<void>((resolve) => { endFirstSync = resolve; })).then(ended);
+        await vi.advanceTimersByTimeAsync(FIRST_SYNC_WAIT_MS - 1);
+        expect(ended).not.toHaveBeenCalled();
+        endFirstSync();
+        await vi.advanceTimersByTimeAsync(0);
+        expect(ended).toHaveBeenCalledTimes(1);
+    });
+
+    it('stops waiting at the time limit', async () => {
+        const ended = vi.fn();
+        void waitForFirstSync(async () => true, never).then(ended);
+        await vi.advanceTimersByTimeAsync(FIRST_SYNC_WAIT_MS);
+        expect(ended).toHaveBeenCalledTimes(1);
+    });
+});
 
 describe('desktop sync runtime helpers', () => {
     afterEach(() => vi.useRealTimers());

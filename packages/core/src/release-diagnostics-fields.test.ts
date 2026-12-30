@@ -7,7 +7,7 @@ const RELEASE_CHECK_FIELD_NAMES = [
     'linkType',
     'aheadMinutes',
     'waitedHours',
-    'shown', 'combined', 'pauseMinutes',
+    'shown', 'combined', 'pauseMinutes', 'afterStart',
     'minutes',
     'owner',
     'sent',
