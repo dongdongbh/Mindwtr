@@ -991,6 +991,12 @@ export function TaskQuickActionMenu({
         event.preventDefault();
         event.stopPropagation();
         if (savingPanel || refuseWrongTime(panelRef.current)) return;
+        const unsavedDate = panelRef.current?.querySelector<HTMLElement>('[data-unsaved-date]');
+        if (unsavedDate) {
+            unsavedDate.blur();
+            unsavedDate.focus();
+            return;
+        }
         if (activePanel === 'startTime') {
             if (startDraftChanged) void handleStartDateSave();
             else onClose();

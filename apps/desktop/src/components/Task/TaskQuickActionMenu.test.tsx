@@ -903,6 +903,21 @@ describe('TaskQuickActionMenu', () => {
         expect(props.onClose).toHaveBeenCalledTimes(1);
     });
 
+    it('Enter takes over a short typed date, and a second Enter saves it', async () => {
+        const user = userEvent.setup();
+        const onUpdateTask = vi.fn(async () => ({ success: true as const }));
+        const props = renderMenu({ onUpdateTask });
+        openDatePanel('Due Date…');
+        const date = within(screen.getByRole('dialog', { name: /^due date$/i })).getByLabelText('Due Date');
+        await user.clear(date);
+        await user.type(date, '12/25/27{Enter}');
+        expect(props.onClose).not.toHaveBeenCalled();
+        await waitFor(() => expect(date).toHaveValue('12/25/2027'));
+        expect(date).toHaveFocus();
+        await user.keyboard('{Enter}');
+        await waitFor(() => expect(onUpdateTask).toHaveBeenCalledWith({ dueDate: '2027-12-25' }));
+    });
+
     it('saves a cleared time as date-only when Enter submits the panel', async () => {
         const user = userEvent.setup();
         const onUpdateTask = vi.fn(async () => ({ success: true as const }));
