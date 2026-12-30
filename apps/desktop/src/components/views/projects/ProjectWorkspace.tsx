@@ -1793,7 +1793,7 @@ export function ProjectWorkspace({
     const renderProjectSections = (renderTasks: RenderProjectTasks) => {
         if (projectSections.length === 0) {
             return (
-                <div className="space-y-3">
+                <div className="space-y-[calc(var(--section-gap)/2)]">
                     <SectionDropZone
                         id={NO_SECTION_CONTAINER}
                         className={cn('py-1', orderedProjectTasks.length > 0 && 'min-h-[120px]')}
@@ -1812,16 +1812,16 @@ export function ProjectWorkspace({
         }
 
         return (
-            <div className="space-y-3">
+            <div className="space-y-[calc(var(--section-gap)/2)]">
                 {sectionTaskGroups.sections.map((group, index) => {
                     const isCollapsed = Boolean(group.section.isCollapsed);
                     return (
                         <SectionDropZone
                             key={group.section.id}
                             id={getSectionContainerId(group.section.id)}
-                            className="border-b border-divider pb-3"
+                            className="border-b border-divider pb-[calc(var(--section-gap)/2)]"
                         >
-                            <div className="border-b border-divider px-1 py-3">
+                            <div className="border-b border-divider px-1 py-[calc(var(--section-gap)/2)]">
                                 {renderSectionHeader(group, index, 'vertical')}
                             </div>
                             {renderSectionNotes(group.section, isCollapsed, 'vertical')}
@@ -1840,9 +1840,9 @@ export function ProjectWorkspace({
                 {showUnsectionedGroup && (
                     <SectionDropZone
                         id={NO_SECTION_CONTAINER}
-                        className="border-b border-divider pb-3"
+                        className="border-b border-divider pb-[calc(var(--section-gap)/2)]"
                     >
-                        <div className="flex items-center justify-between px-1 py-3">
+                        <div className="flex items-center justify-between px-1 py-[calc(var(--section-gap)/2)]">
                             <div className="flex items-center gap-2 text-sm font-semibold">
                                 <span>{t('projects.noSection')}</span>
                                 <span className="text-xs text-muted-foreground">
