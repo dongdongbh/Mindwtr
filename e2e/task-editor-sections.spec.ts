@@ -272,6 +272,44 @@ for (const presentation of ['inline', 'modal']) {
     });
 }
 
+test('Ctrl+Enter stores a short due date while the cursor is still in the date field', async ({ page }) => {
+    await page.setViewportSize({ width: 1000, height: 900 });
+    await dismissOnboarding(page);
+    await seedAppData(page, {
+        tasks: [{ id: 'ctrl-enter-date', title: 'Book the plumber', status: 'next' }],
+        settings: { gtd: { taskEditor: { presentation: 'inline' } } },
+    });
+    await page.goto('/?view=next');
+    await page.getByText('Book the plumber', { exact: true }).dblclick();
+    await page.getByRole('button', { name: /^Due Date/ }).click();
+    const date = page.getByRole('dialog', { name: 'Due Date' }).getByLabel('Due date', { exact: true });
+    await date.fill('12/25/27');
+    await date.press('Control+Enter');
+    await expect(date).toHaveCount(0);
+    await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('mindwtr-data') || '{}').tasks
+        ?.find((task: { id: string }) => task.id === 'ctrl-enter-date')?.dueDate)).toContain('2027-12-25');
+});
+
+test('a short due date typed for a project does not reach the project clicked next', async ({ page }) => {
+    await page.setViewportSize({ width: 1400, height: 900 });
+    await dismissOnboarding(page);
+    await seedAppData(page, {
+        projects: [{ id: 'garden', title: 'Garden' }, { id: 'kitchen', title: 'Kitchen' }],
+        tasks: [{ id: 'seeds', title: 'Order seeds', status: 'next', projectId: 'garden' }, { id: 'tiles', title: 'Order tiles', status: 'next', projectId: 'kitchen' }],
+    });
+    await page.goto('/?view=projects');
+    await page.locator('[data-project-navigation-item][data-project-id="garden"]').click();
+    await page.locator('[data-project-workspace]').getByRole('button', { name: 'Details', exact: true }).click();
+    await page.getByRole('textbox', { name: 'Due Date', exact: true }).focus();
+    await page.keyboard.type('12/25/27');
+    await page.locator('[data-project-navigation-item][data-project-id="kitchen"]').click();
+    const dueDates = () => page.evaluate(() => JSON.parse(localStorage.getItem('mindwtr-data') || '{}').projects
+        .map((project: { title: string; dueDate?: string }) => [project.title, project.dueDate ?? null]));
+    await expect.poll(dueDates).toEqual([['Garden', '2027-12-25'], ['Kitchen', null]]);
+    await page.waitForTimeout(500);
+    expect(await dueDates()).toEqual([['Garden', '2027-12-25'], ['Kitchen', null]]);
+});
+
 test('leaving the pop-up editor with a due date that does not exist asks, and Save goes back to the field', async ({ page }) => {
     await page.setViewportSize({ width: 1400, height: 900 });
     await dismissOnboarding(page);

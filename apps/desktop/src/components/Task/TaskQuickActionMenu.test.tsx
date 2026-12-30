@@ -903,19 +903,41 @@ describe('TaskQuickActionMenu', () => {
         expect(props.onClose).toHaveBeenCalledTimes(1);
     });
 
-    it('Enter takes over a short typed date, and a second Enter saves it', async () => {
-        const user = userEvent.setup();
-        const onUpdateTask = vi.fn(async () => ({ success: true as const }));
-        const props = renderMenu({ onUpdateTask });
-        openDatePanel('Due Date…');
-        const date = within(screen.getByRole('dialog', { name: /^due date$/i })).getByLabelText('Due Date');
-        await user.clear(date);
-        await user.type(date, '12/25/27{Enter}');
-        expect(props.onClose).not.toHaveBeenCalled();
-        await waitFor(() => expect(date).toHaveValue('12/25/2027'));
-        expect(date).toHaveFocus();
-        await user.keyboard('{Enter}');
-        await waitFor(() => expect(onUpdateTask).toHaveBeenCalledWith({ dueDate: '2027-12-25' }));
+    describe.each(['Start Date', 'Due Date', 'Review Date'] as const)('a short date typed in %s', (label) => {
+        const field = { 'Start Date': 'startTime', 'Due Date': 'dueDate', 'Review Date': 'reviewAt' }[label];
+        const typeDate = async (stored: string | undefined, typed: string) => {
+            const user = userEvent.setup();
+            const onUpdateTask = vi.fn(async () => ({ success: true as const }));
+            renderMenu({ task: { ...task, [field]: stored }, onUpdateTask });
+            openDatePanel(`${label}…`);
+            const panel = screen.getByRole('dialog', { name: label });
+            const date = within(panel).getByLabelText(label);
+            await user.clear(date);
+            await user.type(date, typed);
+            return { user, onUpdateTask, save: within(panel).getByRole('button', { name: 'Save' }) };
+        };
+
+        it('is saved by one Enter', async () => {
+            const { user, onUpdateTask } = await typeDate(undefined, '12/25/27');
+            await user.keyboard('{Enter}');
+            await waitFor(() => expect(onUpdateTask).toHaveBeenCalledExactlyOnceWith({ [field]: '2027-12-25' }));
+        });
+
+        it('makes Save available, and Save stores it', async () => {
+            const { user, onUpdateTask, save } = await typeDate(undefined, '12/25/27');
+            expect(save).toBeEnabled();
+            await user.click(save);
+            await waitFor(() => expect(onUpdateTask).toHaveBeenCalledExactlyOnceWith({ [field]: '2027-12-25' }));
+        });
+
+        it('replaces a full date typed before it', async () => {
+            const { user, onUpdateTask, save } = await typeDate('2026-02-04', '12/25/2027');
+            const date = screen.getByRole('textbox', { name: label });
+            await user.clear(date);
+            await user.type(date, '12/26/27');
+            await user.click(save);
+            await waitFor(() => expect(onUpdateTask).toHaveBeenCalledExactlyOnceWith({ [field]: '2027-12-26' }));
+        });
     });
 
     it('saves a cleared time as date-only when Enter submits the panel', async () => {

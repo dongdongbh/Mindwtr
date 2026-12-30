@@ -246,6 +246,12 @@ describe('TaskItem', () => {
             await waitFor(() => expect(updateTask).toHaveBeenCalledWith(task.id, expect.objectContaining({ dueDate: '2027-12-25' })));
         });
 
+        it.each(['inline', 'modal'] as const)('Ctrl+Enter saves a short date with the cursor still in the field of the %s editor', async (presentation) => {
+            const { user, updateTask } = await typeDueDate('12/25/27', presentation);
+            await user.keyboard('{Control>}{Enter}{/Control}');
+            await waitFor(() => expect(updateTask).toHaveBeenCalledWith(task.id, expect.objectContaining({ dueDate: '2027-12-25' })));
+        });
+
         it('a click beside the editor keeps a date that does not exist in the field and marks it', async () => {
             const { user, updateTask, view } = await typeDueDate('13/45/27', 'inline');
             await user.click(view.getByText('Beside'));

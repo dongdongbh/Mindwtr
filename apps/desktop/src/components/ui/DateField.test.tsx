@@ -296,7 +296,7 @@ describe('DateField', () => {
         expect(input).not.toHaveAttribute('aria-invalid');
         expect(onDateChange).not.toHaveBeenCalled();
 
-        fireEvent.blur(input);
+        act(() => { (input as HTMLInputElement).checkValidity(); });
         expect(input).toHaveAttribute('aria-invalid', 'true');
 
         fireEvent.change(input, { target: { value: '04/20/2026' } });

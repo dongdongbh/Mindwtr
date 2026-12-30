@@ -1,4 +1,5 @@
 import { useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react';
+import { flushSync } from 'react-dom';
 import { CalendarDays, CalendarX, ChevronLeft, ChevronRight, type LucideIcon } from 'lucide-react';
 import {
     addCalendarMonths,
@@ -22,6 +23,7 @@ import {
 } from '@mindwtr/core';
 
 import { cn } from '../../lib/utils';
+import { isImeComposing } from '../../lib/ime';
 import { usePointerPress } from '../../hooks/usePointerPress';
 import { QuickAddTokenBadge, TaskEditorFieldLabel } from '../Task/task-editor-label';
 import { normalizeDateInputValue } from '../Task/task-item-helpers';
@@ -227,6 +229,7 @@ type DateFieldProps = {
     menuCard?: boolean;
 
     className?: string;
+    onUnsavedDateChange?: (hasUnsavedDate: boolean) => void;
 };
 
 
@@ -251,6 +254,7 @@ export function DateField({
     compact = false,
     menuCard = false,
     className,
+    onUnsavedDateChange,
 }: DateFieldProps) {
     const rootRef = useRef<HTMLDivElement | null>(null);
     const inputRef = useRef<HTMLInputElement | null>(null);
@@ -352,24 +356,30 @@ export function DateField({
     const shownDate = parseDateInputDisplay(formatDateInputDisplay(dateValue, dateInputOrder, calendarSystem), dateInputOrder, calendarSystem);
     const unsavedDraftDate = draftDate !== shownDate ? draftDate : null;
     const staysOnWrongDate = calendarInline && draftDate === null;
-    const commitOrResetFieldState = useCallback(() => {
-        if (staysOnWrongDate) return;
-        if (unsavedDraftDate) {
-            setIsCalendarOpen(false);
-            setAnnounceDraftInvalid(false);
-            onDateChange(unsavedDraftDate);
-            return;
-        }
-        resetFieldState();
-    }, [onDateChange, resetFieldState, staysOnWrongDate, unsavedDraftDate]);
+    useLayoutEffect(() => {
+        if (!unsavedDraftDate) return;
+        const takeOverBeforeOtherHandlers = (event: Event) => {
+            const leavesField = event instanceof KeyboardEvent
+                ? event.key === 'Enter' && !isImeComposing(event) && event.target === inputRef.current
+                : !(event.target instanceof Node && rootRef.current?.contains(event.target));
+            if (leavesField) flushSync(() => onDateChange(unsavedDraftDate));
+        };
+        const eventNames = ['keydown', 'pointerdown', 'mousedown', 'click'];
+        eventNames.forEach((name) => window.addEventListener(name, takeOverBeforeOtherHandlers, true));
+        return () => eventNames.forEach((name) => window.removeEventListener(name, takeOverBeforeOtherHandlers, true));
+    }, [onDateChange, unsavedDraftDate]);
+    const hasUnsavedDate = Boolean(unsavedDraftDate);
+    useEffect(() => {
+        onUnsavedDateChange?.(hasUnsavedDate);
+    }, [hasUnsavedDate]);
     const resetAfterBlurRef = useRef(resetFieldState);
     useLayoutEffect(() => {
         resetAfterBlurRef.current = staysOnWrongDate ? () => setAnnounceDraftInvalid(true) : resetFieldState;
     }, [resetFieldState, staysOnWrongDate]);
 
     useLayoutEffect(() => {
-        inputRef.current?.setCustomValidity(staysOnWrongDate ? draftDateValue : '');
-    }, [draftDateValue, staysOnWrongDate]);
+        inputRef.current?.setCustomValidity(draftDate === null ? draftDateValue : '');
+    }, [draftDate, draftDateValue]);
 
     useEffect(() => {
         setDraftDateValue(formatDateInputDisplay(dateValue, dateInputOrder, calendarSystem));
@@ -388,7 +398,7 @@ export function DateField({
         const handlePointerDown = (event: MouseEvent | PointerEvent | TouchEvent) => {
             const target = event.target;
             if (target instanceof Node && rootRef.current?.contains(target)) return;
-            commitOrResetFieldState();
+            setIsCalendarOpen(false);
         };
         const handleKeyDown = (event: globalThis.KeyboardEvent) => {
             if (event.key === 'Escape') {
@@ -411,7 +421,7 @@ export function DateField({
             window.removeEventListener('resize', handleViewportChange);
             window.removeEventListener('scroll', handleViewportChange, true);
         };
-    }, [isCalendarOpen, commitOrResetFieldState, updateCalendarPosition]);
+    }, [isCalendarOpen, updateCalendarPosition]);
 
     const handleDateInputChange = (value: string) => {
         setDraftDateValue(value);
@@ -496,7 +506,6 @@ export function DateField({
                         aria-invalid={announceInvalid || undefined}
                         onChange={(event) => handleDateInputChange(event.target.value)}
                         onBlur={(event) => {
-                            setAnnounceDraftInvalid(!calendarInline);
                             if (unsavedDraftDate && document.activeElement !== event.currentTarget) onDateChange(unsavedDraftDate);
                         }}
                         onInvalid={(event) => {
@@ -568,7 +577,7 @@ export function DateField({
                     <span aria-hidden="true" className="h-7 w-7 shrink-0" />
                 )}
             </div>
-            {staysOnWrongDate && announceInvalid && (
+            {announceInvalid && (
                 <span role="alert" className="text-xs text-destructive">
                     {`${dateAriaLabel}: ${getDateInputPlaceholder(dateInputOrder)}`}
                 </span>
