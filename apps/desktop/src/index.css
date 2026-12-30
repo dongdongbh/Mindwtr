@@ -15,6 +15,9 @@
     --popover: 0 0% 100%;
     --popover-foreground: 222.2 84% 4.9%;
 
+    --text-tint: 3%;
+    --status-text-tint: 13%;
+    --destructive-text-tint: 13%;
     --primary: 217 91% 50%;
     --primary-foreground: 210 40% 98%;
 
@@ -106,6 +109,23 @@
     --board-column: 36ch;
   }
 
+  @supports (color: color-mix(in srgb, red, blue)) {
+    :root {
+      --primary-text: color-mix(in srgb, hsl(var(--primary)), hsl(var(--foreground)) var(--text-tint));
+      --info-text: color-mix(in srgb, hsl(var(--info)), hsl(var(--foreground)) var(--text-tint));
+      --success-text: color-mix(in srgb, hsl(var(--success)), hsl(var(--foreground)) var(--status-text-tint));
+      --warning-text: color-mix(in srgb, hsl(var(--warning)), hsl(var(--foreground)) var(--status-text-tint));
+      --destructive-text: color-mix(in srgb, hsl(var(--destructive)), hsl(var(--foreground)) var(--destructive-text-tint));
+      --status-inbox-text: color-mix(in srgb, hsl(var(--status-inbox)), hsl(var(--foreground)) var(--status-text-tint));
+      --status-next-text: color-mix(in srgb, hsl(var(--status-next)), hsl(var(--foreground)) var(--status-text-tint));
+      --status-waiting-text: color-mix(in srgb, hsl(var(--status-waiting)), hsl(var(--foreground)) var(--status-text-tint));
+      --status-someday-text: color-mix(in srgb, hsl(var(--status-someday)), hsl(var(--foreground)) var(--status-text-tint));
+      --status-reference-text: color-mix(in srgb, hsl(var(--status-reference)), hsl(var(--foreground)) var(--status-text-tint));
+      --status-done-text: color-mix(in srgb, hsl(var(--status-done)), hsl(var(--foreground)) var(--status-text-tint));
+      --status-archived-text: color-mix(in srgb, hsl(var(--status-archived)), hsl(var(--foreground)) var(--status-text-tint));
+    }
+  }
+
   .dark {
     color-scheme: dark;
 
@@ -118,6 +138,9 @@
     --popover: 220 13% 14%;
     --popover-foreground: 220 13% 91%;
 
+    --text-tint: 14%;
+    --status-text-tint: 14%;
+    --destructive-text-tint: 14%;
     --primary: 217 91% 65%;
     --primary-foreground: 220 13% 13%;
 
@@ -177,6 +200,9 @@
     --card-foreground: 0 0% 0%;
     --popover: 0 0% 100%;
     --popover-foreground: 0 0% 0%;
+    --text-tint: 0%;
+    --status-text-tint: 0%;
+    --destructive-text-tint: 0%;
     --primary: 0 0% 0%;
     --primary-foreground: 0 0% 100%;
     --secondary: 0 0% 100%;
@@ -260,6 +286,9 @@
     --card-foreground: 217.5 26.7% 94.1%;
     --popover: 221.7 16.3% 27.6%;
     --popover-foreground: 217.5 26.7% 94.1%;
+    --text-tint: 15%;
+    --status-text-tint: 36%;
+    --destructive-text-tint: 28%;
     --primary: 193.3 43.4% 67.5%;
     --primary-foreground: 220 16.4% 21.6%;
     --secondary: 220 16.8% 31.6%;
@@ -313,12 +342,15 @@
     --card-foreground: 227.4 68.3% 87.6%;
     --popover: 230.4 18.8% 26.1%;
     --popover-foreground: 227.4 68.3% 87.6%;
+    --text-tint: 21%;
+    --status-text-tint: 36%;
+    --destructive-text-tint: 34%;
     --primary: 266.5 82.7% 79.6%;
     --primary-foreground: 231.8 23.4% 18.4%;
     --secondary: 231.1 15.6% 33.9%;
     --secondary-foreground: 228 39.2% 80%;
     --muted: 231.1 15.6% 33.9%;
-    --muted-foreground: 227.4 26.8% 72.2%;
+    --muted-foreground: 228 39.2% 80%;
     --accent: 229.7 13.7% 41.4%;
     --accent-foreground: 227.4 68.3% 87.6%;
     --destructive: 351.2 73.9% 72.9%;
@@ -366,6 +398,9 @@
     --card-foreground: 60 30% 96.1%;
     --popover: 230 14.8% 23.9%;
     --popover-foreground: 60 30% 96.1%;
+    --text-tint: 11%;
+    --status-text-tint: 14%;
+    --destructive-text-tint: 31%;
     --primary: 264.7 89.5% 77.6%;
     --primary-foreground: 231.4 14.9% 18.4%;
     --secondary: 231.4 9.6% 28.6%;
@@ -419,12 +454,15 @@
     --card-foreground: 20 5.3% 22.4%;
     --popover: 48.5 86.7% 88.2%;
     --popover-foreground: 20 5.3% 22.4%;
+    --text-tint: 4%;
+    --status-text-tint: 26%;
+    --destructive-text-tint: 26%;
     --primary: 189.6 89% 24.9%;
     --primary-foreground: 48.5 86.7% 88.2%;
     --secondary: 43.2 58.8% 81%;
     --secondary-foreground: 21.8 7.4% 29.2%;
     --muted: 43.2 58.8% 81%;
-    --muted-foreground: 26.7 9.7% 36.5%;
+    --muted-foreground: 26.7 9.7% 34.5%;
     --accent: 40.4 38.2% 73.3%;
     --accent-foreground: 20 5.3% 22.4%;
     --destructive: 357.7 100% 30.8%;
@@ -472,6 +510,9 @@
     --card-foreground: 43.2 58.8% 81%;
     --popover: 20 3.1% 19%;
     --popover-foreground: 43.2 58.8% 81%;
+    --text-tint: 14%;
+    --status-text-tint: 26%;
+    --destructive-text-tint: 37%;
     --primary: 157.1 15.9% 67.2%;
     --primary-foreground: 0 0% 15.7%;
     --secondary: 20 5.3% 22.4%;
@@ -525,6 +566,9 @@
     --card-foreground: 220 13% 91%;
     --popover: 0 0% 4%;
     --popover-foreground: 220 13% 91%;
+    --text-tint: 0%;
+    --status-text-tint: 0%;
+    --destructive-text-tint: 0%;
     --primary: 213 100% 65%;
     --primary-foreground: 0 0% 0%;
     --secondary: 0 0% 8%;
@@ -577,6 +621,9 @@
     --card-foreground: 0 11.3% 20.8%;
     --popover: 41.7 69.7% 93.5%;
     --popover-foreground: 0 11.3% 20.8%;
+    --text-tint: 12%;
+    --status-text-tint: 24%;
+    --destructive-text-tint: 24%;
     --primary: 31.9 44.4% 37%;
     --primary-foreground: 42.9 56% 95%;
     --secondary: 40.5 57.1% 86.3%;
@@ -719,7 +766,7 @@
   input::placeholder,
   textarea::placeholder {
     color: hsl(var(--muted-foreground));
-    opacity: 0.65;
+    opacity: 1;
   }
 
   select {
@@ -823,13 +870,6 @@
     position: relative;
   }
 
-  button[role='switch']::before {
-    content: '';
-    position: absolute;
-    inset: -0.5rem;
-    pointer-events: none;
-  }
-
   button[role='switch']:focus-visible {
     outline: 2px solid hsl(var(--ring));
     outline-offset: 2px;
@@ -868,8 +908,22 @@
     @apply min-w-0 truncate;
   }
 
+  .hit-area {
+    position: relative;
+  }
+
+  .hit-area::before {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: max(100%, 24px);
+    height: max(100%, 24px);
+    transform: translate(-50%, -50%);
+  }
+
   .metadata-badge--interactive {
-    @apply min-w-0 max-w-full cursor-pointer;
+    @apply hit-area min-w-0 max-w-full cursor-pointer;
   }
 
   .metadata-badge--interactive .metadata-badge {
@@ -988,26 +1042,6 @@
 
   .toolbar-row[data-tight='icons'] [role='combobox'] {
     padding-inline-end: 1.75rem;
-  }
-
-  .review-toolbar {
-    container-type: inline-size;
-  }
-
-  .review-status-filter__pills {
-    display: none;
-    align-items: center;
-    gap: 0.5rem;
-  }
-
-  @container (min-width: 1050px) {
-    .review-status-filter__compact {
-      display: none;
-    }
-
-    .review-status-filter__pills {
-      display: flex;
-    }
   }
 
   .task-item-display {

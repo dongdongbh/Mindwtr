@@ -225,7 +225,7 @@ export function AreaSelector({
                 aria-haspopup="listbox"
                 aria-expanded={open}
             >
-                <span className={cn('truncate', !hasSelectedLabel && 'text-muted-foreground/70')}>{selectedLabel}</span>
+                <span className={cn('truncate', !hasSelectedLabel && 'text-muted-foreground')}>{selectedLabel}</span>
                 <ChevronDown className="h-3.5 w-3.5 opacity-70" aria-hidden="true" />
             </button>
             {open && (

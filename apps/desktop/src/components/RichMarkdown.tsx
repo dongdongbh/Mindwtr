@@ -201,7 +201,7 @@ export function RichMarkdown({ markdown, attachments }: { markdown: string; atta
                 ),
                 pre: CodeBlock,
                 blockquote: ({ className, ...props }: any) => (
-                    <blockquote className={cn('border-l-2 border-primary/50 pl-3 italic my-1 text-muted-foreground/80', className)} {...props} />
+                    <blockquote className={cn('border-l-2 border-primary/50 pl-3 italic my-1 text-muted-foreground', className)} {...props} />
                 ),
                 table: ({ node: _node, ...props }: any) => (
                     <div className="my-2">

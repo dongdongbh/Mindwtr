@@ -580,7 +580,7 @@ export function GlobalSearch({ onNavigate, defaultIncludeCompleted = false }: Gl
                 {canSave && (
                     <button
                         onClick={handleSaveSearch}
-                        className="flex items-center gap-1 whitespace-nowrap rounded-md bg-muted/50 px-2 py-1 text-xs text-muted-foreground transition-colors hover:bg-muted"
+                        className="flex items-center gap-1 whitespace-nowrap rounded-md bg-muted/50 min-h-6 px-2 py-1 text-xs text-muted-foreground transition-colors hover:bg-muted"
                         title={t('search.saveSearch')}
                     >
                         <Save className="w-3 h-3" />
@@ -610,7 +610,7 @@ export function GlobalSearch({ onNavigate, defaultIncludeCompleted = false }: Gl
                             key={chip.key}
                             type="button"
                             onClick={chip.onRemove}
-                            className="flex items-center gap-1 whitespace-nowrap rounded-full border border-border bg-muted/40 px-2 py-1 text-xs text-muted-foreground hover:bg-muted/60"
+                            className="flex items-center gap-1 whitespace-nowrap rounded-full border border-border bg-muted/40 min-h-6 px-2 py-1 text-xs text-muted-foreground hover:bg-muted/60"
                         >
                             <span>{chip.label}</span>
                             <X className="w-3 h-3" />
@@ -621,7 +621,7 @@ export function GlobalSearch({ onNavigate, defaultIncludeCompleted = false }: Gl
             {filtersOpen && (
                 <div className="min-h-0 max-h-[30vh] shrink-0 overflow-y-auto px-4 py-3 border-b space-y-3 text-xs">
                     <div className="space-y-2">
-                        <div className="text-[11px] uppercase tracking-wide text-muted-foreground/80">{filterPresentation.sections.status}</div>
+                        <div className="text-[11px] uppercase tracking-wide text-muted-foreground">{filterPresentation.sections.status}</div>
                         <div className="flex flex-wrap gap-2">
                             {(['inbox', 'next', 'waiting', 'someday', 'reference', 'done', 'archived'] as TaskStatus[]).map((status) => (
                                 <button
@@ -629,7 +629,7 @@ export function GlobalSearch({ onNavigate, defaultIncludeCompleted = false }: Gl
                                     type="button"
                                     onClick={() => toggleStatus(status)}
                                     className={cn(
-                                        "whitespace-nowrap rounded-full border px-2 py-1 text-xs transition-colors",
+                                        "whitespace-nowrap rounded-full border min-h-6 px-2 py-1 text-xs transition-colors",
                                         selectedStatuses.includes(status)
                                             ? "bg-primary/15 text-primary border-primary/40"
                                             : "bg-muted/40 text-muted-foreground border-border hover:bg-muted/60"
@@ -641,7 +641,7 @@ export function GlobalSearch({ onNavigate, defaultIncludeCompleted = false }: Gl
                         </div>
                     </div>
                     <div className="space-y-2">
-                        <div className="text-[11px] uppercase tracking-wide text-muted-foreground/80">{filterPresentation.sections.scope}</div>
+                        <div className="text-[11px] uppercase tracking-wide text-muted-foreground">{filterPresentation.sections.scope}</div>
                         <div className="flex flex-wrap gap-2">
                             {(Object.keys(filterPresentation.scope) as GlobalSearchScope[]).map((option) => (
                                 <button
@@ -649,7 +649,7 @@ export function GlobalSearch({ onNavigate, defaultIncludeCompleted = false }: Gl
                                     type="button"
                                     onClick={() => setScope(option)}
                                     className={cn(
-                                        "whitespace-nowrap rounded-full border px-2 py-1 text-xs transition-colors",
+                                        "whitespace-nowrap rounded-full border min-h-6 px-2 py-1 text-xs transition-colors",
                                         scope === option
                                             ? "bg-primary/15 text-primary border-primary/40"
                                             : "bg-muted/40 text-muted-foreground border-border hover:bg-muted/60"
@@ -662,12 +662,12 @@ export function GlobalSearch({ onNavigate, defaultIncludeCompleted = false }: Gl
                     </div>
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                         <div className="space-y-2">
-                            <div className="text-[11px] uppercase tracking-wide text-muted-foreground/80">{filterPresentation.sections.area}</div>
+                            <div className="text-[11px] uppercase tracking-wide text-muted-foreground">{filterPresentation.sections.area}</div>
                             <select
                                 aria-label={tFallback(t, 'taskEdit.areaLabel', 'Area')}
                                 value={selectedArea}
                                 onChange={(event) => setSelectedArea(event.target.value)}
-                                className="w-full rounded border border-border bg-muted/40 px-2 py-1 text-xs"
+                                className="w-full rounded border border-border bg-muted/40 min-h-6 px-2 py-1 text-xs"
                             >
                                 <option value="all">{tFallback(t, 'projects.allAreas', 'All areas')}</option>
                                 <option value="none">{tFallback(t, 'taskEdit.noAreaOption', 'No area')}</option>
@@ -677,12 +677,12 @@ export function GlobalSearch({ onNavigate, defaultIncludeCompleted = false }: Gl
                             </select>
                         </div>
                         <div className="space-y-2">
-                            <div className="text-[11px] uppercase tracking-wide text-muted-foreground/80">{filterPresentation.sections.due}</div>
+                            <div className="text-[11px] uppercase tracking-wide text-muted-foreground">{filterPresentation.sections.due}</div>
                             <select
                                 aria-label={filterPresentation.sections.due}
                                 value={duePreset}
                                 onChange={(event) => setDuePreset(event.target.value as DuePreset)}
-                                className="w-full rounded border border-border bg-muted/40 px-2 py-1 text-xs"
+                                className="w-full rounded border border-border bg-muted/40 min-h-6 px-2 py-1 text-xs"
                             >
                                 {(Object.keys(filterPresentation.due) as DuePreset[]).map((value) => (
                                     <option key={value} value={value}>{filterPresentation.due[value]}</option>
@@ -691,7 +691,7 @@ export function GlobalSearch({ onNavigate, defaultIncludeCompleted = false }: Gl
                         </div>
                     </div>
                     <div className="space-y-2">
-                        <div className="text-[11px] uppercase tracking-wide text-muted-foreground/80">
+                        <div className="text-[11px] uppercase tracking-wide text-muted-foreground">
                             {tFallback(t, 'taskEdit.locationLabel', 'Location')}
                         </div>
                         <input
@@ -704,7 +704,7 @@ export function GlobalSearch({ onNavigate, defaultIncludeCompleted = false }: Gl
                         />
                     </div>
                     <div className="space-y-2">
-                        <div className="text-[11px] uppercase tracking-wide text-muted-foreground/80">{filterPresentation.sections.tokens}</div>
+                        <div className="text-[11px] uppercase tracking-wide text-muted-foreground">{filterPresentation.sections.tokens}</div>
                         <div className="flex flex-wrap gap-2 max-h-20 overflow-y-auto">
                             {allTokens.map((token) => (
                                 <button
@@ -712,7 +712,7 @@ export function GlobalSearch({ onNavigate, defaultIncludeCompleted = false }: Gl
                                     type="button"
                                     onClick={() => toggleToken(token)}
                                     className={cn(
-                                        "whitespace-nowrap rounded-full border px-2 py-1 text-xs transition-colors",
+                                        "whitespace-nowrap rounded-full border min-h-6 px-2 py-1 text-xs transition-colors",
                                         selectedTokens.includes(token)
                                             ? "bg-primary/15 text-primary border-primary/40"
                                             : "bg-muted/40 text-muted-foreground border-border hover:bg-muted/60"
@@ -729,7 +729,7 @@ export function GlobalSearch({ onNavigate, defaultIncludeCompleted = false }: Gl
                             aria-pressed={includeCompleted}
                             onClick={() => setIncludeCompleted((prev) => !prev)}
                             className={cn(
-                                "whitespace-nowrap rounded-full border px-2 py-1 text-xs transition-colors",
+                                "whitespace-nowrap rounded-full border min-h-6 px-2 py-1 text-xs transition-colors",
                                 includeCompleted
                                     ? "bg-primary/15 text-primary border-primary/40"
                                     : "bg-muted/40 text-muted-foreground border-border hover:bg-muted/60"
@@ -742,7 +742,7 @@ export function GlobalSearch({ onNavigate, defaultIncludeCompleted = false }: Gl
                             aria-pressed={includeReference}
                             onClick={() => setIncludeReference((prev) => !prev)}
                             className={cn(
-                                "whitespace-nowrap rounded-full border px-2 py-1 text-xs transition-colors",
+                                "whitespace-nowrap rounded-full border min-h-6 px-2 py-1 text-xs transition-colors",
                                 includeReference
                                     ? "bg-primary/15 text-primary border-primary/40"
                                     : "bg-muted/40 text-muted-foreground border-border hover:bg-muted/60"
@@ -755,7 +755,7 @@ export function GlobalSearch({ onNavigate, defaultIncludeCompleted = false }: Gl
                             aria-pressed={hideFutureTasks}
                             onClick={() => setHideFutureTasks((prev) => !prev)}
                             className={cn(
-                                "whitespace-nowrap rounded-full border px-2 py-1 text-xs transition-colors",
+                                "whitespace-nowrap rounded-full border min-h-6 px-2 py-1 text-xs transition-colors",
                                 hideFutureTasks
                                     ? "bg-primary/15 text-primary border-primary/40"
                                     : "bg-muted/40 text-muted-foreground border-border hover:bg-muted/60"
@@ -849,7 +849,7 @@ export function GlobalSearch({ onNavigate, defaultIncludeCompleted = false }: Gl
                         onClick={() => handleSelect(result)}
                         className={cn(
                             "w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-left text-sm transition-colors",
-                            index === selectedIndex ? "bg-accent text-accent-foreground" : "hover:bg-muted/50"
+                            index === selectedIndex ? "bg-primary/10" : "hover:bg-muted/50"
                         )}
                         onMouseEnter={() => setSelectedIndex(index)}
                         data-search-index={index}

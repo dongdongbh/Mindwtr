@@ -58,7 +58,7 @@ export function QuickAddTokenBadge({
     return (
         <code
             title={quickAddTokenHint(t, token)}
-            className="inline-flex rounded border border-current/30 bg-background/20 px-1 py-0.5 font-mono text-[10px] font-normal leading-none text-current opacity-80"
+            className="inline-flex rounded border border-current/30 bg-background/20 px-1 py-0.5 font-mono text-[10px] font-normal leading-none text-muted-foreground"
         >
             {token}
         </code>

@@ -782,7 +782,7 @@ export function TaskItemFieldRenderer({
             restoreScrollSnapshotSoon(scrollSnapshot);
         });
     };
-    const dateInputClassName = 'min-w-0 flex-1 text-xs bg-muted/50 border border-border rounded px-2 py-1 text-foreground';
+    const dateInputClassName = 'min-w-0 flex-1 text-xs bg-muted/50 border border-border rounded min-h-6 px-2 py-1 text-foreground';
     const timeInputClassName = 'w-20 shrink-0 text-xs bg-muted/50 border border-border rounded px-1.5 py-1 text-foreground';
     const dateIssueLabel = getTaskDateCoherenceIssues({
         startTime: editStartTime || undefined,
@@ -1287,7 +1287,7 @@ export function TaskItemFieldRenderer({
                         value={editLocation}
                         onChange={(event) => setEditLocation(event.target.value)}
                         placeholder={t('taskEdit.locationPlaceholder')}
-                        className="text-xs bg-muted/50 border border-border rounded px-2 py-1 text-foreground placeholder:text-muted-foreground"
+                        className="text-xs bg-muted/50 border border-border rounded min-h-6 px-2 py-1 text-foreground placeholder:text-muted-foreground"
                     />
                 </div>
             );
