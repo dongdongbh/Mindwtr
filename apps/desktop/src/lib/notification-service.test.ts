@@ -311,6 +311,17 @@ describe('desktop reminders after a long pause', () => {
         expect(delivered).toHaveBeenCalledTimes(1);
     });
 
+    it.each(['startTime', 'dueDate'] as const)('shows a reminder of a date without a time (%s) when its clock passed during the night', async (field) => {
+        vi.setSystemTime(new Date(2026, 5, 17, 20, 0));
+        setTasks([{ ...baseTask, title: 'Date only', [field]: '2026-06-18' }], { dateOnlyStartReminderTime: '09:00', dateOnlyDueReminderTime: '09:00' });
+        await startDesktopNotifications();
+        vi.setSystemTime(new Date(2026, 5, 18, 10, 30));
+        await vi.advanceTimersByTimeAsync(15_000);
+        expect(titles()).toEqual(['Date only']);
+        await vi.advanceTimersByTimeAsync(10 * 60_000);
+        expect(delivered).toHaveBeenCalledTimes(1);
+    });
+
     it('leaves out a reminder that came due more than 24 hours ago', async () => {
         setTasks([taskDue('Old', 1), taskDue('Recent', 20 * 60)]);
         await startDesktopNotifications();
