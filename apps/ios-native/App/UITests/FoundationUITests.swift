@@ -4039,20 +4039,21 @@ final class FoundationUITests: XCTestCase {
         task350ColdNotes(app, library: library, text: final)
     }
 
-    private func staleSyncWebDAV(_ method: String, _ url: String, body: Data? = nil, accepted: Set<Int>) throws {
+    @discardableResult
+    private func staleSyncWebDAV(_ method: String, _ url: String, body: Data? = nil, accepted: Set<Int>) throws -> Data {
         let server = try localWebDAV()
         var request = URLRequest(url: try XCTUnwrap(URL(string: url)), timeoutInterval: 10)
         request.httpMethod = method
         request.httpBody = body
         request.setValue("Basic " + Data((server.user + ":" + server.password).utf8).base64EncodedString(), forHTTPHeaderField: "Authorization")
         let box = Task465ControlResult(), done = expectation(description: "Local WebDAV " + method)
-        URLSession.shared.dataTask(with: request) { _, response, error in
+        URLSession.shared.dataTask(with: request) { data, response, error in
             let stored = error == nil && accepted.contains((response as? HTTPURLResponse)?.statusCode ?? 0)
-            box.store(stored ? .success(Data()) : .failure(NSError(domain: "LocalWebDAV", code: 1)))
+            box.store(stored ? .success(data ?? Data()) : .failure(NSError(domain: "LocalWebDAV", code: 1)))
             done.fulfill()
         }.resume()
         wait(for: [done], timeout: 15)
-        _ = try XCTUnwrap(box.read()).get()
+        return try XCTUnwrap(box.read()).get()
     }
 
     func staleSyncAppLog(_ library: String) -> [String]? {
@@ -47376,6 +47377,124 @@ extension FoundationUITests {
         task337NoRestartGate(app, timeout: 3)
     }
 
+    private func uploadNoteApp(_ collection: String, tasks: [[String: Any]] = [], projects: [[String: Any]] = []) throws -> XCUIApplication {
+        let server = try localWebDAV()
+        let app = uiApp(), library = seedLibrary(app, seedDocument(tasks: tasks, projects: projects))
+        seedFiles(app, [Self.uploadNoteFile + ".txt": Data("Upload note file".utf8)])
+        app.launchArguments = task350Arguments(library)
+        app.launch()
+        task322OpenSync(app, expectsOff: false); task322WebDav(app)
+        task322Type(app, "sync-url", collection)
+        task322Type(app, "sync-username", server.user)
+        task322Type(app, "sync-password", server.password, secure: true)
+        revealPagedElement(app, app.buttons["sync-save"], in: app.scrollViews["sync-screen"])
+        boardTap(app, "sync-save")
+        boardEnabled(app.buttons["sync-back"], timeout: 60)
+        fileSyncLeaveToInbox(app)
+        XCTAssertTrue(uploadNoteArrives(16, collection), "The first sync uploads the small file")
+        return app
+    }
+
+    private static let uploadNoteFile = "5d6a0e0b-5e0c-4f43-9f0e-3f1f5c1d1229"
+
+    private var uploadNoteAttachment: [String: Any] {
+        ["id": Self.uploadNoteFile, "kind": "file", "title": "Upload note.txt", "uri": "mindwtr-ui-test-file:" + Self.uploadNoteFile + ".txt",
+         "mimeType": "text/plain", "size": 16, "localStatus": "available", "createdAt": Self.seedTimestamp, "updatedAt": Self.seedTimestamp]
+    }
+
+    private func uploadNote(_ app: XCUIApplication) -> XCUIElement {
+        app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "File is too large to upload")).firstMatch
+    }
+
+    private func resizeUploadNoteFile(_ bytes: UInt64) throws {
+        let containers = URL(fileURLWithPath: NSHomeDirectory(), isDirectory: true).deletingLastPathComponent()
+        let name = Self.uploadNoteFile + ".txt"
+        let files = (FileManager.default.enumerator(at: containers, includingPropertiesForKeys: [.contentModificationDateKey])?.compactMap { $0 as? URL } ?? [])
+            .filter { $0.lastPathComponent == name && $0.path.contains("/attachment-files/") }
+        XCTAssertFalse(files.isEmpty, "The seeded file exists")
+        for file in files {
+            let handle = try FileHandle(forWritingTo: file)
+            try handle.truncate(atOffset: bytes)
+            try handle.close()
+        }
+    }
+
+    private func uploadNoteArrives(_ bytes: Int, _ collection: String) -> Bool {
+        let deadline = Date().addingTimeInterval(60), url = collection + "attachments/" + Self.uploadNoteFile + ".txt"
+        while Date() < deadline {
+            if (try? staleSyncWebDAV("GET", url, accepted: [200]))?.count == bytes { return true }
+            RunLoop.current.run(until: Date().addingTimeInterval(0.5))
+        }
+        return false
+    }
+
+    private func pullToRefresh(_ scroll: XCUIElement) {
+        XCTAssertTrue(scroll.waitForExistence(timeout: 10))
+        scroll.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2))
+            .press(forDuration: 0.1, thenDragTo: scroll.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.85)))
+    }
+
+    private func uploadNoteFollowsEachSync(_ app: XCUIApplication, steady: XCUIElement, sync: (Bool) -> Void) throws {
+        XCTAssertTrue(steady.waitForExistence(timeout: 30)); XCTAssertFalse(uploadNote(app).exists)
+        for (bytes, held) in [(UInt64(300_000_000), true), (20, false)] {
+            try resizeUploadNoteFile(bytes)
+            sync(held)
+            let deadline = Date().addingTimeInterval(45)
+            while uploadNote(app).exists != held, Date() < deadline { XCTAssertTrue(steady.exists, "The file stays in its place during the sync") }
+            XCTAssertEqual(uploadNote(app).exists, held, "The line under the file follows the last sync")
+            let settled = Date().addingTimeInterval(3)
+            while Date() < settled { XCTAssertTrue(steady.exists, "The file stays in its place after the sync") }
+        }
+    }
+
+    private func uploadNoteFollowsEachSyncBesideTheList(readOnly: Bool) throws {
+        continueAfterFailure = false
+        try XCTSkipIf(UIDevice.current.userInterfaceIdiom == .phone, "On a phone the open task covers the list, so no sync starts")
+        let collection = try localWebDAVCollection()
+        var fields: [String: Any] = ["attachments": [uploadNoteAttachment]]
+        if readOnly {
+            fields["projectId"] = "note-archived"; fields["description"] = "Note description"
+            fields["checklist"] = (1...2).map { ["id": "note-\($0)", "title": "Note step \($0)", "isCompleted": $0 == 2] as [String: Any] }
+        }
+        let app = try uploadNoteApp(collection, tasks: [seedTask("note-task", "Note task", status: readOnly ? "next" : "inbox", fields),
+                                                        seedTask("note-neighbor", "Note neighbor")],
+                                    projects: readOnly ? [seedProject("note-archived", "Note archived", status: "archived")] : [])
+        defer { app.terminate() }
+        let title = editorTextInput(app, "task-editor-title")
+        if readOnly {
+            task454OpenInRunningApp("mindwtr-native-dev://open?task=note-task")
+            XCTAssertTrue(app.staticTexts["task-view-readonly-hint"].waitForExistence(timeout: 30))
+        } else {
+            boardTap(app, "task-title-note-task"); showTaskForm(app); boardEnabled(title)
+        }
+        let file = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "Upload note.txt")).firstMatch
+        try uploadNoteFollowsEachSync(app, steady: file) { _ in
+            pullToRefresh(app.descendants(matching: .any)["inbox-scroll"].firstMatch)
+        }
+        guard readOnly else { XCTAssertEqual(title.value as? String, "Note task"); return }
+        for text in ["Note description", "Note step 1", "Note step 2"] {
+            XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch.exists, text)
+        }
+    }
+
+    func testUploadNoteFollowsEachSyncInAnOpenTaskForm() throws { try uploadNoteFollowsEachSyncBesideTheList(readOnly: false) }
+
+    func testUploadNoteFollowsEachSyncInAnOpenReadOnlyTask() throws { try uploadNoteFollowsEachSyncBesideTheList(readOnly: true) }
+
+    func testUploadNoteFollowsEachSyncInOpenProjectDetails() throws {
+        continueAfterFailure = false
+        let collection = try localWebDAVCollection()
+        let app = try uploadNoteApp(collection, projects: [seedProject("note-project", "Note project", ["attachments": [uploadNoteAttachment]])])
+        defer { app.terminate() }
+        boardTap(app, "tab-menu"); boardTap(app, "menu-projects"); boardTap(app, "project-open-note-project")
+        boardTap(app, "project-details-toggle")
+        let file = app.buttons["project-attachment-open-" + Self.uploadNoteFile]
+        try uploadNoteFollowsEachSync(app, steady: file) { held in
+            if held { fileSyncPassResumeWindow(); task344BackgroundAndActivate(app) }
+            else { pullToRefresh(app.scrollViews["project-detail-scroll"]) }
+        }
+    }
+
     func testNativeAutomaticFileSyncErrorOnResumeKeepsEditingOpen() throws {
         continueAfterFailure = false
         let folder = try fileSyncFolder()
@@ -49035,6 +49154,78 @@ extension FoundationUITests {
         app.buttons["project-back"].tap()
         XCTAssertTrue(app.buttons["project-open-still-project"].waitForExistence(timeout: 15),
                       "A tap on Back while a tick is saved still works when the save ends")
+    }
+
+    private func listStaysStill(_ path: String, fields: [String: Any], status: String, settings: [String: Any] = [:],
+                                steady: [String], tapDuringSave: String, opens: (XCUIApplication) -> XCUIElement) {
+        continueAfterFailure = false
+        let taskID = "still-row"
+        let app = uiApp()
+        app.launchArguments = task350Arguments(seedLibrary(app, seedDocument(
+            tasks: [seedTask(taskID, "Still row", status: status, fields.merging([
+                "checklist": (1...3).map { ["id": "still-\($0)", "title": "Step \($0)", "isCompleted": $0 == 3] as [String: Any] }]) { $1 }),
+                    seedTask("still-neighbor", "Still neighbor", status: status, fields)],
+            settings: settings))) + ["--native-held-tap-busy-hold-once", "--native-save-busy-hold"]
+        app.launch(); defer { app.terminate() }
+        boardEnabled(app.buttons["tab-menu"], timeout: 40)
+        if path == "person" {
+            boardTap(app, "tab-menu"); boardTap(app, "menu-waiting")
+            boardTap(app, "waiting-person-Robin"); boardTap(app, "waiting-person-page")
+            XCTAssertTrue(app.scrollViews["person-page"].waitForExistence(timeout: 15))
+        } else if path.hasPrefix("menu-") { boardTap(app, "tab-menu"); boardTap(app, path) }
+        else { task454OpenInRunningApp("mindwtr-native-dev:///" + path) }
+        boardTap(app, "task-inline-checklist-" + taskID)
+        func item(_ number: Int) -> XCUIElement { app.buttons["task-inline-checklist-toggle-\(taskID)-still-\(number)"] }
+        boardEnabled(item(1), timeout: 30)
+        let controls = (steady + ["task-status-" + taskID, "task-status-still-neighbor"]).map { app.buttons[$0] } + [item(2), item(3)]
+        controls.forEach { boardEnabled($0) }
+        let status = app.buttons["task-status-" + taskID], place = status.frame.minY
+        item(1).tap()
+        let end = Date().addingTimeInterval(1.5)
+        repeat {
+            for control in controls { XCTAssertTrue(control.exists && control.isEnabled, "\(control) stays enabled while a step is saved") }
+            XCTAssertEqual(status.frame.minY, place, accuracy: 1, "The list keeps its place")
+        } while Date() < end
+        XCTAssertTrue(item(1).isSelected)
+        RunLoop.current.run(until: Date().addingTimeInterval(2))
+        item(2).tap()
+        app.buttons[tapDuringSave].tap()
+        XCTAssertTrue(opens(app).waitForExistence(timeout: 15), "A tap while a step is saved still works when the save ends")
+    }
+
+    func testChecklistTickKeepsWaitingForStill() {
+        listStaysStill("menu-waiting", fields: ["assignedTo": "Robin"], status: "waiting", steady: ["waiting-person-Robin"],
+                       tapDuringSave: "waiting-person-Robin") { $0.buttons["waiting-clear-person"] }
+    }
+
+    func testChecklistTickKeepsSomedayStill() {
+        listStaysStill("menu-someday", fields: [:], status: "someday", steady: ["someday-overflow-button"],
+                       tapDuringSave: "someday-overflow-button") { $0.buttons["someday-menu-close"] }
+    }
+
+    func testChecklistTickKeepsContextsStill() {
+        listStaysStill("menu-contexts", fields: ["contexts": ["@still"]], status: "next",
+                       steady: ["contexts-filters", "contexts-sort", "contexts-chip-@still"], tapDuringSave: "contexts-chip-@still") {
+            $0.buttons.matching(NSPredicate(format: "identifier == %@ AND selected == true", "contexts-chip-@still")).firstMatch
+        }
+    }
+
+    func testChecklistTickKeepsASavedSearchStill() {
+        listStaysStill("menu-still-search", fields: [:], status: "next",
+                       settings: ["savedSearches": [["id": "still-search", "name": "Still search", "query": "status:next"]]],
+                       steady: ["saved-search-back", "saved-search-sort", "saved-search-delete"], tapDuringSave: "saved-search-sort") {
+            $0.buttons["saved-search-write-cancel"]
+        }
+    }
+
+    func testChecklistTickKeepsThePersonPageStill() {
+        listStaysStill("person", fields: ["assignedTo": "Robin"], status: "waiting", steady: ["person-back", "person-all-tasks"],
+                       tapDuringSave: "person-all-tasks") { $0.textFields["search-input"] }
+    }
+
+    func testChecklistTickKeepsAWidgetListStill() {
+        listStaysStill("widget-list/next", fields: [:], status: "next", steady: ["widget-list-back", "task-title-still-neighbor"],
+                       tapDuringSave: "widget-list-back") { $0.buttons["tab-focus"] }
     }
 
     private func draftSavedLineKeepsTheEditorStill(language: String, extra: [String] = [], limit: CGFloat) {

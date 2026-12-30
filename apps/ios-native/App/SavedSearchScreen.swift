@@ -48,7 +48,7 @@ struct SavedSearchScreen: View {
                         .rnFont(14, .semibold).frame(minHeight: 44)
                 }
                 .buttonStyle(.plain).foregroundStyle(palette.text)
-                .disabled(!model.savedSearchActionsEnabled).accessibilityIdentifier("saved-search-sort")
+                .modifier(ModelDisabled { !model.savedSearchActionsShown }).accessibilityIdentifier("saved-search-sort")
             }
             if !model.savedSearch.object("delete").isEmpty {
                 Button { Task { await model.openSavedSearchDelete() } } label: {
@@ -56,7 +56,7 @@ struct SavedSearchScreen: View {
                         .frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
                 }
                     .buttonStyle(.plain).foregroundStyle(palette.danger)
-                    .disabled(!model.savedSearchActionsEnabled).accessibilityIdentifier("saved-search-delete")
+                    .modifier(ModelDisabled { !model.savedSearchActionsShown }).accessibilityIdentifier("saved-search-delete")
             }
             }.padding(.horizontal, 16)
             if !model.savedSearch.text("query").isEmpty {
@@ -88,7 +88,7 @@ struct SavedSearchScreen: View {
                             TaskCard(row: entry.content, model: model, palette: palette,
                                      onProject: { project in Task { await model.openProject(project) } },
                                      onToken: { model.focusSavedSearchToken($0) })
-                                .disabled(!model.savedSearchCurrent || !model.savedSearchActionsEnabled)
+                                .modifier(ModelDisabled { !model.savedSearchActionsShown })
                         }
                     }
                     if rows.count < model.savedSearch.number("total") {
@@ -98,7 +98,7 @@ struct SavedSearchScreen: View {
                                 .background(palette.filter, in: Capsule()).contentShape(Capsule())
                         }
                         .buttonStyle(.plain)
-                        .disabled(!model.savedSearchCurrent || !model.savedSearchActionsEnabled)
+                        .modifier(ModelDisabled { !model.savedSearchActionsShown })
                         .accessibilityIdentifier("saved-search-more")
                         .frame(maxWidth: .infinity).padding(.vertical, 8)
                     }
@@ -120,7 +120,7 @@ struct SavedSearchScreen: View {
                         .accessibilityElement(children: .contain)
                         .accessibilityIdentifier("saved-search-empty")
                     }
-                    if model.busy || (!model.savedSearchCurrent && model.savedSearchError == nil) {
+                    ModelShown { model.busyShown || (!model.listsCurrentShown.contains(.savedSearch) && model.savedSearchError == nil) } content: {
                         ProgressView().frame(maxWidth: .infinity).padding(12)
                             .accessibilityLabel(model.label("common.loading"))
                     }
@@ -172,7 +172,7 @@ struct SavedSearchScreen: View {
                 .contentShape(RoundedRectangle(cornerRadius: 10))
         }
         .buttonStyle(.plain)
-        .disabled(!model.savedSearchCurrent || !model.savedSearchActionsEnabled)
+        .modifier(ModelDisabled { !model.savedSearchActionsShown })
         .accessibilityIdentifier(id)
     }
 }
@@ -197,7 +197,7 @@ struct WidgetListScreen: View {
                     TaskCard(row: entry.row, model: model, palette: palette,
                              onProject: { project in Task { await model.openProject(project) } },
                              onToken: { model.focusWidgetListToken($0) })
-                        .disabled(!model.widgetListCurrent || !model.widgetListActionsEnabled)
+                        .modifier(ModelDisabled { !model.widgetListActionsShown })
                 }
                 if rows.count < model.widgetList.number("total") {
                     Button { Task { await model.loadMoreWidgetList() } } label: {
@@ -206,7 +206,7 @@ struct WidgetListScreen: View {
                             .background(palette.filter, in: Capsule()).contentShape(Capsule())
                     }
                     .buttonStyle(.plain)
-                    .disabled(!model.widgetListCurrent || !model.widgetListActionsEnabled)
+                    .modifier(ModelDisabled { !model.widgetListActionsShown })
                     .accessibilityIdentifier("widget-list-more")
                     .frame(maxWidth: .infinity).padding(.vertical, 8)
                 }
@@ -217,7 +217,7 @@ struct WidgetListScreen: View {
                         .frame(maxWidth: .infinity).padding(24)
                         .accessibilityIdentifier("widget-list-empty")
                 }
-                if model.busy || (!model.widgetListCurrent && model.widgetListError == nil) {
+                ModelShown { model.busyShown || (!model.listsCurrentShown.contains(.widgetList) && model.widgetListError == nil) } content: {
                     ProgressView().frame(maxWidth: .infinity).padding(12)
                         .accessibilityLabel(model.label("common.loading"))
                 }

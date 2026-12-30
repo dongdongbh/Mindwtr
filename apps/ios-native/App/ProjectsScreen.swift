@@ -1541,10 +1541,10 @@ struct ProjectDetailScreen: View {
                 .buttonStyle(.plain).foregroundStyle(palette.tint)
                 .disabled(model.busy || model.retryNeeded || model.projectAttachmentLoading)
                 .accessibilityIdentifier("project-attachments-retry")
-            } else if model.projectAttachmentScopeCurrent && model.projectAttachmentLoading {
+            } else if model.projectAttachmentScopeCurrent && model.projectAttachmentLoading && !model.projectAttachmentRowsShown {
                 ProgressView().frame(minHeight: 44)
             }
-            if model.projectAttachmentsVisible {
+            if model.projectAttachmentRowsShown {
                 let attachmentRows = model.projectAttachmentRows
                 ForEach(attachmentRows.indices, id: \.self) { index in
                     let entry = attachmentRows[index]
@@ -1572,6 +1572,7 @@ struct ProjectDetailScreen: View {
                         if !entry.text("uploadNote").isEmpty {
                             Text(model.label(entry.text("uploadNote"))).rnFont(12).foregroundStyle(palette.secondary)
                                 .fixedSize(horizontal: false, vertical: true)
+                                .accessibilityIdentifier("project-attachment-upload-note-" + entry.text("id"))
                         }
                         if ["link", "file"].contains(entry.text("kind")) {
                             Button {
