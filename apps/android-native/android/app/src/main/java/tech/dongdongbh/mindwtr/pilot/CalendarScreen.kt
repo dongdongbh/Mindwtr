@@ -505,6 +505,7 @@ private fun DetailsPane(model: InboxViewModel, view: JSONObject, details: JSONOb
                     }
                     for (item in placed.lane("deadlines", dayKey)) CalendarItemRow(model, item, "deadlines")
                     for (item in placed.lane("scheduled", dayKey)) CalendarItemRow(model, item, "scheduled")
+                    for (item in placed.lane("completed", dayKey)) TonedItemRow(model, item)
                     details.menuText("empty")?.let { EmptyLine(it) }
                 }
             }
@@ -606,6 +607,22 @@ private fun CalendarItemRow(model: InboxViewModel, item: JSONObject, lane: Strin
                 .background(c.tint.copy(alpha = 0.16f)).rnBorder(1.dp, c.tint.copy(alpha = 0.35f), CircleShape)
                 .clickable(enabled = idle) { complete() }.padding(horizontal = 10.dp, vertical = 5.dp))
         }
+    }
+}
+
+
+@Composable
+private fun TonedItemRow(model: InboxViewModel, item: JSONObject) = with(model.menu) {
+    val theme = LocalTheme.current
+    val c = theme.colors
+    val tones = item.getJSONObject("tones")
+    val event = item.getString("kind") == "event"
+    val fill = if (!event && tones.menuText("fill") == "tint") theme.wash(c.tint, 0.12f, 0.2f) else c.inputBg
+    val accent = if (event) theme.identityColorOrNull(item.menuText("sourceColor")) ?: c.secondaryText
+    else when (tones.menuText("accent")) { "secondary" -> c.secondaryText; "tint" -> c.tint; else -> c.danger }
+    Box(Modifier.fade(if (tones.optBoolean("faded")) 0.7f else 1f)) {
+        CalendarRow(item.getString("title"), item.menuText("detail"), if (tones.menuText("text") == "secondary") c.secondaryText else c.text, fill, accent,
+            tones.optBoolean("dashed"), item.getBoolean("pressable"), idle, item.spoken(), "calendar-item", tones.optBoolean("struck"), onClick = { calendar.openItem(item) })
     }
 }
 
@@ -1082,17 +1099,7 @@ private fun ScheduleView(model: InboxViewModel, view: JSONObject, content: JSONO
         items(placed.days, key = { it.getString("key") }) { day ->
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(day.getString("title").uppercase(), style = rnText(12, 900), color = c.secondaryText, modifier = Modifier.padding(horizontal = 2.dp).semantics { heading() })
-                for (item in placed.lane("list", day.getString("key"))) {
-                    val tones = item.getJSONObject("tones")
-                    val event = item.getString("kind") == "event"
-                    val fill = if (!event && tones.menuText("fill") == "tint") theme.wash(c.tint, 0.12f, 0.2f) else c.inputBg
-                    val accent = if (event) theme.identityColorOrNull(item.menuText("sourceColor")) ?: c.secondaryText
-                    else when (tones.menuText("accent")) { "secondary" -> c.secondaryText; "tint" -> c.tint; else -> c.danger }
-                    Box(Modifier.fade(if (tones.optBoolean("faded")) 0.7f else 1f)) {
-                        CalendarRow(item.getString("title"), item.menuText("detail"), if (tones.menuText("text") == "secondary") c.secondaryText else c.text, fill, accent,
-                            tones.optBoolean("dashed"), item.getBoolean("pressable"), idle, item.spoken(), "calendar-item", tones.optBoolean("struck"), onClick = { calendar.openItem(item) })
-                    }
-                }
+                for (item in placed.lane("list", day.getString("key"))) TonedItemRow(model, item)
             }
         }
         content.optInt("nextScheduleBlocks").takeIf { it > 0 }?.let { blocks ->

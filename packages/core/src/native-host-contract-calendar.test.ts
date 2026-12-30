@@ -249,6 +249,21 @@ describe('native host contract: Calendar', () => {
         }
     });
 
+    it('lists completed tasks in the day panel of the month, and only while Completed is on', async () => {
+        freezeClock();
+        const { host } = await openHost(scenario('completed'));
+        const read = () => value(host.getCalendarView({ state: { viewMode: 'month', selectedDate: '2026-10-27', visibleMonth: '2026-10-27' }, calendar: { status: 'ready', calendars: [], events: [] }, ...page }));
+        const shown = read();
+        const completed = items(shown, 'completed');
+        expect(completed.map((item) => item.taskId)).toContain('d-done');
+        expect(completed[0]).toMatchObject({ kind: 'completed', pressable: false, showDone: false, detail: expect.any(String),
+            tones: { fill: 'input', accent: 'secondary', text: 'secondary', struck: true } });
+        expect(shown.content.mode === 'month' && shown.content.details?.empty).toBeNull();
+        const current = useTaskStore.getState();
+        useTaskStore.setState({ settings: { ...current.settings, calendar: { ...current.settings.calendar, showCompleted: false } }, lastDataChangeAt: current.lastDataChangeAt + 1 });
+        expect(items(read(), 'completed')).toEqual([]);
+    });
+
     it('returns what core\'s calendar model returns when called directly', async () => {
         freezeClock();
         const { host } = await openHost(scenario('completed'));

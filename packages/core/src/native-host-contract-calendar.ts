@@ -229,7 +229,7 @@ export type NativeCalendarEntry =
         allDayMore: string | null;
     }
 
-    | { type: 'item'; dayKey: string; lane: 'allDay' | 'timed' | 'deadlineMarker' | 'list' | 'events' | 'deadlines' | 'scheduled'; item: NativeCalendarItem }
+    | { type: 'item'; dayKey: string; lane: 'allDay' | 'timed' | 'deadlineMarker' | 'list' | 'events' | 'deadlines' | 'scheduled' | 'completed'; item: NativeCalendarItem }
 
     | { type: 'task'; list: 'search' | 'planning'; taskId: string; title: string; detail: string; row: NativeTaskRow };
 
@@ -1413,7 +1413,15 @@ export function createCalendarViewMethods(deps: CalendarViewDeps) {
                         }, task, null) });
                     }
                 }
-                const empty = detailTasks.deadlines.length === 0 && detailTasks.scheduled.length === 0 && dayLists.events.length === 0;
+                for (const entry of getCalendarDayItems({ completed: dayLists.completed, deadlines: [], events: [], scheduled: [] })) {
+                    const text = getCalendarScheduleItemText(entry, { t, formatDate, projectedLabel, sourceNames, timeEstimateToMinutes: ctx.estimateMinutes });
+                    const tones = getCalendarScheduleItemTones(entry);
+                    entries.push({ type: 'item', dayKey: day, lane: 'completed', item: item(entry, {
+                        title: entry.title, detail: text.detail, accessibilityLabel: text.accessibilityLabel, pressable: !tones.disabled,
+                        tones: { fill: tones.fill, accent: tones.accent, text: tones.title, dashed: tones.dashed, struck: tones.struck, faded: tones.faded },
+                    }, sourceTask(entry), null) });
+                }
+                const empty = detailTasks.deadlines.length === 0 && detailTasks.scheduled.length === 0 && dayLists.completed.length === 0 && dayLists.events.length === 0;
                 details = {
                     title: dateLabels.long,
                     close: toState({ ...period, selectedDate: null }),

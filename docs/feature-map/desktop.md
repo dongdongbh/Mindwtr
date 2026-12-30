@@ -213,7 +213,7 @@ Source: `apps/desktop/src` (Tauri + React). Labels come from `packages/core/src/
 
 ## Calendar
 
-- Reach: Sidebar › Calendar. Modes: Month, Week, Day, and Schedule. Completed shows done and archived tasks on their completion day.
+- Reach: Sidebar › Calendar. Modes: Month, Week, Day, and Schedule. Completed shows done and archived tasks on their completion day, also in the panel of the selected day.
 - Shortcuts: `gl` (Vim, Standard), `Alt+L` (Emacs).
 - Code: `apps/desktop/src/components/views/CalendarView.tsx`, `apps/desktop/src/components/views/calendar/CalendarDeadlineLane.tsx`, `apps/desktop/src/components/views/calendar/CalendarModals.tsx`, `apps/desktop/src/components/views/calendar/CalendarPlanningPanel.tsx`, `apps/desktop/src/components/views/calendar/CalendarSelectedDayPanel.tsx`
 - Checks: `e2e/calendar-timed-deadlines.spec.ts`, `e2e/calendar-schedule-more-days.spec.ts`, `apps/desktop/src/components/views/CalendarView.test.tsx`, `apps/desktop/src/components/views/calendar/use-calendar-month-navigation.test.tsx`, `apps/desktop/src/lib/calendar-view-params.test.ts`, `apps/desktop/src/components/views/calendar/CalendarModals.test.tsx`, `apps/desktop/src/components/views/calendar/CalendarPlanningPanel.test.tsx`

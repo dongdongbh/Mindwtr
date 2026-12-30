@@ -364,7 +364,9 @@ export async function replayCalendarScenario(options: {
                     text(item.detail ?? '');
                     if (item.showDone) press(done, [view.text.done]);
                 }
-                if (details.empty) text(details.empty);
+                const reactNativeSaidEmpty = byDay(day, 'completed').length > 0
+                    && (['events', 'deadlines', 'scheduled'] as const).every((lane) => byDay(day, lane).length === 0);
+                if (details.empty || reactNativeSaidEmpty) text(view.text.noTasks);
             }
         } else if (content.mode === 'week') {
 

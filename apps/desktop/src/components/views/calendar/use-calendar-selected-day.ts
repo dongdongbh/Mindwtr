@@ -4,6 +4,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { format } from 'date-fns';
 import {
+    getTaskCompletionInstant,
     safeParseDate,
     hasTimeComponent,
     safeParseDueDate,
@@ -13,9 +14,16 @@ import {
 
 export type CalendarSelectedDayTaskRow = {
     id: string;
-    kind: 'scheduled' | 'deadline';
+    kind: 'scheduled' | 'deadline' | 'completed';
     start: Date | null;
     task: Task;
+};
+
+const byStartThenTitle = (a: CalendarSelectedDayTaskRow, b: CalendarSelectedDayTaskRow): number => {
+    const aTime = a.start?.getTime() ?? Number.MAX_SAFE_INTEGER;
+    const bTime = b.start?.getTime() ?? Number.MAX_SAFE_INTEGER;
+    if (aTime !== bTime) return aTime - bTime;
+    return a.task.title.localeCompare(b.task.title);
 };
 
 export function useCalendarScheduleFeedback() {
@@ -68,6 +76,7 @@ export type CalendarScheduleFeedback = ReturnType<typeof useCalendarScheduleFeed
 export type CalendarSelectedDayOptions = {
     feedback: CalendarScheduleFeedback;
     findFreeSlotForDay: (day: Date, durationMinutes: number, excludeTaskId?: string) => Date | null;
+    getCompletedForDay: (date: Date) => Task[];
     getDeadlinesForDay: (date: Date) => Task[];
     getExternalEventsForDay: (date: Date) => ExternalCalendarEvent[];
     getScheduledForDay: (date: Date) => Task[];
@@ -88,6 +97,7 @@ export type CalendarSelectedDayOptions = {
 export function useCalendarSelectedDay({
     feedback,
     findFreeSlotForDay,
+    getCompletedForDay,
     getDeadlinesForDay,
     getExternalEventsForDay,
     getScheduledForDay,
@@ -133,7 +143,7 @@ export function useCalendarSelectedDay({
     const selectedDeadlines = selectedDate ? getDeadlinesForDay(selectedDate) : [];
     const selectedScheduled = selectedDate ? getScheduledForDay(selectedDate) : [];
     const selectedScheduledIds = new Set(selectedScheduled.map((task) => task.id));
-    const selectedTaskRows: CalendarSelectedDayTaskRow[] = [
+    const selectedOpenRows: CalendarSelectedDayTaskRow[] = [
         ...selectedScheduled.map((task) => ({
             id: `scheduled-${task.id}`,
             kind: 'scheduled' as const,
@@ -148,12 +158,11 @@ export function useCalendarSelectedDay({
                 task,
                 start: task.dueDate ? safeParseDueDate(task.dueDate) : null,
             })),
-    ].sort((a, b) => {
-        const aTime = a.start?.getTime() ?? Number.MAX_SAFE_INTEGER;
-        const bTime = b.start?.getTime() ?? Number.MAX_SAFE_INTEGER;
-        if (aTime !== bTime) return aTime - bTime;
-        return a.task.title.localeCompare(b.task.title);
-    });
+    ].sort(byStartThenTitle);
+    const selectedCompletedRows: CalendarSelectedDayTaskRow[] = (selectedDate ? getCompletedForDay(selectedDate) : [])
+        .map((task) => ({ id: `completed-${task.id}`, kind: 'completed' as const, task, start: getTaskCompletionInstant(task) }))
+        .sort(byStartThenTitle);
+    const selectedTaskRows = [...selectedOpenRows, ...selectedCompletedRows];
 
     const scheduleTaskOnSelectedDate = (taskId: string) => {
         if (!selectedDate) return;

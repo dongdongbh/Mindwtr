@@ -38,6 +38,7 @@ const renderSelectedDay = (overrides: Overrides = {}) => {
         return useCalendarSelectedDay({
             feedback,
             findFreeSlotForDay: () => new Date(2026, 3, 4, 9, 0),
+            getCompletedForDay: () => [],
             getDeadlinesForDay: () => [],
             getExternalEventsForDay: () => [],
             getScheduledForDay: () => [],
@@ -61,6 +62,20 @@ describe('useCalendarSelectedDay', () => {
         vi.useFakeTimers();
         vi.setSystemTime(new Date(2026, 3, 3, 14, 48));
         return () => vi.useRealTimers();
+    });
+
+    it('lists the tasks completed on the day after the open ones', () => {
+        const { result } = renderSelectedDay({
+            getCompletedForDay: () => [
+                makeTask({ id: 'late', status: 'done', completedAt: '2026-04-04T16:00:00' }),
+                makeTask({ id: 'early', status: 'done', completedAt: '2026-04-04T08:00:00' }),
+            ],
+            getScheduledForDay: () => [makeTask({ id: 'open', startTime: '2026-04-04T12:00:00' })],
+        });
+
+        expect(result.current.selectedTaskRows.map((row) => [row.id, row.kind])).toEqual([
+            ['scheduled-open', 'scheduled'], ['completed-early', 'completed'], ['completed-late', 'completed'],
+        ]);
     });
 
     it('offers no schedule candidates until the user types', () => {
@@ -263,6 +278,7 @@ describe('useCalendarSelectedDay', () => {
                 return useCalendarSelectedDay({
                     feedback,
                     findFreeSlotForDay: () => null,
+                    getCompletedForDay: () => [],
                     getDeadlinesForDay: () => [],
                     getExternalEventsForDay: () => [],
                     getScheduledForDay: () => [],

@@ -205,6 +205,7 @@ export function CalendarSelectedDayPanel({ controller }: CalendarSelectedDayPane
                                 const projectedLabel = projected
                                     ? getProjectedRecurrenceDisplayLabel(task, resolveText('calendar.projectedRecurrence', 'Projected'), safeFormatDate)
                                     : '';
+                                const completed = kind === 'completed';
                                 const durationMinutes = timeEstimateToMinutes(task.timeEstimate);
                                 const isAllDayScheduled = kind === 'scheduled' && !hasTimeComponent(task.startTime);
                                 const end = start && kind === 'scheduled' && !isAllDayScheduled
@@ -218,9 +219,11 @@ export function CalendarSelectedDayPanel({ controller }: CalendarSelectedDayPane
                                         ? hasTimeComponent(task.dueDate) && start
                                             ? `${t('calendar.due')} ${safeFormatDate(start, 'p')}`
                                             : t('calendar.deadline')
-                                        : '';
+                                        : completed && start
+                                            ? safeFormatDate(start, 'p')
+                                            : '';
                                 const isEditing = editingTimeTaskId === task.id;
-                                const draggable = !projected && !(hasTimeComponent(task.dueDate) && (kind === 'deadline' || !hasTimeComponent(task.startTime)));
+                                const draggable = !projected && !completed && !(hasTimeComponent(task.dueDate) && (kind === 'deadline' || !hasTimeComponent(task.startTime)));
 
                                 return (
                                     <div
@@ -228,7 +231,7 @@ export function CalendarSelectedDayPanel({ controller }: CalendarSelectedDayPane
                                         data-task-id={task.id}
                                         draggable={draggable}
                                         onDragStart={(event) => {
-                                            if (draggable) handleTaskDragStart(event, task.id, kind);
+                                            if (draggable && !completed) handleTaskDragStart(event, task.id, kind);
                                         }}
                                         className={cn(
                                             "group flex items-center gap-3 rounded-md px-3 py-2 text-sm transition-colors hover:bg-muted/50",
@@ -236,7 +239,7 @@ export function CalendarSelectedDayPanel({ controller }: CalendarSelectedDayPane
                                                 ? "border border-dashed border-primary/50 bg-primary/5"
                                                 : kind === 'scheduled' ? "bg-primary/5" : "border-l-[3px] border-muted-foreground/60 bg-background/60"
                                         )}
-                                        style={!projected && kind !== 'scheduled'
+                                        style={!projected && kind === 'deadline'
                                             ? { borderLeftColor: getTaskAccentColor(task) }
                                             : undefined}
                                     >
@@ -255,14 +258,14 @@ export function CalendarSelectedDayPanel({ controller }: CalendarSelectedDayPane
                                             </span>
                                             {
                                                                                                                   }
-                                            <span className="min-w-[8rem] flex-1 truncate">{task.title}</span>
+                                            <span className={cn("min-w-[8rem] flex-1 truncate", completed && "text-muted-foreground line-through")}>{task.title}</span>
                                         </button>
                                         {projected && (
                                             <span className="shrink-0 rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-semibold text-primary">
                                                 {projectedLabel}
                                             </span>
                                         )}
-                                        {!projected && isEditing ? (
+                                        {!projected && !completed && isEditing ? (
                                             <div className="flex shrink-0 flex-wrap items-center gap-1">
                                                 <TimeInput
                                             aria-label={t('calendar.time')}
@@ -287,7 +290,7 @@ export function CalendarSelectedDayPanel({ controller }: CalendarSelectedDayPane
                                                     {t('common.cancel')}
                                                 </button>
                                             </div>
-                                        ) : !projected ? (
+                                        ) : !projected && !completed ? (
                                             <div className="flex shrink-0 items-center gap-1 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100">
                                                 <button
                                                     type="button"

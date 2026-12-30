@@ -53,3 +53,20 @@ it('keeps the time field open with the cursor in it when Save finds a wrong time
     fireEvent.click(screen.getByRole('button', { name: 'common.save' }));
     expect(commitEditScheduledTime).toHaveBeenCalledOnce();
 });
+
+it('shows a completed task crossed out with its completion time and without actions', () => {
+    renderPanel('en-US', {
+        timeEstimateToMinutes: () => 30,
+        selectedTaskRows: [{
+            id: 'completed-call',
+            kind: 'completed',
+            start: new Date(2026, 11, 24, 16, 5),
+            task: { id: 'call', title: 'Call', status: 'done', completedAt: '2026-12-24T16:05', tags: [], contexts: [], createdAt: '2026-12-01T00:00:00.000Z', updatedAt: '2026-12-24T16:05:00.000Z' },
+        }],
+    });
+    const title = screen.getByText('Call');
+    expect(title).toHaveClass('line-through');
+    expect(title.closest('button')).toHaveTextContent(/4:05|16:05/);
+    expect(title.closest('[data-task-id]')).toHaveAttribute('draggable', 'false');
+    expect(screen.queryByRole('button', { name: 'status.done' })).toBeNull();
+});

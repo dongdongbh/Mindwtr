@@ -473,6 +473,7 @@ export function useDesktopCalendarController() {
     const selectedDay = useCalendarSelectedDay({
         feedback,
         findFreeSlotForDay,
+        getCompletedForDay,
         getDeadlinesForDay,
         getExternalEventsForDay,
         getScheduledForDay,
