@@ -38,7 +38,7 @@ struct HistoryScreen: View {
                                 .overlay(alignment: .bottom) { (tab.flag("selected") ? palette.tint : .clear).frame(height: 2) }
                                 .contentShape(Rectangle())
                         }
-                        .buttonStyle(.plain).disabled(model.busy || model.retryNeeded || !model.historyCurrent || !model.archiveBulkDeleteConfirmation.isEmpty)
+                        .buttonStyle(.plain).disabled(!model.historyActionsShown)
                         .accessibilityAddTraits(tab.flag("selected") ? .isSelected : [])
                         .accessibilityIdentifier("history-tab-" + tab.text("id"))
                     }
@@ -49,7 +49,7 @@ struct HistoryScreen: View {
                 else {
                     if model.historyDoneSelectionMode { doneBulkDeleteBar }
                     StatusListContent(model: model, palette: palette, data: model.history, prefix: "done",
-                                      current: model.historyCurrent, enabled: model.historyActionsEnabled,
+                                      current: model.historyCurrent, enabled: model.historyActionsShown,
                                       error: model.historyError, disableStatus: false,
                                       onRetry: { Task { await model.retryHistory() } },
                                       onMore: { Task { await model.loadMoreHistory() } },
@@ -336,7 +336,7 @@ struct HistoryScreen: View {
                                 .overlay(RoundedRectangle(cornerRadius: 8).stroke(palette.border, lineWidth: 1))
                                 .contentShape(Rectangle())
                         }
-                        .buttonStyle(.plain).disabled(!model.historyDoneBulkStatusEnabled(option.text("status")))
+                        .buttonStyle(.plain).disabled(!model.historyDoneBulkStatusEnabled(option.text("status"), shown: true))
                         .accessibilityLabel(option.text("accessibilityLabel"))
                         .accessibilityIdentifier("done-bulk-status-" + option.text("status"))
                     }
@@ -366,11 +366,11 @@ struct HistoryScreen: View {
         Button { model.leaveDoneTaskSelection() } label: {
             doneBulkActionLabel(model.historyDoneBulk.object("bar").object("exit").text("accessibilityLabel"))
         }
-        .buttonStyle(.plain).disabled(!model.historyActionsEnabled).accessibilityIdentifier("done-bulk-exit")
+        .buttonStyle(.plain).disabled(!model.historyActionsShown).accessibilityIdentifier("done-bulk-exit")
         Button { Task { await model.toggleDoneTaskRange() } } label: {
             doneBulkActionLabel(model.historyDoneBulk.object("bar").object("range").text("label"))
         }
-        .buttonStyle(.plain).disabled(!model.historyDoneBulkDeleteEnabled)
+        .buttonStyle(.plain).disabled(!model.historyDoneBulkDeleteEnabled(shown: true))
         .accessibilityAddTraits(model.historyDoneBulk.object("bar").object("range").flag("active") ? .isSelected : [])
         .accessibilityIdentifier("done-bulk-range")
         Button {
@@ -379,7 +379,7 @@ struct HistoryScreen: View {
         } label: {
             doneBulkActionLabel(model.historyDoneBulk.object("bar").object("delete").text("label"))
         }
-        .buttonStyle(.plain).foregroundStyle(palette.danger).disabled(!model.historyDoneBulkDeleteEnabled)
+        .buttonStyle(.plain).foregroundStyle(palette.danger).disabled(!model.historyDoneBulkDeleteEnabled(shown: true))
         .accessibilityIdentifier("done-bulk-delete")
     }
 
@@ -387,11 +387,11 @@ struct HistoryScreen: View {
         Button { model.openDoneBulkTag() } label: {
             doneBulkActionLabel(model.historyDoneBulk.object("bar").object("addTag").text("label"))
         }
-        .buttonStyle(.plain).disabled(!model.historyDoneBulkTagEnabled).accessibilityIdentifier("done-bulk-add-tag")
+        .buttonStyle(.plain).disabled(!model.historyDoneBulkTagEnabled(shown: true)).accessibilityIdentifier("done-bulk-add-tag")
         Button { model.openDoneBulkRemove() } label: {
             doneBulkActionLabel(model.historyDoneBulk.object("bar").object("removeTag").text("label"))
         }
-        .buttonStyle(.plain).disabled(!model.historyDoneBulkRemoveEnabled).accessibilityIdentifier("done-bulk-remove-tag")
+        .buttonStyle(.plain).disabled(!model.historyDoneBulkRemoveEnabled(shown: true)).accessibilityIdentifier("done-bulk-remove-tag")
     }
 
     @ViewBuilder private func doneBulkActionLabel(_ text: String) -> some View {

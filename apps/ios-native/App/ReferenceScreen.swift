@@ -396,7 +396,7 @@ struct StatusListContent: View {
 
 
     private var displaysSnapshot: Bool {
-        current || (prefix == "reference" && data.text("kind") == "reference" && error == nil)
+        current || (error == nil && data.text("kind") == prefix && (prefix == "reference" || (prefix == "done" && !model.historyListRestarts)))
     }
 
     private var listContent: some View {
@@ -671,7 +671,7 @@ struct StatusListContent: View {
     }
 
     @ViewBuilder private var loadingIndicator: some View {
-        if model.busy || (!current && error == nil) {
+        if model.busyShown || (!displaysSnapshot && error == nil) {
             ProgressView().frame(maxWidth: .infinity).padding(12)
         }
     }
