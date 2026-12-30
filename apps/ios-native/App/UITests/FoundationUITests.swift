@@ -48844,6 +48844,11 @@ extension FoundationUITests {
         pasteIntoTaskNotes(Self.pastedPicture, shot: "Note after a private form picture that cannot be read", comparison: "MATCHES", showsError: true)
     }
 
+    func testAPrivateFormPictureThatCannotBeReadDoesNotStopTheNextPicture() throws {
+        try writePictureInPrivateForm(after: [["public.png": try XCTUnwrap(pastePicture().pngData())]], asData: Data("not a picture".utf8))
+        pasteIntoTaskNotes(Self.pastedPicture, shot: "Note after a picture that cannot be read and a PNG", comparison: "MATCHES", showsError: true)
+    }
+
     private func pasteIntoTaskNotes(_ expected: String, shot name: String, comparison: String = "==", pictures: Int = 0, showsError: Bool = false) {
         let app = uiApp()
         let seed = seedDocument(tasks: [seedTask("task1684-rich", "Task1684 Rich")],

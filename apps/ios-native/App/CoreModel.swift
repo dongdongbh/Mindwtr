@@ -6118,8 +6118,8 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             await settlePastedImageImport(session) { !self.busy }
             await completeTaskAttachmentImport(.success(.photo(provider)), pickerID: pickerID)
             let fresh = taskAttachments.filter { $0.text("kind") == "file" && !known.contains($0.text("id")) }
-            guard fresh.count == 1 else { break }
-            added.append(fresh[0].text("id"))
+            if fresh.count == 1 { added.append(fresh[0].text("id")) }
+            else if !pastedImageWasRefused(session) { break }
         }
         if let currentHost = host {
             let count = added.count, requested = providers.count
@@ -6137,6 +6137,10 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             taskAttachmentError = label("settings.feedback.actionFailed")
         }
         return referencesAccepted ? added : []
+    }
+
+    private func pastedImageWasRefused(_ session: String) -> Bool {
+        taskAttachmentError != nil && taskAttachmentState == .active && taskRecoverySession == session
     }
 
     private var noteTakesPastedImages: Bool {
