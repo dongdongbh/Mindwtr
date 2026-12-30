@@ -44570,11 +44570,37 @@ extension FoundationUITests {
         XCTAssertLessThanOrEqual(result.frame.maxY, keyboard.frame.minY)
         XCTAssertEqual(field.value as? String, "Paint")
         XCTAssertFalse(app.scrollViews["calendar-layout-scroll"].exists)
+        result.tap()
+        XCTAssertTrue(app.buttons["calendar-composer-save"].waitForExistence(timeout: 10), "A tap must open the result while the keyboard is open")
     }
 
     func testCalendarMonthSearchKeepsTheKeyboardOpen() { assertCalendarSearchTakesText("month") }
 
     func testCalendarDaySearchKeepsTheKeyboardOpen() { assertCalendarSearchTakesText("day") }
+
+    func testCalendarDaySearchShowsTheFirstResultOnceWhileTyping() {
+        let app = calendarSearchApp("day"); defer { app.terminate() }
+        let field = app.textFields["calendar-query"], keyboard = app.keyboards.firstMatch, timeline = app.scrollViews["calendar-day-timeline"]
+        XCTAssertTrue(field.waitForExistence(timeout: 20))
+        for _ in 0..<12 where !field.isHittable { timeline.swipeUp(velocity: .fast) }
+        field.tap()
+        XCTAssertTrue(keyboard.waitForExistence(timeout: 10))
+        let wordRow: CGFloat = 56, result = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Paint 1'")).firstMatch
+        app.typeText("P")
+        XCTAssertTrue(result.waitForExistence(timeout: 10))
+        let end = min(timeline.frame.maxY, keyboard.frame.minY - wordRow)
+        expectation(for: NSPredicate { _, _ in result.frame.minY < end && field.frame.minY >= timeline.frame.minY }, evaluatedWith: app)
+        waitForExpectations(timeout: 5)
+        let start = app.windows.firstMatch.coordinate(withNormalizedOffset: .zero)
+            .withOffset(CGVector(dx: timeline.frame.midX, dy: timeline.frame.minY + 20))
+        start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: 40)), withVelocity: .slow, thenHoldForDuration: 0.3)
+        let moved = field.frame.minY
+        XCTAssertGreaterThan(moved, timeline.frame.minY + 20, "The drag must move the list")
+        app.typeText("a")
+        Thread.sleep(forTimeInterval: 2)
+        XCTAssertEqual(field.value as? String, "Pa")
+        XCTAssertEqual(field.frame.minY, moved, accuracy: 2, "The next letter must not move the list again")
+    }
 
     func testCalendarDaySidewaysShowsTheSearchTextAboveTheKeyboard() {
         let app = calendarSearchApp("day"); defer { app.terminate(); XCUIDevice.shared.orientation = .portrait }
@@ -44599,6 +44625,64 @@ extension FoundationUITests {
             start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -40)), withVelocity: .slow, thenHoldForDuration: 0.3)
         }
         XCTAssertTrue(page.frame.contains(result.frame), "\(result.frame) in \(page.frame)")
+        result.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        XCTAssertTrue(app.buttons["calendar-composer-save"].waitForExistence(timeout: 10), "A tap must open the result while the keyboard is open")
+    }
+
+    func testLargeCalendarDaySearchStaysAboveTheKeyboard() throws {
+        let hinge = XCUIDevice.shared.hinge
+        try XCTSkipIf(UIDevice.current.userInterfaceIdiom == .phone && hinge == nil, "Needs an iPad or a folding phone")
+        let poses: [(String, Double, UIDeviceOrientation)] = hinge == nil ? [("upright", 0, .portrait), ("sideways", 0, .landscapeLeft)]
+            : [("closed upright", 0, .portrait), ("open tall", .pi, .landscapeLeft), ("open wide", .pi, .portrait),
+               ("half folded tall", .pi * 0.6, .landscapeLeft), ("closed sideways", 0, .landscapeLeft)]
+        defer { hinge?.angle = 0; XCUIDevice.shared.orientation = .portrait }
+        for (name, angle, orientation) in poses {
+            hinge?.angle = 0
+            let app = calendarSearchApp("day")
+            continueAfterFailure = true
+            XCUIDevice.shared.orientation = orientation
+            hinge?.angle = angle
+            Thread.sleep(forTimeInterval: 2.5)
+            let field = app.textFields["calendar-query"], keyboard = app.keyboards.firstMatch
+            let page = app.scrollViews["calendar-layout-scroll"], timeline = app.scrollViews["calendar-day-timeline"]
+            let fold: CGFloat = name == "half folded tall" ? 456 : .infinity, wordRow: CGFloat = 56
+            func freeArea() -> ClosedRange<CGFloat> {
+                let list = page.exists ? page.frame : timeline.frame
+                let end = min(list.maxY, fold, keyboard.exists ? keyboard.frame.minY - wordRow : .infinity)
+                return list.minY...max(list.minY, end)
+            }
+            func pull(_ distance: CGFloat, _ velocity: XCUIGestureVelocity) {
+                let area = freeArea(), start = app.windows.firstMatch.coordinate(withNormalizedOffset: .zero)
+                    .withOffset(CGVector(dx: timeline.frame.midX, dy: area.lowerBound + (area.upperBound - area.lowerBound) * 0.6))
+                start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -distance)), withVelocity: velocity, thenHoldForDuration: 0.3)
+            }
+            for _ in 0..<30 where !field.exists || field.frame.maxY > freeArea().upperBound - 8 { pull(140, .default) }
+            field.tap()
+            XCTAssertTrue(keyboard.waitForExistence(timeout: 10), name)
+            app.typeText("Paint")
+            Thread.sleep(forTimeInterval: 2)
+            XCTAssertEqual(field.value as? String, "Paint", name)
+            XCTAssertLessThanOrEqual(field.frame.maxY, keyboard.frame.minY, "\(name): the search field must stay above the keyboard")
+            XCTAssertGreaterThanOrEqual(field.frame.minY, freeArea().lowerBound, "\(name): the search field must stay below the header")
+            largeSearchShot(name)
+            let result = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Paint 1'")).firstMatch
+            XCTAssertTrue(result.waitForExistence(timeout: 10), name)
+            for _ in 0..<12 where !freeArea().contains(result.frame.midY) {
+                let area = freeArea(), missing = result.frame.midY - (area.lowerBound + area.upperBound) / 2
+                pull(max(-60, min(60, missing)), .slow)
+            }
+            XCTAssertTrue(freeArea().contains(result.frame.midY), "\(name): the first result must be reachable, \(result.frame) in \(freeArea())")
+            result.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+            XCTAssertTrue(app.buttons["calendar-composer-save"].waitForExistence(timeout: 10), "\(name): a tap must open the result while the keyboard is open")
+            app.terminate()
+        }
+    }
+
+    private func largeSearchShot(_ name: String) {
+        let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        shot.name = "day-search-" + name.replacingOccurrences(of: " ", with: "-")
+        shot.lifetime = .keepAlways
+        add(shot)
     }
 
     func testCalendarDaySidewaysLeavesRoomForTheViewNames() {

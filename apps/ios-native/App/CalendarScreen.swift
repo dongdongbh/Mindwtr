@@ -32,7 +32,14 @@ struct CalendarScreen: View {
     private var monthFitsScreen: Bool { phoneSideways && content.text("mode") == "month" }
     private func screenTooLow(top: CGFloat) -> Bool {
         if windowLayout.opensTaskInSheet { return verticalSizeClass == .compact }
-        return windowLayout.heightWithoutKeyboard(below: top) < 360
+        return windowLayout.heightWithoutKeyboard(below: top) < lowestHeightThatKeepsSearchAboveKeyboard
+    }
+    private var lowestHeightThatKeepsSearchAboveKeyboard: CGFloat { content.text("mode") == "day" ? 400 : 360 }
+    private var dayShowsAllDayItems: Bool {
+        content.text("mode") == "day" && entries.contains { $0.text("type") == "item" && $0.text("lane") == "allDay" }
+    }
+    private var emptyCorner: Alignment {
+        content.text("mode") == "week" || content.text("mode") == "day" && !dayShowsAllDayItems ? .topLeading : .topTrailing
     }
     private var weekdayRowHeight: CGFloat { phoneSideways ? 20 : 30 }
     private let selectedWeekHeight: CGFloat = 48
@@ -54,7 +61,7 @@ struct CalendarScreen: View {
     private var allDayListCap: CGFloat { dynamicTypeSize.isAccessibilitySize ? 260 : 200 }
     private var minimumContentHeight: CGFloat {
         let previous = max(320, weekHeaderHeight + allDayRowHeight + 4 + 48 + 160)
-        guard content.text("mode") == "day", entries.contains(where: { $0.text("type") == "item" && $0.text("lane") == "allDay" }) else { return previous }
+        guard dayShowsAllDayItems else { return previous }
         return max(previous, allDayListCap + 2 * max(44, allDayRowHeight) + 28 + 160 + 48)
     }
 
@@ -98,12 +105,14 @@ struct CalendarScreen: View {
             Group {
                 if content.text("mode") == "month" { month }
                 else if content.text("mode") == "week" { week.id(viewportKey) }
-                else if content.text("mode") == "day" { day.id(viewportKey) }
+                else if content.text("mode") == "day" { day(raisesFirstResults: contentHeight == nil).id(viewportKey) }
                 else if content.text("mode") == "schedule" { schedule }
                 else { Spacer() }
             }.frame(height: contentHeight)
+            .overlay(alignment: emptyCorner) {
+                if model.busy { ProgressView().padding(4).allowsHitTesting(false).accessibilityLabel(model.label("common.loading")) }
+            }
             if content.text("mode") == "week" { weekDensity }
-            if model.busy { ProgressView().padding(6).accessibilityLabel(model.label("common.loading")) }
         }
     }
 
@@ -444,7 +453,7 @@ struct CalendarScreen: View {
         CalendarEntryList(model: model, palette: palette, entries: list, empty: empty, prefix: prefix)
     }
 
-    private var day: some View {
+    private func day(raisesFirstResults: Bool) -> some View {
         VStack(spacing: 0) {
             let allDay = entries.filter { $0.text("type") == "item" && $0.text("lane") == "allDay" }
             let limit = content.number("allDayLimit")
@@ -474,7 +483,8 @@ struct CalendarScreen: View {
                 }.padding(10).background(palette.card)
             }
             CalendarAnchoredScroll(axis: .vertical, anchor: viewportAnchor("vertical"),
-                pointsPerUnit: pixelsPerMinute, initialOffset: initialTimelineOffset, identifier: "calendar-day-timeline") {
+                pointsPerUnit: pixelsPerMinute, initialOffset: initialTimelineOffset, identifier: "calendar-day-timeline",
+                raisedID: raisesFirstResults && entries.contains { $0.text("type") == "task" } ? "calendar-day-search" : nil) {
                 VStack(spacing: 12) {
                     GeometryReader { geometry in
                         ZStack(alignment: .topLeading) {
@@ -483,7 +493,7 @@ struct CalendarScreen: View {
                                 .offset(x: gutter)
                         }
                     }.frame(height: timelineHeight + 22)
-                    queryInput.padding(.horizontal, 12)
+                    queryInput.padding(.horizontal, 12).id("calendar-day-search")
                     let results = entries.filter { $0.text("type") == "task" }
                     if !results.isEmpty {
                         Text(content.text("searchTitle")).rnFont(13, .semibold).foregroundStyle(palette.secondary)
@@ -702,6 +712,7 @@ private struct CalendarAnchoredScroll<Content: View>: View {
     let initialOffset: CGFloat
     let identifier: String
     var revealColumn: Int? = nil
+    var raisedID: String? = nil
     var onOffset: (CGFloat) -> Void = { _ in }
     @ViewBuilder var content: () -> Content
     @State private var restoredGeometry: CalendarViewportPosition?
@@ -724,6 +735,7 @@ private struct CalendarAnchoredScroll<Content: View>: View {
                         })
                 }
                 .coordinateSpace(name: identifier).accessibilityIdentifier(identifier)
+                .onChange(of: raisedID) { if let raisedID { reader.scrollTo(raisedID, anchor: .top) } }
                 .onPreferenceChange(CalendarViewportPositions.self) { positions in
                     guard let position = positions[identifier], position.contentLength > 0, position.viewportLength > 0, position.pointsPerUnit > 0 else { return }
                     let maximum = max(0, position.contentLength - position.viewportLength)
