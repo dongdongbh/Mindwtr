@@ -4,6 +4,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.ui.unit.max
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
@@ -617,8 +618,9 @@ private fun CalendarRow(title: String, detail: String?, titleColor: Color, fill:
     val c = LocalTheme.current.colors
     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(fill).leftBorder(accent, 3.dp, dashed).testTag(tag)
         .clearAndSetSemantics {
-            contentDescription = spoken; role = Role.Button
-            if (pressable && enabled) onClick { onClick(); true } else disabled()
+            contentDescription = spoken
+            if (pressable) role = Role.Button
+            if (pressable && enabled) onClick { onClick(); true } else if (pressable) disabled()
             if (actions.isNotEmpty()) customActions = actions
         }
         .then(if (pressable) Modifier.clickable(enabled = enabled, onClick = onClick) else Modifier)
@@ -665,10 +667,11 @@ private fun TonedItemRow(model: InboxViewModel, item: JSONObject) = with(model.m
     val c = theme.colors
     val tones = item.getJSONObject("tones")
     val event = item.getString("kind") == "event"
-    val fill = if (!event && tones.menuText("fill") == "tint") theme.wash(c.tint, 0.12f, 0.2f) else c.inputBg
+    val outlined = tones.optBoolean("faded")
+    val fill = if (outlined) Color.Transparent else if (!event && tones.menuText("fill") == "tint") theme.wash(c.tint, 0.12f, 0.2f) else c.inputBg
     val accent = if (event) theme.identityColorOrNull(item.menuText("sourceColor")) ?: c.secondaryText
     else when (tones.menuText("accent")) { "secondary" -> c.secondaryText; "tint" -> c.tint; else -> c.danger }
-    Box(Modifier.fade(if (tones.optBoolean("faded")) 0.7f else 1f)) {
+    Box(if (outlined) Modifier.border(1.dp, c.border, RoundedCornerShape(8.dp)) else Modifier) {
         CalendarRow(item.getString("title"), item.menuText("detail"), if (tones.menuText("text") == "secondary") c.secondaryText else c.text, fill, accent,
             tones.optBoolean("dashed"), item.getBoolean("pressable"), idle, item.spoken(), "calendar-item", tones.optBoolean("struck"), onClick = { calendar.openItem(item) })
     }

@@ -123,20 +123,27 @@ test('the To discuss list reorders by keyboard and mouse and keeps the order on 
     await page.screenshot({ path: testInfo.outputPath('person-order-before.png'), fullPage: true });
 
     const venueHandle = discuss.getByRole('button', { name: 'Reorder task: Ask about the venue' });
+    const announcement = page.locator('[id^="DndLiveRegion"]').first();
+    const pickUpWithSpace = async () => {
+        await page.keyboard.press('Space');
+        await expect(venueHandle).toHaveAttribute('aria-pressed', 'true');
+        await page.evaluate(() => new Promise((resolve) => window.setTimeout(resolve, 0)));
+    };
     await venueHandle.focus();
-    await page.keyboard.press('Space');
+    await pickUpWithSpace();
     await page.keyboard.press('ArrowUp');
+    await expect(announcement).toHaveText('Ask about the venue. Position 1 of 2');
     await page.keyboard.press('Escape');
-    await expect(page.locator('[id^="DndLiveRegion"]').first()).toContainText('Cancel. Ask about the venue. Position 2 of 2');
+    await expect(announcement).toHaveText('Cancel. Ask about the venue. Position 2 of 2');
     await expect.poll(rowIds).toEqual(['context', 'captured']);
     await expect(venueHandle).toBeFocused();
     await expect(page).toHaveURL(/view=person(%3A|:)Alex/);
     expect(await page.evaluate(() => localStorage.getItem('mindwtr:view:person:v1'))).toBeNull();
 
-    await page.keyboard.press('Space');
-    await expect(page.locator('[id^="DndLiveRegion"]').first()).toContainText('Ask about the venue. Position 2 of 2');
+    await pickUpWithSpace();
+    await expect(announcement).toHaveText('Ask about the venue. Position 2 of 2');
     await page.keyboard.press('ArrowUp');
-    await expect(page.locator('[id^="DndLiveRegion"]').first()).toContainText('Ask about the venue. Position 1 of 2');
+    await expect(announcement).toHaveText('Ask about the venue. Position 1 of 2');
     await page.keyboard.press('Space');
     await expect.poll(rowIds).toEqual(['captured', 'context']);
     await expect(venueHandle).toBeFocused();

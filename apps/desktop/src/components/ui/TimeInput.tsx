@@ -95,16 +95,16 @@ const isFinishedImpossibleTime = (draft: string): boolean => (
     /^\d{1,2}[:.]\d{2}$|^\d{4}$|[ap]\.?m\.?$/i.test(draft.trim()) && normalizeClockTimeInput(draft) === null
 );
 
-const findTimeInputs = (root: ParentNode | null): HTMLInputElement[] => (
-    [...(root?.querySelectorAll<HTMLInputElement>('input[data-time-input]') ?? [])]
+const findDateAndTimeInputs = (root: ParentNode | null): HTMLInputElement[] => (
+    [...(root?.querySelectorAll<HTMLInputElement>('input[data-time-input], input[data-date-input]') ?? [])]
 );
 
 export const hasWrongTime = (root: ParentNode | null): boolean => (
-    findTimeInputs(root).some((input) => !input.validity.valid)
+    findDateAndTimeInputs(root).some((input) => !input.validity.valid)
 );
 
 export const refuseWrongTime = (root: ParentNode | null): boolean => (
-    findTimeInputs(root).some((input) => !input.checkValidity())
+    findDateAndTimeInputs(root).some((input) => !input.checkValidity())
 );
 
 export const DateClearCountContext = createContext(0);

@@ -584,7 +584,7 @@ export const InboxProcessingWizard = memo(function InboxProcessingWizard({
                                 rows={2}
                             />
                         </div>
-                        <InboxProcessingLinks t={t} attachments={linkAttachments} onAddLinks={onAddLinks} />
+                        <InboxProcessingLinks key={processingTask.id} t={t} attachments={linkAttachments} onAddLinks={onAddLinks} />
                         {showProjectInRefine && showAreaField && !selectedProjectId && (
                             <div className="space-y-1">
                                 <label className="text-[11px] text-muted-foreground font-medium">{t('taskEdit.areaLabel')}</label>

@@ -4529,21 +4529,23 @@ struct NativeMarkdownTextEditor: UIViewRepresentable {
 
         override func paste(_ sender: Any?) {
             let pasteboard = UIPasteboard.general
-            if let pasteImages, pasteboard.hasImages {
-                let images = pasteboard.itemProviders.filter { provider in
-                    provider.registeredTypeIdentifiers.contains { UTType($0)?.conforms(to: .image) == true }
-                }
-                if !images.isEmpty {
-                    if pasteboard.hasStrings { super.paste(sender) }
-                    return pasteImages(images)
-                }
-            }
-            guard let convertHTML, let html = pasteboard.data(forPasteboardType: UTType.html.identifier).flatMap({ String(data: $0, encoding: .utf8) }) else {
-                return pasteRichText(sender)
+            let items = pasteImages != nil && pasteboard.hasImages ? pasteboard.itemProviders : []
+            let pictures = items.compactMap(\.attachmentPicture)
+            guard let pasteImages, !pictures.isEmpty else { return pasteText(sender) }
+            guard items.contains(where: \.hasPublicImageType) else { return pasteText(sender) { pasteImages(pictures) } }
+            if pasteboard.hasStrings { super.paste(sender) }
+            pasteImages(pictures)
+        }
+
+        private func pasteText(_ sender: Any?, then finish: @escaping () -> Void = {}) {
+            guard let convertHTML, let html = UIPasteboard.general.data(forPasteboardType: UTType.html.identifier).flatMap({ String(data: $0, encoding: .utf8) }) else {
+                pasteRichText(sender)
+                return finish()
             }
             Task { @MainActor [weak self] in
                 guard let self else { return }
                 if let markdown = await convertHTML(html) { self.insertText(markdown) } else { self.pasteRichText(sender) }
+                finish()
             }
         }
 

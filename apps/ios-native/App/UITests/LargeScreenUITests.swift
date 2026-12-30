@@ -510,6 +510,33 @@ extension FoundationUITests {
         app.terminate()
     }
 
+    func testLargeCalendarDaySearchTakesTextSideways() throws {
+        let app = try largeApp(seedDocument(tasks: [seedTask("large-1", "Large task 1")],
+            settings: ["calendar": ["viewMode": "month"]]))
+        defer { XCUIDevice.shared.orientation = .portrait }
+        largeMenu(app, "calendar")
+        largeWait(app.buttons["calendar-today"])
+        app.buttons["calendar-today"].tap()
+        let search = app.textFields["calendar-query"]
+        largeWait(search)
+        search.tap()
+        largeWait(app.keyboards.firstMatch)
+        search.typeText("Large")
+        XCTAssertEqual(search.value as? String, "Large")
+        XCTAssertTrue(search.isHittable, "The search field must stay above the keyboard")
+        for orientation in [UIDeviceOrientation.portrait, .landscapeLeft] {
+            XCUIDevice.shared.orientation = orientation
+            expectation(for: NSPredicate { _, _ in (app.frame.width > app.frame.height) == orientation.isLandscape }, evaluatedWith: app)
+            waitForExpectations(timeout: 20)
+            expectation(for: NSPredicate { _, _ in search.value(forKey: "hasKeyboardFocus") as? Bool == true }, evaluatedWith: app)
+            waitForExpectations(timeout: 10)
+            app.typeText("!")
+        }
+        XCTAssertEqual(search.value as? String, "Large!!")
+        XCTAssertTrue(search.isHittable, "The search field must stay above the keyboard after a turn")
+        app.terminate()
+    }
+
     func testLargeTurnedClosedRailStaysOffTheCamera() throws {
         try XCTSkipIf(XCUIDevice.shared.hinge == nil, "Needs a folding phone")
         let app = try largeApp(largeSeed), statusArea: CGFloat = 82

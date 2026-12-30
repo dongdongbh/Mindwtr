@@ -93,7 +93,7 @@ test('filters trashed tasks by search query', async ({ page }) => {
     await trashNav.click();
     await expect(trashNav).toHaveAttribute('aria-current', 'page');
 
-    const searchInput = page.getByPlaceholder('Search trashed tasks...');
+    const searchInput = page.getByPlaceholder(/search trashed tasks/i);
     await searchInput.fill('Alpha');
 
     await expect(page.locator('h4', { hasText: 'Trash Keep Alpha' })).toBeVisible();

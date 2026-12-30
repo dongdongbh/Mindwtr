@@ -1,3 +1,4 @@
+import userEvent from '@testing-library/user-event';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -90,6 +91,21 @@ it('offers retained context history only after typing in the calendar composer',
     expect(screen.queryByRole('option', { name: '@Seasonal Planning' })).not.toBeInTheDocument();
     fireEvent.change(input, { target: { value: '@Seas' } });
     expect(screen.getByRole('option', { name: '@Seasonal Planning' })).toBeInTheDocument();
+});
+
+it('Enter in the date field takes over a short date before it saves', async () => {
+    const calls: unknown[] = [];
+    renderComposer({
+        updateTaskComposerStart: (updates: unknown) => calls.push(updates),
+        saveTaskComposer: () => calls.push('save'),
+        taskComposer: { mode: 'new', title: 'Call', startDateValue: '2026-09-27', startTimeValue: '09:00', endTimeValue: '09:30', durationMinutes: 30 },
+    });
+    const user = userEvent.setup();
+    const date = screen.getByRole('textbox', { name: 'Date' });
+    await user.clear(date);
+    await user.type(date, '12/25/27{Enter}');
+    expect(calls[0]).toEqual({ startDateValue: '2027-12-25' });
+    expect(calls[calls.length - 1]).toBe('save');
 });
 
 it.each(['Start', 'End'])('stays open with the cursor in %s when that time is wrong', (field) => {

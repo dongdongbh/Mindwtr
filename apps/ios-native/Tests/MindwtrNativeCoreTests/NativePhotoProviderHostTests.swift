@@ -407,6 +407,8 @@ final class NativePhotoProviderHostTests: XCTestCase {
         controlled.deliver(nil, error: NSError(domain: "private-provider", code: 1,
             userInfo: [NSLocalizedDescriptionKey: "Private failure file:///private/secret.png"]))
         await expectRefusal { _ = try await operation.value }
+        let unreadable = await operation.result
+        XCTAssertThrowsError(try unreadable.get()) { XCTAssertTrue($0 is NativeAttachmentDraftRefusal, "A picture that cannot be read leaves the draft active") }
         XCTAssertEqual(try store.readMixed()?.operations.count, 0); XCTAssertEqual(try latest(), snapshot)
         XCTAssertEqual(try rows(), before); XCTAssertTrue(try entries().isEmpty)
         _ = try await add(host, item: provider(selected))
@@ -457,6 +459,8 @@ final class NativePhotoProviderHostTests: XCTestCase {
         let (host, _) = try await seed(hooks: hooks), snapshot = try latest(), before = try rows(), bytes = try imageBytes(), selected = try source(bytes)
         operation = Task { try await self.add(host, item: provider(selected)) }
         await expectRefusal { _ = try await XCTUnwrap(operation).value }
+        let cancelled = await operation?.result
+        XCTAssertThrowsError(try XCTUnwrap(cancelled).get()) { XCTAssertFalse($0 is NativeAttachmentDraftRefusal, "A cancel is no unreadable picture") }
         XCTAssertTrue(reached); XCTAssertEqual(try store.readMixed()?.operations.count, 0)
         XCTAssertEqual(try latest(), snapshot); XCTAssertEqual(try rows(), before); XCTAssertTrue(try entries().isEmpty)
         XCTAssertEqual(try Data(contentsOf: selected), bytes)

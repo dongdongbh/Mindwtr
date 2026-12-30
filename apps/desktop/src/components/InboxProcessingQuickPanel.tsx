@@ -645,7 +645,7 @@ export function InboxProcessingQuickPanel({
                             rows={3}
                         />
                     </div>
-                    <InboxProcessingLinks t={t} attachments={linkAttachments} onAddLinks={onAddLinks} />
+                    <InboxProcessingLinks key={processingTask.id} t={t} attachments={linkAttachments} onAddLinks={onAddLinks} />
                 </div>
 
                 <div className="space-y-3">
@@ -793,6 +793,7 @@ export function InboxProcessingQuickPanel({
                     >
                         {showScheduleFields ? (
                             <InboxProcessingScheduleFields
+                                key={processingTask.id}
                                 t={t}
                                 fields={scheduleFields}
                                 visibleFieldKeys={visibleScheduleFieldKeys}
@@ -807,6 +808,7 @@ export function InboxProcessingQuickPanel({
                     <div className="space-y-3 rounded-lg border border-info/20 bg-info/5 p-3">
                         <div className="text-xs text-muted-foreground">{laterHint}</div>
                         <InboxProcessingScheduleFields
+                            key={processingTask.id}
                             t={t}
                             fields={scheduleFields}
                             visibleFieldKeys={['start']}
@@ -821,6 +823,7 @@ export function InboxProcessingQuickPanel({
                     <div className="space-y-3 rounded-lg border border-status-someday/20 bg-status-someday/5 p-3">
                         <div className="text-xs text-muted-foreground">{incubateHint}</div>
                         <InboxProcessingScheduleFields
+                            key={processingTask.id}
                             t={t}
                             fields={scheduleFields}
                             visibleFieldKeys={['review']}
@@ -887,6 +890,7 @@ export function InboxProcessingQuickPanel({
                     <>
                         {showScheduleFields ? (
                             <InboxProcessingScheduleFields
+                                key={processingTask.id}
                                 t={t}
                                 fields={scheduleFields}
                                 visibleFieldKeys={visibleScheduleFieldKeys}
@@ -954,6 +958,7 @@ export function InboxProcessingQuickPanel({
                                 onSelect={(date) => setDelegateFollowUp(date ? safeFormatDate(date, 'yyyy-MM-dd') : '')}
                             />
                             <DateField
+                                key={processingTask.id}
                                 t={t}
                                 dateAriaLabel={t('process.delegateFollowUpLabel')}
                                 dateValue={delegateFollowUp}

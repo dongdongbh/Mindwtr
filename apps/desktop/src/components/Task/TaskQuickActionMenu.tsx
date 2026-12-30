@@ -365,6 +365,7 @@ export function TaskQuickActionMenu({
     const initialContextsDraft = formatTaskTokenInput(task.contexts ?? []);
     const [startDateDraft, setStartDateDraft] = useState(initialStartDraft.date);
     const [isTimeRefused, setIsTimeRefused] = useState(false);
+    const [hasUnsavedDate, setHasUnsavedDate] = useState(false);
     const [startTimeDraft, setStartTimeDraft] = useState(initialStartDraft.time);
     const [dueDateDraft, setDueDateDraft] = useState(initialDueDraft.date);
     const [dueTimeDraft, setDueTimeDraft] = useState(initialDueDraft.time);
@@ -1453,6 +1454,7 @@ export function TaskQuickActionMenu({
                                     dateFormatSetting={dateFormatSetting}
                                     nativeDateInputLocale={nativeDateInputLocale}
                                     menuCard
+                                    onUnsavedDateChange={setHasUnsavedDate}
                                     dateInputClassName="rounded border border-border bg-muted/50 px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40"
                                     timeInput={
                                         <TimeInput
@@ -1495,7 +1497,7 @@ export function TaskQuickActionMenu({
                                         size="sm"
                                         onClick={() => saveDatePanel(handleStartDateSave)}
                                         loading={savingPanel === 'startTime'}
-                                        disabled={!startDraftChanged || isTimeRefused}
+                                        disabled={!(startDraftChanged || hasUnsavedDate) || isTimeRefused}
                                     >
                                         {saveLabel}
                                     </Button>
@@ -1514,6 +1516,7 @@ export function TaskQuickActionMenu({
                                     dateFormatSetting={dateFormatSetting}
                                     nativeDateInputLocale={nativeDateInputLocale}
                                     menuCard
+                                    onUnsavedDateChange={setHasUnsavedDate}
                                     dateInputClassName="rounded border border-border bg-muted/50 px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40"
                                     timeInput={
                                         <TimeInput
@@ -1556,7 +1559,7 @@ export function TaskQuickActionMenu({
                                         size="sm"
                                         onClick={() => saveDatePanel(handleDueDateSave)}
                                         loading={savingPanel === 'dueDate'}
-                                        disabled={!dueDraftChanged || isTimeRefused}
+                                        disabled={!(dueDraftChanged || hasUnsavedDate) || isTimeRefused}
                                     >
                                         {saveLabel}
                                     </Button>
@@ -1575,6 +1578,7 @@ export function TaskQuickActionMenu({
                                     dateFormatSetting={dateFormatSetting}
                                     nativeDateInputLocale={nativeDateInputLocale}
                                     menuCard
+                                    onUnsavedDateChange={setHasUnsavedDate}
                                     dateInputClassName="rounded border border-border bg-muted/50 px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40"
                                     timeInput={
                                         <TimeInput
@@ -1617,7 +1621,7 @@ export function TaskQuickActionMenu({
                                         size="sm"
                                         onClick={() => saveDatePanel(handleReviewDateSave)}
                                         loading={savingPanel === 'reviewAt'}
-                                        disabled={!reviewDraftChanged || isTimeRefused}
+                                        disabled={!(reviewDraftChanged || hasUnsavedDate) || isTimeRefused}
                                     >
                                         {saveLabel}
                                     </Button>
