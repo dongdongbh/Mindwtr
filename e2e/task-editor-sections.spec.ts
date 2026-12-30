@@ -251,6 +251,27 @@ for (const finish of ['nothing', 'Tab', 'Enter']) {
     });
 }
 
+for (const presentation of ['inline', 'modal']) {
+    test(`Save right after a short typed due date stores it in the ${presentation} editor`, async ({ page }) => {
+        await page.setViewportSize({ width: presentation === 'inline' ? 1000 : 1400, height: 1500 });
+        await dismissOnboarding(page);
+        await seedAppData(page, {
+            tasks: [{ id: 'save-date', title: 'Book the plumber', status: 'next' }],
+            settings: { gtd: { taskEditor: { presentation } } },
+        });
+        await page.goto('/?view=next');
+        await page.getByText('Book the plumber', { exact: true }).dblclick();
+        await page.getByRole('button', { name: /^Organization/i }).click();
+        await page.getByRole('button', { name: /^Due Date/ }).click();
+        await page.getByRole('dialog', { name: 'Due Date' }).getByLabel('Due date', { exact: true }).fill('12/25/27');
+        const save = page.getByRole('button', { name: 'Save', exact: true });
+        await save.click();
+        await expect(save).toHaveCount(0);
+        await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('mindwtr-data') || '{}').tasks
+            ?.find((task: { id: string }) => task.id === 'save-date')?.dueDate)).toContain('2027-12-25');
+    });
+}
+
 test('leaving the pop-up editor with a due date that does not exist asks, and Save goes back to the field', async ({ page }) => {
     await page.setViewportSize({ width: 1400, height: 900 });
     await dismissOnboarding(page);
