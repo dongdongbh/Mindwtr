@@ -48756,7 +48756,51 @@ extension FoundationUITests {
         XCTAssertFalse(prompt, "A Paste chosen from the edit menu shows no Allow Paste prompt")
     }
 
-    private func pasteIntoTaskNotes(_ expected: String, shot name: String) {
+    private static let pastedPicture = "!\\[Image\\]\\(mindwtr://attachment/[A-Za-z0-9-]+\\)"
+
+    private static let privatePictureForm = "com.apple.uikit.image"
+
+    private func writePictureInPrivateForm(before: [[String: Any]] = [], after: [[String: Any]] = [], asData: Data? = nil) throws {
+        UIPasteboard.general.items = before + [[Self.privatePictureForm: asData ?? pastePicture()]] + after
+        guard UIPasteboard.general.hasImages else { throw XCTSkip("The test runner cannot write the pasteboard on this device") }
+        addTeardownBlock { UIPasteboard.general.items = [] }
+        XCTAssertEqual(UIPasteboard.general.itemProviders[before.count].registeredTypeIdentifiers, [Self.privatePictureForm])
+    }
+
+    private func pastePicture() -> UIImage {
+        UIGraphicsImageRenderer(size: CGSize(width: 120, height: 80)).image { context in
+            UIColor.systemTeal.setFill(); context.fill(CGRect(x: 0, y: 0, width: 120, height: 80))
+        }
+    }
+
+    func testPastingAPrivateFormPictureNextToAPNGAttachesBoth() throws {
+        try writePictureInPrivateForm(after: [["public.png": try XCTUnwrap(pastePicture().pngData())]])
+        pasteIntoTaskNotes(Self.pastedPicture + "\\n\\n" + Self.pastedPicture, shot: "Note after private form and PNG paste", comparison: "MATCHES", pictures: 2)
+    }
+
+    func testPastingOnePrivateFormPictureAttachesIt() throws {
+        try writePictureInPrivateForm()
+        pasteIntoTaskNotes(Self.pastedPicture, shot: "Note after private form paste", comparison: "MATCHES")
+    }
+
+    func testPastingAPrivateFormPictureWithTextKeepsBoth() throws {
+        try writePictureInPrivateForm(after: [["public.utf8-plain-text": "See the screenshot"]])
+        pasteIntoTaskNotes("See the screenshot\\n" + Self.pastedPicture, shot: "Note after private form and text paste", comparison: "MATCHES", pictures: 1)
+    }
+
+    func testPastingAPrivateFormPictureWithHTMLKeepsItsLink() throws {
+        let html = #"<p>Read <a href="https://example.com/docs">the docs</a> today</p>"#
+        try writePictureInPrivateForm(before: [["public.html": Data(html.utf8), "public.utf8-plain-text": "Read the docs today"]])
+        pasteIntoTaskNotes("Read \\[the docs\\]\\(https://example.com/docs\\) today\\n" + Self.pastedPicture,
+                           shot: "Note after private form and HTML paste", comparison: "MATCHES", pictures: 1)
+    }
+
+    func testAPrivateFormPictureThatCannotBeReadShowsTheError() throws {
+        try writePictureInPrivateForm(before: [["public.png": try XCTUnwrap(pastePicture().pngData())]], asData: Data("not a picture".utf8))
+        pasteIntoTaskNotes(Self.pastedPicture, shot: "Note after a private form picture that cannot be read", comparison: "MATCHES", showsError: true)
+    }
+
+    private func pasteIntoTaskNotes(_ expected: String, shot name: String, comparison: String = "==", pictures: Int = 0, showsError: Bool = false) {
         let app = uiApp()
         let seed = seedDocument(tasks: [seedTask("task1684-rich", "Task1684 Rich")],
                                 settings: ["gtd": ["taskEditor": ["sectionOpen": ["details": true]]]])
@@ -48772,9 +48816,15 @@ extension FoundationUITests {
         XCTAssertTrue(paste.waitForExistence(timeout: 5), "The note offers Paste for rich text")
         paste.tap()
         assertNoPastePrompt(app)
-        expectation(for: NSPredicate(format: "value == %@", expected), evaluatedWith: note)
+        expectation(for: NSPredicate(format: "value \(comparison) %@", expected), evaluatedWith: note)
         waitForExpectations(timeout: 15)
+        XCTAssertEqual(app.staticTexts["task-attachment-error"].waitForExistence(timeout: showsError ? 15 : 1), showsError)
         let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = name; shot.lifetime = .keepAlways; add(shot)
+        guard pictures > 0 else { return }
+        taskEndEditing(app)
+        let shown = app.images.matching(NSPredicate(format: "identifier BEGINSWITH %@", "markdown-image-"))
+        XCTAssertTrue(shown.element(boundBy: pictures - 1).waitForExistence(timeout: 30), "The note shows every pasted picture")
+        XCTAssertEqual(shown.count, pictures)
     }
 }
 

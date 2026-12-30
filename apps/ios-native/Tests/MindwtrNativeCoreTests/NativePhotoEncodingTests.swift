@@ -57,6 +57,58 @@ final class NativePhotoEncodingTests: XCTestCase {
         return bytes
     }
 
+    private func bytes(_ provider: NSItemProvider, _ type: String) async throws -> Data {
+        try await withCheckedThrowingContinuation { pending in
+            _ = provider.loadDataRepresentation(forTypeIdentifier: type) { data, error in
+                pending.resume(with: Result { try data ?? { throw error ?? Cancelled.stopped }() })
+            }
+        }
+    }
+
+    private func privateForm(_ image: UIImage) async throws -> NSItemProvider {
+        let type = "com.apple.uikit.image"
+        let data = try await bytes(NSItemProvider(object: image), type), provider = NSItemProvider()
+        provider.registerDataRepresentation(forTypeIdentifier: type, visibility: .all) { $0(data, nil); return nil }
+        return provider
+    }
+
+    func testAPrivateFormPictureBecomesAnUprightPNG() async throws {
+        for (orientation, size) in [(UIImage.Orientation.up, [4, 2]), (.right, [2, 4])] {
+            let provider = try await privateForm(UIImage(cgImage: try image(), scale: 2, orientation: orientation))
+            XCTAssertFalse(provider.hasPublicImageType)
+            let picture = try XCTUnwrap(provider.attachmentPicture)
+            XCTAssertEqual(picture.registeredTypeIdentifiers, [UTType.png.identifier])
+            let data = try await bytes(picture, UTType.png.identifier), found = try properties(data)
+            XCTAssertEqual([found[kCGImagePropertyPixelWidth as String], found[kCGImagePropertyPixelHeight as String]] as? [Int], size)
+            XCTAssertEqual(found[kCGImagePropertyOrientation as String] as? Int ?? 1, 1)
+        }
+    }
+
+    func testAPictureWithAPublicTypeStaysTheSameProvider() throws {
+        for type in [UTType.gif, .heic, .jpeg, .png] {
+            let provider = NSItemProvider()
+            for registered in ["com.apple.uikit.image", type.identifier] {
+                provider.registerDataRepresentation(forTypeIdentifier: registered, visibility: .all) { $0(nil, nil); return nil }
+            }
+            XCTAssertTrue(provider.attachmentPicture === provider, type.identifier)
+        }
+    }
+
+    func testTextIsNoPictureAndAnUnreadablePictureFails() async throws {
+        XCTAssertNil(NSItemProvider(object: "text" as NSString).attachmentPicture)
+        XCTAssertNil(NSItemProvider(object: URL(string: "https://example.com")! as NSURL).attachmentPicture)
+        let broken = NSItemProvider()
+        broken.registerDataRepresentation(forTypeIdentifier: "com.apple.uikit.image", visibility: .all) { $0(Data("no picture".utf8), nil); return nil }
+        let picture = try XCTUnwrap(broken.attachmentPicture)
+        do { _ = try await bytes(picture, UTType.png.identifier); XCTFail("An unreadable picture must fail") } catch {}
+    }
+
+    func testAPrivateFormPictureOverThePixelLimitIsRefused() throws {
+        let context = try XCTUnwrap(CGContext(data: nil, width: 8001, height: 8000, bitsPerComponent: 8, bytesPerRow: 8001,
+            space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue))
+        XCTAssertThrowsError(try NativeAttachmentPhotoEncoder.uprightPNG(UIImage(cgImage: try XCTUnwrap(context.makeImage()))))
+    }
+
     private func gif(frames: Int = 2) throws -> Data {
         let data = NSMutableData()
         let destination = try XCTUnwrap(CGImageDestinationCreateWithData(data, UTType.gif.identifier as CFString, frames, nil))

@@ -14,7 +14,7 @@ struct NativeAttachmentPhotoSelection: Sendable {
         let types = provider.registeredTypeIdentifiers, name = provider.suggestedName
         guard !types.isEmpty, types.count <= 64,
               types.allSatisfy({ !$0.isEmpty && $0.utf8.count <= 500 }),
-              let imageType = types.first(where: { UTType($0)?.conforms(to: .image) == true }),
+              let imageType = provider.publicImageType,
               name.map({ $0.utf8.count <= 1_000 }) ?? true else {
             throw NativeAttachmentFilesError.invalidRequest
         }
@@ -26,6 +26,29 @@ struct NativeAttachmentPhotoSelection: Sendable {
     #if DEBUG
     init(loadType: String, preferredType: String?, suggestedName: String?) {
         self.loadType = loadType; self.preferredType = preferredType; self.suggestedName = suggestedName
+    }
+    #endif
+}
+
+extension NSItemProvider {
+    var publicImageType: String? { registeredTypeIdentifiers.first { UTType($0)?.conforms(to: .image) == true } }
+    public var hasPublicImageType: Bool { publicImageType != nil }
+
+    #if canImport(UIKit)
+    public var attachmentPicture: NSItemProvider? {
+        if hasPublicImageType { return self }
+        guard canLoadObject(ofClass: UIImage.self) else { return nil }
+        let picture = NSItemProvider()
+        picture.suggestedName = suggestedName
+        picture.registerDataRepresentation(forTypeIdentifier: UTType.png.identifier, visibility: .ownProcess) { [self] done in
+            loadObject(ofClass: UIImage.self) { image, error in
+                do {
+                    guard let image = image as? UIImage else { throw error ?? NativeAttachmentFilesError.unavailable }
+                    done(try NativeAttachmentPhotoEncoder.uprightPNG(image), nil)
+                } catch { done(nil, error) }
+            }
+        }
+        return picture
     }
     #endif
 }
@@ -51,6 +74,17 @@ enum NativeAttachmentPhotoEncoder {
         guard !count.overflow, count.partialValue <= maximumPixels else { throw NativeAttachmentFilesError.providerTooLarge }
         return count.partialValue
     }
+    #if canImport(UIKit)
+    static func uprightPNG(_ image: UIImage) throws -> Data {
+        _ = try pixels(width: Double((image.size.width * image.scale).rounded()), height: Double((image.size.height * image.scale).rounded()))
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = image.scale
+        let data = image.imageOrientation == .up ? image.pngData()
+            : UIGraphicsImageRenderer(size: image.size, format: format).pngData { _ in image.draw(at: .zero) }
+        guard let data else { throw NativeAttachmentFilesError.unavailable }
+        return data
+    }
+    #endif
     private static func sourcePixels(_ source: CGImageSource, index: Int) throws -> UInt64 {
         guard let properties = CGImageSourceCopyPropertiesAtIndex(source, index, nil) as? [CFString: Any],
               let width = properties[kCGImagePropertyPixelWidth] as? NSNumber,
