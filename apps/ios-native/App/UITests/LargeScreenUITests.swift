@@ -510,6 +510,23 @@ extension FoundationUITests {
         app.terminate()
     }
 
+    func testLargeCalendarDaySearchTakesTextSideways() throws {
+        let app = try largeApp(seedDocument(tasks: [seedTask("large-1", "Large task 1")],
+            settings: ["calendar": ["viewMode": "month"]]))
+        defer { XCUIDevice.shared.orientation = .portrait }
+        largeMenu(app, "calendar")
+        largeWait(app.buttons["calendar-today"])
+        app.buttons["calendar-today"].tap()
+        let search = app.textFields["calendar-query"]
+        largeWait(search)
+        search.tap()
+        largeWait(app.keyboards.firstMatch)
+        search.typeText("Large")
+        XCTAssertEqual(search.value as? String, "Large")
+        XCTAssertTrue(search.isHittable, "The search field must stay above the keyboard")
+        app.terminate()
+    }
+
     func testLargeTurnedClosedRailStaysOffTheCamera() throws {
         try XCTSkipIf(XCUIDevice.shared.hinge == nil, "Needs a folding phone")
         let app = try largeApp(largeSeed), statusArea: CGFloat = 82

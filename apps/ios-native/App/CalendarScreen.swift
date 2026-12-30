@@ -56,7 +56,8 @@ struct CalendarScreen: View {
 
     var body: some View {
         GeometryReader { geometry in
-            if !monthFitsScreen && (geometry.size.height < 360 || dynamicTypeSize.isAccessibilitySize) {
+            let heightWithoutKeyboard = geometry.size.height + geometry.safeAreaInsets.bottom
+            if !monthFitsScreen && (heightWithoutKeyboard < 360 || dynamicTypeSize.isAccessibilitySize) {
                 ScrollView {
                     calendarLayout(contentHeight: minimumContentHeight)
                 }
