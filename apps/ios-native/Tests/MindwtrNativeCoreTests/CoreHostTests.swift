@@ -33324,10 +33324,9 @@ final class CoreHostTests: XCTestCase {
         let readonly = try object(await core.call("menuRead", argumentsJSON: json(["bulk", json(["list": "done", "params": params,
             "taskIds": selected + [protected]])])))
         XCTAssertEqual(readonly["selectedIds"] as? [String], selected)
-        await expectFailure("not on screen") {
-            _ = try await core.call("menuRead", argumentsJSON: json(["bulk", json(["list": "done", "params": params,
-                "taskIds": selected, "selectionEdit": ["taskId": protected]])]))
-        }
+        let picked = try object(await core.call("menuRead", argumentsJSON: json(["bulk", json(["list": "done", "params": params,
+            "taskIds": selected, "selectionEdit": ["taskId": protected]])])))
+        XCTAssertEqual(picked["selectedIds"] as? [String], selected)
         let filtered = try object(await core.call("menuRead", argumentsJSON: json(["bulk", json(["list": "done",
             "params": ["groupBy": "none", "filters": ["searchQuery": "Task180 other-parent"]], "taskIds": selected])])))
         XCTAssertEqual(filtered["selectedIds"] as? [String], [ids[2]])
@@ -33452,7 +33451,8 @@ final class CoreHostTests: XCTestCase {
         let request = try await doneBulk182Request(core, ids: ids)
         let shown = try object(await core.call("menuRead", argumentsJSON: json(["done", json(["groupBy": "none", "offset": 0, "limit": 50])])))
         let rows = try XCTUnwrap(shown["items"] as? [[String: Any]])
-        XCTAssertFalse(rows.compactMap { $0["row"] as? [String: Any] }.contains { $0["id"] as? String == ids[0] + "-protected" })
+        let protected = try XCTUnwrap(rows.compactMap { $0["row"] as? [String: Any] }.first { $0["id"] as? String == ids[0] + "-protected" })
+        XCTAssertEqual(protected["readOnly"] as? Bool, true)
         let revisions = try XCTUnwrap(request["taskRevisions"] as? [String: String])
         let parent = try SQLiteBridge(url: database)
 
