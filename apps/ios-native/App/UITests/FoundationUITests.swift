@@ -44578,6 +44578,30 @@ extension FoundationUITests {
 
     func testCalendarDaySearchKeepsTheKeyboardOpen() { assertCalendarSearchTakesText("day") }
 
+    func testCalendarDaySearchShowsTheFirstResultOnceWhileTyping() {
+        let app = calendarSearchApp("day"); defer { app.terminate() }
+        let field = app.textFields["calendar-query"], keyboard = app.keyboards.firstMatch, timeline = app.scrollViews["calendar-day-timeline"]
+        XCTAssertTrue(field.waitForExistence(timeout: 20))
+        for _ in 0..<12 where !field.isHittable { timeline.swipeUp(velocity: .fast) }
+        field.tap()
+        XCTAssertTrue(keyboard.waitForExistence(timeout: 10))
+        let wordRow: CGFloat = 56, result = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Paint 1'")).firstMatch
+        app.typeText("P")
+        XCTAssertTrue(result.waitForExistence(timeout: 10))
+        let end = min(timeline.frame.maxY, keyboard.frame.minY - wordRow)
+        expectation(for: NSPredicate { _, _ in result.frame.minY < end && field.frame.minY >= timeline.frame.minY }, evaluatedWith: app)
+        waitForExpectations(timeout: 5)
+        let start = app.windows.firstMatch.coordinate(withNormalizedOffset: .zero)
+            .withOffset(CGVector(dx: timeline.frame.midX, dy: timeline.frame.minY + 20))
+        start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: 40)), withVelocity: .slow, thenHoldForDuration: 0.3)
+        let moved = field.frame.minY
+        XCTAssertGreaterThan(moved, timeline.frame.minY + 20, "The drag must move the list")
+        app.typeText("a")
+        Thread.sleep(forTimeInterval: 2)
+        XCTAssertEqual(field.value as? String, "Pa")
+        XCTAssertEqual(field.frame.minY, moved, accuracy: 2, "The next letter must not move the list again")
+    }
+
     func testCalendarDaySidewaysShowsTheSearchTextAboveTheKeyboard() {
         let app = calendarSearchApp("day"); defer { app.terminate(); XCUIDevice.shared.orientation = .portrait }
         calendarSearchTurn(app, .landscapeLeft)
