@@ -84,3 +84,4 @@ Changes collected since the latest stable release.
 - Desktop: Compact and Condensed now show clearly more tasks on the screen. Comfortable, the default, stays as roomy as before. In every density the circle, the title and the status of a task stand on one line, and task titles use a lighter weight. (#1734)
 - Desktop: in a list of one status, such as Waiting For, the status badge now shows only when you point at a task or move to it with the keyboard. Before, every row repeated the name of the list. In Focus this applies to Next; other statuses always show. (#1734)
 - Desktop: in Focus, the card and the lists under it now use the same columns, and the card has a thin border. (#1734)
+- Desktop, Inbox: Process Inbox and Mind Sweep now stand beside the title, and the filter search stands in the toolbar, so your tasks start much higher on the page. The help for quick add shows while the add field is in use. (#1734)

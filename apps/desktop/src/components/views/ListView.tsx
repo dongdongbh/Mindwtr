@@ -288,6 +288,7 @@ const ListViewContent = memo(function ListViewContent({ title, statusFilter }: L
     const [searchQuery, setSearchQuery] = useState('');
     const [includeArchivedReferenceProjects, setIncludeArchivedReferenceProjects] = useState(false);
     const addInputRef = useRef<HTMLInputElement>(null);
+    const [inboxStartSlot, setInboxStartSlot] = useState<HTMLDivElement | null>(null);
     const addShortcutsId = useId();
     const listScrollRef = useRef<HTMLDivElement>(null);
     const { collapsedGroups, setCollapsedGroups } = useCollapsedGroupsViewState(
@@ -1294,6 +1295,7 @@ const ListViewContent = memo(function ListViewContent({ title, statusFilter }: L
                 <div className="space-y-3">
                     <ListHeader
                         title={title}
+                        primaryActions={isInbox && <div ref={setInboxStartSlot} className="contents" />}
                         search={!isProcessing && (
                             <input
                                 type="text"
@@ -1439,6 +1441,7 @@ const ListViewContent = memo(function ListViewContent({ title, statusFilter }: L
                         isProcessing={isProcessing}
                         setIsProcessing={setIsProcessing}
                         onOpenMindSweep={openMindSweep}
+                        startSlot={inboxStartSlot}
                     />
 
                     <ViewChrome>
@@ -1523,30 +1526,82 @@ const ListViewContent = memo(function ListViewContent({ title, statusFilter }: L
 
                     {showQuickAdd && (
                         <ViewChrome>
-                            <ListQuickAdd
-                                value={newTaskTitle}
-                                inputRef={addInputRef}
-                                projects={projects}
-                                areas={areas}
-                                contexts={allTokens}
-                                contextHistory={quickAddContextHistory}
-                                people={personOptionNames}
-                                t={t}
-                                dense={densityMode !== 'comfortable'}
-                                onCreateProject={async (title) => {
-                                    const created = await addProject(
-                                        title,
-                                        DEFAULT_AREA_COLOR,
-                                        getQuickAddProjectInitialProps({}, defaultNewTaskAreaId),
-                                    );
-                                    return created?.id ?? null;
-                                }}
-                                onChange={setNewTaskTitle}
-                                onSubmit={handleAddTask}
-                                shortcutsId={addShortcutsId}
-                                onOpenAudio={() => openQuickAdd(statusFilter, 'audio')}
-                                onResetCopilot={resetCopilot}
-                            />
+                            <div className="group/add relative">
+                                <ListQuickAdd
+                                    value={newTaskTitle}
+                                    inputRef={addInputRef}
+                                    projects={projects}
+                                    areas={areas}
+                                    contexts={allTokens}
+                                    contextHistory={quickAddContextHistory}
+                                    people={personOptionNames}
+                                    t={t}
+                                    dense={densityMode !== 'comfortable'}
+                                    onCreateProject={async (title) => {
+                                        const created = await addProject(
+                                            title,
+                                            DEFAULT_AREA_COLOR,
+                                            getQuickAddProjectInitialProps({}, defaultNewTaskAreaId),
+                                        );
+                                        return created?.id ?? null;
+                                    }}
+                                    onChange={setNewTaskTitle}
+                                    onSubmit={handleAddTask}
+                                    shortcutsId={addShortcutsId}
+                                    onOpenAudio={() => openQuickAdd(statusFilter, 'audio')}
+                                    onResetCopilot={resetCopilot}
+                                />
+                                {!isProcessing && (
+                                    <div
+                                        data-quick-add-help
+                                        onMouseDown={(event) => event.preventDefault()}
+                                        className="absolute inset-x-0 top-full z-20 mt-1 hidden space-y-1 rounded-lg border border-border bg-popover px-3 py-1.5 text-xs text-muted-foreground shadow-md group-focus-within/add:block"
+                                    >
+                                        <div className="flex min-w-0 items-center gap-1.5">
+                                            {
+
+                                                                                          }
+                                            <QuickAddPreview
+                                                entries={quickAddPreviewEntries}
+                                                className="min-w-0"
+                                                onKeepDateText={(text) => {
+                                                    keepDateText(text);
+                                                    addInputRef.current?.focus();
+                                                }}
+                                            />
+                                            {quickAddPreviewEntries.length === 0 ? (
+                                                <span className="min-w-0 truncate">
+                                                    {t('quickAdd.inlineHint')}
+                                                </span>
+                                            ) : null}
+                                            <button
+                                                type="button"
+                                                onClick={() => setQuickAddSyntaxOpen((open) => !open)}
+                                                className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-background"
+                                                aria-label={t('quickAdd.syntaxHelp')}
+                                                aria-expanded={quickAddSyntaxOpen}
+                                                title={formatQuickAddHelp(t('quickAdd.help'), { priorities: prioritiesEnabled, timeEstimates: timeEstimatesEnabled, matrix: matrixEnabled }, t('quickAdd.matrixHelp'))}
+                                            >
+                                                <HelpCircle className="h-3.5 w-3.5" aria-hidden="true" />
+                                            </button>
+                                            <AddFieldShortcuts
+                                                id={addShortcutsId}
+                                                inputRef={addInputRef}
+                                                className="ms-auto shrink-0 ps-2 max-sm:hidden"
+                                                shortcuts={[
+                                                    { keys: 'enter', label: t('common.add') },
+                                                    { keys: 'primaryEnter', label: t('quickAdd.saveAndEdit') },
+                                                ]}
+                                            />
+                                        </div>
+                                        {quickAddSyntaxOpen && (
+                                            <p className="rounded border border-border bg-muted/30 px-2 py-1 leading-relaxed text-muted-foreground">
+                                                <QuickAddSyntaxHint text={t('quickAdd.help')} matrixHelp={t('quickAdd.matrixHelp')} />
+                                            </p>
+                                        )}
+                                    </div>
+                                )}
+                            </div>
                             {aiEnabled && pendingCopilotParts.length > 0 && (
                                 <div className="mt-2 flex flex-wrap items-center gap-1.5 rounded border border-border bg-muted/30 px-2 py-1 text-xs text-muted-foreground">
                                     <span className="inline-flex items-center gap-1"><Sparkles className="h-3 w-3 shrink-0" aria-hidden="true" />{t('copilot.suggested')}</span>
@@ -1577,52 +1632,6 @@ const ListViewContent = memo(function ListViewContent({ title, statusFilter }: L
                                     <Check className="mr-1 inline h-3 w-3 align-[-0.125em]" aria-hidden="true" />{t('copilot.applied')}{' '}
                                     {copilotContext ? `${copilotContext} ` : ''}
                                     {copilotTags.length ? copilotTags.join(' ') : ''}
-                                </div>
-                            )}
-                            {!isProcessing && (
-                                <div className="mt-1 space-y-1 text-xs text-muted-foreground">
-                                    <div className="flex min-w-0 items-center gap-1.5">
-                                        {
-
-                                                                                      }
-                                        <QuickAddPreview
-                                            entries={quickAddPreviewEntries}
-                                            className="min-w-0"
-                                            onKeepDateText={(text) => {
-                                                keepDateText(text);
-                                                addInputRef.current?.focus();
-                                            }}
-                                        />
-                                        {quickAddPreviewEntries.length === 0 ? (
-                                            <span className="min-w-0 truncate">
-                                                {t('quickAdd.inlineHint')}
-                                            </span>
-                                        ) : null}
-                                        <button
-                                            type="button"
-                                            onClick={() => setQuickAddSyntaxOpen((open) => !open)}
-                                            className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-background"
-                                            aria-label={t('quickAdd.syntaxHelp')}
-                                            aria-expanded={quickAddSyntaxOpen}
-                                            title={formatQuickAddHelp(t('quickAdd.help'), { priorities: prioritiesEnabled, timeEstimates: timeEstimatesEnabled, matrix: matrixEnabled }, t('quickAdd.matrixHelp'))}
-                                        >
-                                            <HelpCircle className="h-3.5 w-3.5" aria-hidden="true" />
-                                        </button>
-                                        <AddFieldShortcuts
-                                            id={addShortcutsId}
-                                            inputRef={addInputRef}
-                                            className="ms-auto shrink-0 ps-2 max-sm:hidden"
-                                            shortcuts={[
-                                                { keys: 'enter', label: t('common.add') },
-                                                { keys: 'primaryEnter', label: t('quickAdd.saveAndEdit') },
-                                            ]}
-                                        />
-                                    </div>
-                                    {quickAddSyntaxOpen && (
-                                        <p className="rounded border border-border bg-muted/30 px-2 py-1 leading-relaxed text-muted-foreground">
-                                            <QuickAddSyntaxHint text={t('quickAdd.help')} matrixHelp={t('quickAdd.matrixHelp')} />
-                                        </p>
-                                    )}
                                 </div>
                             )}
                         </ViewChrome>

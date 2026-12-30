@@ -145,3 +145,34 @@ test('Focus keeps the same columns in its card and its lists', async ({ page }) 
     const first = await page.locator('main [data-task-id="starred"]').boundingBox();
     expect(first!.y).toBeLessThanOrEqual(170);
 });
+
+test('Inbox keeps its start buttons beside the title and its tasks high on the page', async ({ page }) => {
+    for (const [density, highest] of [['comfortable', 270], ['compact', 250], ['condensed', 240]] as const) {
+        await open(page, 'inbox', { density });
+        const title = await page.locator('[data-page-title]').boundingBox();
+        const process = await page.getByRole('button', { name: /Process Inbox/ }).boundingBox();
+        const sweep = await page.getByRole('button', { name: 'Mind Sweep' }).boundingBox();
+        expect(Math.abs(title!.y + title!.height / 2 - process!.y - process!.height / 2)).toBeLessThanOrEqual(1);
+        expect(sweep!.y).toBe(process!.y);
+        expect(sweep!.height).toBe(process!.height);
+        const first = await page.locator('main [data-task-id^="loose-thought"]').first().boundingBox();
+        expect(first!.y).toBeLessThanOrEqual(highest);
+    }
+});
+
+test('the quick-add help shows with the add field and moves no task', async ({ page }) => {
+    await open(page, 'inbox');
+    const field = page.locator('main').getByRole('combobox', { name: 'Add Task' });
+    const help = page.getByRole('button', { name: 'Quick Add syntax help' });
+    const task = page.locator('main [data-task-id^="loose-thought"]').first();
+    await expect(help).toBeHidden();
+    const resting = await task.boundingBox();
+    await field.focus();
+    await expect(help).toBeVisible();
+    expect(await task.boundingBox()).toEqual(resting);
+    await help.click();
+    await expect(help).toHaveAttribute('aria-expanded', 'true');
+    await expect(help).toBeVisible();
+    await field.blur();
+    await expect(help).toBeHidden();
+});

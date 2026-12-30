@@ -1118,7 +1118,7 @@ export function Layout({
                 <div className={cn(
                     "h-full px-4 pt-4 lg:px-6 lg:pt-6 2xl:px-8 2xl:pt-8",
                     isFocusMode
-                        ? "mx-auto max-w-[800px]"
+                        ? "mx-auto max-w-[848px]"
                         : isFullWidthView
                             ? "w-full max-w-none"
 
