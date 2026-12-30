@@ -178,13 +178,13 @@ export function ProjectDetailsHeader({
     const isFocusMode = useIsFocusMode();
 
     return (
-        <header className={`project-details-header ${isFocusMode ? 'pb-1' : 'pb-4'} ${popoverOpen ? 'relative z-30' : ''}`}>
-            <div className="project-details-header__content flex items-start justify-between gap-3">
-                <div className="project-details-header__titleGroup flex min-w-0 flex-1 flex-col gap-1.5">
+        <header className={`project-details-header ${isFocusMode ? 'pb-1' : 'pb-2'} ${popoverOpen ? 'relative z-30' : ''}`}>
+            <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
+                <div className="flex min-w-0 flex-[1_1_14rem] flex-col gap-1.5">
                     <div className="flex min-w-0 items-start gap-2">
                         {expandProjectsButton}
                         <span
-                            className="mt-[1.1rem] h-3 w-3 flex-none rounded-full border border-border"
+                            className="mt-2.5 h-3 w-3 flex-none rounded-full border border-border"
                             style={{ backgroundColor: projectColor }}
                             aria-hidden="true"
                         />
@@ -217,7 +217,7 @@ export function ProjectDetailsHeader({
                             rows={1}
                             readOnly={readOnly}
                             aria-readonly={readOnly}
-                            className="project-details-header__titleInput min-w-0 flex-1 resize-none overflow-hidden break-words bg-transparent border-b border-transparent text-3xl font-semibold tracking-tight leading-tight focus:border-border focus:outline-none read-only:cursor-default read-only:focus:border-transparent"
+                            className="min-w-0 flex-1 resize-none overflow-hidden break-words bg-transparent border-b border-transparent text-xl font-semibold tracking-tight leading-[1.9375rem] focus:border-border focus:outline-none read-only:cursor-default read-only:focus:border-transparent"
                             aria-label={t('projects.title')}
                         />
                     </div>
@@ -226,13 +226,13 @@ export function ProjectDetailsHeader({
                     )}
                 </div>
                 <ViewChrome>
-                    <div className="project-details-header__actions flex flex-none items-center gap-2">
+                    <div className="flex flex-none items-center gap-2">
                         <button
                             type="button"
                             onClick={onToggleDetails}
                             aria-expanded={detailsExpanded}
                             aria-controls="project-details-fields"
-                            className={`inline-flex h-10 items-center justify-center gap-2 rounded-md px-3 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 ${detailsExpanded ? 'bg-primary/10 text-primary' : 'text-muted-foreground hover:bg-muted/40 hover:text-foreground'}`}
+                            className={`inline-flex h-8 items-center justify-center gap-2 rounded-md px-2.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 ${detailsExpanded ? 'bg-primary/10 text-primary' : 'text-muted-foreground hover:bg-muted/40 hover:text-foreground'}`}
                         >
                             <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
                             {detailsLabel}
@@ -246,7 +246,7 @@ export function ProjectDetailsHeader({
                                 aria-expanded={menuOpen}
                                 aria-label={menuLabel}
                                 title={moreOptionsLabel}
-                                className="inline-flex h-10 w-10 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted/40 hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                                className="inline-flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted/40 hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
                             >
                                 {isDeleting ? <Loader2 className="w-4 h-4 animate-spin" /> : <MoreHorizontal className="w-4 h-4" />}
                             </button>
@@ -343,9 +343,9 @@ export function ProjectDetailsHeader({
                 </ViewChrome>
             </div>
             <ViewChrome>
-                <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-muted-foreground">
+                <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
                     {projectProgress && <>
-                        {projectProgress.total > 0 && <progress aria-label={t('status.done')} value={projectProgress.doneCount} max={projectProgress.total} className="project-progress h-2 w-56 overflow-hidden rounded-full" />}
+                        {projectProgress.total > 0 && <progress aria-label={t('status.done')} value={projectProgress.doneCount} max={projectProgress.total} className="project-progress h-2 w-32 overflow-hidden rounded-full" />}
                         <span>{progressText}</span>
                     </>}
                         <div className="flex flex-wrap items-center gap-4">

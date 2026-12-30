@@ -327,7 +327,7 @@ describe('ProjectsSidebar', () => {
         expect(allTagsFilter).toHaveClass(
             'appearance-none',
             'bg-transparent',
-            'border-divider',
+            'border-border',
             'text-muted-foreground',
             'focus-visible:ring-2',
             'focus-visible:ring-primary/40',
@@ -710,7 +710,7 @@ describe('ProjectsSidebar', () => {
         const leadingSlots = ['active', 'deferred', 'archived'].map((id) => (
             document.querySelector(`[data-project-id="${id}"] [data-project-leading-icon]`)
         ));
-        leadingSlots.forEach((slot) => expect(slot).toHaveClass('h-8', 'w-8', 'flex-none'));
+        leadingSlots.forEach((slot) => expect(slot).toHaveClass('h-7', 'w-6', 'flex-none'));
         expect(document.querySelector('[data-project-id="active"]')).not.toHaveClass('bg-warning/10');
     });
 

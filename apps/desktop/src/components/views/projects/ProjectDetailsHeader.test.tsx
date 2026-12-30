@@ -395,7 +395,7 @@ describe('ProjectDetailsHeader', () => {
         expect(header).not.toHaveClass('z-30');
     });
 
-    it('uses a container-responsive header layout so actions cannot hide long project titles', () => {
+    it('moves the actions under a long project title when both do not fit in one row', () => {
         render(
             <ProjectDetailsHeader
                 project={buildProject()}
@@ -418,14 +418,11 @@ describe('ProjectDetailsHeader', () => {
 
         const title = screen.getByDisplayValue('A very long project name that should keep the whole details-column width');
         const header = title.closest('.project-details-header');
-        const actions = header?.querySelector('.project-details-header__actions');
-
         expect(header).not.toBeNull();
         expect(header).toHaveClass('project-details-header');
-        expect(title).toHaveClass('project-details-header__titleInput');
         expect(title).toHaveClass('break-words');
         expect(title).not.toHaveClass('truncate');
-        expect(actions).not.toBeNull();
+        expect(screen.getByRole('button', { name: 'More options: A very long project name that should keep the whole details-column width' }).closest('.flex-wrap')).toContainElement(title);
     });
 });
 

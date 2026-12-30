@@ -2051,7 +2051,7 @@ export function ProjectWorkspace({
             type="button"
             data-add-task-trigger
             onClick={() => openProjectQuickAdd()}
-            className="inline-flex h-11 shrink-0 items-center gap-2 whitespace-nowrap rounded-lg bg-primary px-5 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+            className="inline-flex h-8 shrink-0 items-center gap-2 whitespace-nowrap rounded-md bg-primary px-3 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
         >
             <Plus className="h-3.5 w-3.5" aria-hidden="true" />
             {t('projects.addTask')}
@@ -2108,7 +2108,7 @@ export function ProjectWorkspace({
         <button
             type="button"
             onClick={onToggleProjectsSidebar}
-            className="inline-flex h-9 w-9 flex-none items-center justify-center rounded-md border border-border bg-background text-muted-foreground transition-colors hover:bg-muted/40 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+            className="inline-flex h-8 w-8 flex-none items-center justify-center rounded-md border border-border bg-background text-muted-foreground transition-colors hover:bg-muted/40 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
             title={`${expandProjectsSidebarLabel} (${projectsPanelShortcutLabel()})`}
             aria-label={expandProjectsSidebarLabel}
             aria-expanded={false}
@@ -2133,7 +2133,7 @@ export function ProjectWorkspace({
                         onChange={(event) => setSearchQuery(event.target.value)}
                         className={cn(
                             VIEW_FILTER_INPUT,
-                            'min-w-0 pl-10',
+                            'min-w-0 pl-9',
                             searchQuery && 'pr-9',
                         )}
                     />
@@ -2291,9 +2291,9 @@ export function ProjectWorkspace({
                                     data-project-notes-disclosure
                                     aria-expanded={projectNotesExpanded}
                                     onClick={() => setProjectNotesOpen(selectedProject.id, !projectNotesExpanded)}
-                                    className="flex h-12 w-full items-center justify-between border-b border-divider px-1 text-left text-base font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                                    className="flex h-9 w-full items-center justify-between border-b border-divider px-1 text-left text-sm font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
                                 >
-                                    <span className="inline-flex items-center gap-3"><FileText className="h-5 w-5" aria-hidden="true" />{t('project.notes')}</span>
+                                    <span className="inline-flex items-center gap-2"><FileText className="h-4 w-4" aria-hidden="true" />{t('project.notes')}</span>
                                     {projectNotesExpanded
                                         ? <ChevronDown className="h-4 w-4" aria-hidden="true" />
                                         : <ChevronRight className="h-4 w-4" aria-hidden="true" />}
@@ -2323,20 +2323,20 @@ export function ProjectWorkspace({
                                 )}
                             </ViewChrome>
 
-                            <section className={isFocusMode ? 'pb-4 pt-3' : 'py-4'}>
+                            <section className={isFocusMode ? 'pb-4 pt-3' : 'pb-4'}>
                                 <div
                                     data-project-task-toolbar
                                     data-compact={projectTaskToolbarCompact ? 'true' : 'false'}
                                     hidden={isFocusMode && !selectionMode && !hasProjectSearch}
                                     className={cn(
-                                        'sticky top-0 z-20 -mx-2 mb-4 bg-background/95 px-2 shadow-sm backdrop-blur transition-[padding] duration-150 supports-[backdrop-filter]:bg-background/85',
+                                        'sticky top-0 z-20 -mx-2 bg-background/95 px-2 shadow-sm backdrop-blur transition-[padding] duration-150 supports-[backdrop-filter]:bg-background/85',
                                         projectTaskToolbarCompact ? 'py-2' : 'py-3',
                                     )}
                                 >
                                     <FocusModeFilterChip active={hasProjectSearch} onClear={() => setSearchQuery('')} t={t} />
                                     <ViewChrome>
                                         <div
-                                            className="flex flex-wrap items-center justify-between gap-3"
+                                            className="flex flex-wrap items-center justify-between gap-2"
                                             data-project-task-toolbar-row
                                         >
                                             <div

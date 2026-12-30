@@ -980,7 +980,7 @@ export const TaskItemDisplay = memo(function TaskItemDisplay({
                             <div
                                 data-task-row-ignore-double-click
                                 className={cn(
-                                    "task-item-display__actions relative z-20 flex h-7 shrink-0 items-center gap-1",
+                                    "task-item-display__actions z-20 flex h-7 shrink-0 items-center gap-1",
                                     actionsOverlay && "absolute top-0 right-0 z-10"
                                 )}
                                 onPointerDown={(e) => e.stopPropagation()}

@@ -25,3 +25,7 @@ export function applyDesktopTextSize(mode: DesktopTextSizeMode): void {
     root.dataset.textSize = mode;
     root.style.setProperty('--mindwtr-text-scale', TEXT_SCALE_BY_MODE[mode]);
 }
+
+export function getDesktopTextScale(): number {
+    return (Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 16) / 16;
+}

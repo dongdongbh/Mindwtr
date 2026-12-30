@@ -14,6 +14,7 @@ const open = async (page: Page, view: string, options: {
 } = {}) => {
     const { width = 1200, height = 800, density = 'comfortable', textSize = 'default', language = 'en' } = options;
     await page.setViewportSize({ width, height });
+    await page.addInitScript(() => localStorage.removeItem('mindwtr-data'));
     await dismissOnboarding(page);
     await page.addInitScript(([size, locale]) => {
         localStorage.setItem('mindwtr-text-size', size);
@@ -27,7 +28,10 @@ const open = async (page: Page, view: string, options: {
             ...seedTasks('Reply', 2, { status: 'waiting' }),
             { id: 'errand', title: 'Pick up the parcel', status: 'next', contexts: ['@errands'], description: 'At the counter' },
         ],
-        projects: [{ id: 'workshop', title: 'Spring workshop series' }],
+        projects: [
+            { id: 'workshop', title: 'Spring workshop series' },
+            { id: 'garden', title: 'Vegetable garden' },
+        ],
         settings: { appearance: { density, textSize } },
     });
     await page.goto(`/?view=${view}`);
@@ -175,4 +179,46 @@ test('the quick-add help shows with the add field and moves no task', async ({ p
     await expect(help).toBeVisible();
     await field.blur();
     await expect(help).toBeHidden();
+});
+
+const PROJECT_ROWS: Record<Density, { height: number; firstTask: number }> = {
+    comfortable: { height: 44, firstTask: 300 },
+    compact: { height: 36, firstTask: 285 },
+    condensed: { height: 30, firstTask: 280 },
+};
+
+for (const density of ['comfortable', 'compact', 'condensed'] as const) {
+    test(`the project list and the project page follow the ${density} density`, async ({ page }) => {
+        await open(page, 'projects', { density });
+        const rows = page.locator('[data-project-navigation-item]');
+        await expect(rows).toHaveCount(2);
+        const boxes = await rows.evaluateAll((items) => items.map((item) => item.getBoundingClientRect().y));
+        expect(boxes[1] - boxes[0]).toBe(PROJECT_ROWS[density].height);
+        const name = page.getByTitle('Spring workshop series');
+        expect(await name.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
+
+        await rows.first().click();
+        const task = page.locator('[data-project-workspace] [data-task-id^="next-step"]').first();
+        await expect(task).toBeVisible();
+        expect((await task.boundingBox())!.y).toBeLessThanOrEqual(PROJECT_ROWS[density].firstTask);
+        const heights = await page.locator('[data-project-task-toolbar-row]').locator('input, button').evaluateAll((controls) => (
+            controls.map((control) => control.getBoundingClientRect().height)
+        ));
+        expect(new Set(heights)).toEqual(new Set([32]));
+    });
+}
+
+test('the project list grows with the text size', async ({ page }) => {
+    await open(page, 'projects', { width: 1920, textSize: 'extra-large' });
+    await expect(page.locator('[data-project-navigation-root]')).toHaveJSProperty('offsetWidth', 400);
+});
+
+test('a narrow list gives the whole row to the task title', async ({ page }) => {
+    await open(page, 'next', { width: 560, waitFor: 'main [data-task-id="next-step-1"]' });
+    await page.mouse.move(0, 0);
+    const widths = await page.locator('main [data-task-id="next-step-1"]').evaluate((row) => ({
+        row: row.querySelector('.task-item-display__main')!.getBoundingClientRect().right,
+        title: row.querySelector('.task-item-display__title')!.getBoundingClientRect().right,
+    }));
+    expect(widths.row - widths.title).toBeLessThanOrEqual(4);
 });
