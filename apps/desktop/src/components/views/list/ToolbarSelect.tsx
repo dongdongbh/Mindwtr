@@ -15,7 +15,7 @@ import { useDropdownPosition } from '../../ui/use-dropdown-position';
 const TOOLBAR_SELECT_TRIGGER =
     'relative flex h-8 select-none items-center rounded-md border ps-2.5 text-xs transition-colors focus:outline-none focus:ring-2 focus:ring-primary/40';
 const TOOLBAR_SELECT_LABEL = 'text-[10px] font-medium uppercase tracking-wide text-muted-foreground';
-const TOOLBAR_SELECT_VALUE = 'min-w-0 flex-1 truncate pl-2 pr-8 text-left';
+const TOOLBAR_SELECT_VALUE = 'min-w-0 flex-1 truncate pl-2 pr-7 text-left';
 
 export type ToolbarSelectOption = {
     value: string;

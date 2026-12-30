@@ -53,7 +53,7 @@ export function ToolbarButton({ active = false, badge, children, disabled = fals
             {...aria}
             className={cn(
                 TOOLBAR_CONTROL_BASE,
-                'relative inline-flex shrink-0 items-center gap-1.5 rounded-md px-2.5',
+                'relative inline-flex shrink-0 items-center gap-1.5 rounded-md px-2',
                 active ? TOOLBAR_CONTROL_ACTIVE : TOOLBAR_CONTROL_MUTED,
                 'disabled:cursor-not-allowed disabled:opacity-50',
             )}
