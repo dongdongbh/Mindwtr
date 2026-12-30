@@ -153,6 +153,20 @@ final class NativeWindowLayoutTests: XCTestCase {
         }
     }
 
+    func testTheHeightWithoutKeyboardEndsAtTheBarTheHomeIndicatorOrTheFold() {
+        func height(_ width: CGFloat, _ height: CGFloat, below top: CGFloat) -> CGFloat {
+            NativeWindowLayout(NativeWindow(size: CGSize(width: width, height: height), top: 24, bottom: 20)).heightWithoutKeyboard(below: top)
+        }
+        XCTAssertEqual(height(1_210, 834, below: 68), 746)
+        XCTAssertEqual(height(834, 1_210, below: 68), 1_122)
+        XCTAssertEqual(height(1_000, 440, below: 68), 298)
+        XCTAssertEqual(height(500, 60, below: 68), 0)
+        XCTAssertEqual(duo(open: false, landscape: false).heightWithoutKeyboard(below: 44), 600)
+        XCTAssertEqual(duo(open: false, landscape: true).heightWithoutKeyboard(below: 44), 388)
+        XCTAssertEqual(duo(open: true, landscape: true).heightWithoutKeyboard(below: 44), 591)
+        XCTAssertEqual(duo(open: true, landscape: false, bent: true).heightWithoutKeyboard(below: 126), 329.5)
+    }
+
     func testOnlyAKeyboardNarrowerThanTheScreenAndEveryDockedKeyboardFloats() {
         let expected: [(String, CGRect, CGFloat, Bool)] = [
             ("wrong frame of the keyboard button", CGRect(x: 846.57, y: 257.36, width: 25.07, height: 17.2), 1_376, true),

@@ -44523,6 +44523,110 @@ extension FoundationUITests {
         boardTap(app, "calendar-show-completed"); waitSelected("calendar-show-completed", shown)
     }
 
+    private func calendarSearchApp(_ mode: String) -> XCUIApplication {
+        continueAfterFailure = false
+        XCUIDevice.shared.orientation = .portrait
+        let calendar = Calendar.current, today = calendar.startOfDay(for: Date())
+        let parts = calendar.dateComponents([.year, .month, .day], from: today)
+        let key = String(format: "%04d-%02d-%02d", parts.year!, parts.month!, parts.day!)
+        let tasks = (1...6).map { seedTask("search-all-\($0)", "All day \($0)", status: "next", ["startTime": key]) }
+            + (1...3).map { seedTask("search-paint-\($0)", "Paint \($0)", status: "next") }
+        let (app, _) = seededApp(seedDocument(tasks: tasks, settings: ["language": "en", "theme": "light", "weekStart": "monday",
+            "calendar": ["viewMode": mode, "showCompleted": true]]), arguments: ["-AppleLanguages", "(en-US)", "-AppleLocale", "en_US"])
+        app.launch()
+        calendarHeaderOpen(app)
+        if mode == "month" { boardTap(app, "calendar-today") }
+        return app
+    }
+
+    private func calendarSearchTurn(_ app: XCUIApplication, _ orientation: UIDeviceOrientation) {
+        XCUIDevice.shared.orientation = orientation
+        expectation(for: NSPredicate { _, _ in (app.frame.width > app.frame.height) == orientation.isLandscape }, evaluatedWith: app)
+        waitForExpectations(timeout: 20)
+    }
+
+    private func assertCalendarSearchTakesText(_ mode: String) {
+        let app = calendarSearchApp(mode); defer { app.terminate() }
+        let field = app.textFields["calendar-query"]
+        XCTAssertTrue(field.waitForExistence(timeout: 20))
+        let timeline = app.scrollViews["calendar-day-timeline"]
+        for _ in 0..<12 where !field.isHittable { timeline.swipeUp(velocity: .fast) }
+        field.tap()
+        let keyboard = app.keyboards.firstMatch
+        XCTAssertTrue(keyboard.waitForExistence(timeout: 10), "The keyboard must stay open in " + mode)
+        app.typeText("Paint")
+        XCTAssertEqual(field.value as? String, "Paint")
+        XCTAssertTrue(field.isHittable, "The field must stay visible above the keyboard in " + mode)
+        XCTAssertLessThanOrEqual(field.frame.maxY, keyboard.frame.minY)
+        let result = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Paint 1'")).firstMatch
+        let results = mode == "month" ? app.scrollViews["calendar-details"] : timeline
+        XCTAssertTrue(result.waitForExistence(timeout: 20))
+        for _ in 0..<8 where !results.frame.contains(result.frame) {
+            let missing = min(60, max(-60, results.frame.midY - result.frame.midY))
+            let start = results.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: missing)), withVelocity: .slow, thenHoldForDuration: 0.3)
+        }
+        XCTAssertTrue(results.frame.contains(result.frame) && result.isHittable, "The first result must be reachable in " + mode)
+        XCTAssertLessThanOrEqual(result.frame.maxY, keyboard.frame.minY)
+        XCTAssertEqual(field.value as? String, "Paint")
+        XCTAssertFalse(app.scrollViews["calendar-layout-scroll"].exists)
+    }
+
+    func testCalendarMonthSearchKeepsTheKeyboardOpen() { assertCalendarSearchTakesText("month") }
+
+    func testCalendarDaySearchKeepsTheKeyboardOpen() { assertCalendarSearchTakesText("day") }
+
+    func testCalendarDaySidewaysShowsTheSearchTextAboveTheKeyboard() {
+        let app = calendarSearchApp("day"); defer { app.terminate(); XCUIDevice.shared.orientation = .portrait }
+        calendarSearchTurn(app, .landscapeLeft)
+        let field = app.textFields["calendar-query"], keyboard = app.keyboards.firstMatch, tabs = app.buttons["tab-menu"]
+        XCTAssertTrue(field.waitForExistence(timeout: 20))
+        for _ in 0..<24 where !field.isHittable || field.frame.maxY > tabs.frame.minY {
+            let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.75))
+            start.press(forDuration: 0.02, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.3)))
+        }
+        field.tap()
+        XCTAssertTrue(keyboard.waitForExistence(timeout: 10))
+        app.typeText("Paint")
+        XCTAssertEqual(field.value as? String, "Paint")
+        let page = app.scrollViews["calendar-layout-scroll"]
+        expectation(for: NSPredicate { _, _ in page.frame.maxY <= keyboard.frame.minY && page.frame.contains(field.frame) }, evaluatedWith: app)
+        waitForExpectations(timeout: 5)
+        let result = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Paint 1'")).firstMatch
+        XCTAssertTrue(result.waitForExistence(timeout: 10))
+        for _ in 0..<8 where !page.frame.contains(result.frame) {
+            let start = page.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.8))
+            start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -40)), withVelocity: .slow, thenHoldForDuration: 0.3)
+        }
+        XCTAssertTrue(page.frame.contains(result.frame), "\(result.frame) in \(page.frame)")
+    }
+
+    func testCalendarDaySidewaysLeavesRoomForTheViewNames() {
+        let app = calendarSearchApp("day"); defer { app.terminate(); XCUIDevice.shared.orientation = .portrait }
+        calendarSearchTurn(app, .landscapeLeft)
+        XCTAssertGreaterThanOrEqual(app.buttons["calendar-mode-schedule"].frame.width, 60)
+    }
+
+    func testCalendarSearchSurvivesATurnWithTheKeyboardOpen() {
+        let app = calendarSearchApp("month"); defer { app.terminate(); XCUIDevice.shared.orientation = .portrait }
+        let field = app.textFields["calendar-query"], keyboard = app.keyboards.firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 20))
+        field.tap()
+        XCTAssertTrue(keyboard.waitForExistence(timeout: 10))
+        app.typeText("Pai")
+        calendarSearchTurn(app, .landscapeLeft)
+        XCTAssertTrue(keyboard.waitForExistence(timeout: 10))
+        app.typeText("nt")
+        calendarSearchTurn(app, .portrait)
+        XCTAssertTrue(keyboard.waitForExistence(timeout: 10))
+        app.typeText(" 1")
+        XCTAssertEqual(field.value as? String, "Paint 1")
+        app.typeText("\n")
+        XCTAssertTrue(keyboard.waitForNonExistence(timeout: 10))
+        XCTAssertEqual(field.value as? String, "Paint 1")
+        XCTAssertTrue(field.isHittable)
+    }
+
     func testCalendarMonthHeldSidewaysShowsFiveWeeksWithoutScroll() throws {
         continueAfterFailure = false
         let orientation = XCUIDevice.shared.orientation

@@ -524,6 +524,16 @@ extension FoundationUITests {
         search.typeText("Large")
         XCTAssertEqual(search.value as? String, "Large")
         XCTAssertTrue(search.isHittable, "The search field must stay above the keyboard")
+        for orientation in [UIDeviceOrientation.portrait, .landscapeLeft] {
+            XCUIDevice.shared.orientation = orientation
+            expectation(for: NSPredicate { _, _ in (app.frame.width > app.frame.height) == orientation.isLandscape }, evaluatedWith: app)
+            waitForExpectations(timeout: 20)
+            expectation(for: NSPredicate { _, _ in search.value(forKey: "hasKeyboardFocus") as? Bool == true }, evaluatedWith: app)
+            waitForExpectations(timeout: 10)
+            app.typeText("!")
+        }
+        XCTAssertEqual(search.value as? String, "Large!!")
+        XCTAssertTrue(search.isHittable, "The search field must stay above the keyboard after a turn")
         app.terminate()
     }
 
