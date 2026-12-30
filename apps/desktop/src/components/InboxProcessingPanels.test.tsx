@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render } from '@testing-library/react';
-import { createTaskDraft, setTaskDraftField, type Project, type Task, type TaskDraft, type TaskDraftField } from '@mindwtr/core';
+import { createTaskDraft, setTaskDraftField, type Attachment, type Project, type Task, type TaskDraft, type TaskDraftField } from '@mindwtr/core';
 
 import { LanguageProvider } from '../contexts/language-context';
+import * as attachmentTarget from '../lib/open-attachment-target';
 import { InboxProcessingQuickPanel, type InboxProcessingQuickPanelProps } from './InboxProcessingQuickPanel';
 import { InboxProcessingWizard, type InboxProcessingWizardProps, type ProcessingStep } from './InboxProcessingWizard';
 import type {
@@ -330,6 +331,43 @@ describe('InboxProcessingQuickPanel draft editing', () => {
     it('keeps the Quick/Guided switch on the one-page quick panel (#1206)', () => {
         const { getByRole } = render(<QuickPanelHarness />);
         expect(getByRole('button', { name: 'process.modeGuided' })).toBeInTheDocument();
+    });
+
+    it.each(['guided', 'quick'] as const)('does not show the link message of one item at the next item in %s mode', async (mode) => {
+        vi.spyOn(attachmentTarget, 'openAttachmentTarget').mockRejectedValueOnce(new Error('cannot open'));
+        const attachment: Attachment = {
+            id: 'link-1', kind: 'link', title: 'Broken link', uri: 'https://example.com',
+            createdAt: processingTask.createdAt, updatedAt: processingTask.updatedAt,
+        };
+        const panel = (task: Task) => mode === 'quick'
+            ? <QuickPanelHarness processingTask={task} linkAttachments={[attachment]} />
+            : <WizardHarness processingTask={task} linkAttachments={[attachment]} processingStep="refine" />;
+        const view = render(panel(processingTask));
+        fireEvent.click(view.getByRole('button', { name: /Broken link/ }));
+        expect(await view.findByRole('alert')).toBeTruthy();
+
+        view.rerender(panel({ ...processingTask, id: 'task-2', title: 'Call the bank' }));
+
+        expect(view.queryByRole('alert')).toBeNull();
+    });
+
+    it.each([
+        ['due', '13/45/2027'],
+        ['due', '12/25/27'],
+        ['delegate', '13/45/2027'],
+        ['delegate', '12/25/27'],
+    ] as const)('does not keep the %s date text %s when the item changes while the cursor is in the field', (field, typed) => {
+        const props = field === 'due'
+            ? { visibility: { ...visibility, showScheduleFields: true }, visibleScheduleFieldKeys: ['due' as const] }
+            : { executionChoice: 'delegate' as const };
+        const label = field === 'due' ? 'taskEdit.dueDateLabel' : 'process.delegateFollowUpLabel';
+        const view = render(<QuickPanelHarness {...props} />);
+        fireEvent.change(view.getByLabelText(label, { selector: 'input' }), { target: { value: typed } });
+        expect(view.getByLabelText(label, { selector: 'input' })).toHaveValue(typed);
+
+        view.rerender(<QuickPanelHarness {...props} processingTask={{ ...processingTask, id: 'task-2', title: 'Call the bank' }} />);
+
+        expect(view.getByLabelText(label, { selector: 'input' })).toHaveValue('');
     });
 
     it('saves a picture pasted into the notes through the processing importer (#1684)', async () => {
