@@ -37,7 +37,7 @@ Source: `apps/desktop/src` (Tauri + React). Labels come from `packages/core/src/
 - Filters: when a hidden filter or search narrows the list, a chip under the count shows it with a Clear button. Leaving Focus mode shows every control again with its filters unchanged.
 - Keyboard: `j`/`k` and arrows still move through tasks and `Enter` opens one. `a` or `Insert` opens quick add (in a project it keeps the project). `Ctrl+K`, `/` (Vim) or `Ctrl+S` (Emacs) opens search. `Ctrl+Shift+D` toggles details. Standard style `x` selects a task. Process Inbox, Mind Sweep, Filters, Sort, Group, Focus only, the per-view search box, Select in Vim and Emacs, leaving Select mode, the Review start buttons and the project Details, More and Project Notes controls have no shortcut; leave Focus mode to use them. Toggling Focus mode while one of those controls has focus moves focus to the main content.
 - Selectors: `focus-mode-filter-chip`
-- Code: `apps/desktop/src/components/views/list/ViewChrome.tsx`, `apps/desktop/src/components/views/list/ViewHeaderActions.tsx`, `apps/desktop/src/store/ui-store.ts`, `apps/desktop/src/components/Layout.tsx`
+- Code: `apps/desktop/src/components/views/list/ViewChrome.tsx`, `apps/desktop/src/components/views/list/list-toolbar.tsx`, `apps/desktop/src/store/ui-store.ts`, `apps/desktop/src/components/Layout.tsx`
 - Checks: `e2e/focus-mode-chrome.spec.ts`, `apps/desktop/src/components/views/ListView.test.tsx`, `apps/desktop/src/components/views/AgendaView.test.tsx`, `apps/desktop/src/components/views/ContextsView.test.tsx`, `apps/desktop/src/components/views/ReviewView.test.tsx`, `apps/desktop/src/components/views/projects/ProjectWorkspace.selection.test.tsx`, `apps/desktop/src/components/views/projects/ProjectDetailsHeader.test.tsx`
 
 ## Focus
@@ -288,17 +288,17 @@ Source: `apps/desktop/src` (Tauri + React). Labels come from `packages/core/src/
 
 ## Page header and toolbar
 
-- Reach: The title at the top of every view, with its count beside it. The controls stand in the same row (Focus, Review, Board) or in the row under it (lists, Archived).
+- Reach: The title at the top of every view, with its count beside it. The controls stand in the same row (Focus, Board, Timeline, saved searches) or in the row under it (lists, Review, Calendar, Archived, Trash). In History, the Done and Archived tabs stand at the end of the title row.
 - Code: `apps/desktop/src/components/ui/PageHeader.tsx`, `apps/desktop/src/hooks/use-icons-when-tight.ts`, `apps/desktop/src/components/Layout.tsx`
 - Checks: `e2e/desktop-spacing.spec.ts`, `apps/desktop/src/hooks/use-icons-when-tight.test.tsx`
-- Notes: Every view starts at the left edge of the content area, so the title keeps its place at every window width. When the labels of a toolbar do not fit in one row, Sort and Group first drop their name and keep their value (`data-tight="names"`); then all buttons show only their icon (`data-tight="icons"`). The name stays for screen readers and in the tooltip, with the value when a sort, group or filter is set. The header does not change with the density.
+- Notes: Every view starts at the left edge of the content area, so the title keeps its place at every window width. When the labels of a toolbar do not fit in one row, Sort and Group first drop their name and keep their value (`data-tight="names"`); then all buttons show only their icon (`data-tight="icons"`). The name stays for screen readers and in the tooltip, with the value when a sort, group or filter is set. The header does not change with the density. Every control is at least 24 px in each direction; a smaller one gets the rest through `hit-area` in `apps/desktop/src/index.css`.
 
 ## List presentation
 
 - Reach: Any task list › Show details / Hide details. Settings › General › Look & Feel › Density.
 - Shortcuts: `Ctrl+Shift+D` toggles details, `Ctrl+Shift+C` toggles density (`Cmd` on macOS).
-- Code: `apps/desktop/src/components/views/list/ViewHeaderActions.tsx`, `apps/desktop/src/lib/density.ts`
-- Checks: `e2e/desktop-direct-controls.spec.ts`, `e2e/list-density-layout.spec.ts`, `e2e/desktop-spacing.spec.ts`, `apps/desktop/src/components/views/list/ViewHeaderActions.test.tsx`
+- Code: `apps/desktop/src/components/views/list/list-toolbar.tsx`, `apps/desktop/src/lib/density.ts`
+- Checks: `e2e/desktop-direct-controls.spec.ts`, `e2e/list-density-layout.spec.ts`, `e2e/desktop-spacing.spec.ts`, `apps/desktop/src/components/views/list/list-toolbar.test.tsx`
 - Notes: A task row is 60, 46 or 36 px high (comfortable, compact, condensed), and 80, 64 or 52 px with a line of details. The density sits as `data-density` on the root element; the sizes are variables in `apps/desktop/src/index.css`. A status badge that repeats the list (the status of the list, or Next in Focus) stays hidden until the pointer or the keyboard is on the row.
 
 ## Group by due date

@@ -50,7 +50,7 @@ export function InboxProcessingLinks({ t, attachments, onAddLinks }: InboxProces
             <button
                 type="button"
                 onClick={() => setShowPrompt(true)}
-                className="inline-flex items-center gap-1 rounded px-1 py-1 text-xs text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                className="inline-flex min-h-6 items-center gap-1 rounded px-1 py-1 text-xs text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
             >
                 <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                 {t('attachments.addLink')}

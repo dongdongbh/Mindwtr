@@ -32,7 +32,7 @@ export function ProjectCalendarReference({ project, readOnly, t, pickerRequested
     };
     const disabled = readOnly || project.status === 'archived' || saving;
     const actionClass = 'min-h-8 rounded-md border border-border px-3 py-1 text-sm hover:bg-muted/40 disabled:opacity-50';
-    return <div className="space-y-2 border-b border-divider py-3" data-testid="project-calendar-reference">
+    return <div className="space-y-2 pt-3" data-testid="project-calendar-reference">
         {reference && details && <>
             <h3 className="flex items-center gap-2 text-sm font-medium"><Calendar className="h-4 w-4" aria-hidden="true" />{t('projects.calendarTitle')}</h3>
             <p className="text-xs text-muted-foreground">{t('projects.calendarScheduled')}</p>

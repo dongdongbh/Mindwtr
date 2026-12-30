@@ -88,3 +88,8 @@ Changes collected since the latest stable release.
 - Desktop, Projects: the project list follows the density setting and grows with the text size, so more names fit without "…". The head of a project is lower: its title, Details and Add Task share one row, and all controls above the tasks have one height. The space around its section titles follows the density, and the task circles have the same size as in the other lists. (#1734)
 - Desktop, Board: every task is a card with an edge, and the empty space between cards is gone, so a column shows more tasks. (#1734)
 - Desktop: the sidebar rows follow the density setting. When not all views fit, a soft shadow at the edge shows that more follow. (#1734)
+- Desktop: labels, links, badges and hints are now easier to read in every theme. Their colors stay the same family but are a little darker on light themes and a little lighter on dark themes. (#1734)
+- Desktop, History: the Done and Archived tabs now stand beside the title, so the list starts higher. Review, Calendar, Timeline, Trash and saved searches now use the same buttons as the other lists. (#1734)
+- Desktop: the filter panel and the bar for selected tasks are lower, and selecting tasks no longer moves their titles. (#1734)
+- Desktop, Settings: Sync no longer shows its name twice, and all pages use the same spacing. (#1734)
+- Desktop: small buttons, such as close buttons, checklist circles, project and context badges and switches, are easier to hit. In the weekly review, Mind Sweep shows once in the first step, and tasks have a line between them. (#1734)

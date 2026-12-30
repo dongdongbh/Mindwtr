@@ -130,7 +130,7 @@ function SortableChecklistRow({
             title={dragLabel}
             onClick={(event) => event.stopPropagation()}
             className={cn(
-                'flex h-5 w-5 shrink-0 items-center justify-center rounded-md',
+                'hit-area flex h-5 w-5 shrink-0 items-center justify-center rounded-md',
                 'border border-transparent text-muted-foreground opacity-100 transition-colors',
                 'hover:border-border hover:bg-muted/70 hover:text-foreground',
                 'focus:opacity-100 focus:outline-none focus:ring-2 focus:ring-primary/30',
@@ -399,7 +399,7 @@ export function ChecklistField({
                                                     commitChecklistUpdate(newList);
                                                 }}
                                                 className={cn(
-                                                    'w-4 h-4 shrink-0 border rounded flex items-center justify-center transition-colors',
+                                                    'hit-area w-4 h-4 shrink-0 border rounded flex items-center justify-center transition-colors',
                                                     item.isCompleted
                                                         ? 'bg-primary border-primary text-primary-foreground'
                                                         : 'border-muted-foreground hover:border-primary'

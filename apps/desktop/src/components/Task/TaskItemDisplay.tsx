@@ -543,7 +543,7 @@ export const TaskItemDisplay = memo(function TaskItemDisplay({
                 }}
                 title={editCompletedAtLabel}
                 aria-label={editCompletedAtLabel}
-                className="rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 hover:opacity-80 transition-opacity"
+                className="hit-area rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 hover:opacity-80 transition-opacity"
             >
                 {badge}
             </button>
@@ -630,7 +630,7 @@ export const TaskItemDisplay = memo(function TaskItemDisplay({
                         label={dueDisplay?.label ?? safeFormatDate(task.dueDate, hasTimeComponent(task.dueDate) ? 'Pp' : 'P')}
                         ariaLabel={exactDue}
                         title={exactDue}
-                        className={cn(getUrgencyColor(task), isStagnant && "text-muted-foreground/70")}
+                        className={cn(getUrgencyColor(task), isStagnant && "text-muted-foreground")}
                     />
                     {isStagnant && (
                         <MetadataBadge
@@ -772,8 +772,8 @@ export const TaskItemDisplay = memo(function TaskItemDisplay({
             aria-label={quickActionIsPromote ? t('status.next') : tFallback(t, 'review.markDone', 'Mark Done')}
             className={cn(
                 quickActionIsPromote
-                    ? "text-info hover:text-info/80 p-1 rounded hover:bg-info/20"
-                    : "text-muted-foreground p-0.5 rounded-full focus:outline-none focus-visible:text-foreground focus-visible:ring-2 focus-visible:ring-primary/40",
+                    ? "hit-area text-info hover:text-info/80 p-1 rounded hover:bg-info/20"
+                    : "hit-area text-muted-foreground p-0.5 rounded-full focus:outline-none focus-visible:text-foreground focus-visible:ring-2 focus-visible:ring-primary/40",
             )}
         >
             {quickActionIsPromote ? <ArrowRight className="w-4 h-4" /> : <Circle className="w-5 h-5" strokeWidth={1.5} />}
@@ -791,7 +791,7 @@ export const TaskItemDisplay = memo(function TaskItemDisplay({
             }}
             title={tFallback(t, 'task.markNotDone', 'Mark as not done')}
             aria-label={tFallback(t, 'review.markDone', 'Mark Done')}
-            className="p-0.5 rounded-full text-success hover:text-success/80 hover:bg-muted/50 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+            className="hit-area p-0.5 rounded-full text-success hover:text-success/80 hover:bg-muted/50 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
         >
             <CheckCircle2 className="w-5 h-5" />
         </button>
@@ -995,7 +995,7 @@ export const TaskItemDisplay = memo(function TaskItemDisplay({
                                         }}
                                         title={pomodoroQuickStartTitle}
                                         aria-label={pomodoroQuickStartTitle}
-                                        className="opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity text-muted-foreground hover:text-primary p-1 rounded hover:bg-muted/50 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 inline-flex items-center gap-0.5"
+                                        className="hit-area opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity text-muted-foreground hover:text-primary p-1 rounded hover:bg-muted/50 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 inline-flex items-center gap-0.5"
                                     >
                                         <Play className="w-4 h-4" />
                                         {pomodoroQuickStart.sessionCount > 0 && (
@@ -1016,7 +1016,7 @@ export const TaskItemDisplay = memo(function TaskItemDisplay({
                                     }}
                                     aria-label={tFallback(t, 'task.copyTaskLink', 'Copy Mindwtr link')}
                                     title={tFallback(t, 'task.copyTaskLink', 'Copy Mindwtr link')}
-                                    className="opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity text-muted-foreground hover:text-foreground p-1 rounded hover:bg-muted/50 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                                    className="hit-area opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity text-muted-foreground hover:text-foreground p-1 rounded hover:bg-muted/50 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
                                 >
                                     <Link2 className="w-4 h-4" />
                                 </button>
@@ -1033,7 +1033,7 @@ export const TaskItemDisplay = memo(function TaskItemDisplay({
                                         aria-expanded={quickActionsOpen}
                                         aria-label={moreOptionsLabel}
                                         title={moreOptionsLabel}
-                                        className="opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity text-muted-foreground hover:text-foreground p-1 rounded hover:bg-muted/50 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                                        className="hit-area opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity text-muted-foreground hover:text-foreground p-1 rounded hover:bg-muted/50 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
                                     >
                                         <MoreHorizontal className="w-4 h-4" />
                                     </button>
@@ -1045,7 +1045,7 @@ export const TaskItemDisplay = memo(function TaskItemDisplay({
                                             onClick={onDuplicate}
                                             aria-label={t('taskEdit.duplicateTask')}
                                             title={t('taskEdit.duplicateTask')}
-                                            className="opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity text-muted-foreground hover:text-foreground p-1 rounded hover:bg-muted/50 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                                            className="hit-area opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity text-muted-foreground hover:text-foreground p-1 rounded hover:bg-muted/50 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
                                         >
                                             <Copy className="w-4 h-4" />
                                         </button>
@@ -1054,7 +1054,7 @@ export const TaskItemDisplay = memo(function TaskItemDisplay({
                                             onClick={() => (task.status === 'done' && onReopenCompleted ? onReopenCompleted() : onStatusChange(readOnlyRestoreStatus))}
                                             aria-label={readOnlyRestoreLabel}
                                             title={readOnlyRestoreLabel}
-                                            className="opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity text-muted-foreground hover:text-foreground p-1 rounded hover:bg-muted/50 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                                            className="hit-area opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity text-muted-foreground hover:text-foreground p-1 rounded hover:bg-muted/50 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
                                         >
                                             <RotateCcw className="w-4 h-4" />
                                         </button>
@@ -1062,7 +1062,7 @@ export const TaskItemDisplay = memo(function TaskItemDisplay({
                                             onClick={onDelete}
                                             aria-label={t('task.aria.delete')}
                                             title={t('task.aria.delete')}
-                                            className="opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity text-muted-foreground hover:text-muted-foreground/70 p-1 rounded hover:bg-muted/50 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                                            className="hit-area opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity text-muted-foreground hover:text-foreground p-1 rounded hover:bg-muted/50 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
                                         >
                                             <Trash2 className="w-4 h-4" />
                                         </button>
@@ -1274,7 +1274,7 @@ export const TaskItemDisplay = memo(function TaskItemDisplay({
                                         >
                                             <button
                                                 type="button"
-                                                className="shrink-0 flex h-4 items-center justify-center"
+                                                className="hit-area shrink-0 flex h-4 items-center justify-center"
                                                 onClick={(event) => {
                                                     event.stopPropagation();
                                                     toggleChecklistItem(item.isCompleted, index);
@@ -1308,7 +1308,7 @@ export const TaskItemDisplay = memo(function TaskItemDisplay({
                                                     }}
                                                     aria-label={`${deleteChecklistItemLabel}: ${item.title}`}
                                                     title={deleteChecklistItemLabel}
-                                                    className="shrink-0 ml-auto flex h-4 w-4 items-center justify-center rounded text-muted-foreground opacity-0 transition-opacity hover:text-destructive group-hover/checklist-item:opacity-100 group-focus-within/checklist-item:opacity-100 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                                                    className="shrink-0 hit-area ml-auto flex h-4 w-4 items-center justify-center rounded text-muted-foreground opacity-0 transition-opacity hover:text-destructive group-hover/checklist-item:opacity-100 group-focus-within/checklist-item:opacity-100 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
                                                 >
                                                     <X className="h-3 w-3" aria-hidden="true" />
                                                 </button>
@@ -1324,7 +1324,7 @@ export const TaskItemDisplay = memo(function TaskItemDisplay({
                                                 event.stopPropagation();
                                                 setHideDoneChecklistItems(!hideDoneChecklistItems);
                                             }}
-                                            className="rounded px-1.5 py-0.5 text-xs text-muted-foreground transition-colors hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                                            className="min-h-6 rounded px-1.5 py-0.5 text-xs text-muted-foreground transition-colors hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
                                         >
                                             {t(hideDoneChecklistItems ? 'checklist.showDone' : 'checklist.hideDone').replace('{{count}}', String(doneChecklistItemCount))}
                                         </button>
@@ -1365,7 +1365,7 @@ export const TaskItemDisplay = memo(function TaskItemDisplay({
                                                 }}
                                                 placeholder={addChecklistItemLabel}
                                                 aria-label={addChecklistItemLabel}
-                                                className="min-w-0 flex-1 bg-transparent text-xs text-foreground placeholder:text-muted-foreground/70 focus:outline-none"
+                                                className="min-w-0 flex-1 bg-transparent text-xs text-foreground placeholder:text-muted-foreground focus:outline-none"
                                             />
                                         </div>
                                     )}

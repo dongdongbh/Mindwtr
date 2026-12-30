@@ -541,7 +541,7 @@ export function InboxProcessingQuickPanel({
             className="bg-card border border-border rounded-xl overflow-visible"
             onKeyDown={handlePanelKeyDown}
         >
-            <div className="flex items-center justify-between gap-3 px-5 py-3.5">
+            <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 px-6 py-2.5">
                 <div className="flex items-center gap-2.5 min-w-0">
                     <h3 className="font-semibold text-[15px] truncate inline-flex items-center gap-2">
                         <ClipboardList className="w-4 h-4 text-muted-foreground shrink-0" aria-hidden="true" />
@@ -557,7 +557,7 @@ export function InboxProcessingQuickPanel({
                             type="button"
                             onClick={() => onModeChange('guided')}
                             className={cn(
-                                'px-2.5 py-1 rounded-md text-xs font-medium transition-colors',
+                                'min-h-6 px-2.5 py-1 rounded-md text-xs font-medium transition-colors',
                                 processingMode === 'guided'
                                     ? 'bg-primary text-primary-foreground'
                                     : 'text-muted-foreground hover:text-foreground'
@@ -569,7 +569,7 @@ export function InboxProcessingQuickPanel({
                             type="button"
                             onClick={() => onModeChange('quick')}
                             className={cn(
-                                'px-2.5 py-1 rounded-md text-xs font-medium transition-colors',
+                                'min-h-6 px-2.5 py-1 rounded-md text-xs font-medium transition-colors',
                                 processingMode === 'quick'
                                     ? 'bg-primary text-primary-foreground'
                                     : 'text-muted-foreground hover:text-foreground'
@@ -581,7 +581,7 @@ export function InboxProcessingQuickPanel({
                     <button
                         type="button"
                         onClick={onSkip}
-                        className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground transition-colors"
+                        className="flex min-h-6 items-center gap-1 text-xs text-muted-foreground hover:text-foreground transition-colors"
                     >
                         {t('inbox.skip')} <ArrowRight className="w-3.5 h-3.5" />
                     </button>
@@ -589,7 +589,7 @@ export function InboxProcessingQuickPanel({
                         type="button"
                         onClick={onClose}
                         aria-label={t('common.close')}
-                        className="text-muted-foreground hover:text-foreground"
+                        className="hit-area text-muted-foreground hover:text-foreground"
                     >
                         <X className="w-4 h-4" />
                     </button>
@@ -598,7 +598,7 @@ export function InboxProcessingQuickPanel({
 
             <div className="h-px bg-border" />
 
-            <div className="px-6 py-5 space-y-5">
+            <div className="px-6 pb-5 pt-4 space-y-4">
                 <div className="space-y-1">
                     {isReturningItem && (
                         <div className="flex flex-col items-center gap-1 pb-1">
@@ -985,8 +985,8 @@ export function InboxProcessingQuickPanel({
                 ) : null}
 
                 <div className="h-px bg-border -mx-6" />
-                <div className="flex items-center justify-between gap-4 -mx-6 -mb-5 px-5 py-3.5">
-                        <p className="text-xs text-muted-foreground">
+                <div className="flex items-center justify-between gap-4 -mx-6 !mt-0 !-mb-5 px-6 py-2.5">
+                    <p className="text-xs text-muted-foreground">
                         {actionabilityChoice === 'actionable'
                             ? t('process.quickApplyHint')
                             : t('process.quickMoveHint')}

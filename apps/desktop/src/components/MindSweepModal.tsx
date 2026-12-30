@@ -103,7 +103,7 @@ export function MindSweepModal({ isOpen, onClose, t, addTask }: MindSweepModalPr
                     <button
                         onClick={onClose}
                         aria-label={t('mindSweep.close')}
-                        className="text-muted-foreground hover:text-foreground transition-colors"
+                        className="hit-area text-muted-foreground hover:text-foreground transition-colors"
                     >
                         <X className="w-5 h-5" />
                     </button>

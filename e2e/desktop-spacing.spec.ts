@@ -39,7 +39,7 @@ const open = async (page: Page, view: string, options: {
     await page.evaluate(() => document.fonts.ready);
 };
 
-const VIEWS = ['agenda', 'inbox', 'next', 'waiting', 'projects', 'contexts', 'board', 'review', 'calendar', 'settings'];
+const VIEWS = ['agenda', 'inbox', 'next', 'waiting', 'projects', 'contexts', 'board', 'review', 'calendar', 'timeline', 'done', 'archived', 'trash', 'settings'];
 
 for (const width of [1200, 2560]) {
     test(`the page title has one place and one size in every view (${width} px)`, async ({ page }) => {
@@ -389,4 +389,69 @@ test.describe('on a touch screen', () => {
         await page.locator('main').getByRole('combobox', { name: 'Add Task' }).tap();
         await expect(page.getByRole('button', { name: 'Quick Add syntax help' })).toBeVisible();
     });
+});
+
+const smallTargets = (page: Page) => page.evaluate(() => {
+    const target = (element: Element) => {
+        const { width, height } = (element.closest('label') ?? element).getBoundingClientRect();
+        const hitArea = getComputedStyle(element, '::before');
+        const extended = hitArea.content !== 'none' && hitArea.position === 'absolute';
+        return {
+            width: Math.max(width, extended ? parseFloat(hitArea.width) || 0 : 0),
+            height: Math.max(height, extended ? parseFloat(hitArea.height) || 0 : 0),
+        };
+    };
+    return [...document.querySelectorAll('button, [role=button], a[href], input, select')]
+        .filter((element) => element.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && !element.closest('.sr-only, p'))
+        .filter((element) => element.getBoundingClientRect().width > 1)
+        .map((element) => ({ name: element.getAttribute('aria-label') ?? element.textContent, ...target(element) }))
+        .filter(({ width, height }) => Math.round(width) < 24 || Math.round(height) < 24);
+});
+
+for (const [density, textSize] of [['comfortable', 'default'], ['condensed', 'default'], ['condensed', 'small']] as const) {
+    test(`every control is at least 24 px in each direction (${density}, ${textSize} text)`, async ({ page }) => {
+        test.slow();
+        const small: Record<string, unknown> = {};
+        for (const view of VIEWS) {
+            await open(page, view, { density, textSize });
+            small[view] = await smallTargets(page);
+        }
+        for (const name of ['GTD', 'Manage', 'Notifications', 'Sync', 'Data', 'Integrations', 'AI assistant', 'Advanced', 'About']) {
+            await page.getByRole('button', { name, exact: true }).click();
+            await expect(page.getByRole('heading', { name, level: 2 })).toBeVisible();
+            small[name] = await smallTargets(page);
+        }
+        await open(page, 'next', { density, textSize });
+        await page.getByText('Pick up the parcel', { exact: true }).dblclick();
+        await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeVisible();
+        small.editor = await smallTargets(page);
+        expect(Object.entries(small).filter(([, controls]) => (controls as unknown[]).length > 0)).toEqual([]);
+    });
+}
+
+test('Settings › Sync says each name once', async ({ page }) => {
+    await open(page, 'settings');
+    await page.getByRole('button', { name: 'Sync', exact: true }).click();
+    const main = page.locator('#main-content');
+    await expect(main.getByRole('heading', { name: 'Sync', exact: true })).toHaveCount(1);
+    await expect(main.getByText('Settings sync options', { exact: true })).toHaveCount(1);
+});
+
+test('the weekly review offers Mind Sweep once and lines up with its title', async ({ page }) => {
+    await open(page, 'review');
+    await page.getByRole('button', { name: 'Start weekly review', exact: true }).click();
+    const dialog = page.getByRole('dialog');
+    await expect(dialog.getByRole('button', { name: 'Mind Sweep', exact: true })).toHaveCount(1);
+    const { left: bodyLeft, right: bodyRight } = await dialog.getByRole('heading', { name: 'Inbox Zero Goal' }).evaluate((heading) => heading.parentElement!.getBoundingClientRect().toJSON());
+    const { left: ruleLeft, right: ruleRight } = await dialog.getByRole('heading', { level: 1 }).evaluate((heading) => heading.parentElement!.getBoundingClientRect().toJSON());
+    expect([bodyLeft, bodyRight]).toEqual([ruleLeft, ruleRight]);
+});
+
+test('selecting tasks moves no title', async ({ page }) => {
+    await open(page, 'next');
+    const title = page.getByText('Pick up the parcel', { exact: true });
+    const before = await title.boundingBox();
+    await page.getByRole('button', { name: 'Select', exact: true }).click();
+    await expect(page.getByRole('checkbox', { name: 'Select task' }).first()).toBeVisible();
+    expect(Math.round((await title.boundingBox())!.x)).toBe(Math.round(before!.x));
 });

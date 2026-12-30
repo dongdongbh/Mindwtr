@@ -221,7 +221,7 @@ test('a short typed due date commits when its row popover closes from an outside
     await page.getByText('Book the plumber', { exact: true }).dblclick();
     await page.getByRole('button', { name: /^Due Date/ }).click();
     await page.getByRole('dialog', { name: 'Due Date' }).getByLabel('Due date', { exact: true }).fill('12/25/27');
-    await page.getByText(/^Captured/).click();
+    await page.getByText(/^Captured/).click({ position: { x: 20, y: 8 } });
     await expect(page.getByRole('dialog', { name: 'Due Date' })).toHaveCount(0);
     await expect(page.getByRole('button', { name: /^Due Date/ })).toContainText('12/25/2027');
     await page.getByRole('button', { name: 'Save', exact: true }).click();

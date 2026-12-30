@@ -829,7 +829,7 @@ describe('TaskItemEditor two-column resizing and flexible field sections (#1635)
         const due = getByRole('button', { name: /^Due Date/ });
         const priority = getByRole('button', { name: /^Priority/ });
         expect(status).toHaveTextContent('Waiting');
-        expect(status.querySelector('[data-row-value]')).toHaveClass('text-[hsl(var(--status-waiting))]');
+        expect(status.querySelector('[data-row-value]')).toHaveClass('text-status-waiting');
         expect(due.querySelector('[data-row-value]')).toHaveClass('text-destructive');
         expect(priority).toHaveTextContent('High');
         expect(priority.querySelector('[data-priority-flag="high"]')).toBeInTheDocument();
@@ -1050,7 +1050,7 @@ describe('TaskItemEditor Status buttons when the row has room (#1302)', () => {
 
         const next = within(group).getByRole('button', { name: 'Next' });
         expect(next).toHaveAttribute('aria-pressed', 'true');
-        expect(next).toHaveClass('text-[hsl(var(--status-next))]', 'border-[hsl(var(--status-next))]');
+        expect(next).toHaveClass('text-status-next', 'border-[hsl(var(--status-next))]');
         expect(next).not.toHaveClass('bg-primary');
         expect(within(group).getByRole('button', { name: 'Waiting' })).toHaveAttribute('aria-pressed', 'false');
 
@@ -1089,7 +1089,7 @@ describe('TaskItemEditor Status buttons when the row has room (#1302)', () => {
         expect(waiting).toHaveAttribute('aria-pressed', 'false');
         const next = within(group).getByRole('button', { name: 'Next' });
         expect(next).toHaveAttribute('aria-pressed', 'true');
-        expect(next).toHaveClass('text-[hsl(var(--status-next))]');
+        expect(next).toHaveClass('text-status-next');
         expect(queryByRole('button', { name: /^Status/ })).toBeNull();
 
         resizeRow(260);

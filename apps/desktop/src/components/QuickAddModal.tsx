@@ -1379,7 +1379,7 @@ export function QuickAddModal({ standaloneWindow = false }: QuickAddModalProps) 
                         onClick={() => setCaptureMode('text')}
                         disabled={captureModeLocked}
                         className={cn(
-                            'px-3 py-1 text-xs rounded-md transition-colors',
+                            'min-h-6 px-3 py-1 text-xs rounded-md transition-colors',
                             captureMode === 'text' ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground',
                             captureModeLocked && 'cursor-not-allowed opacity-50',
                         )}
@@ -1392,7 +1392,7 @@ export function QuickAddModal({ standaloneWindow = false }: QuickAddModalProps) 
                         disabled={isSandboxMode() || captureModeLocked}
                         title={isSandboxMode() ? t('sandbox.unavailable') : undefined}
                         className={cn(
-                            'px-3 py-1 text-xs rounded-md transition-colors',
+                            'min-h-6 px-3 py-1 text-xs rounded-md transition-colors',
                             captureMode === 'audio' ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground',
                             captureModeLocked && 'cursor-not-allowed opacity-50',
                         )}
@@ -1434,7 +1434,7 @@ export function QuickAddModal({ standaloneWindow = false }: QuickAddModalProps) 
                         disabled={isSubmitting}
                         tabIndex={-1}
                         aria-label={t('common.close')}
-                        className="text-sm text-muted-foreground hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50"
+                        className="hit-area text-sm text-muted-foreground hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50"
                     >
                         Esc
                     </button>

@@ -159,6 +159,7 @@ export function ProjectDetailsFields({
                         {t('projects.statusLabel')}
                     </label>
                     <select
+                        aria-label={t('projects.statusLabel')}
                         value={status}
                         onChange={(e) => onChangeStatus(e.target.value as Project['status'])}
                         className="h-8 w-full rounded-md border border-border bg-background px-2 text-sm text-foreground disabled:cursor-not-allowed disabled:opacity-60"
@@ -199,6 +200,7 @@ export function ProjectDetailsFields({
                             {resolveText('projects.sequentialScope', 'Sequential Scope')}
                         </label>
                         <select
+                            aria-label={resolveText('projects.sequentialScope', 'Sequential Scope')}
                             value={resolvedSequentialScope}
                             onChange={(e) => onSequentialScopeChange(e.target.value as Project['sequentialScope'])}
                             className="h-8 w-full rounded-md border border-border bg-background px-2 text-sm text-foreground"
@@ -221,6 +223,7 @@ export function ProjectDetailsFields({
                     <div className="flex flex-wrap items-center gap-2">
                         <select
                             key={`${project.id}-area`}
+                            aria-label={t('projects.areaLabel')}
                             value={selectedAreaId}
                             onChange={(e) => onAreaChange(e.target.value)}
                             className="h-8 min-w-0 flex-1 rounded-md border border-border bg-background px-2 text-sm text-foreground"

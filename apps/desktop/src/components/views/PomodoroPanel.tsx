@@ -235,7 +235,7 @@ export function PomodoroPanel({ tasks }: PomodoroPanelProps) {
                             type="button"
                             onClick={() => handleApplyPreset(preset.focusMinutes, preset.breakMinutes)}
                             className={cn(
-                                'text-xs px-2.5 py-1 rounded-full border transition-colors',
+                                'min-h-6 text-xs px-2.5 py-1 rounded-full border transition-colors',
                                 active
                                     ? 'bg-primary text-primary-foreground border-primary'
                                     : 'bg-muted/50 text-muted-foreground border-border hover:bg-muted'

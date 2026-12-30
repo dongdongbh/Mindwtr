@@ -1573,7 +1573,7 @@ export function ProjectWorkspace({
                     onClick={() => toggleSection(group.section)}
                     aria-expanded={!isCollapsed}
                     data-fold-toggle={getSectionContainerId(group.section.id)}
-                    className="project-section-title flex min-w-0 items-center gap-3 text-base font-semibold"
+                    className="project-section-title flex min-h-6 min-w-0 items-center gap-3 text-base font-semibold"
                 >
                     {isCollapsed ? (
                         <ChevronRight className="h-4 w-4 flex-none text-muted-foreground" />
@@ -2160,7 +2160,7 @@ export function ProjectWorkspace({
                             ref={projectScrollRef}
                             data-project-scroll-container
                             onScroll={handleProjectScroll}
-                            className="flex-1 min-h-0 overflow-y-auto pr-2"
+                            className="flex-1 min-h-0 overflow-y-auto -me-2 pe-2"
                         >
                             {(isCreatingProject || isProjectDeleting || isAreaCreating) && (
                                 <div className="mb-4 rounded-lg border border-divider bg-muted/30 px-3 py-2 text-xs text-muted-foreground">

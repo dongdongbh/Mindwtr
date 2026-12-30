@@ -979,7 +979,7 @@ export function Layout({
                                     const inactiveIconClass = tone === 'primary'
                                         ? 'text-primary/80'
                                         : tone === 'recessed'
-                                            ? 'text-muted-foreground/80'
+                                            ? 'text-muted-foreground'
                                             : 'text-muted-foreground';
                                     const itemWeightClass = isActiveItem
                                         ? 'font-medium'
@@ -1036,7 +1036,7 @@ export function Layout({
                     </nav>
                 </div>
 
-                <div className="mt-auto border-t border-divider px-2 py-1.5" data-sidebar-footer>
+                <div className="mt-auto border-t border-divider py-1.5" data-sidebar-footer>
                     <div className={cn(isCollapsed && "flex flex-col items-center")}>
                         <SidebarWorkspaceSwitcher collapsed={isCollapsed} />
                     </div>
@@ -1047,7 +1047,7 @@ export function Layout({
                                 onClick={() => onViewChange('settings')}
                                 className={cn(
                                     "group relative w-full rounded-md text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:ring-inset",
-                                    isCollapsed ? "flex h-10 items-center justify-center px-0" : "h-9 min-w-0 flex-1 pl-2 pr-0.5",
+                                    isCollapsed ? "flex h-10 items-center justify-center px-0" : "h-9 min-w-0 flex-1 px-2.5",
                                     currentView === 'settings'
                                         ? "bg-primary/5 text-primary"
                                         : "text-muted-foreground hover:bg-accent/70 hover:text-accent-foreground"
@@ -1056,7 +1056,7 @@ export function Layout({
                                 title={isCollapsed && !syncOff ? `${t('nav.settings')}\n${syncStatusDescription}` : t('nav.settings')}
                                 aria-label={isCollapsed && !syncOff ? `${t('nav.settings')}. ${syncStatusDescription}` : t('nav.settings')}
                             >
-                                <span className="flex min-w-0 items-center gap-2 text-sm font-medium">
+                                <span className="flex min-w-0 items-center gap-2.5 text-sm font-medium">
                                     <Settings className="h-4 w-4 shrink-0" />
                                     {!isCollapsed && <span className="truncate">{t('nav.settings')}</span>}
                                 </span>

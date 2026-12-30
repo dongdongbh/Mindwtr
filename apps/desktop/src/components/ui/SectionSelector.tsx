@@ -157,11 +157,11 @@ export function SectionSelector({
                     }
                 }}
                 aria-label={ariaLabel}
-                className={cn('w-full flex items-center justify-between text-xs bg-muted/50 border border-border rounded px-2 py-1 text-foreground', controlClassName)}
+                className={cn('w-full min-h-7 flex items-center justify-between text-xs bg-muted/50 border border-border rounded px-2 py-1 text-foreground', controlClassName)}
                 aria-haspopup="listbox"
                 aria-expanded={open}
             >
-                <span className={cn('truncate', !selected && 'text-muted-foreground/70')}>{selected?.title ?? placeholder}</span>
+                <span className={cn('truncate', !selected && 'text-muted-foreground')}>{selected?.title ?? placeholder}</span>
                 <ChevronDown className="h-3.5 w-3.5 opacity-70" />
             </button>
             {open && (

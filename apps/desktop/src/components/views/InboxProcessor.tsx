@@ -27,6 +27,7 @@ type InboxProcessorProps = {
     isProcessing: boolean;
     setIsProcessing: (value: boolean) => void;
     onOpenMindSweep?: () => void;
+    showMindSweep?: boolean;
     startSlot?: HTMLElement | null;
 };
 
@@ -46,6 +47,7 @@ export function InboxProcessor({
     isProcessing,
     setIsProcessing,
     onOpenMindSweep,
+    showMindSweep = true,
     startSlot,
 }: InboxProcessorProps) {
     const {
@@ -85,11 +87,11 @@ export function InboxProcessor({
                 <Play className="h-4 w-4" aria-hidden="true" />
                 {t('process.btn')} ({inboxCount})
             </button>
-            {onOpenMindSweep ? (
+            {showMindSweep && (onOpenMindSweep ? (
                 <MindSweepTrigger t={t} onOpen={onOpenMindSweep} variant="secondary" />
             ) : (
                 <MindSweepLauncher t={t} addTask={addTask} variant="secondary" />
-            )}
+            ))}
         </div>
     );
 
