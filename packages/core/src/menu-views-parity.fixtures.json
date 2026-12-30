@@ -1,20 +1,7 @@
 {
  "provenance": {
-  "energySortAdjustment": "2026-12-20 (#1702): the Someday and Reference Sort options list Energy after Priority while their tasks (Someday) or the library (Reference) have an energy level; core supplied only those inserted entries, and every other observation and every input is unchanged.",
   "command": "cd apps/mobile && MINDWTR_CAPTURE_MENU_VIEWS=1 MINDWTR_CAPTURE_MENU_VIEWS_COMMIT=$(git rev-parse HEAD) bunx vitest run components/views/menu-views-parity.test.tsx",
-  "capturedAt": "afb2066e92dc83ae900d1f42bf9b2efe699daf1d",
-  "projectColorPolicy": "#1422 updates only deferred Project identity colors: live Area, then area-less legacy color, then the captured secondaryText fallback. Original capture commit remains above.",
-  "noEstimateFilterAdjustment": "2026-11-19 (#1507): added No estimate to enabled Someday choices and projected estimate filter visibility for empty Someday lists.",
-  "recaptured": [
-   {
-    "base": "6ec77d9f9",
-    "command": "Edited by hand: the full recapture needs a committed HEAD. Task editor defaultsVersion 5 became 6 in the writes below (#1302); nothing else changed",
-    "observations": [
-     "someday: sections, moves, undo, add task and new section",
-     "someday sections: rename and reorder"
-    ]
-   }
-  ]
+  "capturedAt": "8869af6947074c2131594c228778395a0f838f95"
  },
  "timeZone": "America/New_York",
  "now": "2026-09-23T14:00:00.000Z",
@@ -19799,6 +19786,11 @@
     "items": [
      [
       "task",
+      "w-old",
+      null
+     ],
+     [
+      "task",
       "d-a",
       null
      ],
@@ -19814,12 +19806,17 @@
      ],
      [
       "task",
+      "d-e",
+      null
+     ],
+     [
+      "task",
       "d-f",
       null
      ]
     ],
     "header": {
-     "count": 4,
+     "count": 6,
      "chips": [],
      "filterActiveCount": 0,
      "hasActiveFilters": false,
@@ -19830,7 +19827,7 @@
      "navigationOverflow": {
       "renderOverflowOnly": true,
       "title": "Done",
-      "count": 4
+      "count": 6
      }
     },
     "empty": {
@@ -19957,10 +19954,15 @@
       "section",
       "completedDate:today",
       "Today",
-      1,
+      2,
       false,
       true,
       false
+     ],
+     [
+      "task",
+      "w-old",
+      "completedDate:today"
      ],
      [
       "task",
@@ -19985,7 +19987,7 @@
       "section",
       "completedDate:previous7Days",
       "Previous 7 days",
-      2,
+      3,
       false,
       true,
       false
@@ -19997,12 +19999,17 @@
      ],
      [
       "task",
+      "d-e",
+      "completedDate:previous7Days"
+     ],
+     [
+      "task",
       "d-f",
       "completedDate:previous7Days"
      ]
     ],
     "header": {
-     "count": 4,
+     "count": 6,
      "chips": [],
      "filterActiveCount": 0,
      "hasActiveFilters": false,
@@ -20013,7 +20020,7 @@
      "navigationOverflow": {
       "renderOverflowOnly": true,
       "title": "Done",
-      "count": 4
+      "count": 6
      }
     },
     "empty": {
@@ -20062,10 +20069,15 @@
       "section",
       "completedDate:today",
       "Today",
-      1,
+      2,
       false,
       true,
       false
+     ],
+     [
+      "task",
+      "w-old",
+      "completedDate:today"
      ],
      [
       "task",
@@ -20085,7 +20097,7 @@
       "section",
       "completedDate:previous7Days",
       "Previous 7 days",
-      2,
+      3,
       false,
       true,
       false
@@ -20097,12 +20109,17 @@
      ],
      [
       "task",
+      "d-e",
+      "completedDate:previous7Days"
+     ],
+     [
+      "task",
       "d-f",
       "completedDate:previous7Days"
      ]
     ],
     "header": {
-     "count": 4,
+     "count": 6,
      "chips": [],
      "filterActiveCount": 0,
      "hasActiveFilters": false,
@@ -20113,7 +20130,7 @@
      "navigationOverflow": {
       "renderOverflowOnly": true,
       "title": "Done",
-      "count": 4
+      "count": 6
      }
     },
     "empty": {
@@ -20163,10 +20180,15 @@
       "section",
       "completedDate:today",
       "Today",
-      1,
+      2,
       false,
       true,
       false
+     ],
+     [
+      "task",
+      "w-old",
+      "completedDate:today"
      ],
      [
       "task",
@@ -20186,10 +20208,15 @@
       "section",
       "completedDate:previous7Days",
       "Previous 7 days",
-      2,
+      3,
       false,
       true,
       false
+     ],
+     [
+      "task",
+      "d-e",
+      "completedDate:previous7Days"
      ],
      [
       "task",
@@ -20203,7 +20230,7 @@
      ]
     ],
     "header": {
-     "count": 4,
+     "count": 6,
      "chips": [],
      "filterActiveCount": 0,
      "hasActiveFilters": false,
@@ -20214,7 +20241,7 @@
      "navigationOverflow": {
       "renderOverflowOnly": true,
       "title": "Done",
-      "count": 4
+      "count": 6
      }
     },
     "empty": {
@@ -20264,10 +20291,15 @@
       "section",
       "completedDate:today",
       "Today",
-      1,
+      2,
       false,
       true,
       false
+     ],
+     [
+      "task",
+      "w-old",
+      "completedDate:today"
      ],
      [
       "task",
@@ -20287,7 +20319,7 @@
       "section",
       "completedDate:previous7Days",
       "Previous 7 days",
-      2,
+      3,
       false,
       true,
       false
@@ -20299,12 +20331,17 @@
      ],
      [
       "task",
+      "d-e",
+      "completedDate:previous7Days"
+     ],
+     [
+      "task",
       "d-f",
       "completedDate:previous7Days"
      ]
     ],
     "header": {
-     "count": 4,
+     "count": 6,
      "chips": [],
      "filterActiveCount": 0,
      "hasActiveFilters": false,
@@ -20315,7 +20352,7 @@
      "navigationOverflow": {
       "renderOverflowOnly": true,
       "title": "Done",
-      "count": 4
+      "count": 6
      }
     },
     "empty": {
@@ -20391,6 +20428,25 @@
      ],
      [
       "section",
+      "project:p-old",
+      "Old stuff",
+      2,
+      false,
+      true,
+      false
+     ],
+     [
+      "task",
+      "w-old",
+      "project:p-old"
+     ],
+     [
+      "task",
+      "d-e",
+      "project:p-old"
+     ],
+     [
+      "section",
       "project:none",
       "No Project",
       2,
@@ -20410,7 +20466,7 @@
      ]
     ],
     "header": {
-     "count": 4,
+     "count": 6,
      "chips": [],
      "filterActiveCount": 0,
      "hasActiveFilters": false,
@@ -20421,7 +20477,7 @@
      "navigationOverflow": {
       "renderOverflowOnly": true,
       "title": "Done",
-      "count": 4
+      "count": 6
      }
     },
     "empty": {
@@ -20490,10 +20546,15 @@
       "section",
       "context:none",
       "No context",
-      2,
+      4,
       true,
       true,
       false
+     ],
+     [
+      "task",
+      "w-old",
+      "context:none"
      ],
      [
       "task",
@@ -20504,10 +20565,15 @@
       "task",
       "d-g",
       "context:none"
+     ],
+     [
+      "task",
+      "d-e",
+      "context:none"
      ]
     ],
     "header": {
-     "count": 4,
+     "count": 6,
      "chips": [],
      "filterActiveCount": 0,
      "hasActiveFilters": false,
@@ -20518,7 +20584,7 @@
      "navigationOverflow": {
       "renderOverflowOnly": true,
       "title": "Done",
-      "count": 4
+      "count": 6
      }
     },
     "empty": {
@@ -20772,10 +20838,15 @@
       "section",
       "context:none",
       "No context",
-      2,
+      4,
       true,
       true,
       false
+     ],
+     [
+      "task",
+      "w-old",
+      "context:none"
      ],
      [
       "task",
@@ -20786,10 +20857,15 @@
       "task",
       "d-g",
       "context:none"
+     ],
+     [
+      "task",
+      "d-e",
+      "context:none"
      ]
     ],
     "header": {
-     "count": 4,
+     "count": 6,
      "chips": [],
      "filterActiveCount": 0,
      "hasActiveFilters": false,
@@ -20800,7 +20876,7 @@
      "navigationOverflow": {
       "renderOverflowOnly": true,
       "title": "Done",
-      "count": 4
+      "count": 6
      }
     },
     "empty": {
@@ -20954,10 +21030,15 @@
       "section",
       "context:none",
       "No context",
-      2,
+      4,
       true,
       true,
       false
+     ],
+     [
+      "task",
+      "w-old",
+      "context:none"
      ],
      [
       "task",
@@ -20968,10 +21049,15 @@
       "task",
       "d-g",
       "context:none"
+     ],
+     [
+      "task",
+      "d-e",
+      "context:none"
      ]
     ],
     "header": {
-     "count": 4,
+     "count": 6,
      "chips": [],
      "filterActiveCount": 0,
      "hasActiveFilters": false,
@@ -20982,7 +21068,7 @@
      "navigationOverflow": {
       "renderOverflowOnly": true,
       "title": "Done",
-      "count": 4
+      "count": 6
      }
     },
     "empty": {
@@ -21030,6 +21116,11 @@
     "items": [
      [
       "task",
+      "w-old",
+      null
+     ],
+     [
+      "task",
       "d-a",
       null
      ],
@@ -21045,12 +21136,17 @@
      ],
      [
       "task",
+      "d-e",
+      null
+     ],
+     [
+      "task",
       "d-f",
       null
      ]
     ],
     "header": {
-     "count": 4,
+     "count": 6,
      "chips": [],
      "filterActiveCount": 0,
      "hasActiveFilters": false,
@@ -21061,7 +21157,7 @@
      "navigationOverflow": {
       "renderOverflowOnly": true,
       "title": "Done",
-      "count": 4
+      "count": 6
      }
     },
     "empty": {
@@ -21109,6 +21205,11 @@
     "items": [
      [
       "task",
+      "w-old",
+      null
+     ],
+     [
+      "task",
       "d-b",
       null
      ],
@@ -21119,12 +21220,17 @@
      ],
      [
       "task",
+      "d-e",
+      null
+     ],
+     [
+      "task",
       "d-f",
       null
      ]
     ],
     "header": {
-     "count": 3,
+     "count": 5,
      "chips": [],
      "filterActiveCount": 0,
      "hasActiveFilters": false,
@@ -21135,7 +21241,7 @@
      "navigationOverflow": {
       "renderOverflowOnly": true,
       "title": "Done",
-      "count": 3
+      "count": 5
      }
     },
     "empty": {
@@ -21191,6 +21297,11 @@
     "items": [
      [
       "task",
+      "w-old",
+      null
+     ],
+     [
+      "task",
       "d-b",
       null
      ],
@@ -21198,10 +21309,15 @@
       "task",
       "d-g",
       null
+     ],
+     [
+      "task",
+      "d-e",
+      null
      ]
     ],
     "header": {
-     "count": 2,
+     "count": 4,
      "chips": [],
      "filterActiveCount": 0,
      "hasActiveFilters": false,
@@ -21212,7 +21328,7 @@
      "navigationOverflow": {
       "renderOverflowOnly": true,
       "title": "Done",
-      "count": 2
+      "count": 4
      }
     },
     "empty": {
@@ -21267,10 +21383,15 @@
       "section",
       "completedDate:today",
       "Today",
-      1,
+      2,
       false,
       true,
       false
+     ],
+     [
+      "task",
+      "w-old",
+      "completedDate:today"
      ],
      [
       "task",
@@ -21295,10 +21416,15 @@
       "section",
       "completedDate:previous7Days",
       "Previous 7 days",
-      2,
+      3,
       false,
       true,
       false
+     ],
+     [
+      "task",
+      "d-e",
+      "completedDate:previous7Days"
      ],
      [
       "task",
@@ -21312,7 +21438,7 @@
      ]
     ],
     "header": {
-     "count": 4,
+     "count": 6,
      "chips": [],
      "filterActiveCount": 0,
      "hasActiveFilters": false,
@@ -21323,7 +21449,7 @@
      "navigationOverflow": {
       "renderOverflowOnly": true,
       "title": "Done",
-      "count": 4
+      "count": 6
      }
     },
     "empty": {
@@ -21480,10 +21606,20 @@
       "section",
       "tag:none",
       "No tags",
-      2,
+      4,
       true,
       true,
       false
+     ],
+     [
+      "task",
+      "d-e",
+      "tag:none"
+     ],
+     [
+      "task",
+      "w-old",
+      "tag:none"
      ],
      [
       "task",
@@ -21497,7 +21633,7 @@
      ]
     ],
     "header": {
-     "count": 4,
+     "count": 6,
      "chips": [],
      "filterActiveCount": 0,
      "hasActiveFilters": false,
@@ -21508,7 +21644,7 @@
      "navigationOverflow": {
       "renderOverflowOnly": true,
       "title": "Done",
-      "count": 4
+      "count": 6
      }
     },
     "empty": {
@@ -21554,9 +21690,15 @@
   ],
   "done: empty": [
    {
-    "items": [],
+    "items": [
+     [
+      "task",
+      "w-old",
+      null
+     ]
+    ],
     "header": {
-     "count": 0,
+     "count": 1,
      "chips": [],
      "filterActiveCount": 0,
      "hasActiveFilters": false,
@@ -21567,7 +21709,7 @@
      "navigationOverflow": {
       "renderOverflowOnly": true,
       "title": "Done",
-      "count": 0
+      "count": 1
      }
     },
     "empty": {

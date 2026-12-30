@@ -1,7 +1,7 @@
 {
  "provenance": {
   "command": "cd apps/mobile && MINDWTR_CAPTURE_BULK_ACTIONS=1 MINDWTR_CAPTURE_BULK_ACTIONS_COMMIT=$(git rev-parse HEAD) bunx vitest run components/task-list/bulk-actions-parity.test.tsx",
-  "capturedAt": "ac08bf2be16d2efff95cd4253cbfb22988758fc2",
+  "capturedAt": "8869af6947074c2131594c228778395a0f838f95",
   "capturedAtNote": "Recorded the React Native picker display order from HEAD; only the test harness and fixture changed during capture."
  },
  "timeZone": "America/New_York",
@@ -15168,6 +15168,10 @@
    {
     "rows": [
      [
+      "i-archived",
+      true
+     ],
+     [
       "d-taxes",
       false
      ],
@@ -15190,6 +15194,10 @@
    },
    {
     "rows": [
+     [
+      "i-archived",
+      true
+     ],
      [
       "d-taxes",
       false
@@ -15275,6 +15283,10 @@
    {
     "rows": [
      [
+      "i-archived",
+      true
+     ],
+     [
       "d-rent",
       false
      ]
@@ -15341,6 +15353,10 @@
    },
    {
     "rows": [
+     [
+      "i-archived",
+      true
+     ],
      [
       "d-rent",
       false
@@ -15421,6 +15437,10 @@
    },
    {
     "rows": [
+     [
+      "i-archived",
+      true
+     ],
      [
       "d-rent",
       false
@@ -15510,6 +15530,10 @@
    {
     "rows": [
      [
+      "i-archived",
+      true
+     ],
+     [
       "d-rent",
       false
      ]
@@ -15567,6 +15591,10 @@
    },
    {
     "rows": [
+     [
+      "i-archived",
+      true
+     ],
      [
       "d-rent",
       false
@@ -15647,6 +15675,10 @@
    },
    {
     "rows": [
+     [
+      "i-archived",
+      true
+     ],
      [
       "d-rent",
       false
@@ -15737,6 +15769,10 @@
    {
     "rows": [
      [
+      "i-archived",
+      true
+     ],
+     [
       "d-rent",
       false
      ]
@@ -15826,6 +15862,10 @@
    {
     "rows": [
      [
+      "i-archived",
+      true
+     ],
+     [
       "d-rent",
       false
      ]
@@ -15881,6 +15921,10 @@
    },
    {
     "rows": [
+     [
+      "i-archived",
+      true
+     ],
      [
       "d-rent",
       false
@@ -15960,7 +16004,12 @@
     "changed": []
    },
    {
-    "rows": [],
+    "rows": [
+     [
+      "i-archived",
+      true
+     ]
+    ],
     "selected": [],
     "selectionMode": false,
     "bar": null,
@@ -16018,6 +16067,10 @@
    },
    {
     "rows": [
+     [
+      "i-archived",
+      true
+     ],
      [
       "d-rent",
       false
