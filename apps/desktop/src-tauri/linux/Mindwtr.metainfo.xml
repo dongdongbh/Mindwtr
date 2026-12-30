@@ -88,7 +88,7 @@
   <url type="bugtracker">https://github.com/dongdongbh/Mindwtr/issues</url>
   <url type="vcs-browser">https://github.com/dongdongbh/Mindwtr</url>
   <releases>
-    <release version="1.4.2-rc.1" date="2026-12-27">
+    <release version="1.4.2-rc.1" date="2026-12-30">
       <url type="details">https://github.com/dongdongbh/Mindwtr/releases/tag/v1.4.2-rc.1</url>
       <description>
         <p>Mindwtr 1.4.2-rc.1 fixes problems found in 1.4.1, adds features that you asked for and includes security fixes.</p>
