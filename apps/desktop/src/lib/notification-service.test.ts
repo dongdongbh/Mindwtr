@@ -39,6 +39,7 @@ import {
     resolveDueRepeatToFire,
     resolvePollCatchUpMs,
     sendDesktopImmediateNotification,
+    showRemindersMissedWhileClosed,
     startDesktopNotifications,
     stopDesktopNotifications,
 } from './notification-service';
@@ -342,7 +343,7 @@ describe('desktop reminders after a long pause', () => {
         expect(logMock.logInfo).toHaveBeenCalledWith('Reminders checked after a pause', {
             scope: 'notification',
             force: true,
-            extra: { releaseCheck: 'v1.4.2/late-reminders', shown: '3', combined: String(count - 3), pauseMinutes: '120' },
+            extra: { releaseCheck: 'v1.4.2/late-reminders', shown: '3', combined: String(count - 3), pauseMinutes: '120', afterStart: 'false' },
         });
     });
 
@@ -403,6 +404,140 @@ describe('desktop reminders after a long pause', () => {
         await resumeAfter(3 * 60 - 1);
         await vi.advanceTimersByTimeAsync(8 * 60_000);
         expect(delivered).toHaveBeenCalledTimes(2);
+    });
+
+    describe('while the app was closed', () => {
+        const openApp = async () => {
+            await startDesktopNotifications();
+            await showRemindersMissedWhileClosed();
+            await vi.advanceTimersByTimeAsync(0);
+        };
+        const reopenAfter = async (minutes: number) => {
+            stopDesktopNotifications();
+            delivered.mockClear();
+            vi.setSystemTime(new Date(pausedAt.getTime() + minutes * 60_000));
+            await openApp();
+        };
+        beforeEach(() => localStorage.clear());
+        afterEach(() => localStorage.clear());
+
+        it.each([3, 20, 23 * 60])('shows a missed reminder once when the app opens after %i minutes', async (minutes) => {
+            setTasks([taskDue('Call Ana', 1)]);
+            await openApp();
+            await reopenAfter(minutes);
+            expect(titles()).toEqual(['Call Ana']);
+            await vi.advanceTimersByTimeAsync(10 * 60_000);
+            expect(delivered).toHaveBeenCalledTimes(1);
+            await reopenAfter(minutes + 30);
+            expect(delivered).not.toHaveBeenCalled();
+        });
+
+        it('shows nothing at the very first start', async () => {
+            setTasks([taskDue('Before', -30)]);
+            await openApp();
+            expect(delivered).not.toHaveBeenCalled();
+        });
+
+        it('leaves out a reminder that came due more than 24 hours ago', async () => {
+            setTasks([taskDue('Old', 1), taskDue('Recent', 20 * 60)]);
+            await openApp();
+            await reopenAfter(30 * 60);
+            expect(titles()).toEqual(['Recent']);
+        });
+
+        it('shows the 3 newest reminders and counts the others', async () => {
+            setTasks(Array.from({ length: 5 }, (_, index) => taskDue(`Task ${index + 1}`, (index + 1) * 10)));
+            await openApp();
+            await reopenAfter(120);
+            expect(titles()).toEqual(['2 more reminders came due', 'Task 3', 'Task 4', 'Task 5']);
+            expect(logMock.logInfo).toHaveBeenCalledWith('Reminders checked after a pause', expect.objectContaining({
+                extra: { releaseCheck: 'v1.4.2/late-reminders', shown: '3', combined: '2', pauseMinutes: '120', afterStart: 'true' },
+            }));
+        });
+
+        it.each(['startTime', 'dueDate'] as const)('shows a date without a time (%s) whose clock passed before the start', async (field) => {
+            const clocks = { dateOnlyStartReminderTime: '09:00', dateOnlyDueReminderTime: '09:00' };
+            vi.setSystemTime(new Date(2026, 5, 17, 20, 0));
+            setTasks([{ ...baseTask, title: 'Date only', [field]: '2026-06-18' }], clocks);
+            await openApp();
+            stopDesktopNotifications();
+            vi.setSystemTime(new Date(2026, 5, 18, 10, 30));
+            await openApp();
+            expect(titles()).toEqual(['Date only']);
+        });
+
+        it('does not use a date-only clock that was set on another device while the app was closed', async () => {
+            vi.setSystemTime(new Date(2026, 5, 17, 20, 0));
+            const task = { ...baseTask, dueDate: '2026-06-18' };
+            setTasks([task]);
+            await openApp();
+            stopDesktopNotifications();
+            vi.setSystemTime(new Date(2026, 5, 18, 10, 30));
+            setTasks([task], { dateOnlyDueReminderTime: '09:00' });
+            await openApp();
+            expect(delivered).not.toHaveBeenCalled();
+        });
+
+        it('shows an advance reminder that passed before the start', async () => {
+            setTasks([taskDue('Trip', 90, { dueReminderLeadMinutes: 60 })]);
+            await openApp();
+            await reopenAfter(45);
+            expect(titles()).toEqual(['Trip']);
+        });
+
+        it('waits for the call after the first sync, and forgets nothing when the app closes before it', async () => {
+            setTasks([taskDue('Call Ana', 1), taskDue('Done on the phone', 2)]);
+            await openApp();
+            stopDesktopNotifications();
+            vi.setSystemTime(new Date(minutesLater(30)));
+            await startDesktopNotifications();
+            await vi.advanceTimersByTimeAsync(2 * 60_000);
+            expect(delivered).not.toHaveBeenCalled();
+            stopDesktopNotifications();
+            await startDesktopNotifications();
+            setTasks([taskDue('Call Ana', 1), taskDue('Done on the phone', 2, { status: 'done' })]);
+            await showRemindersMissedWhileClosed();
+            await vi.advanceTimersByTimeAsync(0);
+            expect(titles()).toEqual(['Call Ana']);
+        });
+
+        it('still shows it when the service stops and starts again during its start', async () => {
+            setTasks([taskDue('Call Ana', 1)]);
+            await openApp();
+            stopDesktopNotifications();
+            vi.setSystemTime(new Date(minutesLater(20)));
+            void startDesktopNotifications();
+            stopDesktopNotifications();
+            await openApp();
+            expect(titles()).toEqual(['Call Ana']);
+        });
+
+        it('checks nothing after a stop during the start', async () => {
+            setTasks([taskDue('Call Ana', 1)]);
+            const starting = startDesktopNotifications();
+            stopDesktopNotifications();
+            await starting;
+            await vi.advanceTimersByTimeAsync(5 * 60_000);
+            expect(delivered).not.toHaveBeenCalled();
+        });
+
+        it('does not repeat a reminder that showed seconds early just before the app closed', async () => {
+            setTasks([{ ...taskDue('Call Ana', 1), dueDate: new Date(pausedAt.getTime() + 70_000).toISOString() }]);
+            await openApp();
+            await vi.advanceTimersByTimeAsync(60_000);
+            expect(delivered).toHaveBeenCalledTimes(1);
+            await reopenAfter(20);
+            expect(delivered).not.toHaveBeenCalled();
+        });
+
+        it('shows nothing from a stored time that is damaged or in the future', async () => {
+            setTasks([taskDue('Call Ana', 1)]);
+            for (const stored of ['{', '{"at":"soon"}', JSON.stringify({ at: pausedAt.getTime() + 24 * 60 * 60_000, dateOnly: {} })]) {
+                localStorage.setItem('mindwtr:reminders:last-check:v1', stored);
+                await reopenAfter(20);
+                expect(delivered).not.toHaveBeenCalled();
+            }
+        });
     });
 
     it('names no task and no count while the app is locked', async () => {
