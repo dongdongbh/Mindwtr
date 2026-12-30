@@ -44522,6 +44522,49 @@ extension FoundationUITests {
         boardTap(app, "calendar-show-completed"); waitSelected("calendar-show-completed", shown)
     }
 
+    func testCalendarMonthHeldSidewaysShowsFiveWeeksWithoutScroll() throws {
+        continueAfterFailure = false
+        let orientation = XCUIDevice.shared.orientation
+        defer { XCUIDevice.shared.orientation = orientation }
+        XCUIDevice.shared.orientation = .portrait
+        let calendar = Calendar(identifier: .gregorian)
+        let thisMonth = try XCTUnwrap(calendar.dateInterval(of: .month, for: Date())).start
+        let months = (0..<4).compactMap { calendar.date(byAdding: .month, value: $0, to: thisMonth) }
+        let monthsAhead = try XCTUnwrap(months.firstIndex { month in
+            let blanks = (calendar.component(.weekday, from: month) + 5) % 7
+            return (29...35).contains(blanks + calendar.range(of: .day, in: .month, for: month)!.count)
+        })
+        let month = months[monthsAhead], dayCount = try XCTUnwrap(calendar.range(of: .day, in: .month, for: month)).count
+        let prefix = String(format: "calendar-day-%04d-%02d-", calendar.component(.year, from: month), calendar.component(.month, from: month))
+        let (app, _) = seededApp(seedDocument(settings: ["language": "en", "theme": "light", "weekStart": "monday",
+            "calendar": ["viewMode": "month", "showCompleted": true]]))
+        app.launch(); defer { app.terminate() }
+        calendarHeaderOpen(app)
+        for _ in 0..<monthsAhead { boardTap(app, "calendar-next") }
+        XCTAssertTrue(app.buttons[prefix + "01"].waitForExistence(timeout: 20))
+        XCUIDevice.shared.orientation = .landscapeLeft
+        expectation(for: NSPredicate { _, _ in app.frame.width > app.frame.height }, evaluatedWith: app)
+        waitForExpectations(timeout: 20)
+        let grid = app.scrollViews["calendar-month-grid"]
+        for number in 1...dayCount {
+            let day = app.buttons[prefix + String(format: "%02d", number)]
+            XCTAssertTrue(day.waitForExistence(timeout: 5), "Day \(number) must be on the sideways screen")
+            let visible = grid.frame.intersection(app.frame).insetBy(dx: -1, dy: -1)
+            XCTAssertTrue(visible.contains(day.frame), "Day \(number) \(day.frame) must fit in \(visible)")
+            XCTAssertGreaterThanOrEqual(day.frame.height, 44 - 0.5)
+        }
+        XCTAssertEqual(app.buttons["calendar-previous"].frame.midY, app.buttons["calendar-mode-month"].frame.midY, accuracy: 2)
+        let last = app.buttons[prefix + String(dayCount)]
+        XCTAssertTrue(last.isHittable)
+        last.tap()
+        let details = app.scrollViews["calendar-details"]
+        XCTAssertTrue(details.waitForExistence(timeout: 20))
+        expectation(for: NSPredicate { _, _ in
+            last.exists && last.frame.minY >= grid.frame.minY - 1 && last.frame.maxY <= details.frame.minY + 1
+        }, evaluatedWith: app)
+        waitForExpectations(timeout: 10)
+    }
+
     private func calendarHeaderOpen(_ app: XCUIApplication) {
         boardEnabled(app.buttons["tab-menu"], timeout: 40)
         if app.buttons["tab-calendar"].exists { boardTap(app, "tab-calendar") }

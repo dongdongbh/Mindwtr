@@ -5,6 +5,8 @@ struct CalendarScreen: View {
     let model: CoreModel
     let palette: AppPalette
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
+    @Environment(\.windowLayout) private var windowLayout
     @State private var allDayExpanded = false
     @State private var allDayListHeight = CGFloat.infinity
     @State private var weekOffset: CGFloat = 0
@@ -24,6 +26,12 @@ struct CalendarScreen: View {
     private let gutter: CGFloat = 56
     private var hours: [String] { content["hourLabels"] as? [String] ?? [] }
     private var timelineHeight: CGFloat { CGFloat(max(0, hours.count - 1)) * 60 * pixelsPerMinute }
+    private var phoneSideways: Bool {
+        windowLayout.opensTaskInSheet && verticalSizeClass == .compact && !dynamicTypeSize.isAccessibilitySize
+    }
+    private var monthFitsScreen: Bool { phoneSideways && content.text("mode") == "month" }
+    private var weekdayRowHeight: CGFloat { phoneSideways ? 20 : 30 }
+    private let selectedWeekHeight: CGFloat = 48
     private var viewportKey: String {
         let state = view.object("state")
         return String(model.calendarViewportGeneration) + ":" + content.text("mode") + ":" +
@@ -48,7 +56,7 @@ struct CalendarScreen: View {
 
     var body: some View {
         GeometryReader { geometry in
-            if geometry.size.height < 360 || dynamicTypeSize.isAccessibilitySize {
+            if !monthFitsScreen && (geometry.size.height < 360 || dynamicTypeSize.isAccessibilitySize) {
                 ScrollView {
                     calendarLayout(contentHeight: minimumContentHeight)
                 }
@@ -114,37 +122,58 @@ struct CalendarScreen: View {
     }
 
     private var header: some View {
-        VStack(spacing: 0) {
-            HStack(spacing: 0) {
-                periodButton("previous", symbol: "chevron.left")
-                ViewThatFits(in: .horizontal) {
-                    HStack(spacing: 6) {
-                        todayPill.hidden().accessibilityHidden(true)
-                        periodTitle.fixedSize()
-                        todayButton
+        Group {
+            if phoneSideways {
+                HStack(spacing: 12) {
+                    HStack(spacing: 0) {
+                        periodButton("previous", symbol: "chevron.left")
+                        periodTitle.minimumScaleFactor(0.65)
+                        todayButton.padding(.leading, 6)
+                        periodButton("next", symbol: "chevron.right")
                     }
-                    HStack(spacing: 6) {
-                        periodTitle.minimumScaleFactor(0.65).layoutPriority(1)
-                        todayButton
-                    }
+                    .layoutPriority(1)
+                    viewSwitch.frame(maxWidth: 460).frame(maxWidth: .infinity, alignment: .trailing)
                 }
-                .frame(maxWidth: .infinity)
-                periodButton("next", symbol: "chevron.right")
+                .frame(height: 44)
+            } else {
+                VStack(spacing: 0) {
+                    HStack(spacing: 0) {
+                        periodButton("previous", symbol: "chevron.left")
+                        ViewThatFits(in: .horizontal) {
+                            HStack(spacing: 6) {
+                                todayPill.hidden().accessibilityHidden(true)
+                                periodTitle.fixedSize()
+                                todayButton
+                            }
+                            HStack(spacing: 6) {
+                                periodTitle.minimumScaleFactor(0.65).layoutPriority(1)
+                                todayButton
+                            }
+                        }
+                        .frame(maxWidth: .infinity)
+                        periodButton("next", symbol: "chevron.right")
+                    }
+                    .frame(minHeight: 44)
+                    viewSwitch
+                }
+                .padding(.top, 6)
             }
-            .frame(minHeight: 44)
-            CalendarViewSwitch(modes: view.objects("modes"), completed: view.object("showCompleted"),
-                enabled: model.calendarNavigationEnabled, palette: palette,
-                select: { mode in
-                    queryFocused = false
-                    Task { await model.selectCalendarMode(mode) }
-                },
-                setCompleted: { on in
-                    queryFocused = false
-                    Task { await model.setCalendarShowCompleted(on) }
-                })
         }
-        .padding(.horizontal, 12).padding(.top, 6).background(palette.card)
+        .padding(.horizontal, 12).background(palette.card)
         .overlay(alignment: .bottom) { palette.border.frame(height: 1) }
+    }
+
+    private var viewSwitch: some View {
+        CalendarViewSwitch(modes: view.objects("modes"), completed: view.object("showCompleted"),
+            enabled: model.calendarNavigationEnabled, palette: palette,
+            select: { mode in
+                queryFocused = false
+                Task { await model.selectCalendarMode(mode) }
+            },
+            setCompleted: { on in
+                queryFocused = false
+                Task { await model.setCalendarShowCompleted(on) }
+            })
     }
 
     private var periodTitle: some View {
@@ -194,7 +223,7 @@ struct CalendarScreen: View {
             let intrinsicWidth = measuredWeekdays.identity == measurementIdentity ? measuredWeekdays.maximumWidth : 0
             let columnWidth = max(geometry.size.width / CGFloat(count), max(intrinsicWidth + 8, 44))
             let canvasWidth = columnWidth * CGFloat(count)
-            let panelHeight = min(geometry.size.height, max(176, geometry.size.height * (dynamicTypeSize.isAccessibilitySize ? 0.75 : 0.58)))
+            let panelHeight = monthPanelHeight(available: geometry.size.height)
             ZStack(alignment: .bottom) {
                 if canvasWidth > geometry.size.width + 0.5 {
                     CalendarAnchoredScroll(axis: .horizontal, anchor: viewportAnchor("horizontal"),
@@ -243,6 +272,21 @@ struct CalendarScreen: View {
         }
     }
 
+    private func monthPanelHeight(available: CGFloat) -> CGFloat {
+        let belowSelectedWeek = available - selectedWeekHeight
+        if phoneSideways && belowSelectedWeek >= 120 { return belowSelectedWeek }
+        return min(available, max(176, available * (dynamicTypeSize.isAccessibilitySize ? 0.75 : 0.58)))
+    }
+
+    private func monthWeekHeight(available: CGFloat, columns: Int, panelShown: Bool) -> CGFloat {
+        if panelShown { return selectedWeekHeight }
+        let fullHeight = max(44, monthCellHeight)
+        guard phoneSideways else { return fullHeight }
+        let cells = max(0, content.number("leadingBlanks")) + days.count
+        let weeks = max(1, (cells + columns - 1) / columns)
+        return min(fullHeight, max(44, (available - weekdayRowHeight) / CGFloat(weeks)))
+    }
+
     private func monthColumnOffset(columnWidth: CGFloat, viewportWidth: CGFloat, count: Int) -> CGFloat {
         let index = days.firstIndex { $0.flag("selected") } ?? days.firstIndex { $0.flag("isToday") } ?? 0
         let column = (max(0, content.number("leadingBlanks")) + index) % count
@@ -256,67 +300,114 @@ struct CalendarScreen: View {
 
     private func monthGrid(names: [String], columnWidth: CGFloat, canvasWidth: CGFloat, height: CGFloat,
                            panelHeight: CGFloat, measurementIdentity: String) -> some View {
-        ScrollView {
-            VStack(spacing: 0) {
-                HStack(spacing: 0) {
-                    ForEach(names.indices, id: \.self) { index in
-                        Text(names[index]).rnFont(11, .semibold).foregroundStyle(palette.secondary)
-                            .fixedSize(horizontal: true, vertical: true)
-                            .background(GeometryReader { geometry in
-                                Color.clear.preference(key: CalendarWeekdayWidths.self,
-                                    value: CalendarWeekdayMeasurements(identity: measurementIdentity, widths: [index: geometry.size.width]))
-                            })
-                            .frame(width: columnWidth).frame(minHeight: 30)
-                            .accessibilityIdentifier("calendar-weekday-" + String(index))
-                    }
-                }.background(palette.card)
-                LazyVGrid(columns: Array(repeating: GridItem(.fixed(columnWidth), spacing: 0), count: max(1, names.count)), spacing: 0) {
-                    ForEach((0..<max(0, content.number("leadingBlanks"))).map { "blank-" + String($0) }, id: \.self) { _ in
-                        Color.clear.frame(height: panelHeight == 0 ? monthCellHeight : 48).accessibilityHidden(true)
-                    }
-                    ForEach(days.map { $0.text("key") }, id: \.self) { key in
-                        if let cell = days.first(where: { $0.text("key") == key }) {
-                            monthCell(cell, compact: panelHeight > 0)
+        let weekHeight = monthWeekHeight(available: height, columns: max(1, names.count), panelShown: panelHeight > 0)
+        let titlesBesideNumber = panelHeight == 0 && weekHeight < monthCellHeight && columnWidth > 1.5 * weekHeight
+        let revealedDay = phoneSideways && panelHeight > 0 ? days.first { $0.flag("selected") }?.text("key") : nil
+        return ScrollViewReader { reader in
+            ScrollView {
+                VStack(spacing: 0) {
+                    HStack(spacing: 0) {
+                        ForEach(names.indices, id: \.self) { index in
+                            Text(names[index]).rnFont(11, .semibold).foregroundStyle(palette.secondary)
+                                .fixedSize(horizontal: true, vertical: true)
+                                .background(GeometryReader { geometry in
+                                    Color.clear.preference(key: CalendarWeekdayWidths.self,
+                                        value: CalendarWeekdayMeasurements(identity: measurementIdentity, widths: [index: geometry.size.width]))
+                                })
+                                .frame(width: columnWidth).frame(minHeight: weekdayRowHeight)
+                                .accessibilityIdentifier("calendar-weekday-" + String(index))
                         }
-                    }
-                }.id(panelHeight > 0)
-            }.padding(.bottom, panelHeight)
+                    }.background(palette.card)
+                    LazyVGrid(columns: Array(repeating: GridItem(.fixed(columnWidth), spacing: 0), count: max(1, names.count)), spacing: 0) {
+                        ForEach((0..<max(0, content.number("leadingBlanks"))).map { "blank-" + String($0) }, id: \.self) { _ in
+                            Color.clear.frame(height: weekHeight).accessibilityHidden(true)
+                        }
+                        ForEach(days.map { $0.text("key") }, id: \.self) { key in
+                            if let cell = days.first(where: { $0.text("key") == key }) {
+                                monthCell(cell, height: weekHeight, compact: panelHeight > 0, titlesBesideNumber: titlesBesideNumber)
+                            }
+                        }
+                    }.id(panelHeight > 0)
+                }.padding(.bottom, panelHeight)
+            }
+            .onChange(of: revealedDay, initial: true) { _, day in
+                guard let day else { return }
+                Task { reader.scrollTo(day, anchor: .top) }
+            }
         }
         .frame(width: canvasWidth, height: height)
         .accessibilityIdentifier("calendar-month-grid")
         .refreshable { await model.pullToRefresh() }
     }
 
-    private func monthCell(_ cell: CoreObject, compact: Bool) -> some View {
-        Button { queryFocused = false; Task { await model.selectCalendarDay(cell.text("key")) } } label: {
-            VStack(spacing: 3) {
-                Text(cell.text("dayNumber")).rnFont(13, .semibold)
-                    .foregroundStyle(cell.flag("isToday") ? palette.onTint : palette.text)
-                    .frame(minWidth: 25, minHeight: 25)
-                    .background(cell.flag("isToday") ? palette.tint : Color.clear, in: Circle())
-                if !compact {
-                    let previews = cell.objects("preview")
-                    ForEach(previews.indices, id: \.self) { index in
-                        CalendarItemLabel(item: previews[index], palette: palette, compact: true, timed: false)
-                    }
-                    let counts = cell.object("counts")
-                    if counts.number("tasks") > 0 || counts.number("events") > 0 {
-                        HStack(spacing: 3) {
-                            if counts.number("tasks") > 0 { Text(String(counts.number("tasks"))).rnFont(10, .semibold).foregroundStyle(palette.tint) }
-                            if counts.number("events") > 0 { Text(String(counts.number("events"))).rnFont(10, .semibold).foregroundStyle(palette.secondary) }
+    private func monthCell(_ cell: CoreObject, height: CGFloat, compact: Bool, titlesBesideNumber: Bool) -> some View {
+        let previews = cell.objects("preview")
+        return Button { queryFocused = false; Task { await model.selectCalendarDay(cell.text("key")) } } label: {
+            Group {
+                if titlesBesideNumber {
+                    HStack(alignment: .top, spacing: 3) {
+                        monthDayNumber(cell)
+                        ViewThatFits(in: .vertical) {
+                            HStack(alignment: .top, spacing: 3) {
+                                VStack(spacing: 1) { monthDayTitles(previews) }
+                                monthDayCounts(cell)
+                            }
+                            HStack(alignment: .top, spacing: 3) {
+                                monthDayTitles(Array(previews.prefix(1)))
+                                if monthDayCountsShown(cell) { monthDayCounts(cell) }
+                                else if previews.count > 1 { Text("+" + String(previews.count - 1)).rnFont(10, .semibold).foregroundStyle(palette.tint) }
+                            }
                         }
+                        .frame(maxWidth: .infinity, alignment: .top)
+                    }
+                    .frame(maxHeight: .infinity, alignment: .top)
+                } else {
+                    VStack(spacing: 3) {
+                        monthDayNumber(cell)
+                        if !compact {
+                            monthDayTitles(previews)
+                            monthDayCounts(cell)
+                        }
+                        Spacer(minLength: 0)
                     }
                 }
-                Spacer(minLength: 0)
             }
-            .padding(.horizontal, 2).padding(.top, 4).frame(maxWidth: .infinity)
-            .frame(height: compact ? 48 : max(44, monthCellHeight))
+            .padding(.horizontal, 2).padding(.top, titlesBesideNumber ? 2 : 4).frame(maxWidth: .infinity)
+            .frame(height: height)
             .background(cell.flag("selected") ? palette.tint.opacity(0.16) : cell.flag("isToday") ? palette.tint.opacity(0.08) : palette.bg)
             .overlay(Rectangle().stroke(palette.border.opacity(0.6), lineWidth: 0.5)).contentShape(Rectangle())
         }
         .buttonStyle(.plain).disabled(!model.calendarNavigationEnabled)
         .accessibilityLabel(cell.text("accessibilityLabel")).accessibilityAddTraits(cell.flag("selected") ? .isSelected : [])
         .accessibilityIdentifier("calendar-day-" + cell.text("key"))
+    }
+
+    private func monthDayNumber(_ cell: CoreObject) -> some View {
+        Text(cell.text("dayNumber")).rnFont(13, .semibold)
+            .foregroundStyle(cell.flag("isToday") ? palette.onTint : palette.text)
+            .frame(minWidth: 25, minHeight: 25)
+            .background(cell.flag("isToday") ? palette.tint : Color.clear, in: Circle())
+    }
+
+    private func monthDayTitles(_ previews: [CoreObject]) -> some View {
+        ForEach(previews.indices, id: \.self) { index in
+            CalendarItemLabel(item: previews[index], palette: palette, compact: true, timed: false)
+        }
+    }
+
+    private func monthDayCountsShown(_ cell: CoreObject) -> Bool {
+        let counts = cell.object("counts")
+        return counts.number("tasks") > 0 || counts.number("events") > 0
+    }
+
+    @ViewBuilder private func monthDayCounts(_ cell: CoreObject) -> some View {
+        let counts = cell.object("counts")
+        if monthDayCountsShown(cell) {
+            HStack(spacing: 3) {
+                if counts.number("tasks") > 0 { Text(String(counts.number("tasks"))).rnFont(10, .semibold).foregroundStyle(palette.tint) }
+                if counts.number("events") > 0 { Text(String(counts.number("events"))).rnFont(10, .semibold).foregroundStyle(palette.secondary) }
+            }
+        }
     }
 
     private var queryInput: some View {
