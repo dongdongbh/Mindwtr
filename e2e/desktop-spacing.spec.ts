@@ -245,3 +245,40 @@ for (const density of ['comfortable', 'compact', 'condensed'] as const) {
         }
     });
 }
+
+const SIDEBAR_ROWS: Record<Density, number> = { comfortable: 40, compact: 34, condensed: 30 };
+
+for (const density of ['comfortable', 'compact', 'condensed'] as const) {
+    test(`sidebar rows follow the ${density} density`, async ({ page }) => {
+        await open(page, 'inbox', { density });
+        const top = async (view: string) => (await page.locator(`[data-sidebar-item][data-view="${view}"]`).boundingBox())!;
+        const [focus, inbox] = [await top('agenda'), await top('inbox')];
+        expect(inbox.y - focus.y).toBe(SIDEBAR_ROWS[density]);
+        expect(inbox.height).toBeGreaterThanOrEqual(28);
+    });
+}
+
+for (const colorScheme of ['light', 'dark'] as const) {
+    test(`the sidebar shows that more views follow, until the last one is in view (${colorScheme})`, async ({ page }) => {
+        await page.addInitScript((theme) => localStorage.setItem('mindwtr-theme', theme), colorScheme);
+        await open(page, 'inbox', { textSize: 'extra-large' });
+        const scroller = page.locator('[data-sidebar-scroll]');
+        const edgeContrast = async (edge: 'top' | 'bottom') => {
+            const box = (await scroller.boundingBox())!;
+            const y = edge === 'top' ? box.y : box.y + box.height - 12;
+            const png = await page.screenshot({ clip: { x: box.x + 1, y, width: 1, height: 12 } });
+            return page.evaluate(async (data) => {
+                const image = await createImageBitmap(await (await fetch(`data:image/png;base64,${data}`)).blob());
+                const context = new OffscreenCanvas(1, 12).getContext('2d')!;
+                context.drawImage(image, 0, 0);
+                const reds = Array.from({ length: 12 }, (_, row) => context.getImageData(0, row, 1, 1).data[0]);
+                return Math.max(...reds) - Math.min(...reds);
+            }, png.toString('base64'));
+        };
+        expect(await edgeContrast('bottom')).toBeGreaterThanOrEqual(12);
+        expect(await edgeContrast('top')).toBeLessThanOrEqual(2);
+        await scroller.evaluate((element) => element.scrollTo(0, element.scrollHeight));
+        await expect.poll(() => edgeContrast('bottom')).toBeLessThanOrEqual(2);
+        expect(await edgeContrast('top')).toBeGreaterThanOrEqual(12);
+    });
+}

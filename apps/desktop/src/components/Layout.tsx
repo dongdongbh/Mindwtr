@@ -903,9 +903,9 @@ export function Layout({
                     />
                 </div>
 
-                <div className="flex-1 min-h-0 overflow-y-auto pr-1">
+                <div className={cn("scroll-edge-shadows flex-1 min-h-0 overflow-y-auto", isCollapsed ? "-mx-2 px-2" : "-mx-3 px-3")} data-sidebar-scroll>
                     {savedSearches.length > 0 && (
-                        <div className={cn("mb-2 space-y-1", isCollapsed && "mb-2")}>
+                        <div className="mb-2">
                             {!isCollapsed && (
                                 <div className="px-2 text-sm font-semibold text-foreground">
                                     {t('search.savedSearches')}
@@ -916,7 +916,7 @@ export function Layout({
                                     key={search.id}
                                     onClick={() => onViewChange(`savedSearch:${search.id}`)}
                                     className={cn(
-                                        "w-full flex h-8 items-center gap-2.5 rounded-md px-2.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:ring-inset",
+                                        "w-full flex h-nav-row items-center gap-2.5 rounded-md px-2.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:ring-inset",
                                         currentView === `savedSearch:${search.id}`
                                             ? "bg-primary/5 text-primary"
                                             : "hover:bg-accent text-muted-foreground",
@@ -931,12 +931,12 @@ export function Layout({
                         </div>
                     )}
 
-                    <nav className="space-y-3.5 pb-2" data-sidebar-nav>
+                    <nav className="space-y-[calc(var(--section-gap)/2)] pb-2" data-sidebar-nav>
                         {navSections.map((section) => {
                             const isSectionCollapsed = !isCollapsed && collapsedSections.has(section.key) && dragOpenedSectionKey !== section.key;
                             const sectionId = `sidebar-section-${section.key}`;
                             return (
-                            <div key={section.key} className="space-y-1" data-sidebar-section>
+                            <div key={section.key} data-sidebar-section>
                                 {!isCollapsed && (
                                     <button
                                         type="button"
@@ -964,7 +964,7 @@ export function Layout({
                                 <div
                                     id={sectionId}
                                     hidden={isSectionCollapsed}
-                                    className={cn("space-y-1", isSectionCollapsed && "hidden")}
+                                    className={isSectionCollapsed ? "hidden" : undefined}
                                 >
                                 {section.items.map((item) => {
                                     const itemLabel = item.labelKey ? tFallback(t, item.labelKey, item.fallbackLabel ?? item.id) : (item.fallbackLabel ?? item.id);
@@ -1003,7 +1003,7 @@ export function Layout({
                                             "w-full flex items-center rounded-md text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:ring-inset",
                                             itemWeightClass,
                                             isActiveItem ? "bg-primary/5 text-primary" : inactiveItemClass,
-                                            isCollapsed ? "h-10 justify-center px-2" : "h-9 justify-between px-2.5",
+                                            isCollapsed ? "h-10 justify-center px-2" : "h-nav-row justify-between px-2.5",
 
 
                                             isDropTarget && taskDragActive && "outline-dashed outline-2 -outline-offset-2 outline-primary/50 bg-primary/10 text-primary",

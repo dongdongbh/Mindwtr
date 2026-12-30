@@ -87,3 +87,4 @@ Changes collected since the latest stable release.
 - Desktop, Inbox: Process Inbox and Mind Sweep now stand beside the title, and the filter search stands in the toolbar, so your tasks start much higher on the page. The help for quick add shows while the add field is in use. (#1734)
 - Desktop, Projects: the project list follows the density setting and grows with the text size, so more names fit without "…". The head of a project is lower: its title, Details and Add Task share one row, and all controls above the tasks have one height. (#1734)
 - Desktop, Board: every task is a card with an edge, and the empty space between cards is gone, so a column shows more tasks. (#1734)
+- Desktop: the sidebar rows follow the density setting. When not all views fit, a soft shadow at the edge shows that more follow. (#1734)

@@ -1023,6 +1023,17 @@
     position: relative;
   }
 
+  .scroll-edge-shadows {
+    --surface: hsl(var(--card));
+    --edge: hsl(var(--foreground) / 0.14);
+    background:
+      linear-gradient(var(--surface) 30%, transparent) top / 100% 2.5rem no-repeat local,
+      linear-gradient(transparent, var(--surface) 70%) bottom / 100% 2.5rem no-repeat local,
+      linear-gradient(var(--edge), transparent) top / 100% 0.75rem no-repeat,
+      linear-gradient(transparent, var(--edge)) bottom / 100% 0.75rem no-repeat,
+      var(--surface);
+  }
+
   .task-item-display__title {
     font-size: var(--row-title);
     line-height: 1.25rem;
