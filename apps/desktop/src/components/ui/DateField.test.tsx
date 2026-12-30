@@ -1,8 +1,10 @@
 
 
 
+import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { JALALI_LOCALE_TAG, configureDateFormatting, getDateFormattingConfig, useTaskStore } from '@mindwtr/core';
 
 import { LanguageProvider } from '../../contexts/language-context';
@@ -374,6 +376,74 @@ describe('DateField', () => {
         } finally {
             vi.useRealTimers();
         }
+    });
+
+    it.each([
+        ['a new field', true],
+        ['the same field', false],
+    ])('writes a short date only into the item where it was typed when the next item gets %s', async (_case, isNewField) => {
+        const user = userEvent.setup();
+        const written: string[] = [];
+        function Items() {
+            const [dates, setDates] = useState({ first: '', second: '2026-05-01' });
+            const [item, setItem] = useState<'first' | 'second'>('first');
+            return (
+                <>
+                    <DateField
+                        key={isNewField ? item : undefined}
+                        t={t}
+                        dateAriaLabel="Due"
+                        dateValue={dates[item]}
+                        selectedDate={null}
+                        dateFormatSetting="mdy"
+                        nativeDateInputLocale="en-US"
+                        dateInputClassName="border"
+                        onDateChange={(value) => {
+                            written.push(`${item} ${value}`);
+                            setDates((current) => ({ ...current, [item]: value }));
+                        }}
+                    />
+                    <button type="button" onClick={() => setItem('second')}>Next item</button>
+                </>
+            );
+        }
+        render(<Items />);
+        act(() => screen.getByLabelText('Due').focus());
+        await user.keyboard('12/25/27');
+        await user.click(screen.getByRole('button', { name: 'Next item' }));
+        await act(() => new Promise((resolve) => window.setTimeout(resolve, 0)));
+        expect(written).toEqual(['first 2027-12-25']);
+        expect(screen.getByLabelText('Due')).toHaveValue('05/01/2026');
+    });
+
+    it('shows the message about a wrong date only after the mouse button is released', async () => {
+        render(
+            <EditorPopoverContext.Provider value>
+                <DateField t={t} dateAriaLabel="Due" dateValue="" selectedDate={null} dateFormatSetting="mdy"
+                    nativeDateInputLocale="en-US" dateInputClassName="border" onDateChange={vi.fn()} />
+            </EditorPopoverContext.Provider>,
+        );
+        const input = screen.getByLabelText('Due');
+        act(() => input.focus());
+        fireEvent.change(input, { target: { value: '13/45/27' } });
+        fireEvent.pointerDown(document.body);
+        act(() => input.blur());
+        await act(() => new Promise((resolve) => window.setTimeout(resolve, 0)));
+        expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+        fireEvent.pointerUp(document.body);
+        expect(await screen.findByRole('alert')).toHaveTextContent('MM/DD/YYYY');
+    });
+
+    it('leaves a repeat end that has a time as it is when nothing was typed', async () => {
+        const onDateChange = vi.fn();
+        render(<DateField t={t} dateAriaLabel="Ends on" dateValue="2026-04-19T10:30:00Z" selectedDate={null}
+            dateFormatSetting="mdy" nativeDateInputLocale="en-US" dateInputClassName="border" onDateChange={onDateChange} />);
+        const input = screen.getByLabelText('Ends on');
+        act(() => input.focus());
+        act(() => input.blur());
+        await act(() => new Promise((resolve) => window.setTimeout(resolve, 0)));
+        fireEvent.pointerDown(document.body);
+        expect(onDateChange).not.toHaveBeenCalled();
     });
 
     it('reads year-less entry day-first under a d/m/y format, and still rejects 31/2', async () => {

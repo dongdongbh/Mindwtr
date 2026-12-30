@@ -349,7 +349,8 @@ export function DateField({
 
 
     const draftDate = parseDateInputDisplay(draftDateValue, dateInputOrder, calendarSystem, true);
-    const unsavedDraftDate = draftDate !== dateValue ? draftDate : null;
+    const shownDate = parseDateInputDisplay(formatDateInputDisplay(dateValue, dateInputOrder, calendarSystem), dateInputOrder, calendarSystem);
+    const unsavedDraftDate = draftDate !== shownDate ? draftDate : null;
     const staysOnWrongDate = calendarInline && draftDate === null;
     const commitOrResetFieldState = useCallback(() => {
         if (staysOnWrongDate) return;
@@ -361,6 +362,10 @@ export function DateField({
         }
         resetFieldState();
     }, [onDateChange, resetFieldState, staysOnWrongDate, unsavedDraftDate]);
+    const resetAfterBlurRef = useRef(resetFieldState);
+    useLayoutEffect(() => {
+        resetAfterBlurRef.current = staysOnWrongDate ? () => setAnnounceDraftInvalid(true) : resetFieldState;
+    }, [resetFieldState, staysOnWrongDate]);
 
     useLayoutEffect(() => {
         inputRef.current?.setCustomValidity(staysOnWrongDate ? draftDateValue : '');
@@ -458,7 +463,7 @@ export function DateField({
                 runAfterPointerRelease(() => {
                     const activeElement = document.activeElement;
                     if (activeElement instanceof Node && rootRef.current?.contains(activeElement)) return;
-                    commitOrResetFieldState();
+                    resetAfterBlurRef.current();
                 });
             }}
         >
@@ -491,7 +496,7 @@ export function DateField({
                         aria-invalid={announceInvalid || undefined}
                         onChange={(event) => handleDateInputChange(event.target.value)}
                         onBlur={(event) => {
-                            setAnnounceDraftInvalid(true);
+                            setAnnounceDraftInvalid(!calendarInline);
                             if (unsavedDraftDate && document.activeElement !== event.currentTarget) onDateChange(unsavedDraftDate);
                         }}
                         onInvalid={(event) => {
