@@ -533,8 +533,12 @@ jobs:
 
   e2e:
     runs-on: ubuntu-24.04
-    name: E2E (Web)
+    name: E2E (Web) (${{ matrix.shard }} of 2)
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
     steps:
       - name: Checkout code
         uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8
@@ -564,16 +568,17 @@ jobs:
         run: bunx playwright install --with-deps chromium
 
       - name: Run E2E tests
-        run: bun run test:e2e
+        run: bun run test:e2e --shard=${{ matrix.shard }}/2
 
       - name: Validate Docker offline-worker modes
+        if: matrix.shard == 1
         run: sh scripts/ci/validate-docker-app-worker.sh
 
       - name: Upload Playwright HTML report
         if: failure()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
-          name: playwright-report
+          name: playwright-report-${{ matrix.shard }}
           path: playwright-report
           if-no-files-found: ignore
 
@@ -581,7 +586,7 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
-          name: playwright-test-results
+          name: playwright-test-results-${{ matrix.shard }}
           path: test-results
           if-no-files-found: ignore
 
