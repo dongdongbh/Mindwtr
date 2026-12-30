@@ -1,4 +1,4 @@
-import { useCallback, useContext, useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react';
+import { useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react';
 import { CalendarDays, CalendarX, ChevronLeft, ChevronRight, type LucideIcon } from 'lucide-react';
 import {
     addCalendarMonths,
@@ -348,16 +348,23 @@ export function DateField({
     }, [calendarSystem, dateInputOrder, dateValue]);
 
 
+    const draftDate = parseDateInputDisplay(draftDateValue, dateInputOrder, calendarSystem, true);
+    const unsavedDraftDate = draftDate !== dateValue ? draftDate : null;
+    const staysOnWrongDate = calendarInline && draftDate === null;
     const commitOrResetFieldState = useCallback(() => {
-        const parsed = parseDateInputDisplay(draftDateValue, dateInputOrder, calendarSystem, true);
-        if (parsed && parsed !== dateValue) {
+        if (staysOnWrongDate) return;
+        if (unsavedDraftDate) {
             setIsCalendarOpen(false);
             setAnnounceDraftInvalid(false);
-            onDateChange(parsed);
+            onDateChange(unsavedDraftDate);
             return;
         }
         resetFieldState();
-    }, [calendarSystem, dateInputOrder, dateValue, draftDateValue, onDateChange, resetFieldState]);
+    }, [onDateChange, resetFieldState, staysOnWrongDate, unsavedDraftDate]);
+
+    useLayoutEffect(() => {
+        inputRef.current?.setCustomValidity(staysOnWrongDate ? draftDateValue : '');
+    }, [draftDateValue, staysOnWrongDate]);
 
     useEffect(() => {
         setDraftDateValue(formatDateInputDisplay(dateValue, dateInputOrder, calendarSystem));
@@ -414,8 +421,7 @@ export function DateField({
     };
 
 
-    const isDraftInvalid = draftDateValue.trim() !== ''
-        && parseDateInputDisplay(draftDateValue, dateInputOrder, calendarSystem, true) === null;
+    const isDraftInvalid = draftDate === null;
 
 
     const announceInvalid = isDraftInvalid && announceDraftInvalid;
@@ -470,6 +476,8 @@ export function DateField({
                 )}>
                     <input
                         ref={inputRef}
+                        data-date-input
+                        data-unsaved-date={unsavedDraftDate ? '' : undefined}
                         id={dateInputId}
                         autoFocus={autoFocus}
                         type="text"
@@ -482,7 +490,15 @@ export function DateField({
                         value={draftDateValue}
                         aria-invalid={announceInvalid || undefined}
                         onChange={(event) => handleDateInputChange(event.target.value)}
-                        onBlur={() => setAnnounceDraftInvalid(true)}
+                        onBlur={(event) => {
+                            setAnnounceDraftInvalid(true);
+                            if (unsavedDraftDate && document.activeElement !== event.currentTarget) onDateChange(unsavedDraftDate);
+                        }}
+                        onInvalid={(event) => {
+                            event.preventDefault();
+                            setAnnounceDraftInvalid(true);
+                            event.currentTarget.focus();
+                        }}
 
 
                         onClick={openCalendar}
@@ -547,6 +563,11 @@ export function DateField({
                     <span aria-hidden="true" className="h-7 w-7 shrink-0" />
                 )}
             </div>
+            {staysOnWrongDate && announceInvalid && (
+                <span role="alert" className="text-xs text-destructive">
+                    {`${dateAriaLabel}: ${getDateInputPlaceholder(dateInputOrder)}`}
+                </span>
+            )}
             {calendarVisible && (
                 <div
                     ref={calendarRef}

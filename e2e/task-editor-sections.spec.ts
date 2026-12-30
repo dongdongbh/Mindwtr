@@ -229,6 +229,51 @@ test('a short typed due date commits when its row popover closes from an outside
         ?.find((task: { id: string }) => task.id === 'short-date')?.dueDate)).toContain('2027-12-25');
 });
 
+for (const finish of ['nothing', 'Tab', 'Enter']) {
+    test(`a click on the page keeps a short due date typed in the list editor and followed by ${finish}`, async ({ page }) => {
+        await page.setViewportSize({ width: 1000, height: 720 });
+        await dismissOnboarding(page);
+        await seedAppData(page, {
+            tasks: [{ id: 'short-date', title: 'Book the plumber', status: 'next' }],
+            settings: { gtd: { taskEditor: { presentation: 'inline' } } },
+        });
+        await page.goto('/?view=next');
+        await page.getByText('Book the plumber', { exact: true }).dblclick();
+        await page.getByRole('button', { name: /^Due Date/ }).click();
+        const date = page.getByRole('dialog', { name: 'Due Date' }).getByLabel('Due date', { exact: true });
+        await date.fill('12/25/27');
+        if (finish !== 'nothing') await date.press(finish);
+        await page.getByRole('heading', { name: 'Next Actions' }).click({ position: { x: 3, y: 10 } });
+        await expect(page.getByRole('button', { name: /^Due Date/ })).toContainText('12/25/2027');
+        await page.getByRole('button', { name: 'Save', exact: true }).click();
+        await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('mindwtr-data') || '{}').tasks
+            ?.find((task: { id: string }) => task.id === 'short-date')?.dueDate)).toContain('2027-12-25');
+    });
+}
+
+test('leaving the pop-up editor with a due date that does not exist asks, and Save goes back to the field', async ({ page }) => {
+    await page.setViewportSize({ width: 1400, height: 900 });
+    await dismissOnboarding(page);
+    await seedAppData(page, {
+        tasks: [{ id: 'wrong-date', title: 'Book the plumber', status: 'next' }],
+        settings: { gtd: { taskEditor: { presentation: 'modal' } } },
+    });
+    await page.goto('/?view=next');
+    await page.getByText('Book the plumber', { exact: true }).dblclick();
+    await page.getByRole('button', { name: /^Due Date/ }).click();
+    const date = page.getByRole('dialog', { name: 'Due Date' }).getByLabel('Due date', { exact: true });
+    await date.fill('13/45/27');
+    await page.mouse.click(4, 880);
+    const question = page.getByRole('dialog', { name: 'Unsaved changes' });
+    await question.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(question).toHaveCount(0);
+    await expect(date).toBeFocused();
+    await expect(date).toHaveValue('13/45/27');
+    await page.mouse.click(4, 880);
+    await question.getByRole('button', { name: 'Discard', exact: true }).click();
+    await expect(page.getByRole('button', { name: 'Save', exact: true })).toHaveCount(0);
+});
+
 test('a row click right after focusing the empty notes field opens its popover (#1302)', async ({ page }) => {
     await dismissOnboarding(page);
     await seedAppData(page, {

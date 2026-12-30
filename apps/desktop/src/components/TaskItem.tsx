@@ -47,7 +47,7 @@ import { TaskItemEditor } from './Task/TaskItemEditor';
 import { TaskItemDisplay } from './Task/TaskItemDisplay';
 import { TaskItemEditorSurface } from './Task/TaskItemEditorSurface';
 import { TaskItemFieldRenderer } from './Task/TaskItemFieldRenderer';
-import { editorHasWrongTime, editorRefusesWrongTime, registerTaskEditExitRequest, releaseTaskEditSession, runAfterTaskEditExit, tryClaimTaskEditSession } from './Task/task-edit-session';
+import { editorHasUnsavedDate, editorHasWrongTime, editorRefusesWrongTime, registerTaskEditExitRequest, releaseTaskEditSession, runAfterTaskEditExit, tryClaimTaskEditSession } from './Task/task-edit-session';
 import { TaskAttachmentOverlays } from './Task/TaskAttachmentOverlays';
 import { TaskRecurrenceOverlay } from './Task/TaskRecurrenceOverlay';
 import { openProjectNextActionPrompt } from './Task/ProjectNextActionPromptHost';
@@ -1426,7 +1426,7 @@ export const TaskItem = memo(function TaskItem({
     }, [handleDiscardChanges, recordExitDecision]);
     const requestEditorExit = useCallback((action: () => void) => {
         if (pendingExitActionRef.current) return;
-        if (!hasPendingEdits()) {
+        if (!hasPendingEdits() && !editorHasWrongTime() && !editorHasUnsavedDate()) {
             releaseExitRequestRef.current?.();
             handleDiscardChanges();
             action();
@@ -1518,7 +1518,7 @@ export const TaskItem = memo(function TaskItem({
 
 
             if (target instanceof Element && target.closest('[role="dialog"],[role="alertdialog"],[role="menu"],[role="listbox"]')) return;
-            if (hasPendingEdits() || editorHasWrongTime()) return;
+            if (hasPendingEdits() || editorHasWrongTime() || editorHasUnsavedDate()) return;
             handleDiscardChanges();
         };
         document.addEventListener('pointerdown', handlePointerDown, true);
@@ -2016,7 +2016,7 @@ export const TaskItem = memo(function TaskItem({
                 />
             )}
             {showExitConfirm && (
-                <Dialog onClose={isSavingExit ? () => {} : stayInEditor} label={tFallback(t, 'taskEdit.unsavedChanges', 'Unsaved changes')}>
+                <Dialog overlayClassName="z-[75]" onClose={isSavingExit ? () => {} : stayInEditor} label={tFallback(t, 'taskEdit.unsavedChanges', 'Unsaved changes')}>
                     <DialogBody className="px-6 pt-6 pb-4">
                         <h2 className="text-lg font-semibold">{tFallback(t, 'taskEdit.unsavedChanges', 'Unsaved changes')}</h2>
                         <p className="mt-2 text-sm text-muted-foreground">

@@ -9,6 +9,10 @@ export const editorHasWrongTime = (): boolean => openFieldPopovers().some(hasWro
 
 export const editorRefusesWrongTime = (): boolean => openFieldPopovers().some(refuseWrongTime);
 
+export const editorHasUnsavedDate = (): boolean => (
+    openFieldPopovers().some((popover) => popover.querySelector('[data-unsaved-date]') !== null)
+);
+
 const activeSessions = new Map<string, object>();
 let activeExitRequest: ((action: () => void) => void) | null = null;
 
