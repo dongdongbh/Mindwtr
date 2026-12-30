@@ -32,7 +32,7 @@ export function SortableStoreTaskRow({
                         onClick={(event) => event.stopPropagation()}
                         aria-label={dragAriaLabel}
                         title={dragAriaLabel}
-                        className="h-6 w-6 cursor-grab touch-none active:cursor-grabbing rounded-md border border-transparent text-muted-foreground hover:text-foreground hover:bg-muted/70 hover:border-border/70 flex items-center justify-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                        className="h-6 w-6 cursor-grab touch-none active:cursor-grabbing rounded-md border border-transparent text-muted-foreground hover:text-foreground hover:bg-muted/70 hover:border-border flex items-center justify-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
                     >
                         <GripVertical className="h-4 w-4" aria-hidden="true" />
                     </button>

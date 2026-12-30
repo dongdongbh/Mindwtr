@@ -143,7 +143,7 @@ export function GroupedTaskSectionHeader({
         const ActionIcon = action.icon;
         return (
             <div className={cn(
-                'flex items-center gap-2 border-b border-border/30 px-3 py-2 text-xs font-semibold uppercase tracking-wide',
+                'flex items-center gap-2 border-b border-divider px-3 py-2 text-xs font-semibold uppercase tracking-wide',
                 group.muted ? 'text-muted-foreground' : 'text-foreground/90',
                 className,
             )}>
@@ -181,7 +181,7 @@ export function GroupedTaskSectionHeader({
             className={cn(
                 'flex w-full items-center justify-between gap-3 px-3 py-2 text-left text-xs font-semibold uppercase tracking-wide transition-colors hover:bg-muted/30',
                 'focus:outline-none focus:ring-2 focus:ring-primary/30',
-                !collapsed && 'border-b border-border/30',
+                !collapsed && 'border-b border-divider',
                 group.muted ? 'text-muted-foreground' : 'text-foreground/90',
                 className,
             )}
@@ -191,7 +191,7 @@ export function GroupedTaskSectionHeader({
         </button>
     ) : (
         <div className={cn(
-            'flex items-center justify-between gap-3 border-b border-border/30 px-3 py-2 text-xs font-semibold uppercase tracking-wide',
+            'flex items-center justify-between gap-3 border-b border-divider px-3 py-2 text-xs font-semibold uppercase tracking-wide',
             group.muted ? 'text-muted-foreground' : 'text-foreground/90',
             className,
         )}>
@@ -202,8 +202,8 @@ export function GroupedTaskSectionHeader({
 }
 
 
-const SECTION_CARD = 'border-x border-border/40 bg-card/30';
-const SECTION_HEADER_CARD = 'border border-border/40 bg-card/30';
+const SECTION_CARD = 'border-x border-divider bg-card/30';
+const SECTION_HEADER_CARD = 'border border-divider bg-card/30';
 
 function GroupProjects({ group, renderProject, className }: {
     group: TaskGroup;
@@ -273,7 +273,7 @@ export function GroupedTaskList({
                                     <GroupProjects
                                         group={row.group}
                                         renderProject={renderProject}
-                                        className={cn(SECTION_CARD, row.group.tasks.length === 0 && 'rounded-b-md border-b border-border/40')}
+                                        className={cn(SECTION_CARD, row.group.tasks.length === 0 && 'rounded-b-md border-b border-divider')}
                                     />
                                 )}
                             </div>
@@ -294,15 +294,15 @@ export function GroupedTaskList({
                                 className={cn(row?.kind === 'task'
                                     ? [
                                         SECTION_CARD,
-                                        !row.isLast && 'border-b border-border/30',
-                                        row.isLast && 'rounded-b-md border-b border-border/40',
+                                        !row.isLast && 'border-b border-divider',
+                                        row.isLast && 'rounded-b-md border-b border-divider',
                                     ]
                                     : flatRowClassName)}
                             >
                                 <TaskGroupShowsContext.Provider value={row?.group.shows}>
                                     {renderTask(task, row?.group)}
                                 </TaskGroupShowsContext.Provider>
-                                {!row && <div className="mx-3 mt-1 h-px bg-border/30" />}
+                                {!row && <div className="mx-3 mt-1 h-px bg-divider" />}
                             </div>
                         </div>
                     );
@@ -326,7 +326,7 @@ export function GroupedTaskList({
     }
 
     return (
-        <div className="divide-y divide-border/30">
+        <div className="divide-y divide-divider">
             {tasks.map((task) => renderTask(task))}
         </div>
     );
@@ -358,7 +358,7 @@ export function GroupedTaskSections({
                             groupAction={groupAction}
                         />
                         {!collapsed && (
-                            <div id={controlsId} data-fold-member={controlsId} className="divide-y divide-border/30">
+                            <div id={controlsId} data-fold-member={controlsId} className="divide-y divide-divider">
                                 <GroupProjects group={group} renderProject={renderProject} />
                                 <TaskGroupShowsContext.Provider value={group.shows}>
                                     {group.tasks.map((task) => renderTask(task, group))}

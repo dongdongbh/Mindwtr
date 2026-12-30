@@ -223,7 +223,7 @@ function NewTokenRow({ kind, onCreate, translate, disabled = false }: {
         }
     };
     return (
-        <div className="border-t border-border/50 pt-3 space-y-2">
+        <div className="border-t border-divider pt-3 space-y-2">
             <label htmlFor={`manage-new-${kind}`} className="text-xs text-muted-foreground font-medium">{label}</label>
             <div className="flex items-center gap-2">
                 <input
@@ -358,7 +358,7 @@ function PersonRow({
     };
 
     return (
-        <div className="rounded-md border border-border/70 bg-muted/20 p-3">
+        <div className="rounded-md border border-border bg-muted/20 p-3">
             <div className="flex items-center gap-2">
                 <input
                     key={`${person.id}-name-${person.updatedAt}`}
@@ -684,7 +684,7 @@ export function SettingsManagePage({ t: _t, translate, requestConfirmation }: Se
                         </DndContext>
                     </>
                 )}
-                <div className="border-t border-border/50 pt-3 space-y-2">
+                <div className="border-t border-divider pt-3 space-y-2">
                     <label htmlFor="manage-new-area-name" className="text-xs text-muted-foreground font-medium uppercase tracking-wider">
                         {resolveText('areas.new', 'New Area')}
                     </label>
@@ -754,7 +754,7 @@ export function SettingsManagePage({ t: _t, translate, requestConfirmation }: Se
                         translate={translate}
                     />
                 ))}
-                <div className="border-t border-border/50 pt-3 space-y-2">
+                <div className="border-t border-divider pt-3 space-y-2">
                     <label htmlFor="manage-new-person-name" className="text-xs text-muted-foreground font-medium uppercase tracking-wider">
                         {resolveText('people.new', 'New Person')}
                     </label>

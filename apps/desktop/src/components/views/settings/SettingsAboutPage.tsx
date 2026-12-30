@@ -108,7 +108,7 @@ export function SettingsAboutPage({
                 </div>
                 {installChannel && (
                     <>
-                        <div className="border-t border-border/50"></div>
+                        <div className="border-t border-divider"></div>
                         <div data-settings-key="installChannel" className="flex justify-between items-center gap-4">
                             <span className="text-muted-foreground">{t.installChannel}</span>
                             <span className="font-mono bg-muted px-2 py-1 rounded text-sm">{installChannel}</span>
@@ -116,7 +116,7 @@ export function SettingsAboutPage({
                     </>
                 )}
                 {updatesSupported && (<>
-                <div className="border-t border-border/50"></div>
+                <div className="border-t border-divider"></div>
                 <div data-settings-key="checkForUpdates" className="flex justify-between items-center">
                     <span className="text-muted-foreground">{actionLabel}</span>
                     <button
@@ -140,7 +140,7 @@ export function SettingsAboutPage({
                 {updateNotice && !updateError && (
                     <div className="text-sm text-muted-foreground">{updateNotice}</div>
                 )}
-                <div className="border-t border-border/50"></div>
+                <div className="border-t border-divider"></div>
                 <div data-settings-key="feedback" className="flex justify-between items-center gap-4">
                     <span className="text-muted-foreground">{t.feedback}</span>
                     <button
@@ -151,7 +151,7 @@ export function SettingsAboutPage({
                         {t.feedback}
                     </button>
                 </div>
-                <div className="border-t border-border/50"></div>
+                <div className="border-t border-divider"></div>
                 <div data-settings-key="documentation" className="flex justify-between items-center">
                     <span className="text-muted-foreground">{t.documentation}</span>
                     <button
@@ -162,7 +162,7 @@ export function SettingsAboutPage({
                         <ExternalLink className="w-3 h-3" />
                     </button>
                 </div>
-                <div className="border-t border-border/50"></div>
+                <div className="border-t border-divider"></div>
                 <div data-settings-key="videoTutorials" className="flex justify-between items-center">
                     <span className="text-muted-foreground">{t.videoTutorials}</span>
                     <button
@@ -173,7 +173,7 @@ export function SettingsAboutPage({
                         <ExternalLink className="w-3 h-3" />
                     </button>
                 </div>
-                <div className="border-t border-border/50"></div>
+                <div className="border-t border-divider"></div>
                 <div data-settings-key="privacy" className="flex justify-between items-center">
                     <span className="text-muted-foreground">{t.privacy}</span>
                     <button
@@ -184,7 +184,7 @@ export function SettingsAboutPage({
                         <ExternalLink className="w-3 h-3" />
                     </button>
                 </div>
-                <div className="border-t border-border/50"></div>
+                <div className="border-t border-divider"></div>
                 <div data-settings-key="terms" className="flex justify-between items-center">
                     <span className="text-muted-foreground">{t.terms}</span>
                     <button
@@ -195,7 +195,7 @@ export function SettingsAboutPage({
                         <ExternalLink className="w-3 h-3" />
                     </button>
                 </div>
-                <div className="border-t border-border/50"></div>
+                <div className="border-t border-divider"></div>
                 <div data-settings-key="github" className="flex justify-between items-center">
                     <span className="text-muted-foreground">{t.github}</span>
                     <button
@@ -206,7 +206,7 @@ export function SettingsAboutPage({
                         <ExternalLink className="w-3 h-3" />
                     </button>
                 </div>
-                <div className="border-t border-border/50"></div>
+                <div className="border-t border-divider"></div>
                 <div data-settings-key="sponsorProject" className="flex justify-between items-center">
                     <span className="text-muted-foreground">{t.sponsorProject}</span>
                     <button
@@ -217,7 +217,7 @@ export function SettingsAboutPage({
                         <ExternalLink className="w-3 h-3" />
                     </button>
                 </div>
-                <div className="border-t border-border/50"></div>
+                <div className="border-t border-divider"></div>
                 <div data-settings-key="license" className="flex justify-between items-center">
                     <span className="text-muted-foreground">{t.license}</span>
                     <span className="font-medium">AGPL-3.0</span>

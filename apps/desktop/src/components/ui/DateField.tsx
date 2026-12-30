@@ -553,7 +553,7 @@ export function DateField({
                     role={calendarInline ? 'group' : 'dialog'}
                     aria-label={calendarAriaLabel}
                     className={calendarInline
-                        ? cn('flex rounded-md border border-border/70', menuCard && 'mt-2')
+                        ? cn('flex rounded-md border border-border', menuCard && 'mt-2')
                         : 'fixed z-50 flex rounded-lg border border-border bg-popover text-popover-foreground shadow-lg'}
                     style={calendarInline ? undefined : { top: calendarPosition.top, left: calendarPosition.left }}
                 >

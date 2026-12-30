@@ -400,7 +400,7 @@ export function TrashView() {
                         <p className="text-xs mt-2">{t('trash.emptyHintWithProjects')}</p>
                     </div>
                 ) : (
-                    <div className="divide-y divide-border/30">
+                    <div className="divide-y divide-divider">
                         {trashItems.map((item) => {
                             if (item.type === 'project') {
                                 const { project } = item;

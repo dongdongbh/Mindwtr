@@ -193,7 +193,7 @@ export function ListFiltersPanel({
                             <span>{t('reference.includeArchivedProjects')}</span>
                         </label>
                     )}
-                    <div className="rounded-md border border-border/60 px-2">
+                    <div className="rounded-md border border-divider px-2">
                     {onCompletedDateRangeChange ? (
                         <CompletedDateFilter
                             id="list-completed-date-filters"

@@ -16,7 +16,7 @@ type Props = {
 
 export function DeferredProjectRow({ project, area, t, theme, onOpen, onReactivate, onMoveToSection }: Props) {
     return (
-        <div className="flex w-full items-center justify-between gap-3 rounded-md border border-border/60 bg-background px-3 py-2">
+        <div className="flex w-full items-center justify-between gap-3 rounded-md border border-divider bg-background px-3 py-2">
             <button
                 type="button"
                 onClick={() => onOpen(project.id)}

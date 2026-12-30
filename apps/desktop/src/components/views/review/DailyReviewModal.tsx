@@ -303,7 +303,7 @@ export function DailyReviewGuideModal({ onClose }: DailyReviewGuideModalProps) {
             );
         }
         return (
-            <div className="divide-y divide-border/30">
+            <div className="divide-y divide-divider">
                 {list.map((task) => (
                     <div key={task.id} className={cn(options?.showFollowUpToday && "py-2")}>
                         <TaskItem task={task} showProjectBadgeInActions={false} />

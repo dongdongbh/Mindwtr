@@ -150,7 +150,7 @@ function DroppableColumn({
     const headerMargin = compact ? 'mb-3' : 'mb-4';
     const listSpacing = compact ? 'space-y-2' : 'space-y-3';
     const columnMinWidth = compact ? 'min-w-[36ch]' : 'min-w-[40ch]';
-    const frame = `flex flex-col h-full bg-muted/20 rounded-xl border border-border/30 border-t-[3px] ${STATUS_BORDER[id]}`;
+    const frame = `flex flex-col h-full bg-muted/20 rounded-xl border border-divider border-t-[3px] ${STATUS_BORDER[id]}`;
 
     return (
         <div

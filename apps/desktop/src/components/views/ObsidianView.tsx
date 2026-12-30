@@ -453,7 +453,7 @@ export function ObsidianView() {
                 <section className="rounded-3xl border border-border bg-card/95 p-8 shadow-sm">
                     <div className="flex flex-col gap-6 lg:flex-row lg:items-start lg:justify-between">
                         <div className="space-y-3">
-                            <div className="inline-flex items-center gap-2 rounded-full border border-border/70 bg-background/70 px-3 py-1 text-xs font-medium text-muted-foreground">
+                            <div className="inline-flex items-center gap-2 rounded-full border border-border bg-background/70 px-3 py-1 text-xs font-medium text-muted-foreground">
                                 <BookOpen className="h-3.5 w-3.5" />
                                 {resolveText('nav.obsidian', 'Obsidian')}
                             </div>
@@ -755,7 +755,7 @@ export function ObsidianView() {
                                                                 'inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium',
                                                                 task.format === 'tasknotes'
                                                                     ? 'border-info/30 bg-info/10 text-info'
-                                                                    : 'border-border/70 bg-background text-muted-foreground'
+                                                                    : 'border-border bg-background text-muted-foreground'
                                                             )}
                                                         >
                                                             {task.format === 'tasknotes' ? <FileText className="h-3 w-3" /> : <CheckSquare2 className="h-3 w-3" />}
@@ -825,7 +825,7 @@ export function ObsidianView() {
                                                                     {metadata.contexts.map((context) => (
                                                                         <span
                                                                             key={`${task.id}-context-${context}`}
-                                                                            className="rounded-full border border-border/70 bg-background px-2.5 py-1"
+                                                                            className="rounded-full border border-border bg-background px-2.5 py-1"
                                                                         >
                                                                             @{context}
                                                                         </span>
@@ -833,7 +833,7 @@ export function ObsidianView() {
                                                                     {metadata.projects.map((project) => (
                                                                         <span
                                                                             key={`${task.id}-project-${project}`}
-                                                                            className="inline-flex items-center gap-1 rounded-full border border-border/70 bg-background px-2.5 py-1"
+                                                                            className="inline-flex items-center gap-1 rounded-full border border-border bg-background px-2.5 py-1"
                                                                         >
                                                                             <FolderKanban className="h-3 w-3" />
                                                                             {project}
@@ -863,7 +863,7 @@ export function ObsidianView() {
                                                     {task.wikiLinks.map((link) => (
                                                         <span
                                                             key={`${task.id}-link-${link}`}
-                                                            className="rounded-full border border-border/70 bg-background px-2.5 py-1 text-xs text-muted-foreground"
+                                                            className="rounded-full border border-border bg-background px-2.5 py-1 text-xs text-muted-foreground"
                                                         >
                                                             [[{link}]]
                                                         </span>

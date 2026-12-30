@@ -900,7 +900,7 @@ export function CalendarView() {
                                             {Array.from({ length: DESKTOP_DAY_END_HOUR - DESKTOP_DAY_START_HOUR + 1 }, (_, index) => (
                                                 <div
                                                     key={index}
-                                                    className="absolute left-0 right-0 border-t border-border/70"
+                                                    className="absolute left-0 right-0 border-t border-border"
                                                     style={{ top: index * DESKTOP_HOUR_HEIGHT }}
                                                 />
                                             ))}

@@ -261,7 +261,7 @@ function ProjectTaskRows({ tasks, renderTask, scrollRef, pinnedTaskId }: Project
 
     if (!shouldVirtualize) {
         return (
-            <div className="divide-y divide-border/30">
+            <div className="divide-y divide-divider">
                 {tasks.map((task) => renderTask(task))}
             </div>
         );
@@ -320,7 +320,7 @@ function ProjectTaskRows({ tasks, renderTask, scrollRef, pinnedTaskId }: Project
                         key={virtualRow.key}
                         ref={virtualRows.length > 0 ? rowVirtualizer.measureElement : undefined}
                         data-index={virtualRow.index}
-                        className="absolute left-0 top-0 w-full border-b border-border/30"
+                        className="absolute left-0 top-0 w-full border-b border-divider"
                         style={{
                             transform: `translateY(${virtualRow.start - scrollMargin}px)`,
                         }}
@@ -356,10 +356,10 @@ function ProjectSectionColumn({
             id={id}
             className={cn(
                 'flex w-96 flex-none flex-col self-start rounded-lg border',
-                dashed ? 'border-dashed border-border/70' : 'border-border/60',
+                dashed ? 'border-dashed border-border' : 'border-divider',
             )}
         >
-            <div className="border-b border-border/50 px-3 py-2">{header}</div>
+            <div className="border-b border-divider px-3 py-2">{header}</div>
             {notes}
             {!collapsed && (
                 <div ref={columnScrollRef} data-fold-member={id} className="max-h-[60vh] min-h-[5rem] overflow-y-auto p-3">
@@ -1488,7 +1488,7 @@ export function ProjectWorkspace({
         const renderCompletedTasks = selectionMode ? renderSelectableTasks : renderStaticTasks;
 
         return (
-            <div className="border-b border-border/50">
+            <div className="border-b border-divider">
                 <button
                     type="button"
                     onClick={() => {
@@ -1497,7 +1497,7 @@ export function ProjectWorkspace({
                     }}
                     aria-expanded={!completedTasksCollapsed}
                     data-project-completed-toggle
-                    className="flex w-full items-center justify-between border-b border-border/50 px-3 py-2 text-left text-sm font-semibold text-muted-foreground transition-colors hover:text-foreground"
+                    className="flex w-full items-center justify-between border-b border-divider px-3 py-2 text-left text-sm font-semibold text-muted-foreground transition-colors hover:text-foreground"
                 >
                     <span className="flex items-center gap-2">
                         {completedTasksCollapsed ? (
@@ -1708,7 +1708,7 @@ export function ProjectWorkspace({
         };
 
         return (
-            <div className={cn('border-b border-border/50 py-2 space-y-2', compactPadding ? 'px-3' : 'px-1')}>
+            <div className={cn('border-b border-divider py-2 space-y-2', compactPadding ? 'px-3' : 'px-1')}>
                 <textarea
                     autoFocus
                     className="min-h-[90px] w-full resize-y rounded border border-border bg-background p-2 text-xs focus:bg-accent/5 focus:outline-none"
@@ -1819,9 +1819,9 @@ export function ProjectWorkspace({
                         <SectionDropZone
                             key={group.section.id}
                             id={getSectionContainerId(group.section.id)}
-                            className="border-b border-border/40 pb-3"
+                            className="border-b border-divider pb-3"
                         >
-                            <div className="border-b border-border/50 px-1 py-3">
+                            <div className="border-b border-divider px-1 py-3">
                                 {renderSectionHeader(group, index, 'vertical')}
                             </div>
                             {renderSectionNotes(group.section, isCollapsed, 'vertical')}
@@ -1840,7 +1840,7 @@ export function ProjectWorkspace({
                 {showUnsectionedGroup && (
                     <SectionDropZone
                         id={NO_SECTION_CONTAINER}
-                        className="border-b border-border/40 pb-3"
+                        className="border-b border-divider pb-3"
                     >
                         <div className="flex items-center justify-between px-1 py-3">
                             <div className="flex items-center gap-2 text-sm font-semibold">
@@ -2165,7 +2165,7 @@ export function ProjectWorkspace({
                             className="flex-1 min-h-0 overflow-y-auto pr-2"
                         >
                             {(isCreatingProject || isProjectDeleting || isAreaCreating) && (
-                                <div className="mb-4 rounded-lg border border-border/60 bg-muted/30 px-3 py-2 text-xs text-muted-foreground">
+                                <div className="mb-4 rounded-lg border border-divider bg-muted/30 px-3 py-2 text-xs text-muted-foreground">
                                     {tFallback(t, 'common.loading', 'Loading...')}
                                 </div>
                             )}
@@ -2291,7 +2291,7 @@ export function ProjectWorkspace({
                                     data-project-notes-disclosure
                                     aria-expanded={projectNotesExpanded}
                                     onClick={() => setProjectNotesOpen(selectedProject.id, !projectNotesExpanded)}
-                                    className="flex h-12 w-full items-center justify-between border-b border-border/50 px-1 text-left text-base font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                                    className="flex h-12 w-full items-center justify-between border-b border-divider px-1 text-left text-base font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
                                 >
                                     <span className="inline-flex items-center gap-3"><FileText className="h-5 w-5" aria-hidden="true" />{t('project.notes')}</span>
                                     {projectNotesExpanded
@@ -2410,7 +2410,7 @@ export function ProjectWorkspace({
                             </section>
 
                             {projectReferenceTasks.length > 0 && (
-                                <section data-project-reference-tasks className="border-t border-border/50 py-5">
+                                <section data-project-reference-tasks className="border-t border-divider py-5">
                                     <div className="mb-3 flex items-center justify-between">
                                         <div className="text-xs uppercase tracking-wider text-muted-foreground">
                                             {t('status.reference')} ({projectReferenceTasks.length})
@@ -2419,8 +2419,8 @@ export function ProjectWorkspace({
                                     {hasProjectSections ? (
                                         <div className="space-y-3">
                                             {referenceTaskGroups.map((group) => (
-                                                <div key={group.id} className="rounded-lg border border-border/60">
-                                                    <h3 className="flex items-center gap-2 border-b border-border/50 px-3 py-2 text-sm font-semibold">
+                                                <div key={group.id} className="rounded-lg border border-divider">
+                                                    <h3 className="flex items-center gap-2 border-b border-divider px-3 py-2 text-sm font-semibold">
                                                         <span>{group.title}</span>
                                                         <span className="text-xs text-muted-foreground">{group.tasks.length}</span>
                                                     </h3>
@@ -2429,7 +2429,7 @@ export function ProjectWorkspace({
                                             ))}
                                         </div>
                                     ) : (
-                                        <div className="border-t border-border/40">
+                                        <div className="border-t border-divider">
                                             {renderStaticTasks(projectReferenceTasks)}
                                         </div>
                                     )}
@@ -2439,7 +2439,7 @@ export function ProjectWorkspace({
                         </div>
                     ) : (
                         <div className="flex flex-1 items-center justify-center p-6 text-muted-foreground">
-                            <div className="border border-dashed border-border/70 px-10 py-12 text-center">
+                            <div className="border border-dashed border-border px-10 py-12 text-center">
                                 <Folder className="mx-auto mb-4 h-12 w-12 opacity-25" />
                                 <p>{t('projects.selectProject')}</p>
                             </div>

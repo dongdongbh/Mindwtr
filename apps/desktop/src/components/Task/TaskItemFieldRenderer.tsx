@@ -1110,7 +1110,7 @@ export function TaskItemFieldRenderer({
                                     </button>
                                     {remindersExpanded && (
                                         <>
-                                            <label className="block rounded border border-border/70 bg-muted/30 px-2 py-1.5 text-xs text-muted-foreground">
+                                            <label className="block rounded border border-border bg-muted/30 px-2 py-1.5 text-xs text-muted-foreground">
                                                 <span className="block font-medium text-foreground">{reminders.policyLabel}</span>
                                                 <select
                                                     aria-label={reminders.policyLabel}

@@ -413,7 +413,7 @@ function AgendaTaskList({
 
     if (!shouldVirtualize) {
         return withReorder(
-            <div className="divide-y divide-border/30">
+            <div className="divide-y divide-divider">
                 {tasks.map((task) => (
                     <div key={task.id} data-focus-row={task.isFocusedToday || undefined} className="rounded-lg">
                         <AgendaTaskRow
@@ -455,7 +455,7 @@ function AgendaTaskList({
                         ref={rowVirtualizer.measureElement}
                         data-index={virtualRow.index}
                         data-focus-row={task.isFocusedToday || undefined}
-                        className={cn('rounded-lg', !isLast && 'border-b border-border/30')}
+                        className={cn('rounded-lg', !isLast && 'border-b border-divider')}
                         style={{
                             position: 'absolute',
                             top: 0,
@@ -1347,7 +1347,7 @@ export function AgendaView() {
             dropInsideGroupOnly={Boolean(taskOrder)}
             onReorder={taskOrder ? saveTaskOrder : (orderedIds) => { void Promise.resolve(reorderFocusedTasks(orderedIds)).catch(() => undefined); }}
         >
-            <div className="divide-y divide-border/30">
+            <div className="divide-y divide-divider">
                 {focusedTasks.map(task => (recentlyCompletedById.has(task.id) ? (
                     <StoreTaskItem
                         key={task.id}
@@ -1375,7 +1375,7 @@ export function AgendaView() {
             </div>
         </TaskReorderArea>
     ) : (
-        <div className="divide-y divide-border/30">
+        <div className="divide-y divide-divider">
             {focusedTasks.map(task => (
                 <StoreTaskItem
                     key={task.id}
@@ -1412,7 +1412,7 @@ export function AgendaView() {
                     <div
                         id={controlsId}
                         data-fold-member={controlsId}
-                        className={cn('ml-4 border-l border-border/40 pl-3', quadrant && '[@container_(min-width:44rem)]:max-h-[26rem] [@container_(min-width:44rem)]:overflow-y-auto')}
+                        className={cn('ml-4 border-l border-divider pl-3', quadrant && '[@container_(min-width:44rem)]:max-h-[26rem] [@container_(min-width:44rem)]:overflow-y-auto')}
                     >
                         <TaskGroupShowsContext.Provider value={group.shows}>
                             <AgendaTaskList
@@ -1434,7 +1434,7 @@ export function AgendaView() {
                 )}
             </>
         );
-        const className = 'overflow-hidden rounded-lg border border-border/50 bg-card/40';
+        const className = 'overflow-hidden rounded-lg border border-divider bg-card/40';
         return quadrant
             ? <MatrixQuadrantDropZone key={group.id} quadrant={quadrant} className={className}>{body}</MatrixQuadrantDropZone>
             : <div key={group.id} className={className}>{body}</div>;
@@ -1496,7 +1496,7 @@ export function AgendaView() {
                                             <MatrixQuadrantDropZone
                                                 key={empty.id}
                                                 quadrant={quadrant}
-                                                className="hidden overflow-hidden rounded-lg border border-dashed border-border/50 bg-card/20 [@container_(min-width:44rem)]:block"
+                                                className="hidden overflow-hidden rounded-lg border border-dashed border-divider bg-card/20 [@container_(min-width:44rem)]:block"
                                             >
                                                 <div data-testid={`focus-matrix-empty-${quadrant}`}>
                                                     <GroupedTaskSectionHeader group={empty} collapsed={false} />
@@ -1532,7 +1532,7 @@ export function AgendaView() {
     const todaysFocusSection = focusedCount > 0 || focusedTasks.length > 0 ? (
         <div
             data-testid="todays-focus-section"
-            className="rounded-xl border border-border/70 border-l-4 border-l-[hsl(var(--focus-star))] bg-card/70 p-6 shadow-sm dark:border-border/60 dark:bg-card/60"
+            className="rounded-xl border border-border border-l-4 border-l-[hsl(var(--focus-star))] bg-card/70 p-6 shadow-sm dark:border-divider dark:bg-card/60"
         >
             <h3 className={cn(expandedSections.focus && 'mb-4')}>
                 <button
@@ -1761,7 +1761,7 @@ export function AgendaView() {
                             />
                         )}
                         {todayTaskGroups.laterToday.length > 0 && (
-                            <div className={cn(todayTaskGroups.ready.length > 0 && 'mt-4 border-t border-border/40 pt-3')}>
+                            <div className={cn(todayTaskGroups.ready.length > 0 && 'mt-4 border-t border-divider pt-3')}>
                                 <h4 className="mb-2 px-1 text-sm font-semibold text-muted-foreground">
                                     {resolveText('agenda.laterToday', 'Later today')}
                                 </h4>

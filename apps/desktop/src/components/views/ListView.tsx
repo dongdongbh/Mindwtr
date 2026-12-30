@@ -1345,7 +1345,7 @@ const ListViewContent = memo(function ListViewContent({ title, statusFilter }: L
                     />
 
                     {isBatchDeleting && (
-                        <div className="rounded-lg border border-border/60 bg-muted/30 px-3 py-2 text-xs text-muted-foreground">
+                        <div className="rounded-lg border border-divider bg-muted/30 px-3 py-2 text-xs text-muted-foreground">
                             {tFallback(t, 'bulk.deleting', 'Deleting selected tasks...')}
                         </div>
                     )}
@@ -1446,14 +1446,14 @@ const ListViewContent = memo(function ListViewContent({ title, statusFilter }: L
                         )}
 
                         {isWaitingView && !isProcessing && (
-                            <div className="flex flex-wrap items-center gap-2 rounded-lg border border-border/60 bg-muted/20 px-3 py-2">
+                            <div className="flex flex-wrap items-center gap-2 rounded-lg border border-divider bg-muted/20 px-3 py-2">
                                 <span className="text-xs font-medium text-muted-foreground">{t('process.delegateWhoLabel')}</span>
                                 <div className="relative max-w-full">
                                     <select
                                         aria-label={t('process.delegateWhoLabel')}
                                         value={selectedWaitingPerson}
                                         onChange={(event) => setSelectedWaitingPerson(event.target.value)}
-                                        className={`max-w-full appearance-none rounded border border-border/50 bg-transparent py-1 pl-2 pr-7 text-xs hover:border-border focus-visible:outline-none focus-visible:border-primary/60 focus-visible:ring-2 focus-visible:ring-primary/40 ${selectedWaitingPerson ? 'text-foreground' : 'text-muted-foreground'}`}
+                                        className={`max-w-full appearance-none rounded border border-divider bg-transparent py-1 pl-2 pr-7 text-xs hover:border-border focus-visible:outline-none focus-visible:border-primary/60 focus-visible:ring-2 focus-visible:ring-primary/40 ${selectedWaitingPerson ? 'text-foreground' : 'text-muted-foreground'}`}
                                     >
                                         <option value="">{t('common.all')}</option>
                                         {waitingPeople.map((person) => (

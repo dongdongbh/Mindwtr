@@ -24,7 +24,7 @@ export function DraggableStoreTaskRow({
                         onClick={(event) => event.stopPropagation()}
                         aria-label={dragAriaLabel}
                         title={dragAriaLabel}
-                        className="h-6 w-6 cursor-grab touch-none active:cursor-grabbing rounded-md border border-transparent text-muted-foreground/80 hover:text-foreground hover:bg-muted/70 hover:border-border/70 flex items-center justify-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                        className="h-6 w-6 cursor-grab touch-none active:cursor-grabbing rounded-md border border-transparent text-muted-foreground/80 hover:text-foreground hover:bg-muted/70 hover:border-border flex items-center justify-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
                     >
                         <GripVertical className="w-3 h-3" aria-hidden="true" />
                     </button>

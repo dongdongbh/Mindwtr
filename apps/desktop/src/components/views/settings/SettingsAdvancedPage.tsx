@@ -244,7 +244,7 @@ export function SettingsAdvancedPage({
                                 )}
                             </button>
                             {networkProxyOpen && (
-                                <div className="border-t border-border/50 px-4 py-3 space-y-2">
+                                <div className="border-t border-divider px-4 py-3 space-y-2">
                                     <div className="flex flex-col gap-2 sm:flex-row">
                                         <input
                                             aria-label={t.networkProxyUrl}

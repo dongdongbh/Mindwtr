@@ -55,7 +55,7 @@ export function SectionNotesBlock({
                 onEdit();
             }}
             className={cn(
-                'border-b border-border/50 py-2 text-xs text-muted-foreground',
+                'border-b border-divider py-2 text-xs text-muted-foreground',
                 compactPadding ? 'px-3' : 'px-1',
             )}
         >

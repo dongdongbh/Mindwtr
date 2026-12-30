@@ -511,12 +511,12 @@ export function ProjectsSidebar({
                         key={`${section}-target-${target.id}`}
                         section={section}
                         areaId={target.id}
-                        className="rounded-lg border border-dashed border-border/60 px-2 py-1.5"
+                        className="rounded-lg border border-dashed border-divider px-2 py-1.5"
                     >
                         <span className="flex items-center gap-2 text-xs font-medium text-muted-foreground uppercase tracking-wide">
                             {target.color && (
                                 <span
-                                    className="w-2 h-2 rounded-full border border-border/50"
+                                    className="w-2 h-2 rounded-full border border-divider"
                                     style={{ backgroundColor: einkSafeColor(target.color, theme) }}
                                 />
                             )}
@@ -543,7 +543,7 @@ export function ProjectsSidebar({
                 <div className="flex max-w-full flex-none items-center gap-2 min-w-0">
                     <h2 className="shrink-0 whitespace-nowrap text-xl font-bold tracking-tight">{t('projects.title')}</h2>
                     {areaFilterLabel && (
-                        <span className="text-[10px] uppercase tracking-wide bg-muted/40 text-muted-foreground border border-border/60 rounded-full px-2 py-0.5 truncate max-w-[180px]">
+                        <span className="text-[10px] uppercase tracking-wide bg-muted/40 text-muted-foreground border border-divider rounded-full px-2 py-0.5 truncate max-w-[180px]">
                             {t('projects.areaLabel')}: {areaFilterLabel}
                         </span>
                     )}
@@ -586,7 +586,7 @@ export function ProjectsSidebar({
                         value={selectedTag}
                         onChange={(e) => onSelectTag(e.target.value)}
                         className={cn(
-                            'h-8 w-full appearance-none rounded border border-border/50 bg-transparent px-2 pr-7 text-xs transition-colors hover:border-border focus-visible:border-primary/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40',
+                            'h-8 w-full appearance-none rounded border border-divider bg-transparent px-2 pr-7 text-xs transition-colors hover:border-border focus-visible:border-primary/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40',
                             tagOptions.list.includes(selectedTag) ? 'text-foreground' : 'text-muted-foreground',
                         )}
                     >
@@ -610,7 +610,7 @@ export function ProjectsSidebar({
             {isCreating && (
                 <form
                     onSubmit={onCreateProject}
-                    className="space-y-2 rounded-lg border border-border/70 bg-card/40 p-2.5"
+                    className="space-y-2 rounded-lg border border-border bg-card/40 p-2.5"
                 >
                     <label className="sr-only" htmlFor="new-project-title">
                         {createProjectLabel}
@@ -706,7 +706,7 @@ export function ProjectsSidebar({
                                         <span className="flex items-center gap-2">
                                             {area?.color && (
                                                 <span
-                                                    className="w-2 h-2 rounded-full border border-border/50"
+                                                    className="w-2 h-2 rounded-full border border-divider"
                                                     style={{ backgroundColor: einkSafeColor(area.color, theme) }}
                                                 />
                                             )}
@@ -843,7 +843,7 @@ export function ProjectsSidebar({
                 )}
 
                 {groupedDeferredProjects.length > 0 && (
-                    <div className="pt-2 border-t border-border/60">
+                    <div className="pt-2 border-t border-divider">
                         <button
                             type="button"
                             onClick={onToggleDeferredProjects}
@@ -869,7 +869,7 @@ export function ProjectsSidebar({
                                                     <span className="flex items-center gap-2">
                                                         {area?.color && (
                                                             <span
-                                                                className="w-2 h-2 rounded-full border border-border/50"
+                                                                className="w-2 h-2 rounded-full border border-divider"
                                                                 style={{ backgroundColor: einkSafeColor(area.color, theme) }}
                                                             />
                                                         )}
@@ -939,7 +939,7 @@ export function ProjectsSidebar({
                 )}
 
                 {groupedArchivedProjects.length > 0 && (
-                    <div className="pt-2 border-t border-border/60">
+                    <div className="pt-2 border-t border-divider">
                         <button
                             type="button"
                             onClick={onToggleArchivedProjects}
@@ -965,7 +965,7 @@ export function ProjectsSidebar({
                                                     <span className="flex items-center gap-2">
                                                         {area?.color && (
                                                             <span
-                                                                className="w-2 h-2 rounded-full border border-border/50"
+                                                                className="w-2 h-2 rounded-full border border-divider"
                                                                 style={{ backgroundColor: einkSafeColor(area.color, theme) }}
                                                             />
                                                         )}

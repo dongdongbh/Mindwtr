@@ -817,7 +817,7 @@ export function GlobalSearch({ onNavigate, defaultIncludeCompleted = false }: Gl
                         </div>
                         <div className="space-y-2 animate-pulse">
                             {Array.from({ length: 4 }).map((_, index) => (
-                                <div key={index} className="px-3 py-2.5 rounded-lg border border-border/60 bg-muted/30">
+                                <div key={index} className="px-3 py-2.5 rounded-lg border border-divider bg-muted/30">
                                     <div className="h-3.5 w-2/3 rounded bg-muted-foreground/20" />
                                     <div className="mt-2 h-2.5 w-1/3 rounded bg-muted-foreground/15" />
                                 </div>

@@ -177,7 +177,7 @@ export function SettingsNotificationsPage({
                 />
             </SettingRow>
 
-            <div className="border-t border-border/50"></div>
+            <div className="border-t border-divider"></div>
 
             <div data-settings-key="weeklyReview" className="space-y-3">
                 <div>
@@ -224,7 +224,7 @@ export function SettingsNotificationsPage({
                 </SettingRow>
             </div>
 
-            <div className="border-t border-border/50"></div>
+            <div className="border-t border-divider"></div>
 
             <div data-settings-key="dailyDigest" className="space-y-3">
                 <div>

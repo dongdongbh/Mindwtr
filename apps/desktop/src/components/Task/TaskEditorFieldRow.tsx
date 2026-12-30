@@ -33,7 +33,7 @@ export function TaskEditorFieldRows({ children }: { children: ReactNode }) {
     return (
         <div
             data-testid="task-editor-rows"
-            className="divide-y divide-border/60 border-y border-border/60"
+            className="divide-y divide-divider border-y border-divider"
         >
             {children}
         </div>

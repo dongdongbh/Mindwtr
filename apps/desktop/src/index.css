@@ -65,8 +65,35 @@
     --badge-info-bg: 210 40% 96%;
     --badge-info-fg: 220 10% 30%;
 
-    --radius: 0.5rem;
+    --divider: var(--border) / 0.6;
+
+    --radius-control: 0.375rem;
+    --radius-container: 0.5rem;
     --mindwtr-text-scale: 1;
+
+    --row-pad: 0.625rem;
+    --row-title: 0.9375rem;
+    --nav-row: 2.125rem;
+    --project-row: 2.25rem;
+    --section-gap: 1.25rem;
+    --card-gap: 0.5rem;
+  }
+
+  [data-density='compact'] {
+    --row-pad: 0.375rem;
+    --nav-row: 1.875rem;
+    --project-row: 2rem;
+    --section-gap: 1rem;
+    --card-gap: 0.375rem;
+  }
+
+  [data-density='condensed'] {
+    --row-pad: 0.125rem;
+    --row-title: 0.875rem;
+    --nav-row: 1.75rem;
+    --project-row: 1.75rem;
+    --section-gap: 0.75rem;
+    --card-gap: 0.25rem;
   }
 
   .dark {
@@ -159,6 +186,7 @@
     --info: 0 0% 0%;
     --info-foreground: 0 0% 100%;
     --border: 0 0% 0%;
+    --divider: var(--border);
     --input: 0 0% 0%;
     --ring: 0 0% 0%;
     --status-inbox: 0 0% 0%;
@@ -772,7 +800,7 @@
   [data-settings-highlight] {
     outline: 2px solid hsl(var(--primary) / 0.7);
     outline-offset: 2px;
-    border-radius: 0.5rem;
+    border-radius: var(--radius-container);
     background-color: hsl(var(--primary) / 0.05);
   }
 

@@ -169,7 +169,7 @@ export function BoardFiltersPanel({
             </div>
             <ActiveFilterChips chips={activeFilterChips} excludedLabel={excludedLabel} removeLabel={removeLabel} />
             {showFiltersPanel && (
-                <div className="rounded-md border border-border/60 px-2">
+                <div className="rounded-md border border-divider px-2">
                     <FilterCategory
                         id="board-token-filters"
                         label={t('filters.contexts')}

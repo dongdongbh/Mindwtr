@@ -876,7 +876,7 @@ export function Layout({
                 <button
                     onClick={triggerSearch}
                     className={cn(
-                        "w-full flex items-center gap-2.5 px-2.5 py-2 mb-4 rounded-md border border-border/70 bg-background/60 text-[13px] font-medium text-foreground transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:ring-2 focus-visible:ring-primary/40",
+                        "w-full flex items-center gap-2.5 px-2.5 py-2 mb-4 rounded-md border border-border bg-background/60 text-[13px] font-medium text-foreground transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:ring-2 focus-visible:ring-primary/40",
                         isCollapsed && "justify-center px-2"
                     )}
                     title={`${searchTitleLabel} (${searchShortcutHint})`}
@@ -889,7 +889,7 @@ export function Layout({
                                 <span>{searchTitleLabel}</span>
                                 <span className="truncate text-[11px] font-normal text-muted-foreground">{searchScopeLabel}</span>
                             </span>
-                            <span className="rounded border border-border/70 bg-muted/35 px-1.5 py-0.5 text-[10px] text-muted-foreground">{searchShortcutHint}</span>
+                            <span className="rounded border border-border bg-muted/35 px-1.5 py-0.5 text-[10px] text-muted-foreground">{searchShortcutHint}</span>
                         </>
                     )}
                 </button>
@@ -1055,7 +1055,7 @@ export function Layout({
                     </nav>
                 </div>
 
-                <div className="mt-auto border-t border-border/60 px-2 py-1.5" data-sidebar-footer>
+                <div className="mt-auto border-t border-divider px-2 py-1.5" data-sidebar-footer>
                     <div className={cn(isCollapsed && "flex flex-col items-center")}>
                         <SidebarWorkspaceSwitcher collapsed={isCollapsed} />
                     </div>

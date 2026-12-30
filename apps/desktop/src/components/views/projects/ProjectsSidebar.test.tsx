@@ -327,7 +327,7 @@ describe('ProjectsSidebar', () => {
         expect(allTagsFilter).toHaveClass(
             'appearance-none',
             'bg-transparent',
-            'border-border/50',
+            'border-divider',
             'text-muted-foreground',
             'focus-visible:ring-2',
             'focus-visible:ring-primary/40',

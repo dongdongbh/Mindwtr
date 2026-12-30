@@ -322,7 +322,7 @@ export function ProjectDetailsHeader({
                                             )}
                                         </>
                                     )}
-                                    <div className="my-1 border-t border-border/60" role="separator" />
+                                    <div className="my-1 border-t border-divider" role="separator" />
                                     <button
                                         type="button"
                                         role="menuitem"

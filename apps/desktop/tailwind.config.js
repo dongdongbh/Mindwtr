@@ -7,7 +7,24 @@ export default {
         "./src/**/*.{js,ts,jsx,tsx}",
     ],
     theme: {
+        borderRadius: {
+            none: "0",
+            sm: "0.125rem",
+            DEFAULT: "var(--radius-control)",
+            md: "var(--radius-control)",
+            lg: "var(--radius-container)",
+            xl: "var(--radius-container)",
+            "2xl": "var(--radius-container)",
+            full: "9999px",
+        },
         extend: {
+            spacing: {
+                "row-pad": "var(--row-pad)",
+                "nav-row": "var(--nav-row)",
+                "project-row": "var(--project-row)",
+                section: "var(--section-gap)",
+                "card-gap": "var(--card-gap)",
+            },
             colors: {
                 background: "hsl(var(--background))",
                 foreground: "hsl(var(--foreground))",
@@ -40,6 +57,7 @@ export default {
                 "status-reference": "hsl(var(--status-reference))",
                 "status-done": "hsl(var(--status-done))",
                 border: "hsl(var(--border))",
+                divider: "hsl(var(--divider))",
                 input: "hsl(var(--input))",
                 ring: "hsl(var(--ring))",
             },

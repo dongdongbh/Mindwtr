@@ -815,7 +815,7 @@ export function TimelineView() {
             const editable = project ? canEditTimelineProjectDates(project) : false;
             const groupDates = project ? describeDates(t, project.startDate, project.dueDate) : '';
             const groupActionLabel = groupDates ? `${row.label}. ${groupDates}` : row.label;
-            const gutterClassName = 'sticky left-0 z-20 flex shrink-0 items-center gap-2 border-r border-border/60 bg-muted pl-3 pr-2 text-left text-xs font-semibold text-foreground';
+            const gutterClassName = 'sticky left-0 z-20 flex shrink-0 items-center gap-2 border-r border-divider bg-muted pl-3 pr-2 text-left text-xs font-semibold text-foreground';
 
             const dot = (
                 <span
@@ -830,8 +830,8 @@ export function TimelineView() {
                 <div
                     data-testid={showSeparator ? 'timeline-group-separator' : undefined}
                     className={cn(
-                        'flex border-b border-t border-b-border/60',
-                        showSeparator ? 'border-t-border' : 'border-t-border/60',
+                        'flex border-b border-t border-b-divider',
+                        showSeparator ? 'border-t-border' : 'border-t-divider',
                     )}
                     style={{ height: ROW_HEIGHT }}
                 >
@@ -962,11 +962,11 @@ export function TimelineView() {
             ? `${row.task.title}. ${label}. ${dateDescription}`
             : `${row.task.title}. ${label}`;
         return (
-            <div className="group/timeline-row flex border-b border-border/40" style={{ height: ROW_HEIGHT }}>
+            <div className="group/timeline-row flex border-b border-divider" style={{ height: ROW_HEIGHT }}>
                 {
                                                                                        }
                 <div
-                    className="sticky left-0 z-20 flex shrink-0 items-center border-r border-border/60 bg-card pl-6 pr-3 group-hover/timeline-row:bg-muted"
+                    className="sticky left-0 z-20 flex shrink-0 items-center border-r border-divider bg-card pl-6 pr-3 group-hover/timeline-row:bg-muted"
                     style={{ width: GUTTER_WIDTH }}
                 >
                 {handle}
@@ -1367,7 +1367,7 @@ export function TimelineView() {
                                         style={{ height: AXIS_HEIGHT }}
                                     >
                                         <div
-                                            className="sticky left-0 z-40 shrink-0 border-r border-border/60 bg-card"
+                                            className="sticky left-0 z-40 shrink-0 border-r border-divider bg-card"
                                             style={{ width: GUTTER_WIDTH }}
                                         />
                                         <div className="relative h-full" style={{ width: trackWidth }}>
@@ -1423,7 +1423,7 @@ export function TimelineView() {
                                                 <div
                                                     key={`grid-minor-${left}`}
                                                     data-testid="timeline-gridline-minor"
-                                                    className="absolute inset-y-0 w-px bg-border/50"
+                                                    className="absolute inset-y-0 w-px bg-divider"
                                                     style={{ left }}
                                                 />
                                             ))}

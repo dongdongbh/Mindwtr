@@ -132,7 +132,7 @@ function SortableChecklistRow({
             className={cn(
                 'flex h-5 w-5 shrink-0 items-center justify-center rounded-md',
                 'border border-transparent text-muted-foreground opacity-100 transition-colors',
-                'hover:border-border/70 hover:bg-muted/70 hover:text-foreground',
+                'hover:border-border hover:bg-muted/70 hover:text-foreground',
                 'focus:opacity-100 focus:outline-none focus:ring-2 focus:ring-primary/30',
                 'focus-visible:opacity-100 cursor-grab active:cursor-grabbing touch-none',
             )}
@@ -358,7 +358,7 @@ export function ChecklistField({
 
     return (
         <div
-            className="flex flex-col gap-2 w-full pt-2 border-t border-border/50"
+            className="flex flex-col gap-2 w-full pt-2 border-t border-divider"
             onBlur={(event) => {
 
 

@@ -907,14 +907,14 @@ export function ProjectsView() {
                                     className={`absolute inset-y-0 left-1/2 w-px -translate-x-1/2 transition-colors ${
                                         isSidebarResizing
                                             ? 'bg-primary/40'
-                                            : 'bg-border/45 group-hover:bg-primary/25'
+                                            : 'bg-divider group-hover:bg-primary/25'
                                     }`}
                                 />
                                 <span
                                     className={`relative h-16 w-1 rounded-full transition-colors ${
                                         isSidebarResizing
                                             ? 'bg-primary/70'
-                                            : 'bg-border/80 group-hover:bg-primary/45'
+                                            : 'bg-divider group-hover:bg-primary/45'
                                     }`}
                                 />
                             </div>}

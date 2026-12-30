@@ -721,7 +721,7 @@ export function ContextsView({ onSelectionChange }: { onSelectionChange?: (selec
     }) => {
         const ToggleIcon = collapsed ? ChevronRight : ChevronDown;
         return (
-            <div className="mt-3 border-t border-border/60 pt-3">
+            <div className="mt-3 border-t border-divider pt-3">
                 <button
                     type="button"
                     onClick={onToggle}

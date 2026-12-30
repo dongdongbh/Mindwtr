@@ -822,7 +822,7 @@ export function WeeklyReviewGuideModal({ onClose }: WeeklyReviewGuideModalProps)
         return (
             <div className="space-y-2">
                 {days.map((day) => (
-                    <div key={day.dayStart.toISOString()} className="rounded-md border border-border/70 p-2.5">
+                    <div key={day.dayStart.toISOString()} className="rounded-md border border-border p-2.5">
                         {(() => {
                             const dayKey = day.dayStart.toISOString();
                             const isExpanded = expandedExternalDays.has(dayKey);
@@ -1154,7 +1154,7 @@ export function WeeklyReviewGuideModal({ onClose }: WeeklyReviewGuideModalProps)
                                                     {aiSelectedIds.has(suggestion.id) ? <Check className="h-3 w-3" strokeWidth={3} /> : null}
                                                 </button>
                                             ) : (
-                                                <span className="mt-1 h-4 w-4 rounded border border-border/50" />
+                                                <span className="mt-1 h-4 w-4 rounded border border-divider" />
                                             )}
                                             <div className="flex-1">
                                                 <div className="flex items-center gap-2">
@@ -1279,7 +1279,7 @@ export function WeeklyReviewGuideModal({ onClose }: WeeklyReviewGuideModalProps)
                                                 </div>
                                             )}
                                             {projectTasks.length > 0 && (
-                                                <div className="mt-2 text-xs text-muted-foreground bg-muted/30 p-2 rounded border border-border/50">
+                                                <div className="mt-2 text-xs text-muted-foreground bg-muted/30 p-2 rounded border border-divider">
                                                     <span className="font-semibold mr-1">{t('review.stuckQuestion')}</span>
                                                     {t('review.stuckPrompt')}
                                                 </div>

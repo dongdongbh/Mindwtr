@@ -140,7 +140,7 @@ export function ProjectDetailsFields({
     };
 
     return (
-        <section id="project-details-fields" className="border-b border-border/50 py-3">
+        <section id="project-details-fields" className="border-b border-divider py-3">
             {readOnly ? (
                 <p id="archived-project-details-hint" className="mb-3 text-xs text-muted-foreground" role="note">
                     {readOnlyHint}

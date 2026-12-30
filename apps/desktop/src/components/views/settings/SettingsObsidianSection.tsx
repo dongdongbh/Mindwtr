@@ -259,7 +259,7 @@ export function SettingsObsidianSection({
                         )}
                     </SettingField>
 
-                    <div className="space-y-3 rounded-lg border border-border/60 bg-muted/30 p-4">
+                    <div className="space-y-3 rounded-lg border border-divider bg-muted/30 p-4">
                         <div className="space-y-1">
                             <div className="text-sm font-medium">{t.obsidianDataview}</div>
                             <p className="text-xs text-muted-foreground">{t.obsidianDataviewDesc}</p>
@@ -274,7 +274,7 @@ export function SettingsObsidianSection({
                         </SettingRow>
                     </div>
 
-                    <div className="space-y-3 rounded-lg border border-border/60 bg-muted/30 p-4">
+                    <div className="space-y-3 rounded-lg border border-divider bg-muted/30 p-4">
                         <div className="space-y-1">
                             <div className="text-sm font-medium">{t.obsidianTaskNotes}</div>
                             <p className="text-xs text-muted-foreground">{t.obsidianTaskNotesDesc}</p>

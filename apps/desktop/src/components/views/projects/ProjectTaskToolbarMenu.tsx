@@ -151,7 +151,7 @@ export function ProjectTaskToolbarMenu({
                     )}
                     {showSaveSort && (
                         <>
-                            {(showColumns || showCompletedControl) && <div className="my-1 border-t border-border/60" role="separator" />}
+                            {(showColumns || showCompletedControl) && <div className="my-1 border-t border-divider" role="separator" />}
                             <button
                                 type="button"
                                 role="menuitem"
@@ -166,7 +166,7 @@ export function ProjectTaskToolbarMenu({
                     )}
                     {showAddSection && (
                         <>
-                            {(showColumns || showCompletedControl || showSaveSort) && <div className="my-1 border-t border-border/60" role="separator" />}
+                            {(showColumns || showCompletedControl || showSaveSort) && <div className="my-1 border-t border-divider" role="separator" />}
                             <button
                                 type="button"
                                 role="menuitem"

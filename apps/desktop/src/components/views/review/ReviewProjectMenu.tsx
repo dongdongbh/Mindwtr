@@ -104,7 +104,7 @@ export function ReviewProjectMenu({ project, areas, onRename, onMoveToSomeday, o
                         <Clock className="h-4 w-4 shrink-0" aria-hidden="true" />
                         {t('review.aiAction.someday')}
                     </button>
-                    <div className="my-1 border-t border-border/60" role="separator" />
+                    <div className="my-1 border-t border-divider" role="separator" />
                     <div role="group" aria-label={t('projects.areaLabel')}>
                         <div className="px-3 pb-1 pt-2 text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
                             {t('projects.areaLabel')}

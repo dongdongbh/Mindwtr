@@ -71,7 +71,7 @@ export function ReviewTaskList({
 
     if (!shouldVirtualize) {
         return (
-            <div className="divide-y divide-border/30">
+            <div className="divide-y divide-divider">
                 {tasks.map((task) => (
                     <StoreTaskItem
                         key={task.id}
@@ -115,7 +115,7 @@ export function ReviewTaskList({
                                     isMultiSelected={multiSelectedIds.has(task.id)}
                                     onToggleSelectId={onToggleSelect}
                                 />
-                                <div className="mx-3 mt-1 h-px bg-border/30" />
+                                <div className="mx-3 mt-1 h-px bg-divider" />
                             </div>
                         </div>
                     );

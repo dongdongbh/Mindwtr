@@ -22,7 +22,7 @@ export function InboxSessionRecap() {
     if (taskIds.length === 0) return null;
     return (
         <details
-            className="mx-3 mt-4 rounded-lg border border-border/60"
+            className="mx-3 mt-4 rounded-lg border border-divider"
             data-testid="inbox-session-recap"
             open={expanded}
             onToggle={(event) => setExpanded(event.currentTarget.open)}
@@ -30,7 +30,7 @@ export function InboxSessionRecap() {
             <summary className="cursor-pointer rounded px-3 py-2 text-sm font-medium text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
                 {t('inbox.completedInSession')} ({taskIds.length})
             </summary>
-            {expanded && <ul className="border-t border-border/60">
+            {expanded && <ul className="border-t border-divider">
                 {taskIds.map((id) => <CompletedInboxTask key={id} taskId={id} />)}
             </ul>}
         </details>

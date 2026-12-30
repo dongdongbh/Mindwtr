@@ -216,7 +216,7 @@ export function AgendaFiltersPanel({
     const renderNoMatches = () => <p className="text-sm text-muted-foreground">{noMatchesLabel}</p>;
 
     return (
-        <div id="agenda-filters-panel" className="space-y-3 rounded-lg border border-border/70 bg-card/45 p-3" onKeyDown={handlePanelKeyDown}>
+        <div id="agenda-filters-panel" className="space-y-3 rounded-lg border border-border bg-card/45 p-3" onKeyDown={handlePanelKeyDown}>
             <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2 text-sm font-medium text-muted-foreground">
                     <Filter className="h-4 w-4" aria-hidden="true" />
@@ -278,7 +278,7 @@ export function AgendaFiltersPanel({
                 </label>
             )}
             {showFiltersPanel && (
-                <div className="rounded-md border border-border/60 px-2">
+                <div className="rounded-md border border-divider px-2">
                     {onAnyDateRangeChange && (
                         <TaskDateFilter id="agenda-date-filters" value={anyDateRange} onChange={onAnyDateRangeChange}
                             expanded={expandedCategory === 'dates'} onToggle={() => toggleCategory('dates')} t={t} />

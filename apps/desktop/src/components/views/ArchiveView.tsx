@@ -761,7 +761,7 @@ export function ArchiveView() {
                             <p className="text-xs mt-2">{tFallback(t, 'archived.emptyProjectsHint', 'Projects you archive will appear here')}</p>
                         </div>
                     ) : (
-                        <div className="divide-y divide-border/30">
+                        <div className="divide-y divide-divider">
                             {archivedProjects.map((project) => (
                                 <ArchiveProjectRow
                                     key={project.id}

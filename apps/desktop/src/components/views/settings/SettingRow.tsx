@@ -74,7 +74,7 @@ export function SettingField({
 
 export function SettingsCard({ children }: { children: ReactNode }) {
     return (
-        <div className="bg-card border border-border rounded-lg divide-y divide-border/50">
+        <div className="bg-card border border-border rounded-lg divide-y divide-divider">
             {children}
         </div>
     );

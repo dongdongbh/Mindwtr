@@ -104,7 +104,7 @@ export function CalendarPlanningPanel({
                 </div>
             )}
 
-            <div className="divide-y divide-border/70">
+            <div className="divide-y divide-border">
                 {planningTasks.map((task) => {
                     const dueLabel = getDueLabel(task, resolveText('taskEdit.dueDateLabel', 'Due date'));
                     return (
