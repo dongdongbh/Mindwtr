@@ -222,3 +222,26 @@ test('a narrow list gives the whole row to the task title', async ({ page }) => 
     }));
     expect(widths.row - widths.title).toBeLessThanOrEqual(4);
 });
+
+const BOARD_CARDS: Record<Density, { gap: number; tallest: number }> = {
+    comfortable: { gap: 8, tallest: 56 },
+    compact: { gap: 6, tallest: 48 },
+    condensed: { gap: 4, tallest: 40 },
+};
+
+for (const density of ['comfortable', 'compact', 'condensed'] as const) {
+    test(`board cards have an edge and an even gap in the ${density} density`, async ({ page }) => {
+        await open(page, 'board', { density });
+        const column = page.getByRole('list', { name: 'Inbox tasks list' });
+        const cards = await column.getByRole('listitem').evaluateAll((items) => items.map((item) => {
+            const { top, bottom, height } = item.getBoundingClientRect();
+            return { top, bottom, height, border: getComputedStyle(item).borderTopWidth };
+        }));
+        expect(cards).toHaveLength(4);
+        expect(cards[1].top - cards[0].bottom).toBe(BOARD_CARDS[density].gap);
+        for (const card of cards) {
+            expect(card.border).toBe('1px');
+            expect(card.height).toBeLessThanOrEqual(BOARD_CARDS[density].tallest);
+        }
+    });
+}

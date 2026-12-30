@@ -78,6 +78,8 @@
     --project-row: 2.75rem;
     --section-gap: 1.5rem;
     --card-gap: 0.5rem;
+    --card-pad: 0.75rem;
+    --board-column: 40ch;
   }
 
   [data-density='compact'] {
@@ -88,6 +90,8 @@
     --project-row: 2.25rem;
     --section-gap: 1rem;
     --card-gap: 0.375rem;
+    --card-pad: 0.5rem;
+    --board-column: 36ch;
   }
 
   [data-density='condensed'] {
@@ -98,6 +102,8 @@
     --project-row: 1.875rem;
     --section-gap: 0.75rem;
     --card-gap: 0.25rem;
+    --card-pad: 0.25rem;
+    --board-column: 36ch;
   }
 
   .dark {
@@ -1030,6 +1036,14 @@
     margin-top: 0;
   }
 
+  .board-card {
+    --row-pad: var(--card-pad);
+    --row-surface: var(--card);
+    border: 1px solid hsl(var(--divider));
+    border-radius: var(--radius-container);
+    background-color: hsl(var(--card));
+  }
+
   .task-item-display__actions {
     position: relative;
   }
@@ -1045,7 +1059,7 @@
       right: 0;
       top: 0;
       border-radius: var(--radius-control);
-      background-color: hsl(var(--background));
+      background-color: hsl(var(--row-surface, var(--background)));
       justify-content: flex-end;
       opacity: 0;
       pointer-events: none;

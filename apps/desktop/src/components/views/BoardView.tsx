@@ -104,7 +104,6 @@ function DroppableColumn({
     emptyState,
     onQuickAdd,
     dragLabel,
-    compact,
     folded,
     onToggleFold,
     showColumnLabel,
@@ -117,7 +116,6 @@ function DroppableColumn({
     emptyState: { title: string; body: string; action: string };
     onQuickAdd: (status: TaskStatus) => void;
     dragLabel: string;
-    compact?: boolean;
     folded: boolean;
     onToggleFold: (status: TaskStatus) => void;
     showColumnLabel: string;
@@ -133,7 +131,7 @@ function DroppableColumn({
             aria-label={toggleLabel}
             title={toggleLabel}
             className={folded
-                ? 'flex h-full w-full flex-col items-center gap-3 rounded-b-xl px-1 py-3 text-muted-foreground hover:bg-muted/40 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50'
+                ? 'flex h-full w-full flex-col items-center gap-3 rounded-b-lg px-1 py-3 text-muted-foreground hover:bg-muted/40 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50'
                 : 'shrink-0 rounded p-1 text-muted-foreground/70 hover:bg-muted/50 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50'}
         >
             {folded ? (
@@ -148,20 +146,16 @@ function DroppableColumn({
         </button>
     );
 
-    const columnPadding = compact ? 'px-2 pt-2' : 'px-3 pt-3';
-    const headerMargin = compact ? 'mb-3' : 'mb-4';
-    const listSpacing = compact ? 'space-y-2' : 'space-y-3';
-    const columnMinWidth = compact ? 'min-w-[36ch]' : 'min-w-[40ch]';
-    const frame = `flex flex-col h-full bg-muted/20 rounded-xl border border-divider border-t-[3px] ${STATUS_BORDER[id]}`;
+    const frame = `flex flex-col h-full bg-muted/20 rounded-lg border border-divider border-t-[3px] ${STATUS_BORDER[id]}`;
 
     return (
         <div
             ref={setNodeRef}
             className={folded
                 ? `${frame} w-11 flex-none ${isOver ? 'ring-2 ring-primary/50' : ''}`
-                : `${frame} ${columnMinWidth} flex-1 ${columnPadding}`}
+                : `${frame} min-w-[var(--board-column)] flex-1 px-2 pt-2`}
         >
-            <div className={folded ? 'contents' : `${headerMargin} flex items-center gap-1`}>
+            <div className={folded ? 'contents' : 'mb-2 flex items-center gap-1 px-1'}>
                 {folded ? null : (
                     <h3 className="font-semibold flex flex-1 items-center justify-between text-sm">
                         {label}
@@ -177,7 +171,7 @@ function DroppableColumn({
                     role="list"
                     aria-label={`${label} tasks list`}
                 >
-                    <div data-list-end className={`${listSpacing} ${LIST_END_GAP}`}>
+                    <div data-list-end className={`space-y-card-gap ${LIST_END_GAP}`}>
                     {tasks.length === 0 ? (
                         <div className="flex flex-col items-center justify-center text-center text-xs text-muted-foreground py-6 px-2 gap-2">
                             <div className="text-sm font-medium text-foreground">{emptyState.title}</div>
@@ -217,7 +211,7 @@ function DraggableTask({ task, dragLabel }: { task: Task; dragLabel: string }) {
 
     if (isDragging) {
         return (
-            <div ref={setNodeRef} style={style} className="opacity-50" role="listitem">
+            <div ref={setNodeRef} style={style} className="board-card opacity-50" role="listitem">
                 <TaskItem
                     task={task}
                     readOnly={task.status === 'done'}
@@ -233,7 +227,7 @@ function DraggableTask({ task, dragLabel }: { task: Task; dragLabel: string }) {
     }
 
     return (
-        <div ref={setNodeRef} style={style} className="touch-none" role="listitem">
+        <div ref={setNodeRef} style={style} className="board-card touch-none" role="listitem">
             <TaskItem
                 task={task}
                 readOnly={task.status === 'done'}
@@ -276,7 +270,6 @@ export function BoardView() {
     );
     const { t } = useLanguage();
     const sortBy = resolveNonDoneTaskSortBy(settings?.taskSortBy, settings);
-    const isDense = (settings?.appearance?.density ?? 'comfortable') !== 'comfortable';
 
     const [activeTask, setActiveTask] = React.useState<Task | null>(null);
     const [computeSequential, setComputeSequential] = React.useState(false);
@@ -771,7 +764,6 @@ export function BoardView() {
                                         emptyState={getEmptyState(col.id)}
                                         onQuickAdd={openQuickAdd}
                                         dragLabel={tFallback(t, 'board.dragTask', 'Drag task')}
-                                        compact={isDense}
                                         folded={foldedColumnSet.has(col.id)}
                                         onToggleFold={toggleColumnFold}
                                         showColumnLabel={formatI18nTemplate(
@@ -790,7 +782,7 @@ export function BoardView() {
 
                             <DragOverlay>
                                 {activeTask ? (
-                                    <div className="w-80 rotate-3 cursor-grabbing">
+                                    <div className="board-card w-80 rotate-3 cursor-grabbing shadow-lg">
                                         <TaskItem
                                             task={activeTask}
                                             showStatusSelect={false}
