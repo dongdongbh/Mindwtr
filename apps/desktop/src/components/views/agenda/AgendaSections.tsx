@@ -48,7 +48,7 @@ export function AgendaCollapsibleSection({
                     )}
                     {Icon && <Icon className="h-5 w-6" />}
                     <span>{title}</span>{' '}
-                    <span className="font-normal text-muted-foreground">({count})</span>
+                    <span className="tabular-nums font-normal text-muted-foreground">({count})</span>
                 </button>
             </h3>
             {expanded ? <div id={controlsId} data-fold-member={controlsId}>{children}</div> : null}
@@ -103,7 +103,7 @@ export function AgendaProjectSection({
                         aria-label={`${tFallback(t, 'common.open', 'Open')} ${project.title}`}
                         onClick={() => onProjectPress(project.id)}
                         className={cn(
-                            'flex w-full items-center justify-between rounded-lg border border-border bg-card/80 px-3 py-2 text-left',
+                            'selectable-label flex w-full items-center justify-between rounded-lg border border-border bg-card/80 px-3 py-2 text-left',
                             'transition-colors hover:bg-muted/40 focus:outline-none focus:ring-2 focus:ring-primary/30',
                         )}
                     >

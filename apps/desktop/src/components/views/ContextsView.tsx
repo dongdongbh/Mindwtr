@@ -699,7 +699,7 @@ export function ContextsView({ onSelectionChange }: { onSelectionChange?: (selec
             >
                 <span className="w-4 text-center text-muted-foreground">{marker}</span>
                 <span className="flex-1 truncate" style={depth > 0 ? { paddingLeft: `${depth * 0.75}rem` } : undefined}>{isHovered ? contextDropLabel('contexts.dropAdd', context) : label.replace(marker === '@' ? /^@/ : /^#/, '')}</span>
-                <span className="text-xs text-muted-foreground">
+                <span className="tabular-nums text-xs text-muted-foreground">
                     {taskCount}
                 </span>
             </button>

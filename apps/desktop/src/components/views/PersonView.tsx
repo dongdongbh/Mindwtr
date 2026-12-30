@@ -46,7 +46,7 @@ function PersonSection({ heading, emptyLabel, tasks, children }: PersonSectionPr
         <section aria-labelledby={headingId} className="space-y-3">
             <h3 id={headingId} className={cn('flex items-center gap-2 font-semibold', SECTION_HEADING)}>
                 <span>{heading}</span>{' '}
-                <span className="font-normal text-muted-foreground">({tasks.length})</span>
+                <span className="tabular-nums font-normal text-muted-foreground">({tasks.length})</span>
             </h3>
             {tasks.length === 0 ? (
                 <p className="text-sm text-muted-foreground">{emptyLabel}</p>

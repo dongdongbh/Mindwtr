@@ -125,7 +125,7 @@ export function AttachmentsField({
                                                 event.stopPropagation();
                                                 openAttachment(attachment);
                                             }}
-                                            className="block w-full text-left"
+                                            className="selectable-label block w-full text-left"
                                             title={fullTitle || displayTitle}
                                             aria-label={`${tFallback(t, 'attachments.open', 'Open')}: ${displayTitle}`}
                                         >
@@ -144,7 +144,7 @@ export function AttachmentsField({
                                                         event.stopPropagation();
                                                         openAttachment(attachment);
                                                     }}
-                                                    className="max-w-full truncate text-primary hover:underline"
+                                                    className="selectable-label max-w-full truncate text-primary hover:underline"
                                                     title={fullTitle || displayTitle}
                                                 >
                                                     {displayTitle}
@@ -212,7 +212,7 @@ export function AttachmentsField({
                                                 event.stopPropagation();
                                                 openAttachment(attachment);
                                             }}
-                                            className="max-w-full truncate text-primary hover:underline"
+                                            className="selectable-label max-w-full truncate text-primary hover:underline"
                                             title={fullTitle || displayTitle}
                                         >
                                             {displayTitle}

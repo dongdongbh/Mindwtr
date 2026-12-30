@@ -982,7 +982,7 @@ export function TimelineView() {
                     aria-label={taskActionLabel}
                     onClick={() => setOpenTaskId(row.task.id)}
                     className={cn(
-                        'flex h-full min-w-0 flex-1 items-center gap-2 text-left',
+                        'selectable-label flex h-full min-w-0 flex-1 items-center gap-2 text-left',
                         'text-xs text-foreground transition-colors hover:bg-muted group-hover/timeline-row:bg-muted',
                         'focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary',
                     )}

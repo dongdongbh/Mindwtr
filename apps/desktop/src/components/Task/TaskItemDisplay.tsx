@@ -925,7 +925,7 @@ export const TaskItemDisplay = memo(function TaskItemDisplay({
                                 onClick={handleTitleClick}
                                 onDoubleClick={handleTitleDoubleClick}
                                 className={cn(
-                                    "block w-full text-left rounded py-1 transition-colors focus:outline-none",
+                                    "selectable-label block w-full text-left rounded py-1 transition-colors focus:outline-none",
                                     selectionMode ? "cursor-pointer" : "cursor-default",
                                     isRtl && "text-right"
                                 )}
@@ -1197,7 +1197,7 @@ export const TaskItemDisplay = memo(function TaskItemDisplay({
                                                             e.stopPropagation();
                                                             openAttachment(attachment);
                                                         }}
-                                                        className="group rounded-lg border border-border bg-card overflow-hidden text-left hover:border-primary/40 hover:bg-muted/20 transition-colors"
+                                                        className="selectable-label group rounded-lg border border-border bg-card overflow-hidden text-left hover:border-primary/40 hover:bg-muted/20 transition-colors"
                                                         title={fullTitle || displayTitle}
                                                         aria-label={`${tFallback(t, 'attachments.open', 'Open')}: ${displayTitle}`}
                                                     >
@@ -1237,7 +1237,7 @@ export const TaskItemDisplay = memo(function TaskItemDisplay({
                                                             e.stopPropagation();
                                                             openAttachment(attachment);
                                                         }}
-                                                        className="max-w-full truncate hover:underline"
+                                                        className="selectable-label max-w-full truncate hover:underline"
                                                         title={fullTitle || displayTitle}
                                                         aria-label={`${tFallback(t, 'attachments.open', 'Open')}: ${displayTitle}`}
                                                     >

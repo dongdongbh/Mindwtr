@@ -758,6 +758,25 @@
     font-size: calc(15px * var(--mindwtr-text-scale));
   }
 
+  button:not(.selectable-label),
+  [role='tab'],
+  [role='menuitem'],
+  summary {
+    user-select: none;
+  }
+
+  input,
+  textarea,
+  [contenteditable='true'] {
+    user-select: text;
+  }
+
+  time,
+  progress,
+  [data-date-input] {
+    font-variant-numeric: tabular-nums;
+  }
+
   body {
     @apply bg-background text-foreground;
     overflow-x: hidden;
@@ -887,7 +906,7 @@
   }
 
   .metadata-badge {
-    @apply inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-medium tracking-wide;
+    @apply inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-medium tabular-nums tracking-wide;
     max-width: 100%;
     min-width: 0;
     background-color: hsl(var(--muted));

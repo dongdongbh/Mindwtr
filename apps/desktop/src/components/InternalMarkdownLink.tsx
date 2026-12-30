@@ -131,7 +131,7 @@ export function InternalMarkdownLink({ href, className, children, linkContext }:
                 role="link"
                 title={isSandboxMode() ? t('sandbox.unavailable') : href}
                 disabled={isSandboxMode()}
-                className={cn('bg-transparent p-0 text-left [font:inherit] text-primary underline underline-offset-2 hover:opacity-90', className)}
+                className={cn('selectable-label bg-transparent p-0 text-left [font:inherit] text-primary underline underline-offset-2 hover:opacity-90', className)}
                 onClick={(event) => {
                     event.stopPropagation();
                     void openExternalLink(href, 'markdown').catch(() => showExternalLinkFailure(href, t));
@@ -182,7 +182,7 @@ export function InternalMarkdownLink({ href, className, children, linkContext }:
         return (
             <button
                 type="button"
-                className={cn('bg-transparent p-0 text-left [font:inherit] text-primary underline underline-offset-2 hover:opacity-90', className)}
+                className={cn('selectable-label bg-transparent p-0 text-left [font:inherit] text-primary underline underline-offset-2 hover:opacity-90', className)}
                 title={`${projectLabel} • ${statusLabel}${project.title ? ` • ${project.title}` : ''}`}
                 onClick={(event) => {
                     event.stopPropagation();
@@ -240,7 +240,7 @@ export function InternalMarkdownLink({ href, className, children, linkContext }:
     return (
         <button
             type="button"
-            className={cn('bg-transparent p-0 text-left [font:inherit] text-primary underline underline-offset-2 hover:opacity-90', className)}
+            className={cn('selectable-label bg-transparent p-0 text-left [font:inherit] text-primary underline underline-offset-2 hover:opacity-90', className)}
             title={`${taskLabel} • ${statusLabel}${currentTitle ? ` • ${currentTitle}` : ''}`}
             onClick={(event) => {
                 event.stopPropagation();

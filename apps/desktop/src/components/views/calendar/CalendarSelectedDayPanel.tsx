@@ -250,7 +250,7 @@ export function CalendarSelectedDayPanel({ controller }: CalendarSelectedDayPane
                                             onClick={() => {
                                                 if (!projected) openTaskFromCalendar(task);
                                             }}
-                                            className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 text-left text-foreground focus:outline-none focus:underline"
+                                            className="selectable-label flex min-w-0 flex-1 flex-wrap items-center gap-x-2 text-left text-foreground focus:outline-none focus:underline"
                                         >
                                             <span className="inline-flex w-28 shrink-0 items-center gap-1 text-xs font-medium text-muted-foreground">
                                                 {kind === 'scheduled' && <Clock className="h-3 w-3" aria-hidden="true" />}
@@ -362,7 +362,7 @@ export function CalendarSelectedDayPanel({ controller }: CalendarSelectedDayPane
                                 <button
                                     key={task.id}
                                     type="button"
-                                    className="block w-full truncate rounded-md bg-muted px-2 py-1.5 text-left text-xs hover:bg-muted/80"
+                                    className="selectable-label block w-full truncate rounded-md bg-muted px-2 py-1.5 text-left text-xs hover:bg-muted/80"
                                     onClick={() => scheduleTaskOnSelectedDate(task.id)}
                                     title={task.title}
                                 >

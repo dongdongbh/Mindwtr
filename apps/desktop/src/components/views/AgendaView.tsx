@@ -1550,7 +1550,7 @@ export function AgendaView() {
                         : <ChevronRight className="-me-1 h-4 w-6 text-muted-foreground" aria-hidden="true" />}
                     <FocusStarIcon className="h-5 w-6" filled />
                     <span>{t('agenda.todaysFocus')}</span>
-                    <span className="text-sm font-normal text-muted-foreground">
+                    <span className="tabular-nums text-sm font-normal text-muted-foreground">
                         ({focusedCount}/{focusTaskLimit})
                     </span>
                 </button>

@@ -786,7 +786,7 @@ export function ProjectsSidebar({
                                                                         <button type="button" data-project-selection-ignore="true"
                                                                             aria-label={project.title + ' (' + activeTaskCount + ')'}
                                                                             aria-expanded={expanded.has(project.id)}
-                                                                            className="flex h-7 flex-none items-center gap-1 rounded-md bg-muted/60 px-1.5 text-xs hover:bg-muted"
+                                                                            className="tabular-nums flex h-7 flex-none items-center gap-1 rounded-md bg-muted/60 px-1.5 text-xs hover:bg-muted"
                                                                             onClick={(event) => {
                                                                                 event.stopPropagation();
                                                                                 setExpanded((current) => {
@@ -817,7 +817,7 @@ export function ProjectsSidebar({
                                                             {listedTasksByProjectId.get(project.id)?.map((task) => (
                                                                 <li key={task.id}>
                                                                     <button type="button" data-project-selection-ignore="true"
-                                                                        className="w-full break-words rounded px-1 text-left hover:bg-muted hover:text-foreground"
+                                                                        className="selectable-label w-full break-words rounded px-1 text-left hover:bg-muted hover:text-foreground"
                                                                         onClick={(event) => {
                                                                             event.stopPropagation();
                                                                             activateProject(project.id);

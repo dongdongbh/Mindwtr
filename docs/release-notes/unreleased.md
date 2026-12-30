@@ -94,3 +94,4 @@ Changes collected since the latest stable release.
 - Desktop, Settings: Sync no longer shows its name twice, and all pages use the same spacing. (#1734)
 - Desktop: small buttons, such as close buttons, checklist circles, project and context badges and switches, are easier to hit. In the weekly review, Mind Sweep shows once in the first step, and tasks have a line between them. (#1734)
 - Desktop, Calendar: in a narrow window or with large text, a day in the month shows the names of its tasks and leaves out their times. The time is in the tooltip. In the Timeline, the column with the names grows with the text size. (#1734)
+- Desktop: the text on buttons, tabs and menus is no longer marked when you select text or drag over it. Task titles, notes and links stay selectable. The digits in counts and dates now all have the same width. Thanks to @tanmaymanojgandhi. (#1734, #1736)

@@ -137,7 +137,7 @@ function DroppableColumn({
             {folded ? (
                 <>
                     <ChevronsLeftRight className="h-4 w-4 shrink-0" aria-hidden="true" />
-                    <span className="text-[11px] font-medium bg-muted/60 px-1.5 py-0.5 rounded-full">{taskCount}</span>
+                    <span className="tabular-nums text-[11px] font-medium bg-muted/60 px-1.5 py-0.5 rounded-full">{taskCount}</span>
                     <span className="text-sm font-semibold text-foreground [writing-mode:vertical-rl] whitespace-nowrap">{label}</span>
                 </>
             ) : (
@@ -159,7 +159,7 @@ function DroppableColumn({
                 {folded ? null : (
                     <h3 className="font-semibold flex flex-1 items-center justify-between text-sm">
                         {label}
-                        <span className="text-[11px] font-medium bg-muted/60 px-2 py-0.5 rounded-full text-muted-foreground">{taskCount}</span>
+                        <span className="tabular-nums text-[11px] font-medium bg-muted/60 px-2 py-0.5 rounded-full text-muted-foreground">{taskCount}</span>
                     </h3>
                 )}
                 {toggleButton}

@@ -1509,7 +1509,7 @@ export function ProjectWorkspace({
                         <CheckCircle2 className="h-4 w-4" />
                         <span>{completedLabel}</span>
                     </span>
-                    <span className="text-xs">{completedProjectTasks.length}</span>
+                    <span className="tabular-nums text-xs">{completedProjectTasks.length}</span>
                 </button>
                 {!completedTasksCollapsed && (
                     <div className="p-3">
@@ -1581,7 +1581,7 @@ export function ProjectWorkspace({
                         <ChevronDown className="h-4 w-4 flex-none text-muted-foreground" />
                     )}
                     <span className="truncate">{group.section.title}</span>
-                    <span className="rounded-md bg-muted px-2 py-0.5 text-xs text-muted-foreground">{group.tasks.length}</span>
+                    <span className="tabular-nums rounded-md bg-muted px-2 py-0.5 text-xs text-muted-foreground">{group.tasks.length}</span>
                     {sectionFlowLabel && (
                         <span data-section-flow-label className="text-xs font-normal text-muted-foreground">
                             {sectionFlowLabel}
@@ -1773,7 +1773,7 @@ export function ProjectWorkspace({
                         header={(
                             <div className="flex items-center gap-2 text-sm font-semibold">
                                 <span className="truncate">{t('projects.noSection')}</span>
-                                <span className="text-xs text-muted-foreground">
+                                <span className="tabular-nums text-xs text-muted-foreground">
                                     {sectionTaskGroups.unsectioned.length}
                                 </span>
                             </div>
@@ -1846,7 +1846,7 @@ export function ProjectWorkspace({
                         <div className="flex items-center justify-between px-1 py-[calc(var(--section-gap)/2)]">
                             <div className="flex items-center gap-2 text-sm font-semibold">
                                 <span>{t('projects.noSection')}</span>
-                                <span className="text-xs text-muted-foreground">
+                                <span className="tabular-nums text-xs text-muted-foreground">
                                     {sectionTaskGroups.unsectioned.length}
                                 </span>
                             </div>
@@ -2417,7 +2417,7 @@ export function ProjectWorkspace({
                                                 <div key={group.id} className="rounded-lg border border-divider">
                                                     <h3 className="flex items-center gap-2 border-b border-divider px-3 py-2 text-sm font-semibold">
                                                         <span>{group.title}</span>
-                                                        <span className="text-xs text-muted-foreground">{group.tasks.length}</span>
+                                                        <span className="tabular-nums text-xs text-muted-foreground">{group.tasks.length}</span>
                                                     </h3>
                                                     <div className="p-3">{renderStaticTasks(group.tasks)}</div>
                                                 </div>

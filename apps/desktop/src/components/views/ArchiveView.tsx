@@ -93,7 +93,7 @@ const ArchiveProjectRow = memo(function ArchiveProjectRow({
                     type="button"
                     aria-label={project.title}
                     onClick={handleOpen}
-                    className="min-w-0 rounded-md text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                    className="selectable-label min-w-0 rounded-md text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
                 >
                     <h3 className={cn('font-medium text-foreground opacity-70', !project.cancelledAt && 'line-through')}>{project.title}</h3>
                     <p className="text-xs text-muted-foreground mt-1">

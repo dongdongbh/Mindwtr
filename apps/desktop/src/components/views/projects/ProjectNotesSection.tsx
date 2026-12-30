@@ -374,7 +374,7 @@ export function ProjectNotesSection({
                                                 <button
                                                     type="button"
                                                     onClick={() => onOpenAttachment(attachment)}
-                                                    className="truncate text-primary hover:underline"
+                                                    className="selectable-label truncate text-primary hover:underline"
                                                     title={fullTitle || displayTitle}
                                                 >
                                                     {displayTitle}

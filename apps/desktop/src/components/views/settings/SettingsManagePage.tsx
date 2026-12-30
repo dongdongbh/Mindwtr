@@ -379,7 +379,7 @@ function PersonRow({
                     type="button"
                     onClick={() => onOpen(person)}
                     aria-label={`${formatI18nTemplate(resolveText('people.page.open', 'Open the page for {{name}}'), { name: person.name })}: ${taskCount} ${translate('common.tasks')}`}
-                    className="shrink-0 rounded-full bg-muted px-2 py-1 text-xs text-muted-foreground transition-colors hover:bg-muted/80 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    className="tabular-nums shrink-0 rounded-full bg-muted px-2 py-1 text-xs text-muted-foreground transition-colors hover:bg-muted/80 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                     {taskCount} {translate('common.tasks')}
                 </button>
@@ -450,7 +450,7 @@ function ManageSection({
             >
                 {open ? <ChevronDown className="w-4 h-4 text-muted-foreground" /> : <ChevronRight className="w-4 h-4 text-muted-foreground" />}
                 <span className="font-medium text-sm">{title}</span>
-                <span className="text-xs text-muted-foreground ml-auto">{count}</span>
+                <span className="tabular-nums text-xs text-muted-foreground ml-auto">{count}</span>
             </button>
             {open && <div className="px-4 pb-4 space-y-2">{children}</div>}
         </div>

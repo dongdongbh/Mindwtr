@@ -992,7 +992,7 @@ export function WeeklyReviewGuideModal({ onClose }: WeeklyReviewGuideModalProps)
                                 <div key={group.context} className="border border-border rounded-lg p-4 space-y-2">
                                     <div className="flex items-center justify-between">
                                         <h3 className="font-semibold">{group.context}</h3>
-                                        <span className="text-xs text-muted-foreground">{group.tasks.length}</span>
+                                        <span className="tabular-nums text-xs text-muted-foreground">{group.tasks.length}</span>
                                     </div>
                                     <div className="divide-y divide-divider">
                                         {(() => {
@@ -1061,7 +1061,7 @@ export function WeeklyReviewGuideModal({ onClose }: WeeklyReviewGuideModalProps)
                                                 disabled={!entry}
                                                 aria-expanded={entry ? expanded : undefined}
                                                 onClick={() => setExpandedStaleProjectId(expanded ? null : entry?.project.id ?? null)}
-                                                className="w-full p-3 flex items-center justify-between gap-3 rounded-lg text-left enabled:hover:bg-muted/40 transition-colors"
+                                                className="selectable-label w-full p-3 flex items-center justify-between gap-3 rounded-lg text-left enabled:hover:bg-muted/40 transition-colors"
                                             >
                                                 <div className="flex items-center gap-2 min-w-0">
                                                     {!entry

@@ -103,7 +103,7 @@ export function ListHeader({
                 <>
                     {title}
                     {showNextCount && (
-                        <span className="ml-2 align-baseline text-base font-medium text-muted-foreground">
+                        <span className="tabular-nums ml-2 align-baseline text-base font-medium text-muted-foreground">
                             ({nextCount})
                         </span>
                     )}

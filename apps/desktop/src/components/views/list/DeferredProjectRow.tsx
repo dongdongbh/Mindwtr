@@ -20,7 +20,7 @@ export function DeferredProjectRow({ project, area, t, theme, onOpen, onReactiva
             <button
                 type="button"
                 onClick={() => onOpen(project.id)}
-                className="flex min-h-7 min-w-0 flex-1 items-center gap-2 text-left hover:text-primary"
+                className="selectable-label flex min-h-7 min-w-0 flex-1 items-center gap-2 text-left hover:text-primary"
                 aria-label={`${tFallback(t, 'projects.title', 'Project')}: ${project.title}`}
             >
                 <Folder className="h-4 w-4 shrink-0" style={{ color: getProjectAccentColor(project, new Map(area ? [[area.id, area]] : []), theme) }} />

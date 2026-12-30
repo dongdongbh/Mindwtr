@@ -1018,7 +1018,7 @@ export function Layout({
                                         </div>
                                         {!isCollapsed && item.count !== undefined && item.count > 0 && (
                                             <span className={cn(
-                                                "inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[11px] font-semibold",
+                                                "tabular-nums inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[11px] font-semibold",
                                                 isActiveItem
                                                     ? "bg-primary text-primary-foreground"
                                                     : "bg-muted text-muted-foreground"

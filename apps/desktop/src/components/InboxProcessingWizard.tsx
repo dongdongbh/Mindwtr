@@ -475,7 +475,7 @@ export const InboxProcessingWizard = memo(function InboxProcessingWizard({
                         <ClipboardList className="w-4 h-4 text-muted-foreground" aria-hidden="true" />
                         {t('process.title')}
                     </h3>
-                    <span className="whitespace-nowrap text-[11px] font-medium text-primary bg-primary/10 px-2.5 py-0.5 rounded-full">
+                    <span className="tabular-nums whitespace-nowrap text-[11px] font-medium text-primary bg-primary/10 px-2.5 py-0.5 rounded-full">
                         {remainingCount} {t('process.remaining')}
                     </span>
                 </div>

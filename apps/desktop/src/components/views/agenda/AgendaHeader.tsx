@@ -94,7 +94,7 @@ export function AgendaHeader({
                     value={filterCount > 0 ? String(filterCount) : undefined}
                     icon={<Filter className="h-3.5 w-3.5" aria-hidden="true" />}
                     badge={filterCount > 0 && (
-                        <span className="rounded-full bg-primary/15 px-1.5 py-0.5 text-[10px] font-semibold leading-none text-primary">
+                        <span className="tabular-nums rounded-full bg-primary/15 px-1.5 py-0.5 text-[10px] font-semibold leading-none text-primary">
                             {filterCount}
                         </span>
                     )}

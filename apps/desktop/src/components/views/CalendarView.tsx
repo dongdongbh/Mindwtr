@@ -754,7 +754,7 @@ export function CalendarView() {
                                     <div className="text-xs font-medium text-muted-foreground">
                                         {getShortWeekdayLabels(locale)[day.getDay()]}
                                     </div>
-                                    <div className={cn("mt-0.5 inline-flex h-7 min-w-7 items-center justify-center rounded-full px-2 text-sm font-semibold", isToday(day) && "bg-primary text-primary-foreground")}>
+                                    <div className={cn("mt-0.5 inline-flex h-7 min-w-7 items-center justify-center rounded-full px-2 text-sm font-semibold tabular-nums", isToday(day) && "bg-primary text-primary-foreground")}>
                                         {getCalendarDayOfMonth(day, calendarSystem)}
                                     </div>
                                 </button>
@@ -818,7 +818,7 @@ export function CalendarView() {
                                                         handleCalendarTaskContextMenu(event, item.task, item.kind);
                                                     }}
                                                     className={cn(
-                                                        "block min-h-6 w-full truncate rounded border-l-[3px] px-2 py-1 text-left text-xs hover:bg-muted",
+                                                        "selectable-label block min-h-6 w-full truncate rounded border-l-[3px] px-2 py-1 text-left text-xs hover:bg-muted",
                                                         projected
                                                             ? "border-primary/50 border-dashed bg-primary/5 text-primary/80"
                                                             : completed
@@ -965,7 +965,7 @@ export function CalendarView() {
                                                         draggable={!projected}
                                                         disabled={projected}
                                                         className={cn(
-                                                            "absolute z-10 overflow-hidden rounded px-2 py-1 text-left text-xs shadow-sm focus:outline-none focus:ring-2 focus:ring-primary/40",
+                                                            "selectable-label absolute z-10 overflow-hidden rounded px-2 py-1 text-left text-xs shadow-sm focus:outline-none focus:ring-2 focus:ring-primary/40",
                                                             projected
                                                                 ? "border border-dashed border-primary/50 bg-primary/10 text-primary"
                                                                 : tint
@@ -1021,7 +1021,7 @@ export function CalendarView() {
                                         onDrop={(event) => handleDropOnDueDate(event, day)}
                                     >
                                         <div>
-                                            <div className={cn("text-sm font-semibold", isToday(day) && "text-primary")}>
+                                            <div className={cn("text-sm font-semibold tabular-nums", isToday(day) && "text-primary")}>
                                                 {day.toLocaleDateString(locale, { weekday: 'short', month: 'short', day: 'numeric' })}
                                             </div>
                                             {isToday(day) && <div className="mt-1 text-xs font-medium text-primary">{resolveText('calendar.today', 'Today')}</div>}

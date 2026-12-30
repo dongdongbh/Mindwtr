@@ -32,7 +32,7 @@ export function PageHeader({ title, meta, children, toolbar }: {
             <div ref={rowRef} className="toolbar-row min-h-8 !items-start">
                 <div className="toolbar-row__text flex flex-wrap items-baseline gap-x-3 gap-y-1">
                     <PageTitle>{title}</PageTitle>
-                    {meta && <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground" aria-live="polite">{meta}</div>}
+                    {meta && <div className="flex flex-wrap items-center gap-2 text-sm tabular-nums text-muted-foreground" aria-live="polite">{meta}</div>}
                 </div>
                 {children}
                 {frame?.tabs}

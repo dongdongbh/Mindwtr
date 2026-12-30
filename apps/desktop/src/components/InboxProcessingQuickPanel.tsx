@@ -547,7 +547,7 @@ export function InboxProcessingQuickPanel({
                         <ClipboardList className="w-4 h-4 text-muted-foreground shrink-0" aria-hidden="true" />
                         <span className="truncate">{t('process.title')}</span>
                     </h3>
-                    <span className="text-[11px] font-medium text-primary bg-primary/10 px-2.5 py-0.5 rounded-full shrink-0">
+                    <span className="tabular-nums text-[11px] font-medium text-primary bg-primary/10 px-2.5 py-0.5 rounded-full shrink-0">
                         {remainingCount} {t('process.remaining')}
                     </span>
                 </div>
