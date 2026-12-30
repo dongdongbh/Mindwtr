@@ -282,3 +282,28 @@ for (const colorScheme of ['light', 'dark'] as const) {
         expect(await edgeContrast('top')).toBeGreaterThanOrEqual(12);
     });
 }
+
+test('the width that an earlier version saved for the project list still shows whole names', async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem('mindwtr:projects:sidebarWidth', '304'));
+    await open(page, 'projects');
+    await expect(page.locator('[data-project-navigation-root]')).toHaveJSProperty('offsetWidth', 304);
+    expect(await page.getByTitle('Spring workshop series').evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
+});
+
+for (const language of ['en', 'de']) {
+    test(`a project keeps its title beside its buttons, and its tools in one row, with large text (${language})`, async ({ page }) => {
+        await open(page, 'projects', { textSize: 'extra-large', language });
+        expect(await page.getByTitle('Spring workshop series').evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
+        await page.locator('[data-project-navigation-item]').first().click();
+        const task = page.locator('[data-project-workspace] [data-task-id^="next-step"]').first();
+        await expect(task).toBeVisible();
+        for (const row of ['.project-details-header .toolbar-row', '[data-project-task-toolbar-row]']) {
+            const tops = await page.locator(row).locator('textarea, input, button').evaluateAll((controls) => (
+                controls.map((control) => control.getBoundingClientRect().y)
+            ));
+            expect(tops.length).toBeGreaterThanOrEqual(4);
+            expect(Math.max(...tops) - Math.min(...tops)).toBeLessThanOrEqual(2);
+        }
+        await expect(page.locator('[data-project-workspace] [data-add-task-trigger]').first()).toHaveAccessibleName(/./);
+    });
+}

@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import type { ComponentPropsWithoutRef, ReactNode } from 'react';
 import { useIconsWhenTight } from '../../hooks/use-icons-when-tight';
 import { cn } from '../../lib/utils';
 
@@ -35,7 +35,7 @@ export function PageHeader({ title, meta, children, toolbar }: {
     );
 }
 
-export function Toolbar({ children, className }: { children: ReactNode; className?: string }) {
+export function Toolbar({ children, className, ...rest }: ComponentPropsWithoutRef<'div'>) {
     const rowRef = useIconsWhenTight<HTMLDivElement>();
-    return <div ref={rowRef} className={cn('toolbar-row', className)}>{children}</div>;
+    return <div {...rest} ref={rowRef} className={cn('toolbar-row', className)}>{children}</div>;
 }

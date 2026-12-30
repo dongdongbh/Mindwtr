@@ -1082,7 +1082,7 @@ describe('ProjectWorkspace Select mode', () => {
         const toolbar = container.querySelector('[data-project-task-toolbar]');
         expect(toolbar).not.toContainElement(addTasks[0]);
         expect(toolbar).toContainElement(container.querySelector('[data-project-search-row]'));
-        expect(container.querySelector('[data-project-task-secondary-controls]')).toHaveClass('min-w-0', 'max-w-full', 'flex-wrap');
+        expect(container.querySelector('[data-project-task-secondary-controls]')?.parentElement).toHaveClass('toolbar-row');
     });
 
     it('keeps structural section creation in the task toolbar overflow', () => {

@@ -33,7 +33,7 @@ import { Attachment,
 import { useDndMonitor } from '@dnd-kit/core';
 import type { DragEndEvent } from '@dnd-kit/core';
 import { SortableContext, verticalListSortingStrategy, horizontalListSortingStrategy, arrayMove } from '@dnd-kit/sortable';
-import { Search, FileText, CheckCircle2, ChevronDown, ChevronRight, Folder, PanelLeftOpen, Plus, X } from 'lucide-react';
+import { Search, FileText, CheckCircle2, CheckSquare, ChevronDown, ChevronRight, Folder, PanelLeftOpen, Plus, X } from 'lucide-react';
 
 import { PromptModal } from '../../PromptModal';
 import { browseForLinkTarget } from '../../../lib/attachment-import';
@@ -45,7 +45,7 @@ import { InlineMarkdown } from '../../Markdown';
 import { useUiStore } from '../../../store/ui-store';
 import { BackToReviewLink } from '../review/BackToReviewLink';
 import { BulkSelectionToolbar } from '../list/BulkSelectionToolbar';
-import { LIST_END_GAP, SortBySelect, VIEW_FILTER_INPUT } from '../list/list-toolbar';
+import { LIST_END_GAP, SortBySelect, ToolbarButton, VIEW_FILTER_INPUT } from '../list/list-toolbar';
 import { sortDoneTasksForListView } from '../list/done-sort';
 import { focusTaskRowWhenMounted, useTaskListScope } from '../list/task-list-scope';
 import { FocusModeFilterChip, ViewChrome, useIsFocusMode } from '../list/ViewChrome';
@@ -53,6 +53,7 @@ import { useTaskSelection } from '../list/useTaskSelection';
 import { ListBulkActions } from '../list/ListBulkActions';
 import { TaskBulkOrganizeModal } from '../list/TaskBulkOrganizeModal';
 import { taskRowEstimate } from '../../../lib/density';
+import { Toolbar } from '../../ui/PageHeader';
 import { cn } from '../../../lib/utils';
 import { reportError } from '../../../lib/report-error';
 import { isImeComposing } from '../../../lib/ime';
@@ -2051,30 +2052,27 @@ export function ProjectWorkspace({
             type="button"
             data-add-task-trigger
             onClick={() => openProjectQuickAdd()}
+            title={t('projects.addTask')}
             className="inline-flex h-8 shrink-0 items-center gap-2 whitespace-nowrap rounded-md bg-primary px-3 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
         >
             <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-            {t('projects.addTask')}
+            <span data-toolbar-label>{t('projects.addTask')}</span>
         </button>
     ) : null;
     const selectProjectTasksButton = selectedProject && !isArchivedProject ? (
-        <button
-            type="button"
+        <ToolbarButton
             data-task-selection-toggle
+            active={selectionMode}
+            aria-pressed={selectionMode}
+            icon={<CheckSquare className="h-3.5 w-3.5" aria-hidden="true" />}
             onClick={() => {
                 captureProjectScrollBeforeLayoutChange();
                 if (selectionMode) exitSelectionMode();
                 else setSelectionMode(true);
             }}
-            className={cn(
-                'h-8 whitespace-nowrap rounded-md border px-2.5 text-xs font-medium transition-colors focus:outline-none focus:ring-2 focus:ring-primary/40',
-                selectionMode
-                    ? 'border-primary bg-primary/10 text-primary'
-                    : 'border-border bg-background text-muted-foreground hover:bg-muted/40 hover:text-foreground',
-            )}
         >
             {selectionMode ? t('bulk.exitSelect') : t('bulk.select')}
-        </button>
+        </ToolbarButton>
     ) : null;
     const completedControlLabel = showCompletedTasks
         ? resolveText('common.hideCompleted', 'Hide completed')
@@ -2335,18 +2333,15 @@ export function ProjectWorkspace({
                                 >
                                     <FocusModeFilterChip active={hasProjectSearch} onClear={() => setSearchQuery('')} t={t} />
                                     <ViewChrome>
-                                        <div
-                                            className="flex flex-wrap items-center justify-between gap-2"
-                                            data-project-task-toolbar-row
-                                        >
+                                        <Toolbar data-project-task-toolbar-row>
                                             <div
-                                                className="flex min-w-[160px] flex-1 items-center gap-3"
+                                                className="toolbar-row__search flex items-center"
                                                 data-project-task-primary-controls
                                             >
                                                 {projectSearch}
                                             </div>
                                             <div
-                                                className="flex min-w-0 max-w-full flex-wrap items-center justify-end gap-2"
+                                                className="flex items-center gap-1.5"
                                                 data-project-task-secondary-controls
                                             >
                                                 <fieldset
@@ -2365,7 +2360,7 @@ export function ProjectWorkspace({
                                                 {selectProjectTasksButton}
                                                 {projectTaskToolbarMenu}
                                             </div>
-                                        </div>
+                                        </Toolbar>
                                     </ViewChrome>
                                     {selectionMode && (
                                         <div className="mt-3 space-y-3">

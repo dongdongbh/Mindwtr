@@ -774,7 +774,7 @@ export function ProjectsSidebar({
                                                                         className={cn(
                                                                             "inline-flex h-7 w-7 flex-none items-center justify-center rounded-md text-sm transition-[color,opacity] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
                                                                             project.isFocused ? "text-warning" : "text-muted-foreground hover:text-warning",
-                                                                            !project.isFocused && "opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 [@media(hover:none)]:opacity-100",
+                                                                            !project.isFocused && "hidden group-hover:inline-flex group-focus-within:inline-flex [@media(hover:none)]:inline-flex",
                                                                             !project.isFocused && focusedCount >= 5 && "opacity-30 cursor-not-allowed",
                                                                         )}
                                                                         title={project.isFocused ? removeFromFocusLabel : focusedCount >= 5 ? maxFocusedProjectsLabel : addToFocusLabel}

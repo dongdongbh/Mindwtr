@@ -657,8 +657,8 @@ describe('ProjectsSidebar', () => {
         const focusedStar = screen.getByLabelText('Remove from focus');
 
         expect(dragControl).toHaveClass('absolute', 'opacity-0', 'group-hover:opacity-100', 'group-focus-within:opacity-100', '[@media(hover:none)]:opacity-100');
-        expect(idleStar).toHaveClass('opacity-0', 'group-hover:opacity-100', 'group-focus-within:opacity-100', '[@media(hover:none)]:opacity-100');
-        expect(focusedStar).not.toHaveClass('opacity-0');
+        expect(idleStar).toHaveClass('hidden', 'group-hover:inline-flex', 'group-focus-within:inline-flex', '[@media(hover:none)]:inline-flex');
+        expect(focusedStar).not.toHaveClass('hidden');
     });
 
     it('aligns every project row on the same leading icon slot without a focused-row tint', () => {

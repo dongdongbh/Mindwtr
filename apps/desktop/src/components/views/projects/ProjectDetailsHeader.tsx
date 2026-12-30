@@ -1,3 +1,4 @@
+import { Toolbar } from '../../ui/PageHeader';
 import { safeFormatDate, safeParseDate, tFallback, type Project } from '@mindwtr/core';
 import { Calendar, CheckCircle, Copy, FolderOpenDot, FolderPlus, Loader2, MoreHorizontal, RotateCcw, Signal, SlidersHorizontal, Trash2, XCircle } from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type CSSProperties } from 'react';
@@ -179,8 +180,8 @@ export function ProjectDetailsHeader({
 
     return (
         <header className={`project-details-header ${isFocusMode ? 'pb-1' : 'pb-2'} ${popoverOpen ? 'relative z-30' : ''}`}>
-            <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
-                <div className="flex min-w-0 flex-[1_1_14rem] flex-col gap-1.5">
+            <Toolbar className="!items-start">
+                <div className="flex min-w-0 flex-[1_0_10rem] flex-col gap-1.5">
                     <div className="flex min-w-0 items-start gap-2">
                         {expandProjectsButton}
                         <span
@@ -230,12 +231,13 @@ export function ProjectDetailsHeader({
                         <button
                             type="button"
                             onClick={onToggleDetails}
+                            title={detailsLabel}
                             aria-expanded={detailsExpanded}
                             aria-controls="project-details-fields"
                             className={`inline-flex h-8 items-center justify-center gap-2 rounded-md px-2.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 ${detailsExpanded ? 'bg-primary/10 text-primary' : 'text-muted-foreground hover:bg-muted/40 hover:text-foreground'}`}
                         >
                             <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
-                            {detailsLabel}
+                            <span data-toolbar-label>{detailsLabel}</span>
                         </button>
                         <div ref={menuRef} className="relative">
                             <button
@@ -341,7 +343,7 @@ export function ProjectDetailsHeader({
                         {primaryAction}
                     </div>
                 </ViewChrome>
-            </div>
+            </Toolbar>
             <ViewChrome>
                 <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
                     {projectProgress && <>
