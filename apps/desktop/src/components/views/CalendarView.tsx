@@ -924,10 +924,10 @@ export function CalendarView() {
                                             )}
                                             {layoutTimedItems(day).map((item) => {
                                                 const timeLabel = `${safeFormatDate(item.start, 'p')}-${safeFormatDate(item.end, 'p')}`;
+                                                const blockHeight = item.height - 2;
                                                 const commonStyle = {
-
-
-                                                    height: item.height - 2,
+                                                    height: blockHeight,
+                                                    paddingBlock: `min(0.25rem, (${blockHeight}px - 1rem) / 2)`,
                                                     left: `calc(${item.leftPercent * durationWidth / 100}% + 3px)`,
                                                     top: item.top,
                                                     width: `calc(${item.widthPercent * durationWidth / 100}% - 6px)`,
@@ -937,13 +937,13 @@ export function CalendarView() {
                                                         <div
                                                             key={item.id}
                                                             data-calendar-block
-                                                            className="absolute z-10 overflow-hidden rounded border-l-[4px] bg-muted/80 px-2 py-1 text-xs text-muted-foreground shadow-sm"
+                                                            className="absolute z-10 flex flex-col flex-wrap gap-x-2 overflow-hidden rounded border-l-[4px] bg-muted/80 px-2 text-xs text-muted-foreground shadow-sm"
                                                             style={{ ...commonStyle, borderLeftColor: getExternalCalendarColor(item.event.sourceId) }}
                                                             title={`${item.title} ${timeLabel}`}
                                                             onClick={(event) => event.stopPropagation()}
                                                         >
-                                                            <div className="truncate font-medium text-foreground">{item.title}</div>
-                                                            <div className="truncate">{timeLabel}</div>
+                                                            <div className="w-full shrink-0 truncate font-medium text-foreground">{item.title}</div>
+                                                            <div className="w-full truncate">{timeLabel}</div>
                                                         </div>
                                                     );
                                                 }
@@ -965,7 +965,7 @@ export function CalendarView() {
                                                         draggable={!projected}
                                                         disabled={projected}
                                                         className={cn(
-                                                            "absolute z-10 overflow-hidden rounded px-2 py-1 text-left text-xs shadow-sm focus:outline-none focus:ring-2 focus:ring-primary/40",
+                                                            "absolute z-10 flex flex-col flex-wrap justify-center gap-x-2 overflow-hidden rounded px-2 text-left text-xs shadow-sm focus:outline-none focus:ring-2 focus:ring-primary/40",
                                                             projected
                                                                 ? "border border-dashed border-primary/50 bg-primary/10 text-primary"
                                                                 : tint
@@ -986,8 +986,8 @@ export function CalendarView() {
                                                             handleCalendarTaskContextMenu(event, item.task, 'scheduled');
                                                         }}
                                                     >
-                                                        <div className="truncate font-semibold">{item.title}</div>
-                                                        <div className={cn("truncate", projected ? "opacity-90" : "text-muted-foreground")}>
+                                                        <div className="w-full shrink-0 truncate font-semibold">{item.title}</div>
+                                                        <div className={cn("w-full truncate", projected ? "opacity-90" : "text-muted-foreground")}>
                                                             {projected ? `${timeLabel} · ${projectedLabel}` : timeLabel}
                                                         </div>
                                                     </button>

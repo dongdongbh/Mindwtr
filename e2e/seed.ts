@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import type { Attachment, ChecklistItem, TaskPriority, TimeEstimate } from '@mindwtr/core';
+import type { Attachment, ChecklistItem, RecurrenceRule, TaskPriority, TimeEstimate } from '@mindwtr/core';
 
 
 const DATA_KEY = 'mindwtr-data';
@@ -26,6 +26,8 @@ export type SeedTask = {
     timeEstimate?: TimeEstimate;
     priority?: TaskPriority;
     order?: number;
+    recurrence?: RecurrenceRule;
+    showFutureRecurrence?: boolean;
 };
 
 export type SeedProject = {
@@ -96,6 +98,7 @@ export const seedAppData = async (page: Page, data: SeedData): Promise<void> => 
             ...(task.attachments ? { attachments: task.attachments } : {}),
             ...(task.timeEstimate ? { timeEstimate: task.timeEstimate } : {}),
             ...(task.priority ? { priority: task.priority } : {}),
+            ...(task.recurrence ? { recurrence: task.recurrence, showFutureRecurrence: task.showFutureRecurrence } : {}),
             ...(task.order === undefined ? {} : { order: task.order, orderNum: task.order }),
         })),
         projects: (data.projects ?? []).map((project) => ({
