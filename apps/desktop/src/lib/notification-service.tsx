@@ -31,7 +31,7 @@ import { invokeNative } from './tauri-invoke';
 import { logInfo, logWarn } from './app-log';
 import { isAppLocked } from './app-lock';
 
-const deliveredReminders = new Set<string>();
+const deliveredReminders = new Map<string, number>();
 const advanceObservedByTask = new Set<string>();
 const digestSentOnByKind = new Map<'morning' | 'evening', string>();
 let weeklyReviewSentOnDate: string | null = null;
@@ -72,7 +72,13 @@ const MAX_REMINDERS_AFTER_PAUSE = 3;
 const LAST_CHECK_STORAGE_KEY = 'mindwtr:reminders:last-check:v1';
 const REMEMBER_CHECK_INTERVAL_MS = 60_000;
 type DateOnlyPreference = { signature: string; sinceMs: number };
-type RememberedCheck = { at: number; dateOnly: Partial<Record<'start' | 'due', DateOnlyPreference>> };
+type RememberedCheck = {
+    at: number;
+    dateOnly: Partial<Record<'start' | 'due', DateOnlyPreference>>;
+    shown: [string, number][];
+    weeklyReview: string | null;
+};
+let previousCheck: RememberedCheck | null = null;
 let lastPollAt: number | null = null;
 let remembersChecks = false;
 let lastRememberedAt = 0;
@@ -81,19 +87,27 @@ const dateOnlyPreferences = new Map<'start' | 'due', DateOnlyPreference>();
 function readRememberedCheck(): RememberedCheck | null {
     try {
         const stored = JSON.parse(localStorage.getItem(LAST_CHECK_STORAGE_KEY) ?? 'null') as Partial<RememberedCheck> | null;
-        return Number.isFinite(stored?.at) ? { at: Number(stored?.at), dateOnly: stored?.dateOnly ?? {} } : null;
+        if (!stored || !Number.isFinite(stored.at)) return null;
+        return {
+            at: Number(stored.at),
+            dateOnly: stored.dateOnly ?? {},
+            shown: Array.isArray(stored.shown) ? stored.shown.filter((entry) => Array.isArray(entry)) : [],
+            weeklyReview: stored.weeklyReview ?? null,
+        };
     } catch {
         return null;
     }
 }
 
-function rememberCheck(nowMs: number, delivered: PendingReminder[]): void {
-    if (!remembersChecks) return;
-    if (delivered.length === 0 && Math.abs(nowMs - lastRememberedAt) < REMEMBER_CHECK_INTERVAL_MS) return;
+function rememberCheck(nowMs: number, showedSomething: boolean): void {
+    if (!showedSomething && (!remembersChecks || Math.abs(nowMs - lastRememberedAt) < REMEMBER_CHECK_INTERVAL_MS)) return;
     lastRememberedAt = nowMs;
+    const missedRemindersArePending = !remembersChecks && previousCheck !== null;
     const check: RememberedCheck = {
-        at: Math.max(nowMs, ...delivered.map((reminder) => reminder.fireAt.getTime())),
-        dateOnly: Object.fromEntries(dateOnlyPreferences),
+        at: missedRemindersArePending ? previousCheck!.at : nowMs,
+        dateOnly: missedRemindersArePending ? previousCheck!.dateOnly : Object.fromEntries(dateOnlyPreferences),
+        shown: [...deliveredReminders].filter(([, fireAt]) => Math.abs(nowMs - fireAt) <= 2 * MAX_CATCH_UP_MS),
+        weeklyReview: weeklyReviewSentOnDate,
     };
     try {
         localStorage.setItem(LAST_CHECK_STORAGE_KEY, JSON.stringify(check));
@@ -154,7 +168,7 @@ function markReminderDelivered(entityId: string, fireAt: Date, followsLocalTime:
         : fireAt.toISOString();
     const reminder = `${entityId} ${time}`;
     if (deliveredReminders.has(reminder)) return false;
-    deliveredReminders.add(reminder);
+    deliveredReminders.set(reminder, fireAt.getTime());
     return true;
 }
 
@@ -476,6 +490,7 @@ function checkDueAndNotify(afterStart = false) {
     const lookbackFrom = new Date(now.getTime() - catchUpMs);
     const lookaheadTo = afterLongPause ? now : new Date(now.getTime() + CHECK_INTERVAL_MS);
     const pending: PendingReminder[] = [];
+    let weeklyReviewSent = false;
 
     const digest = getDigestSchedule(settings);
     const gates = resolveDesktopReminderGates(settings, digest);
@@ -577,8 +592,6 @@ function checkDueAndNotify(afterStart = false) {
         for (const reminder of pending) reminder.deliver();
     }
 
-    rememberCheck(now.getTime(), pending);
-
     advanceObservedByTask.clear();
     if (gates.taskRemindersEnabled) observeAdvanceReminders(tasks, settings, now);
 
@@ -624,8 +637,11 @@ function checkDueAndNotify(afterStart = false) {
         if (isDue && weeklyReviewSentOnDate !== reviewDateKey) {
             void sendNotification(text('digest.weeklyReviewTitle', 'Weekly review'), text('digest.weeklyReviewBody', 'Open Mindwtr to review and reset your week.'));
             weeklyReviewSentOnDate = reviewDateKey;
+            weeklyReviewSent = true;
         }
     }
+
+    rememberCheck(now.getTime(), pending.length > 0 || weeklyReviewSent);
 }
 
 export async function startDesktopNotifications() {
@@ -642,6 +658,10 @@ export async function startDesktopNotifications() {
             throw error;
         }
         if (!started) return;
+
+        previousCheck = readRememberedCheck();
+        for (const [reminder, fireAt] of previousCheck?.shown ?? []) deliveredReminders.set(reminder, fireAt);
+        weeklyReviewSentOnDate = previousCheck?.weeklyReview ?? null;
 
         if (intervalId) clearInterval(intervalId);
         intervalId = window.setInterval(() => checkDueAndNotify(), CHECK_INTERVAL_MS);
@@ -677,15 +697,16 @@ export async function showRemindersMissedWhileClosed(): Promise<void> {
     while (startPromise) await startPromise;
     if (!started || remembersChecks) return;
     remembersChecks = true;
-    const previous = readRememberedCheck();
-    if (previous) {
+    if (previousCheck) {
         const { tasks, settings } = useTaskStore.getState();
-        lastPollAt = previous.at;
+        lastPollAt = previousCheck.at;
         for (const kind of ['start', 'due'] as const) {
-            const preference = previous.dateOnly[kind];
-            if (preference) dateOnlyPreferences.set(kind, preference);
+            const preference = previousCheck.dateOnly[kind];
+            if (preference && preference.sinceMs <= Date.now()) dateOnlyPreferences.set(kind, preference);
         }
-        if (areTaskRemindersEnabled(settings)) observeAdvanceReminders(tasks, settings, new Date(previous.at));
+        for (const task of areTaskRemindersEnabled(settings) ? tasks : []) {
+            observeAdvanceReminders([task], settings, new Date(Math.max(previousCheck.at, Date.parse(task.createdAt) || 0)));
+        }
     }
     checkDueAndNotify(true);
 }
@@ -708,6 +729,7 @@ export function stopDesktopNotifications() {
     advanceObservedByTask.clear();
     lastPollAt = null;
     remembersChecks = false;
+    previousCheck = null;
     lastRememberedAt = 0;
     dateOnlyPreferences.clear();
     digestSentOnByKind.clear();

@@ -129,6 +129,7 @@ import {
     logDesktopAutoSyncTrace,
     resolveVisibilitySyncAction,
     shouldHandleDesktopManualSyncShortcut,
+    syncTriedToMerge,
     waitForFirstSync,
 } from './lib/desktop-sync-runtime';
 import { resolveCloseBehavior } from './lib/window-behavior';
@@ -893,9 +894,12 @@ function App() {
 
         const performSync = async () => {
             try {
-                return await SyncService.performSync();
-            } finally {
+                const result = await SyncService.performSync();
+                if (syncTriedToMerge(result)) endFirstSync();
+                return result;
+            } catch (error) {
                 endFirstSync();
+                throw error;
             }
         };
 

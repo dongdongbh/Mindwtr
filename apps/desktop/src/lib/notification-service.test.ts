@@ -44,6 +44,8 @@ import {
     stopDesktopNotifications,
 } from './notification-service';
 
+beforeEach(() => localStorage.clear());
+
 const baseTask: Task = {
     id: 'task-1',
     title: 'Prepare report',
@@ -418,9 +420,6 @@ describe('desktop reminders after a long pause', () => {
             vi.setSystemTime(new Date(pausedAt.getTime() + minutes * 60_000));
             await openApp();
         };
-        beforeEach(() => localStorage.clear());
-        afterEach(() => localStorage.clear());
-
         it.each([3, 20, 23 * 60])('shows a missed reminder once when the app opens after %i minutes', async (minutes) => {
             setTasks([taskDue('Call Ana', 1)]);
             await openApp();
@@ -528,6 +527,84 @@ describe('desktop reminders after a long pause', () => {
             expect(delivered).toHaveBeenCalledTimes(1);
             await reopenAfter(20);
             expect(delivered).not.toHaveBeenCalled();
+        });
+
+        it('does not repeat a reminder that showed during the wait for the first sync', async () => {
+            setTasks([taskDue('Missed', 10), taskDue('Live', 61)]);
+            await openApp();
+            stopDesktopNotifications();
+            vi.setSystemTime(new Date(minutesLater(60)));
+            await startDesktopNotifications();
+            await vi.advanceTimersByTimeAsync(90_000);
+            expect(titles()).toEqual(['Live']);
+            await reopenAfter(70);
+            expect(titles()).toEqual(['Missed']);
+        });
+
+        it('does not repeat a reminder when the app opens again seconds later', async () => {
+            setTasks([taskDue('Call Ana', 1)]);
+            await openApp();
+            await vi.advanceTimersByTimeAsync(62_000);
+            expect(titles()).toEqual(['Call Ana']);
+            await reopenAfter(67 / 60);
+            expect(delivered).not.toHaveBeenCalled();
+        });
+
+        it('does not lose an advance reminder of the same minute as a reminder that showed seconds early', async () => {
+            const start = { ...taskDue('Advance', 0), dueDate: new Date(pausedAt.getTime() + 70_000 + 60 * 60_000).toISOString(), dueReminderLeadMinutes: 60 };
+            setTasks([{ ...taskDue('Timed', 0), dueDate: new Date(pausedAt.getTime() + 70_000).toISOString() }, start]);
+            await openApp();
+            await vi.advanceTimersByTimeAsync(62_000);
+            expect(titles()).toEqual(['Timed']);
+            await reopenAfter(10);
+            expect(titles()).toEqual(['Advance']);
+        });
+
+        it('shows no advance reminder whose time had passed before the task was made on another device', async () => {
+            setTasks([]);
+            await openApp();
+            stopDesktopNotifications();
+            vi.setSystemTime(new Date(minutesLater(70)));
+            setTasks([taskDue('New', 90, { dueReminderLeadMinutes: 60, createdAt: minutesLater(60) })]);
+            await openApp();
+            expect(delivered).not.toHaveBeenCalled();
+        });
+
+        it('shows date-only reminders again after a wrong clock is set right', async () => {
+            setTasks([{ ...baseTask, title: 'Date only', dueDate: '2026-06-18' }], { dateOnlyDueReminderTime: '09:00' });
+            for (const clock of [new Date(2030, 0, 1), new Date(2026, 5, 17, 20, 0), new Date(2026, 5, 18, 8, 58)]) {
+                stopDesktopNotifications();
+                vi.setSystemTime(clock);
+                await openApp();
+                await vi.advanceTimersByTimeAsync(5 * 60_000);
+            }
+            expect(titles()).toEqual(['Date only']);
+        });
+
+        it('does not repeat a date-only reminder after a flight to the west', async () => {
+            process.env.TZ = 'Europe/Paris';
+            vi.setSystemTime(new Date('2026-06-17T18:00:00Z'));
+            setTasks([{ ...baseTask, title: 'Date only', dueDate: '2026-06-18' }], { dateOnlyDueReminderTime: '09:00' });
+            await openApp();
+            await vi.advanceTimersByTimeAsync(15 * 60 * 60_000);
+            expect(titles()).toEqual(['Date only']);
+            stopDesktopNotifications();
+            process.env.TZ = 'America/New_York';
+            vi.setSystemTime(new Date('2026-06-18T15:00:00Z'));
+            await openApp();
+            expect(delivered).toHaveBeenCalledTimes(1);
+        });
+
+        it('does not repeat the Weekly Review reminder the next day', async () => {
+            vi.setSystemTime(new Date(2026, 5, 17, 17, 30, 40));
+            setTasks([], { weeklyReviewEnabled: true, weeklyReviewDay: 3, weeklyReviewTime: '18:00' });
+            await openApp();
+            await vi.advanceTimersByTimeAsync(29 * 60_000 + 40_000);
+            expect(titles()).toEqual(['Weekly review']);
+            stopDesktopNotifications();
+            vi.setSystemTime(new Date(2026, 5, 18, 10, 0));
+            await openApp();
+            expect(delivered).toHaveBeenCalledTimes(1);
         });
 
         it('shows nothing from a stored time that is damaged or in the future', async () => {

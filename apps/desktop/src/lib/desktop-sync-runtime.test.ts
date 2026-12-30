@@ -7,6 +7,7 @@ import {
     logDesktopAutoSyncTrace,
     resolveVisibilitySyncAction,
     shouldHandleDesktopManualSyncShortcut,
+    syncTriedToMerge,
     waitForFirstSync,
 } from './desktop-sync-runtime';
 
@@ -32,6 +33,12 @@ describe('waitForFirstSync', () => {
         endFirstSync();
         await vi.advanceTimersByTimeAsync(0);
         expect(ended).toHaveBeenCalledTimes(1);
+    });
+
+    it('counts a sync that stopped before it merged as not ended', () => {
+        expect(['requeued', 'fileSyncLockBusy', 'remoteFenceBusy'].filter((skipped) => syncTriedToMerge({ skipped }))).toEqual([]);
+        expect(syncTriedToMerge({})).toBe(true);
+        expect(syncTriedToMerge({ skipped: 'unchanged' })).toBe(true);
     });
 
     it('stops waiting at the time limit', async () => {

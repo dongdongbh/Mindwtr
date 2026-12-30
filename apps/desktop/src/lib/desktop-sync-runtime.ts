@@ -41,6 +41,11 @@ export function logDesktopAutoSyncTrace(
 }
 
 export const FIRST_SYNC_WAIT_MS = 60_000;
+const SYNC_STOPPED_BEFORE_MERGING = new Set(['requeued', 'fileSyncLockBusy', 'remoteFenceBusy']);
+
+export function syncTriedToMerge(result: { skipped?: string }): boolean {
+    return !SYNC_STOPPED_BEFORE_MERGING.has(result.skipped ?? '');
+}
 
 export async function waitForFirstSync(canSync: () => Promise<boolean>, firstSyncEnded: Promise<void>): Promise<void> {
     let timer: ReturnType<typeof setTimeout> | undefined;
