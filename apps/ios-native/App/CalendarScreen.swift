@@ -56,7 +56,8 @@ struct CalendarScreen: View {
 
     var body: some View {
         GeometryReader { geometry in
-            if !monthFitsScreen && (geometry.size.height < 360 || dynamicTypeSize.isAccessibilitySize) {
+            let heightWithoutKeyboard = geometry.size.height + geometry.safeAreaInsets.bottom
+            if !monthFitsScreen && (heightWithoutKeyboard < 360 || dynamicTypeSize.isAccessibilitySize) {
                 ScrollView {
                     calendarLayout(contentHeight: minimumContentHeight)
                 }
@@ -939,12 +940,14 @@ private struct CalendarItemButton: View {
     var narrow = false
     var body: some View {
         HStack(spacing: 6) {
-            Button { Task { await model.openCalendarItem(item) } } label: {
-                CalendarItemLabel(item: item, palette: palette, compact: compact, timed: timed, narrow: narrow)
-                    .frame(maxWidth: .infinity, maxHeight: timed ? .infinity : nil, alignment: .topLeading)
-                    .frame(minHeight: timed ? 0 : 44).contentShape(Rectangle())
+            Group {
+                if item.flag("pressable") {
+                    Button { Task { await model.openCalendarItem(item) } } label: { label }
+                        .buttonStyle(.plain).disabled(!model.calendarItemOpeningEnabled(item))
+                } else {
+                    label.accessibilityElement(children: .ignore).accessibilityAddTraits(.isStaticText)
+                }
             }
-            .buttonStyle(.plain).disabled(!model.calendarItemOpeningEnabled(item))
             .accessibilityLabel(item.text("accessibilityLabel").isEmpty ? [item.text("title"), item.text("detail")].filter { !$0.isEmpty }.joined(separator: ", ") : item.text("accessibilityLabel"))
             .accessibilityIdentifier("calendar-item-" + item.text("id"))
             if item.flag("showDone") {
@@ -954,6 +957,12 @@ private struct CalendarItemButton: View {
                 }
             }
         }
+    }
+
+    private var label: some View {
+        CalendarItemLabel(item: item, palette: palette, compact: compact, timed: timed, narrow: narrow)
+            .frame(maxWidth: .infinity, maxHeight: timed ? .infinity : nil, alignment: .topLeading)
+            .frame(minHeight: timed ? 0 : 44).contentShape(Rectangle())
     }
 }
 
@@ -983,6 +992,7 @@ private struct CalendarItemLabel: View {
     }
     private var fill: Color {
         if NativeCalendarItemInk.fillsWithAccent(tones: tones, timed: timed, projected: item.flag("projected")) { return palette.tint }
+        if tones.flag("faded") { return .clear }
         if tones.text("fill") == "input" { return palette.filter }
         return tones.text("fill").isEmpty ? .clear : tone(tones.text("fill")).opacity(palette.dark ? 0.2 : 0.12)
     }
@@ -999,9 +1009,8 @@ private struct CalendarItemLabel: View {
         .frame(maxWidth: .infinity, maxHeight: timed ? .infinity : nil, alignment: .topLeading)
         .padding(compact ? 3 : 10).background(fill, in: RoundedRectangle(cornerRadius: 6))
         .overlay(alignment: .leading) { tone(tones.text("accent")).frame(width: 2).opacity(tones.text("accent").isEmpty ? 0 : 1) }
-        .overlay(RoundedRectangle(cornerRadius: 6).stroke(tones.flag("dashed") ? palette.tint.opacity(0.6) : .clear,
+        .overlay(RoundedRectangle(cornerRadius: 6).stroke(tones.flag("dashed") ? palette.tint.opacity(0.6) : tones.flag("faded") ? palette.border : .clear,
             style: StrokeStyle(lineWidth: 1, dash: tones.flag("dashed") ? [3, 3] : [])))
-        .opacity(tones.flag("faded") ? 0.65 : 1)
     }
 }
 

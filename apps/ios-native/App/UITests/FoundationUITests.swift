@@ -11466,7 +11466,7 @@ final class FoundationUITests: XCTestCase {
         tap("calendar-today")
         calendarReady()
         completed(true)
-        let item = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@ AND label CONTAINS %@", "calendar-item-", title)).firstMatch
+        let item = app.staticTexts.matching(NSPredicate(format: "identifier BEGINSWITH %@ AND label CONTAINS %@", "calendar-item-", title)).firstMatch
         func revealCompleted() {
             let list = app.scrollViews["calendar-schedule"]
             for _ in 0..<120 where !item.exists {
@@ -11479,7 +11479,7 @@ final class FoundationUITests: XCTestCase {
                 }
             }
             XCTAssertTrue(item.waitForExistence(timeout: 10))
-            XCTAssertFalse(item.isEnabled, "Completed Calendar rows remain read-only")
+            XCTAssertFalse(app.buttons[item.identifier].exists, "Completed Calendar rows remain read-only")
         }
         revealCompleted()
         completed(false)
@@ -44344,11 +44344,12 @@ extension FoundationUITests {
         waitForExpectations(timeout: 30)
         boardTap(app, "calendar-next")
         XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "calendar-day-free-slot-" + dayB).firstMatch.waitForExistence(timeout: 30))
-        let completed = reveal(completedID)
+        let completed = task192Reveal(app, "calendar-item-" + completedID, scrollID: "calendar-all-day-items")
         XCTAssertTrue(completed.label.contains("UI21 completed"))
-        XCTAssertFalse(completed.isEnabled)
+        XCTAssertFalse(item(completedID).exists, "A completed task is text, not a dimmed button")
+        completed.tap()
         XCTAssertFalse(sheetTitle.exists)
-        processEditorObserve(app, "UI21 completed all-day chip disabled with dim and strikethrough for visual review")
+        processEditorObserve(app, "UI21 completed all-day chip crossed out for visual review")
         XCTAssertFalse(app.staticTexts["calendar-error"].exists)
         XCTAssertFalse(app.buttons["persistence-retry"].exists)
     }
