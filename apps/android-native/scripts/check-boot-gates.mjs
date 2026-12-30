@@ -2639,7 +2639,7 @@ assert.match(source('MoreSheet.kt'), /\(if \(frame == null\) Modifier\.align\(Al
 {
     const calendar = source('CalendarScreen.kt');
     const cell = calendar.slice(calendar.indexOf('private fun MonthCell('), calendar.indexOf('private fun CountDot('));
-    assert.match(cell, /size\(if \(compact\) 28\.dp else 32\.dp\)\.background\([^\n]*, CircleShape\)[^\n]*\n\s*Text\(cell\.getString\("dayNumber"\), [^\n]*\.capped\(1\.5f\)/, 'the number of a Month day fits its circle at large text, and no clip cuts it');
+    assert.match(cell, /size\(if \(compact \|\| beside\) 28\.dp else 32\.dp\)\.background\([^\n]*, CircleShape\)[^\n]*\n\s*Text\(cell\.getString\("dayNumber"\), [^\n]*\.capped\(1\.5f\)/, 'the number of a Month day fits its circle at large text, and no clip cuts it');
     assert.match(cell, /rnText\(9, 700, 11\)\.capped\(1\.3f\)\.copy\(lineHeight = \(11f \/ 9f\)\.em/, 'the task label still fits under the number of a Month day at large text');
 }
 {
