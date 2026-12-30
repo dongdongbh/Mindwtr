@@ -120,6 +120,7 @@ import {
     applyDesktopTextSize,
     coerceDesktopTextSize,
 } from './lib/text-size';
+import { applyDesktopDensity, coerceDensityMode } from './lib/density';
 import { FONT_FAMILY_STORAGE_KEY, applyDesktopFontFamily, coerceDesktopFontFamily } from './lib/font-family';
 import { saveStoredFullscreen } from './lib/window-state';
 import { installWebviewZoomShortcuts } from './lib/webview-zoom';
@@ -336,6 +337,7 @@ function App() {
     const settingsTheme = useTaskStore((state) => state.settings?.theme);
     const settingsProxyUrl = useTaskStore((state) => state.settings?.network?.proxyUrl);
     const settingsTextSize = useTaskStore((state) => state.settings?.appearance?.textSize);
+    const settingsDensity = useTaskStore((state) => state.settings?.appearance?.density);
     const settingsFontFamily = useTaskStore((state) => state.settings?.appearance?.fontFamily);
     const settingsLanguage = useTaskStore((state) => state.settings?.language);
     const settingsDateFormat = useTaskStore((state) => state.settings?.dateFormat);
@@ -664,6 +666,10 @@ function App() {
         }
         applyDesktopTextSize(normalizedTextSize);
     }, [hasHydratedSettings, sandboxMode, settingsTextSize]);
+
+    useLayoutEffect(() => {
+        applyDesktopDensity(coerceDensityMode(settingsDensity));
+    }, [settingsDensity]);
 
     useEffect(() => {
         if (!hasHydratedSettings) return;

@@ -386,25 +386,6 @@ export function Layout({
         }
         return count;
     }, [tasks, projectMap]);
-    const wideViews = new Set([
-        'inbox',
-        'next',
-        'focus',
-        'someday',
-        'reference',
-        'waiting',
-        'history',
-        'done',
-        'archived',
-        'trash',
-        'review',
-        'projects',
-        'contexts',
-        'search',
-        'agenda',
-        'obsidian',
-    ]);
-    const isWideView = wideViews.has(contentView);
     const fullWidthViews = new Set([
         'board',
         'projects',
@@ -876,7 +857,7 @@ export function Layout({
                 <button
                     onClick={triggerSearch}
                     className={cn(
-                        "w-full flex items-center gap-2.5 px-2.5 py-2 mb-4 rounded-md border border-border/70 bg-background/60 text-[13px] font-medium text-foreground transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:ring-2 focus-visible:ring-primary/40",
+                        "w-full flex items-center gap-2.5 px-2.5 py-2 mb-4 rounded-md border border-border bg-background/60 text-[13px] font-medium text-foreground transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:ring-2 focus-visible:ring-primary/40",
                         isCollapsed && "justify-center px-2"
                     )}
                     title={`${searchTitleLabel} (${searchShortcutHint})`}
@@ -889,7 +870,7 @@ export function Layout({
                                 <span>{searchTitleLabel}</span>
                                 <span className="truncate text-[11px] font-normal text-muted-foreground">{searchScopeLabel}</span>
                             </span>
-                            <span className="rounded border border-border/70 bg-muted/35 px-1.5 py-0.5 text-[10px] text-muted-foreground">{searchShortcutHint}</span>
+                            <span className="rounded border border-border bg-muted/35 px-1.5 py-0.5 text-[10px] text-muted-foreground">{searchShortcutHint}</span>
                         </>
                     )}
                 </button>
@@ -922,9 +903,9 @@ export function Layout({
                     />
                 </div>
 
-                <div className="flex-1 min-h-0 overflow-y-auto pr-1">
+                <div className={cn("scroll-edge-shadows flex-1 min-h-0 overflow-y-auto", isCollapsed ? "-mx-2 px-2" : "-mx-3 px-3")} data-sidebar-scroll>
                     {savedSearches.length > 0 && (
-                        <div className={cn("mb-2 space-y-1", isCollapsed && "mb-2")}>
+                        <div className="mb-2">
                             {!isCollapsed && (
                                 <div className="px-2 text-sm font-semibold text-foreground">
                                     {t('search.savedSearches')}
@@ -935,7 +916,7 @@ export function Layout({
                                     key={search.id}
                                     onClick={() => onViewChange(`savedSearch:${search.id}`)}
                                     className={cn(
-                                        "w-full flex h-8 items-center gap-2.5 rounded-md px-2.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:ring-inset",
+                                        "w-full flex h-nav-row items-center gap-2.5 rounded-md px-2.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:ring-inset",
                                         currentView === `savedSearch:${search.id}`
                                             ? "bg-primary/5 text-primary"
                                             : "hover:bg-accent text-muted-foreground",
@@ -950,12 +931,12 @@ export function Layout({
                         </div>
                     )}
 
-                    <nav className="space-y-3.5 pb-2" data-sidebar-nav>
+                    <nav className="space-y-[calc(var(--section-gap)/2)] pb-2" data-sidebar-nav>
                         {navSections.map((section) => {
                             const isSectionCollapsed = !isCollapsed && collapsedSections.has(section.key) && dragOpenedSectionKey !== section.key;
                             const sectionId = `sidebar-section-${section.key}`;
                             return (
-                            <div key={section.key} className="space-y-1" data-sidebar-section>
+                            <div key={section.key} data-sidebar-section>
                                 {!isCollapsed && (
                                     <button
                                         type="button"
@@ -983,7 +964,7 @@ export function Layout({
                                 <div
                                     id={sectionId}
                                     hidden={isSectionCollapsed}
-                                    className={cn("space-y-1", isSectionCollapsed && "hidden")}
+                                    className={isSectionCollapsed ? "hidden" : undefined}
                                 >
                                 {section.items.map((item) => {
                                     const itemLabel = item.labelKey ? tFallback(t, item.labelKey, item.fallbackLabel ?? item.id) : (item.fallbackLabel ?? item.id);
@@ -998,7 +979,7 @@ export function Layout({
                                     const inactiveIconClass = tone === 'primary'
                                         ? 'text-primary/80'
                                         : tone === 'recessed'
-                                            ? 'text-muted-foreground/80'
+                                            ? 'text-muted-foreground'
                                             : 'text-muted-foreground';
                                     const itemWeightClass = isActiveItem
                                         ? 'font-medium'
@@ -1022,7 +1003,7 @@ export function Layout({
                                             "w-full flex items-center rounded-md text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:ring-inset",
                                             itemWeightClass,
                                             isActiveItem ? "bg-primary/5 text-primary" : inactiveItemClass,
-                                            isCollapsed ? "h-10 justify-center px-2" : "h-9 justify-between px-2.5",
+                                            isCollapsed ? "h-10 justify-center px-2" : "h-nav-row justify-between px-2.5",
 
 
                                             isDropTarget && taskDragActive && "outline-dashed outline-2 -outline-offset-2 outline-primary/50 bg-primary/10 text-primary",
@@ -1037,7 +1018,7 @@ export function Layout({
                                         </div>
                                         {!isCollapsed && item.count !== undefined && item.count > 0 && (
                                             <span className={cn(
-                                                "inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[11px] font-semibold",
+                                                "tabular-nums inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[11px] font-semibold",
                                                 isActiveItem
                                                     ? "bg-primary text-primary-foreground"
                                                     : "bg-muted text-muted-foreground"
@@ -1055,7 +1036,7 @@ export function Layout({
                     </nav>
                 </div>
 
-                <div className="mt-auto border-t border-border/60 px-2 py-1.5" data-sidebar-footer>
+                <div className="mt-auto border-t border-divider py-1.5" data-sidebar-footer>
                     <div className={cn(isCollapsed && "flex flex-col items-center")}>
                         <SidebarWorkspaceSwitcher collapsed={isCollapsed} />
                     </div>
@@ -1066,7 +1047,7 @@ export function Layout({
                                 onClick={() => onViewChange('settings')}
                                 className={cn(
                                     "group relative w-full rounded-md text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:ring-inset",
-                                    isCollapsed ? "flex h-10 items-center justify-center px-0" : "h-9 min-w-0 flex-1 pl-2 pr-0.5",
+                                    isCollapsed ? "flex h-10 items-center justify-center px-0" : "h-9 min-w-0 flex-1 px-2.5",
                                     currentView === 'settings'
                                         ? "bg-primary/5 text-primary"
                                         : "text-muted-foreground hover:bg-accent/70 hover:text-accent-foreground"
@@ -1075,7 +1056,7 @@ export function Layout({
                                 title={isCollapsed && !syncOff ? `${t('nav.settings')}\n${syncStatusDescription}` : t('nav.settings')}
                                 aria-label={isCollapsed && !syncOff ? `${t('nav.settings')}. ${syncStatusDescription}` : t('nav.settings')}
                             >
-                                <span className="flex min-w-0 items-center gap-2 text-sm font-medium">
+                                <span className="flex min-w-0 items-center gap-2.5 text-sm font-medium">
                                     <Settings className="h-4 w-4 shrink-0" />
                                     {!isCollapsed && <span className="truncate">{t('nav.settings')}</span>}
                                 </span>
@@ -1135,18 +1116,16 @@ export function Layout({
                 aria-label={tFallback(t, 'accessibility.mainContent', 'Main content')}
             >
                 <div className={cn(
-                    (contentView === 'projects' || contentView === 'contexts') ? "mx-auto h-full" : "mx-auto h-full px-4 pt-4 lg:px-6 lg:pt-6 2xl:px-8 2xl:pt-8",
+                    "h-full px-4 pt-4 lg:px-6 lg:pt-6 2xl:px-8 2xl:pt-8",
                     isFocusMode
-                        ? "max-w-[800px]"
+                        ? "mx-auto max-w-[848px]"
                         : isFullWidthView
                             ? "w-full max-w-none"
 
 
                             : contentView === 'calendar' || contentView === 'timeline'
                             ? "w-full max-w-screen-2xl"
-                            : isWideView
-                            ? "w-full max-w-6xl"
-                            : "max-w-4xl"
+                            : "w-full max-w-6xl"
                 )}>
                     {error && (
                         <div

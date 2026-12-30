@@ -85,7 +85,7 @@ test('creates a section in an empty Someday list and adds a task from its headin
     await createDialog.getByRole('button', { name: 'Save', exact: true }).click();
     await expect(createDialog).toBeHidden();
 
-    await page.getByRole('combobox', { name: 'Group', exact: true }).click();
+    await page.getByRole('combobox', { name: /^Group/ }).click();
     await page.locator('[role="option"][data-value="viewSection"]').click();
     await page.keyboard.press('Escape');
     await page.getByRole('button', { name: 'Add task to Places to explore', exact: true }).click();

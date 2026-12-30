@@ -215,8 +215,8 @@ describe('ListView', () => {
     });
 
     const reference = renderListView('reference', 'Reference');
-    const referenceSort = reference.getByRole('combobox', { name: 'Sort' });
-    const referenceGroup = reference.getByRole('combobox', { name: 'Group' });
+    const referenceSort = reference.getByRole('combobox', { name: /^Sort/ });
+    const referenceGroup = reference.getByRole('combobox', { name: /^Group/ });
 
     expect(reference.queryByRole('button', { name: 'Show details' })).not.toBeInTheDocument();
     expect(reference.queryByRole('button', { name: 'Hide details' })).not.toBeInTheDocument();
@@ -237,7 +237,7 @@ describe('ListView', () => {
       listOptions: { ...state.listOptions, somedayGroupBy: 'none' },
     }));
     const view = renderListView('someday', 'Someday');
-    const trigger = view.getByRole('combobox', { name: 'Group' });
+    const trigger = view.getByRole('combobox', { name: /^Group/ });
 
     expect(trigger).toHaveClass('bg-card');
     expect(trigger).not.toHaveClass('bg-primary/10');
@@ -261,7 +261,7 @@ describe('ListView', () => {
     });
     const view = renderListView('next', 'Next');
 
-    expect(view.getByText('Compact task')).toHaveClass('text-sm');
+    expect(view.getByText('Compact task')).toHaveClass('task-item-display__title');
     expect(view.queryByRole('button', { name: /Density:/ })).not.toBeInTheDocument();
     expect(view.queryByText('Density')).not.toBeInTheDocument();
   });
@@ -423,7 +423,7 @@ describe('ListView', () => {
     });
 
     const next = renderListView('next', 'Next');
-    expect(next.getByRole('combobox', { name: 'Sort' })).toHaveTextContent('Default');
+    expect(next.getByRole('combobox', { name: /^Sort/ })).toHaveTextContent('Default');
     expect(next.container.textContent?.indexOf('Zulu first'))
       .toBeLessThan(next.container.textContent?.indexOf('Alpha second') ?? -1);
     next.unmount();
@@ -444,7 +444,7 @@ describe('ListView', () => {
       lastDataChangeAt: 2,
     });
     const done = renderListView('done', 'Done');
-    expect(done.getByRole('combobox', { name: 'Sort' })).toHaveTextContent('Completion date');
+    expect(done.getByRole('combobox', { name: /^Sort/ })).toHaveTextContent('Completion date');
     expect(done.container.textContent?.indexOf('Newer'))
       .toBeLessThan(done.container.textContent?.indexOf('Older') ?? -1);
   });
@@ -468,7 +468,7 @@ describe('ListView', () => {
       lastDataChangeAt: 2,
     });
     const next = renderListView('next', 'Next');
-    expect(next.getByRole('combobox', { name: 'Sort' })).toHaveTextContent('Title');
+    expect(next.getByRole('combobox', { name: /^Sort/ })).toHaveTextContent('Title');
   });
 
   it('moves completion-date groups across local midnight', async () => {
@@ -815,7 +815,7 @@ describe('ListView', () => {
 
     const { getAllByText, getByRole, queryByText } = renderListView('reference', 'Reference');
 
-    expect(getByRole('combobox', { name: 'Group' })).toHaveTextContent('Area');
+    expect(getByRole('combobox', { name: /^Group/ })).toHaveTextContent('Area');
     expect(getAllByText('Work').length).toBeGreaterThanOrEqual(1);
     expect(queryByText('No Area')).toBeInTheDocument();
   });
@@ -1167,7 +1167,7 @@ describe('ListView', () => {
 
     const { getAllByText, getByRole, queryByText } = renderListView('inbox', 'Inbox');
 
-    expect(getByRole('combobox', { name: 'Group' })).toHaveTextContent('Tags');
+    expect(getByRole('combobox', { name: /^Group/ })).toHaveTextContent('Tags');
     expect(queryByText('#alpha')).toBeInTheDocument();
     expect(queryByText('#beta')).toBeInTheDocument();
     expect(queryByText('No tags')).toBeInTheDocument();
@@ -1189,7 +1189,7 @@ describe('ListView', () => {
     inbox.unmount();
 
     const next = renderListView('next', 'Next');
-    expect(next.getByRole('combobox', { name: 'Group' })).toHaveTextContent('No grouping');
+    expect(next.getByRole('combobox', { name: /^Group/ })).toHaveTextContent('No grouping');
   });
 
   it('groups reference tasks by context when context grouping is selected', () => {
@@ -1211,7 +1211,7 @@ describe('ListView', () => {
 
     const { getByRole, queryByText } = renderListView('reference', 'Reference');
 
-    expect(getByRole('combobox', { name: 'Group' })).toHaveTextContent('Context');
+    expect(getByRole('combobox', { name: /^Group/ })).toHaveTextContent('Context');
     expect(queryByText('@home')).toBeInTheDocument();
     expect(queryByText('@work')).toBeInTheDocument();
     expect(queryByText('No context')).toBeInTheDocument();
@@ -1881,7 +1881,7 @@ describe('ListView', () => {
   ] as const)('offers a Filters toggle in the %s toolbar', (statusFilter, title) => {
     const { getByRole } = renderListView(statusFilter, title);
 
-    expect(getByRole('button', { name: 'Filters' })).toBeInTheDocument();
+    expect(getByRole('button', { name: /^Filters/ })).toBeInTheDocument();
   });
 
   it('toggles the completed-list filter panel from the toolbar button', async () => {
@@ -1894,12 +1894,12 @@ describe('ListView', () => {
 
     expect(queryByText('Contexts & tags')).not.toBeInTheDocument();
 
-    fireEvent.click(getByRole('button', { name: 'Filters' }));
+    fireEvent.click(getByRole('button', { name: /^Filters/ }));
     await waitFor(() => {
       expect(queryByText('Contexts & tags')).toBeInTheDocument();
     });
 
-    fireEvent.click(getByRole('button', { name: 'Filters' }));
+    fireEvent.click(getByRole('button', { name: /^Filters/ }));
     await waitFor(() => {
       expect(queryByText('Contexts & tags')).not.toBeInTheDocument();
     });
@@ -1919,7 +1919,7 @@ describe('ListView', () => {
     expect(queryByText('Work done task')).toBeInTheDocument();
     expect(queryByText('Home done task')).toBeInTheDocument();
 
-    fireEvent.click(getByRole('button', { name: 'Filters' }));
+    fireEvent.click(getByRole('button', { name: /^Filters/ }));
     const panel = document.getElementById('list-filters-panel');
     expect(panel).not.toBeNull();
     fireEvent.click(within(panel!).getByRole('button', { name: 'Contexts & tags' }));
@@ -1958,9 +1958,9 @@ describe('ListView in Focus mode', () => {
 
     expect(view.getByRole('heading', { name: 'Inbox' })).toBeInTheDocument();
     expect(view.getByText('Reply to Sam')).toBeInTheDocument();
-    expect(view.queryByRole('button', { name: 'Filters' })).not.toBeInTheDocument();
+    expect(view.queryByRole('button', { name: /^Filters/ })).not.toBeInTheDocument();
     expect(view.queryByRole('button', { name: 'Select' })).not.toBeInTheDocument();
-    expect(view.queryByRole('combobox', { name: 'Sort' })).not.toBeInTheDocument();
+    expect(view.queryByRole('combobox', { name: /^Sort/ })).not.toBeInTheDocument();
     expect(view.queryByRole('button', { name: /Process Inbox/ })).not.toBeInTheDocument();
     expect(view.queryByRole('button', { name: /Mind Sweep/ })).not.toBeInTheDocument();
     expect(view.queryByRole('textbox', { name: 'Search...' })).not.toBeInTheDocument();
@@ -1969,9 +1969,9 @@ describe('ListView in Focus mode', () => {
 
     setFocusMode(false);
 
-    expect(view.getByRole('button', { name: 'Filters' })).toBeInTheDocument();
+    expect(view.getByRole('button', { name: /^Filters/ })).toBeInTheDocument();
     expect(view.getByRole('button', { name: 'Select' })).toBeInTheDocument();
-    expect(view.getByRole('combobox', { name: 'Sort' })).toBeInTheDocument();
+    expect(view.getByRole('combobox', { name: /^Sort/ })).toBeInTheDocument();
     expect(view.getByRole('button', { name: /Process Inbox/ })).toBeInTheDocument();
     expect(view.getByRole('textbox', { name: 'Search...' })).toBeInTheDocument();
     expect(view.getByPlaceholderText(/^Add Task\.\.\./)).toBeInTheDocument();
@@ -2064,7 +2064,7 @@ describe('ListView Done completed-date filter', () => {
     });
 
     const view = renderListView('done', 'Completed');
-    fireEvent.click(view.getByRole('button', { name: 'Filters' }));
+    fireEvent.click(view.getByRole('button', { name: /^Filters/ }));
     expect(view.queryByRole('button', { name: 'Task dates' })).not.toBeInTheDocument();
 
     fireEvent.click(view.getByRole('button', { name: 'Completed' }));
@@ -2098,7 +2098,7 @@ describe('ListView Done completed-date filter', () => {
     });
 
     const view = renderListView('next', 'Next Actions');
-    fireEvent.click(view.getByRole('button', { name: 'Filters' }));
+    fireEvent.click(view.getByRole('button', { name: /^Filters/ }));
     expect(view.getByRole('button', { name: 'Task dates' })).toBeInTheDocument();
     expect(view.queryByRole('button', { name: 'Completed' })).not.toBeInTheDocument();
   });

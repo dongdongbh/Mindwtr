@@ -69,7 +69,7 @@ test('restores a deleted task from trash', async ({ page }) => {
     await trashNav.click();
     await expect(trashNav).toHaveAttribute('aria-current', 'page');
 
-    const row = page.locator('div.rounded-lg', { hasText: title }).first();
+    const row = page.locator('#main-content').getByText(title, { exact: true }).locator('xpath=ancestor::div[.//button[@title]][1]');
     await expect(row).toBeVisible();
     await row.hover();
     await row.getByTitle(/restore/i).click();

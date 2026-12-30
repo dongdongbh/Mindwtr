@@ -38,7 +38,7 @@ export function SortableProjectRow({
             aria-label={dragLabel}
             data-project-selection-ignore="true"
             onClick={(event) => event.stopPropagation()}
-            className="flex h-8 w-8 items-center justify-center rounded-md border border-transparent text-muted-foreground/80 transition-colors hover:border-border/70 hover:bg-muted/70 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+            className="flex h-7 w-6 items-center justify-center rounded-md border border-transparent text-muted-foreground/80 transition-colors hover:border-border hover:bg-muted/70 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
             title={dragLabel}
         >
             <GripVertical className="w-3 h-3" />
@@ -60,7 +60,7 @@ function getSequenceCuePresentation(
 ): { taskContainerClassName: string; title?: string } {
     if (sequenceCue === 'available') {
         return {
-            taskContainerClassName: 'flex-1 min-w-0 -mx-2 -my-1 rounded-lg border border-primary/20 bg-primary/[0.04] px-2 py-1',
+            taskContainerClassName: 'flex-1 min-w-0 rounded-lg bg-primary/[0.04] ring-1 ring-inset ring-primary/20',
             title: availableSequenceLabel,
         };
     }
@@ -138,7 +138,7 @@ export function SortableProjectTaskRow({
                             {...attributes}
                             {...listeners}
                             onClick={(event) => event.stopPropagation()}
-                            className="h-6 w-6 rounded-md border border-transparent text-muted-foreground/80 hover:text-foreground hover:bg-muted/70 hover:border-border/70 flex items-center justify-center transition-colors"
+                            className="h-6 w-6 rounded-md border border-transparent text-muted-foreground/80 hover:text-foreground hover:bg-muted/70 hover:border-border flex items-center justify-center transition-colors"
                             title={dragLabel}
                             aria-label={dragLabel}
                         >
@@ -205,7 +205,7 @@ export function DraggableProjectTaskRow({
                             {...attributes}
                             {...listeners}
                             onClick={(event) => event.stopPropagation()}
-                            className="h-6 w-6 rounded-md border border-transparent text-muted-foreground/80 hover:text-foreground hover:bg-muted/70 hover:border-border/70 flex items-center justify-center transition-colors"
+                            className="h-6 w-6 rounded-md border border-transparent text-muted-foreground/80 hover:text-foreground hover:bg-muted/70 hover:border-border flex items-center justify-center transition-colors"
                             title={dragLabel}
                             aria-label={dragLabel}
                         >

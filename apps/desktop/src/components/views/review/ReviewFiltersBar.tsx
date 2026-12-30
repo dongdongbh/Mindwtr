@@ -22,7 +22,9 @@ export function ReviewFiltersBar({
 
     return (
         <ToolbarSelect
-            className="w-full min-w-[12rem] sm:w-auto"
+            compact
+            active={filterStatus !== 'all'}
+            className="w-auto min-w-0 max-w-full"
             label={statusLabel}
             icon={<ListFilter className="mr-1.5 h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />}
             value={filterStatus}

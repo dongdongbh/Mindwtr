@@ -198,7 +198,7 @@ export function ProjectSectionActionsMenu({
                                     {sequential ? flow.sequentialLabel : flow.parallelLabel}
                                 </button>
                             ))}
-                            <div className="my-1 border-t border-border/60" role="separator" />
+                            <div className="my-1 border-t border-divider" role="separator" />
                         </div>
                     )}
                     <button
@@ -238,7 +238,7 @@ export function ProjectSectionActionsMenu({
                             {convertToProjectLabel}
                         </button>
                     )}
-                    <div className="my-1 border-t border-border/60" role="separator" />
+                    <div className="my-1 border-t border-divider" role="separator" />
                     <button
                         type="button"
                         role="menuitem"

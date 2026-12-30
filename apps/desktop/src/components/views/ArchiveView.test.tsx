@@ -5,6 +5,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { LanguageProvider } from '../../contexts/language-context';
 import { KeybindingProvider } from '../../contexts/keybinding-context';
 import { useUiStore } from '../../store/ui-store';
+import { taskRowEstimate } from '../../lib/density';
+import { selectToolbarOption } from '../../test/toolbar-select';
 import { ArchiveView } from './ArchiveView';
 import { expectScrolledEndGap } from '../../test/list-end-gap';
 import { MINDWTR_NAVIGATE_EVENT } from '../../lib/navigation-events';
@@ -469,14 +471,13 @@ describe('ArchiveView', () => {
         const rowTitles = () => Array.from(document.querySelectorAll('[data-task-id] .task-item-display__title')).map((el) => el.textContent);
 
         const pickOption = (selectName: string, optionName: string) => {
-            fireEvent.click(screen.getByRole('combobox', { name: selectName }));
-            fireEvent.click(screen.getByRole('option', { name: optionName }));
+            selectToolbarOption(selectName, optionName);
         };
 
         it('narrows the archive to a context picked in the Filters panel', () => {
             renderWithBoth();
 
-            fireEvent.click(screen.getByRole('button', { name: 'Filters' }));
+            fireEvent.click(screen.getByRole('button', { name: /^Filters/ }));
             fireEvent.click(screen.getByRole('button', { name: 'Contexts & tags' }));
 
 
@@ -496,7 +497,7 @@ describe('ArchiveView', () => {
 
             expect(rowTitles()).toEqual([]);
 
-            fireEvent.click(screen.getByRole('button', { name: 'Filters' }));
+            fireEvent.click(screen.getByRole('button', { name: /^Filters/ }));
             fireEvent.click(screen.getByRole('button', { name: 'Contexts & tags' }));
 
 
@@ -529,7 +530,7 @@ describe('ArchiveView', () => {
         it('subtracts archived tasks carrying an excluded context (#982)', () => {
             renderWithBoth();
 
-            fireEvent.click(screen.getByRole('button', { name: 'Filters' }));
+            fireEvent.click(screen.getByRole('button', { name: /^Filters/ }));
             fireEvent.click(screen.getByRole('button', { name: 'Contexts & tags' }));
             const chip = () => screen.getByRole('button', { name: /^@home/ });
             fireEvent.click(chip());
@@ -541,8 +542,8 @@ describe('ArchiveView', () => {
 
         it('defaults to newest completion first and re-sorts by title on request', () => {
             renderWithBoth();
-            const sort = screen.getByRole('combobox', { name: 'Sort' });
-            const group = screen.getByRole('combobox', { name: 'Group' });
+            const sort = screen.getByRole('combobox', { name: /^Sort/ });
+            const group = screen.getByRole('combobox', { name: /^Group/ });
 
             expect(rowTitles()).toEqual(['Tidy the garage', 'Archived task']);
             expect(sort).toHaveClass('bg-card');
@@ -640,8 +641,8 @@ describe('ArchiveView', () => {
 
             fireEvent.click(screen.getByRole('button', { name: 'Projects' }));
 
-            expect(screen.queryByRole('button', { name: 'Filters' })).not.toBeInTheDocument();
-            expect(screen.queryByRole('combobox', { name: 'Group' })).not.toBeInTheDocument();
+            expect(screen.queryByRole('button', { name: /^Filters/ })).not.toBeInTheDocument();
+            expect(screen.queryByRole('combobox', { name: /^Group/ })).not.toBeInTheDocument();
         });
     });
 
@@ -692,7 +693,7 @@ describe('ArchiveView', () => {
         });
 
         const groupByProject = () => {
-            fireEvent.click(screen.getByRole('combobox', { name: 'Group' }));
+            fireEvent.click(screen.getByRole('combobox', { name: /^Group/ }));
             fireEvent.click(screen.getByRole('option', { name: 'Project' }));
         };
 
@@ -716,7 +717,7 @@ describe('ArchiveView', () => {
                 tags: ['#alpha', '#beta'],
             };
             renderArchive([dualTagTask]);
-            fireEvent.click(screen.getByRole('combobox', { name: 'Group' }));
+            fireEvent.click(screen.getByRole('combobox', { name: /^Group/ }));
             fireEvent.click(screen.getByRole('option', { name: 'Tags' }));
             const alpha = () => screen.getByRole('button', { name: /#alpha\s*1/i });
             const beta = () => screen.getByRole('button', { name: /#beta\s*1/i });
@@ -821,8 +822,8 @@ describe('ArchiveView', () => {
 
 
                 const { top } = scrollTo.mock.calls[0][0] as { top: number };
-                expect(top).toBeGreaterThanOrEqual(3_600);
-                expect(top).toBeLessThan(3_800);
+                expect(top).toBeGreaterThanOrEqual(30 * taskRowEstimate());
+                expect(top).toBeLessThan(30 * taskRowEstimate() + 200);
 
                 scrollTo.mockClear();
                 act(() => {
@@ -893,7 +894,7 @@ describe('ArchiveView', () => {
         });
 
         render(<LanguageProvider><ArchiveView /></LanguageProvider>);
-        fireEvent.click(screen.getByRole('button', { name: 'Filters' }));
+        fireEvent.click(screen.getByRole('button', { name: /^Filters/ }));
         expect(screen.queryByRole('button', { name: 'Task dates' })).not.toBeInTheDocument();
         fireEvent.click(screen.getByRole('button', { name: 'Completed' }));
         fireEvent.click(screen.getByRole('button', { name: 'Today' }));
@@ -927,7 +928,7 @@ describe('ArchiveView in Focus mode', () => {
         act(() => useUiStore.getState().setFocusMode(true));
 
         expect(screen.queryByPlaceholderText('Search archived tasks...')).not.toBeInTheDocument();
-        expect(screen.queryByRole('button', { name: 'Filters' })).not.toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: /^Filters/ })).not.toBeInTheDocument();
         expect(screen.getAllByText(/Search: nothing matches/)).toHaveLength(1);
         fireEvent.click(within(screen.getByTestId('focus-mode-filter-chip')).getByRole('button', { name: /^Clear: / }));
         expect(screen.getByText('Archived task')).toBeInTheDocument();
@@ -935,6 +936,6 @@ describe('ArchiveView in Focus mode', () => {
         act(() => useUiStore.getState().setFocusMode(false));
 
         expect(screen.getByPlaceholderText('Search archived tasks...')).toHaveValue('');
-        expect(screen.getByRole('button', { name: 'Filters' })).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: /^Filters/ })).toBeInTheDocument();
     });
 });

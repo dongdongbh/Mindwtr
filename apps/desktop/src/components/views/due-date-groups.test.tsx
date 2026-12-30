@@ -133,7 +133,7 @@ describe('due date groups follow the day', () => {
 
 describe('due date groups in other lists', () => {
     it.each([['reference', false], ['next', true], ['inbox', true]] as const)('the Group menu of %s offers Due date: %s', (status, offered) => {
-        const menu = renderScreen(list(status)).getByRole('combobox', { name: 'Group' });
+        const menu = renderScreen(list(status)).getByRole('combobox', { name: /^Group/ });
         fireEvent.click(menu);
         expect(document.body.textContent?.includes('Due date')).toBe(offered);
     });

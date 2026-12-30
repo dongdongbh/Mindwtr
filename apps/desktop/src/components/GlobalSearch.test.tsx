@@ -645,10 +645,10 @@ describe('GlobalSearch', () => {
         });
         const rows = () => Array.from(screen.getByRole('dialog').querySelectorAll('[data-search-index]'));
         expect(rows()).toHaveLength(2);
-        expect(rows()[0]).toHaveClass('bg-accent');
+        expect(rows()[0]).toHaveClass('bg-primary/10');
 
         fireEvent.keyDown(input, { key: 'ArrowDown' });
-        expect(rows()[1]).toHaveClass('bg-accent');
+        expect(rows()[1]).toHaveClass('bg-primary/10');
     });
 
 

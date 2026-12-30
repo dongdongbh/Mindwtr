@@ -816,7 +816,7 @@ export function TaskItemEditor({
             data-editor-actions
             className={cn(
                 'flex shrink-0 flex-wrap items-center gap-2',
-                isModalEditor ? 'border-t border-border pt-4' : 'sticky bottom-0 z-10 -mx-1 border-t border-border/60 bg-card px-1 py-2',
+                isModalEditor ? 'border-t border-border pt-4' : 'sticky bottom-0 z-10 -mx-1 border-t border-divider bg-card px-1 py-2',
             )}
         >
             {layoutHelp}

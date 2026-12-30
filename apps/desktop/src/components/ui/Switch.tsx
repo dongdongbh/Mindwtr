@@ -32,8 +32,8 @@ export const Switch = forwardRef<HTMLButtonElement, SwitchProps>(function Switch
                 if (!event.defaultPrevented) onCheckedChange?.(!checked);
             }}
             className={cn(
-                'relative inline-flex h-[22px] w-10 shrink-0 items-center rounded-full border transition-colors',
-                'after:absolute after:inset-x-0 after:-inset-y-[11px] after:content-[\'\']',
+                'relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-colors',
+                'after:absolute after:inset-x-0 after:-inset-y-2.5 after:content-[\'\']',
                 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background',
                 'disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none',
 
@@ -45,7 +45,7 @@ export const Switch = forwardRef<HTMLButtonElement, SwitchProps>(function Switch
             <span
                 aria-hidden="true"
                 className={cn(
-                    'pointer-events-none inline-block h-[18px] w-[18px] rounded-full transition-transform motion-reduce:transition-none',
+                    'pointer-events-none inline-block h-5 w-5 rounded-full transition-transform motion-reduce:transition-none',
                     checked
                         ? 'translate-x-[20px] bg-primary-foreground'
                         : 'translate-x-[2px] bg-foreground',

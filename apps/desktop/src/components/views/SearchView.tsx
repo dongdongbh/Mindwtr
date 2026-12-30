@@ -19,7 +19,7 @@ import {
 } from '@mindwtr/core';
 import type { BulkOrganizeTaskUpdateInput, Task } from '@mindwtr/core';
 import { useLanguage } from '../../contexts/language-context';
-import { Trash2 } from 'lucide-react';
+import { CheckSquare, Trash2 } from 'lucide-react';
 import { useLocalDayKey } from '../../hooks/useLocalDayKey';
 import { usePerformanceMonitor } from '../../hooks/usePerformanceMonitor';
 import { checkBudget } from '../../config/performanceBudgets';
@@ -28,6 +28,8 @@ import { BulkSelectionToolbar } from './list/BulkSelectionToolbar';
 import { TaskBulkOrganizeModal } from './list/TaskBulkOrganizeModal';
 import { PromptModal } from '../PromptModal';
 import { TokenPickerModal } from '../TokenPickerModal';
+import { PageHeader } from '../ui/PageHeader';
+import { taskRowEstimate } from '../../lib/density';
 import { cn } from '../../lib/utils';
 import { resolveAreaFilterSelection, taskMatchesAreaFilterSelection } from '@mindwtr/core';
 import { useConfirmDialog } from '../../hooks/useConfirmDialog';
@@ -35,7 +37,6 @@ import {
     LIST_VIRTUALIZATION_THRESHOLD,
     LIST_VIRTUAL_HEADER_ESTIMATE,
     LIST_VIRTUAL_OVERSCAN_ROWS,
-    LIST_VIRTUAL_ROW_ESTIMATE,
 } from './list/virtual-list';
 import { GroupBySelect } from './list/GroupBySelect';
 import { GroupedTaskList } from './list/GroupedTaskSections';
@@ -43,7 +44,7 @@ import { groupTasks } from './list/next-grouping';
 import { StoreTaskItem } from './list/StoreTaskItem';
 import { useRecentlyCompletedRows } from './list/useRecentlyCompletedRows';
 import { useTaskListScope } from './list/task-list-scope';
-import { LIST_END_GAP, SortBySelect } from './list/list-toolbar';
+import { LIST_END_GAP, SortBySelect, ToolbarButton } from './list/list-toolbar';
 import { useCollapsedGroupsViewState, useTaskGroupCollapse } from './list/useTaskGroupCollapse';
 import { useTaskSelection } from './list/useTaskSelection';
 import { useUiStore } from '../../store/ui-store';
@@ -154,7 +155,7 @@ const energyInUse = useTaskStore((state) => hasTaskEnergyLevel(state.tasks));
         count: shouldVirtualize ? virtualRowCount : 0,
         getScrollElement: () => listScrollRef.current,
         estimateSize: (index) => (
-            groupedVirtualRows?.[index]?.kind === 'header' ? LIST_VIRTUAL_HEADER_ESTIMATE : LIST_VIRTUAL_ROW_ESTIMATE
+            groupedVirtualRows?.[index]?.kind === 'header' ? LIST_VIRTUAL_HEADER_ESTIMATE : taskRowEstimate()
         ),
         overscan: LIST_VIRTUAL_OVERSCAN_ROWS,
         getItemKey: (index) => {
@@ -288,19 +289,12 @@ const energyInUse = useTaskStore((state) => hasTaskEnergyLevel(state.tasks));
     return (
         <ErrorBoundary>
             <div className={cn("flex flex-col gap-4", shouldVirtualize && "h-full min-h-0")}>
-            <header className="flex flex-wrap items-center justify-between gap-3">
-                <div className="min-w-0 space-y-1">
-                    <h2 className="break-words text-3xl font-bold tracking-tight">
-                        {savedSearch?.name || t('search.savedSearches')}
-                    </h2>
-                    {query && (
-                        <p className="break-words text-sm text-muted-foreground">
-                            {query}
-                        </p>
-                    )}
-                </div>
+            <PageHeader
+                title={savedSearch?.name || t('search.savedSearches')}
+                meta={query && <span className="break-words">{query}</span>}
+            >
                 {savedSearch && (
-                    <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
+                    <>
                         <SortBySelect
                             value={sortBy}
                             onChange={(next) => { void setSavedSearchSortById(savedSearchId, next); }}
@@ -309,7 +303,6 @@ const energyInUse = useTaskStore((state) => hasTaskEnergyLevel(state.tasks));
                                 selected: ownSortBy === null,
                                 onSelect: () => { void setSavedSearchSortById(savedSearchId, null); },
                             }}
-                            className="w-[220px]"
                             t={t}
                         />
                         <GroupBySelect
@@ -319,28 +312,26 @@ const energyInUse = useTaskStore((state) => hasTaskEnergyLevel(state.tasks));
                             onChange={(next) => { void setSavedSearchGroupById(savedSearchId, next); }}
                             t={t}
                         />
-                        <button
+                        <ToolbarButton
+                            active={selectionMode}
                             data-task-selection-toggle
                             onClick={toggleSelectionMode}
-                            className={cn(
-                                "text-xs px-3 py-1 rounded-md border transition-colors",
-                                selectionMode
-                                    ? "bg-primary/10 text-primary border-primary"
-                                    : "bg-muted/50 text-muted-foreground border-border hover:bg-muted hover:text-foreground"
-                            )}
+                            aria-pressed={selectionMode}
+                            icon={<CheckSquare className="h-3.5 w-3.5" aria-hidden="true" />}
                         >
                             {selectionMode ? t('bulk.exitSelect') : t('bulk.select')}
-                        </button>
+                        </ToolbarButton>
                         <button
                             onClick={handleDelete}
-                            className="p-2 text-muted-foreground hover:text-destructive hover:bg-destructive/10 rounded-lg transition-colors"
+                            className="inline-flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive"
                             title={tFallback(t, 'common.delete', 'Delete')}
+                            aria-label={tFallback(t, 'common.delete', 'Delete')}
                         >
-                            <Trash2 className="w-5 h-5" />
+                            <Trash2 className="w-4 h-4" aria-hidden="true" />
                         </button>
-                    </div>
+                    </>
                 )}
-            </header>
+            </PageHeader>
 
             {selectionMode && (
                 <div className="space-y-3">
@@ -384,7 +375,7 @@ const energyInUse = useTaskStore((state) => hasTaskEnergyLevel(state.tasks));
                 ref={listScrollRef}
                 className={shouldVirtualize ? "flex-1 min-h-0 overflow-y-auto" : undefined}
             >
-                <div data-list-end className={cn(LIST_END_GAP, !shouldVirtualize && !isGrouping && "space-y-3")}>
+                <div data-list-end className={cn(LIST_END_GAP, !shouldVirtualize && !isGrouping && "divide-y divide-divider")}>
                 {isGrouping ? (
                     <GroupedTaskList
                         groups={groupedTasks}
@@ -417,7 +408,7 @@ const energyInUse = useTaskStore((state) => hasTaskEnergyLevel(state.tasks));
                                         transform: `translateY(${virtualRow.start}px)`,
                                     }}
                                 >
-                                    <div className="pb-3">{renderSearchTask(task)}</div>
+                                    <div className={cn(virtualRow.index < listedTasks.length - 1 && 'border-b border-divider')}>{renderSearchTask(task)}</div>
                                 </div>
                             );
                         })}

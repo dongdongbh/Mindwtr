@@ -1082,7 +1082,7 @@ describe('ProjectWorkspace Select mode', () => {
         const toolbar = container.querySelector('[data-project-task-toolbar]');
         expect(toolbar).not.toContainElement(addTasks[0]);
         expect(toolbar).toContainElement(container.querySelector('[data-project-search-row]'));
-        expect(container.querySelector('[data-project-task-secondary-controls]')).toHaveClass('min-w-0', 'max-w-full', 'flex-wrap');
+        expect(container.querySelector('[data-project-task-secondary-controls]')?.parentElement).toHaveClass('toolbar-row');
     });
 
     it('keeps structural section creation in the task toolbar overflow', () => {
@@ -1153,8 +1153,8 @@ describe('ProjectWorkspace Select mode', () => {
         const taskTitles = () => Array.from(container.querySelectorAll('[data-task-id] span')).map((item) => item.textContent);
 
         expect(taskTitles()).toEqual(['No due', 'Later due', 'Soon due']);
-        expect(getByRole('combobox', { name: 'Sort' })).toHaveTextContent('Default');
-        expect(getByRole('combobox', { name: 'Sort' })).toHaveClass('bg-card');
+        expect(getByRole('combobox', { name: /^Sort/ })).toHaveTextContent('Default');
+        expect(getByRole('combobox', { name: /^Sort/ })).toHaveClass('bg-card');
         expect(queryByRole('button', { name: 'View options' })).not.toBeInTheDocument();
     });
 
@@ -1166,8 +1166,8 @@ describe('ProjectWorkspace Select mode', () => {
         const taskTitles = () => Array.from(container.querySelectorAll('[data-task-id] span')).map((item) => item.textContent);
 
         expect(taskTitles()).toEqual(['Soon due', 'Later due', 'No due']);
-        expect(getByRole('combobox', { name: 'Sort' })).toHaveTextContent('Due date');
-        expect(getByRole('combobox', { name: 'Sort' })).toHaveClass('bg-primary/10');
+        expect(getByRole('combobox', { name: /^Sort/ })).toHaveTextContent('Due date');
+        expect(getByRole('combobox', { name: /^Sort/ })).toHaveClass('bg-primary/10');
     });
 });
 
@@ -1193,14 +1193,14 @@ describe('ProjectWorkspace in Focus mode', () => {
         expect(view.getByText('Draft outline')).toBeInTheDocument();
         expect(view.queryByRole('button', { name: /Project notes/ })).not.toBeInTheDocument();
         expect(view.queryByRole('textbox', { name: 'Search...' })).not.toBeInTheDocument();
-        expect(view.queryByRole('combobox', { name: 'Sort' })).not.toBeInTheDocument();
+        expect(view.queryByRole('combobox', { name: /^Sort/ })).not.toBeInTheDocument();
         expect(view.queryByRole('button', { name: 'Select' })).not.toBeInTheDocument();
 
         setFocusMode(false);
 
         expect(view.getByRole('button', { name: /Project notes/ })).toBeInTheDocument();
         expect(view.getByRole('textbox', { name: 'Search...' })).toBeInTheDocument();
-        expect(view.getByRole('combobox', { name: 'Sort' })).toBeInTheDocument();
+        expect(view.getByRole('combobox', { name: /^Sort/ })).toBeInTheDocument();
         expect(view.getByRole('button', { name: 'Select' })).toBeInTheDocument();
     });
 

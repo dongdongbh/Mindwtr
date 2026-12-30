@@ -223,7 +223,7 @@ function NewTokenRow({ kind, onCreate, translate, disabled = false }: {
         }
     };
     return (
-        <div className="border-t border-border/50 pt-3 space-y-2">
+        <div className="border-t border-divider pt-3 space-y-2">
             <label htmlFor={`manage-new-${kind}`} className="text-xs text-muted-foreground font-medium">{label}</label>
             <div className="flex items-center gap-2">
                 <input
@@ -358,7 +358,7 @@ function PersonRow({
     };
 
     return (
-        <div className="rounded-md border border-border/70 bg-muted/20 p-3">
+        <div className="rounded-md border border-border bg-muted/20 p-3">
             <div className="flex items-center gap-2">
                 <input
                     key={`${person.id}-name-${person.updatedAt}`}
@@ -379,7 +379,7 @@ function PersonRow({
                     type="button"
                     onClick={() => onOpen(person)}
                     aria-label={`${formatI18nTemplate(resolveText('people.page.open', 'Open the page for {{name}}'), { name: person.name })}: ${taskCount} ${translate('common.tasks')}`}
-                    className="shrink-0 rounded-full bg-muted px-2 py-1 text-xs text-muted-foreground transition-colors hover:bg-muted/80 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    className="tabular-nums shrink-0 rounded-full bg-muted px-2 py-1 text-xs text-muted-foreground transition-colors hover:bg-muted/80 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                     {taskCount} {translate('common.tasks')}
                 </button>
@@ -450,7 +450,7 @@ function ManageSection({
             >
                 {open ? <ChevronDown className="w-4 h-4 text-muted-foreground" /> : <ChevronRight className="w-4 h-4 text-muted-foreground" />}
                 <span className="font-medium text-sm">{title}</span>
-                <span className="text-xs text-muted-foreground ml-auto">{count}</span>
+                <span className="tabular-nums text-xs text-muted-foreground ml-auto">{count}</span>
             </button>
             {open && <div className="px-4 pb-4 space-y-2">{children}</div>}
         </div>
@@ -684,7 +684,7 @@ export function SettingsManagePage({ t: _t, translate, requestConfirmation }: Se
                         </DndContext>
                     </>
                 )}
-                <div className="border-t border-border/50 pt-3 space-y-2">
+                <div className="border-t border-divider pt-3 space-y-2">
                     <label htmlFor="manage-new-area-name" className="text-xs text-muted-foreground font-medium uppercase tracking-wider">
                         {resolveText('areas.new', 'New Area')}
                     </label>
@@ -754,7 +754,7 @@ export function SettingsManagePage({ t: _t, translate, requestConfirmation }: Se
                         translate={translate}
                     />
                 ))}
-                <div className="border-t border-border/50 pt-3 space-y-2">
+                <div className="border-t border-divider pt-3 space-y-2">
                     <label htmlFor="manage-new-person-name" className="text-xs text-muted-foreground font-medium uppercase tracking-wider">
                         {resolveText('people.new', 'New Person')}
                     </label>

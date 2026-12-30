@@ -18,6 +18,7 @@ import {
 } from '@mindwtr/core';
 
 import { ErrorBoundary } from '../ErrorBoundary';
+import { PageHeader, Toolbar } from '../ui/PageHeader';
 import { cn } from '../../lib/utils';
 import { getAccentTint } from '../../lib/task-accent-color';
 import { reportError } from '../../lib/report-error';
@@ -318,24 +319,21 @@ export function CalendarView() {
 
     return (
         <ErrorBoundary>
-            <div className={cn("space-y-6", LIST_END_GAP)} data-list-end>
-            <header className="flex flex-wrap items-center justify-between gap-4">
-                <div className="space-y-1">
-                    <h2 className="text-3xl font-bold tracking-tight">{t('nav.calendar')}</h2>
-                    <p className="text-sm text-muted-foreground">
-                        {resolveText('calendar.tasksAndEvents', 'Tasks and external events by date')}
-                    </p>
-                </div>
-                <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+            <div className={cn("space-y-3", LIST_END_GAP)} data-list-end>
+            <PageHeader
+                title={t('nav.calendar')}
+                meta={resolveText('calendar.tasksAndEvents', 'Tasks and external events by date')}
+            >
+                <div className="flex flex-wrap items-center gap-2">
                     <button
                         type="button"
                         onClick={handleToday}
-                        className="inline-flex h-9 items-center gap-2 rounded-md border border-border bg-card px-3 text-sm font-medium text-foreground hover:bg-muted focus:outline-none focus:ring-2 focus:ring-primary/40"
+                        className="inline-flex h-8 items-center gap-1.5 rounded-md border border-border bg-card px-2 text-xs font-medium text-foreground hover:bg-muted focus:outline-none focus:ring-2 focus:ring-primary/40"
                     >
-                        <CalendarDays className="h-4 w-4 text-primary" aria-hidden="true" />
+                        <CalendarDays className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
                         {resolveText('calendar.today', 'Today')}
                     </button>
-                    <div className="grid w-full grid-cols-2 rounded-md border border-border bg-card p-1 sm:inline-flex sm:w-auto">
+                    <div className="grid w-full grid-cols-2 rounded-md border border-border bg-card p-px sm:inline-flex sm:w-auto">
                         {([
                             ['day', resolveText('calendar.day', 'Day')],
                             ['week', resolveText('calendar.week', 'Week')],
@@ -360,12 +358,12 @@ export function CalendarView() {
                     {
                                                                                         }
                     {viewMode === 'week' && (
-                        <div className="flex items-center gap-1 rounded-md border border-border bg-card p-1">
+                        <div className="flex items-center gap-1 rounded-md border border-border bg-card p-px">
                             <button
                                 type="button"
                                 onClick={() => setTimelineDayCount(timelineDayCount - 1)}
                                 disabled={timelineDayCount <= CALENDAR_TIMELINE_DAY_COUNT_MIN}
-                                className="inline-flex h-8 w-8 items-center justify-center rounded text-muted-foreground hover:bg-muted hover:text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40 disabled:pointer-events-none disabled:opacity-40"
+                                className="inline-flex h-7 w-7 items-center justify-center rounded text-muted-foreground hover:bg-muted hover:text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40 disabled:pointer-events-none disabled:opacity-40"
                                 aria-label={resolveText('calendar.mobile.showFewerDays', 'Show fewer days')}
                                 title={resolveText('calendar.mobile.showFewerDays', 'Show fewer days')}
                             >
@@ -383,7 +381,7 @@ export function CalendarView() {
                                 type="button"
                                 onClick={() => setTimelineDayCount(timelineDayCount + 1)}
                                 disabled={timelineDayCount >= CALENDAR_TIMELINE_DAY_COUNT_MAX}
-                                className="inline-flex h-8 w-8 items-center justify-center rounded text-muted-foreground hover:bg-muted hover:text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40 disabled:pointer-events-none disabled:opacity-40"
+                                className="inline-flex h-7 w-7 items-center justify-center rounded text-muted-foreground hover:bg-muted hover:text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40 disabled:pointer-events-none disabled:opacity-40"
                                 aria-label={resolveText('calendar.mobile.showMoreDays', 'Show more days')}
                                 title={resolveText('calendar.mobile.showMoreDays', 'Show more days')}
                             >
@@ -391,11 +389,11 @@ export function CalendarView() {
                             </button>
                         </div>
                     )}
-                    <div className="flex w-full items-center gap-1 rounded-md border border-border bg-card p-1 sm:w-auto">
+                    <div className="flex w-full items-center gap-1 rounded-md border border-border bg-card p-px sm:w-auto">
                         <button
                             type="button"
                             onClick={handlePrevMonth}
-                            className="inline-flex h-8 w-8 items-center justify-center rounded text-muted-foreground hover:bg-muted hover:text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40"
+                            className="inline-flex h-7 w-7 items-center justify-center rounded text-muted-foreground hover:bg-muted hover:text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40"
                             aria-label={periodNavigationLabels.previous}
                             title={periodNavigationLabels.previous}
                         >
@@ -405,7 +403,7 @@ export function CalendarView() {
                             <button
                                 type="button"
                                 onClick={toggleMonthPicker}
-                                className="h-8 w-full min-w-0 rounded px-3 text-sm font-semibold hover:bg-muted focus:outline-none focus:ring-2 focus:ring-primary/40 sm:min-w-[11rem]"
+                                className="h-7 w-full min-w-0 rounded px-3 text-sm font-semibold hover:bg-muted focus:outline-none focus:ring-2 focus:ring-primary/40 sm:min-w-[9rem]"
                                 aria-haspopup="dialog"
                                 aria-expanded={isMonthPickerOpen}
                             >
@@ -447,7 +445,7 @@ export function CalendarView() {
                         <button
                             type="button"
                             onClick={handleNextMonth}
-                            className="inline-flex h-8 w-8 items-center justify-center rounded text-muted-foreground hover:bg-muted hover:text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40"
+                            className="inline-flex h-7 w-7 items-center justify-center rounded text-muted-foreground hover:bg-muted hover:text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40"
                             aria-label={periodNavigationLabels.next}
                             title={periodNavigationLabels.next}
                         >
@@ -455,10 +453,10 @@ export function CalendarView() {
                         </button>
                     </div>
                 </div>
-            </header>
-            <div className="mb-4 space-y-2">
-                <div className="flex flex-col gap-2 sm:flex-row">
-                    <div className="relative min-w-0 flex-1">
+            </PageHeader>
+            <div className="space-y-2">
+                <Toolbar>
+                    <div className="toolbar-row__search relative">
                         <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
                         <input
                             type="text"
@@ -474,33 +472,35 @@ export function CalendarView() {
                         type="button"
                         onClick={toggleShowScheduled}
                         aria-pressed={showScheduled}
+                        aria-label={resolveText('calendar.showScheduled', 'Starts')}
                         className={cn(
-                            'inline-flex shrink-0 items-center gap-2 rounded-md border px-3 py-2 text-sm font-medium transition-colors focus:outline-none focus:ring-2 focus:ring-primary/40',
+                            'inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md border px-2 text-xs transition-colors focus:outline-none focus:ring-2 focus:ring-primary/40',
                             showScheduled
                                 ? 'border-primary bg-primary/10 text-primary'
                                 : 'border-border bg-background text-muted-foreground hover:bg-muted hover:text-foreground'
                         )}
                         title={resolveText('calendar.showScheduledHint', 'Show tasks on their start date; turn off to read only deadlines')}
                     >
-                        <CalendarClock className="h-4 w-4" aria-hidden="true" />
-                        {resolveText('calendar.showScheduled', 'Starts')}
+                        <CalendarClock className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span data-toolbar-label>{resolveText('calendar.showScheduled', 'Starts')}</span>
                     </button>
                     <button
                         type="button"
                         onClick={toggleShowCompleted}
                         aria-pressed={showCompleted}
+                        aria-label={resolveText('calendar.showCompleted', 'Completed')}
                         className={cn(
-                            'inline-flex shrink-0 items-center gap-2 rounded-md border px-3 py-2 text-sm font-medium transition-colors focus:outline-none focus:ring-2 focus:ring-primary/40',
+                            'inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md border px-2 text-xs transition-colors focus:outline-none focus:ring-2 focus:ring-primary/40',
                             showCompleted
                                 ? 'border-primary bg-primary/10 text-primary'
                                 : 'border-border bg-background text-muted-foreground hover:bg-muted hover:text-foreground'
                         )}
                         title={resolveText('calendar.showCompletedHint', 'Show done and archived tasks on the day they were completed')}
                     >
-                        <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
-                        {resolveText('calendar.showCompleted', 'Completed')}
+                        <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span data-toolbar-label>{resolveText('calendar.showCompleted', 'Completed')}</span>
                     </button>
-                </div>
+                </Toolbar>
                 {visibleSearchMatchCount !== null && (
                     <div className="mt-2 text-xs text-muted-foreground" aria-live="polite">
                         {visibleSearchMatchCount > 0
@@ -583,8 +583,8 @@ export function CalendarView() {
                             <div
                                 key={day.toString()}
                                 className={cn(
-                                    "group relative min-h-24 cursor-pointer bg-card p-1 transition-colors hover:bg-accent/50 sm:min-h-[128px] sm:p-2",
-                                    !isSameCalendarMonth(day, currentMonth, calendarSystem) && "bg-muted/50 text-muted-foreground",
+                                    "calendar-month-day group relative min-h-24 cursor-pointer bg-card p-1 transition-colors hover:bg-accent/50 sm:min-h-[128px] sm:p-2",
+                                    !isSameCalendarMonth(day, currentMonth, calendarSystem) && "bg-muted text-muted-foreground",
                                     isSelected && "ring-2 ring-primary"
                                 )}
                                 data-calendar-drop-date={dayKey(day)}
@@ -602,7 +602,7 @@ export function CalendarView() {
                                                 event.stopPropagation();
                                                 openDayViewForDate(day);
                                             }}
-                                            className="flex h-5 w-5 items-center justify-center rounded-full text-xs font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 sm:h-6 sm:w-6 sm:text-sm"
+                                            className="hit-area flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-xs font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 sm:h-6 sm:w-6 sm:text-sm"
                                             style={todayMarkerStyle}
                                         >
                                             <span className="tabular-nums leading-none">
@@ -632,7 +632,7 @@ export function CalendarView() {
                                         if (item.kind === 'event') {
                                             const content = (
                                                 <>
-                                                    {timeLabel && <span className="mr-1 text-[10px] opacity-75">{timeLabel}</span>}
+                                                    {timeLabel && <span className="calendar-month-day__time mr-1 text-[10px]">{timeLabel}</span>}
                                                     <span>{item.title}</span>
                                                 </>
                                             );
@@ -641,7 +641,7 @@ export function CalendarView() {
                                                     key={item.id}
                                                     className="truncate rounded border-l-[3px] bg-muted/70 px-1.5 py-1 text-xs text-muted-foreground"
                                                     style={{ borderLeftColor: getExternalCalendarColor(item.event.sourceId) }}
-                                                    title={item.title}
+                                                    title={[timeLabel, item.title].filter(Boolean).join(' ')}
                                                 >
                                                     {content}
                                                 </div>
@@ -656,9 +656,9 @@ export function CalendarView() {
                                             : '';
                                         const content = (
                                             <>
-                                                {timeLabel && <span className="mr-1 text-[10px] opacity-75">{timeLabel}</span>}
+                                                {timeLabel && <span className="calendar-month-day__time mr-1 text-[10px]">{timeLabel}</span>}
                                                 <span className={cn(completed && 'line-through')}>{getCalendarMonthItemTitle(item, day, { formatDate: safeFormatDate, t })}</span>
-                                                {projected && <span className="ml-1 text-[10px] opacity-75">{projectedLabel}</span>}
+                                                {projected && <span className="ml-1 text-[10px]">{projectedLabel}</span>}
                                             </>
                                         );
                                         return (
@@ -670,7 +670,7 @@ export function CalendarView() {
                                                 draggable={!projected && !completed && !(hasTimeComponent(item.task.dueDate) && (item.kind === 'deadline' || !hasTimeComponent(item.task.startTime)))}
                                                 disabled={projected}
                                                 className={cn(
-                                                    "block w-full truncate rounded px-1.5 py-1 text-left text-xs focus:outline-none focus:ring-2 focus:ring-primary/40",
+                                                    "block min-h-6 w-full truncate rounded px-1.5 py-1 text-left text-xs focus:outline-none focus:ring-2 focus:ring-primary/40",
                                                     projected
                                                         ? "border border-dashed border-primary/50 bg-primary/5 text-primary/80"
                                                         : completed
@@ -683,7 +683,7 @@ export function CalendarView() {
                                                 style={!projected && !completed && item.kind !== 'scheduled'
                                                     ? { borderLeftColor: getTaskAccentColor(task) }
                                                     : undefined}
-                                                title={projected ? `${task.title} (${projectedLabel})` : task.title}
+                                                title={[timeLabel, task.title, projected && `(${projectedLabel})`].filter(Boolean).join(' ')}
                                                 onDragStart={(event) => handleCalendarTaskDragStart(event, task, item.kind)}
                                                 onClick={(e) => {
                                                     e.stopPropagation();
@@ -702,7 +702,7 @@ export function CalendarView() {
                                     {overflowCount > 0 && (
                                         <button
                                             type="button"
-                                            className="w-full rounded px-1.5 pt-0.5 text-left text-[11px] font-medium text-muted-foreground hover:bg-muted/70 hover:text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40"
+                                            className="hit-area w-full rounded px-1.5 pt-0.5 text-left text-[11px] font-medium text-muted-foreground hover:bg-muted/70 hover:text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40"
                                             onClick={(event) => {
                                                 event.stopPropagation();
                                                 openDayViewForDate(day);
@@ -754,7 +754,7 @@ export function CalendarView() {
                                     <div className="text-xs font-medium text-muted-foreground">
                                         {getShortWeekdayLabels(locale)[day.getDay()]}
                                     </div>
-                                    <div className={cn("mt-0.5 inline-flex h-7 min-w-7 items-center justify-center rounded-full px-2 text-sm font-semibold", isToday(day) && "bg-primary text-primary-foreground")}>
+                                    <div className={cn("mt-0.5 inline-flex h-7 min-w-7 items-center justify-center rounded-full px-2 text-sm font-semibold tabular-nums", isToday(day) && "bg-primary text-primary-foreground")}>
                                         {getCalendarDayOfMonth(day, calendarSystem)}
                                     </div>
                                 </button>
@@ -818,7 +818,7 @@ export function CalendarView() {
                                                         handleCalendarTaskContextMenu(event, item.task, item.kind);
                                                     }}
                                                     className={cn(
-                                                        "block w-full truncate rounded border-l-[3px] px-2 py-1 text-left text-xs hover:bg-muted",
+                                                        "selectable-label block min-h-6 w-full truncate rounded border-l-[3px] px-2 py-1 text-left text-xs hover:bg-muted",
                                                         projected
                                                             ? "border-primary/50 border-dashed bg-primary/5 text-primary/80"
                                                             : completed
@@ -842,7 +842,7 @@ export function CalendarView() {
                                                 type="button"
                                                 data-calendar-all-day-more
                                                 aria-expanded={allDayExpanded}
-                                                className="w-full rounded px-1.5 pt-0.5 text-left text-[11px] font-medium text-muted-foreground hover:bg-muted/70 hover:text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40"
+                                                className="hit-area w-full rounded px-1.5 pt-0.5 text-left text-[11px] font-medium text-muted-foreground hover:bg-muted/70 hover:text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40"
                                                 onClick={() => setAllDayExpanded((expanded) => !expanded)}
                                             >
                                                 {allDayExpanded
@@ -900,7 +900,7 @@ export function CalendarView() {
                                             {Array.from({ length: DESKTOP_DAY_END_HOUR - DESKTOP_DAY_START_HOUR + 1 }, (_, index) => (
                                                 <div
                                                     key={index}
-                                                    className="absolute left-0 right-0 border-t border-border/70"
+                                                    className="absolute left-0 right-0 border-t border-border"
                                                     style={{ top: index * DESKTOP_HOUR_HEIGHT }}
                                                 />
                                             ))}
@@ -965,7 +965,7 @@ export function CalendarView() {
                                                         draggable={!projected}
                                                         disabled={projected}
                                                         className={cn(
-                                                            "absolute z-10 flex flex-col flex-wrap justify-center gap-x-2 overflow-hidden rounded px-2 text-left text-xs shadow-sm focus:outline-none focus:ring-2 focus:ring-primary/40",
+                                                            "selectable-label absolute z-10 flex flex-col flex-wrap justify-center gap-x-2 overflow-hidden rounded px-2 text-left text-xs shadow-sm focus:outline-none focus:ring-2 focus:ring-primary/40",
                                                             projected
                                                                 ? "border border-dashed border-primary/50 bg-primary/10 text-primary"
                                                                 : tint
@@ -1021,7 +1021,7 @@ export function CalendarView() {
                                         onDrop={(event) => handleDropOnDueDate(event, day)}
                                     >
                                         <div>
-                                            <div className={cn("text-sm font-semibold", isToday(day) && "text-primary")}>
+                                            <div className={cn("text-sm font-semibold tabular-nums", isToday(day) && "text-primary")}>
                                                 {day.toLocaleDateString(locale, { weekday: 'short', month: 'short', day: 'numeric' })}
                                             </div>
                                             {isToday(day) && <div className="mt-1 text-xs font-medium text-primary">{resolveText('calendar.today', 'Today')}</div>}

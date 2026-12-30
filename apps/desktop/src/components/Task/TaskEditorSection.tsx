@@ -56,7 +56,7 @@ export function TaskEditorSection({ title, count, open, onToggle, children }: Ta
                 <span className="flex items-center gap-2">
                     {title}
                     {count > 0 && (
-                        <span className="text-[10px] px-2 py-0.5 rounded-full bg-primary/10 text-primary">{count}</span>
+                        <span className="tabular-nums text-[10px] px-2 py-0.5 rounded-full bg-primary/10 text-primary">{count}</span>
                     )}
                 </span>
                 {open

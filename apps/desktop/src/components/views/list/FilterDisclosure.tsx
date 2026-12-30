@@ -77,7 +77,7 @@ export function FilterCategory({ children, expanded, id, label, onToggle, summar
     const contentId = `${id}-content`;
     const summaryId = `${id}-summary`;
     return (
-        <section className="border-b border-border/60 last:border-b-0">
+        <section className="border-b border-divider last:border-b-0">
             <button
                 type="button"
                 aria-label={label}

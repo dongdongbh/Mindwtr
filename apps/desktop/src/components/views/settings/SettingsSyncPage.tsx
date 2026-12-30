@@ -6,7 +6,7 @@ import type { SettingsSyncPageProps } from './sync/types';
 
 export function SettingsSyncPage(props: SettingsSyncPageProps) {
     return (
-        <div className="space-y-8">
+        <div className="space-y-6">
             <SyncConfigurationSection {...props} />
             <SyncEncryptionSection t={props.t} encryption={props.encryption} />
             <SyncStatusSection {...props} />

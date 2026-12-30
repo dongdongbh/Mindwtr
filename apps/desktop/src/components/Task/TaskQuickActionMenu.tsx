@@ -1170,7 +1170,7 @@ export function TaskQuickActionMenu({
                         onClose();
                     },
                 })}
-                {!readOnly && focusAction ? <div className="my-1 h-px bg-border/70" role="separator" /> : null}
+                {!readOnly && focusAction ? <div className="my-1 h-px bg-divider" role="separator" /> : null}
                 {!readOnly && onRename && renderMenuAction({
                     icon: <Pencil className="h-4 w-4" />,
                     label: renameLabel,
@@ -1281,7 +1281,7 @@ export function TaskQuickActionMenu({
                         onPromoteToProject?.();
                     },
                 })}
-                {!readOnly ? <div className="my-1 h-px bg-border/70" role="separator" /> : null}
+                {!readOnly ? <div className="my-1 h-px bg-divider" role="separator" /> : null}
                 {renderMenuAction({
                     ref: copyButtonRef,
                     icon: <Copy className="h-4 w-4" />,

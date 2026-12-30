@@ -341,12 +341,12 @@ describe('ReviewView', () => {
 
         expect(getByText(target.title)).toBeInTheDocument();
         expect(getByRole('textbox', { name: 'Search...' })).toHaveValue('');
-        fireEvent.click(getByRole('combobox', { name: 'Status' }));
+        fireEvent.click(getByRole('combobox', { name: /^Status/ }));
         fireEvent.click(getByRole('option', { name: 'Next (1)' }));
         fireEvent.change(getByRole('textbox', { name: 'Search...' }), { target: { value: 'Deferred' } });
         act(() => useTaskStore.getState().setHighlightTask(null));
         act(() => useTaskStore.getState().setHighlightTask(target.id));
-        expect(getByRole('combobox', { name: 'Status' })).toHaveTextContent('Next (1)');
+        expect(getByRole('combobox', { name: /^Status/ })).toHaveTextContent('Next (1)');
         expect(getByRole('textbox', { name: 'Search...' })).toHaveValue('Deferred');
 
         fireEvent.change(getByRole('textbox', { name: 'Search...' }), { target: { value: 'unrelated' } });

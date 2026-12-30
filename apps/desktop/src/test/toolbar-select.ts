@@ -7,7 +7,7 @@ type ScopedQueries = {
 
 
 export function openToolbarSelect(name: string, scope: ScopedQueries = screen): HTMLElement {
-    const trigger = scope.getByRole('combobox', { name });
+    const trigger = scope.getByRole('combobox', { name: (accessibleName) => accessibleName === name || accessibleName.startsWith(`${name}: `) });
     fireEvent.click(trigger);
     return trigger;
 }

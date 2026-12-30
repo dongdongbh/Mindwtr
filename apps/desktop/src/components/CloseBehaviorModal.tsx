@@ -42,7 +42,7 @@ export function CloseBehaviorModal({
             closeOnBackdrop={false}
             panelClassName="mx-4 bg-card rounded-lg border-border shadow-xl"
         >
-            <DialogHeader className="p-6 border-b border-border">
+            <DialogHeader className="px-6 py-4 border-b border-border">
                 <h3 id={titleId} className="text-lg font-semibold">{title}</h3>
                 <p className="text-sm text-muted-foreground mt-2">{description}</p>
             </DialogHeader>
@@ -57,7 +57,7 @@ export function CloseBehaviorModal({
                     {rememberLabel}
                 </label>
             </DialogBody>
-            <DialogFooter className="p-6 border-t border-border flex flex-wrap gap-3 justify-end">
+            <DialogFooter className="px-6 py-4 border-t border-border flex flex-wrap gap-3 justify-end">
                 <Button variant="secondary" size="lg" onClick={onCancel}>
                     {cancelLabel}
                 </Button>

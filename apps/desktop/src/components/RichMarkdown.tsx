@@ -88,7 +88,7 @@ function CodeBlock({ children, className, ...props }: any) {
             <button
                 type="button"
                 onClick={handleCopy}
-                className="absolute right-1.5 top-1.5 rounded border border-border/70 bg-background/90 p-1 text-muted-foreground opacity-0 shadow-sm transition-opacity hover:bg-muted hover:text-foreground focus:opacity-100 focus:outline-none focus:ring-2 focus:ring-primary/30 group-hover:opacity-100"
+                className="absolute right-1.5 top-1.5 rounded border border-border bg-background/90 p-1 text-muted-foreground opacity-0 shadow-sm transition-opacity hover:bg-muted hover:text-foreground focus:opacity-100 focus:outline-none focus:ring-2 focus:ring-primary/30 group-hover:opacity-100"
                 aria-label={copyCodeLabel}
                 title={copyCodeLabel}
             >
@@ -201,7 +201,7 @@ export function RichMarkdown({ markdown, attachments }: { markdown: string; atta
                 ),
                 pre: CodeBlock,
                 blockquote: ({ className, ...props }: any) => (
-                    <blockquote className={cn('border-l-2 border-primary/50 pl-3 italic my-1 text-muted-foreground/80', className)} {...props} />
+                    <blockquote className={cn('border-l-2 border-primary/50 pl-3 italic my-1 text-muted-foreground', className)} {...props} />
                 ),
                 table: ({ node: _node, ...props }: any) => (
                     <div className="my-2">

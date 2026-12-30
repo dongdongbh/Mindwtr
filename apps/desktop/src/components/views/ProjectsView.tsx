@@ -63,6 +63,7 @@ import { reportError } from '../../lib/report-error';
 import { registerUndoableAction, showUndoToast } from '../../lib/undo-registry';
 import { useAreaSidebarState } from './projects/useAreaSidebarState';
 import { useProjectsViewStore } from './projects/useProjectsViewStore';
+import { getDesktopTextScale } from '../../lib/text-size';
 import {
     PROJECTS_SIDEBAR_COLLAPSED_WIDTH,
     PROJECTS_SIDEBAR_DEFAULT_WIDTH,
@@ -246,6 +247,8 @@ export function ProjectsView() {
             selectedTag: value,
         }));
     }, [setPersistedViewState]);
+    const textScale = getDesktopTextScale();
+    const scaledAvailableWidth = availableProjectsWidth === null ? null : availableProjectsWidth / textScale;
     const fallbackProjectsWidth = typeof window === 'undefined' ? PROJECTS_VIEW_DEFAULT_MAX_WIDTH : window.innerWidth;
     const isCompactProjectsLayout = (availableProjectsWidth ?? fallbackProjectsWidth) < 760;
     const isFocusMode = useIsFocusMode();
@@ -307,21 +310,17 @@ export function ProjectsView() {
                 + Math.max(0, sidebarWidth - PROJECTS_SIDEBAR_DEFAULT_WIDTH)
                 * PROJECTS_LAYOUT_SIDEBAR_EXTRA_MULTIPLIER;
 
-        if (typeof availableProjectsWidth !== 'number' || !Number.isFinite(availableProjectsWidth)) {
-            return desiredMaxWidth;
-        }
-
-        return Math.min(desiredMaxWidth, availableProjectsWidth);
-    }, [availableProjectsWidth, getProjectsBaseMaxWidth, projectsSidebarCollapsed, sidebarWidth]);
+        return scaledAvailableWidth === null ? desiredMaxWidth : Math.min(desiredMaxWidth, scaledAvailableWidth);
+    }, [scaledAvailableWidth, getProjectsBaseMaxWidth, projectsSidebarCollapsed, sidebarWidth]);
 
     const sidebarMaxWidth = useMemo(
-        () => getProjectsSidebarMaxWidth(availableProjectsWidth ?? projectsLayoutMaxWidth),
-        [availableProjectsWidth, projectsLayoutMaxWidth],
+        () => getProjectsSidebarMaxWidth(scaledAvailableWidth ?? projectsLayoutMaxWidth),
+        [scaledAvailableWidth, projectsLayoutMaxWidth],
     );
 
     const clampSidebarWidth = useCallback(
-        (width: number) => clampProjectsSidebarWidth(width, availableProjectsWidth ?? projectsLayoutMaxWidth),
-        [availableProjectsWidth, projectsLayoutMaxWidth],
+        (width: number) => clampProjectsSidebarWidth(width, scaledAvailableWidth ?? projectsLayoutMaxWidth),
+        [scaledAvailableWidth, projectsLayoutMaxWidth],
     );
 
     useEffect(() => {
@@ -332,7 +331,10 @@ export function ProjectsView() {
         const nextAvailableWidth = projectsLayoutRef.current?.parentElement?.clientWidth ?? null;
         setAvailableProjectsWidth((current) => current === nextAvailableWidth ? current : nextAvailableWidth);
         setSidebarWidth((current) => {
-            const next = clampProjectsSidebarWidth(current, nextAvailableWidth ?? undefined);
+            const next = clampProjectsSidebarWidth(
+                current,
+                nextAvailableWidth === null ? undefined : nextAvailableWidth / getDesktopTextScale(),
+            );
             return current === next ? current : next;
         });
     }, []);
@@ -409,7 +411,7 @@ export function ProjectsView() {
         };
 
         const handlePointerMove = (moveEvent: PointerEvent) => {
-            const deltaX = moveEvent.clientX - startX;
+            const deltaX = (moveEvent.clientX - startX) / getDesktopTextScale();
             setSidebarWidth(clampSidebarWidth(startWidth + deltaX));
         };
 
@@ -860,7 +862,7 @@ export function ProjectsView() {
 
     return (
         <ErrorBoundary>
-            <div className="h-full px-4 pt-3">
+            <div className="h-full">
                 <DndContext
                     sensors={dndSensors}
                     collisionDetection={projectsViewCollisionDetection}
@@ -871,8 +873,8 @@ export function ProjectsView() {
                 >
                 <div
                     ref={projectsLayoutRef}
-                    className="relative mx-auto flex h-full w-full min-w-0 gap-5 xl:gap-6"
-                    style={{ maxWidth: `${projectsLayoutMaxWidth}px` }}
+                    className="relative flex h-full w-full min-w-0 gap-5 xl:gap-6"
+                    style={{ maxWidth: `${projectsLayoutMaxWidth / 16}rem` }}
                 >
                     {(isCompactProjectsLayout || projectsSidebarVisible) && (
                         <div
@@ -883,7 +885,7 @@ export function ProjectsView() {
                                     }`
                                     : ''
                             }`}
-                            style={{ width: `${sidebarWidth}px` }}
+                            style={{ width: `${sidebarWidth / 16}rem` }}
                         >
                             <div id="projects-sidebar-panel" className="h-full min-w-0">
                                 {projectSidebar}
@@ -907,14 +909,14 @@ export function ProjectsView() {
                                     className={`absolute inset-y-0 left-1/2 w-px -translate-x-1/2 transition-colors ${
                                         isSidebarResizing
                                             ? 'bg-primary/40'
-                                            : 'bg-border/45 group-hover:bg-primary/25'
+                                            : 'bg-divider group-hover:bg-primary/25'
                                     }`}
                                 />
                                 <span
                                     className={`relative h-16 w-1 rounded-full transition-colors ${
                                         isSidebarResizing
                                             ? 'bg-primary/70'
-                                            : 'bg-border/80 group-hover:bg-primary/45'
+                                            : 'bg-divider group-hover:bg-primary/45'
                                     }`}
                                 />
                             </div>}

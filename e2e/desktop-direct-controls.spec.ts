@@ -1,12 +1,14 @@
 import { expect, test, type Page } from '@playwright/test';
 import { dismissOnboarding, seedAppData, seedTheme } from './seed';
 
+const nextFrame = (page: Page) => page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve))));
+
 const navigateWithinApp = async (page: Page, view: string) => {
     await page.evaluate((nextView) => {
         window.dispatchEvent(new CustomEvent('mindwtr:navigate', { detail: { view: nextView } }));
     }, view);
     await expect.poll(() => new URL(page.url()).searchParams.get('view')).toBe(view);
-    await page.evaluate(() => new Promise(requestAnimationFrame));
+    await nextFrame(page);
 };
 
 for (const theme of ['dark', 'light']) {
@@ -45,6 +47,7 @@ for (const theme of ['dark', 'light']) {
             }
             for (const width of [1440, 900, 600]) {
                 await page.setViewportSize({ width, height: 900 });
+                await nextFrame(page);
                 for (const control of [sort, group]) {
                     const bounds = await control.boundingBox();
                     expect(bounds).not.toBeNull();
@@ -58,13 +61,13 @@ for (const theme of ['dark', 'light']) {
             }
         }
         await navigateWithinApp(page, 'agenda');
-        const focusSort = page.getByRole('combobox', { name: 'Sort', exact: true });
+        const focusSort = page.getByRole('combobox', { name: /^Sort/ });
         await focusSort.click();
         await page.locator('[role="option"][data-value="due"]').click();
         await expect(focusSort).toBeFocused();
         await expect(focusSort).toContainText('Due date');
         await expect(focusSort).toHaveClass(/(?:^|\s)border-primary(?:\s|$)/);
-        const focusGroup = page.getByRole('combobox', { name: 'Group', exact: true });
+        const focusGroup = page.getByRole('combobox', { name: /^Group/ });
         await focusGroup.click();
         const areaOption = page.locator('[role="option"][data-value="area"]');
         const areaLabel = await areaOption.innerText();

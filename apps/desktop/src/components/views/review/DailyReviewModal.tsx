@@ -303,7 +303,7 @@ export function DailyReviewGuideModal({ onClose }: DailyReviewGuideModalProps) {
             );
         }
         return (
-            <div className="divide-y divide-border/30">
+            <div className="divide-y divide-divider">
                 {list.map((task) => (
                     <div key={task.id} className={cn(options?.showFollowUpToday && "py-2")}>
                         <TaskItem task={task} showProjectBadgeInActions={false} />
@@ -454,7 +454,6 @@ export function DailyReviewGuideModal({ onClose }: DailyReviewGuideModalProps) {
                 return (
                     <div className="space-y-4">
                         <div className="bg-muted/30 p-4 rounded-lg border border-border">
-                            <h3 className="font-semibold mb-2">{t('dailyReview.todayStep')}</h3>
                             <p className="text-sm text-muted-foreground">{t('dailyReview.todayDesc')}</p>
                             <p className="text-sm text-muted-foreground mt-2">
                                 <span className="font-bold text-foreground">{list.length}</span> {t('common.tasks')}
@@ -483,7 +482,6 @@ export function DailyReviewGuideModal({ onClose }: DailyReviewGuideModalProps) {
                 return (
                     <div className="space-y-4">
                         <div className="bg-muted/30 p-4 rounded-lg border border-border">
-                            <h3 className="font-semibold mb-2">{t('dailyReview.focusStep')}</h3>
                             <p className="text-sm text-muted-foreground">{t('dailyReview.focusDesc')}</p>
                             <p className="text-sm text-muted-foreground mt-2">
                                 <span className="font-bold text-foreground">{focusedTasks.length}</span> / {focusTaskLimit}
@@ -497,7 +495,6 @@ export function DailyReviewGuideModal({ onClose }: DailyReviewGuideModalProps) {
                 return (
                     <div className="space-y-4">
                         <div className="bg-muted/30 p-4 rounded-lg border border-border">
-                            <h3 className="font-semibold mb-2">{t('dailyReview.inboxStep')}</h3>
                             <p className="text-sm text-muted-foreground">{t('dailyReview.inboxDesc')}</p>
                             <p className="text-sm text-muted-foreground mt-2">
                                 <span className="font-bold text-foreground">{inboxTasks.length}</span> {t('common.tasks')}
@@ -527,7 +524,6 @@ export function DailyReviewGuideModal({ onClose }: DailyReviewGuideModalProps) {
                 return (
                     <div className="space-y-4">
                         <div className="bg-muted/30 p-4 rounded-lg border border-border">
-                            <h3 className="font-semibold mb-2">{t('dailyReview.waitingStep')}</h3>
                             <p className="text-sm text-muted-foreground">{t('dailyReview.waitingDesc')}</p>
                             <p className="text-sm text-muted-foreground mt-2">
                                 <span className="font-bold text-foreground">{waitingTasks.length}</span> {t('common.tasks')}
@@ -599,7 +595,7 @@ export function DailyReviewGuideModal({ onClose }: DailyReviewGuideModalProps) {
                     {renderStepRail()}
                 </div>
 
-                <div ref={stepScrollRef} className="flex-1 overflow-y-auto pr-2">
+                <div ref={stepScrollRef} className="-me-5 flex-1 overflow-y-auto pe-5">
                     {renderStepContent()}
                 </div>
 

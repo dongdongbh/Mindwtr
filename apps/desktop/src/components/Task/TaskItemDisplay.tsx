@@ -21,7 +21,9 @@ import { useTaskDisplayClock } from '../../hooks/useTaskDisplayClock';
 import { useSingleClick } from '../../hooks/useSingleClick';
 import { copyTaskReference } from '../../lib/task-clipboard';
 import { useUiStore } from '../../store/ui-store';
-import { TaskGroupShowsContext } from './task-group-shows-context';
+import { ImpliedStatusContext, TaskGroupShowsContext } from './task-group-shows-context';
+
+const IMPLIED_STATUS_PILL_CLASS = 'opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 group-data-[selected]:opacity-100 aria-expanded:opacity-100 [@media(hover:none)]:opacity-100';
 
 interface TaskItemDisplayActions {
     onToggleSelect?: (options?: RangeSelectionOptions) => void;
@@ -233,6 +235,7 @@ export const TaskItemDisplay = memo(function TaskItemDisplay({
         : '';
     const isReference = task.status === 'reference';
     const groupShows = useContext(TaskGroupShowsContext);
+    const statusIsImplied = useContext(ImpliedStatusContext) === task.status;
     const projectShownByGroup = isShownByGroup(groupShows, 'project', taskProject?.id);
     const project = projectShownByGroup && !section ? undefined : taskProject;
     const area = (isReference || !taskProject) && !isShownByGroup(groupShows, 'area', taskArea?.id) ? taskArea : undefined;
@@ -540,7 +543,7 @@ export const TaskItemDisplay = memo(function TaskItemDisplay({
                 }}
                 title={editCompletedAtLabel}
                 aria-label={editCompletedAtLabel}
-                className="rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 hover:opacity-80 transition-opacity"
+                className="hit-area rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 hover:opacity-80 transition-opacity"
             >
                 {badge}
             </button>
@@ -627,7 +630,7 @@ export const TaskItemDisplay = memo(function TaskItemDisplay({
                         label={dueDisplay?.label ?? safeFormatDate(task.dueDate, hasTimeComponent(task.dueDate) ? 'Pp' : 'P')}
                         ariaLabel={exactDue}
                         title={exactDue}
-                        className={cn(getUrgencyColor(task), isStagnant && "text-muted-foreground/70")}
+                        className={cn(getUrgencyColor(task), isStagnant && "text-muted-foreground")}
                     />
                     {isStagnant && (
                         <MetadataBadge
@@ -769,8 +772,8 @@ export const TaskItemDisplay = memo(function TaskItemDisplay({
             aria-label={quickActionIsPromote ? t('status.next') : tFallback(t, 'review.markDone', 'Mark Done')}
             className={cn(
                 quickActionIsPromote
-                    ? "text-info hover:text-info/80 p-1 rounded hover:bg-info/20"
-                    : "text-muted-foreground p-0.5 rounded-full focus:outline-none focus-visible:text-foreground focus-visible:ring-2 focus-visible:ring-primary/40",
+                    ? "hit-area text-info hover:text-info/80 p-[max(0.25rem,calc(12px-0.5rem))] rounded hover:bg-info/20"
+                    : "hit-area text-muted-foreground p-[max(0.125rem,calc(12px-0.625rem))] rounded-full focus:outline-none focus-visible:text-foreground focus-visible:ring-2 focus-visible:ring-primary/40",
             )}
         >
             {quickActionIsPromote ? <ArrowRight className="w-4 h-4" /> : <Circle className="w-5 h-5" strokeWidth={1.5} />}
@@ -788,11 +791,32 @@ export const TaskItemDisplay = memo(function TaskItemDisplay({
             }}
             title={tFallback(t, 'task.markNotDone', 'Mark as not done')}
             aria-label={tFallback(t, 'review.markDone', 'Mark Done')}
-            className="p-0.5 rounded-full text-success hover:text-success/80 hover:bg-muted/50 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+            className="hit-area p-[max(0.125rem,calc(12px-0.625rem))] rounded-full text-success hover:text-success/80 hover:bg-muted/50 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
         >
             <CheckCircle2 className="w-5 h-5" />
         </button>
     ) : null;
+    const statusSelect = !readOnly && !isReference && showStatusSelect && (
+        <ToolbarSelect
+            pill
+            value={task.status}
+            label={t('task.aria.status')}
+            onChange={(status) => {
+                if (status === 'waiting' && task.status !== 'waiting') {
+                    (document.activeElement as HTMLElement | null)?.blur();
+                }
+                onStatusChange(status as TaskStatus);
+            }}
+            triggerClassName={cn(
+                'status-pill',
+                STATUS_PILL_CLASSES[task.status],
+                statusIsImplied && IMPLIED_STATUS_PILL_CLASS,
+            )}
+            options={(['inbox', 'next', 'waiting', 'someday', 'reference', 'done', 'archived'] as TaskStatus[])
+                .map((status) => ({ value: status, label: t(`status.${status}`) }))}
+        />
+    );
+
     const completionControl = showCompletedIndicator
         ? restoreRecentlyCompletedButton ?? <span className="p-0.5 text-success" role="img" aria-label={t('status.done')}><CheckCircle2 className="w-5 h-5" /></span>
         : quickDoneButton;
@@ -815,7 +839,7 @@ export const TaskItemDisplay = memo(function TaskItemDisplay({
             )}
             {overlayDragHandle && (
                 <div
-                    className="absolute left-0 top-2 flex items-center -translate-x-2 z-10"
+                    className="absolute left-0 top-0.5 flex items-center -translate-x-2 z-10"
                     onPointerDown={(event) => event.stopPropagation()}
                 >
                     {dragHandle}
@@ -823,7 +847,7 @@ export const TaskItemDisplay = memo(function TaskItemDisplay({
             )}
             {overlayQuickDone && (
                 <div
-                    className="absolute left-4 top-2 flex items-center z-10"
+                    className="absolute left-4 top-0.5 flex items-center z-10"
                     onPointerDown={(event) => event.stopPropagation()}
                 >
                     {completionControl}
@@ -833,7 +857,7 @@ export const TaskItemDisplay = memo(function TaskItemDisplay({
                 {inlineLeftControls && (
                     <div
                         className={cn(
-                            "flex items-center gap-1 mt-1 shrink-0",
+                            "flex h-7 items-center gap-1 shrink-0",
                             actionsOverlay && dragHandle && "-ml-2"
                         )}
                     >
@@ -843,7 +867,7 @@ export const TaskItemDisplay = memo(function TaskItemDisplay({
                 )}
                 <div
                     className={cn(
-                        "group/content relative rounded -ml-2 pl-2 pr-1 py-1 transition-colors flex-1 min-w-0",
+                        "group/content relative rounded -ml-2 pl-2 transition-colors flex-1 min-w-0",
                         selectionMode ? "cursor-pointer hover:bg-muted/40" : "cursor-default",
                     )}
                 >
@@ -889,8 +913,7 @@ export const TaskItemDisplay = memo(function TaskItemDisplay({
                                     onBlur={commitInlineRename}
                                     aria-label={tFallback(t, 'task.renameTitle', 'Rename task')}
                                     className={cn(
-                                        "w-full rounded border border-border bg-background px-0.5 py-0.5 font-semibold text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40",
-                                        dense ? "text-sm" : "text-base",
+                                        "task-item-display__title -ms-1 h-7 w-[calc(100%+0.25rem)] rounded border border-border bg-background px-[3px] font-medium text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40",
                                         isRtl && "text-right"
                                     )}
                                     dir={resolvedDirection}
@@ -902,7 +925,7 @@ export const TaskItemDisplay = memo(function TaskItemDisplay({
                                 onClick={handleTitleClick}
                                 onDoubleClick={handleTitleDoubleClick}
                                 className={cn(
-                                    "block w-full text-left rounded px-0.5 py-0.5 transition-colors focus:outline-none",
+                                    "selectable-label block w-full text-left rounded py-1 transition-colors focus:outline-none",
                                     selectionMode ? "cursor-pointer" : "cursor-default",
                                     isRtl && "text-right"
                                 )}
@@ -923,8 +946,7 @@ export const TaskItemDisplay = memo(function TaskItemDisplay({
                             >
                                 <div
                                     className={cn(
-                                        "task-item-display__title font-semibold whitespace-normal break-words text-foreground group-hover/content:text-primary transition-colors",
-                                        dense ? "text-sm" : "text-base",
+                                        "task-item-display__title font-medium whitespace-normal break-words text-foreground group-hover/content:text-primary transition-colors",
                                         taskIsCompleted && "line-through text-muted-foreground",
                                         actionsOverlay && "pr-28",
                                         (overlayDragHandle || overlayQuickDone) && "pl-12"
@@ -958,12 +980,95 @@ export const TaskItemDisplay = memo(function TaskItemDisplay({
                             <div
                                 data-task-row-ignore-double-click
                                 className={cn(
-                                    "task-item-display__actions relative z-20 flex shrink-0 items-center gap-2",
-                                    actionsOverlay && "absolute top-1 right-1 z-10"
+                                    "task-item-display__actions z-20 flex h-7 shrink-0 items-center gap-1",
+                                    actionsOverlay && "absolute top-0 right-0 z-10"
                                 )}
                                 onPointerDown={(e) => e.stopPropagation()}
                                 onClick={(e) => e.stopPropagation()}
                             >
+                                {!isReference && pomodoroQuickStart && (
+                                    <button
+                                        type="button"
+                                        onClick={(event) => {
+                                            event.stopPropagation();
+                                            pomodoroQuickStart.onStart();
+                                        }}
+                                        title={pomodoroQuickStartTitle}
+                                        aria-label={pomodoroQuickStartTitle}
+                                        className="hit-area opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity text-muted-foreground hover:text-primary p-1 rounded hover:bg-muted/50 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 inline-flex items-center gap-0.5"
+                                    >
+                                        <Play className="w-4 h-4" />
+                                        {pomodoroQuickStart.sessionCount > 0 && (
+                                            <span className="text-[10px] font-medium tabular-nums">
+                                                {pomodoroQuickStart.sessionCount}
+                                            </span>
+                                        )}
+                                    </button>
+                                )}
+                                <button
+                                    type="button"
+                                    data-task-copy-link
+                                    onClick={(event) => {
+                                        event.stopPropagation();
+                                        void copyTaskReference(task.id, 'link', t, {
+                                            isTrusted: event.nativeEvent.isTrusted, detail: event.nativeEvent.detail,
+                                        });
+                                    }}
+                                    aria-label={tFallback(t, 'task.copyTaskLink', 'Copy Mindwtr link')}
+                                    title={tFallback(t, 'task.copyTaskLink', 'Copy Mindwtr link')}
+                                    className="hit-area opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity text-muted-foreground hover:text-foreground p-1 rounded hover:bg-muted/50 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                                >
+                                    <Link2 className="w-4 h-4" />
+                                </button>
+                                {
+
+
+                                    }
+                                {onOpenQuickActions && !readOnly && (
+                                    <button
+                                        type="button"
+                                        onClick={onOpenQuickActions}
+                                        data-task-quick-actions-trigger
+                                        aria-haspopup="menu"
+                                        aria-expanded={quickActionsOpen}
+                                        aria-label={moreOptionsLabel}
+                                        title={moreOptionsLabel}
+                                        className="hit-area opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity text-muted-foreground hover:text-foreground p-1 rounded hover:bg-muted/50 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                                    >
+                                        <MoreHorizontal className="w-4 h-4" />
+                                    </button>
+                                )}
+                                {readOnly && !interactionDisabled && (
+                                    <>
+                                        <button
+                                            type="button"
+                                            onClick={onDuplicate}
+                                            aria-label={t('taskEdit.duplicateTask')}
+                                            title={t('taskEdit.duplicateTask')}
+                                            className="hit-area opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity text-muted-foreground hover:text-foreground p-1 rounded hover:bg-muted/50 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                                        >
+                                            <Copy className="w-4 h-4" />
+                                        </button>
+                                        <button
+                                            type="button"
+                                            onClick={() => (task.status === 'done' && onReopenCompleted ? onReopenCompleted() : onStatusChange(readOnlyRestoreStatus))}
+                                            aria-label={readOnlyRestoreLabel}
+                                            title={readOnlyRestoreLabel}
+                                            className="hit-area opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity text-muted-foreground hover:text-foreground p-1 rounded hover:bg-muted/50 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                                        >
+                                            <RotateCcw className="w-4 h-4" />
+                                        </button>
+                                        <button
+                                            onClick={onDelete}
+                                            aria-label={t('task.aria.delete')}
+                                            title={t('task.aria.delete')}
+                                            className="hit-area opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity text-muted-foreground hover:text-foreground p-1 rounded hover:bg-muted/50 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                                        >
+                                            <Trash2 className="w-4 h-4" />
+                                        </button>
+                                    </>
+                                )}
+                                {statusIsImplied && statusSelect}
                                 {showActionTags && (
                                     <div className="flex items-center gap-1 max-w-[240px] overflow-hidden">
                                         {tags.slice(0, 2).map((tag) => (
@@ -986,25 +1091,7 @@ export const TaskItemDisplay = memo(function TaskItemDisplay({
                                         {renderProjectBadge()}
                                     </div>
                                 )}
-                                {!isReference && pomodoroQuickStart && (
-                                    <button
-                                        type="button"
-                                        onClick={(event) => {
-                                            event.stopPropagation();
-                                            pomodoroQuickStart.onStart();
-                                        }}
-                                        title={pomodoroQuickStartTitle}
-                                        aria-label={pomodoroQuickStartTitle}
-                                        className="opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity text-muted-foreground hover:text-primary p-1 rounded hover:bg-muted/50 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 inline-flex items-center gap-0.5"
-                                    >
-                                        <Play className="w-4 h-4" />
-                                        {pomodoroQuickStart.sessionCount > 0 && (
-                                            <span className="text-[10px] font-medium tabular-nums">
-                                                {pomodoroQuickStart.sessionCount}
-                                            </span>
-                                        )}
-                                    </button>
-                                )}
+                                {!statusIsImplied && statusSelect}
                                 {!isReference && focusToggle && (
                                     <button
                                         type="button"
@@ -1012,11 +1099,12 @@ export const TaskItemDisplay = memo(function TaskItemDisplay({
                                             event.stopPropagation();
                                             focusToggle.onToggle();
                                         }}
+                                        data-focus-toggle
                                         disabled={!focusToggle.canToggle && !focusToggle.isFocused}
                                         title={focusToggle.title}
                                         aria-label={focusToggle.ariaLabel}
                                         className={cn(
-                                            "p-1.5 rounded-full transition-colors",
+                                            "p-1.5 rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
                                             !focusToggle.alwaysVisible && "opacity-0 group-hover:opacity-100 focus:opacity-100",
                                             focusToggle.isFocused
                                                 ? "text-warning hover:bg-warning/10"
@@ -1028,95 +1116,13 @@ export const TaskItemDisplay = memo(function TaskItemDisplay({
                                         <FocusStarIcon className="w-4 h-4" filled={focusToggle.isFocused} />
                                     </button>
                                 )}
-                                <button
-                                    type="button"
-                                    data-task-copy-link
-                                    onClick={(event) => {
-                                        event.stopPropagation();
-                                        void copyTaskReference(task.id, 'link', t, {
-                                            isTrusted: event.nativeEvent.isTrusted, detail: event.nativeEvent.detail,
-                                        });
-                                    }}
-                                    aria-label={tFallback(t, 'task.copyTaskLink', 'Copy Mindwtr link')}
-                                    title={tFallback(t, 'task.copyTaskLink', 'Copy Mindwtr link')}
-                                    className="opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity text-muted-foreground hover:text-foreground p-1 rounded hover:bg-muted/50 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
-                                >
-                                    <Link2 className="w-4 h-4" />
-                                </button>
-                                {
-
-
-                                    }
-                                {onOpenQuickActions && !readOnly && (
-                                    <button
-                                        type="button"
-                                        onClick={onOpenQuickActions}
-                                        data-task-quick-actions-trigger
-                                        aria-haspopup="menu"
-                                        aria-expanded={quickActionsOpen}
-                                        aria-label={moreOptionsLabel}
-                                        title={moreOptionsLabel}
-                                        className="opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity text-muted-foreground hover:text-foreground p-1 rounded hover:bg-muted/50 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
-                                    >
-                                        <MoreHorizontal className="w-4 h-4" />
-                                    </button>
-                                )}
-                                {readOnly ? (interactionDisabled ? null : (
-                                    <>
-                                        <button
-                                            type="button"
-                                            onClick={onDuplicate}
-                                            aria-label={t('taskEdit.duplicateTask')}
-                                            title={t('taskEdit.duplicateTask')}
-                                            className="opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity text-muted-foreground hover:text-foreground p-1 rounded hover:bg-muted/50 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
-                                        >
-                                            <Copy className="w-4 h-4" />
-                                        </button>
-                                        <button
-                                            type="button"
-                                            onClick={() => (task.status === 'done' && onReopenCompleted ? onReopenCompleted() : onStatusChange(readOnlyRestoreStatus))}
-                                            aria-label={readOnlyRestoreLabel}
-                                            title={readOnlyRestoreLabel}
-                                            className="opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity text-muted-foreground hover:text-foreground p-1 rounded hover:bg-muted/50 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
-                                        >
-                                            <RotateCcw className="w-4 h-4" />
-                                        </button>
-                                        <button
-                                            onClick={onDelete}
-                                            aria-label={t('task.aria.delete')}
-                                            title={t('task.aria.delete')}
-                                            className="opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity text-muted-foreground hover:text-muted-foreground/70 p-1 rounded hover:bg-muted/50 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
-                                        >
-                                            <Trash2 className="w-4 h-4" />
-                                        </button>
-                                    </>
-                                )) : (
-                                    <>
-                                        {!isReference && showStatusSelect && (
-                                            <ToolbarSelect
-                                                pill
-                                                value={task.status}
-                                                label={t('task.aria.status')}
-                                                onChange={(status) => {
-                                                    if (status === 'waiting' && task.status !== 'waiting') {
-                                                        (document.activeElement as HTMLElement | null)?.blur();
-                                                    }
-                                                    onStatusChange(status as TaskStatus);
-                                                }}
-                                                triggerClassName={cn('status-pill', STATUS_PILL_CLASSES[task.status])}
-                                                options={(['inbox', 'next', 'waiting', 'someday', 'reference', 'done', 'archived'] as TaskStatus[])
-                                                    .map((status) => ({ value: status, label: t(`status.${status}`) }))}
-                                            />
-                                        )}
-                                    </>
-                                )}
                             </div>
                         )}
                     </div>
                     {(showCompactMeta || isReference) && !isViewOpen && descriptionPreview && (
                         <div
                             className={cn(
-                                "task-item-display__description-preview mt-0.5 truncate text-xs font-normal text-muted-foreground",
+                                "task-item-display__details task-item-display__description-preview truncate text-xs leading-5 font-normal text-muted-foreground",
                                 (overlayDragHandle || overlayQuickDone) && "pl-12",
                                 isRtl && "text-right"
                             )}
@@ -1129,14 +1135,12 @@ export const TaskItemDisplay = memo(function TaskItemDisplay({
                         </div>
                     )}
                     {(showCompactMeta || isReference) && !isViewOpen && hasCollapsedMetadata && renderMetadataRow(cn(
-                        "gap-2 text-muted-foreground",
-                        dense ? "mt-0.5" : "mt-1",
+                        "task-item-display__details gap-x-2 gap-y-1 text-muted-foreground",
                         (overlayDragHandle || overlayQuickDone) && "pl-12"
                     ))}
                     {!isReference && !showCompactMeta && !isViewOpen && (completionLabel || projectDeadlineLabel || appearsAtLabel || hasTimedStart || waitingAssignee || waitingSince || checklistProgress) && (
                         <div className={cn(
-                            "flex flex-wrap items-center gap-2 text-xs text-muted-foreground",
-                            dense ? "mt-0.5" : "mt-1",
+                            "task-item-display__details flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground",
                             (overlayDragHandle || overlayQuickDone) && "pl-12"
                         )}>
                             {renderCompletionMetadataBadge()}
@@ -1193,7 +1197,7 @@ export const TaskItemDisplay = memo(function TaskItemDisplay({
                                                             e.stopPropagation();
                                                             openAttachment(attachment);
                                                         }}
-                                                        className="group rounded-lg border border-border bg-card overflow-hidden text-left hover:border-primary/40 hover:bg-muted/20 transition-colors"
+                                                        className="selectable-label group rounded-lg border border-border bg-card overflow-hidden text-left hover:border-primary/40 hover:bg-muted/20 transition-colors"
                                                         title={fullTitle || displayTitle}
                                                         aria-label={`${tFallback(t, 'attachments.open', 'Open')}: ${displayTitle}`}
                                                     >
@@ -1233,7 +1237,7 @@ export const TaskItemDisplay = memo(function TaskItemDisplay({
                                                             e.stopPropagation();
                                                             openAttachment(attachment);
                                                         }}
-                                                        className="max-w-full truncate hover:underline"
+                                                        className="selectable-label max-w-full truncate hover:underline"
                                                         title={fullTitle || displayTitle}
                                                         aria-label={`${tFallback(t, 'attachments.open', 'Open')}: ${displayTitle}`}
                                                     >
@@ -1270,7 +1274,7 @@ export const TaskItemDisplay = memo(function TaskItemDisplay({
                                         >
                                             <button
                                                 type="button"
-                                                className="shrink-0 flex h-4 items-center justify-center"
+                                                className="hit-area shrink-0 flex h-4 items-center justify-center"
                                                 onClick={(event) => {
                                                     event.stopPropagation();
                                                     toggleChecklistItem(item.isCompleted, index);
@@ -1304,7 +1308,7 @@ export const TaskItemDisplay = memo(function TaskItemDisplay({
                                                     }}
                                                     aria-label={`${deleteChecklistItemLabel}: ${item.title}`}
                                                     title={deleteChecklistItemLabel}
-                                                    className="shrink-0 ml-auto flex h-4 w-4 items-center justify-center rounded text-muted-foreground opacity-0 transition-opacity hover:text-destructive group-hover/checklist-item:opacity-100 group-focus-within/checklist-item:opacity-100 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                                                    className="shrink-0 hit-area ml-auto flex h-4 w-4 items-center justify-center rounded text-muted-foreground opacity-0 transition-opacity hover:text-destructive group-hover/checklist-item:opacity-100 group-focus-within/checklist-item:opacity-100 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
                                                 >
                                                     <X className="h-3 w-3" aria-hidden="true" />
                                                 </button>
@@ -1320,7 +1324,7 @@ export const TaskItemDisplay = memo(function TaskItemDisplay({
                                                 event.stopPropagation();
                                                 setHideDoneChecklistItems(!hideDoneChecklistItems);
                                             }}
-                                            className="rounded px-1.5 py-0.5 text-xs text-muted-foreground transition-colors hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                                            className="min-h-6 rounded px-1.5 py-0.5 text-xs text-muted-foreground transition-colors hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
                                         >
                                             {t(hideDoneChecklistItems ? 'checklist.showDone' : 'checklist.hideDone').replace('{{count}}', String(doneChecklistItemCount))}
                                         </button>
@@ -1361,7 +1365,7 @@ export const TaskItemDisplay = memo(function TaskItemDisplay({
                                                 }}
                                                 placeholder={addChecklistItemLabel}
                                                 aria-label={addChecklistItemLabel}
-                                                className="min-w-0 flex-1 bg-transparent text-xs text-foreground placeholder:text-muted-foreground/70 focus:outline-none"
+                                                className="min-h-6 min-w-0 flex-1 bg-transparent text-xs text-foreground placeholder:text-muted-foreground focus:outline-none"
                                             />
                                         </div>
                                     )}

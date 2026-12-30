@@ -224,7 +224,7 @@ export function ProjectNotesSection({
     };
 
     return (
-        <section className="border-b border-border/50 py-4">
+        <section className="border-b border-divider py-4">
             {showHeading && (
                 <div className="text-sm font-medium">
                     {t('project.notes')}
@@ -349,7 +349,7 @@ export function ProjectNotesSection({
                     </div>
                 )}
 
-                <div className="pt-2 border-t border-border/50 space-y-1.5">
+                <div className="pt-2 border-t border-divider space-y-1.5">
                     <div className="text-xs text-muted-foreground font-medium">{t('attachments.title')}</div>
                     {attachmentError && (
                         <div className="text-xs text-destructive">{attachmentError}</div>
@@ -363,7 +363,7 @@ export function ProjectNotesSection({
                                 const isPointer = attachment.kind === 'link' || isBareFileReference(attachment);
                                 const fullTitle = isPointer ? attachment.uri : attachment.title;
                                 return (
-                                    <div key={attachment.id} className="flex items-center justify-between gap-2 text-xs rounded-md border border-border/60 px-2 py-1.5 transition-colors hover:bg-muted/40">
+                                    <div key={attachment.id} className="flex items-center justify-between gap-2 text-xs rounded-md border border-divider px-2 py-1.5 transition-colors hover:bg-muted/40">
                                         <div className="min-w-0 flex-1">
                                             <div className="flex min-w-0 items-center gap-1.5">
                                                 {isFolderLinkAttachment(attachment)
@@ -374,7 +374,7 @@ export function ProjectNotesSection({
                                                 <button
                                                     type="button"
                                                     onClick={() => onOpenAttachment(attachment)}
-                                                    className="truncate text-primary hover:underline"
+                                                    className="selectable-label truncate text-primary hover:underline"
                                                     title={fullTitle || displayTitle}
                                                 >
                                                     {displayTitle}

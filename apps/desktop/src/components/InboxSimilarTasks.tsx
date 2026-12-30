@@ -23,7 +23,7 @@ export function InboxSimilarTasks({ t, tasks, projects }: InboxSimilarTasksProps
         <section
             aria-label={t('process.similarTasks')}
             aria-live="polite"
-            className="border-t border-border/70 pt-2"
+            className="border-t border-border pt-2"
         >
             <h4 className="text-[11px] font-medium text-muted-foreground">
                 {t('process.similarTasks')}

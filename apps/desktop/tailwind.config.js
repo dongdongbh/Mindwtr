@@ -1,4 +1,27 @@
 
+const TINTED_TEXT_COLORS = [
+    "primary",
+    "info",
+    "success",
+    "warning",
+    "destructive",
+    "status-inbox",
+    "status-next",
+    "status-waiting",
+    "status-someday",
+    "status-reference",
+    "status-done",
+    "status-archived",
+];
+
+const MIN_TARGET = { 6: "max(1.5rem, 24px)" };
+
+const tintedText = (name) => ({ opacityValue }) => (
+    opacityValue === undefined || opacityValue.startsWith("var(")
+        ? `var(--${name}-text, hsl(var(--${name})))`
+        : `hsl(var(--${name}) / ${opacityValue})`
+);
+
 export default {
     darkMode: 'class',
     content: [
@@ -7,7 +30,29 @@ export default {
         "./src/**/*.{js,ts,jsx,tsx}",
     ],
     theme: {
+        borderRadius: {
+            none: "0",
+            sm: "0.125rem",
+            DEFAULT: "var(--radius-control)",
+            md: "var(--radius-control)",
+            lg: "var(--radius-container)",
+            xl: "var(--radius-container)",
+            "2xl": "var(--radius-container)",
+            full: "9999px",
+        },
         extend: {
+            spacing: {
+                "row-pad": "var(--row-pad)",
+                "nav-row": "var(--nav-row)",
+                "project-row": "var(--project-row)",
+                section: "var(--section-gap)",
+                "card-gap": "var(--card-gap)",
+            },
+            height: MIN_TARGET,
+            minHeight: MIN_TARGET,
+            width: MIN_TARGET,
+            minWidth: MIN_TARGET,
+            textColor: Object.fromEntries(TINTED_TEXT_COLORS.map((name) => [name, tintedText(name)])),
             colors: {
                 background: "hsl(var(--background))",
                 foreground: "hsl(var(--foreground))",
@@ -39,7 +84,9 @@ export default {
                 "status-someday": "hsl(var(--status-someday))",
                 "status-reference": "hsl(var(--status-reference))",
                 "status-done": "hsl(var(--status-done))",
+                "status-archived": "hsl(var(--status-archived))",
                 border: "hsl(var(--border))",
+                divider: "hsl(var(--divider))",
                 input: "hsl(var(--input))",
                 ring: "hsl(var(--ring))",
             },

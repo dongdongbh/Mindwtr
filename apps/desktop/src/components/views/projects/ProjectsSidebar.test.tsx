@@ -327,7 +327,7 @@ describe('ProjectsSidebar', () => {
         expect(allTagsFilter).toHaveClass(
             'appearance-none',
             'bg-transparent',
-            'border-border/50',
+            'border-border',
             'text-muted-foreground',
             'focus-visible:ring-2',
             'focus-visible:ring-primary/40',
@@ -657,8 +657,8 @@ describe('ProjectsSidebar', () => {
         const focusedStar = screen.getByLabelText('Remove from focus');
 
         expect(dragControl).toHaveClass('absolute', 'opacity-0', 'group-hover:opacity-100', 'group-focus-within:opacity-100', '[@media(hover:none)]:opacity-100');
-        expect(idleStar).toHaveClass('opacity-0', 'group-hover:opacity-100', 'group-focus-within:opacity-100', '[@media(hover:none)]:opacity-100');
-        expect(focusedStar).not.toHaveClass('opacity-0');
+        expect(idleStar).toHaveClass('absolute', 'opacity-0', 'group-hover:static', 'group-focus-within:static', '[@media(hover:none)]:static');
+        expect(focusedStar).not.toHaveClass('absolute');
     });
 
     it('aligns every project row on the same leading icon slot without a focused-row tint', () => {
@@ -710,7 +710,7 @@ describe('ProjectsSidebar', () => {
         const leadingSlots = ['active', 'deferred', 'archived'].map((id) => (
             document.querySelector(`[data-project-id="${id}"] [data-project-leading-icon]`)
         ));
-        leadingSlots.forEach((slot) => expect(slot).toHaveClass('h-8', 'w-8', 'flex-none'));
+        leadingSlots.forEach((slot) => expect(slot).toHaveClass('h-7', 'w-6', 'flex-none'));
         expect(document.querySelector('[data-project-id="active"]')).not.toHaveClass('bg-warning/10');
     });
 

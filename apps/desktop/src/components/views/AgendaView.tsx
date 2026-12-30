@@ -23,6 +23,7 @@ import type { BulkOrganizeTaskUpdateInput, FocusFilterMoveDirection, MultiValueF
 import { useTaskFilterSelections } from '@mindwtr/core/task-filter-selections';
 import { buildAdvancedChips, buildSelectionChips, type ActiveFilterChipDeps } from './list/active-filter-chips';
 import { useLanguage } from '../../contexts/language-context';
+import { taskRowEstimate } from '../../lib/density';
 import { cn } from '../../lib/utils';
 import { useUiStore } from '../../store/ui-store';
 import { AlertCircle, CalendarDays, ChevronDown, ChevronRight, Clock, ArrowLeft, ArrowRight, Folder, CheckCircle2, MoreHorizontal, Trash2 } from 'lucide-react';
@@ -42,7 +43,7 @@ import { TaskReorderArea } from './list/TaskReorderArea';
 import { useSavedFilterTaskOrder } from './list/useSavedFilterTaskOrder';
 import { keepRowMounted } from './list/virtual-list';
 import { StoreTaskItem, type StoreTaskItemProps } from './list/StoreTaskItem';
-import { TaskGroupShowsContext } from '../Task/task-group-shows-context';
+import { ImpliedStatusContext, TaskGroupShowsContext } from '../Task/task-group-shows-context';
 import { DraggableStoreTaskRow } from './list/DraggableStoreTaskRow';
 import { useRecentlyCompletedRows } from './list/useRecentlyCompletedRows';
 import { useTaskSelection } from './list/useTaskSelection';
@@ -325,7 +326,7 @@ function AgendaTaskRow({ dragAriaLabel, reorderAriaLabel, ...props }: StoreTaskI
             ? <StoreTaskItem dragHandle={DRAG_HANDLE_SPACER} {...props} />
             : <SortableStoreTaskRow dragAriaLabel={reorderAriaLabel} {...props} />;
     }
-    return dragAriaLabel ? <DraggableStoreTaskRow dragAriaLabel={dragAriaLabel} {...props} /> : <StoreTaskItem {...props} />;
+    return dragAriaLabel ? <DraggableStoreTaskRow dragAriaLabel={dragAriaLabel} {...props} /> : <StoreTaskItem dragHandle={props.selectionMode ? undefined : DRAG_HANDLE_SPACER} {...props} />;
 }
 
 function AgendaTaskList({
@@ -380,7 +381,7 @@ function AgendaTaskList({
     const rowVirtualizer = useVirtualizer({
         count: shouldVirtualize ? tasks.length : 0,
         getScrollElement: () => scrollElement,
-        estimateSize: () => (showListDetails ? 96 : 82),
+        estimateSize: () => taskRowEstimate(showListDetails),
         overscan: 4,
         scrollMargin,
         getItemKey: (index) => tasks[index]?.id ?? index,
@@ -413,9 +414,9 @@ function AgendaTaskList({
 
     if (!shouldVirtualize) {
         return withReorder(
-            <div className="divide-y divide-border/30">
+            <div className="divide-y divide-divider">
                 {tasks.map((task) => (
-                    <div key={task.id} data-focus-row={task.isFocusedToday || undefined} className="rounded-lg">
+                    <div key={task.id} data-focus-row={task.isFocusedToday || undefined} className="straight-divider rounded-lg">
                         <AgendaTaskRow
                             dragAriaLabel={selectionMode ? undefined : dragAriaLabel}
                             reorderAriaLabel={reorderAriaLabel}
@@ -455,7 +456,7 @@ function AgendaTaskList({
                         ref={rowVirtualizer.measureElement}
                         data-index={virtualRow.index}
                         data-focus-row={task.isFocusedToday || undefined}
-                        className={cn('rounded-lg', !isLast && 'border-b border-border/30')}
+                        className={cn('straight-divider rounded-lg', !isLast && 'border-b border-divider')}
                         style={{
                             position: 'absolute',
                             top: 0,
@@ -1347,7 +1348,7 @@ export function AgendaView() {
             dropInsideGroupOnly={Boolean(taskOrder)}
             onReorder={taskOrder ? saveTaskOrder : (orderedIds) => { void Promise.resolve(reorderFocusedTasks(orderedIds)).catch(() => undefined); }}
         >
-            <div className="divide-y divide-border/30">
+            <div className="divide-y divide-divider">
                 {focusedTasks.map(task => (recentlyCompletedById.has(task.id) ? (
                     <StoreTaskItem
                         key={task.id}
@@ -1375,7 +1376,7 @@ export function AgendaView() {
             </div>
         </TaskReorderArea>
     ) : (
-        <div className="divide-y divide-border/30">
+        <div className="divide-y divide-divider">
             {focusedTasks.map(task => (
                 <StoreTaskItem
                     key={task.id}
@@ -1389,6 +1390,7 @@ export function AgendaView() {
                     compactMetaEnabled={showListDetails}
                     enableDoubleClickEdit
                     recentlyCompletedFrom={recentlyCompletedById.get(task.id)}
+                    dragHandle={selectionMode ? undefined : DRAG_HANDLE_SPACER}
                 />
             ))}
         </div>
@@ -1412,7 +1414,7 @@ export function AgendaView() {
                     <div
                         id={controlsId}
                         data-fold-member={controlsId}
-                        className={cn('ml-4 border-l border-border/40 pl-3', quadrant && '[@container_(min-width:44rem)]:max-h-[26rem] [@container_(min-width:44rem)]:overflow-y-auto')}
+                        className={cn(quadrant && '[@container_(min-width:44rem)]:max-h-[26rem] [@container_(min-width:44rem)]:overflow-y-auto')}
                     >
                         <TaskGroupShowsContext.Provider value={group.shows}>
                             <AgendaTaskList
@@ -1434,7 +1436,7 @@ export function AgendaView() {
                 )}
             </>
         );
-        const className = 'overflow-hidden rounded-lg border border-border/50 bg-card/40';
+        const className = 'overflow-hidden rounded-lg border border-divider bg-card/40';
         return quadrant
             ? <MatrixQuadrantDropZone key={group.id} quadrant={quadrant} className={className}>{body}</MatrixQuadrantDropZone>
             : <div key={group.id} className={className}>{body}</div>;
@@ -1496,12 +1498,12 @@ export function AgendaView() {
                                             <MatrixQuadrantDropZone
                                                 key={empty.id}
                                                 quadrant={quadrant}
-                                                className="hidden overflow-hidden rounded-lg border border-dashed border-border/50 bg-card/20 [@container_(min-width:44rem)]:block"
+                                                className="hidden overflow-hidden rounded-lg border border-dashed border-divider bg-card/20 [@container_(min-width:44rem)]:block"
                                             >
                                                 <div data-testid={`focus-matrix-empty-${quadrant}`}>
                                                     <GroupedTaskSectionHeader group={empty} collapsed={false} />
                                                     {empty.description && <p className="px-3 pt-2 text-xs text-muted-foreground">{empty.description}</p>}
-                                                    <p className="px-3 py-4 text-sm text-muted-foreground/70">
+                                                    <p className="px-3 py-4 text-sm text-muted-foreground">
                                                         {resolveText('focus.matrix.empty', 'Drag a task here, or set its priority to this quadrant.')}
                                                     </p>
                                                 </div>
@@ -1532,36 +1534,37 @@ export function AgendaView() {
     const todaysFocusSection = focusedCount > 0 || focusedTasks.length > 0 ? (
         <div
             data-testid="todays-focus-section"
-            className="rounded-xl border border-border/70 border-l-4 border-l-[hsl(var(--focus-star))] bg-card/70 p-6 shadow-sm dark:border-border/60 dark:bg-card/60"
+            className="-mx-px space-y-card-gap rounded-lg border border-border bg-card py-card-gap"
         >
-            <h3 className={cn(expandedSections.focus && 'mb-4')}>
+            <h3>
                 <button
                     type="button"
                     onClick={() => toggleSection('focus')}
                     aria-expanded={expandedSections.focus}
                     aria-controls="agenda-section-focus"
                     data-fold-toggle="agenda-section-focus"
-                    className="flex w-full items-center gap-2 rounded-md text-left text-lg font-bold text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                    className="flex h-8 w-full items-center gap-2 rounded-md px-3 text-left font-semibold text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/40"
                 >
                     {expandedSections.focus
-                        ? <ChevronDown className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
-                        : <ChevronRight className="h-4 w-4 text-muted-foreground" aria-hidden="true" />}
-                    <FocusStarIcon className="h-5 w-5" filled />
+                        ? <ChevronDown className="-me-1 h-4 w-6 text-muted-foreground" aria-hidden="true" />
+                        : <ChevronRight className="-me-1 h-4 w-6 text-muted-foreground" aria-hidden="true" />}
+                    <FocusStarIcon className="h-5 w-6" filled />
                     <span>{t('agenda.todaysFocus')}</span>
-                    <span className="text-sm font-normal text-muted-foreground">
+                    <span className="tabular-nums text-sm font-normal text-muted-foreground">
                         ({focusedCount}/{focusTaskLimit})
                     </span>
                 </button>
             </h3>
 
-            {focusHiddenByAreaLabel && <p className="mb-3 text-sm text-muted-foreground" data-testid="focus-hidden-by-area">{focusHiddenByAreaLabel}</p>}
+            {focusHiddenByAreaLabel && <p className="px-3 pb-2 text-sm text-muted-foreground" data-testid="focus-hidden-by-area">{focusHiddenByAreaLabel}</p>}
             {expandedSections.focus && <div id="agenda-section-focus" data-fold-member="agenda-section-focus">{focusListBody}</div>}
         </div>
     ) : null;
 
     return (
         <ErrorBoundary>
-            <div className={cn("space-y-6 w-full", LIST_END_GAP)} data-list-end>
+            <ImpliedStatusContext.Provider value="next">
+            <div className={cn("space-y-section w-full", LIST_END_GAP)} data-list-end>
             <AgendaHeader
                 selectionMode={selectionMode}
                 onToggleSelection={toggleSelectionMode}
@@ -1735,7 +1738,7 @@ export function AgendaView() {
             {todaysFocusSection}
 
             {                    }
-            <div className="space-y-6">
+            <div className="space-y-section">
                 {sections.schedule.length > 0 && (
                     <AgendaCollapsibleSection
                         title={tFallback(t, 'focus.schedule', t('agenda.dueToday'))}
@@ -1761,8 +1764,8 @@ export function AgendaView() {
                             />
                         )}
                         {todayTaskGroups.laterToday.length > 0 && (
-                            <div className={cn(todayTaskGroups.ready.length > 0 && 'mt-4 border-t border-border/40 pt-3')}>
-                                <h4 className="mb-2 px-1 text-sm font-semibold text-muted-foreground">
+                            <div className={cn(todayTaskGroups.ready.length > 0 && 'border-t border-divider')}>
+                                <h4 className="pb-1 pe-3 ps-[4.5rem] pt-2 text-sm font-semibold text-muted-foreground">
                                     {resolveText('agenda.laterToday', 'Later today')}
                                 </h4>
                                 <AgendaTaskList
@@ -1919,6 +1922,7 @@ export function AgendaView() {
             />
             {confirmModal}
             </div>
+            </ImpliedStatusContext.Provider>
         </ErrorBoundary>
     );
 }

@@ -130,9 +130,9 @@ function SortableChecklistRow({
             title={dragLabel}
             onClick={(event) => event.stopPropagation()}
             className={cn(
-                'flex h-5 w-5 shrink-0 items-center justify-center rounded-md',
+                'hit-area flex h-5 w-5 shrink-0 items-center justify-center rounded-md',
                 'border border-transparent text-muted-foreground opacity-100 transition-colors',
-                'hover:border-border/70 hover:bg-muted/70 hover:text-foreground',
+                'hover:border-border hover:bg-muted/70 hover:text-foreground',
                 'focus:opacity-100 focus:outline-none focus:ring-2 focus:ring-primary/30',
                 'focus-visible:opacity-100 cursor-grab active:cursor-grabbing touch-none',
             )}
@@ -358,7 +358,7 @@ export function ChecklistField({
 
     return (
         <div
-            className="flex flex-col gap-2 w-full pt-2 border-t border-border/50"
+            className="flex flex-col gap-2 w-full pt-2 border-t border-divider"
             onBlur={(event) => {
 
 
@@ -399,7 +399,7 @@ export function ChecklistField({
                                                     commitChecklistUpdate(newList);
                                                 }}
                                                 className={cn(
-                                                    'w-4 h-4 shrink-0 border rounded flex items-center justify-center transition-colors',
+                                                    'hit-area w-4 h-4 shrink-0 border rounded flex items-center justify-center transition-colors',
                                                     item.isCompleted
                                                         ? 'bg-primary border-primary text-primary-foreground'
                                                         : 'border-muted-foreground hover:border-primary'
@@ -515,7 +515,7 @@ export function ChecklistField({
                                                     }
                                                 }}
                                                 className={cn(
-                                                    'flex-1 bg-transparent text-sm focus:outline-none border-b border-transparent focus:border-primary/50 px-1',
+                                                    'min-h-6 flex-1 bg-transparent text-sm focus:outline-none border-b border-transparent focus:border-primary/50 px-1',
                                                     item.isCompleted && 'text-muted-foreground line-through'
                                                 )}
                                                 placeholder={t('taskEdit.itemNamePlaceholder')}

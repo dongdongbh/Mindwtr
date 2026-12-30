@@ -822,7 +822,7 @@ export function WeeklyReviewGuideModal({ onClose }: WeeklyReviewGuideModalProps)
         return (
             <div className="space-y-2">
                 {days.map((day) => (
-                    <div key={day.dayStart.toISOString()} className="rounded-md border border-border/70 p-2.5">
+                    <div key={day.dayStart.toISOString()} className="rounded-md border border-border p-2.5">
                         {(() => {
                             const dayKey = day.dayStart.toISOString();
                             const isExpanded = expandedExternalDays.has(dayKey);
@@ -847,7 +847,7 @@ export function WeeklyReviewGuideModal({ onClose }: WeeklyReviewGuideModalProps)
                                 <button
                                     type="button"
                                     onClick={() => toggleExternalDayExpanded(dayKey)}
-                                    className="text-xs text-primary hover:text-primary/80 font-medium"
+                                    className="min-h-6 text-xs text-primary hover:text-primary/80 font-medium"
                                 >
                                     {isExpanded
                                         ? t('common.less')
@@ -891,8 +891,9 @@ export function WeeklyReviewGuideModal({ onClose }: WeeklyReviewGuideModalProps)
                             allTags={allTags}
                             isProcessing={isProcessing}
                             setIsProcessing={setIsProcessing}
+                            showMindSweep={false}
                         />
-                        <div className="space-y-2">
+                        <div className="divide-y divide-divider">
                             {inboxTasks.length === 0 ? (
                                 <div className="text-center py-12 text-muted-foreground">
                                     <Check className="w-12 h-12 mx-auto mb-4 text-success" />
@@ -954,7 +955,9 @@ export function WeeklyReviewGuideModal({ onClose }: WeeklyReviewGuideModalProps)
                                 </div>
                             ) : (
                                 <>
-                                    {renderDeferredRows([...waitingGroups.due, ...waitingGroups.unscheduled], [...waitingProjects.due, ...waitingProjects.unscheduled])}
+                                    <div className="divide-y divide-divider">
+                                        {renderDeferredRows([...waitingGroups.due, ...waitingGroups.unscheduled], [...waitingProjects.due, ...waitingProjects.unscheduled])}
+                                    </div>
                                     {waitingScheduledCount > 0 && (
                                         <div className="pt-4">
                                             <button
@@ -965,7 +968,7 @@ export function WeeklyReviewGuideModal({ onClose }: WeeklyReviewGuideModalProps)
                                                 {showScheduledWaiting ? <ChevronDown className="h-3 w-3" /> : <ChevronRight className="h-3 w-3" />}
                                                 {t('review.notDueYet')} ({waitingScheduledCount})
                                             </button>
-                                            {showScheduledWaiting && <div className="space-y-2">
+                                            {showScheduledWaiting && <div className="divide-y divide-divider">
                                                 {renderDeferredRows(waitingGroups.scheduled, waitingProjects.scheduled)}
                                             </div>}
                                         </div>
@@ -989,9 +992,9 @@ export function WeeklyReviewGuideModal({ onClose }: WeeklyReviewGuideModalProps)
                                 <div key={group.context} className="border border-border rounded-lg p-4 space-y-2">
                                     <div className="flex items-center justify-between">
                                         <h3 className="font-semibold">{group.context}</h3>
-                                        <span className="text-xs text-muted-foreground">{group.tasks.length}</span>
+                                        <span className="tabular-nums text-xs text-muted-foreground">{group.tasks.length}</span>
                                     </div>
-                                    <div className="space-y-1.5">
+                                    <div className="divide-y divide-divider">
                                         {(() => {
                                             const contextKey = group.context;
                                             const isExpanded = expandedContextGroups.has(contextKey);
@@ -1005,7 +1008,7 @@ export function WeeklyReviewGuideModal({ onClose }: WeeklyReviewGuideModalProps)
                                                         <button
                                                             type="button"
                                                             onClick={() => toggleContextGroupExpanded(contextKey)}
-                                                            className="text-xs text-primary hover:text-primary/80 font-medium"
+                                                            className="min-h-6 text-xs text-primary hover:text-primary/80 font-medium"
                                                         >
                                                             {isExpanded
                                                                 ? t('common.less')
@@ -1033,18 +1036,20 @@ export function WeeklyReviewGuideModal({ onClose }: WeeklyReviewGuideModalProps)
                             </div>
                         ) : (
                             <div className="space-y-2">
-                                {staleTaskEntries.map(({ daysStale, task }) => (
-                                    <div key={task.id} className="flex items-center gap-3">
-                                        <div className="flex-1 min-w-0">
-                                            <TaskItem task={task} showProjectBadgeInActions={false} />
+                                <div className="divide-y divide-divider">
+                                    {staleTaskEntries.map(({ daysStale, task }) => (
+                                        <div key={task.id} className="flex items-center gap-3">
+                                            <div className="flex-1 min-w-0">
+                                                <TaskItem task={task} showProjectBadgeInActions={false} />
+                                            </div>
+                                            {daysStale !== null && (
+                                                <span className="shrink-0 text-xs text-muted-foreground whitespace-nowrap">
+                                                    {formatI18nTemplate(t('review.staleDaysInactive'), { days: daysStale })}
+                                                </span>
+                                            )}
                                         </div>
-                                        {daysStale !== null && (
-                                            <span className="shrink-0 text-xs text-muted-foreground whitespace-nowrap">
-                                                {formatI18nTemplate(t('review.staleDaysInactive'), { days: daysStale })}
-                                            </span>
-                                        )}
-                                    </div>
-                                ))}
+                                    ))}
+                                </div>
                                 {staleProjectItems.map((item) => {
 
                                     const entry = projectEntryById.get(item.id.slice('project:'.length));
@@ -1056,7 +1061,7 @@ export function WeeklyReviewGuideModal({ onClose }: WeeklyReviewGuideModalProps)
                                                 disabled={!entry}
                                                 aria-expanded={entry ? expanded : undefined}
                                                 onClick={() => setExpandedStaleProjectId(expanded ? null : entry?.project.id ?? null)}
-                                                className="w-full p-3 flex items-center justify-between gap-3 rounded-lg text-left enabled:hover:bg-muted/40 transition-colors"
+                                                className="selectable-label w-full p-3 flex items-center justify-between gap-3 rounded-lg text-left enabled:hover:bg-muted/40 transition-colors"
                                             >
                                                 <div className="flex items-center gap-2 min-w-0">
                                                     {!entry
@@ -1071,7 +1076,7 @@ export function WeeklyReviewGuideModal({ onClose }: WeeklyReviewGuideModalProps)
                                                 </span>
                                             </button>
                                             {entry && expanded && (
-                                                <div className="space-y-2 px-3 pb-3 pl-9">
+                                                <div className="divide-y divide-divider px-3 pb-3 pl-9">
                                                     {entry.tasks.map((task) => (
                                                         <TaskItem key={task.id} task={task} showProjectBadgeInActions={false} />
                                                     ))}
@@ -1154,7 +1159,7 @@ export function WeeklyReviewGuideModal({ onClose }: WeeklyReviewGuideModalProps)
                                                     {aiSelectedIds.has(suggestion.id) ? <Check className="h-3 w-3" strokeWidth={3} /> : null}
                                                 </button>
                                             ) : (
-                                                <span className="mt-1 h-4 w-4 rounded border border-border/50" />
+                                                <span className="mt-1 h-4 w-4 rounded border border-divider" />
                                             )}
                                             <div className="flex-1">
                                                 <div className="flex items-center gap-2">
@@ -1254,9 +1259,11 @@ export function WeeklyReviewGuideModal({ onClose }: WeeklyReviewGuideModalProps)
                                             </div>
                                         </div>
                                         <div className="space-y-2 pl-5">
-                                            {currentTasks.map((task) => (
-                                                <TaskItem key={task.id} task={task} showProjectBadgeInActions={false} />
-                                            ))}
+                                            <div className="divide-y divide-divider">
+                                                {currentTasks.map((task) => (
+                                                    <TaskItem key={task.id} task={task} showProjectBadgeInActions={false} />
+                                                ))}
+                                            </div>
                                             {laterTasks.length > 0 && (
                                                 <div>
                                                     <button
@@ -1279,7 +1286,7 @@ export function WeeklyReviewGuideModal({ onClose }: WeeklyReviewGuideModalProps)
                                                 </div>
                                             )}
                                             {projectTasks.length > 0 && (
-                                                <div className="mt-2 text-xs text-muted-foreground bg-muted/30 p-2 rounded border border-border/50">
+                                                <div className="mt-2 text-xs text-muted-foreground bg-muted/30 p-2 rounded border border-divider">
                                                     <span className="font-semibold mr-1">{t('review.stuckQuestion')}</span>
                                                     {t('review.stuckPrompt')}
                                                 </div>
@@ -1316,14 +1323,14 @@ export function WeeklyReviewGuideModal({ onClose }: WeeklyReviewGuideModalProps)
                                             <summary className="cursor-pointer break-words py-2 text-sm font-semibold">
                                                 {title ?? t('viewSections.noSection')} ({count})
                                             </summary>
-                                            <div className="space-y-2 pb-3">
+                                            <div className="divide-y divide-divider pb-3">
                                                 {renderDeferredRows([...tasks.due, ...tasks.unscheduled], [...projects.due, ...projects.unscheduled])}
                                                 {scheduledCount > 0 && (
                                                     <ReviewDetails
                                                         label={`${t('review.notDueYet')} (${scheduledCount})`}
                                                         summaryClassName="text-muted-foreground hover:text-foreground"
                                                     >
-                                                        {() => <div className="space-y-2 pt-1">
+                                                        {() => <div className="divide-y divide-divider pt-1">
                                                             {renderDeferredRows(tasks.scheduled, projects.scheduled)}
                                                         </div>}
                                                     </ReviewDetails>
@@ -1476,7 +1483,7 @@ export function WeeklyReviewGuideModal({ onClose }: WeeklyReviewGuideModalProps)
                     {renderStepRail()}
                 </div>
 
-                <div ref={stepScrollRef} className="flex-1 overflow-y-auto pr-2">
+                <div ref={stepScrollRef} className="-me-5 flex-1 overflow-y-auto pe-5">
                     {renderStepContent()}
                 </div>
 

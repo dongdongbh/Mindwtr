@@ -147,13 +147,14 @@ export function SettingsObsidianSection({
                         href={getDocsGuideUrl('power-users/obsidian', language)}
                         target="_blank"
                         rel="noreferrer"
-                        className="inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline"
+                        className="inline-flex min-h-6 items-center gap-1 text-sm font-medium text-primary hover:underline"
                     >
                         {t.obsidianIntegrationGuideTitle}
                         <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
                     </a>
                 </div>
                 <Switch
+                    className="mt-1.5"
                     aria-label={t.obsidianEnable}
                     checked={obsidianEnabled}
                     onCheckedChange={onObsidianEnabledChange}
@@ -259,7 +260,7 @@ export function SettingsObsidianSection({
                         )}
                     </SettingField>
 
-                    <div className="space-y-3 rounded-lg border border-border/60 bg-muted/30 p-4">
+                    <div className="space-y-3 rounded-lg border border-divider bg-muted/30 p-4">
                         <div className="space-y-1">
                             <div className="text-sm font-medium">{t.obsidianDataview}</div>
                             <p className="text-xs text-muted-foreground">{t.obsidianDataviewDesc}</p>
@@ -274,7 +275,7 @@ export function SettingsObsidianSection({
                         </SettingRow>
                     </div>
 
-                    <div className="space-y-3 rounded-lg border border-border/60 bg-muted/30 p-4">
+                    <div className="space-y-3 rounded-lg border border-divider bg-muted/30 p-4">
                         <div className="space-y-1">
                             <div className="text-sm font-medium">{t.obsidianTaskNotes}</div>
                             <p className="text-xs text-muted-foreground">{t.obsidianTaskNotesDesc}</p>

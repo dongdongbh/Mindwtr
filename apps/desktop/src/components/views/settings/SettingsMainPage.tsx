@@ -350,8 +350,8 @@ export function SettingsMainPage({
                         className="flex w-full items-center justify-between gap-3 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 rounded-md"
                     >
                         <span>
-                            <span className="block font-medium">{t.sidebarViews}</span>
-                            <span className="block text-sm text-muted-foreground">{t.sidebarViewsDesc}</span>
+                            <span className="block text-sm font-medium">{t.sidebarViews}</span>
+                            <span className="mt-1 block text-xs text-muted-foreground">{t.sidebarViewsDesc}</span>
                         </span>
                         <ChevronDown
                             className={cn('h-4 w-4 shrink-0 text-muted-foreground transition-transform', sidebarViewsOpen && 'rotate-180')}

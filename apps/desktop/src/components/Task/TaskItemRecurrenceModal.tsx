@@ -95,7 +95,7 @@ export function TaskItemRecurrenceModal({
                         max={12}
                         value={customInterval}
                         onChange={(event) => onIntervalChange(event.target.valueAsNumber || 1)}
-                        className="w-20 text-sm bg-muted/50 border border-border rounded px-2 py-1 text-foreground"
+                        className="w-20 text-sm bg-muted/50 border border-border rounded min-h-6 px-2 py-1 text-foreground"
                     />
                     <span className="text-sm">{t('recurrence.monthUnit')}</span>
                 </div>
@@ -106,7 +106,7 @@ export function TaskItemRecurrenceModal({
                             type="button"
                             onClick={() => onModeChange('date')}
                             className={cn(
-                                'text-[10px] px-2 py-1 rounded border transition-colors',
+                                'text-[10px] min-h-6 px-2 py-1 rounded border transition-colors',
                                 customMode === 'date'
                                     ? 'bg-primary text-primary-foreground border-primary'
                                     : 'bg-transparent text-muted-foreground border-border hover:bg-accent'
@@ -118,7 +118,7 @@ export function TaskItemRecurrenceModal({
                             type="button"
                             onClick={() => onModeChange('lastDay')}
                             className={cn(
-                                'text-[10px] px-2 py-1 rounded border transition-colors',
+                                'text-[10px] min-h-6 px-2 py-1 rounded border transition-colors',
                                 customMode === 'lastDay'
                                     ? 'bg-primary text-primary-foreground border-primary'
                                     : 'bg-transparent text-muted-foreground border-border hover:bg-accent'
@@ -130,7 +130,7 @@ export function TaskItemRecurrenceModal({
                             type="button"
                             onClick={() => onModeChange('nth')}
                             className={cn(
-                                'text-[10px] px-2 py-1 rounded border transition-colors',
+                                'text-[10px] min-h-6 px-2 py-1 rounded border transition-colors',
                                 customMode === 'nth'
                                     ? 'bg-primary text-primary-foreground border-primary'
                                     : 'bg-transparent text-muted-foreground border-border hover:bg-accent'
@@ -146,7 +146,7 @@ export function TaskItemRecurrenceModal({
                                 id={ordinalSelectId}
                                 value={customOrdinal}
                                 onChange={(event) => onOrdinalChange(event.target.value as '1' | '2' | '3' | '4' | '-1')}
-                                className="text-xs bg-muted/50 border border-border rounded px-2 py-1 text-foreground"
+                                className="text-xs bg-muted/50 border border-border rounded min-h-6 px-2 py-1 text-foreground"
                             >
                                 <option value="1">{t('recurrence.ordinal.first')}</option>
                                 <option value="2">{t('recurrence.ordinal.second')}</option>
@@ -159,7 +159,7 @@ export function TaskItemRecurrenceModal({
                                 id={weekdaySelectId}
                                 value={customWeekday}
                                 onChange={(event) => onWeekdayChange(event.target.value as RecurrenceWeekday | 'WEEKDAY')}
-                                className="text-xs bg-muted/50 border border-border rounded px-2 py-1 text-foreground"
+                                className="text-xs bg-muted/50 border border-border rounded min-h-6 px-2 py-1 text-foreground"
                             >
                                 {weekdayOrder.map((day) => (
                                     <option key={day} value={day}>
@@ -181,7 +181,7 @@ export function TaskItemRecurrenceModal({
                                         aria-pressed={isActive}
                                         onClick={() => onMonthDayToggle(day)}
                                         className={cn(
-                                            'text-[10px] px-2 py-1 rounded border transition-colors',
+                                            'text-[10px] min-h-6 px-2 py-1 rounded border transition-colors',
                                             isActive
                                                 ? 'bg-primary text-primary-foreground border-primary'
                                                 : 'bg-transparent text-muted-foreground border-border hover:bg-accent'
@@ -197,7 +197,7 @@ export function TaskItemRecurrenceModal({
                                 aria-label={lastDayOfMonthLabel}
                                 onClick={() => onMonthDayToggle(-1)}
                                 className={cn(
-                                    'col-span-2 text-[10px] px-2 py-1 rounded border transition-colors',
+                                    'col-span-2 text-[10px] min-h-6 px-2 py-1 rounded border transition-colors',
                                     customMonthDays.includes(-1)
                                         ? 'bg-primary text-primary-foreground border-primary'
                                         : 'bg-transparent text-muted-foreground border-border hover:bg-accent'

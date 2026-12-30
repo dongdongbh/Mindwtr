@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { AlertTriangle, ChevronDown, ChevronRight, ChevronsLeft, Folder, Plus } from 'lucide-react';
+import { PageTitle } from '../../ui/PageHeader';
 import { cn } from '../../../lib/utils';
 import { isImeComposing } from '../../../lib/ime';
 import { FocusStarIcon } from '../../FocusStarIcon';
@@ -511,12 +512,12 @@ export function ProjectsSidebar({
                         key={`${section}-target-${target.id}`}
                         section={section}
                         areaId={target.id}
-                        className="rounded-lg border border-dashed border-border/60 px-2 py-1.5"
+                        className="rounded-lg border border-dashed border-divider px-2 py-1.5"
                     >
                         <span className="flex items-center gap-2 text-xs font-medium text-muted-foreground uppercase tracking-wide">
                             {target.color && (
                                 <span
-                                    className="w-2 h-2 rounded-full border border-border/50"
+                                    className="w-2 h-2 rounded-full border border-divider"
                                     style={{ backgroundColor: einkSafeColor(target.color, theme) }}
                                 />
                             )}
@@ -537,13 +538,13 @@ export function ProjectsSidebar({
         <div
             ref={projectNavigationRootRef}
             data-project-navigation-root
-            className="w-full h-full min-h-0 flex flex-col gap-4 border-r border-border pr-5 xl:pr-6"
+            className="w-full h-full min-h-0 flex flex-col gap-3 border-r border-border pr-5 xl:pr-6"
         >
-            <div data-projects-sidebar-header className="flex flex-wrap items-center justify-between gap-2">
+            <div data-projects-sidebar-header className="flex min-h-8 flex-wrap items-center justify-between gap-2">
                 <div className="flex max-w-full flex-none items-center gap-2 min-w-0">
-                    <h2 className="shrink-0 whitespace-nowrap text-xl font-bold tracking-tight">{t('projects.title')}</h2>
+                    <PageTitle className="shrink-0 whitespace-nowrap">{t('projects.title')}</PageTitle>
                     {areaFilterLabel && (
-                        <span className="text-[10px] uppercase tracking-wide bg-muted/40 text-muted-foreground border border-border/60 rounded-full px-2 py-0.5 truncate max-w-[180px]">
+                        <span className="text-[10px] uppercase tracking-wide bg-muted/40 text-muted-foreground border border-divider rounded-full px-2 py-0.5 truncate max-w-[180px]">
                             {t('projects.areaLabel')}: {areaFilterLabel}
                         </span>
                     )}
@@ -586,7 +587,7 @@ export function ProjectsSidebar({
                         value={selectedTag}
                         onChange={(e) => onSelectTag(e.target.value)}
                         className={cn(
-                            'h-8 w-full appearance-none rounded border border-border/50 bg-transparent px-2 pr-7 text-xs transition-colors hover:border-border focus-visible:border-primary/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40',
+                            'h-8 w-full appearance-none rounded-md border border-border bg-transparent px-2 pr-7 text-xs transition-colors focus-visible:border-primary/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40',
                             tagOptions.list.includes(selectedTag) ? 'text-foreground' : 'text-muted-foreground',
                         )}
                     >
@@ -610,7 +611,7 @@ export function ProjectsSidebar({
             {isCreating && (
                 <form
                     onSubmit={onCreateProject}
-                    className="space-y-2 rounded-lg border border-border/70 bg-card/40 p-2.5"
+                    className="space-y-2 rounded-lg border border-border bg-card/40 p-2.5"
                 >
                     <label className="sr-only" htmlFor="new-project-title">
                         {createProjectLabel}
@@ -677,12 +678,12 @@ export function ProjectsSidebar({
                 </form>
             )}
 
-            <div className="space-y-3 overflow-y-auto flex-1">
+            <div className="space-y-card-gap overflow-y-auto flex-1">
                 {groupedActiveProjects.length > 0 && (
-                    <div className="flex items-center justify-between gap-2 pt-2 text-xs font-medium text-muted-foreground uppercase tracking-wide">
+                    <div className="flex items-center justify-between gap-2 text-xs font-medium text-muted-foreground uppercase tracking-wide">
                         {t('projects.activeSection')}
                         {tasksByProjectId && expandable.length > 0 && (
-                            <button type="button" className="normal-case hover:underline"
+                            <button type="button" className="min-h-6 normal-case hover:underline"
                                 onClick={() => setExpanded(new Set(allExpanded ? [] : expandable))}>
                                 {t(allExpanded ? 'review.collapseEverything' : 'review.expandEverything')}
                             </button>
@@ -697,16 +698,16 @@ export function ProjectsSidebar({
                             const isCollapsed = isProjectAreaCollapsed(collapsedAreas, 'active', areaId);
 
                             return (
-                                <ProjectAreaDropZone key={areaId} section="active" areaId={areaId} className="space-y-1 rounded-lg">
+                                <ProjectAreaDropZone key={areaId} section="active" areaId={areaId} className="rounded-lg">
                                     <button
                                         type="button"
                                         onClick={() => onToggleAreaCollapse('active', areaId)}
-                                        className="w-full flex items-center justify-between px-2 py-1.5 text-xs font-medium text-muted-foreground uppercase tracking-wide hover:text-foreground transition-colors"
+                                        className="w-full flex items-center justify-between h-7 px-2 text-xs font-medium text-muted-foreground uppercase tracking-wide hover:text-foreground transition-colors"
                                     >
                                         <span className="flex items-center gap-2">
                                             {area?.color && (
                                                 <span
-                                                    className="w-2 h-2 rounded-full border border-border/50"
+                                                    className="w-2 h-2 rounded-full border border-divider"
                                                     style={{ backgroundColor: einkSafeColor(area.color, theme) }}
                                                 />
                                             )}
@@ -750,8 +751,8 @@ export function ProjectsSidebar({
                                                         onBlur={handleProjectBlur}
                                                         onKeyDown={(event) => handleProjectKeyDown(event, project.id)}
                                                     >
-                                                        <div className="flex items-center gap-2 px-2 py-2">
-                                                                    <div data-project-leading-icon className="relative flex h-8 w-8 flex-none items-center justify-center">
+                                                        <div className="relative flex h-project-row items-center gap-1.5 px-2">
+                                                                    <div data-project-leading-icon className="relative flex h-7 w-6 flex-none items-center justify-center">
                                                                         <Folder
                                                                             className="h-4 w-4 transition-opacity group-hover:opacity-0 group-focus-within:opacity-0 [@media(hover:none)]:opacity-0"
                                                                             style={{ color: einkSafeColor(getProjectColor(project), theme) }}
@@ -771,9 +772,9 @@ export function ProjectsSidebar({
                                                                             toggleProjectFocus(project.id);
                                                                         }}
                                                                         className={cn(
-                                                                            "inline-flex h-8 w-8 flex-none items-center justify-center rounded-md text-sm transition-[color,opacity] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
+                                                                            "inline-flex h-7 w-7 flex-none items-center justify-center rounded-md text-sm transition-[color,opacity] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
                                                                             project.isFocused ? "text-warning" : "text-muted-foreground hover:text-warning",
-                                                                            !project.isFocused && "opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 [@media(hover:none)]:opacity-100",
+                                                                            !project.isFocused && "absolute opacity-0 group-hover:static group-hover:opacity-100 group-focus-within:static group-focus-within:opacity-100 [@media(hover:none)]:static [@media(hover:none)]:opacity-100",
                                                                             !project.isFocused && focusedCount >= 5 && "opacity-30 cursor-not-allowed",
                                                                         )}
                                                                         title={project.isFocused ? removeFromFocusLabel : focusedCount >= 5 ? maxFocusedProjectsLabel : addToFocusLabel}
@@ -785,7 +786,7 @@ export function ProjectsSidebar({
                                                                         <button type="button" data-project-selection-ignore="true"
                                                                             aria-label={project.title + ' (' + activeTaskCount + ')'}
                                                                             aria-expanded={expanded.has(project.id)}
-                                                                            className="flex items-center gap-1 rounded bg-muted/60 px-1.5 py-1 text-xs hover:bg-muted"
+                                                                            className="tabular-nums flex h-7 flex-none items-center gap-1 rounded-md bg-muted/60 px-1.5 text-xs hover:bg-muted"
                                                                             onClick={(event) => {
                                                                                 event.stopPropagation();
                                                                                 setExpanded((current) => {
@@ -803,7 +804,7 @@ export function ProjectsSidebar({
                                                                     )}
                                                                 </div>
                                                         {showFocusedWarning && (
-                                                        <div className="px-2 pb-2 pl-12">
+                                                        <div className="pb-2 pe-2 ps-[2.375rem]">
                                                                 <span className="text-xs text-warning flex items-center gap-1">
                                                                     <AlertTriangle className="w-3 h-3" />
                                                                     {t('projects.noNextAction')}
@@ -812,11 +813,11 @@ export function ProjectsSidebar({
                                                         )}
                                                     </div>
                                                     {expanded.has(project.id) && tasksByProjectId && (
-                                                        <ul className="space-y-1 pb-2 pl-12 pr-2 text-xs text-muted-foreground">
+                                                        <ul className="space-y-1 pb-2 pe-2 ps-[2.375rem] text-xs text-muted-foreground">
                                                             {listedTasksByProjectId.get(project.id)?.map((task) => (
                                                                 <li key={task.id}>
                                                                     <button type="button" data-project-selection-ignore="true"
-                                                                        className="w-full break-words rounded px-1 text-left hover:bg-muted hover:text-foreground"
+                                                                        className="selectable-label w-full break-words rounded px-1 text-left hover:bg-muted hover:text-foreground"
                                                                         onClick={(event) => {
                                                                             event.stopPropagation();
                                                                             activateProject(project.id);
@@ -843,7 +844,7 @@ export function ProjectsSidebar({
                 )}
 
                 {groupedDeferredProjects.length > 0 && (
-                    <div className="pt-2 border-t border-border/60">
+                    <div className="pt-2 border-t border-divider">
                         <button
                             type="button"
                             onClick={onToggleDeferredProjects}
@@ -860,16 +861,16 @@ export function ProjectsSidebar({
                                         const isCollapsed = isProjectAreaCollapsed(collapsedAreas, 'deferred', areaId);
 
                                         return (
-                                            <ProjectAreaDropZone key={`deferred-${areaId}`} section="deferred" areaId={areaId} className="space-y-1 rounded-lg">
+                                            <ProjectAreaDropZone key={`deferred-${areaId}`} section="deferred" areaId={areaId} className="rounded-lg">
                                                 <button
                                                     type="button"
                                                     onClick={() => onToggleAreaCollapse('deferred', areaId)}
-                                                    className="w-full flex items-center justify-between px-2 py-1.5 text-xs font-medium text-muted-foreground uppercase tracking-wide hover:text-foreground transition-colors"
+                                                    className="w-full flex items-center justify-between h-7 px-2 text-xs font-medium text-muted-foreground uppercase tracking-wide hover:text-foreground transition-colors"
                                                 >
                                                     <span className="flex items-center gap-2">
                                                         {area?.color && (
                                                             <span
-                                                                className="w-2 h-2 rounded-full border border-border/50"
+                                                                className="w-2 h-2 rounded-full border border-divider"
                                                                 style={{ backgroundColor: einkSafeColor(area.color, theme) }}
                                                             />
                                                         )}
@@ -905,8 +906,8 @@ export function ProjectsSidebar({
                                                                     onKeyDown={(event) => handleProjectKeyDown(event, project.id)}
                                                                     onContextMenu={(event) => openContextMenu(event, project.id)}
                                                                     >
-                                                                        <div className="flex items-center gap-2 px-2 py-2">
-                                                                            <div data-project-leading-icon className="relative flex h-8 w-8 flex-none items-center justify-center">
+                                                                        <div className="flex h-project-row items-center gap-1.5 px-2">
+                                                                            <div data-project-leading-icon className="relative flex h-7 w-6 flex-none items-center justify-center">
                                                                                 <Folder
                                                                                     className="h-4 w-4 transition-opacity group-hover:opacity-0 group-focus-within:opacity-0 [@media(hover:none)]:opacity-0"
                                                                                     style={{ color: einkSafeColor(getProjectColor(project), theme) }}
@@ -939,7 +940,7 @@ export function ProjectsSidebar({
                 )}
 
                 {groupedArchivedProjects.length > 0 && (
-                    <div className="pt-2 border-t border-border/60">
+                    <div className="pt-2 border-t border-divider">
                         <button
                             type="button"
                             onClick={onToggleArchivedProjects}
@@ -956,16 +957,16 @@ export function ProjectsSidebar({
                                         const isCollapsed = isProjectAreaCollapsed(collapsedAreas, 'archived', areaId);
 
                                         return (
-                                            <ProjectAreaDropZone key={`archived-${areaId}`} section="archived" areaId={areaId} className="space-y-1 rounded-lg">
+                                            <ProjectAreaDropZone key={`archived-${areaId}`} section="archived" areaId={areaId} className="rounded-lg">
                                                 <button
                                                     type="button"
                                                     onClick={() => onToggleAreaCollapse('archived', areaId)}
-                                                    className="w-full flex items-center justify-between px-2 py-1.5 text-xs font-medium text-muted-foreground uppercase tracking-wide hover:text-foreground transition-colors"
+                                                    className="w-full flex items-center justify-between h-7 px-2 text-xs font-medium text-muted-foreground uppercase tracking-wide hover:text-foreground transition-colors"
                                                 >
                                                     <span className="flex items-center gap-2">
                                                         {area?.color && (
                                                             <span
-                                                                className="w-2 h-2 rounded-full border border-border/50"
+                                                                className="w-2 h-2 rounded-full border border-divider"
                                                                 style={{ backgroundColor: einkSafeColor(area.color, theme) }}
                                                             />
                                                         )}
@@ -1000,8 +1001,8 @@ export function ProjectsSidebar({
                                                                             onKeyDown={(event) => handleProjectKeyDown(event, project.id)}
                                                                             onContextMenu={(event) => openContextMenu(event, project.id)}
                                                                         >
-                                                                            <div className="flex items-center gap-2 px-2 py-2">
-                                                                                <div data-project-leading-icon className="relative flex h-8 w-8 flex-none items-center justify-center">
+                                                                            <div className="flex h-project-row items-center gap-1.5 px-2">
+                                                                                <div data-project-leading-icon className="relative flex h-7 w-6 flex-none items-center justify-center">
                                                                                     <Folder
                                                                                         className="h-4 w-4 transition-opacity group-hover:opacity-0 group-focus-within:opacity-0 [@media(hover:none)]:opacity-0"
                                                                                         style={{ color: einkSafeColor(getProjectColor(project), theme) }}

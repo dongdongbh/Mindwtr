@@ -194,7 +194,7 @@ export function RecurrenceField({
                                 interval: safeInterval,
                             }));
                         }}
-                        className="w-20 text-xs bg-muted/50 border border-border rounded px-2 py-1 text-foreground"
+                        className="w-20 text-xs bg-muted/50 border border-border rounded min-h-6 px-2 py-1 text-foreground"
                     />
                     <span className="text-[10px] text-muted-foreground">{t('recurrence.dayUnit')}</span>
                 </div>
@@ -245,7 +245,7 @@ export function RecurrenceField({
                                 interval: safeInterval,
                             }));
                         }}
-                        className="w-20 text-xs bg-muted/50 border border-border rounded px-2 py-1 text-foreground"
+                        className="w-20 text-xs bg-muted/50 border border-border rounded min-h-6 px-2 py-1 text-foreground"
                     />
                     <span className="text-[10px] text-muted-foreground">{t('recurrence.weekUnit')}</span>
                     <span className="text-[10px] text-muted-foreground">{t('recurrence.onLabel')}</span>
@@ -302,7 +302,7 @@ export function RecurrenceField({
                             selectedDate={safeParseDate(parsedRecurrenceRRule.until || recurrenceDefaultEndDate)}
                             dateFormatSetting={dateFormatSetting}
                             nativeDateInputLocale={nativeDateInputLocale}
-                            dateInputClassName="text-xs bg-muted/50 border border-border rounded px-2 py-1 text-foreground"
+                            dateInputClassName="text-xs bg-muted/50 border border-border rounded min-h-6 px-2 py-1 text-foreground"
 
 
                             className="w-40 max-w-none"
@@ -331,7 +331,7 @@ export function RecurrenceField({
                                         until: undefined,
                                     }));
                                 }}
-                                className="w-20 text-xs bg-muted/50 border border-border rounded px-2 py-1 text-foreground"
+                                className="w-20 text-xs bg-muted/50 border border-border rounded min-h-6 px-2 py-1 text-foreground"
                             />
                             <span className="text-[10px] text-muted-foreground">{t('recurrence.occurrenceUnit')}</span>
                         </>
@@ -353,7 +353,7 @@ export function RecurrenceField({
                                     interval: safeInterval,
                                 }));
                             }}
-                            className="w-20 text-xs bg-muted/50 border border-border rounded px-2 py-1 text-foreground"
+                            className="w-20 text-xs bg-muted/50 border border-border rounded min-h-6 px-2 py-1 text-foreground"
                         />
                         <span className="text-[10px] text-muted-foreground">{t('recurrence.monthUnit')}</span>
                     </div>
@@ -366,7 +366,7 @@ export function RecurrenceField({
                                 byMonthDay: undefined,
                             }))}
                             className={cn(
-                                'text-[10px] px-2 py-1 rounded border transition-colors',
+                                'text-[10px] min-h-6 px-2 py-1 rounded border transition-colors',
                                 monthlyRecurrence.pattern === 'date'
                                     ? 'bg-primary text-primary-foreground border-primary'
                                     : 'bg-transparent text-muted-foreground border-border hover:bg-accent'
@@ -378,7 +378,7 @@ export function RecurrenceField({
                             type="button"
                             onClick={openCustomRecurrence}
                             className={cn(
-                                'text-[10px] px-2 py-1 rounded border transition-colors',
+                                'text-[10px] min-h-6 px-2 py-1 rounded border transition-colors',
                                 monthlyRecurrence.pattern === 'custom'
                                     ? 'bg-primary text-primary-foreground border-primary'
                                     : 'bg-transparent text-muted-foreground border-border hover:bg-accent'
@@ -405,7 +405,7 @@ export function RecurrenceField({
                                 interval: safeInterval,
                             }));
                         }}
-                        className="w-20 text-xs bg-muted/50 border border-border rounded px-2 py-1 text-foreground"
+                        className="w-20 text-xs bg-muted/50 border border-border rounded min-h-6 px-2 py-1 text-foreground"
                     />
                     <span className="text-[10px] text-muted-foreground">{t('recurrence.yearUnit')}</span>
                 </div>

@@ -33,7 +33,7 @@ export function TaskEditorFieldRows({ children }: { children: ReactNode }) {
     return (
         <div
             data-testid="task-editor-rows"
-            className="divide-y divide-border/60 border-y border-border/60"
+            className="divide-y divide-divider border-y border-divider"
         >
             {children}
         </div>
@@ -156,7 +156,7 @@ export function TaskEditorFitRow({
     );
 }
 
-export const taskEditorInlineRowControlClassName = 'justify-end gap-1.5 border-0 bg-transparent px-0 py-0 text-sm focus:outline-none [&>svg]:-rotate-90 [&>svg]:text-muted-foreground';
+export const taskEditorInlineRowControlClassName = 'min-h-6 justify-end gap-3 border-0 bg-transparent px-0 py-0 text-sm focus:outline-none [&>svg]:-rotate-90 [&>svg]:text-muted-foreground';
 
 export function TaskEditorFieldRow({
     fieldId,

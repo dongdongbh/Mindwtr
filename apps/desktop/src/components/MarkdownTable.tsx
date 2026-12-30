@@ -26,7 +26,7 @@ export function MarkdownTableHeaderCell({ className, ...props }: ComponentPropsW
 export function MarkdownTableCell({ className, ...props }: ComponentPropsWithoutRef<'td'>) {
     return (
         <td
-            className={cn('border-t border-border/60 px-2.5 py-1.5 text-start align-top [&:not(:first-child)]:border-s', className)}
+            className={cn('border-t border-divider px-2.5 py-1.5 text-start align-top [&:not(:first-child)]:border-s', className)}
             {...props}
         />
     );

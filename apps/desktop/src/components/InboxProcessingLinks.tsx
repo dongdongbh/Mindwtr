@@ -40,7 +40,7 @@ export function InboxProcessingLinks({ t, attachments, onAddLinks }: InboxProces
                         title={attachment.uri}
                         aria-label={`${t('attachments.open')}: ${title}`}
                         onClick={() => { void openLink(attachment); }}
-                        className="flex max-w-full items-center gap-2 rounded px-1 py-1 text-sm text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                        className="selectable-label flex max-w-full items-center gap-2 rounded px-1 py-1 text-sm text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
                     >
                         <LinkIcon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                         <span className="break-all text-left">{title}</span>
@@ -50,7 +50,7 @@ export function InboxProcessingLinks({ t, attachments, onAddLinks }: InboxProces
             <button
                 type="button"
                 onClick={() => setShowPrompt(true)}
-                className="inline-flex items-center gap-1 rounded px-1 py-1 text-xs text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                className="inline-flex min-h-6 items-center gap-1 rounded px-1 py-1 text-xs text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
             >
                 <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                 {t('attachments.addLink')}

@@ -59,13 +59,13 @@ type ChoiceOption<TValue extends string> = {
 const selectedPillClassName = 'border-primary bg-primary text-primary-foreground shadow-sm hover:bg-primary/90';
 
 export const STATUS_TEXT_CLASSES: Record<TaskStatus, string> = {
-    inbox: 'text-[hsl(var(--status-inbox))]',
-    next: 'text-[hsl(var(--status-next))]',
-    waiting: 'text-[hsl(var(--status-waiting))]',
-    someday: 'text-[hsl(var(--status-someday))]',
-    reference: 'text-[hsl(var(--status-reference))]',
-    done: 'text-[hsl(var(--status-done))]',
-    archived: 'text-[hsl(var(--status-archived))]',
+    inbox: 'text-status-inbox',
+    next: 'text-status-next',
+    waiting: 'text-status-waiting',
+    someday: 'text-status-someday',
+    reference: 'text-status-reference',
+    done: 'text-status-done',
+    archived: 'text-status-archived',
 };
 
 
@@ -418,7 +418,7 @@ function ToggleTokenField({
                     }}
                     onBlur={() => setFocused(false)}
                     placeholder={placeholder}
-                    className="text-xs bg-muted/50 border border-border rounded px-2 py-1 w-full text-foreground placeholder:text-muted-foreground"
+                    className="text-xs bg-muted/50 border border-border rounded min-h-6 px-2 py-1 w-full text-foreground placeholder:text-muted-foreground"
                 />
                 <SuggestionList
                     activeIndex={activeIndex}
@@ -436,7 +436,7 @@ function ToggleTokenField({
                             type="button"
                             onClick={() => toggleToken(token, canonicalToken)}
                             className={cn(
-                                'text-[10px] px-2 py-0.5 rounded-full border transition-colors',
+                                'min-h-6 text-[11px] px-2 rounded-full border transition-colors',
                                 isActive
                                     ? selectedPillClassName
                                     : 'bg-transparent border-border text-muted-foreground hover:border-primary/50'
@@ -561,7 +561,7 @@ function AutocompleteTextField({
                     onFocus={() => setFocused(true)}
                     onBlur={() => setFocused(false)}
                     placeholder={placeholder}
-                    className="text-xs bg-muted/50 border border-border rounded px-2 py-1 w-full text-foreground"
+                    className="text-xs bg-muted/50 border border-border rounded min-h-6 px-2 py-1 w-full text-foreground"
                 />
                 {optionCount > 0 && (
                     <div
@@ -886,7 +886,7 @@ export function TimeEstimateField({
                     }
                     onChange(next as TimeEstimate | '');
                 }}
-                className="text-xs bg-muted/50 border border-border rounded px-2 py-1 w-full text-foreground"
+                className="text-xs bg-muted/50 border border-border rounded min-h-6 px-2 py-1 w-full text-foreground"
             >
                 <option value="">{t('common.none')}</option>
                 {
@@ -916,7 +916,7 @@ export function TimeEstimateField({
                     }}
                     placeholder="2h30"
                     aria-label={`${t('task.aria.timeEstimate')} custom`}
-                    className="text-xs bg-muted/50 border border-border rounded px-2 py-1 w-full text-foreground"
+                    className="text-xs bg-muted/50 border border-border rounded min-h-6 px-2 py-1 w-full text-foreground"
                 />
             )}
         </div>
@@ -1013,7 +1013,7 @@ export function TimeSpentField({
                     onChange(Number.isFinite(parsed) && parsed > 0 ? Math.round(parsed) : undefined);
                 }}
                 placeholder={t('taskEdit.timeSpentPlaceholder')}
-                className="text-xs bg-muted/50 border border-border rounded px-2 py-1 w-full text-foreground placeholder:text-muted-foreground"
+                className="text-xs bg-muted/50 border border-border rounded min-h-6 px-2 py-1 w-full text-foreground placeholder:text-muted-foreground"
             />
         </div>
     );

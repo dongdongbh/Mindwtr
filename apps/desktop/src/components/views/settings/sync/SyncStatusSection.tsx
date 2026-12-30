@@ -186,22 +186,18 @@ export function SyncStatusSection({
     };
 
     return (
-        <section className="space-y-3">
-            <h2 className="text-lg font-semibold flex items-center gap-2">
-                <RefreshCw className="w-5 h-5" />
-                {t.syncPreferences}
-            </h2>
-            <div className="bg-card border border-border rounded-lg p-6 space-y-4">
+        <section aria-label={t.syncPreferences}>
+            <div className="bg-card border border-border rounded-lg p-4 space-y-4">
                 <div className="space-y-3">
                     <button data-settings-key="syncPreferences"
                         type="button"
                         onClick={() => setSyncOptionsOpen((prev) => !prev)}
                         aria-expanded={syncOptionsOpen}
-                        className="w-full flex items-start justify-between gap-4 text-left"
+                        className="w-full flex items-center justify-between gap-4 text-left"
                     >
                         <div>
                             <div className="text-sm font-medium">{t.syncPreferences}</div>
-                            <p className="text-xs text-muted-foreground">{t.syncPreferencesDesc}</p>
+                            <p className="mt-1 text-xs text-muted-foreground">{t.syncPreferencesDesc}</p>
                         </div>
                         {syncOptionsOpen ? <ChevronDown className="w-4 h-4 text-muted-foreground shrink-0" /> : <ChevronRight className="w-4 h-4 text-muted-foreground shrink-0" />}
                     </button>
@@ -300,7 +296,7 @@ export function SyncStatusSection({
                             <button data-settings-key="syncHistory"
                                 type="button"
                                 onClick={() => setSyncHistoryOpen((prev) => !prev)}
-                                className="w-full flex items-center justify-between text-left"
+                                className="w-full min-h-6 flex items-center justify-between text-left"
                                 aria-expanded={syncHistoryOpen}
                             >
                                 <span className="text-xs font-medium text-muted-foreground">{t.syncHistory}</span>
@@ -335,7 +331,7 @@ export function SyncStatusSection({
                         <button data-settings-key="recoverySnapshots"
                             type="button"
                             onClick={() => setSnapshotsOpen((prev) => !prev)}
-                            className="w-full flex items-center justify-between text-left"
+                            className="w-full min-h-6 flex items-center justify-between text-left"
                             aria-expanded={snapshotsOpen}
                         >
                             <span className="text-xs font-medium text-muted-foreground">{t.recoverySnapshots}</span>

@@ -33,7 +33,7 @@ import { Attachment,
 import { useDndMonitor } from '@dnd-kit/core';
 import type { DragEndEvent } from '@dnd-kit/core';
 import { SortableContext, verticalListSortingStrategy, horizontalListSortingStrategy, arrayMove } from '@dnd-kit/sortable';
-import { Search, FileText, CheckCircle2, ChevronDown, ChevronRight, Folder, PanelLeftOpen, Plus, X } from 'lucide-react';
+import { Search, FileText, CheckCircle2, CheckSquare, ChevronDown, ChevronRight, Folder, PanelLeftOpen, Plus, X } from 'lucide-react';
 
 import { PromptModal } from '../../PromptModal';
 import { browseForLinkTarget } from '../../../lib/attachment-import';
@@ -45,13 +45,15 @@ import { InlineMarkdown } from '../../Markdown';
 import { useUiStore } from '../../../store/ui-store';
 import { BackToReviewLink } from '../review/BackToReviewLink';
 import { BulkSelectionToolbar } from '../list/BulkSelectionToolbar';
-import { LIST_END_GAP, SortBySelect, VIEW_FILTER_INPUT } from '../list/list-toolbar';
+import { LIST_END_GAP, SortBySelect, ToolbarButton, VIEW_FILTER_INPUT } from '../list/list-toolbar';
 import { sortDoneTasksForListView } from '../list/done-sort';
 import { focusTaskRowWhenMounted, useTaskListScope } from '../list/task-list-scope';
 import { FocusModeFilterChip, ViewChrome, useIsFocusMode } from '../list/ViewChrome';
 import { useTaskSelection } from '../list/useTaskSelection';
 import { ListBulkActions } from '../list/ListBulkActions';
 import { TaskBulkOrganizeModal } from '../list/TaskBulkOrganizeModal';
+import { taskRowEstimate } from '../../../lib/density';
+import { Toolbar } from '../../ui/PageHeader';
 import { cn } from '../../../lib/utils';
 import { reportError } from '../../../lib/report-error';
 import { isImeComposing } from '../../../lib/ime';
@@ -116,7 +118,6 @@ function getSectionNotesPreview(description: string): { preview: string; tooltip
 }
 
 const PROJECT_TASK_VIRTUALIZATION_THRESHOLD = 80;
-const PROJECT_TASK_ROW_ESTIMATE = 88;
 const PROJECT_TASK_VIRTUAL_OVERSCAN = 8;
 const PROJECT_TASK_VIRTUAL_INITIAL_HEIGHT = 720;
 const PROJECT_TASK_TOOLBAR_COLLAPSE_SCROLL_Y = 96;
@@ -202,7 +203,7 @@ export function resolvePinnedRowStart(
     index: number,
     scrollMargin: number,
 ): number {
-    return measuredStart ?? scrollMargin + index * PROJECT_TASK_ROW_ESTIMATE;
+    return measuredStart ?? scrollMargin + index * taskRowEstimate(true);
 }
 
 function ProjectTaskRows({ tasks, renderTask, scrollRef, pinnedTaskId }: ProjectTaskRowsProps) {
@@ -252,7 +253,7 @@ function ProjectTaskRows({ tasks, renderTask, scrollRef, pinnedTaskId }: Project
         enabled: shouldVirtualize,
         count: shouldVirtualize ? tasks.length : 0,
         getScrollElement: () => scrollRef.current,
-        estimateSize: () => PROJECT_TASK_ROW_ESTIMATE,
+        estimateSize: () => taskRowEstimate(true),
         overscan: PROJECT_TASK_VIRTUAL_OVERSCAN,
         getItemKey: (index) => tasks[index]?.id ?? index,
         initialRect: { width: 0, height: PROJECT_TASK_VIRTUAL_INITIAL_HEIGHT },
@@ -261,7 +262,7 @@ function ProjectTaskRows({ tasks, renderTask, scrollRef, pinnedTaskId }: Project
 
     if (!shouldVirtualize) {
         return (
-            <div className="divide-y divide-border/30">
+            <div className="divide-y divide-divider">
                 {tasks.map((task) => renderTask(task))}
             </div>
         );
@@ -277,13 +278,13 @@ function ProjectTaskRows({ tasks, renderTask, scrollRef, pinnedTaskId }: Project
         : Array.from({
             length: Math.min(
                 tasks.length,
-                Math.ceil(PROJECT_TASK_VIRTUAL_INITIAL_HEIGHT / PROJECT_TASK_ROW_ESTIMATE)
+                Math.ceil(PROJECT_TASK_VIRTUAL_INITIAL_HEIGHT / taskRowEstimate(true))
                     + PROJECT_TASK_VIRTUAL_OVERSCAN * 2,
             ),
         }, (_, index) => ({
             index,
             key: tasks[index]?.id ?? index,
-            start: index * PROJECT_TASK_ROW_ESTIMATE,
+            start: index * taskRowEstimate(true),
         }));
     const pinnedTaskIndex = pinnedTaskId
         ? tasks.findIndex((task) => task.id === pinnedTaskId)
@@ -302,7 +303,7 @@ function ProjectTaskRows({ tasks, renderTask, scrollRef, pinnedTaskId }: Project
             },
         ].sort((a, b) => a.index - b.index);
     }
-    const totalSize = rowVirtualizer.getTotalSize() || tasks.length * PROJECT_TASK_ROW_ESTIMATE;
+    const totalSize = rowVirtualizer.getTotalSize() || tasks.length * taskRowEstimate(true);
 
     return (
         <div
@@ -320,7 +321,7 @@ function ProjectTaskRows({ tasks, renderTask, scrollRef, pinnedTaskId }: Project
                         key={virtualRow.key}
                         ref={virtualRows.length > 0 ? rowVirtualizer.measureElement : undefined}
                         data-index={virtualRow.index}
-                        className="absolute left-0 top-0 w-full border-b border-border/30"
+                        className="absolute left-0 top-0 w-full border-b border-divider"
                         style={{
                             transform: `translateY(${virtualRow.start - scrollMargin}px)`,
                         }}
@@ -356,10 +357,10 @@ function ProjectSectionColumn({
             id={id}
             className={cn(
                 'flex w-96 flex-none flex-col self-start rounded-lg border',
-                dashed ? 'border-dashed border-border/70' : 'border-border/60',
+                dashed ? 'border-dashed border-border' : 'border-divider',
             )}
         >
-            <div className="border-b border-border/50 px-3 py-2">{header}</div>
+            <div className="border-b border-divider px-3 py-2">{header}</div>
             {notes}
             {!collapsed && (
                 <div ref={columnScrollRef} data-fold-member={id} className="max-h-[60vh] min-h-[5rem] overflow-y-auto p-3">
@@ -1488,7 +1489,7 @@ export function ProjectWorkspace({
         const renderCompletedTasks = selectionMode ? renderSelectableTasks : renderStaticTasks;
 
         return (
-            <div className="border-b border-border/50">
+            <div className="border-b border-divider">
                 <button
                     type="button"
                     onClick={() => {
@@ -1497,7 +1498,7 @@ export function ProjectWorkspace({
                     }}
                     aria-expanded={!completedTasksCollapsed}
                     data-project-completed-toggle
-                    className="flex w-full items-center justify-between border-b border-border/50 px-3 py-2 text-left text-sm font-semibold text-muted-foreground transition-colors hover:text-foreground"
+                    className="flex w-full items-center justify-between border-b border-divider px-3 py-2 text-left text-sm font-semibold text-muted-foreground transition-colors hover:text-foreground"
                 >
                     <span className="flex items-center gap-2">
                         {completedTasksCollapsed ? (
@@ -1508,7 +1509,7 @@ export function ProjectWorkspace({
                         <CheckCircle2 className="h-4 w-4" />
                         <span>{completedLabel}</span>
                     </span>
-                    <span className="text-xs">{completedProjectTasks.length}</span>
+                    <span className="tabular-nums text-xs">{completedProjectTasks.length}</span>
                 </button>
                 {!completedTasksCollapsed && (
                     <div className="p-3">
@@ -1572,7 +1573,7 @@ export function ProjectWorkspace({
                     onClick={() => toggleSection(group.section)}
                     aria-expanded={!isCollapsed}
                     data-fold-toggle={getSectionContainerId(group.section.id)}
-                    className="project-section-title flex min-w-0 items-center gap-3 text-base font-semibold"
+                    className="project-section-title flex min-h-6 min-w-0 items-center gap-3 text-base font-semibold"
                 >
                     {isCollapsed ? (
                         <ChevronRight className="h-4 w-4 flex-none text-muted-foreground" />
@@ -1580,7 +1581,7 @@ export function ProjectWorkspace({
                         <ChevronDown className="h-4 w-4 flex-none text-muted-foreground" />
                     )}
                     <span className="truncate">{group.section.title}</span>
-                    <span className="rounded-md bg-muted px-2 py-0.5 text-xs text-muted-foreground">{group.tasks.length}</span>
+                    <span className="tabular-nums rounded-md bg-muted px-2 py-0.5 text-xs text-muted-foreground">{group.tasks.length}</span>
                     {sectionFlowLabel && (
                         <span data-section-flow-label className="text-xs font-normal text-muted-foreground">
                             {sectionFlowLabel}
@@ -1708,7 +1709,7 @@ export function ProjectWorkspace({
         };
 
         return (
-            <div className={cn('border-b border-border/50 py-2 space-y-2', compactPadding ? 'px-3' : 'px-1')}>
+            <div className={cn('border-b border-divider py-2 space-y-2', compactPadding ? 'px-3' : 'px-1')}>
                 <textarea
                     autoFocus
                     className="min-h-[90px] w-full resize-y rounded border border-border bg-background p-2 text-xs focus:bg-accent/5 focus:outline-none"
@@ -1772,7 +1773,7 @@ export function ProjectWorkspace({
                         header={(
                             <div className="flex items-center gap-2 text-sm font-semibold">
                                 <span className="truncate">{t('projects.noSection')}</span>
-                                <span className="text-xs text-muted-foreground">
+                                <span className="tabular-nums text-xs text-muted-foreground">
                                     {sectionTaskGroups.unsectioned.length}
                                 </span>
                             </div>
@@ -1793,7 +1794,7 @@ export function ProjectWorkspace({
     const renderProjectSections = (renderTasks: RenderProjectTasks) => {
         if (projectSections.length === 0) {
             return (
-                <div className="space-y-3">
+                <div className="space-y-[calc(var(--section-gap)/2)]">
                     <SectionDropZone
                         id={NO_SECTION_CONTAINER}
                         className={cn('py-1', orderedProjectTasks.length > 0 && 'min-h-[120px]')}
@@ -1812,16 +1813,16 @@ export function ProjectWorkspace({
         }
 
         return (
-            <div className="space-y-3">
+            <div className="space-y-[calc(var(--section-gap)/2)]">
                 {sectionTaskGroups.sections.map((group, index) => {
                     const isCollapsed = Boolean(group.section.isCollapsed);
                     return (
                         <SectionDropZone
                             key={group.section.id}
                             id={getSectionContainerId(group.section.id)}
-                            className="border-b border-border/40 pb-3"
+                            className="border-b border-divider pb-[calc(var(--section-gap)/2)]"
                         >
-                            <div className="border-b border-border/50 px-1 py-3">
+                            <div className="border-b border-divider px-1 py-[calc(var(--section-gap)/2)]">
                                 {renderSectionHeader(group, index, 'vertical')}
                             </div>
                             {renderSectionNotes(group.section, isCollapsed, 'vertical')}
@@ -1840,12 +1841,12 @@ export function ProjectWorkspace({
                 {showUnsectionedGroup && (
                     <SectionDropZone
                         id={NO_SECTION_CONTAINER}
-                        className="border-b border-border/40 pb-3"
+                        className="border-b border-divider pb-[calc(var(--section-gap)/2)]"
                     >
-                        <div className="flex items-center justify-between px-1 py-3">
+                        <div className="flex items-center justify-between px-1 py-[calc(var(--section-gap)/2)]">
                             <div className="flex items-center gap-2 text-sm font-semibold">
                                 <span>{t('projects.noSection')}</span>
-                                <span className="text-xs text-muted-foreground">
+                                <span className="tabular-nums text-xs text-muted-foreground">
                                     {sectionTaskGroups.unsectioned.length}
                                 </span>
                             </div>
@@ -2051,30 +2052,27 @@ export function ProjectWorkspace({
             type="button"
             data-add-task-trigger
             onClick={() => openProjectQuickAdd()}
-            className="inline-flex h-11 shrink-0 items-center gap-2 whitespace-nowrap rounded-lg bg-primary px-5 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+            title={t('projects.addTask')}
+            className="inline-flex h-8 shrink-0 items-center gap-2 whitespace-nowrap rounded-md bg-primary px-3 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
         >
             <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-            {t('projects.addTask')}
+            <span data-toolbar-label>{t('projects.addTask')}</span>
         </button>
     ) : null;
     const selectProjectTasksButton = selectedProject && !isArchivedProject ? (
-        <button
-            type="button"
+        <ToolbarButton
             data-task-selection-toggle
+            active={selectionMode}
+            aria-pressed={selectionMode}
+            icon={<CheckSquare className="h-3.5 w-3.5" aria-hidden="true" />}
             onClick={() => {
                 captureProjectScrollBeforeLayoutChange();
                 if (selectionMode) exitSelectionMode();
                 else setSelectionMode(true);
             }}
-            className={cn(
-                'h-8 whitespace-nowrap rounded-md border px-2.5 text-xs font-medium transition-colors focus:outline-none focus:ring-2 focus:ring-primary/40',
-                selectionMode
-                    ? 'border-primary bg-primary/10 text-primary'
-                    : 'border-border bg-background text-muted-foreground hover:bg-muted/40 hover:text-foreground',
-            )}
         >
             {selectionMode ? t('bulk.exitSelect') : t('bulk.select')}
-        </button>
+        </ToolbarButton>
     ) : null;
     const completedControlLabel = showCompletedTasks
         ? resolveText('common.hideCompleted', 'Hide completed')
@@ -2108,7 +2106,7 @@ export function ProjectWorkspace({
         <button
             type="button"
             onClick={onToggleProjectsSidebar}
-            className="inline-flex h-9 w-9 flex-none items-center justify-center rounded-md border border-border bg-background text-muted-foreground transition-colors hover:bg-muted/40 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+            className="inline-flex h-8 w-8 flex-none items-center justify-center rounded-md border border-border bg-background text-muted-foreground transition-colors hover:bg-muted/40 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
             title={`${expandProjectsSidebarLabel} (${projectsPanelShortcutLabel()})`}
             aria-label={expandProjectsSidebarLabel}
             aria-expanded={false}
@@ -2133,7 +2131,7 @@ export function ProjectWorkspace({
                         onChange={(event) => setSearchQuery(event.target.value)}
                         className={cn(
                             VIEW_FILTER_INPUT,
-                            'min-w-0 pl-10',
+                            'min-w-0 pl-9',
                             searchQuery && 'pr-9',
                         )}
                     />
@@ -2162,10 +2160,10 @@ export function ProjectWorkspace({
                             ref={projectScrollRef}
                             data-project-scroll-container
                             onScroll={handleProjectScroll}
-                            className="flex-1 min-h-0 overflow-y-auto pr-2"
+                            className="flex-1 min-h-0 overflow-y-auto -me-2 pe-2"
                         >
                             {(isCreatingProject || isProjectDeleting || isAreaCreating) && (
-                                <div className="mb-4 rounded-lg border border-border/60 bg-muted/30 px-3 py-2 text-xs text-muted-foreground">
+                                <div className="mb-4 rounded-lg border border-divider bg-muted/30 px-3 py-2 text-xs text-muted-foreground">
                                     {tFallback(t, 'common.loading', 'Loading...')}
                                 </div>
                             )}
@@ -2291,9 +2289,9 @@ export function ProjectWorkspace({
                                     data-project-notes-disclosure
                                     aria-expanded={projectNotesExpanded}
                                     onClick={() => setProjectNotesOpen(selectedProject.id, !projectNotesExpanded)}
-                                    className="flex h-12 w-full items-center justify-between border-b border-border/50 px-1 text-left text-base font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                                    className="flex h-9 w-full items-center justify-between border-b border-divider px-1 text-left text-sm font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
                                 >
-                                    <span className="inline-flex items-center gap-3"><FileText className="h-5 w-5" aria-hidden="true" />{t('project.notes')}</span>
+                                    <span className="inline-flex items-center gap-2"><FileText className="h-4 w-4" aria-hidden="true" />{t('project.notes')}</span>
                                     {projectNotesExpanded
                                         ? <ChevronDown className="h-4 w-4" aria-hidden="true" />
                                         : <ChevronRight className="h-4 w-4" aria-hidden="true" />}
@@ -2323,30 +2321,27 @@ export function ProjectWorkspace({
                                 )}
                             </ViewChrome>
 
-                            <section className={isFocusMode ? 'pb-4 pt-3' : 'py-4'}>
+                            <section className={isFocusMode ? 'pb-4 pt-3' : 'pb-4'}>
                                 <div
                                     data-project-task-toolbar
                                     data-compact={projectTaskToolbarCompact ? 'true' : 'false'}
                                     hidden={isFocusMode && !selectionMode && !hasProjectSearch}
                                     className={cn(
-                                        'sticky top-0 z-20 -mx-2 mb-4 bg-background/95 px-2 shadow-sm backdrop-blur transition-[padding] duration-150 supports-[backdrop-filter]:bg-background/85',
+                                        'sticky top-0 z-20 -mx-2 bg-background/95 px-2 shadow-sm backdrop-blur transition-[padding] duration-150 supports-[backdrop-filter]:bg-background/85',
                                         projectTaskToolbarCompact ? 'py-2' : 'py-3',
                                     )}
                                 >
                                     <FocusModeFilterChip active={hasProjectSearch} onClear={() => setSearchQuery('')} t={t} />
                                     <ViewChrome>
-                                        <div
-                                            className="flex flex-wrap items-center justify-between gap-3"
-                                            data-project-task-toolbar-row
-                                        >
+                                        <Toolbar data-project-task-toolbar-row>
                                             <div
-                                                className="flex min-w-[160px] flex-1 items-center gap-3"
+                                                className="toolbar-row__search flex items-center"
                                                 data-project-task-primary-controls
                                             >
                                                 {projectSearch}
                                             </div>
                                             <div
-                                                className="flex min-w-0 max-w-full flex-wrap items-center justify-end gap-2"
+                                                className="flex items-center gap-1.5"
                                                 data-project-task-secondary-controls
                                             >
                                                 <fieldset
@@ -2365,7 +2360,7 @@ export function ProjectWorkspace({
                                                 {selectProjectTasksButton}
                                                 {projectTaskToolbarMenu}
                                             </div>
-                                        </div>
+                                        </Toolbar>
                                     </ViewChrome>
                                     {selectionMode && (
                                         <div className="mt-3 space-y-3">
@@ -2410,7 +2405,7 @@ export function ProjectWorkspace({
                             </section>
 
                             {projectReferenceTasks.length > 0 && (
-                                <section data-project-reference-tasks className="border-t border-border/50 py-5">
+                                <section data-project-reference-tasks className="border-t border-divider py-5">
                                     <div className="mb-3 flex items-center justify-between">
                                         <div className="text-xs uppercase tracking-wider text-muted-foreground">
                                             {t('status.reference')} ({projectReferenceTasks.length})
@@ -2419,17 +2414,17 @@ export function ProjectWorkspace({
                                     {hasProjectSections ? (
                                         <div className="space-y-3">
                                             {referenceTaskGroups.map((group) => (
-                                                <div key={group.id} className="rounded-lg border border-border/60">
-                                                    <h3 className="flex items-center gap-2 border-b border-border/50 px-3 py-2 text-sm font-semibold">
+                                                <div key={group.id} className="rounded-lg border border-divider">
+                                                    <h3 className="flex items-center gap-2 border-b border-divider px-3 py-2 text-sm font-semibold">
                                                         <span>{group.title}</span>
-                                                        <span className="text-xs text-muted-foreground">{group.tasks.length}</span>
+                                                        <span className="tabular-nums text-xs text-muted-foreground">{group.tasks.length}</span>
                                                     </h3>
                                                     <div className="p-3">{renderStaticTasks(group.tasks)}</div>
                                                 </div>
                                             ))}
                                         </div>
                                     ) : (
-                                        <div className="border-t border-border/40">
+                                        <div className="border-t border-divider">
                                             {renderStaticTasks(projectReferenceTasks)}
                                         </div>
                                     )}
@@ -2439,7 +2434,7 @@ export function ProjectWorkspace({
                         </div>
                     ) : (
                         <div className="flex flex-1 items-center justify-center p-6 text-muted-foreground">
-                            <div className="border border-dashed border-border/70 px-10 py-12 text-center">
+                            <div className="border border-dashed border-border px-10 py-12 text-center">
                                 <Folder className="mx-auto mb-4 h-12 w-12 opacity-25" />
                                 <p>{t('projects.selectProject')}</p>
                             </div>

@@ -1188,11 +1188,11 @@ describe('TaskItemFieldRenderer date clear buttons', () => {
         const selectedStatus = getByRole('button', { name: 'Inbox' });
         expect(selectedStatus).toHaveAttribute('aria-pressed', 'true');
 
-        expect(selectedStatus.querySelector('.lucide-inbox')).toHaveClass('text-[hsl(var(--status-inbox))]');
+        expect(selectedStatus.querySelector('.lucide-inbox')).toHaveClass('text-status-inbox');
         expect(selectedStatus).not.toHaveClass('bg-primary');
         expect(selectedStatus.lastElementChild).toHaveClass('lucide-check');
         expect(getByRole('button', { name: 'Archived' })).toBeInTheDocument();
-        expect(statusGroup.querySelectorAll('svg[class*="--status-"]')).toHaveLength(7);
+        expect(statusGroup.querySelectorAll('svg[class*="text-status-"]')).toHaveLength(7);
         expect(getByRole('button', { name: 'Someday' }).querySelector('[class*="lucide-calendar"]')).toBeNull();
         expect(getByRole('button', { name: 'Next' }).querySelector('.lucide-arrow-right')).not.toBeNull();
 

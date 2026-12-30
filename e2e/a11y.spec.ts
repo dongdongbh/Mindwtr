@@ -28,28 +28,6 @@ type ContrastViolation = {
 };
 
 
-const KNOWN_CONTRAST_VIOLATIONS = new Set<string>([
-
-    'light | color-contrast | #228145 on #e0ede5',
-    'material3-light | color-contrast | #228145 on #e0ede5',
-    'nord | color-contrast | #77c591 on #3f4f55',
-    'nord | color-contrast | #77c591 on #43545b',
-    'sepia | color-contrast | #3e743e on #dbdbc2',
-    'sepia | color-contrast | #3e743e on #dee0c9',
-    'sepia | color-contrast | #3e743e on #e0e1cc',
-    'sepia | color-contrast | #886134 on #e9dec8',
-    'catppuccin-macchiato | color-contrast | #a5adcb on #494d64',
-    'dracula | color-contrast | #bd93f9 on #3b3c4f',
-
-    'light | color-contrast | #9d6607 on #f1f5f9',
-    'material3-light | color-contrast | #9d6607 on #f1f5f9',
-
-    'light | color-contrast | #0b64f4 on #e7f0fe',
-    'material3-light | color-contrast | #0b64f4 on #e7f0fe',
-]);
-
-const seenViolationKeys = new Set<string>();
-
 type AxeContrastNode = {
     selector: string;
     fgColor: string;
@@ -90,7 +68,6 @@ const runAxeContrast = async (page: Page, theme: string, context: string): Promi
 
     return nodes.map(({ rule, selector, fgColor, bgColor, contrastRatio }: AxeContrastNode & { rule: string }) => {
         const key = `${theme} | ${rule} | ${fgColor} on ${bgColor}`;
-        seenViolationKeys.add(key);
         return { key, detail: `${key} — ratio ${contrastRatio} at ${context} ${selector}` };
     });
 };
@@ -131,12 +108,16 @@ for (const theme of THEMES) {
         await openDailyReview(page);
         found.push(...await runAxeContrast(page, contrastTheme, 'daily-review'));
 
-        const unlisted = [...new Set(
-            found
-                .filter((violation) => !KNOWN_CONTRAST_VIOLATIONS.has(violation.key))
-                .map((violation) => violation.detail),
-        )];
-        expect(unlisted).toEqual([]);
+        await page.goto('/?view=board');
+        await expect(page.getByText('A11y due today', { exact: true }).first()).toBeVisible();
+        found.push(...await runAxeContrast(page, contrastTheme, 'board'));
+
+        await page.goto('/?view=next');
+        await page.getByText('A11y focus item', { exact: true }).dblclick();
+        await expect(page.getByRole('group', { name: 'Task status' }).or(page.getByRole('button', { name: /^Status/ })).first()).toBeVisible();
+        found.push(...await runAxeContrast(page, contrastTheme, 'editor'));
+
+        expect([...new Set(found.map((violation) => violation.detail))]).toEqual([]);
     });
 }
 
@@ -164,10 +145,6 @@ for (const theme of THEMES) {
         expect(failures).toEqual([]);
     });
 }
-
-test('keeps no stale entries in the known contrast violations', () => {
-    expect([...KNOWN_CONTRAST_VIOLATIONS].filter((key) => !seenViolationKeys.has(key))).toEqual([]);
-});
 
 const runAxeLabelRule = async (page: Page): Promise<string[]> => {
     await page.addScriptTag({ content: axeSource });

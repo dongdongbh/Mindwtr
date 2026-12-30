@@ -536,7 +536,7 @@ export function DateField({
                             aria-expanded={isCalendarOpen}
                             onMouseDown={keepFieldFocus}
                             onClick={openCalendar}
-                            className="absolute right-1 top-1/2 -translate-y-1/2 rounded p-1 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                            className="absolute right-1 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
                         >
                             <CalendarDays className="h-3.5 w-3.5" aria-hidden="true" />
                         </button>
@@ -588,7 +588,7 @@ export function DateField({
                     role={calendarInline ? 'group' : 'dialog'}
                     aria-label={calendarAriaLabel}
                     className={calendarInline
-                        ? cn('flex rounded-md border border-border/70', menuCard && 'mt-2')
+                        ? cn('flex rounded-md border border-border', menuCard && 'mt-2')
                         : 'fixed z-50 flex rounded-lg border border-border bg-popover text-popover-foreground shadow-lg'}
                     style={calendarInline ? undefined : { top: calendarPosition.top, left: calendarPosition.left }}
                 >

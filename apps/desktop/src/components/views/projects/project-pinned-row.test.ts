@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
+import { taskRowEstimate } from '../../../lib/density';
 import { resolvePinnedRowStart } from './ProjectWorkspace';
 
-const ESTIMATE = 88;
+const ESTIMATE = taskRowEstimate(true);
 
 describe('pinned row placement in a virtualized project list (#916)', () => {
     it('uses the offset the virtualizer holds once rows have been measured', () => {

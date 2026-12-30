@@ -74,10 +74,10 @@ describe('ProjectDetailsHeader', () => {
     });
 
     it('grows a wrapped title when its available width changes and releases the observer', () => {
-        let resize: (() => void) | undefined;
+        const resizes: (() => void)[] = [];
         const disconnect = vi.fn();
         vi.stubGlobal('ResizeObserver', class {
-            constructor(callback: ResizeObserverCallback) { resize = () => callback([], {} as ResizeObserver); }
+            constructor(callback: ResizeObserverCallback) { resizes.push(() => callback([], {} as ResizeObserver)); }
             observe = vi.fn();
             disconnect = disconnect;
         });
@@ -91,10 +91,10 @@ describe('ProjectDetailsHeader', () => {
             const title = screen.getByRole('textbox', { name: 'Project title' });
             Object.defineProperty(title, 'clientWidth', { configurable: true, value: 200 });
             Object.defineProperty(title, 'scrollHeight', { configurable: true, value: 96 });
-            act(() => resize?.());
+            act(() => resizes.forEach((resize) => resize()));
             expect(title).toHaveStyle({ height: '96px' });
             view.unmount();
-            expect(disconnect).toHaveBeenCalledOnce();
+            expect(disconnect).toHaveBeenCalledTimes(resizes.length);
         } finally {
             vi.unstubAllGlobals();
         }
@@ -395,7 +395,7 @@ describe('ProjectDetailsHeader', () => {
         expect(header).not.toHaveClass('z-30');
     });
 
-    it('uses a container-responsive header layout so actions cannot hide long project titles', () => {
+    it('keeps a long project title whole beside the project actions', () => {
         render(
             <ProjectDetailsHeader
                 project={buildProject()}
@@ -418,14 +418,11 @@ describe('ProjectDetailsHeader', () => {
 
         const title = screen.getByDisplayValue('A very long project name that should keep the whole details-column width');
         const header = title.closest('.project-details-header');
-        const actions = header?.querySelector('.project-details-header__actions');
-
         expect(header).not.toBeNull();
         expect(header).toHaveClass('project-details-header');
-        expect(title).toHaveClass('project-details-header__titleInput');
         expect(title).toHaveClass('break-words');
         expect(title).not.toHaveClass('truncate');
-        expect(actions).not.toBeNull();
+        expect(screen.getByRole('button', { name: 'More options: A very long project name that should keep the whole details-column width' }).closest('.toolbar-row')).toContainElement(title);
     });
 });
 

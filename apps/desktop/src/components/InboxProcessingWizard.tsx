@@ -459,7 +459,7 @@ export const InboxProcessingWizard = memo(function InboxProcessingWizard({
     return (
         <div ref={panelRef} className="bg-card border border-border rounded-xl overflow-visible">
             {            }
-            <div className="flex items-center justify-between px-5 py-3.5">
+            <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 px-6 py-2.5">
                 <div className="flex items-center gap-2.5">
                     {canGoBack && (
                         <button
@@ -471,11 +471,11 @@ export const InboxProcessingWizard = memo(function InboxProcessingWizard({
                             <ChevronLeft className="w-4 h-4" />
                         </button>
                     )}
-                    <h3 className="font-semibold text-[15px] inline-flex items-center gap-2">
+                    <h3 className="font-semibold text-[15px] inline-flex items-center gap-2 whitespace-nowrap">
                         <ClipboardList className="w-4 h-4 text-muted-foreground" aria-hidden="true" />
                         {t('process.title')}
                     </h3>
-                    <span className="text-[11px] font-medium text-primary bg-primary/10 px-2.5 py-0.5 rounded-full">
+                    <span className="tabular-nums whitespace-nowrap text-[11px] font-medium text-primary bg-primary/10 px-2.5 py-0.5 rounded-full">
                         {remainingCount} {t('process.remaining')}
                     </span>
                 </div>
@@ -486,7 +486,7 @@ export const InboxProcessingWizard = memo(function InboxProcessingWizard({
                                 type="button"
                                 onClick={() => onModeChange('guided')}
                                 className={cn(
-                                    'px-2.5 py-1 rounded-md text-xs font-medium transition-colors',
+                                    'min-h-6 px-2.5 py-1 rounded-md text-xs font-medium transition-colors',
                                     processingMode === 'guided'
                                         ? 'bg-primary text-primary-foreground'
                                         : 'text-muted-foreground hover:text-foreground'
@@ -498,7 +498,7 @@ export const InboxProcessingWizard = memo(function InboxProcessingWizard({
                                 type="button"
                                 onClick={() => onModeChange('quick')}
                                 className={cn(
-                                    'px-2.5 py-1 rounded-md text-xs font-medium transition-colors',
+                                    'min-h-6 px-2.5 py-1 rounded-md text-xs font-medium transition-colors',
                                     processingMode === 'quick'
                                         ? 'bg-primary text-primary-foreground'
                                         : 'text-muted-foreground hover:text-foreground'
@@ -511,13 +511,15 @@ export const InboxProcessingWizard = memo(function InboxProcessingWizard({
                     <button
                         type="button"
                         onClick={handleSkip}
-                        className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground transition-colors"
+                        className="flex min-h-6 items-center gap-1 text-xs text-muted-foreground hover:text-foreground transition-colors"
                     >
                         {t('inbox.skip')} <ArrowRight className="w-3.5 h-3.5" />
                     </button>
                     <button
+                        type="button"
                         onClick={() => setIsProcessing(false)}
-                        className="text-muted-foreground hover:text-foreground"
+                        aria-label={t('common.close')}
+                        className="hit-area text-muted-foreground hover:text-foreground"
                     >
                         <X className="w-4 h-4" />
                     </button>
@@ -527,7 +529,7 @@ export const InboxProcessingWizard = memo(function InboxProcessingWizard({
             <div className="h-px bg-border" />
 
             {          }
-            <div className="px-6 py-5 space-y-5">
+            <div className="px-6 pb-5 pt-4 space-y-4">
                 {                    }
                 <div className="flex items-center justify-center gap-1.5">
                     <span className="w-1.5 h-1.5 rounded-full bg-primary" />
@@ -563,6 +565,7 @@ export const InboxProcessingWizard = memo(function InboxProcessingWizard({
                             </label>
                             <input
                                 ref={titleInputRef}
+                                aria-label={t(convertToProject ? 'projects.projectName' : 'taskEdit.titleLabel')}
                                 value={convertToProject ? projectName : processingTitle}
                                 onChange={(e) => (convertToProject ? setProjectName : setProcessingTitle)(e.target.value)}
                                 className="w-full bg-muted/50 border border-border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-primary/40 focus:outline-none"
@@ -572,6 +575,7 @@ export const InboxProcessingWizard = memo(function InboxProcessingWizard({
                         <div className="space-y-1">
                             <label className="text-[11px] text-muted-foreground font-medium">{t('taskEdit.descriptionLabel')}</label>
                             <textarea
+                                aria-label={t('taskEdit.descriptionLabel')}
                                 value={processingDescription}
                                 onChange={(e) => setProcessingDescription(e.target.value)}
                                 onPaste={(event) => pasteRichNote(event, onImportPastedImage)}
@@ -667,7 +671,7 @@ export const InboxProcessingWizard = memo(function InboxProcessingWizard({
             {processingStep === 'refine' && (
                 <>
                     <div className="h-px bg-border -mx-6" />
-                    <div className="flex items-center justify-between -mx-6 -mb-5 px-5 py-3.5">
+                    <div className="flex items-center justify-between -mx-6 !mt-0 !-mb-5 px-6 py-2.5">
                         <button
                             onClick={() => handleNotActionable('trash')}
                             className="flex items-center gap-2 px-4 py-2 rounded-lg bg-destructive/10 text-destructive text-sm font-medium hover:bg-destructive/20 transition-colors"

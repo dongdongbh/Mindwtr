@@ -88,7 +88,7 @@ export function MarkdownFormatToolbar({
     }, [getSelection, onApplyAction, restoreSelection]);
 
     return (
-        <div className={cn('flex flex-wrap items-center gap-1.5 rounded-lg border border-border/70 bg-muted/20 px-2 py-1', className)}>
+        <div className={cn('flex flex-wrap items-center gap-1.5 rounded-lg border border-border bg-muted/20 px-2 py-1', className)}>
             {MARKDOWN_TOOLBAR_ACTIONS.map((action) => (
                 <button
                     key={action.id}
@@ -106,7 +106,7 @@ export function MarkdownFormatToolbar({
                 </button>
             ))}
 
-            <div className="h-5 w-px bg-border/80" />
+            <div className="h-5 w-px bg-divider" />
 
             <button
                 type="button"

@@ -343,8 +343,8 @@ describe('DailyReviewGuideModal', () => {
 
         render(<DailyReviewGuideModal onClose={vi.fn()} />);
 
-        const stepHeading = screen.getByRole('heading', { level: 3, name: "Today's Focus" });
-        expect(stepHeading.parentElement).toHaveTextContent(new RegExp(`0 / ${limit}$`));
+        expect(screen.getAllByRole('heading', { name: "Today's Focus" })).toHaveLength(1);
+        expect(screen.getByRole('dialog')).toHaveTextContent(`0 / ${limit}`);
     });
 
     it('refreshes review buckets when the open review crosses local midnight', () => {

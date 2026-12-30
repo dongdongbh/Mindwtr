@@ -321,7 +321,7 @@ export function DestinationSelector({
                     }
                 }}
                 className={cn(
-                    'flex w-full items-center justify-between rounded border border-border bg-muted/50 px-2 py-1 text-xs text-foreground',
+                    'flex min-h-7 w-full items-center justify-between rounded border border-border bg-muted/50 px-2 py-1 text-xs text-foreground',
                     'disabled:cursor-not-allowed disabled:opacity-50',
                     controlClassName,
                 )}

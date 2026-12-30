@@ -22,7 +22,7 @@ export function BulkSelectionToolbar({
 
     return (
         <div className="flex flex-col gap-2 rounded-lg border border-border bg-muted/30 px-3 py-2 sm:flex-row sm:items-center sm:justify-between">
-            <div className="text-xs font-medium text-muted-foreground">
+            <div className="tabular-nums text-xs font-medium text-muted-foreground">
                 {selectionCount} {t('bulk.selected')} - {formatListItemCount(totalCount, 'task', t)}
             </div>
             <div className="flex flex-wrap gap-2">
@@ -30,7 +30,7 @@ export function BulkSelectionToolbar({
                     type="button"
                     onClick={onSelectAll}
                     disabled={totalCount === 0 || allSelected}
-                    className="rounded-md border border-border bg-background px-2.5 py-1 text-xs font-medium text-foreground transition-colors hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50"
+                    className="rounded-md border border-border bg-background min-h-6 px-2.5 py-1 text-xs font-medium text-foreground transition-colors hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50"
                 >
                     {selectAllLabel}
                 </button>
@@ -38,7 +38,7 @@ export function BulkSelectionToolbar({
                     type="button"
                     onClick={onClearSelection}
                     disabled={selectionCount === 0}
-                    className="rounded-md border border-border bg-background px-2.5 py-1 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50"
+                    className="rounded-md border border-border bg-background min-h-6 px-2.5 py-1 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50"
                 >
                     {clearSelectionLabel}
                 </button>

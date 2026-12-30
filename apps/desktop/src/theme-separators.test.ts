@@ -3,8 +3,9 @@ import { join } from 'node:path';
 import { expect, it } from 'vitest';
 
 const css = readFileSync(join(process.cwd(), 'src/index.css'), 'utf8');
-const projectWorkspace = readFileSync(join(process.cwd(), 'src/components/views/projects/ProjectWorkspace.tsx'), 'utf8');
 const oledBlock = css.slice(css.indexOf(':root.theme-oled {')).split('}')[0];
+
+const DIVIDER = /--divider: var\(--border\)(?: \/ ([\d.]+))?;/;
 
 const readColor = (name: string): number[] => {
     const [hue, saturation, lightness] = oledBlock
@@ -26,7 +27,7 @@ const luminance = (color: number[]): number => {
 };
 
 it('keeps the lines between tasks visible in the OLED theme', () => {
-    const opacity = Number(projectWorkspace.match(/divide-y divide-border\/(\d+)/)![1]) / 100;
+    const opacity = Number((oledBlock.match(DIVIDER) ?? css.match(DIVIDER))![1] ?? 1);
     const background = readColor('background');
     const separator = readColor('border').map((channel, index) => channel * opacity + background[index] * (1 - opacity));
     const contrast = (luminance(separator) + 0.05) / (luminance(background) + 0.05);

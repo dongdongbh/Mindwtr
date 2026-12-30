@@ -192,7 +192,7 @@ export function Markdown({ markdown, className }: { markdown: string; className?
         }
 
         if (HORIZONTAL_RULE_RE.test(line.trim())) {
-            blocks.push(<hr key={`hr-${i}`} className="border-border/70 my-2" />);
+            blocks.push(<hr key={`hr-${i}`} className="border-border my-2" />);
             i += 1;
             continue;
         }

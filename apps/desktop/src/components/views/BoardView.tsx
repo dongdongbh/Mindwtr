@@ -38,6 +38,8 @@ import { usePerformanceMonitor } from '../../hooks/usePerformanceMonitor';
 import { checkBudget } from '../../config/performanceBudgets';
 import { isTaskVisibleInArea, projectMatchesAreaFilterSelection } from '@mindwtr/core';
 import { useAreaVisibility } from '../../hooks/useVisibleTaskContext';
+import { PageHeader } from '../ui/PageHeader';
+import { cn } from '../../lib/utils';
 import { usePersistedViewState } from '../../hooks/usePersistedViewState';
 import { useTaskListScope } from './list/task-list-scope';
 import { planKeyboardMove } from '../../lib/keyboard-reorder';
@@ -102,7 +104,6 @@ function DroppableColumn({
     emptyState,
     onQuickAdd,
     dragLabel,
-    compact,
     folded,
     onToggleFold,
     showColumnLabel,
@@ -115,7 +116,6 @@ function DroppableColumn({
     emptyState: { title: string; body: string; action: string };
     onQuickAdd: (status: TaskStatus) => void;
     dragLabel: string;
-    compact?: boolean;
     folded: boolean;
     onToggleFold: (status: TaskStatus) => void;
     showColumnLabel: string;
@@ -131,13 +131,13 @@ function DroppableColumn({
             aria-label={toggleLabel}
             title={toggleLabel}
             className={folded
-                ? 'flex h-full w-full flex-col items-center gap-3 rounded-b-xl px-1 py-3 text-muted-foreground hover:bg-muted/40 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50'
-                : 'shrink-0 rounded p-1 text-muted-foreground/70 hover:bg-muted/50 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50'}
+                ? 'flex h-full w-full flex-col items-center gap-3 rounded-b-lg px-1 py-3 text-muted-foreground hover:bg-muted/40 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50'
+                : 'hit-area shrink-0 rounded p-1 text-muted-foreground/70 hover:bg-muted/50 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50'}
         >
             {folded ? (
                 <>
                     <ChevronsLeftRight className="h-4 w-4 shrink-0" aria-hidden="true" />
-                    <span className="text-[11px] font-medium bg-muted/60 px-1.5 py-0.5 rounded-full">{taskCount}</span>
+                    <span className="tabular-nums text-[11px] font-medium bg-muted/60 px-1.5 py-0.5 rounded-full">{taskCount}</span>
                     <span className="text-sm font-semibold text-foreground [writing-mode:vertical-rl] whitespace-nowrap">{label}</span>
                 </>
             ) : (
@@ -146,24 +146,20 @@ function DroppableColumn({
         </button>
     );
 
-    const columnPadding = compact ? 'px-2 pt-2' : 'px-3 pt-3';
-    const headerMargin = compact ? 'mb-3' : 'mb-4';
-    const listSpacing = compact ? 'space-y-2' : 'space-y-3';
-    const columnMinWidth = compact ? 'min-w-[36ch]' : 'min-w-[40ch]';
-    const frame = `flex flex-col h-full bg-muted/20 rounded-xl border border-border/30 border-t-[3px] ${STATUS_BORDER[id]}`;
+    const frame = `flex flex-col h-full bg-muted/20 rounded-lg border border-divider border-t-[3px] ${STATUS_BORDER[id]}`;
 
     return (
         <div
             ref={setNodeRef}
             className={folded
                 ? `${frame} w-11 flex-none ${isOver ? 'ring-2 ring-primary/50' : ''}`
-                : `${frame} ${columnMinWidth} flex-1 ${columnPadding}`}
+                : `${frame} min-w-[var(--board-column)] flex-1 px-2 pt-2`}
         >
-            <div className={folded ? 'contents' : `${headerMargin} flex items-center gap-1`}>
+            <div className={folded ? 'contents' : 'mb-2 flex items-center gap-1 px-1'}>
                 {folded ? null : (
                     <h3 className="font-semibold flex flex-1 items-center justify-between text-sm">
                         {label}
-                        <span className="text-[11px] font-medium bg-muted/60 px-2 py-0.5 rounded-full text-muted-foreground">{taskCount}</span>
+                        <span className="tabular-nums text-[11px] font-medium bg-muted/60 px-2 py-0.5 rounded-full text-muted-foreground">{taskCount}</span>
                     </h3>
                 )}
                 {toggleButton}
@@ -175,7 +171,7 @@ function DroppableColumn({
                     role="list"
                     aria-label={`${label} tasks list`}
                 >
-                    <div data-list-end className={`${listSpacing} ${LIST_END_GAP}`}>
+                    <div data-list-end className={`space-y-card-gap ${LIST_END_GAP}`}>
                     {tasks.length === 0 ? (
                         <div className="flex flex-col items-center justify-center text-center text-xs text-muted-foreground py-6 px-2 gap-2">
                             <div className="text-sm font-medium text-foreground">{emptyState.title}</div>
@@ -183,7 +179,7 @@ function DroppableColumn({
                             <button
                                 type="button"
                                 onClick={() => onQuickAdd(id)}
-                                className="mt-1 text-xs px-2 py-1 rounded bg-primary text-primary-foreground hover:bg-primary/90 transition-colors"
+                                className="mt-1 min-h-6 text-xs px-2 py-1 rounded bg-primary text-primary-foreground hover:bg-primary/90 transition-colors"
                             >
                                 {emptyState.action}
                             </button>
@@ -215,7 +211,7 @@ function DraggableTask({ task, dragLabel }: { task: Task; dragLabel: string }) {
 
     if (isDragging) {
         return (
-            <div ref={setNodeRef} style={style} className="opacity-50" role="listitem">
+            <div ref={setNodeRef} style={style} className="board-card opacity-50" role="listitem">
                 <TaskItem
                     task={task}
                     readOnly={task.status === 'done'}
@@ -231,7 +227,7 @@ function DraggableTask({ task, dragLabel }: { task: Task; dragLabel: string }) {
     }
 
     return (
-        <div ref={setNodeRef} style={style} className="touch-none" role="listitem">
+        <div ref={setNodeRef} style={style} className="board-card touch-none" role="listitem">
             <TaskItem
                 task={task}
                 readOnly={task.status === 'done'}
@@ -245,7 +241,7 @@ function DraggableTask({ task, dragLabel }: { task: Task; dragLabel: string }) {
                         {...listeners}
                         {...attributes}
                         onClick={(event) => event.stopPropagation()}
-                        className="text-muted-foreground/70 hover:text-foreground p-1 rounded hover:bg-muted/50 cursor-grab active:cursor-grabbing"
+                        className="hit-area text-muted-foreground/70 hover:text-foreground p-1 rounded hover:bg-muted/50 cursor-grab active:cursor-grabbing"
                         aria-label={dragLabel}
                         title={dragLabel}
                     >
@@ -274,7 +270,6 @@ export function BoardView() {
     );
     const { t } = useLanguage();
     const sortBy = resolveNonDoneTaskSortBy(settings?.taskSortBy, settings);
-    const isDense = (settings?.appearance?.density ?? 'comfortable') !== 'comfortable';
 
     const [activeTask, setActiveTask] = React.useState<Task | null>(null);
     const [computeSequential, setComputeSequential] = React.useState(false);
@@ -689,27 +684,8 @@ export function BoardView() {
     return (
         <ErrorBoundary>
             <div className="flex h-full min-h-0 flex-col">
-                <div className="shrink-0 px-4 pb-4">
-                    <div className="flex items-center justify-between">
-                        <div className="flex items-center gap-3">
-                            <h2 className="text-3xl font-bold tracking-tight">{t('board.title')}</h2>
-                            <span className="text-xs text-muted-foreground">
-                                {formatListItemCount(filteredTasks.length, 'task', t)}
-                            </span>
-                        </div>
-                        <div className="flex items-center gap-2">
-                            <ToolbarButton
-                                active={showFiltersPanel || hasBoardFilters}
-                                onClick={() => setPersistedViewState((current) => ({ ...current, filtersOpen: !current.filtersOpen }))}
-                                aria-expanded={showFiltersPanel}
-                                aria-controls="board-filters-panel"
-                                icon={<Filter className="h-3.5 w-3.5" aria-hidden="true" />}
-                            >
-                                {t('filters.label')}
-                            </ToolbarButton>
-                        </div>
-                    </div>
-                    <div className="mt-3">
+                <div className="shrink-0 pb-section">
+                    <PageHeader title={t('board.title')} meta={formatListItemCount(filteredTasks.length, 'task', t)}>
                         <input
                             type="text"
                             data-view-filter-input
@@ -717,9 +693,19 @@ export function BoardView() {
                             aria-label={searchTasksLabel}
                             value={searchQuery}
                             onChange={(event) => setSearchQuery(event.target.value)}
-                            className={VIEW_FILTER_INPUT}
+                            className={cn(VIEW_FILTER_INPUT, 'w-64')}
                         />
-                    </div>
+                        <ToolbarButton
+                            active={showFiltersPanel || hasBoardFilters}
+                            value={activeFilterChips.map((chip) => chip.label).join(', ')}
+                            onClick={() => setPersistedViewState((current) => ({ ...current, filtersOpen: !current.filtersOpen }))}
+                            aria-expanded={showFiltersPanel}
+                            aria-controls="board-filters-panel"
+                            icon={<Filter className="h-3.5 w-3.5" aria-hidden="true" />}
+                        >
+                            {t('filters.label')}
+                        </ToolbarButton>
+                    </PageHeader>
                     {sortBy !== 'default' && (
                         <p className="mt-2 text-xs text-muted-foreground">
                             {resolveText('board.reorderFollowsSort', 'Ordering follows the selected sort. Switch to default sort to reorder cards.')}
@@ -759,7 +745,7 @@ export function BoardView() {
                 </div>
 
                 <div className="flex-1 min-h-0 overflow-x-auto overflow-y-hidden">
-                    <div className="flex gap-4 h-full min-w-full pb-4 px-4">
+                    <div className="flex gap-4 h-full min-w-full pb-4">
                         <DndContext
                             onDragStart={handleDragStart}
                             onDragEnd={handleDragEnd}
@@ -779,7 +765,6 @@ export function BoardView() {
                                         emptyState={getEmptyState(col.id)}
                                         onQuickAdd={openQuickAdd}
                                         dragLabel={tFallback(t, 'board.dragTask', 'Drag task')}
-                                        compact={isDense}
                                         folded={foldedColumnSet.has(col.id)}
                                         onToggleFold={toggleColumnFold}
                                         showColumnLabel={formatI18nTemplate(
@@ -798,7 +783,7 @@ export function BoardView() {
 
                             <DragOverlay>
                                 {activeTask ? (
-                                    <div className="w-80 rotate-3 cursor-grabbing">
+                                    <div className="board-card w-80 rotate-3 cursor-grabbing shadow-lg">
                                         <TaskItem
                                             task={activeTask}
                                             showStatusSelect={false}

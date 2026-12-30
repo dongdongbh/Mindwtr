@@ -37,7 +37,9 @@ import type { TimelineDateEditTarget } from '../../lib/timeline-date-edit';
 import { useTimelineDateEditing } from './timeline/useTimelineDateEditing';
 import { TASK_STATUS_ICONS } from '../../lib/task-status-icons';
 import { useDropdownPosition } from '../ui/use-dropdown-position';
+import { PageTitle } from '../ui/PageHeader';
 import { cn } from '../../lib/utils';
+import { getDesktopTextScale } from '../../lib/text-size';
 import { getSystemDefaultLocale } from '../../lib/system-locale';
 import { dispatchNavigateEvent } from '../../lib/navigation-events';
 import { useUiStore } from '../../store/ui-store';
@@ -306,6 +308,7 @@ export function TimelineView() {
     }, [calendarLocale]);
     const scrollRef = React.useRef<HTMLDivElement>(null);
     const [viewportWidth, setViewportWidth] = React.useState(0);
+    const gutterWidth = Math.max(GUTTER_WIDTH, Math.min(GUTTER_WIDTH * getDesktopTextScale(), viewportWidth * 0.4));
     const [openTaskId, setOpenTaskId] = React.useState<string | null>(null);
     const [windowStart, setWindowStart] = React.useState<Date | null>(null);
     const localDayKey = useLocalDayKey();
@@ -574,7 +577,7 @@ export function TimelineView() {
     const { dayWidth, trackWidth, fitted } = resolveTimelineTrack(
         range?.days ?? 0,
         DAY_WIDTH[zoom],
-        Math.max(0, viewportWidth - GUTTER_WIDTH),
+        Math.max(0, viewportWidth - gutterWidth),
     );
     const dateEditing = useTimelineDateEditing({
         dayWidth,
@@ -590,7 +593,7 @@ export function TimelineView() {
     const [activeOrderScope, setActiveOrderScope] = React.useState<string | null>(null);
     const [orderPending, setOrderPending] = React.useState(false);
     const orderSensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }));
-    const contentWidth = GUTTER_WIDTH + trackWidth + (fitted ? 0 : TRACK_TAIL);
+    const contentWidth = gutterWidth + trackWidth + (fitted ? 0 : TRACK_TAIL);
     const todayIndex = range ? differenceInCalendarDays(today, range.from) : -1;
     const todayVisible = range ? todayIndex >= 0 && todayIndex < range.days : false;
     const todayLeft = todayIndex * dayWidth;
@@ -684,8 +687,8 @@ export function TimelineView() {
     const scrollToToday = React.useCallback(() => {
         const scroller = scrollRef.current;
         if (!scroller || !todayVisible) return;
-        scroller.scrollLeft = Math.max(0, GUTTER_WIDTH + todayLeft - scroller.clientWidth / 2);
-    }, [todayLeft, todayVisible]);
+        scroller.scrollLeft = Math.max(0, gutterWidth + todayLeft - scroller.clientWidth / 2);
+    }, [gutterWidth, todayLeft, todayVisible]);
 
 
     const centeredZoomRef = React.useRef<TimelineZoom | null>(null);
@@ -760,7 +763,7 @@ export function TimelineView() {
                         event.stopPropagation();
                         if (!dateEditing.consumeClick(target)) open();
                     }}
-                    className="absolute inset-0 rounded-[inherit] cursor-grab touch-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 disabled:cursor-wait"
+                    className="absolute inset-0 rounded-[inherit] cursor-grab touch-none before:absolute before:left-1/2 before:top-1/2 before:h-6 before:w-full before:min-w-6 before:-translate-x-1/2 before:-translate-y-1/2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 disabled:cursor-wait"
                 />
                 {(['start', 'due'] as const).map((edge) => (edge === 'start' ? resizeStart : resizeDue) && (
                     <button
@@ -781,6 +784,7 @@ export function TimelineView() {
         );
     };
 
+    const handleSpace = <span className="w-6 shrink-0" />;
     const renderDeadlineLabel = (markerLeft: number, title: string) => {
         const rightLabelLeft = markerLeft + MARKER_WIDTH + DEADLINE_LABEL_GAP;
         const rightRoom = trackWidth - rightLabelLeft;
@@ -795,8 +799,8 @@ export function TimelineView() {
             <span
                 data-testid="timeline-deadline-label"
                 aria-hidden="true"
-                className="pointer-events-none absolute z-10 truncate whitespace-nowrap text-[11px] leading-none text-muted-foreground"
-                style={{ ...placement, top: (ROW_HEIGHT - 11) / 2 }}
+                className="pointer-events-none absolute z-10 truncate whitespace-nowrap text-[11px] leading-4 text-muted-foreground"
+                style={{ ...placement, top: (ROW_HEIGHT - 16) / 2 }}
             >
                 {title}
             </span>
@@ -815,7 +819,7 @@ export function TimelineView() {
             const editable = project ? canEditTimelineProjectDates(project) : false;
             const groupDates = project ? describeDates(t, project.startDate, project.dueDate) : '';
             const groupActionLabel = groupDates ? `${row.label}. ${groupDates}` : row.label;
-            const gutterClassName = 'sticky left-0 z-20 flex shrink-0 items-center gap-2 border-r border-border/60 bg-muted pl-3 pr-2 text-left text-xs font-semibold text-foreground';
+            const gutterClassName = 'sticky left-0 z-20 flex shrink-0 items-center gap-2 border-r border-divider bg-muted pl-3 pr-2 text-left text-xs font-semibold text-foreground';
 
             const dot = (
                 <span
@@ -830,13 +834,13 @@ export function TimelineView() {
                 <div
                     data-testid={showSeparator ? 'timeline-group-separator' : undefined}
                     className={cn(
-                        'flex border-b border-t border-b-border/60',
-                        showSeparator ? 'border-t-border' : 'border-t-border/60',
+                        'flex [&>*]:border-b [&>*]:border-t [&>*]:border-b-divider',
+                        showSeparator ? '[&>*]:border-t-border' : '[&>*]:border-t-divider',
                     )}
                     style={{ height: ROW_HEIGHT }}
                 >
-                    <div className={gutterClassName} style={{ width: GUTTER_WIDTH }}>
-                    {handle}
+                    <div className={gutterClassName} style={{ width: gutterWidth }}>
+                    {handle ?? handleSpace}
                     {project && row.taskCount > 0 ? (
                         <button
                             type="button"
@@ -846,7 +850,7 @@ export function TimelineView() {
                             aria-label={`${t('timeline.toggleProjectTasks')}: ${row.label}`}
                             title={`${t('timeline.toggleProjectTasks')}: ${row.label}`}
                             onClick={() => toggleProjectFold(project.id)}
-                            className="flex h-5 w-5 shrink-0 items-center justify-center rounded text-muted-foreground transition-colors hover:bg-muted/70 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                            className="flex h-6 w-6 shrink-0 items-center justify-center rounded text-muted-foreground transition-colors hover:bg-muted/70 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                         >
                             {row.folded
                                 ? <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
@@ -962,14 +966,14 @@ export function TimelineView() {
             ? `${row.task.title}. ${label}. ${dateDescription}`
             : `${row.task.title}. ${label}`;
         return (
-            <div className="group/timeline-row flex border-b border-border/40" style={{ height: ROW_HEIGHT }}>
+            <div className="group/timeline-row flex [&>*]:border-b [&>*]:border-b-divider" style={{ height: ROW_HEIGHT }}>
                 {
                                                                                        }
                 <div
-                    className="sticky left-0 z-20 flex shrink-0 items-center border-r border-border/60 bg-card pl-6 pr-3 group-hover/timeline-row:bg-muted"
-                    style={{ width: GUTTER_WIDTH }}
+                    className="sticky left-0 z-20 flex shrink-0 items-center border-r border-divider bg-card pl-6 pr-3 group-hover/timeline-row:bg-muted"
+                    style={{ width: gutterWidth }}
                 >
-                {handle}
+                {handle ?? handleSpace}
                 <button
                     type="button"
                     data-testid="timeline-row-label"
@@ -978,7 +982,7 @@ export function TimelineView() {
                     aria-label={taskActionLabel}
                     onClick={() => setOpenTaskId(row.task.id)}
                     className={cn(
-                        'flex h-full min-w-0 flex-1 items-center gap-2 text-left',
+                        'selectable-label flex h-full min-w-0 flex-1 items-center gap-2 text-left',
                         'text-xs text-foreground transition-colors hover:bg-muted group-hover/timeline-row:bg-muted',
                         'focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary',
                     )}
@@ -1160,10 +1164,10 @@ export function TimelineView() {
             <SortableContext items={rows.map((row) => `timeline:${row.kind}:${row.key}`)} strategy={() => null}>
             <div className="sr-only" aria-live="assertive">{keyboardOrderAnnouncement}</div>
             <div className="flex h-full min-h-0 flex-col">
-                <div className="flex h-11 shrink-0 items-center justify-between gap-3 pb-3">
-                    <div className="flex min-w-0 flex-1 items-baseline gap-3 overflow-hidden">
-                        <h2 className="shrink-0 whitespace-nowrap text-3xl font-bold tracking-tight">{tFallback(t, 'nav.timeline', 'Timeline')}</h2>
-                        <span className="shrink-0 whitespace-nowrap text-xs text-muted-foreground">
+                <div className="mb-section flex min-h-8 shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-2">
+                    <div className="flex min-w-48 flex-1 items-baseline gap-3 overflow-hidden">
+                        <PageTitle className="shrink-0 whitespace-nowrap">{tFallback(t, 'nav.timeline', 'Timeline')}</PageTitle>
+                        <span className="shrink-0 whitespace-nowrap text-sm text-muted-foreground">
                             {formatListItemCount(taskRowCount, 'task', t)}
                         </span>
                         {dateEditing.preview && (
@@ -1174,23 +1178,23 @@ export function TimelineView() {
                             </div>
                         )}
                     </div>
-                    <div className="flex shrink-0 items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
                         {foldableProjectIds.length > 0 && (
-                            <div className="flex items-center rounded-md border border-border bg-card p-0.5">
+                            <div className="flex items-center h-8 rounded-md border border-border bg-card p-px">
                                 <button
                                     type="button"
                                     onClick={() => setPersistedViewState((current) => ({
                                         ...current,
                                         foldedProjects: [...new Set([...current.foldedProjects, ...foldableProjectIds])],
                                     }))}
-                                    className="rounded px-2.5 py-1 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                                    className="h-7 rounded px-2.5 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                                 >
                                     {t('review.collapseEverything')}
                                 </button>
                                 <button
                                     type="button"
                                     onClick={() => setPersistedViewState((current) => ({ ...current, foldedProjects: [] }))}
-                                    className="rounded px-2.5 py-1 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                                    className="h-7 rounded px-2.5 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                                 >
                                     {t('timeline.expandAll')}
                                 </button>
@@ -1202,7 +1206,7 @@ export function TimelineView() {
                             aria-checked={showUnscheduled}
                             onClick={() => setPersistedViewState((current) => ({ ...current, showUnscheduled: !current.showUnscheduled }))}
                             className={cn(
-                                'rounded-md border border-border px-2.5 py-1 text-xs font-medium transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary',
+                                'h-8 rounded-md border border-border px-2.5 text-xs font-medium transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary',
                                 showUnscheduled ? 'bg-muted text-foreground' : 'bg-card text-muted-foreground hover:text-foreground',
                             )}
                         >
@@ -1217,7 +1221,7 @@ export function TimelineView() {
                                 aria-controls={statusFilterOpen ? statusPanelId : undefined}
                                 aria-label={statusFilterLabel}
                                 onClick={() => setStatusFilterOpen((open) => !open)}
-                                className="flex items-center gap-1.5 rounded-md border border-border bg-card px-2.5 py-1 text-xs font-medium text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                                className="flex h-8 items-center gap-1.5 rounded-md border border-border bg-card px-2.5 text-xs font-medium text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                             >
                                 {statusFilterLabel}
                                 {hasStatusFilter && <span className="text-muted-foreground">{statuses.length}</span>}
@@ -1271,13 +1275,13 @@ export function TimelineView() {
                             <button
                                 type="button"
                                 onClick={scrollToToday}
-                                className="rounded-md border border-border bg-card px-2.5 py-1 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                                className="h-8 rounded-md border border-border bg-card px-2.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
                             >
                                 {tFallback(t, 'calendar.today', 'Today')}
                             </button>
                         )}
                         <div
-                            className="flex items-center rounded-md border border-border bg-card p-0.5"
+                            className="flex h-8 items-center rounded-md border border-border bg-card p-px"
                             role="group"
                             aria-label={tFallback(t, 'timeline.zoomLabel', 'Timeline zoom')}
                         >
@@ -1288,7 +1292,7 @@ export function TimelineView() {
                                     aria-pressed={zoom === level}
                                     onClick={() => setPersistedViewState((current) => ({ ...current, zoom: level }))}
                                     className={cn(
-                                        'rounded px-2.5 py-1 text-xs font-medium transition-colors',
+                                        'h-7 rounded px-2.5 text-xs font-medium transition-colors',
                                         zoom === level
                                             ? 'bg-muted text-foreground'
                                             : 'text-muted-foreground hover:text-foreground',
@@ -1328,7 +1332,7 @@ export function TimelineView() {
                                         <button
                                             type="button"
                                             onClick={showEarlierWindow}
-                                            className="rounded-md border border-border bg-card px-2.5 py-1 text-xs font-medium text-foreground transition-colors hover:bg-muted"
+                                            className="h-8 rounded-md border border-border bg-card px-2.5 text-xs font-medium text-foreground transition-colors hover:bg-muted"
                                         >
                                             {tFallback(t, 'list.completedGroup.earlier', 'Earlier')}
                                         </button>
@@ -1337,7 +1341,7 @@ export function TimelineView() {
                                         <button
                                             type="button"
                                             onClick={showLaterWindow}
-                                            className="rounded-md border border-border bg-card px-2.5 py-1 text-xs font-medium text-foreground transition-colors hover:bg-muted"
+                                            className="h-8 rounded-md border border-border bg-card px-2.5 text-xs font-medium text-foreground transition-colors hover:bg-muted"
                                         >
                                             {tFallback(t, 'settings.later', 'Later')}
                                         </button>
@@ -1367,8 +1371,8 @@ export function TimelineView() {
                                         style={{ height: AXIS_HEIGHT }}
                                     >
                                         <div
-                                            className="sticky left-0 z-40 shrink-0 border-r border-border/60 bg-card"
-                                            style={{ width: GUTTER_WIDTH }}
+                                            className="sticky left-0 z-40 shrink-0 border-r border-divider bg-card"
+                                            style={{ width: gutterWidth }}
                                         />
                                         <div className="relative h-full" style={{ width: trackWidth }}>
                                             {axis.monthLines.map((left) => (
@@ -1417,13 +1421,13 @@ export function TimelineView() {
                                         <div
                                             aria-hidden
                                             className="pointer-events-none absolute inset-y-0 z-0"
-                                            style={{ left: GUTTER_WIDTH, width: trackWidth }}
+                                            style={{ left: gutterWidth, width: trackWidth }}
                                         >
                                             {axis.minorLines.map((left) => (
                                                 <div
                                                     key={`grid-minor-${left}`}
                                                     data-testid="timeline-gridline-minor"
-                                                    className="absolute inset-y-0 w-px bg-border/50"
+                                                    className="absolute inset-y-0 w-px bg-divider"
                                                     style={{ left }}
                                                 />
                                             ))}
@@ -1439,7 +1443,7 @@ export function TimelineView() {
                                             <div
                                                 data-testid="timeline-today-line"
                                                 className="pointer-events-none absolute inset-y-0 z-[5] w-0.5 bg-primary"
-                                                style={{ left: GUTTER_WIDTH + todayLeft - 1 }}
+                                                style={{ left: gutterWidth + todayLeft - 1 }}
                                             />
                                         )}
                                         {shouldVirtualize

@@ -35,7 +35,7 @@ export function CalendarDeadlineLane({
         maxVisibleRows: MAX_VISIBLE_ROWS,
     });
     return (
-        <div className="pointer-events-none absolute bottom-0 right-0 top-0 w-[42%] border-l border-border/60" data-calendar-deadline-lane>
+        <div className="pointer-events-none absolute bottom-0 right-0 top-0 w-[42%] border-l border-divider" data-calendar-deadline-lane>
             {markers.map((marker) => {
                 const minutes = marker.start.getHours() * 60 + marker.start.getMinutes()
                     + marker.start.getSeconds() / 60 + marker.start.getMilliseconds() / 60_000;
@@ -49,7 +49,7 @@ export function CalendarDeadlineLane({
             })}
             {groups.map((group) => (
                 <div key={group.markers[0].id} data-calendar-deadline-group
-                    className="pointer-events-auto absolute left-3 right-1 overflow-y-auto rounded border border-border/60 bg-card"
+                    className="pointer-events-auto absolute left-3 right-1 overflow-y-auto rounded border border-divider bg-card"
                     style={{ top: group.startMinutes / 60 * DESKTOP_HOUR_HEIGHT, maxHeight: MAX_VISIBLE_ROWS * MARKER_ROW_HEIGHT }}
                     onClick={(event) => event.stopPropagation()}>
                     {group.markers.map((marker) => {

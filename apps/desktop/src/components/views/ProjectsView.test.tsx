@@ -613,19 +613,19 @@ describe('ProjectsView', () => {
 
         expect(sidebar).not.toBeNull();
         expect(layout).not.toBeNull();
-        expect(sidebar).toHaveStyle({ width: '304px' });
-        expect(layout).toHaveStyle({ maxWidth: '1344px' });
+        expect(sidebar).toHaveStyle({ width: '20rem' });
+        expect(layout).toHaveStyle({ maxWidth: '84rem' });
 
         fireEvent.keyDown(separator, { key: 'ArrowRight' });
 
         await waitFor(() => {
-            expect(sidebar).toHaveStyle({ width: '328px' });
+            expect(sidebar).toHaveStyle({ width: '21.5rem' });
         });
         await waitFor(() => {
-            expect(layout).toHaveStyle({ maxWidth: '1416px' });
+            expect(layout).toHaveStyle({ maxWidth: '88.5rem' });
         });
         await waitFor(() => {
-            expect(window.localStorage.getItem('mindwtr:projects:sidebarWidth')).toBe('328');
+            expect(window.localStorage.getItem('mindwtr:projects:sidebarWidth')).toBe('344');
         });
 
         if (originalClientWidthDescriptor) {
@@ -663,15 +663,14 @@ describe('ProjectsView', () => {
         expect(sidebar).not.toBeNull();
         expect(layout).not.toBeNull();
         expect(separator).toHaveAttribute('aria-valuemax', '1200');
-        expect(layout).toHaveClass('mx-auto');
 
         fireEvent.keyDown(separator, { key: 'End' });
 
         await waitFor(() => {
-            expect(sidebar).toHaveStyle({ width: '1200px' });
+            expect(sidebar).toHaveStyle({ width: '75rem' });
         });
         await waitFor(() => {
-            expect(layout).toHaveStyle({ maxWidth: '4096px' });
+            expect(layout).toHaveStyle({ maxWidth: '253rem' });
         });
 
         if (originalClientWidthDescriptor) {
@@ -723,8 +722,8 @@ describe('ProjectsView', () => {
 
         const sidebarFrame = screen.getByTestId('projects-sidebar').parentElement?.parentElement;
         const layout = sidebarFrame?.parentElement;
-        expect(sidebarFrame).toHaveStyle({ width: '304px' });
-        expect(layout).toHaveStyle({ maxWidth: '1344px' });
+        expect(sidebarFrame).toHaveStyle({ width: '20rem' });
+        expect(layout).toHaveStyle({ maxWidth: '84rem' });
         expect(screen.getByRole('separator', { name: 'Resize projects panel' })).toBeInTheDocument();
 
         fireEvent.click(screen.getByRole('button', { name: 'Collapse projects panel' }));
@@ -735,7 +734,7 @@ describe('ProjectsView', () => {
         expect(screen.queryByTestId('projects-sidebar-collapsed')).not.toBeInTheDocument();
         expect(sidebarFrame).not.toBeInTheDocument();
         expect(screen.getByRole('button', { name: 'Expand projects panel' })).toBeInTheDocument();
-        expect(layout).toHaveStyle({ maxWidth: '1592px' });
+        expect(layout).toHaveStyle({ maxWidth: '100.5rem' });
         expect(screen.queryByRole('separator', { name: 'Resize projects panel' })).not.toBeInTheDocument();
         expect(window.localStorage.getItem('mindwtr:view:projects:v1')).toContain('"projectsSidebarCollapsed":true');
 
@@ -745,8 +744,8 @@ describe('ProjectsView', () => {
             expect(screen.getByTestId('projects-sidebar')).toBeInTheDocument();
         });
         const restoredSidebarFrame = screen.getByTestId('projects-sidebar').parentElement?.parentElement;
-        expect(restoredSidebarFrame).toHaveStyle({ width: '304px' });
-        expect(layout).toHaveStyle({ maxWidth: '1344px' });
+        expect(restoredSidebarFrame).toHaveStyle({ width: '20rem' });
+        expect(layout).toHaveStyle({ maxWidth: '84rem' });
         expect(screen.getByRole('separator', { name: 'Resize projects panel' })).toBeInTheDocument();
 
         if (originalClientWidthDescriptor) {

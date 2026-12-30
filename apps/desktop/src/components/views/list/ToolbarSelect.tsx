@@ -13,9 +13,9 @@ import { useDropdownPosition } from '../../ui/use-dropdown-position';
 
 
 const TOOLBAR_SELECT_TRIGGER =
-    'relative flex h-9 select-none items-center rounded-lg border pl-2 text-xs transition-colors focus:outline-none focus:ring-2 focus:ring-primary/40';
+    'relative flex h-8 select-none items-center rounded-md border ps-2.5 text-xs transition-colors focus:outline-none focus:ring-2 focus:ring-primary/40';
 const TOOLBAR_SELECT_LABEL = 'text-[10px] font-medium uppercase tracking-wide text-muted-foreground';
-const TOOLBAR_SELECT_VALUE = 'min-w-0 flex-1 truncate pl-2 pr-8 text-left';
+const TOOLBAR_SELECT_VALUE = 'min-w-0 flex-1 truncate pl-2 pr-7 text-left';
 
 export type ToolbarSelectOption = {
     value: string;
@@ -45,6 +45,7 @@ export function ToolbarSelect({ active = false, label, icon, value, options, onC
     const { fixedDropdownStyle } = useDropdownPosition({ open, containerRef, dropdownRef });
 
     const selected = options.find((option) => option.value === value);
+    const labelWithValue = `${label}: ${selected?.label ?? ''}`;
 
 
     const valueRef = useRef(value);
@@ -141,8 +142,8 @@ export function ToolbarSelect({ active = false, label, icon, value, options, onC
                 aria-haspopup="listbox"
                 aria-expanded={open}
                 aria-controls={open ? listboxId : undefined}
-                aria-label={label}
-                title={compact && !pill ? `${label}: ${selected?.label ?? ''}` : undefined}
+                aria-label={active ? labelWithValue : label}
+                title={compact && !pill ? labelWithValue : undefined}
                 onClick={() => setOpen((prev) => !prev)}
                 onKeyDown={(event) => {
                     if (event.key === 'Escape' && open) {
@@ -177,9 +178,9 @@ export function ToolbarSelect({ active = false, label, icon, value, options, onC
                 {pill ? <span className="truncate">{selected?.label ?? ''}</span> : <>
                     {icon}
                     {compact ? (
-                        <span className="min-w-0 flex-1 truncate pr-8 text-left">
-                            <span className="text-muted-foreground">{label}</span>
-                            <span className="pl-2">{selected?.label ?? ''}</span>
+                        <span data-toolbar-label={icon ? '' : undefined} className="min-w-0 flex-1 truncate pe-7 text-start">
+                            <span data-toolbar-name={icon ? '' : undefined} className="inline-block text-muted-foreground">{label}</span>
+                            <span className="ps-2">{selected?.label ?? ''}</span>
                         </span>
                     ) : <>
                         <span className={TOOLBAR_SELECT_LABEL}>{label}</span>
@@ -187,7 +188,7 @@ export function ToolbarSelect({ active = false, label, icon, value, options, onC
                     </>}
                     <ChevronDown
                         className={cn(
-                            'pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground transition-transform',
+                            'pointer-events-none absolute end-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground transition-transform',
                             open && 'rotate-180',
                         )}
                         aria-hidden="true"

@@ -101,14 +101,14 @@ export function SettingsAboutPage({
 
     return (
         <>
-            <div className="bg-muted/30 rounded-lg p-6 space-y-4 border border-border">
+            <div className="bg-card rounded-lg p-4 space-y-4 border border-border text-sm">
                 <div data-settings-key="version" className="flex justify-between items-center">
                     <span className="text-muted-foreground">{t.version}</span>
                     <span className="font-mono bg-muted px-2 py-1 rounded text-sm">v{appVersion}</span>
                 </div>
                 {installChannel && (
                     <>
-                        <div className="border-t border-border/50"></div>
+                        <div className="border-t border-divider"></div>
                         <div data-settings-key="installChannel" className="flex justify-between items-center gap-4">
                             <span className="text-muted-foreground">{t.installChannel}</span>
                             <span className="font-mono bg-muted px-2 py-1 rounded text-sm">{installChannel}</span>
@@ -116,7 +116,7 @@ export function SettingsAboutPage({
                     </>
                 )}
                 {updatesSupported && (<>
-                <div className="border-t border-border/50"></div>
+                <div className="border-t border-divider"></div>
                 <div data-settings-key="checkForUpdates" className="flex justify-between items-center">
                     <span className="text-muted-foreground">{actionLabel}</span>
                     <button
@@ -140,7 +140,7 @@ export function SettingsAboutPage({
                 {updateNotice && !updateError && (
                     <div className="text-sm text-muted-foreground">{updateNotice}</div>
                 )}
-                <div className="border-t border-border/50"></div>
+                <div className="border-t border-divider"></div>
                 <div data-settings-key="feedback" className="flex justify-between items-center gap-4">
                     <span className="text-muted-foreground">{t.feedback}</span>
                     <button
@@ -151,73 +151,73 @@ export function SettingsAboutPage({
                         {t.feedback}
                     </button>
                 </div>
-                <div className="border-t border-border/50"></div>
+                <div className="border-t border-divider"></div>
                 <div data-settings-key="documentation" className="flex justify-between items-center">
                     <span className="text-muted-foreground">{t.documentation}</span>
                     <button
                         onClick={() => onOpenLink(getDocsGuideUrl('', language))}
-                        className="text-primary hover:underline flex items-center gap-1"
+                        className="min-h-6 text-primary hover:underline flex items-center gap-1"
                     >
                         docs.mindwtr.app
                         <ExternalLink className="w-3 h-3" />
                     </button>
                 </div>
-                <div className="border-t border-border/50"></div>
+                <div className="border-t border-divider"></div>
                 <div data-settings-key="videoTutorials" className="flex justify-between items-center">
                     <span className="text-muted-foreground">{t.videoTutorials}</span>
                     <button
                         onClick={() => onOpenLink('https://youtube.com/playlist?list=PLLwV6zeTfB_k')}
-                        className="text-primary hover:underline flex items-center gap-1"
+                        className="min-h-6 text-primary hover:underline flex items-center gap-1"
                     >
                         youtube.com/@mindwtr
                         <ExternalLink className="w-3 h-3" />
                     </button>
                 </div>
-                <div className="border-t border-border/50"></div>
+                <div className="border-t border-divider"></div>
                 <div data-settings-key="privacy" className="flex justify-between items-center">
                     <span className="text-muted-foreground">{t.privacy}</span>
                     <button
                         onClick={() => onOpenLink('https://mindwtr.app/privacy')}
-                        className="text-primary hover:underline flex items-center gap-1"
+                        className="min-h-6 text-primary hover:underline flex items-center gap-1"
                     >
                         mindwtr.app/privacy
                         <ExternalLink className="w-3 h-3" />
                     </button>
                 </div>
-                <div className="border-t border-border/50"></div>
+                <div className="border-t border-divider"></div>
                 <div data-settings-key="terms" className="flex justify-between items-center">
                     <span className="text-muted-foreground">{t.terms}</span>
                     <button
                         onClick={() => onOpenLink('https://mindwtr.app/terms')}
-                        className="text-primary hover:underline flex items-center gap-1"
+                        className="min-h-6 text-primary hover:underline flex items-center gap-1"
                     >
                         mindwtr.app/terms
                         <ExternalLink className="w-3 h-3" />
                     </button>
                 </div>
-                <div className="border-t border-border/50"></div>
+                <div className="border-t border-divider"></div>
                 <div data-settings-key="github" className="flex justify-between items-center">
                     <span className="text-muted-foreground">{t.github}</span>
                     <button
                         onClick={() => onOpenLink('https://github.com/dongdongbh/Mindwtr')}
-                        className="text-primary hover:underline flex items-center gap-1"
+                        className="min-h-6 text-primary hover:underline flex items-center gap-1"
                     >
                         github.com/dongdongbh/Mindwtr
                         <ExternalLink className="w-3 h-3" />
                     </button>
                 </div>
-                <div className="border-t border-border/50"></div>
+                <div className="border-t border-divider"></div>
                 <div data-settings-key="sponsorProject" className="flex justify-between items-center">
                     <span className="text-muted-foreground">{t.sponsorProject}</span>
                     <button
                         onClick={() => onOpenLink('https://mindwtr.app/donate?src=app_about')}
-                        className="text-primary hover:underline flex items-center gap-1"
+                        className="min-h-6 text-primary hover:underline flex items-center gap-1"
                     >
                         mindwtr.app/donate
                         <ExternalLink className="w-3 h-3" />
                     </button>
                 </div>
-                <div className="border-t border-border/50"></div>
+                <div className="border-t border-divider"></div>
                 <div data-settings-key="license" className="flex justify-between items-center">
                     <span className="text-muted-foreground">{t.license}</span>
                     <span className="font-medium">AGPL-3.0</span>

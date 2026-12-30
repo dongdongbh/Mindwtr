@@ -1,4 +1,5 @@
 import { useMemo, useRef, useState, useEffect, useCallback } from 'react';
+import { PageHeader } from '../ui/PageHeader';
 import { ErrorBoundary } from '../ErrorBoundary';
 import {
     formatListItemCount,
@@ -14,7 +15,7 @@ import {
     useTaskStore,
 } from '@mindwtr/core';
 import type { Project, Task } from '@mindwtr/core';
-import { Undo2, Trash2 } from 'lucide-react';
+import { CheckSquare, Trash2, Undo2 } from 'lucide-react';
 import { useLanguage } from '../../contexts/language-context';
 import { useOptionalKeybindings } from '../../contexts/keybinding-context';
 import { usePerformanceMonitor } from '../../hooks/usePerformanceMonitor';
@@ -22,7 +23,7 @@ import { checkBudget } from '../../config/performanceBudgets';
 import { useConfirmDialog } from '../../hooks/useConfirmDialog';
 import { BulkSelectionToolbar } from './list/BulkSelectionToolbar';
 import { createTaskListScope } from './list/task-list-scope';
-import { LIST_END_GAP, VIEW_FILTER_INPUT } from './list/list-toolbar';
+import { LIST_END_GAP, ToolbarButton, VIEW_FILTER_INPUT } from './list/list-toolbar';
 import { useAreaVisibility } from '../../hooks/useVisibleTaskContext';
 
 export function TrashView() {
@@ -314,31 +315,40 @@ export function TrashView() {
 
     return (
         <ErrorBoundary>
-            <div className={`space-y-6 ${LIST_END_GAP}`} data-list-end>
-            <header className="flex items-center justify-between">
-                <h2 className="text-3xl font-bold tracking-tight">{t('trash.title')}</h2>
-                <div className="flex items-center gap-3">
-                    <div className="text-sm text-muted-foreground">
-                        {formatListItemCount(trashedTasks.length, 'task', t)} · {trashedProjects.length} {t('projects.title')}
-                    </div>
-                    {trashedItemCount > 0 && (
-                        <button
-                            type="button"
-                            onClick={toggleSelectionMode}
-                            className="text-xs px-3 py-1 rounded-md border transition-colors bg-card text-foreground border-border hover:bg-muted"
-                        >
-                            {selectionMode ? t('common.done') : t('bulk.select')}
-                        </button>
-                    )}
-                    <button
-                        onClick={handleClearTrash}
-                        disabled={trashedItemCount === 0}
-                        className="text-xs px-3 py-1 rounded-md border transition-colors bg-muted/50 text-muted-foreground border-border hover:bg-muted hover:text-foreground disabled:opacity-50 disabled:cursor-not-allowed"
+            <div className={`space-y-3 ${LIST_END_GAP}`} data-list-end>
+            <PageHeader
+                title={t('trash.title')}
+                meta={`${formatListItemCount(trashedTasks.length, 'task', t)} · ${trashedProjects.length} ${t('projects.title')}`}
+                toolbar={(
+                    <input
+                        type="text"
+                        data-view-filter-input
+                        placeholder={t('trash.searchPlaceholder')}
+                        aria-label={t('trash.searchPlaceholder')}
+                        value={searchQuery}
+                        onChange={(event) => setSearchQuery(event.target.value)}
+                        className={VIEW_FILTER_INPUT}
+                    />
+                )}
+            >
+                {trashedItemCount > 0 && (
+                    <ToolbarButton
+                        active={selectionMode}
+                        onClick={toggleSelectionMode}
+                        aria-pressed={selectionMode}
+                        icon={<CheckSquare className="h-3.5 w-3.5" aria-hidden="true" />}
                     >
-                        {t('trash.clearAll')}
-                    </button>
-                </div>
-            </header>
+                        {selectionMode ? t('common.done') : t('bulk.select')}
+                    </ToolbarButton>
+                )}
+                <ToolbarButton
+                    onClick={handleClearTrash}
+                    disabled={trashedItemCount === 0}
+                    icon={<Trash2 className="h-3.5 w-3.5" aria-hidden="true" />}
+                >
+                    {t('trash.clearAll')}
+                </ToolbarButton>
+            </PageHeader>
 
             {trashedItemCount > 0 && (
                 <p className="text-sm text-muted-foreground">
@@ -379,35 +389,21 @@ export function TrashView() {
                 </div>
             )}
 
-            <div className="relative">
-                <input
-                    type="text"
-
-
-                    data-view-filter-input
-                    placeholder={t('trash.searchPlaceholder')}
-                    aria-label={t('trash.searchPlaceholder')}
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                    className={VIEW_FILTER_INPUT}
-                />
-            </div>
-
-            <div className="space-y-6">
+            <div>
                 {trashedItemCount === 0 ? (
                     <div className="px-1 py-8 text-left text-sm text-muted-foreground">
                         <p>{t('trash.noTasksFound')}</p>
                         <p className="text-xs mt-2">{t('trash.emptyHintWithProjects')}</p>
                     </div>
                 ) : (
-                    <div className="divide-y divide-border/30">
+                    <div className="divide-y divide-divider">
                         {trashItems.map((item) => {
                             if (item.type === 'project') {
                                 const { project } = item;
                                 return (
                                     <div
                                         key={`project-${project.id}`}
-                                        className="rounded-lg px-3 py-3 flex items-center justify-between group hover:bg-muted/50 transition-colors"
+                                        className="px-3 py-row-pad flex items-center justify-between group hover:bg-muted/50 transition-colors"
                                     >
                                         <div className="flex min-w-0 items-center gap-3">
                                             {selectionMode && renderSelectCheckbox(
@@ -416,7 +412,7 @@ export function TrashView() {
                                                 project.title,
                                             )}
                                             <div>
-                                                <h4 className="font-medium text-foreground line-through opacity-70">{project.title}</h4>
+                                                <h4 className="text-[length:var(--row-title)] font-medium text-muted-foreground line-through">{project.title}</h4>
                                                 <p className="text-xs text-muted-foreground mt-1">
                                                     {t('trash.projectType')} · {renderDeletedAt(project.deletedAt)}
                                                 </p>
@@ -451,7 +447,7 @@ export function TrashView() {
                                 <div
                                     key={`task-${task.id}`}
                                     data-task-id={task.id}
-                                    className="rounded-lg px-3 py-3 flex items-center justify-between group hover:bg-muted/50 transition-colors"
+                                    className="px-3 py-row-pad flex items-center justify-between group hover:bg-muted/50 transition-colors"
                                 >
                                     <div className="flex min-w-0 items-center gap-3">
                                         {selectionMode && renderSelectCheckbox(
@@ -460,7 +456,7 @@ export function TrashView() {
                                             task.title,
                                         )}
                                         <div>
-                                            <h4 className="font-medium text-foreground line-through opacity-70">{task.title}</h4>
+                                            <h4 className="text-[length:var(--row-title)] font-medium text-muted-foreground line-through">{task.title}</h4>
                                             <p className="text-xs text-muted-foreground mt-1">
                                                 {t('trash.taskType')} · {renderDeletedAt(task.deletedAt)}
                                             </p>

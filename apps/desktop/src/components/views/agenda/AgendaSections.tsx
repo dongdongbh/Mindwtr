@@ -27,7 +27,7 @@ export function AgendaCollapsibleSection({
     title,
 }: AgendaCollapsibleSectionProps) {
     return (
-        <div className="space-y-3">
+        <div className="space-y-card-gap">
             <h3>
                 <button
                     type="button"
@@ -36,19 +36,19 @@ export function AgendaCollapsibleSection({
                     aria-controls={controlsId}
                     data-fold-toggle={controlsId}
                     className={cn(
-                        'flex w-full items-center gap-2 rounded-md text-left font-semibold transition-colors',
-                        'focus:outline-none focus:ring-2 focus:ring-primary/30',
+                        'flex h-8 w-full items-center gap-2 rounded-md px-3 text-left font-semibold transition-colors',
+                        'focus:outline-none focus:ring-2 focus:ring-inset focus:ring-primary/30',
                         color,
                     )}
                 >
                     {expanded ? (
-                        <ChevronDown className="h-4 w-4 text-muted-foreground" />
+                        <ChevronDown className="-me-1 h-4 w-6 text-muted-foreground" />
                     ) : (
-                        <ChevronRight className="h-4 w-4 text-muted-foreground" />
+                        <ChevronRight className="-me-1 h-4 w-6 text-muted-foreground" />
                     )}
-                    {Icon && <Icon className="h-5 w-5" />}
+                    {Icon && <Icon className="h-5 w-6" />}
                     <span>{title}</span>{' '}
-                    <span className="font-normal text-muted-foreground">({count})</span>
+                    <span className="tabular-nums font-normal text-muted-foreground">({count})</span>
                 </button>
             </h3>
             {expanded ? <div id={controlsId} data-fold-member={controlsId}>{children}</div> : null}
@@ -103,7 +103,7 @@ export function AgendaProjectSection({
                         aria-label={`${tFallback(t, 'common.open', 'Open')} ${project.title}`}
                         onClick={() => onProjectPress(project.id)}
                         className={cn(
-                            'flex w-full items-center justify-between rounded-lg border border-border bg-card/80 px-3 py-2 text-left',
+                            'selectable-label flex w-full items-center justify-between rounded-lg border border-border bg-card/80 px-3 py-2 text-left',
                             'transition-colors hover:bg-muted/40 focus:outline-none focus:ring-2 focus:ring-primary/30',
                         )}
                     >

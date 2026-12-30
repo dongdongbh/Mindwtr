@@ -204,7 +204,7 @@ function ChoiceButtons<T extends string>({ options, value, onChange }: {
     onChange: (value: T) => void;
 }) {
     return (
-        <div className="flex items-center gap-1 rounded-lg border border-border bg-muted/40 p-1 shrink-0">
+        <div className="flex h-8 items-center rounded-md border border-border bg-muted/40 p-px shrink-0">
             {options.map((option) => (
                 <button
                     key={option.id}
@@ -212,7 +212,7 @@ function ChoiceButtons<T extends string>({ options, value, onChange }: {
                     aria-pressed={value === option.id}
                     onClick={() => onChange(option.id)}
                     className={cn(
-                        'rounded-md px-2.5 py-1.5 text-sm font-medium transition-colors focus:outline-none focus:ring-2 focus:ring-primary/40',
+                        'h-7 rounded px-2.5 text-sm font-medium transition-colors focus:outline-none focus:ring-2 focus:ring-primary/40',
                         value === option.id
                             ? 'bg-background text-foreground shadow-sm'
                             : 'text-muted-foreground hover:text-foreground hover:bg-background/60'
@@ -591,7 +591,7 @@ export function SettingsGtdPage({
                     />
                 </SettingRow>
                 <SettingRow padded settingsKey="focusTaskLimit" title={t.focusTaskLimit} description={t.focusTaskLimitDesc}>
-                    <div className="flex items-center gap-1 rounded-lg border border-border bg-muted/40 p-1 shrink-0">
+                    <div className="flex h-8 items-center rounded-md border border-border bg-muted/40 p-px shrink-0">
                         {FOCUS_TASK_LIMIT_OPTIONS.map((option) => {
                             const selected = focusTaskLimit === option;
                             return (
@@ -603,7 +603,7 @@ export function SettingsGtdPage({
                                         updateGtdSettings({ focusTaskLimit: option });
                                     }}
                                     className={cn(
-                                        'min-w-9 rounded-md px-2.5 py-1.5 text-sm font-medium transition-colors focus:outline-none focus:ring-2 focus:ring-primary/40',
+                                        'min-w-9 h-7 rounded px-2.5 text-sm font-medium transition-colors focus:outline-none focus:ring-2 focus:ring-primary/40',
                                         selected
                                             ? 'bg-background text-foreground shadow-sm'
                                             : 'text-muted-foreground hover:text-foreground hover:bg-background/60'
@@ -771,14 +771,14 @@ export function SettingsGtdPage({
                 onToggle={() => setCaptureOpen((prev) => !prev)}
             >
                 <div className="p-4 space-y-3">
-                    <div className="inline-flex rounded-lg border border-border bg-muted/40 p-1">
+                    <div className="inline-flex h-8 items-center rounded-md border border-border bg-muted/40 p-px">
                         <button
                             type="button"
                             onClick={() => {
                                 saveGtdFromLatest(() => ({ defaultCaptureMethod: 'text' }), 'Failed to update capture defaults');
                             }}
                             className={cn(
-                                'px-3 py-1 text-xs rounded-md transition-colors',
+                                'h-7 rounded px-3 text-xs transition-colors',
                                 defaultCaptureMethod === 'text'
                                     ? 'bg-primary text-primary-foreground'
                                     : 'text-muted-foreground hover:text-foreground'
@@ -792,7 +792,7 @@ export function SettingsGtdPage({
                                 saveGtdFromLatest(() => ({ defaultCaptureMethod: 'audio' }), 'Failed to update capture defaults');
                             }}
                             className={cn(
-                                'px-3 py-1 text-xs rounded-md transition-colors',
+                                'h-7 rounded px-3 text-xs transition-colors',
                                 defaultCaptureMethod === 'audio'
                                     ? 'bg-primary text-primary-foreground'
                                     : 'text-muted-foreground hover:text-foreground'
@@ -909,12 +909,12 @@ export function SettingsGtdPage({
                 </button>
                 {inboxOpen && <div className="divide-y divide-border border-t border-border">
                     <SettingField settingsKey="inboxDefaultMode" title={t.inboxDefaultMode} className="p-4 gap-3">
-                        <div className="inline-flex rounded-lg border border-border bg-muted/40 p-1">
+                        <div className="inline-flex h-8 items-center rounded-md border border-border bg-muted/40 p-px">
                             <button
                                 type="button"
                                 onClick={() => updateInboxProcessing({ defaultMode: 'guided' })}
                                 className={cn(
-                                    'px-3 py-1 text-xs rounded-md transition-colors',
+                                    'h-7 rounded px-3 text-xs transition-colors',
                                     inboxDefaultMode === 'guided'
                                         ? 'bg-primary text-primary-foreground'
                                         : 'text-muted-foreground hover:text-foreground'
@@ -926,7 +926,7 @@ export function SettingsGtdPage({
                                 type="button"
                                 onClick={() => updateInboxProcessing({ defaultMode: 'quick' })}
                                 className={cn(
-                                    'px-3 py-1 text-xs rounded-md transition-colors',
+                                    'h-7 rounded px-3 text-xs transition-colors',
                                     inboxDefaultMode === 'quick'
                                         ? 'bg-primary text-primary-foreground'
                                         : 'text-muted-foreground hover:text-foreground'

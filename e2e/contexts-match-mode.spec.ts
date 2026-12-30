@@ -64,7 +64,7 @@ test('Contexts applies a bulk estimate only to selected tasks in the No estimate
     await page.locator('[data-sidebar-item][data-view="contexts"]').click();
     await page.getByRole('button', { name: '@work (4)', exact: true }).click();
 
-    const filters = page.getByRole('button', { name: 'Filters', exact: true });
+    const filters = page.getByRole('button', { name: /^Filters/ });
     await filters.click();
     const panel = page.locator('#agenda-filters-panel');
     await panel.getByRole('button', { name: /^Time estimate/i }).click();

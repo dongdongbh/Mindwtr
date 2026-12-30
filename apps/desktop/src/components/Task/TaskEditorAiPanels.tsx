@@ -139,7 +139,7 @@ export function TaskEditorAiPanels({ ai, timeEstimatesEnabled, t }: TaskEditorAi
                             {t('copilot.applyAll')}
                         </button>
                     )}
-                    <span className="text-muted-foreground/70">{t('copilot.applyHint')}</span>
+                    <span className="text-muted-foreground">{t('copilot.applyHint')}</span>
                 </div>
             )}
             {hasAppliedCopilot && (

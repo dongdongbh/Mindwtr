@@ -167,8 +167,8 @@ export function DialogHeader({ className, children }: DialogSectionProps) {
 }
 
 
-export function DialogBody({ className, children }: DialogSectionProps) {
-    return <div className={cn('min-h-0 overflow-y-auto', className)}>{children}</div>;
+export function DialogBody({ className, children, tabIndex }: DialogSectionProps & { tabIndex?: number }) {
+    return <div tabIndex={tabIndex} className={cn('min-h-0 overflow-y-auto', className)}>{children}</div>;
 }
 
 

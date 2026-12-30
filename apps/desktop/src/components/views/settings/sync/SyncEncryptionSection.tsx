@@ -3,9 +3,9 @@ import {
     formatSyncEncryptionReconciliationSummary,
     isSyncEncryptionUpgradeAvailable,
 } from '@mindwtr/core/sync-encryption-card';
-import { Eye, EyeOff, Lock, ExternalLink } from 'lucide-react';
+import { Eye, EyeOff, ExternalLink } from 'lucide-react';
 
-import { SettingField } from '../SettingRow';
+import { SettingField, SettingsSectionHeader } from '../SettingRow';
 import { getDocsGuideUrl, useTaskStore } from '@mindwtr/core';
 import { useDocumentationLanguage } from '../../../../contexts/language-context';
 import type { SettingsSyncPageProps } from './types';
@@ -113,11 +113,8 @@ export function SyncEncryptionSection({ encryption, t }: SyncEncryptionSectionPr
         if (!encryption.stateUnavailable) return null;
         return (
             <section className="space-y-3">
-                <h2 data-settings-key="syncEncryption" className="text-lg font-semibold flex items-center gap-2">
-                    <Lock className="w-5 h-5" />
-                    {t.syncEncryption}
-                </h2>
-                <div className="bg-card border border-border rounded-lg p-6 space-y-4">
+                <SettingsSectionHeader settingsKey="syncEncryption">{t.syncEncryption}</SettingsSectionHeader>
+                <div className="bg-card border border-border rounded-lg p-4 space-y-4">
                     <p role="alert" className="text-sm text-destructive">
                         {t.syncEncryptionStateUnavailable}
                     </p>
@@ -242,16 +239,13 @@ export function SyncEncryptionSection({ encryption, t }: SyncEncryptionSectionPr
 
     return (
         <section className="space-y-3">
-            <h2 data-settings-key="syncEncryption" className="text-lg font-semibold flex items-center gap-2">
-                <Lock className="w-5 h-5" />
-                {t.syncEncryption}
-            </h2>
-            <div className="bg-card border border-border rounded-lg p-6 space-y-4">
+            <SettingsSectionHeader settingsKey="syncEncryption">{t.syncEncryption}</SettingsSectionHeader>
+            <div className="bg-card border border-border rounded-lg p-4 space-y-4">
                 <a
                     href={getDocsGuideUrl('data-sync/', language, 'sync-encryption')}
                     target="_blank"
                     rel="noreferrer"
-                    className="inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline"
+                    className="inline-flex min-h-6 items-center gap-1 text-sm font-medium text-primary hover:underline"
                 >
                     {t.syncEncryptionGuideTitle}
                     <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />

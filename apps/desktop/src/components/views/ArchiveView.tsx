@@ -25,12 +25,13 @@ import { useLanguage } from '../../contexts/language-context';
 import { usePerformanceMonitor } from '../../hooks/usePerformanceMonitor';
 import { checkBudget } from '../../config/performanceBudgets';
 import { useConfirmDialog } from '../../hooks/useConfirmDialog';
+import { PageHeader, Toolbar } from '../ui/PageHeader';
+import { taskRowEstimate } from '../../lib/density';
 import { cn } from '../../lib/utils';
 import {
     LIST_VIRTUALIZATION_THRESHOLD,
     LIST_VIRTUAL_HEADER_ESTIMATE,
     LIST_VIRTUAL_OVERSCAN_ROWS,
-    LIST_VIRTUAL_ROW_ESTIMATE,
 } from './list/virtual-list';
 import { StoreTaskItem } from './list/StoreTaskItem';
 import { BulkSelectionToolbar } from './list/BulkSelectionToolbar';
@@ -40,7 +41,6 @@ import { ListFiltersPanel } from './list/ListFiltersPanel';
 import type { DesktopActiveFilterChip } from './list/FilterDisclosure';
 import { DONE_TASK_LIST_SORT_OPTIONS, LIST_END_GAP, ToolbarButton, VIEW_FILTER_INPUT } from './list/list-toolbar';
 import { ViewControls } from './list/ViewControls';
-import { ViewHeaderActions } from './list/ViewHeaderActions';
 import { FocusModeFilterChip, ViewChrome, useIsFocusMode } from './list/ViewChrome';
 import {
     PRIORITY_FILTER_OPTIONS,
@@ -93,7 +93,7 @@ const ArchiveProjectRow = memo(function ArchiveProjectRow({
                     type="button"
                     aria-label={project.title}
                     onClick={handleOpen}
-                    className="min-w-0 rounded-md text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                    className="selectable-label min-w-0 rounded-md text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
                 >
                     <h3 className={cn('font-medium text-foreground opacity-70', !project.cancelledAt && 'line-through')}>{project.title}</h3>
                     <p className="text-xs text-muted-foreground mt-1">
@@ -341,7 +341,7 @@ export function ArchiveView() {
         estimateSize: (index) => (
             groupedVirtualRows?.[index]?.kind === 'header'
                 ? LIST_VIRTUAL_HEADER_ESTIMATE
-                : LIST_VIRTUAL_ROW_ESTIMATE
+                : taskRowEstimate()
         ),
         overscan: LIST_VIRTUAL_OVERSCAN_ROWS,
         getItemKey: (index) => {
@@ -579,95 +579,110 @@ export function ArchiveView() {
     return (
         <ErrorBoundary>
             <div className={shouldFillAvailableHeight ? "flex h-full min-h-0 flex-col gap-6" : "flex flex-col gap-6"}>
-            <header className="flex flex-col gap-3 xl:flex-row xl:items-end xl:justify-between">
-                <div className="space-y-1">
-                <div className="flex items-center gap-3">
-                    <h2 className="text-3xl font-bold tracking-tight">{t('archived.title')}</h2>
-                    <div className="inline-flex rounded-lg border border-border bg-muted/40 p-0.5">
-                        <button
-                            type="button"
-                            onClick={() => handleSegmentChange('tasks')}
-                            className={cn(
-                                'px-2.5 py-1 rounded-md text-xs font-medium transition-colors',
-                                segment === 'tasks'
-                                    ? 'bg-primary text-primary-foreground'
-                                    : 'text-muted-foreground hover:text-foreground'
-                            )}
-                        >
-                            {tFallback(t, 'archived.tasksSegment', 'Tasks')}
-                        </button>
-                        <button
-                            type="button"
-                            onClick={() => handleSegmentChange('projects')}
-                            className={cn(
-                                'px-2.5 py-1 rounded-md text-xs font-medium transition-colors',
-                                segment === 'projects'
-                                    ? 'bg-primary text-primary-foreground'
-                                    : 'text-muted-foreground hover:text-foreground'
-                            )}
-                        >
-                            {t('projects.title')}
-                        </button>
-                    </div>
-                </div>
-                <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground" aria-live="polite">
-                    <span>
-                        {segment === 'tasks'
-                            ? formatListItemCount(archivedTasks.length, 'task', t)
-                            : `${archivedProjects.length} ${t('projects.title')}`}
-                    </span>
-                    <FocusModeFilterChip
-                        active={searchQuery.trim() !== '' || (segment === 'tasks' && hasFilters)}
-                        label={segment === 'tasks' && hasFilters ? `${filterSummaryLabel}${filterSummarySuffix}` : undefined}
-                        onClear={clearArchiveFilters}
-                        t={t}
-                    />
-                    {segment === 'tasks' && hasFilters && !isFocusMode && (
-                        <span className="inline-flex max-w-full items-center gap-1 rounded-full border border-primary/20 bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary sm:max-w-[420px]">
-                            <SlidersHorizontal className="h-3 w-3 shrink-0" aria-hidden="true" />
-                            <span className="truncate">{filterSummaryLabel}{filterSummarySuffix}</span>
-                        </span>
-                    )}
-                </div>
-                </div>
-
-                {segment === 'tasks' && (
-                    <ViewHeaderActions>
-                        <div className="flex min-w-0 max-w-full flex-wrap items-center justify-end gap-2">
-                            <ToolbarButton
-                                active={filtersOpen}
-                                onClick={() => setFiltersOpen(!filtersOpen)}
-                                aria-expanded={filtersOpen}
-                                aria-controls="list-filters-panel"
-                                icon={<Filter className="h-3.5 w-3.5" aria-hidden="true" />}
-                            >
-                                {t('filters.label')}
-                            </ToolbarButton>
-                            {archivedTasks.length > 0 && (
-                                <ToolbarButton
-                                    active={selectionMode}
-                                    onClick={toggleSelectionMode}
-                                    aria-pressed={selectionMode}
-                                    icon={<CheckSquare className="h-3.5 w-3.5" aria-hidden="true" />}
+            <PageHeader
+                title={t('archived.title')}
+                toolbar={(
+                    <ViewChrome>
+                        <Toolbar>
+                            <div className="toolbar-row__search">
+                                <input
+                                    type="text"
+                                    data-view-filter-input
+                                    placeholder={segment === 'projects'
+                                        ? tFallback(t, 'archived.searchProjectsPlaceholder', 'Search archived projects...')
+                                        : t('archived.searchPlaceholder')}
+                                    value={searchQuery}
+                                    onChange={(e) => setSearchQuery(e.target.value)}
+                                    className={VIEW_FILTER_INPUT}
+                                />
+                            </div>
+                            <div className="inline-flex h-8 shrink-0 items-center rounded-md border border-border bg-muted/40 p-px">
+                                <button
+                                    type="button"
+                                    onClick={() => handleSegmentChange('tasks')}
+                                    className={cn(
+                                        'h-7 px-2.5 rounded text-xs font-medium transition-colors',
+                                        segment === 'tasks'
+                                            ? 'bg-primary text-primary-foreground'
+                                            : 'text-muted-foreground hover:text-foreground'
+                                    )}
                                 >
-                                    {selectionMode ? t('common.done') : t('bulk.select')}
-                                </ToolbarButton>
+                                    {tFallback(t, 'archived.tasksSegment', 'Tasks')}
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => handleSegmentChange('projects')}
+                                    className={cn(
+                                        'h-7 px-2.5 rounded text-xs font-medium transition-colors',
+                                        segment === 'projects'
+                                            ? 'bg-primary text-primary-foreground'
+                                            : 'text-muted-foreground hover:text-foreground'
+                                    )}
+                                >
+                                    {t('projects.title')}
+                                </button>
+                            </div>
+                            {segment === 'tasks' && (
+                                <>
+                                    <ToolbarButton
+                                        active={filtersOpen}
+                                        value={hasFilters ? `${filterSummaryLabel}${filterSummarySuffix}` : undefined}
+                                        onClick={() => setFiltersOpen(!filtersOpen)}
+                                        aria-expanded={filtersOpen}
+                                        aria-controls="list-filters-panel"
+                                        icon={<Filter className="h-3.5 w-3.5" aria-hidden="true" />}
+                                    >
+                                        {t('filters.label')}
+                                    </ToolbarButton>
+                                    {archivedTasks.length > 0 && (
+                                        <ToolbarButton
+                                            active={selectionMode}
+                                            onClick={toggleSelectionMode}
+                                            aria-pressed={selectionMode}
+                                            icon={<CheckSquare className="h-3.5 w-3.5" aria-hidden="true" />}
+                                        >
+                                            {selectionMode ? t('common.done') : t('bulk.select')}
+                                        </ToolbarButton>
+                                    )}
+                                    <ViewControls
+                                        sortBy={sortBy}
+                                        defaultSortBy="default"
+                                        sortByOptions={DONE_TASK_LIST_SORT_OPTIONS}
+                                        onChangeSortBy={(value) => setListOptions({ archivedSortBy: value })}
+                                        groupBy={archivedGroupBy}
+                                        defaultGroupBy="none"
+                                        groupByOptions={DONE_AXES}
+                                        onChangeGroupBy={(value) => setListOptions({ archivedGroupBy: value as DoneGroupBy })}
+                                        t={t}
+                                    />
+                                </>
                             )}
-                            <ViewControls
-                                sortBy={sortBy}
-                                defaultSortBy="default"
-                                sortByOptions={DONE_TASK_LIST_SORT_OPTIONS}
-                                onChangeSortBy={(value) => setListOptions({ archivedSortBy: value })}
-                                groupBy={archivedGroupBy}
-                                defaultGroupBy="none"
-                                groupByOptions={DONE_AXES}
-                                onChangeGroupBy={(value) => setListOptions({ archivedGroupBy: value as DoneGroupBy })}
-                                t={t}
-                            />
-                        </div>
-                    </ViewHeaderActions>
+                        </Toolbar>
+                    </ViewChrome>
                 )}
-            </header>
+                meta={(
+                    <>
+                        <span>
+                            {segment === 'tasks'
+                                ? formatListItemCount(archivedTasks.length, 'task', t)
+                                : `${archivedProjects.length} ${t('projects.title')}`}
+                        </span>
+                        <FocusModeFilterChip
+                            active={searchQuery.trim() !== '' || (segment === 'tasks' && hasFilters)}
+                            label={segment === 'tasks' && hasFilters ? `${filterSummaryLabel}${filterSummarySuffix}` : undefined}
+                            onClear={clearArchiveFilters}
+                            t={t}
+                        />
+                        {segment === 'tasks' && hasFilters && !isFocusMode && (
+                            <span className="inline-flex max-w-full items-center gap-1 rounded-full border border-primary/20 bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary sm:max-w-[420px]">
+                                <SlidersHorizontal className="h-3 w-3 shrink-0" aria-hidden="true" />
+                                <span className="truncate">{filterSummaryLabel}{filterSummarySuffix}</span>
+                            </span>
+                        )}
+                    </>
+                )}
+            />
+
 
             <ViewChrome>
                 {segment === 'tasks' && (filtersOpen || hasFilterChips) && (
@@ -735,23 +750,6 @@ export function ArchiveView() {
                 </div>
             )}
 
-            <ViewChrome>
-                <div className="relative">
-                    <input
-                        type="text"
-
-
-                        data-view-filter-input
-                        placeholder={segment === 'projects'
-                            ? tFallback(t, 'archived.searchProjectsPlaceholder', 'Search archived projects...')
-                            : t('archived.searchPlaceholder')}
-                        value={searchQuery}
-                        onChange={(e) => setSearchQuery(e.target.value)}
-                        className={VIEW_FILTER_INPUT}
-                    />
-                </div>
-            </ViewChrome>
-
             {segment === 'projects' ? (
                 <div className={shouldVirtualizeFlatTasks ? "flex-1 min-h-0 overflow-y-auto" : undefined}>
                     <div data-list-end className={LIST_END_GAP}>
@@ -761,7 +759,7 @@ export function ArchiveView() {
                             <p className="text-xs mt-2">{tFallback(t, 'archived.emptyProjectsHint', 'Projects you archive will appear here')}</p>
                         </div>
                     ) : (
-                        <div className="divide-y divide-border/30">
+                        <div className="divide-y divide-divider">
                             {archivedProjects.map((project) => (
                                 <ArchiveProjectRow
                                     key={project.id}

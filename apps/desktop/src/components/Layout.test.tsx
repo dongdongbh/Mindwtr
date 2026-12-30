@@ -235,7 +235,7 @@ describe('Layout content width', () => {
     });
 
     it.each([
-        ['savedSearch:one', 'max-w-4xl'],
+        ['savedSearch:one', 'max-w-6xl'],
         ['next', 'max-w-6xl'],
         ['calendar', 'max-w-screen-2xl'],
         ['settings', 'max-w-none'],
@@ -254,7 +254,7 @@ describe('Layout content width', () => {
         const { container } = renderLayout('settings', vi.fn(), 'calendar');
         const content = container.querySelector('[data-main-content] > div');
 
-        expect(content).toHaveClass('max-w-[800px]');
+        expect(content).toHaveClass('max-w-[848px]');
         expect(content).not.toHaveClass('max-w-screen-2xl', 'max-w-none');
     });
 

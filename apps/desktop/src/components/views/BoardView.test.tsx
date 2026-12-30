@@ -126,11 +126,11 @@ describe('BoardView', () => {
     it('exposes the project filter panel state with aria-expanded', () => {
         const { getByRole } = renderWithProviders();
 
-        const filtersButton = getByRole('button', { name: /^filters$/i });
+        const filtersButton = getByRole('button', { name: /^filters/i });
         expect(filtersButton).toHaveAttribute('aria-expanded', 'false');
 
         fireEvent.click(filtersButton);
-        expect(getByRole('button', { name: /^filters$/i })).toHaveAttribute('aria-expanded', 'true');
+        expect(getByRole('button', { name: /^filters/i })).toHaveAttribute('aria-expanded', 'true');
         expect(getByRole('button', { name: /^hide$/i })).toBeInTheDocument();
     });
 
@@ -153,12 +153,12 @@ describe('BoardView', () => {
 
         const { getByRole, queryByRole } = renderWithProviders();
 
-        fireEvent.click(getByRole('button', { name: /^filters$/i }));
+        fireEvent.click(getByRole('button', { name: /^filters/i }));
         fireEvent.click(getByRole('button', { name: /^Projects$/i }));
         fireEvent.click(getByRole('button', { name: 'Alpha project' }));
         fireEvent.click(getByRole('button', { name: /^hide$/i }));
 
-        expect(getByRole('button', { name: /^filters$/i })).toHaveAttribute('aria-expanded', 'false');
+        expect(getByRole('button', { name: /^filters/i })).toHaveAttribute('aria-expanded', 'false');
         expect(queryByRole('button', { name: 'Alpha project' })).not.toBeInTheDocument();
     });
 
@@ -412,7 +412,7 @@ describe('BoardView', () => {
 
         const { getByRole, getByText, queryByText } = renderWithProviders();
 
-        fireEvent.click(getByRole('button', { name: /^filters$/i }));
+        fireEvent.click(getByRole('button', { name: /^filters/i }));
         fireEvent.click(getByRole('button', { name: /^Contexts & tags$/i }));
         fireEvent.click(getByRole('button', { name: '@work' }));
 
@@ -423,10 +423,10 @@ describe('BoardView', () => {
     it('keeps the filters panel open when Escape comes from outside it', () => {
         const { getByRole } = renderWithProviders();
 
-        fireEvent.click(getByRole('button', { name: /^filters$/i }));
+        fireEvent.click(getByRole('button', { name: /^filters/i }));
         fireEvent.keyDown(document.body, { key: 'Escape' });
 
-        expect(getByRole('button', { name: /^filters$/i })).toHaveAttribute('aria-expanded', 'true');
+        expect(getByRole('button', { name: /^filters/i })).toHaveAttribute('aria-expanded', 'true');
     });
 
     it('shows the match mode the board actually filters with', () => {
@@ -459,7 +459,7 @@ describe('BoardView', () => {
 
         const { getByRole, getByText } = renderWithProviders();
 
-        fireEvent.click(getByRole('button', { name: /^filters$/i }));
+        fireEvent.click(getByRole('button', { name: /^filters/i }));
         fireEvent.click(getByRole('button', { name: /^Contexts & tags$/i }));
 
         const matchGroup = getByRole('group', { name: /context match/i });
@@ -499,7 +499,7 @@ describe('BoardView', () => {
         });
 
         const { getByRole, getByText, queryByText } = renderWithProviders();
-        fireEvent.click(getByRole('button', { name: /^filters$/i }));
+        fireEvent.click(getByRole('button', { name: /^filters/i }));
         fireEvent.click(getByRole('button', { name: /^Contexts & tags$/i }));
 
         fireEvent.click(getByRole('button', { name: '@work' }));
@@ -551,7 +551,7 @@ describe('BoardView', () => {
         });
 
         const { getByRole, getByText, queryByText } = renderWithProviders();
-        fireEvent.click(getByRole('button', { name: /^filters$/i }));
+        fireEvent.click(getByRole('button', { name: /^filters/i }));
         fireEvent.click(getByRole('button', { name: /^Contexts & tags$/i }));
 
         fireEvent.click(getByRole('button', { name: '#chore' }));
@@ -653,7 +653,7 @@ describe('BoardView', () => {
         it('keeps fold choices when the filters panel is toggled', () => {
             const { getByRole } = renderWithProviders();
             fireEvent.click(getByRole('button', { name: 'Show Completed column (2 tasks)' }));
-            fireEvent.click(getByRole('button', { name: /^filters$/i }));
+            fireEvent.click(getByRole('button', { name: /^filters/i }));
 
             expect(getByRole('button', { name: 'Hide Completed column' })).toHaveAttribute('aria-expanded', 'true');
         });

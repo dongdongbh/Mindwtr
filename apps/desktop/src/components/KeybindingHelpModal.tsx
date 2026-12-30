@@ -283,10 +283,10 @@ export function KeybindingHelpModal({
             labelledBy={titleId}
             panelClassName="max-w-2xl mx-4 max-h-[80vh] bg-card rounded-lg border-border shadow-xl"
         >
-            <DialogHeader className="p-6 border-b border-border space-y-4">
+            <DialogHeader className="px-6 py-4 border-b border-border space-y-4">
                 <div className="flex items-center justify-between">
                     <div>
-                        <h3 id={titleId} className="text-xl font-semibold">{t('keybindings.helpTitle')}</h3>
+                        <h3 id={titleId} className="text-lg font-semibold">{t('keybindings.helpTitle')}</h3>
                         <p className="text-sm text-muted-foreground mt-1">
                             {t('keybindings.helpSubtitle')}
                         </p>
@@ -315,7 +315,7 @@ export function KeybindingHelpModal({
                 />
             </DialogHeader>
 
-            <DialogBody className="p-6 flex-1 space-y-6">
+            <DialogBody tabIndex={0} className="p-6 flex-1 space-y-6">
                 <div id={listId} role="listbox" aria-labelledby={titleId} className="space-y-6">
                     {visibleSections.map((section) => (
                         <div key={section.titleKey} role="group" aria-labelledby={`${titleId}-${section.titleKey}`}>
@@ -332,7 +332,7 @@ export function KeybindingHelpModal({
                                             index === activeIndex ? 'bg-primary/10 ring-1 ring-primary/40' : 'bg-muted/30',
                                         )}
                                     >
-                                        <code className={cn('text-xs bg-muted px-2 py-0.5 rounded', section.showsSyntax && 'whitespace-nowrap overflow-x-auto')}>{item.keys}</code>
+                                        <code className={cn('text-xs bg-muted px-2 py-0.5 rounded', section.showsSyntax && 'break-words')}>{item.keys}</code>
                                         <span className={cn('text-sm', section.showsSyntax && 'text-right shrink-0')}>{label}</span>
                                     </div>
                                 ))}

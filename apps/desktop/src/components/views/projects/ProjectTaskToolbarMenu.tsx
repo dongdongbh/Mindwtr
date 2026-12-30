@@ -142,7 +142,7 @@ export function ProjectTaskToolbarMenu({
                             <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
                             <span className="flex-1">{completedLabel}</span>
                             {!showCompletedTasks && completedTaskCount > 0 && (
-                                <span className="rounded-full bg-muted px-1.5 py-0.5 text-[10px] text-muted-foreground">
+                                <span className="tabular-nums rounded-full bg-muted px-1.5 py-0.5 text-[10px] text-muted-foreground">
                                     {completedTaskCount}
                                 </span>
                             )}
@@ -151,7 +151,7 @@ export function ProjectTaskToolbarMenu({
                     )}
                     {showSaveSort && (
                         <>
-                            {(showColumns || showCompletedControl) && <div className="my-1 border-t border-border/60" role="separator" />}
+                            {(showColumns || showCompletedControl) && <div className="my-1 border-t border-divider" role="separator" />}
                             <button
                                 type="button"
                                 role="menuitem"
@@ -166,7 +166,7 @@ export function ProjectTaskToolbarMenu({
                     )}
                     {showAddSection && (
                         <>
-                            {(showColumns || showCompletedControl || showSaveSort) && <div className="my-1 border-t border-border/60" role="separator" />}
+                            {(showColumns || showCompletedControl || showSaveSort) && <div className="my-1 border-t border-divider" role="separator" />}
                             <button
                                 type="button"
                                 role="menuitem"
