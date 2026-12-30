@@ -31766,7 +31766,9 @@ final class FoundationUITests: XCTestCase {
         if restored { XCTAssertTrue(first.waitForExistence(timeout: 15)) }
         else { XCTAssertTrue(first.waitForNonExistence(timeout: 15)) }
 
-        XCTAssertFalse(app.descendants(matching: .any).matching(identifier: "task-title-task182-readonly").firstMatch.exists)
+        let viewOnly = app.descendants(matching: .any).matching(identifier: "task-title-task182-readonly").firstMatch
+        task182Reveal(app, viewOnly)
+        XCTAssertTrue(viewOnly.exists)
         XCTAssertFalse(app.buttons["persistence-retry"].exists)
     }
     private func task182Flow(undo: Bool) {
