@@ -40,6 +40,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -53,6 +54,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -231,10 +233,19 @@ private fun CalendarHeader(model: InboxViewModel, view: JSONObject) {
     val c = LocalTheme.current.colors
     Column(Modifier.fillMaxWidth().background(c.cardBg).edge(c.border, bottom = true).padding(start = 12.dp, end = 12.dp, top = 6.dp, bottom = 8.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        PeriodNavigation(model, view.getJSONObject("header"))
-        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
-            ModeToggle(model, view, Modifier.weight(1f, fill = false).widthIn(max = 420.dp))
-            ShowCompleted(model, view.getJSONObject("showCompleted"))
+        val oneRow = LocalPaneFrame.current == null && LocalConfiguration.current.run { screenWidthDp >= 600 && screenHeightDp < 480 } && LocalDensity.current.fontScale <= 1.3f
+        val views: @Composable (Modifier) -> Unit = { width ->
+            Row(width.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
+                ModeToggle(model, view, Modifier.weight(1f, fill = false).widthIn(max = 420.dp))
+                ShowCompleted(model, view.getJSONObject("showCompleted"))
+            }
+        }
+        if (oneRow) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            PeriodNavigation(model, view.getJSONObject("header"), Modifier.weight(1f))
+            views(Modifier.weight(1f))
+        } else {
+            PeriodNavigation(model, view.getJSONObject("header"), Modifier.fillMaxWidth())
+            views(Modifier.fillMaxWidth())
         }
     }
 }
@@ -245,12 +256,12 @@ private fun TextStyle.capped(maxScale: Float) = copy(fontSize = fontSize * compa
 
 
 @Composable
-private fun PeriodNavigation(model: InboxViewModel, header: JSONObject) = with(model.menu) {
+private fun PeriodNavigation(model: InboxViewModel, header: JSONObject, modifier: Modifier) = with(model.menu) {
     val c = LocalTheme.current.colors
     val titleStyle = rnText(17, 700).capped(1.5f).copy(color = c.text)
     val pillStyle = rnText(11, 700).capped(1.3f)
     val measurer = rememberTextMeasurer()
-    Row(Modifier.fillMaxWidth().height(44.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(modifier.height(44.dp), verticalAlignment = Alignment.CenterVertically) {
         header.optJSONObject("previous")?.let { NavArrow(model, "‹", it, "calendar-previous") }
         BoxWithConstraints(Modifier.weight(1f).fillMaxHeight()) {
             val title = header.getString("title")
@@ -368,7 +379,8 @@ private fun MonthView(model: InboxViewModel, view: JSONObject, content: JSONObje
     Box(Modifier.fillMaxSize()) {
         val height = calendarHeight()
         val fitted = LocalPaneFrame.current != null
-        Column(Modifier.then(if (fitted) Modifier.fillMaxSize().padding(bottom = if (details != null) (height * collapsedDetails(height)).dp else 0.dp) else Modifier.fillMaxWidth())
+        val underPanel = if (details != null) (height * collapsedDetails(height)).dp else 0.dp
+        Column(Modifier.fillMaxSize().then(if (fitted) Modifier.padding(bottom = underPanel) else Modifier)
             .periodSwipe(model, view.getJSONObject("header"))) {
             Row(Modifier.fillMaxWidth().background(c.cardBg).edge(c.border, bottom = true).padding(vertical = 4.dp)) {
                 for (name in content.getJSONArray("dayNames").let { names -> List(names.length()) { names.getString(it) } }) {
@@ -376,14 +388,21 @@ private fun MonthView(model: InboxViewModel, view: JSONObject, content: JSONObje
                 }
             }
             val cells: List<JSONObject?> = List(content.getInt("leadingBlanks")) { null } + placed.days
-            Column(Modifier.fillMaxWidth().padding(horizontal = if (details != null) 12.dp else 4.dp)) {
-                for (week in cells.chunked(7)) {
-                    Row(Modifier.fillMaxWidth().then(if (fitted) Modifier.weight(1f) else Modifier)) {
-                        for (cell in week) {
-                            val box = Modifier.weight(1f).then(if (fitted) Modifier.fillMaxHeight().clipToBounds() else Modifier.aspectRatio(if (details != null) 0.88f else 1f))
-                            if (cell == null) Spacer(box) else MonthCell(model, cell, details != null, box)
+            BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().padding(horizontal = if (details != null) 12.dp else 4.dp)) {
+                val weeks = cells.chunked(7)
+                val dayWidth = maxWidth / 7
+                val weekHeight = monthWeekHeight(dayWidth.value, maxHeight.value, weeks.size, compact = details != null).dp
+                val scroll = key(view.getJSONObject("header").getString("title")) { rememberScrollState() }
+                if (!fitted) ShowWeek(scroll, weeks.indexOfFirst { week -> week.any { it != null && it.getBoolean(if (details != null) "selected" else "isToday") } }, weekHeight, maxHeight - underPanel)
+                Column(if (fitted) Modifier.fillMaxSize() else Modifier.fillMaxWidth().verticalScroll(scroll).padding(bottom = underPanel)) {
+                    for (week in weeks) {
+                        Row(Modifier.fillMaxWidth().then(if (fitted) Modifier.weight(1f) else Modifier.height(weekHeight))) {
+                            for (cell in week) {
+                                val box = Modifier.weight(1f).fillMaxHeight().clipToBounds()
+                                if (cell == null) Spacer(box) else MonthCell(model, cell, details != null, !fitted && dayWidth > weekHeight * 1.5f, box)
+                            }
+                            repeat(7 - week.size) { Spacer(Modifier.weight(1f)) }
                         }
-                        repeat(7 - week.size) { Spacer(Modifier.weight(1f)) }
                     }
                 }
             }
@@ -393,24 +412,42 @@ private fun MonthView(model: InboxViewModel, view: JSONObject, content: JSONObje
 }
 
 
+internal fun monthWeekHeight(dayWidth: Float, room: Float, weeks: Int, compact: Boolean): Float =
+    minOf(if (compact) dayWidth / 0.88f else dayWidth, maxOf(room / weeks.coerceAtLeast(1), 44f))
+
+
 @Composable
-private fun MonthCell(model: InboxViewModel, cell: JSONObject, compact: Boolean, box: Modifier) = with(model.menu) {
+private fun ShowWeek(scroll: ScrollState, week: Int, weekHeight: Dp, room: Dp) {
+    val density = LocalDensity.current
+    LaunchedEffect(scroll, week, weekHeight, room) {
+        if (week < 0) return@LaunchedEffect
+        val top = with(density) { (weekHeight * week).roundToPx() }
+        val bottom = with(density) { (weekHeight * (week + 1) - room).roundToPx() }
+        if (scroll.value > top) scroll.scrollTo(top) else if (scroll.value < bottom) scroll.scrollTo(minOf(bottom, top))
+    }
+}
+
+
+@Composable
+private fun MonthCell(model: InboxViewModel, cell: JSONObject, compact: Boolean, beside: Boolean, box: Modifier) = with(model.menu) {
     val theme = LocalTheme.current
     val c = theme.colors
     val today = cell.getBoolean("isToday")
     val chosen = cell.getBoolean("selected")
     val key = cell.getString("key")
     val spoken = cell.menuText("accessibilityLabel") ?: cell.getString("title")
-    Column(box
+    val area = box
         .background(if (chosen) theme.wash(c.tint, 0.16f, 0.2f) else if (today) theme.wash(c.tint, 0.08f, 0.12f) else Color.Transparent)
         .clearAndSetSemantics { contentDescription = spoken; role = Role.Button; selected = chosen; onClick { if (idle) calendar.select(key); idle } }
-        .clickable(enabled = idle) { calendar.select(key) }.padding(if (compact) 3.dp else 4.dp),
-        horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(Modifier.size(if (compact) 28.dp else 32.dp).background(if (today) c.tint else Color.Transparent, CircleShape), contentAlignment = Alignment.Center) {
-            Text(cell.getString("dayNumber"), style = rnText(if (compact) 13 else 14, if (today) 700 else 400).capped(1.5f), color = if (today) c.onTint else c.text)
+        .clickable(enabled = idle) { calendar.select(key) }.padding(if (compact) 3.dp else 4.dp)
+    val number = @Composable {
+        Box(Modifier.size(if (compact || beside) 28.dp else 32.dp).background(if (today) c.tint else Color.Transparent, CircleShape), contentAlignment = Alignment.Center) {
+            Text(cell.getString("dayNumber"), style = rnText(if (compact || beside) 13 else 14, if (today) 700 else 400).capped(1.5f), color = if (today) c.onTint else c.text)
         }
+    }
+    val titles = @Composable {
         val preview = cell.menuObjects("preview")
-        if (preview.isNotEmpty()) Column(Modifier.fillMaxWidth().padding(top = 2.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        if (preview.isNotEmpty()) Column(Modifier.fillMaxWidth().padding(top = if (beside) 0.dp else 2.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             for (item in preview) {
                 val tones = item.getJSONObject("tones")
                 val source = theme.identityColorOrNull(item.menuText("sourceColor"))
@@ -423,12 +460,23 @@ private fun MonthCell(model: InboxViewModel, cell: JSONObject, compact: Boolean,
                         .padding(start = 5.dp, end = 3.dp, top = 1.dp, bottom = 1.dp))
             }
         }
+    }
+    val counts = @Composable {
         cell.optJSONObject("counts")?.let { counts ->
             Row(Modifier.padding(top = 2.dp), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (counts.getInt("tasks") > 0) CountDot("${counts.getInt("tasks")}", c.tint, c.onTint)
                 if (counts.getInt("events") > 0) CountDot("${counts.getInt("events")}", c.secondaryText, c.bg)
             }
         }
+    }
+    if (beside) Row(area, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+        number()
+        Box(Modifier.weight(1f)) { titles() }
+        counts()
+    } else Column(area, horizontalAlignment = Alignment.CenterHorizontally) {
+        number()
+        titles()
+        counts()
     }
 }
 
@@ -448,7 +496,7 @@ private fun DetailsPane(model: InboxViewModel, view: JSONObject, details: JSONOb
     val screen = calendarHeight()
     val collapsed = collapsedDetails(screen)
     val dayKey = view.getJSONObject("state").optString("selectedDate")
-    var snap by rememberSaveable(dayKey) { mutableStateOf(collapsed) }
+    var snap by rememberSaveable(dayKey, collapsed) { mutableStateOf(collapsed) }
     val text = view.getJSONObject("text")
     val shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp)
     var roomBelow by remember { mutableIntStateOf(0) }
