@@ -48,6 +48,7 @@ for (const language of ['en', 'de'] as const) {
                 if (view === 'savedSearch') {
                     await page.setViewportSize({ width: 1200, height: 800 });
                     await page.getByRole('button', { name: 'Everything that is still open' }).click();
+                    await expect(page.locator('main').getByRole('heading', { name: 'Everything that is still open' })).toBeVisible();
                     await page.setViewportSize({ width, height: 800 });
                 }
                 const row = page.locator('main [data-task-id="long-row"]');
