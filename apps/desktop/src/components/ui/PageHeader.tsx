@@ -14,20 +14,23 @@ export function PageTitle({ as: Heading = 'h2', className, children }: {
     );
 }
 
-export function PageHeader({ title, meta, children, className }: {
+export function PageHeader({ title, meta, children, toolbar }: {
     title: ReactNode;
     meta?: ReactNode;
     children?: ReactNode;
-    className?: string;
+    toolbar?: ReactNode;
 }) {
-    const rowRef = useIconsWhenTight<HTMLElement>();
+    const rowRef = useIconsWhenTight<HTMLDivElement>();
     return (
-        <header ref={rowRef} className={cn('toolbar-row min-h-8 !items-start', className)}>
-            <div className="toolbar-row__text flex flex-wrap items-baseline gap-x-3 gap-y-1">
-                <PageTitle>{title}</PageTitle>
-                {meta && <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground" aria-live="polite">{meta}</div>}
+        <header className="space-y-3">
+            <div ref={rowRef} className="toolbar-row min-h-8 !items-start">
+                <div className="toolbar-row__text flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                    <PageTitle>{title}</PageTitle>
+                    {meta && <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground" aria-live="polite">{meta}</div>}
+                </div>
+                {children}
             </div>
-            {children}
+            {toolbar}
         </header>
     );
 }

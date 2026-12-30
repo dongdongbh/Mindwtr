@@ -298,7 +298,8 @@ Source: `apps/desktop/src` (Tauri + React). Labels come from `packages/core/src/
 - Reach: Any task list › Show details / Hide details. Settings › General › Look & Feel › Density.
 - Shortcuts: `Ctrl+Shift+D` toggles details, `Ctrl+Shift+C` toggles density (`Cmd` on macOS).
 - Code: `apps/desktop/src/components/views/list/ViewHeaderActions.tsx`, `apps/desktop/src/lib/density.ts`
-- Checks: `e2e/desktop-direct-controls.spec.ts`, `e2e/list-density-layout.spec.ts`, `apps/desktop/src/components/views/list/ViewHeaderActions.test.tsx`
+- Checks: `e2e/desktop-direct-controls.spec.ts`, `e2e/list-density-layout.spec.ts`, `e2e/desktop-spacing.spec.ts`, `apps/desktop/src/components/views/list/ViewHeaderActions.test.tsx`
+- Notes: A task row is 60, 46 or 36 px high (comfortable, compact, condensed), and 80, 64 or 52 px with a line of details. The density sits as `data-density` on the root element; the sizes are variables in `apps/desktop/src/index.css`. A status badge that repeats the list (the status of the list, or Next in Focus) stays hidden until the pointer or the keyboard is on the row.
 
 ## Group by due date
 

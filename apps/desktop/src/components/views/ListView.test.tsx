@@ -261,7 +261,7 @@ describe('ListView', () => {
     });
     const view = renderListView('next', 'Next');
 
-    expect(view.getByText('Compact task')).toHaveClass('text-sm');
+    expect(view.getByText('Compact task')).toHaveClass('task-item-display__title');
     expect(view.queryByRole('button', { name: /Density:/ })).not.toBeInTheDocument();
     expect(view.queryByText('Density')).not.toBeInTheDocument();
   });

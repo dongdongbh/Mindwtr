@@ -663,7 +663,6 @@ describe('ProjectsView', () => {
         expect(sidebar).not.toBeNull();
         expect(layout).not.toBeNull();
         expect(separator).toHaveAttribute('aria-valuemax', '1200');
-        expect(layout).toHaveClass('mx-auto');
 
         fireEvent.keyDown(separator, { key: 'End' });
 

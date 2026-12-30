@@ -392,14 +392,12 @@ describe('AgendaView', () => {
         expect(getByText('Plain for later').closest('[data-focus-row]')).toBeNull();
     });
 
-    it('uses a neutral surface for today focus in dark mode', () => {
+    it('uses the plain card surface and one thin edge for today focus', () => {
         const { getByTestId } = renderAgenda();
 
         const sectionClassName = getByTestId('todays-focus-section').className;
-        expect(sectionClassName).toContain('bg-card/70');
-        expect(sectionClassName).toContain('border-l-[hsl(var(--focus-star))]');
-        expect(sectionClassName).not.toContain('dark:from-yellow');
-        expect(sectionClassName).not.toContain('dark:to-amber');
+        expect(sectionClassName).toContain('bg-card');
+        expect(sectionClassName).not.toContain('border-l-');
     });
 
     it('keeps Today and Review Due open on Focus only while they hold overdue or due-today work (#1302)', () => {

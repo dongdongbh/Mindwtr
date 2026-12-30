@@ -33,7 +33,6 @@ type GroupedTaskListProps = GroupedTaskSectionsProps & {
 
     virtualizer?: Virtualizer<HTMLDivElement, Element> | null;
 
-    flatRowClassName?: string;
 };
 
 export type GroupedVirtualRow =
@@ -230,7 +229,6 @@ export function GroupedTaskList({
     getSectionDomId,
     groupAction,
     renderProject,
-    flatRowClassName = 'pb-1.5',
 }: GroupedTaskListProps) {
     const isGrouping = Boolean(virtualRows);
 
@@ -297,12 +295,11 @@ export function GroupedTaskList({
                                         !row.isLast && 'border-b border-divider',
                                         row.isLast && 'rounded-b-md border-b border-divider',
                                     ]
-                                    : flatRowClassName)}
+                                    : virtualRow.index < tasks.length - 1 && 'border-b border-divider')}
                             >
                                 <TaskGroupShowsContext.Provider value={row?.group.shows}>
                                     {renderTask(task, row?.group)}
                                 </TaskGroupShowsContext.Provider>
-                                {!row && <div className="mx-3 mt-1 h-px bg-divider" />}
                             </div>
                         </div>
                     );

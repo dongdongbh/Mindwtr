@@ -25,6 +25,7 @@ const open = async (page: Page, view: string, options: {
             ...seedTasks('Next step', 4, { status: 'next', projectId: 'workshop' }),
             ...seedTasks('Loose thought', 4, { status: 'inbox' }),
             ...seedTasks('Reply', 2, { status: 'waiting' }),
+            { id: 'errand', title: 'Pick up the parcel', status: 'next', contexts: ['@errands'], description: 'At the counter' },
         ],
         projects: [{ id: 'workshop', title: 'Spring workshop series' }],
         settings: { appearance: { density, textSize } },
@@ -61,12 +62,86 @@ for (const language of ['en', 'de', 'ar']) {
                 const box = button.getBoundingClientRect();
                 return {
                     middle: Math.round(box.y + box.height / 2),
+                    whole: button.scrollWidth <= button.clientWidth,
                     named: Boolean(button.getAttribute('aria-label') || button.textContent?.trim()) && Boolean(button.title),
                     inside: box.x >= 0 && box.right <= window.innerWidth,
                 };
             }));
             expect(new Set(controls.map((control) => control.middle)).size, view).toBe(1);
-            expect(controls.every((control) => control.named && control.inside), view).toBe(true);
+            expect(controls.every((control) => control.named && control.whole && control.inside), view).toBe(true);
         }
     });
 }
+
+const ROW_HEIGHTS: Record<Density, { plain: number; details: number }> = {
+    comfortable: { plain: 60, details: 80 },
+    compact: { plain: 46, details: 64 },
+    condensed: { plain: 36, details: 52 },
+};
+
+for (const density of ['comfortable', 'compact', 'condensed'] as const) {
+    test(`task rows follow the ${density} density and share one centre line`, async ({ page }) => {
+        await open(page, 'next', { density });
+        const row = page.locator('main [data-task-id="next-step-1"]');
+        await expect(row).toBeVisible();
+        const measured = await row.evaluate((element) => {
+            const middle = (selector: string) => {
+                const box = element.querySelector(selector)!.getBoundingClientRect();
+                return box.y + box.height / 2;
+            };
+            return {
+                height: element.getBoundingClientRect().height,
+                circle: middle('[data-task-complete]'),
+                title: middle('.task-item-display__title'),
+                status: middle('[role="combobox"]'),
+            };
+        });
+        expect(measured.height).toBe(ROW_HEIGHTS[density].plain);
+        expect(Math.abs(measured.circle - measured.title)).toBeLessThanOrEqual(1);
+        expect(Math.abs(measured.status - measured.title)).toBeLessThanOrEqual(1);
+
+        await open(page, 'waiting', { density, waitFor: 'main [data-task-id="reply-1"]' });
+        const heights = await page.locator('main [data-task-id="reply-1"]').evaluate((element) => ({
+            row: element.getBoundingClientRect().height,
+            smallestTarget: Math.min(...[...element.querySelectorAll('button:not(.sr-only)')].map((button) => {
+                const { width, height } = button.getBoundingClientRect();
+                return Math.min(width, height);
+            })),
+        }));
+        expect(heights.row).toBe(ROW_HEIGHTS[density].details);
+        expect(heights.smallestTarget).toBeGreaterThanOrEqual(24);
+    });
+}
+
+test('a status badge that repeats the list name waits for the pointer or the keyboard', async ({ page }) => {
+    await open(page, 'waiting');
+    const row = page.locator('main [data-task-id="reply-2"]');
+    const status = row.getByRole('combobox');
+    const title = row.locator('.task-item-display__title');
+    await page.mouse.move(0, 0);
+    await expect(status).toHaveCSS('opacity', '0');
+    const resting = await title.boundingBox();
+    await row.hover();
+    await expect(status).toHaveCSS('opacity', '1');
+    expect(await title.boundingBox()).toEqual(resting);
+    await page.mouse.move(0, 0);
+    await expect(status).toHaveCSS('opacity', '0');
+    await row.locator('[data-task-view-toggle]').focus();
+    await expect(status).toHaveCSS('opacity', '1');
+
+    await open(page, 'contexts', { waitFor: 'main [data-task-id="errand"]' });
+    await page.mouse.move(0, 0);
+    await expect(page.locator('main [data-task-id="errand"]').getByRole('combobox')).toHaveCSS('opacity', '1');
+});
+
+test('Focus keeps the same columns in its card and its lists', async ({ page }) => {
+    await open(page, 'agenda');
+    const columns = async (id: string) => page.locator(`main [data-task-id="${id}"]`).evaluate((row) => ({
+        circle: Math.round(row.querySelector('[data-task-complete]')!.getBoundingClientRect().x),
+        title: Math.round(row.querySelector('.task-item-display__title')!.getBoundingClientRect().x),
+        star: Math.round(row.querySelector('[data-focus-toggle]')!.getBoundingClientRect().x),
+    }));
+    expect(await columns('starred')).toEqual(await columns('next-step-1'));
+    const first = await page.locator('main [data-task-id="starred"]').boundingBox();
+    expect(first!.y).toBeLessThanOrEqual(170);
+});

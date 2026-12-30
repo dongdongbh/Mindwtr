@@ -26,12 +26,12 @@ import { usePerformanceMonitor } from '../../hooks/usePerformanceMonitor';
 import { checkBudget } from '../../config/performanceBudgets';
 import { useConfirmDialog } from '../../hooks/useConfirmDialog';
 import { PageHeader, Toolbar } from '../ui/PageHeader';
+import { taskRowEstimate } from '../../lib/density';
 import { cn } from '../../lib/utils';
 import {
     LIST_VIRTUALIZATION_THRESHOLD,
     LIST_VIRTUAL_HEADER_ESTIMATE,
     LIST_VIRTUAL_OVERSCAN_ROWS,
-    LIST_VIRTUAL_ROW_ESTIMATE,
 } from './list/virtual-list';
 import { StoreTaskItem } from './list/StoreTaskItem';
 import { BulkSelectionToolbar } from './list/BulkSelectionToolbar';
@@ -342,7 +342,7 @@ export function ArchiveView() {
         estimateSize: (index) => (
             groupedVirtualRows?.[index]?.kind === 'header'
                 ? LIST_VIRTUAL_HEADER_ESTIMATE
-                : LIST_VIRTUAL_ROW_ESTIMATE
+                : taskRowEstimate()
         ),
         overscan: LIST_VIRTUAL_OVERSCAN_ROWS,
         getItemKey: (index) => {
@@ -582,6 +582,58 @@ export function ArchiveView() {
             <div className={shouldFillAvailableHeight ? "flex h-full min-h-0 flex-col gap-6" : "flex flex-col gap-6"}>
             <PageHeader
                 title={t('archived.title')}
+                toolbar={(
+                    <ViewHeaderActions>
+                        <Toolbar>
+                            <div className="toolbar-row__search">
+                                <input
+                                    type="text"
+                                    data-view-filter-input
+                                    placeholder={segment === 'projects'
+                                        ? tFallback(t, 'archived.searchProjectsPlaceholder', 'Search archived projects...')
+                                        : t('archived.searchPlaceholder')}
+                                    value={searchQuery}
+                                    onChange={(e) => setSearchQuery(e.target.value)}
+                                    className={VIEW_FILTER_INPUT}
+                                />
+                            </div>
+                            {segment === 'tasks' && (
+                                <>
+                                    <ToolbarButton
+                                        active={filtersOpen}
+                                        onClick={() => setFiltersOpen(!filtersOpen)}
+                                        aria-expanded={filtersOpen}
+                                        aria-controls="list-filters-panel"
+                                        icon={<Filter className="h-3.5 w-3.5" aria-hidden="true" />}
+                                    >
+                                        {t('filters.label')}
+                                    </ToolbarButton>
+                                    {archivedTasks.length > 0 && (
+                                        <ToolbarButton
+                                            active={selectionMode}
+                                            onClick={toggleSelectionMode}
+                                            aria-pressed={selectionMode}
+                                            icon={<CheckSquare className="h-3.5 w-3.5" aria-hidden="true" />}
+                                        >
+                                            {selectionMode ? t('common.done') : t('bulk.select')}
+                                        </ToolbarButton>
+                                    )}
+                                    <ViewControls
+                                        sortBy={sortBy}
+                                        defaultSortBy="default"
+                                        sortByOptions={DONE_TASK_LIST_SORT_OPTIONS}
+                                        onChangeSortBy={(value) => setListOptions({ archivedSortBy: value })}
+                                        groupBy={archivedGroupBy}
+                                        defaultGroupBy="none"
+                                        groupByOptions={DONE_AXES}
+                                        onChangeGroupBy={(value) => setListOptions({ archivedGroupBy: value as DoneGroupBy })}
+                                        t={t}
+                                    />
+                                </>
+                            )}
+                        </Toolbar>
+                    </ViewHeaderActions>
+                )}
                 meta={(
                     <>
                         <span>
@@ -632,56 +684,6 @@ export function ArchiveView() {
                 </div>
             </PageHeader>
 
-            <ViewHeaderActions>
-                <Toolbar>
-                    <div className="toolbar-row__search">
-                        <input
-                            type="text"
-                            data-view-filter-input
-                            placeholder={segment === 'projects'
-                                ? tFallback(t, 'archived.searchProjectsPlaceholder', 'Search archived projects...')
-                                : t('archived.searchPlaceholder')}
-                            value={searchQuery}
-                            onChange={(e) => setSearchQuery(e.target.value)}
-                            className={VIEW_FILTER_INPUT}
-                        />
-                    </div>
-                    {segment === 'tasks' && (
-                        <>
-                            <ToolbarButton
-                                active={filtersOpen}
-                                onClick={() => setFiltersOpen(!filtersOpen)}
-                                aria-expanded={filtersOpen}
-                                aria-controls="list-filters-panel"
-                                icon={<Filter className="h-3.5 w-3.5" aria-hidden="true" />}
-                            >
-                                {t('filters.label')}
-                            </ToolbarButton>
-                            {archivedTasks.length > 0 && (
-                                <ToolbarButton
-                                    active={selectionMode}
-                                    onClick={toggleSelectionMode}
-                                    aria-pressed={selectionMode}
-                                    icon={<CheckSquare className="h-3.5 w-3.5" aria-hidden="true" />}
-                                >
-                                    {selectionMode ? t('common.done') : t('bulk.select')}
-                                </ToolbarButton>
-                            )}
-                            <ViewControls
-                                sortBy={sortBy}
-                                defaultSortBy="default"
-                                sortByOptions={DONE_TASK_LIST_SORT_OPTIONS}
-                                onChangeSortBy={(value) => setListOptions({ archivedSortBy: value })}
-                                groupBy={archivedGroupBy}
-                                defaultGroupBy="none"
-                                groupByOptions={DONE_AXES}
-                                onChangeGroupBy={(value) => setListOptions({ archivedGroupBy: value as DoneGroupBy })}
-                                t={t}
-                            />
-                        </>
-                    )}
-                </Toolbar>
-            </ViewHeaderActions>
 
             <ViewChrome>
                 {segment === 'tasks' && (filtersOpen || hasFilterChips) && (

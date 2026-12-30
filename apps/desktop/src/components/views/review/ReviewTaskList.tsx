@@ -1,6 +1,8 @@
 import { useEffect, useRef } from 'react';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import type { RangeSelectionOptions, Task } from '@mindwtr/core';
+import { taskRowEstimate } from '../../../lib/density';
+import { cn } from '../../../lib/utils';
 import { StoreTaskItem } from '../list/StoreTaskItem';
 
 type ReviewTaskListProps = {
@@ -31,7 +33,7 @@ export function ReviewTaskList({
     const rowVirtualizer = useVirtualizer({
         count: shouldVirtualize ? tasks.length : 0,
         getScrollElement: () => parentRef.current,
-        estimateSize: () => (showListDetails ? 120 : 104),
+        estimateSize: () => taskRowEstimate(showListDetails),
         overscan: 6,
     });
 
@@ -106,7 +108,7 @@ export function ReviewTaskList({
                                 transform: `translateY(${virtualRow.start}px)`,
                             }}
                         >
-                            <div className="pb-1.5">
+                            <div className={cn(virtualRow.index < tasks.length - 1 && 'border-b border-divider')}>
                                 <StoreTaskItem
                                     taskId={task.id}
                                     compactMetaEnabled={showListDetails}
@@ -115,7 +117,6 @@ export function ReviewTaskList({
                                     isMultiSelected={multiSelectedIds.has(task.id)}
                                     onToggleSelectId={onToggleSelect}
                                 />
-                                <div className="mx-3 mt-1 h-px bg-divider" />
                             </div>
                         </div>
                     );

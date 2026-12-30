@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { LanguageProvider } from '../../contexts/language-context';
 import { KeybindingProvider } from '../../contexts/keybinding-context';
 import { useUiStore } from '../../store/ui-store';
+import { taskRowEstimate } from '../../lib/density';
 import { ArchiveView } from './ArchiveView';
 import { expectScrolledEndGap } from '../../test/list-end-gap';
 import { MINDWTR_NAVIGATE_EVENT } from '../../lib/navigation-events';
@@ -821,8 +822,8 @@ describe('ArchiveView', () => {
 
 
                 const { top } = scrollTo.mock.calls[0][0] as { top: number };
-                expect(top).toBeGreaterThanOrEqual(3_600);
-                expect(top).toBeLessThan(3_800);
+                expect(top).toBeGreaterThanOrEqual(30 * taskRowEstimate());
+                expect(top).toBeLessThan(30 * taskRowEstimate() + 200);
 
                 scrollTo.mockClear();
                 act(() => {

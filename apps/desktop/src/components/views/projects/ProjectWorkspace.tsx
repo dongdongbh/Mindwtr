@@ -52,6 +52,7 @@ import { FocusModeFilterChip, ViewChrome, useIsFocusMode } from '../list/ViewChr
 import { useTaskSelection } from '../list/useTaskSelection';
 import { ListBulkActions } from '../list/ListBulkActions';
 import { TaskBulkOrganizeModal } from '../list/TaskBulkOrganizeModal';
+import { taskRowEstimate } from '../../../lib/density';
 import { cn } from '../../../lib/utils';
 import { reportError } from '../../../lib/report-error';
 import { isImeComposing } from '../../../lib/ime';
@@ -116,7 +117,6 @@ function getSectionNotesPreview(description: string): { preview: string; tooltip
 }
 
 const PROJECT_TASK_VIRTUALIZATION_THRESHOLD = 80;
-const PROJECT_TASK_ROW_ESTIMATE = 88;
 const PROJECT_TASK_VIRTUAL_OVERSCAN = 8;
 const PROJECT_TASK_VIRTUAL_INITIAL_HEIGHT = 720;
 const PROJECT_TASK_TOOLBAR_COLLAPSE_SCROLL_Y = 96;
@@ -202,7 +202,7 @@ export function resolvePinnedRowStart(
     index: number,
     scrollMargin: number,
 ): number {
-    return measuredStart ?? scrollMargin + index * PROJECT_TASK_ROW_ESTIMATE;
+    return measuredStart ?? scrollMargin + index * taskRowEstimate(true);
 }
 
 function ProjectTaskRows({ tasks, renderTask, scrollRef, pinnedTaskId }: ProjectTaskRowsProps) {
@@ -252,7 +252,7 @@ function ProjectTaskRows({ tasks, renderTask, scrollRef, pinnedTaskId }: Project
         enabled: shouldVirtualize,
         count: shouldVirtualize ? tasks.length : 0,
         getScrollElement: () => scrollRef.current,
-        estimateSize: () => PROJECT_TASK_ROW_ESTIMATE,
+        estimateSize: () => taskRowEstimate(true),
         overscan: PROJECT_TASK_VIRTUAL_OVERSCAN,
         getItemKey: (index) => tasks[index]?.id ?? index,
         initialRect: { width: 0, height: PROJECT_TASK_VIRTUAL_INITIAL_HEIGHT },
@@ -277,13 +277,13 @@ function ProjectTaskRows({ tasks, renderTask, scrollRef, pinnedTaskId }: Project
         : Array.from({
             length: Math.min(
                 tasks.length,
-                Math.ceil(PROJECT_TASK_VIRTUAL_INITIAL_HEIGHT / PROJECT_TASK_ROW_ESTIMATE)
+                Math.ceil(PROJECT_TASK_VIRTUAL_INITIAL_HEIGHT / taskRowEstimate(true))
                     + PROJECT_TASK_VIRTUAL_OVERSCAN * 2,
             ),
         }, (_, index) => ({
             index,
             key: tasks[index]?.id ?? index,
-            start: index * PROJECT_TASK_ROW_ESTIMATE,
+            start: index * taskRowEstimate(true),
         }));
     const pinnedTaskIndex = pinnedTaskId
         ? tasks.findIndex((task) => task.id === pinnedTaskId)
@@ -302,7 +302,7 @@ function ProjectTaskRows({ tasks, renderTask, scrollRef, pinnedTaskId }: Project
             },
         ].sort((a, b) => a.index - b.index);
     }
-    const totalSize = rowVirtualizer.getTotalSize() || tasks.length * PROJECT_TASK_ROW_ESTIMATE;
+    const totalSize = rowVirtualizer.getTotalSize() || tasks.length * taskRowEstimate(true);
 
     return (
         <div

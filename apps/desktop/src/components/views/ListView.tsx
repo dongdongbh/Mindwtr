@@ -51,6 +51,8 @@ import type { BulkOrganizeTaskUpdateInput } from '@mindwtr/core';
 import type { TaskSortBy } from '@mindwtr/core';
 import { ErrorBoundary } from '../ErrorBoundary';
 import { ListEmptyState } from './list/ListEmptyState';
+import { taskRowEstimate } from '../../lib/density';
+import { ImpliedStatusContext } from '../Task/task-group-shows-context';
 import { cn } from '../../lib/utils';
 import { ListHeader } from './list/ListHeader';
 import { BulkSelectionToolbar } from './list/BulkSelectionToolbar';
@@ -123,7 +125,6 @@ import {
     LIST_VIRTUALIZATION_THRESHOLD,
     LIST_VIRTUAL_HEADER_ESTIMATE,
     LIST_VIRTUAL_OVERSCAN_ROWS,
-    LIST_VIRTUAL_ROW_ESTIMATE,
 } from './list/virtual-list';
 import { QuickAddSyntaxHint } from '../ui/QuickAddSyntaxHint';
 import { useFutureStartRevealTick, useLocalDayKey } from '../../hooks/useLocalDayKey';
@@ -831,11 +832,7 @@ const ListViewContent = memo(function ListViewContent({ title, statusFilter }: L
         estimateSize: (index) => (
             groupedVirtualRows?.[index]?.kind === 'header'
                 ? LIST_VIRTUAL_HEADER_ESTIMATE
-                : densityMode === 'condensed'
-                    ? 72
-                    : densityMode === 'compact'
-                        ? 90
-                        : LIST_VIRTUAL_ROW_ESTIMATE
+                : taskRowEstimate(showListDetails)
         ),
         overscan: LIST_VIRTUAL_OVERSCAN_ROWS,
         getItemKey: (index) => {
@@ -1653,23 +1650,20 @@ const ListViewContent = memo(function ListViewContent({ title, statusFilter }: L
                         t={t}
                     />
                 ) : (
-                    <GroupedTaskList
-                        groups={groupedTasks}
-                        tasks={listedTasks}
-                        virtualRows={groupedVirtualRows}
-                        virtualizer={shouldVirtualize ? rowVirtualizer : null}
-                        collapsedGroupIds={collapsedGroupIds}
-                        onToggleGroup={isListGrouping ? toggleGroup : undefined}
-                        getSectionDomId={getSectionDomId}
-                        groupAction={getGroupAction}
-                        renderProject={deferredProjectsInGroups ? renderSectionProject : undefined}
-                        flatRowClassName={densityMode === 'condensed'
-                            ? 'pb-0.5'
-                            : densityMode === 'compact'
-                                ? 'pb-1'
-                                : 'pb-1.5'}
-                        renderTask={renderListTask}
-                    />
+                    <ImpliedStatusContext.Provider value={statusFilter === 'all' ? undefined : statusFilter}>
+                        <GroupedTaskList
+                            groups={groupedTasks}
+                            tasks={listedTasks}
+                            virtualRows={groupedVirtualRows}
+                            virtualizer={shouldVirtualize ? rowVirtualizer : null}
+                            collapsedGroupIds={collapsedGroupIds}
+                            onToggleGroup={isListGrouping ? toggleGroup : undefined}
+                            getSectionDomId={getSectionDomId}
+                            groupAction={getGroupAction}
+                            renderProject={deferredProjectsInGroups ? renderSectionProject : undefined}
+                            renderTask={renderListTask}
+                        />
+                    </ImpliedStatusContext.Provider>
                 )}
                 {isInbox && !isProcessing && <InboxSessionRecap />}
                 <div data-list-end className={LIST_END_GAP} aria-hidden="true" />

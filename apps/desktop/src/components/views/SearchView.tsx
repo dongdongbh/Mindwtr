@@ -29,6 +29,7 @@ import { TaskBulkOrganizeModal } from './list/TaskBulkOrganizeModal';
 import { PromptModal } from '../PromptModal';
 import { TokenPickerModal } from '../TokenPickerModal';
 import { PageHeader } from '../ui/PageHeader';
+import { taskRowEstimate } from '../../lib/density';
 import { cn } from '../../lib/utils';
 import { resolveAreaFilterSelection, taskMatchesAreaFilterSelection } from '@mindwtr/core';
 import { useConfirmDialog } from '../../hooks/useConfirmDialog';
@@ -36,7 +37,6 @@ import {
     LIST_VIRTUALIZATION_THRESHOLD,
     LIST_VIRTUAL_HEADER_ESTIMATE,
     LIST_VIRTUAL_OVERSCAN_ROWS,
-    LIST_VIRTUAL_ROW_ESTIMATE,
 } from './list/virtual-list';
 import { GroupBySelect } from './list/GroupBySelect';
 import { GroupedTaskList } from './list/GroupedTaskSections';
@@ -155,7 +155,7 @@ const energyInUse = useTaskStore((state) => hasTaskEnergyLevel(state.tasks));
         count: shouldVirtualize ? virtualRowCount : 0,
         getScrollElement: () => listScrollRef.current,
         estimateSize: (index) => (
-            groupedVirtualRows?.[index]?.kind === 'header' ? LIST_VIRTUAL_HEADER_ESTIMATE : LIST_VIRTUAL_ROW_ESTIMATE
+            groupedVirtualRows?.[index]?.kind === 'header' ? LIST_VIRTUAL_HEADER_ESTIMATE : taskRowEstimate()
         ),
         overscan: LIST_VIRTUAL_OVERSCAN_ROWS,
         getItemKey: (index) => {

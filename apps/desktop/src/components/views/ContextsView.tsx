@@ -52,7 +52,8 @@ import { useTaskFilterSelections } from '@mindwtr/core/task-filter-selections';
 import { BulkSelectionToolbar } from './list/BulkSelectionToolbar';
 import { ListBulkActions } from './list/ListBulkActions';
 import { TaskBulkOrganizeModal } from './list/TaskBulkOrganizeModal';
-import { PageTitle } from '../ui/PageHeader';
+import { PageTitle, Toolbar } from '../ui/PageHeader';
+import { taskRowEstimate } from '../../lib/density';
 import { cn } from '../../lib/utils';
 import { useLanguage } from '../../contexts/language-context';
 import { usePerformanceMonitor } from '../../hooks/usePerformanceMonitor';
@@ -65,7 +66,6 @@ import {
     LIST_VIRTUALIZATION_THRESHOLD,
     LIST_VIRTUAL_HEADER_ESTIMATE,
     LIST_VIRTUAL_OVERSCAN_ROWS,
-    LIST_VIRTUAL_ROW_ESTIMATE,
     keepRowMounted,
 } from './list/virtual-list';
 import { StoreTaskItem } from './list/StoreTaskItem';
@@ -432,7 +432,7 @@ export function ContextsView({ onSelectionChange }: { onSelectionChange?: (selec
         estimateSize: (index) => (
             groupedVirtualRows?.[index]?.kind === 'header'
                 ? LIST_VIRTUAL_HEADER_ESTIMATE
-                : LIST_VIRTUAL_ROW_ESTIMATE
+                : taskRowEstimate(showListDetails)
         ),
         overscan: LIST_VIRTUAL_OVERSCAN_ROWS,
         getItemKey: (index) => {
@@ -842,7 +842,7 @@ export function ContextsView({ onSelectionChange }: { onSelectionChange?: (selec
 
                     {                   }
                     <div className="min-w-0 flex-1 flex flex-col h-full overflow-hidden">
-                        <header className="mb-section flex min-h-8 flex-wrap items-center gap-3">
+                        <header className="mb-3 flex min-h-8 flex-wrap items-center gap-3">
                             {sidebarCollapsed && !isCompactLayout && <button type="button" onClick={() => setSidebarCollapsed(false)}
                                 aria-label={t('contexts.expandSidebar')} title={t('contexts.expandSidebar')}
                                 aria-expanded="false" aria-controls="contexts-sidebar-panel"
@@ -925,53 +925,60 @@ export function ContextsView({ onSelectionChange }: { onSelectionChange?: (selec
                                     </div>
                                 </div>
                             )}
-                            <ViewChrome>
-                                <div className="order-4 w-full lg:order-none lg:ml-auto lg:w-auto">
-                                    <div className="flex min-w-0 max-w-full flex-wrap items-center justify-end gap-2">
-                                        <ToolbarButton active={filtersOpen} icon={<Filter className="h-3.5 w-3.5" />} onClick={() => {
-                                            if (!filtersOpen && statusFilters.length === 0 && !filterSelections.activeSavedFilter) {
-                                                filterSelections.setStatusSelection([...CONTEXTS_FILTER_STATUSES]);
-                                                setStatusFilters(() => [...CONTEXTS_FILTER_STATUSES]);
-                                            }
-                                            setFiltersOpen((open) => !open);
-                                        }}>{t('filters.label')}</ToolbarButton>
-                                        <ToolbarButton
-                                            active={selectionMode}
-                                            data-task-selection-toggle
-                                            onClick={toggleSelectionMode}
-                                            aria-pressed={selectionMode}
-                                            icon={<CheckSquare className="h-3.5 w-3.5" aria-hidden="true" />}
-                                        >
-                                            {selectionMode ? t('bulk.exitSelect') : t('bulk.select')}
-                                        </ToolbarButton>
-                                        <ViewControls
-                                            sortBy={sortBy}
-                                            defaultSortBy="default"
-                                            sortByOptions={withManualSortOption(TASK_LIST_SORT_OPTIONS, Boolean(filterSelections.activeSavedFilter))}
-                                            onChangeSortBy={(value) => { void changeSortBy(value); }}
-                                            groupBy={groupBy}
-                                            defaultGroupBy={DEFAULT_CONTEXTS_VIEW_STATE.groupBy}
-                                            groupByOptions={CONTEXTS_AXES}
-                                            onChangeGroupBy={setGroupBy}
-                                            t={t}
-                                        />
-                                        <ToolbarButton
-                                            active={showListDetails}
-                                            onClick={handleToggleDetails}
-                                            title={showListDetails
-                                                ? tFallback(t, 'list.hideDetails', 'Hide details')
-                                                : tFallback(t, 'list.showDetails', 'Show details')}
-                                            icon={<List className="h-3.5 w-3.5" aria-hidden="true" />}
-                                        >
-                                            {showListDetails
-                                                ? tFallback(t, 'list.hideDetails', 'Hide details')
-                                                : tFallback(t, 'list.showDetails', 'Show details')}
-                                        </ToolbarButton>
-                                    </div>
-                                </div>
-                            </ViewChrome>
                         </header>
                         <ViewChrome>
+                            <Toolbar className="mb-3">
+                                {!filtersOpen && (
+                                    <input
+                                        type="text"
+                                        data-view-filter-input
+                                        placeholder={t('common.search')}
+                                        aria-label={t('common.search')}
+                                        value={searchQuery}
+                                        onChange={(event) => setSearchQuery(event.target.value)}
+                                        className={cn(VIEW_FILTER_INPUT, 'toolbar-row__search')}
+                                    />
+                                )}
+                                <ToolbarButton active={filtersOpen} icon={<Filter className="h-3.5 w-3.5" />} onClick={() => {
+                                    if (!filtersOpen && statusFilters.length === 0 && !filterSelections.activeSavedFilter) {
+                                        filterSelections.setStatusSelection([...CONTEXTS_FILTER_STATUSES]);
+                                        setStatusFilters(() => [...CONTEXTS_FILTER_STATUSES]);
+                                    }
+                                    setFiltersOpen((open) => !open);
+                                }}>{t('filters.label')}</ToolbarButton>
+                                <ToolbarButton
+                                    active={selectionMode}
+                                    data-task-selection-toggle
+                                    onClick={toggleSelectionMode}
+                                    aria-pressed={selectionMode}
+                                    icon={<CheckSquare className="h-3.5 w-3.5" aria-hidden="true" />}
+                                >
+                                    {selectionMode ? t('bulk.exitSelect') : t('bulk.select')}
+                                </ToolbarButton>
+                                <ViewControls
+                                    sortBy={sortBy}
+                                    defaultSortBy="default"
+                                    sortByOptions={withManualSortOption(TASK_LIST_SORT_OPTIONS, Boolean(filterSelections.activeSavedFilter))}
+                                    onChangeSortBy={(value) => { void changeSortBy(value); }}
+                                    groupBy={groupBy}
+                                    defaultGroupBy={DEFAULT_CONTEXTS_VIEW_STATE.groupBy}
+                                    groupByOptions={CONTEXTS_AXES}
+                                    onChangeGroupBy={setGroupBy}
+                                    t={t}
+                                />
+                                <ToolbarButton
+                                    active={showListDetails}
+                                    onClick={handleToggleDetails}
+                                    title={showListDetails
+                                        ? tFallback(t, 'list.hideDetails', 'Hide details')
+                                        : tFallback(t, 'list.showDetails', 'Show details')}
+                                    icon={<List className="h-3.5 w-3.5" aria-hidden="true" />}
+                                >
+                                    {showListDetails
+                                        ? tFallback(t, 'list.hideDetails', 'Hide details')
+                                        : tFallback(t, 'list.showDetails', 'Show details')}
+                                </ToolbarButton>
+                            </Toolbar>
                             {savedContextFilters.length > 0 && <div className="mb-3 flex flex-wrap gap-2">
                                 {savedContextFilters.map((filter) => <button key={filter.id} type="button" aria-pressed={filterSelections.activeSavedFilterId === filter.id}
                                     className={cn('rounded-full border px-3 py-1.5 text-sm', filterSelections.activeSavedFilterId === filter.id ? 'bg-primary text-primary-foreground' : 'bg-muted')}
@@ -1019,7 +1026,7 @@ export function ContextsView({ onSelectionChange }: { onSelectionChange?: (selec
                                                 changeContextStatus(option.value);
                                             }}
                                             className={cn(
-                                                'rounded-full border px-3 py-1.5 text-xs font-medium transition-colors',
+                                                'h-7 rounded-full border px-3 text-xs font-medium transition-colors',
                                                 isActive
                                                     ? 'border-primary bg-primary text-primary-foreground shadow-sm'
                                                     : 'border-border bg-muted/40 text-muted-foreground hover:bg-muted hover:text-foreground'
@@ -1031,17 +1038,6 @@ export function ContextsView({ onSelectionChange }: { onSelectionChange?: (selec
                                     );
                                 })}
                             </div>
-                            {!filtersOpen && <div className="mb-4">
-                                <input
-                                    type="text"
-                                    data-view-filter-input
-                                    placeholder={t('common.search')}
-                                    aria-label={t('common.search')}
-                                    value={searchQuery}
-                                    onChange={(event) => setSearchQuery(event.target.value)}
-                                    className={VIEW_FILTER_INPUT}
-                                />
-                            </div>}
                         </ViewChrome>
 
                         {selectionMode && (

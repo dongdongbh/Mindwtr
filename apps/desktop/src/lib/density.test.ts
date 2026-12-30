@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { applyDesktopDensity, coerceDensityMode, nextDensityMode } from './density';
+import { applyDesktopDensity, coerceDensityMode, nextDensityMode, taskRowEstimate } from './density';
 
 describe('nextDensityMode', () => {
     it('cycles comfortable -> compact -> condensed -> comfortable', () => {
@@ -27,5 +27,15 @@ describe('applyDesktopDensity', () => {
         expect(coerceDensityMode('compact')).toBe('compact');
         expect(coerceDensityMode('tiny')).toBe('comfortable');
         expect(coerceDensityMode(undefined)).toBe('comfortable');
+    });
+});
+
+describe('taskRowEstimate', () => {
+    it('falls with each denser setting and grows with a line of details', () => {
+        const [comfortable, compact, condensed] = (['comfortable', 'compact', 'condensed'] as const)
+            .map((mode) => taskRowEstimate(false, mode));
+        expect(comfortable).toBeGreaterThan(compact);
+        expect(compact).toBeGreaterThan(condensed);
+        expect(taskRowEstimate(true, 'compact')).toBeGreaterThan(compact);
     });
 });
