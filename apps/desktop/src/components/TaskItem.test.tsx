@@ -218,6 +218,57 @@ describe('TaskItem', () => {
         });
     });
 
+    describe('a typed date that the editor has not taken over yet', () => {
+        const task: Task = { ...mockTask, id: 'typed-date', title: 'Book the plumber', status: 'next' };
+        const typeDueDate = async (typed: string, presentation: 'inline' | 'modal', label = 'Due date') => {
+            const user = userEvent.setup();
+            const updateTask = vi.fn(async () => ({ success: true }));
+            useTaskStore.setState({ _allTasks: [task], updateTask, settings: { dateFormat: 'mdy', gtd: { taskEditor: { presentation } } } });
+            const view = render(<LanguageProvider><TaskItem task={task} enableDoubleClickEdit /><p>Beside</p></LanguageProvider>);
+            fireEvent.doubleClick(view.getByText(task.title));
+            await user.click(view.getByRole('button', { name: /^Due Date/ }));
+            await user.type(within(view.getByRole('dialog', { name: 'Due Date' })).getByLabelText(label), typed);
+            return { user, updateTask, view };
+        };
+
+        it.each(['', '{Tab}', '{Enter}'])('a click beside the editor keeps a short date after "%s", and Save stores it', async (key) => {
+            const { user, updateTask, view } = await typeDueDate(`12/25/27${key}`, 'inline');
+            await user.click(view.getByText('Beside'));
+            await waitFor(() => expect(view.getByRole('button', { name: /^Due Date/ })).toHaveTextContent('12/25/2027'));
+            await user.click(view.getByRole('button', { name: 'Save' }));
+            await waitFor(() => expect(updateTask).toHaveBeenCalledWith(task.id, expect.objectContaining({ dueDate: '2027-12-25' })));
+        });
+
+        it.each(['', '{Tab}', '{Enter}'])('leaving the pop-up editor asks about a short date after "%s", and Save stores it', async (key) => {
+            const { user, updateTask, view } = await typeDueDate(`12/25/27${key}`, 'modal');
+            await user.click(view.getByRole('button', { name: 'Cancel' }));
+            await user.click(within(view.getByRole('dialog', { name: 'Unsaved changes' })).getByRole('button', { name: 'Save' }));
+            await waitFor(() => expect(updateTask).toHaveBeenCalledWith(task.id, expect.objectContaining({ dueDate: '2027-12-25' })));
+        });
+
+        it.each(['inline', 'modal'] as const)('Ctrl+Enter saves a short date with the cursor still in the field of the %s editor', async (presentation) => {
+            const { user, updateTask } = await typeDueDate('12/25/27', presentation);
+            await user.keyboard('{Control>}{Enter}{/Control}');
+            await waitFor(() => expect(updateTask).toHaveBeenCalledWith(task.id, expect.objectContaining({ dueDate: '2027-12-25' })));
+        });
+
+        it('a click beside the editor keeps a date that does not exist in the field and marks it', async () => {
+            const { user, updateTask, view } = await typeDueDate('13/45/27', 'inline');
+            await user.click(view.getByText('Beside'));
+            const field = within(view.getByRole('dialog', { name: 'Due Date' })).getByLabelText('Due date');
+            await act(() => new Promise((resolve) => window.setTimeout(resolve, 0)));
+            expect(field).toHaveValue('13/45/27');
+            expect(field).toHaveAttribute('aria-invalid', 'true');
+            expect(updateTask).not.toHaveBeenCalled();
+        });
+
+        it.each([['Due date', '13/45/27'], ['Due time', '25:00']])('leaving the pop-up editor asks first when %s holds %s', async (label, typed) => {
+            const { user, view } = await typeDueDate(typed, 'modal', label);
+            await user.click(view.getByRole('button', { name: 'Cancel' }));
+            expect(view.getByRole('dialog', { name: 'Unsaved changes' })).toBeInTheDocument();
+        });
+    });
+
     it('renders task title', () => {
         const { getByText } = render(
             <LanguageProvider>

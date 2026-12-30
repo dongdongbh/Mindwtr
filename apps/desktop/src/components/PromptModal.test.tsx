@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { PromptModal } from './PromptModal';
 
 vi.mock('../contexts/language-context', () => ({
@@ -70,6 +71,37 @@ describe('PromptModal wrong time', () => {
         fireEvent.change(time, { target: { value: '15:00' } });
         fireEvent.click(screen.getByRole('button', { name: 'Save' }));
         expect(onConfirm).toHaveBeenCalledExactlyOnceWith('2026-11-10T15:00');
+    });
+});
+
+describe('PromptModal typed date', () => {
+    const typeDate = async (typed: string) => {
+        const user = userEvent.setup();
+        const onConfirm = vi.fn();
+        render(<PromptModal {...baseProps} inputType="datetime-local" defaultValue="2026-11-10T09:00" onConfirm={onConfirm} />);
+        const date = screen.getByRole('textbox', { name: 'Date' });
+        await user.clear(date);
+        await user.type(date, typed);
+        return { user, onConfirm, date };
+    };
+    const finish = {
+        Enter: (user: UserEvent) => user.keyboard('{Enter}'),
+        Save: (user: UserEvent) => user.click(screen.getByRole('button', { name: 'Save' })),
+    };
+
+    it.each(['Enter', 'Save'] as const)('%s confirms a short date that was just typed', async (way) => {
+        const { user, onConfirm } = await typeDate('11/5/26');
+        await finish[way](user);
+        expect(onConfirm).toHaveBeenCalledExactlyOnceWith('2026-11-05T09:00');
+    });
+
+    it.each(['Enter', 'Save'] as const)('%s does not confirm the old day while the typed date does not exist', async (way) => {
+        const { user, onConfirm, date } = await typeDate('13/45/26');
+        await finish[way](user);
+        expect(onConfirm).not.toHaveBeenCalled();
+        expect(date).toHaveFocus();
+        expect(date).toHaveValue('13/45/26');
+        expect(screen.getByRole('alert')).toHaveTextContent('MM/DD/YYYY');
     });
 });
 

@@ -334,6 +334,8 @@ export function useInboxProcessingState({
     ) => {
         processingBaseRef.current = task;
         setPendingLinks([]);
+        setDelegateWho('');
+        setDelegateFollowUp('');
         setProcessingSession((current) => openProcessInboxTask(session ?? current, task.id, 'refine'));
         setQuickActionability('actionable');
         setQuickTwoMinuteChoice('no');

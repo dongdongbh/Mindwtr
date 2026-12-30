@@ -1552,6 +1552,51 @@ describe('useInboxProcessingController draft across a reload (#1302)', () => {
         expect(afterSkip.result.current.wizardProps.nextActionDraft).toBe('');
     });
 
+    it.each([
+        ['Quick mode, Skip', 'quick', 'skip'],
+        ['Quick mode, Trash', 'quick', 'trash'],
+        ['Guided mode, Skip', 'guided', 'skip'],
+        ['Guided mode, Trash', 'guided', 'trash'],
+    ] as const)('opens the next item without the person and the follow-up date of the item before: %s', async (_name, mode, leave) => {
+        const { result } = renderController([makeTask('one'), makeTask('two')]);
+        act(() => result.current.startProcessing());
+        act(() => result.current.wizardProps.onModeChange(mode));
+        act(() => {
+            result.current.wizardProps.setDelegateWho('Alex');
+            result.current.wizardProps.setDelegateFollowUp('2027-12-25');
+        });
+        expect(result.current.wizardProps.delegateWho).toBe('Alex');
+
+        await act(async () => {
+            if (leave === 'skip') result.current.wizardProps.handleSkip();
+            else await result.current.wizardProps.handleNotActionable('trash');
+        });
+        await waitFor(() => expect(result.current.wizardProps.processingTask?.id).toBe('two'));
+
+        expect(result.current.wizardProps.processingMode).toBe(mode);
+        expect(result.current.wizardProps.delegateWho).toBe('');
+        expect(result.current.wizardProps.delegateFollowUp).toBe('');
+    });
+
+    it('brings back the person and the follow-up date typed for the same item after a reload', async () => {
+        const tasks = [makeTask('one'), makeTask('two')];
+        const first = renderController(tasks);
+        act(() => first.result.current.startProcessing());
+        act(() => first.result.current.wizardProps.handleDelegate());
+        act(() => {
+            first.result.current.wizardProps.setDelegateWho('Alex');
+            first.result.current.wizardProps.setDelegateFollowUp('2027-12-25');
+        });
+        first.unmount();
+
+        const reloaded = renderController(tasks);
+        act(() => reloaded.result.current.startProcessing());
+        await waitFor(() => expect(reloaded.result.current.wizardProps.processingTask?.id).toBe('one'));
+        expect(reloaded.result.current.wizardProps.processingStep).toBe('delegate');
+        expect(reloaded.result.current.wizardProps.delegateWho).toBe('Alex');
+        expect(reloaded.result.current.wizardProps.delegateFollowUp).toBe('2027-12-25');
+    });
+
     it('starts at the first item and clears the saved answer when its item changed since (#1302)', async () => {
         const first = renderController([makeTask('one'), makeTask('two')]);
         act(() => first.result.current.startProcessing());
