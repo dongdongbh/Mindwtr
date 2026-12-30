@@ -89,7 +89,7 @@ export function SettingsSidebar({
         <aside className="w-full lg:w-48 xl:w-52 shrink-0 space-y-4">
             <div>
                 <PageTitle as="h1">{title}</PageTitle>
-                <p className="text-xs text-muted-foreground">{subtitle}</p>
+                <p className="mt-1 text-xs text-muted-foreground">{subtitle}</p>
             </div>
             <select
                 value={activeId}

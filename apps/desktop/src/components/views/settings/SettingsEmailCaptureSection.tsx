@@ -175,13 +175,14 @@ export function SettingsEmailCaptureSection({ t, isTauri, showSaved }: SettingsE
                         href={getDocsGuideUrl('power-users/email-capture', language)}
                         target="_blank"
                         rel="noreferrer"
-                        className="inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline"
+                        className="inline-flex min-h-6 items-center gap-1 text-sm font-medium text-primary hover:underline"
                     >
                         {t.emailCaptureGuideTitle}
                         <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
                     </a>
                 </div>
                 <Switch
+                    className="mt-1.5"
                     aria-label={t.emailCapture}
                     checked={enabled}
                     onCheckedChange={setEnabled}

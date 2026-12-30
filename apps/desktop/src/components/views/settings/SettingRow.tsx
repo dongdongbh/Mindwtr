@@ -132,9 +132,9 @@ export function SettingsDisclosureCard({
     );
 }
 
-export function SettingsSectionHeader({ children }: { children: ReactNode }) {
+export function SettingsSectionHeader({ settingsKey, children }: { settingsKey?: string; children: ReactNode }) {
     return (
-        <h3 className="text-[11px] font-semibold tracking-widest text-muted-foreground uppercase">
+        <h3 data-settings-key={settingsKey} className="text-[11px] font-semibold tracking-widest text-muted-foreground uppercase">
             {children}
         </h3>
     );

@@ -90,7 +90,7 @@ export function SettingsNotificationsPage({
     };
 
     return (
-        <div className="bg-card border border-border rounded-lg p-6 space-y-4">
+        <div className="bg-card border border-border rounded-lg p-4 space-y-4">
             <p className="text-sm text-muted-foreground">{t.notificationsDesc}</p>
 
             <SettingRow settingsKey="notificationsEnable" title={t.notificationsEnable}>
@@ -157,7 +157,7 @@ export function SettingsNotificationsPage({
                         onClick={() => handleUpdate({ [field]: '' })}
                         aria-label={`${label}: ${t.dateOnlyReminderOff}`}
                         disabled={!notificationsEnabled || !enabled || !value}
-                        className="text-sm text-muted-foreground disabled:opacity-50"
+                        className="min-h-6 min-w-6 text-sm text-muted-foreground hover:text-foreground disabled:opacity-50"
                     >
                         {t.dateOnlyReminderOff}
                     </button>
@@ -180,16 +180,11 @@ export function SettingsNotificationsPage({
             <div className="border-t border-divider"></div>
 
             <div data-settings-key="weeklyReview" className="space-y-3">
-                <div>
-                    <p className="text-sm font-medium">{t.weeklyReview}</p>
-                    <p className="text-xs text-muted-foreground mt-1">{t.weeklyReviewDesc}</p>
-                </div>
-
                 {                                                            }
                 {
 
                                                                                    }
-                <SettingRow settingsKey={null} title={t.weeklyReview}>
+                <SettingRow settingsKey={null} title={t.weeklyReview} description={t.weeklyReviewDesc}>
                     <Switch
                         checked={weeklyReviewEnabled}
                         onCheckedChange={(checked) => handleUpdate({ weeklyReviewEnabled: checked })}

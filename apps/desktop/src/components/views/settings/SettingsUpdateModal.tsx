@@ -47,8 +47,8 @@ export function SettingsUpdateModal({
             closeOnBackdrop={false}
             panelClassName="max-w-lg mx-4 max-h-[80vh] bg-card rounded-lg border-border shadow-xl"
         >
-            <DialogHeader className="p-6 border-b border-border">
-                <h3 id={titleId} className="text-xl font-semibold text-success flex items-center gap-2">{t.updateAvailable}</h3>
+            <DialogHeader className="px-6 py-4 border-b border-border">
+                <h3 id={titleId} className="text-lg font-semibold text-success flex items-center gap-2">{t.updateAvailable}</h3>
                 <p className="text-muted-foreground mt-1">
                     v{updateInfo.currentVersion} → v{updateInfo.latestVersion}
                 </p>
@@ -79,7 +79,7 @@ export function SettingsUpdateModal({
                     </div>
                 )}
             </DialogBody>
-            <DialogFooter className="p-6 border-t border-border flex gap-3 justify-end">
+            <DialogFooter className="px-6 py-4 border-t border-border flex gap-3 justify-end">
                 <button
                     onClick={onClose}
                     disabled={isDownloading}

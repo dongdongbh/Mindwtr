@@ -147,13 +147,14 @@ export function SettingsObsidianSection({
                         href={getDocsGuideUrl('power-users/obsidian', language)}
                         target="_blank"
                         rel="noreferrer"
-                        className="inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline"
+                        className="inline-flex min-h-6 items-center gap-1 text-sm font-medium text-primary hover:underline"
                     >
                         {t.obsidianIntegrationGuideTitle}
                         <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
                     </a>
                 </div>
                 <Switch
+                    className="mt-1.5"
                     aria-label={t.obsidianEnable}
                     checked={obsidianEnabled}
                     onCheckedChange={onObsidianEnabledChange}

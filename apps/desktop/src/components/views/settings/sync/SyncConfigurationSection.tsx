@@ -1,4 +1,4 @@
-import { AlertCircle, CheckCircle2, ExternalLink, RefreshCw } from 'lucide-react';
+import { AlertCircle, CheckCircle2, ExternalLink } from 'lucide-react';
 import { DEFAULT_WORKSPACE_ID, getActiveWorkspaceId } from '../../../../lib/workspaces';
 import { getDocsGuideUrl } from '@mindwtr/core';
 import { useDocumentationLanguage } from '../../../../contexts/language-context';
@@ -704,18 +704,13 @@ export function SyncConfigurationSection({
     };
 
     return (
-        <section className="space-y-3">
-            <h2 className="text-lg font-semibold flex items-center gap-2">
-                <RefreshCw className="w-5 h-5" />
-                {t.sync}
-            </h2>
-
-            <div className="bg-card border border-border rounded-lg p-6 space-y-4">
+        <section aria-label={t.syncBackend}>
+            <div className="bg-card border border-border rounded-lg p-4 space-y-4">
                 <a
                     href={getDocsGuideUrl('data-sync/', language)}
                     target="_blank"
                     rel="noreferrer"
-                    className="inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline"
+                    className="inline-flex min-h-6 items-center gap-1 text-sm font-medium text-primary hover:underline"
                 >
                     {t.syncSetupGuideTitle}
                     <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
@@ -730,7 +725,7 @@ export function SyncConfigurationSection({
 
                 <div
                     aria-label={t.syncBackend}
-                    className="flex flex-wrap items-center gap-2 rounded-md bg-muted/30 p-2"
+                    className="flex flex-wrap items-center gap-2"
                     role="group"
                 >
                     {backendControlOptions.map((option) => (

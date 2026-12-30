@@ -101,7 +101,7 @@ export function SettingsAboutPage({
 
     return (
         <>
-            <div className="bg-muted/30 rounded-lg p-6 space-y-4 border border-border">
+            <div className="bg-card rounded-lg p-4 space-y-4 border border-border text-sm">
                 <div data-settings-key="version" className="flex justify-between items-center">
                     <span className="text-muted-foreground">{t.version}</span>
                     <span className="font-mono bg-muted px-2 py-1 rounded text-sm">v{appVersion}</span>
@@ -156,7 +156,7 @@ export function SettingsAboutPage({
                     <span className="text-muted-foreground">{t.documentation}</span>
                     <button
                         onClick={() => onOpenLink(getDocsGuideUrl('', language))}
-                        className="text-primary hover:underline flex items-center gap-1"
+                        className="min-h-6 text-primary hover:underline flex items-center gap-1"
                     >
                         docs.mindwtr.app
                         <ExternalLink className="w-3 h-3" />
@@ -167,7 +167,7 @@ export function SettingsAboutPage({
                     <span className="text-muted-foreground">{t.videoTutorials}</span>
                     <button
                         onClick={() => onOpenLink('https://youtube.com/playlist?list=PLLwV6zeTfB_k')}
-                        className="text-primary hover:underline flex items-center gap-1"
+                        className="min-h-6 text-primary hover:underline flex items-center gap-1"
                     >
                         youtube.com/@mindwtr
                         <ExternalLink className="w-3 h-3" />
@@ -178,7 +178,7 @@ export function SettingsAboutPage({
                     <span className="text-muted-foreground">{t.privacy}</span>
                     <button
                         onClick={() => onOpenLink('https://mindwtr.app/privacy')}
-                        className="text-primary hover:underline flex items-center gap-1"
+                        className="min-h-6 text-primary hover:underline flex items-center gap-1"
                     >
                         mindwtr.app/privacy
                         <ExternalLink className="w-3 h-3" />
@@ -189,7 +189,7 @@ export function SettingsAboutPage({
                     <span className="text-muted-foreground">{t.terms}</span>
                     <button
                         onClick={() => onOpenLink('https://mindwtr.app/terms')}
-                        className="text-primary hover:underline flex items-center gap-1"
+                        className="min-h-6 text-primary hover:underline flex items-center gap-1"
                     >
                         mindwtr.app/terms
                         <ExternalLink className="w-3 h-3" />
@@ -200,7 +200,7 @@ export function SettingsAboutPage({
                     <span className="text-muted-foreground">{t.github}</span>
                     <button
                         onClick={() => onOpenLink('https://github.com/dongdongbh/Mindwtr')}
-                        className="text-primary hover:underline flex items-center gap-1"
+                        className="min-h-6 text-primary hover:underline flex items-center gap-1"
                     >
                         github.com/dongdongbh/Mindwtr
                         <ExternalLink className="w-3 h-3" />
@@ -211,7 +211,7 @@ export function SettingsAboutPage({
                     <span className="text-muted-foreground">{t.sponsorProject}</span>
                     <button
                         onClick={() => onOpenLink('https://mindwtr.app/donate?src=app_about')}
-                        className="text-primary hover:underline flex items-center gap-1"
+                        className="min-h-6 text-primary hover:underline flex items-center gap-1"
                     >
                         mindwtr.app/donate
                         <ExternalLink className="w-3 h-3" />
