@@ -751,7 +751,7 @@ export function ProjectsSidebar({
                                                         onBlur={handleProjectBlur}
                                                         onKeyDown={(event) => handleProjectKeyDown(event, project.id)}
                                                     >
-                                                        <div className="flex h-project-row items-center gap-1.5 px-2">
+                                                        <div className="relative flex h-project-row items-center gap-1.5 px-2">
                                                                     <div data-project-leading-icon className="relative flex h-7 w-6 flex-none items-center justify-center">
                                                                         <Folder
                                                                             className="h-4 w-4 transition-opacity group-hover:opacity-0 group-focus-within:opacity-0 [@media(hover:none)]:opacity-0"
@@ -774,7 +774,7 @@ export function ProjectsSidebar({
                                                                         className={cn(
                                                                             "inline-flex h-7 w-7 flex-none items-center justify-center rounded-md text-sm transition-[color,opacity] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
                                                                             project.isFocused ? "text-warning" : "text-muted-foreground hover:text-warning",
-                                                                            !project.isFocused && "hidden group-hover:inline-flex group-focus-within:inline-flex [@media(hover:none)]:inline-flex",
+                                                                            !project.isFocused && "absolute opacity-0 group-hover:static group-hover:opacity-100 group-focus-within:static group-focus-within:opacity-100 [@media(hover:none)]:static [@media(hover:none)]:opacity-100",
                                                                             !project.isFocused && focusedCount >= 5 && "opacity-30 cursor-not-allowed",
                                                                         )}
                                                                         title={project.isFocused ? removeFromFocusLabel : focusedCount >= 5 ? maxFocusedProjectsLabel : addToFocusLabel}

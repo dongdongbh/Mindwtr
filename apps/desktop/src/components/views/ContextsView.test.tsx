@@ -100,7 +100,7 @@ describe('ContextsView', () => {
         expect(screen.getByText('Next meeting')).toBeInTheDocument();
         expect(screen.getByText('Someday meeting')).toBeInTheDocument();
         expect(screen.queryByText('Far future meeting')).not.toBeInTheDocument();
-        fireEvent.click(screen.getByRole('button', { name: 'Filters' }));
+        fireEvent.click(screen.getByRole('button', { name: /^Filters/ }));
         fireEvent.click(screen.getByRole('button', { name: 'Remove filter: Someday' }));
         expect(screen.queryByText('Someday meeting')).not.toBeInTheDocument();
         expect(screen.getByText('Next meeting')).toBeInTheDocument();
@@ -123,7 +123,7 @@ describe('ContextsView', () => {
             useTaskStore.setState((state) => ({ tasks, _allTasks: tasks, projects, _allProjects: projects, lastDataChangeAt: state.lastDataChangeAt + 1 }));
         };
         const choice = () => screen.queryByRole<HTMLInputElement>('checkbox', { name: 'Hide later steps' });
-        const openFilters = () => fireEvent.click(screen.getByRole('button', { name: 'Filters' }));
+        const openFilters = () => fireEvent.click(screen.getByRole('button', { name: /^Filters/ }));
 
         it('hides steps that wait, can be switched off by its chip, and stays visible while on', () => {
             setSteps(steps());
@@ -176,7 +176,7 @@ describe('ContextsView', () => {
         useTaskStore.setState({ tasks, _allTasks: tasks });
         renderContextsView();
         expect(screen.getByText('Meeting notes')).toBeInTheDocument();
-        fireEvent.click(screen.getByRole('button', { name: 'Filters' }));
+        fireEvent.click(screen.getByRole('button', { name: /^Filters/ }));
         expect(screen.getByText('Meeting notes')).toBeInTheDocument();
         expect(screen.getByRole('button', { name: 'Remove filter: Reference' })).toBeInTheDocument();
     });
@@ -594,12 +594,12 @@ describe('ContextsView', () => {
 
     it('shows direct Sort and Group controls and highlights only the changed control', () => {
         const { getByRole } = renderContextsView();
-        const sort = getByRole('combobox', { name: 'Sort' });
-        const group = getByRole('combobox', { name: 'Group' });
+        const sort = getByRole('combobox', { name: /^Sort/ });
+        const group = getByRole('combobox', { name: /^Group/ });
 
         expect(sort).toHaveClass('bg-card');
         expect(group).toHaveClass('bg-card');
-        expect(getByRole('combobox', { name: 'Sort' }).querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
+        expect(getByRole('combobox', { name: /^Sort/ }).querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
 
         selectToolbarOption('Sort', 'Title');
         expect(sort).toHaveClass('bg-primary/10');
@@ -1044,7 +1044,7 @@ describe('ContextsView in Focus mode', () => {
 
         act(() => useUiStore.getState().setFocusMode(true));
 
-        expect(view.queryByRole('button', { name: 'Filters' })).not.toBeInTheDocument();
+        expect(view.queryByRole('button', { name: /^Filters/ })).not.toBeInTheDocument();
         expect(view.queryByRole('button', { name: 'Select' })).not.toBeInTheDocument();
         expect(view.queryByRole('textbox', { name: 'Search...' })).not.toBeInTheDocument();
         fireEvent.click(within(view.getByTestId('focus-mode-filter-chip')).getByRole('button', { name: /^Clear: / }));
@@ -1052,7 +1052,7 @@ describe('ContextsView in Focus mode', () => {
 
         act(() => useUiStore.getState().setFocusMode(false));
 
-        expect(view.getByRole('button', { name: 'Filters' })).toBeInTheDocument();
+        expect(view.getByRole('button', { name: /^Filters/ })).toBeInTheDocument();
         expect(view.getByRole('textbox', { name: 'Search...' })).toHaveValue('');
     });
 });

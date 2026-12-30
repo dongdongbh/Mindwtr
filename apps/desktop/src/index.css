@@ -916,24 +916,8 @@
   .project-workspace [data-project-task-toolbar] { box-shadow: none; }
   .project-workspace--list .project-section-title { font-size: 1.125rem; }
   .project-workspace--list .task-item-display__description-preview { font-size: 0.875rem; }
-  .project-workspace--list [data-task-complete] {
-    display: inline-grid;
-    place-items: center;
-    width: 1.5rem;
-    height: 1.5rem;
-    margin: 0.125rem;
-    padding: 0;
-    border: 1.5px solid hsl(var(--muted-foreground));
-    border-radius: 50%;
-    color: hsl(var(--primary));
-  }
-  .project-workspace--list [data-task-complete] svg { display: none; }
   [data-task-complete] { --task-complete-hover-fill: hsl(var(--primary) / 0.2); }
   [data-task-complete]:is(:hover, :focus-visible) svg circle { fill: var(--task-complete-hover-fill); }
-  .project-workspace--list [data-task-complete]:is(:hover, :focus-visible) {
-    background-color: var(--task-complete-hover-fill);
-  }
-
   .project-progress {
     appearance: none;
     border: 0;
@@ -963,12 +947,12 @@
     min-width: 0;
   }
 
-  .toolbar-row[data-icons] {
+  .toolbar-row[data-tight='icons'] {
     flex-wrap: wrap;
   }
 
-  .toolbar-row:not([data-icons]) > *,
-  .toolbar-row:not([data-icons]) > .contents > * {
+  .toolbar-row:not([data-tight='icons']) > *,
+  .toolbar-row:not([data-tight='icons']) > .contents > * {
     flex-shrink: 0;
   }
 
@@ -981,11 +965,19 @@
     min-width: 0;
   }
 
-  .toolbar-row[data-icons] > .toolbar-row__text {
+  .toolbar-row[data-tight='icons'] > .toolbar-row__text {
     min-width: 0;
   }
 
-  .toolbar-row[data-icons] [data-toolbar-label] {
+  .toolbar-row[data-tight] [data-toolbar-name] {
+    display: none;
+  }
+
+  .toolbar-row[data-tight] [data-toolbar-name] + * {
+    padding-inline-start: 0;
+  }
+
+  .toolbar-row[data-tight='icons'] [data-toolbar-label] {
     position: absolute;
     width: 1px;
     height: 1px;
@@ -994,7 +986,7 @@
     white-space: nowrap;
   }
 
-  .toolbar-row[data-icons] [role='combobox'] {
+  .toolbar-row[data-tight='icons'] [role='combobox'] {
     padding-inline-end: 1.75rem;
   }
 
@@ -1025,13 +1017,17 @@
 
   .scroll-edge-shadows {
     --surface: hsl(var(--card));
-    --edge: hsl(var(--foreground) / 0.14);
+    --edge: hsl(var(--foreground) / 0.1);
     background:
       linear-gradient(var(--surface) 30%, transparent) top / 100% 2.5rem no-repeat local,
       linear-gradient(transparent, var(--surface) 70%) bottom / 100% 2.5rem no-repeat local,
-      linear-gradient(var(--edge), transparent) top / 100% 0.75rem no-repeat,
-      linear-gradient(transparent, var(--edge)) bottom / 100% 0.75rem no-repeat,
+      radial-gradient(farthest-side at 50% 0, var(--edge), transparent) top / calc(100% - 1.5rem) 0.75rem no-repeat,
+      radial-gradient(farthest-side at 50% 100%, var(--edge), transparent) bottom / calc(100% - 1.5rem) 0.75rem no-repeat,
       var(--surface);
+  }
+
+  .dark .scroll-edge-shadows {
+    --edge: hsl(var(--foreground) / 0.16);
   }
 
   .task-item-display__title {

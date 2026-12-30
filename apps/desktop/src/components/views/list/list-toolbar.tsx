@@ -35,6 +35,7 @@ type ToolbarButtonProps = {
     icon?: ReactNode;
     onClick: () => void;
     title?: string;
+    value?: string;
     'aria-controls'?: string;
     'aria-expanded'?: boolean;
     'aria-pressed'?: boolean;
@@ -43,18 +44,21 @@ type ToolbarButtonProps = {
 };
 
 
-export function ToolbarButton({ active = false, badge, children, disabled = false, icon, onClick, title, ...aria }: ToolbarButtonProps) {
+export function ToolbarButton({ active = false, badge, children, disabled = false, icon, onClick, title, value, ...aria }: ToolbarButtonProps) {
+    const name = title ?? (typeof children === 'string' ? children : undefined);
+    const nameWithValue = value ? `${name}: ${value}` : undefined;
     return (
         <button
             type="button"
             disabled={disabled}
             onClick={onClick}
-            title={title ?? (typeof children === 'string' ? children : undefined)}
+            title={nameWithValue ?? name}
+            aria-label={nameWithValue}
             {...aria}
             className={cn(
                 TOOLBAR_CONTROL_BASE,
                 'relative inline-flex shrink-0 items-center gap-1.5 rounded-md px-2',
-                active ? TOOLBAR_CONTROL_ACTIVE : TOOLBAR_CONTROL_MUTED,
+                active || value ? TOOLBAR_CONTROL_ACTIVE : TOOLBAR_CONTROL_MUTED,
                 'disabled:cursor-not-allowed disabled:opacity-50',
             )}
         >

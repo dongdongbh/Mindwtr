@@ -291,7 +291,7 @@ Source: `apps/desktop/src` (Tauri + React). Labels come from `packages/core/src/
 - Reach: The title at the top of every view, with its count beside it. The controls stand in the same row (Focus, Review, Board) or in the row under it (lists, Archived).
 - Code: `apps/desktop/src/components/ui/PageHeader.tsx`, `apps/desktop/src/hooks/use-icons-when-tight.ts`, `apps/desktop/src/components/Layout.tsx`
 - Checks: `e2e/desktop-spacing.spec.ts`, `apps/desktop/src/hooks/use-icons-when-tight.test.tsx`
-- Notes: Every view starts at the left edge of the content area, so the title keeps its place at every window width. When the labels of a toolbar do not fit in one row, its buttons show only their icon; the name stays for screen readers and in the tooltip. The header does not change with the density.
+- Notes: Every view starts at the left edge of the content area, so the title keeps its place at every window width. When the labels of a toolbar do not fit in one row, Sort and Group first drop their name and keep their value (`data-tight="names"`); then all buttons show only their icon (`data-tight="icons"`). The name stays for screen readers and in the tooltip, with the value when a sort, group or filter is set. The header does not change with the density.
 
 ## List presentation
 

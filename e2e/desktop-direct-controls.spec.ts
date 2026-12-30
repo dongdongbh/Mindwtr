@@ -61,13 +61,13 @@ for (const theme of ['dark', 'light']) {
             }
         }
         await navigateWithinApp(page, 'agenda');
-        const focusSort = page.getByRole('combobox', { name: 'Sort', exact: true });
+        const focusSort = page.getByRole('combobox', { name: /^Sort/ });
         await focusSort.click();
         await page.locator('[role="option"][data-value="due"]').click();
         await expect(focusSort).toBeFocused();
         await expect(focusSort).toContainText('Due date');
         await expect(focusSort).toHaveClass(/(?:^|\s)border-primary(?:\s|$)/);
-        const focusGroup = page.getByRole('combobox', { name: 'Group', exact: true });
+        const focusGroup = page.getByRole('combobox', { name: /^Group/ });
         await focusGroup.click();
         const areaOption = page.locator('[role="option"][data-value="area"]');
         const areaLabel = await areaOption.innerText();

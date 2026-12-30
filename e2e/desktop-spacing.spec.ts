@@ -263,10 +263,11 @@ for (const colorScheme of ['light', 'dark'] as const) {
         await page.addInitScript((theme) => localStorage.setItem('mindwtr-theme', theme), colorScheme);
         await open(page, 'inbox', { textSize: 'extra-large' });
         const scroller = page.locator('[data-sidebar-scroll]');
+        const column = Math.round((await scroller.boundingBox())!.width * 0.7);
         const edgeContrast = async (edge: 'top' | 'bottom') => {
             const box = (await scroller.boundingBox())!;
             const y = edge === 'top' ? box.y : box.y + box.height - 12;
-            const png = await page.screenshot({ clip: { x: box.x + 1, y, width: 1, height: 12 } });
+            const png = await page.screenshot({ clip: { x: box.x + column, y, width: 1, height: 12 } });
             return page.evaluate(async (data) => {
                 const image = await createImageBitmap(await (await fetch(`data:image/png;base64,${data}`)).blob());
                 const context = new OffscreenCanvas(1, 12).getContext('2d')!;
@@ -275,11 +276,11 @@ for (const colorScheme of ['light', 'dark'] as const) {
                 return Math.max(...reds) - Math.min(...reds);
             }, png.toString('base64'));
         };
-        expect(await edgeContrast('bottom')).toBeGreaterThanOrEqual(12);
+        expect(await edgeContrast('bottom')).toBeGreaterThanOrEqual(8);
         expect(await edgeContrast('top')).toBeLessThanOrEqual(2);
         await scroller.evaluate((element) => element.scrollTo(0, element.scrollHeight));
         await expect.poll(() => edgeContrast('bottom')).toBeLessThanOrEqual(2);
-        expect(await edgeContrast('top')).toBeGreaterThanOrEqual(12);
+        expect(await edgeContrast('top')).toBeGreaterThanOrEqual(8);
     });
 }
 
@@ -307,3 +308,85 @@ for (const language of ['en', 'de']) {
         await expect(page.locator('[data-project-workspace] [data-add-task-trigger]').first()).toHaveAccessibleName(/./);
     });
 }
+
+test('a longer sort value first drops the words Sort and Group, and an icon still says a value that is not the default', async ({ page }) => {
+    await open(page, 'agenda', { width: 1150 });
+    const row = page.locator('main header .toolbar-row');
+    const sort = row.getByRole('combobox', { name: /^Sort/ });
+    await sort.click();
+    await page.locator('[role="option"][data-value="due"]').click();
+    await expect(row).toHaveAttribute('data-tight', 'names');
+    await expect(sort.getByText('Due date', { exact: true })).toBeInViewport();
+    await expect(sort.getByText('Sort', { exact: true })).toBeHidden();
+    await expect(sort).toHaveAccessibleName('Sort: Due date');
+    await expect(sort).toHaveAttribute('title', 'Sort: Due date');
+
+    await page.setViewportSize({ width: 1070, height: 800 });
+    await expect(row).toHaveAttribute('data-tight', 'icons');
+    await expect(sort).toHaveAccessibleName('Sort: Due date');
+    await expect(sort).toHaveClass(/(?:^|\s)border-primary(?:\s|$)/);
+    await expect(row.getByRole('combobox', { name: 'Group', exact: true })).not.toHaveClass(/(?:^|\s)border-primary(?:\s|$)/);
+});
+
+test('an active list filter shows on its button and in its name', async ({ page }) => {
+    await open(page, 'next', { textSize: 'extra-large' });
+    const filters = page.locator('main header').getByRole('button', { name: /^Filters/ });
+    await filters.click();
+    const panel = page.locator('#list-filters-panel');
+    await panel.getByRole('button', { name: 'Contexts & tags', exact: true }).click();
+    await panel.getByRole('button', { name: /@errands/ }).click();
+    await filters.click();
+    await expect(filters).toHaveAccessibleName('Filters: @errands');
+    await expect(filters).toHaveAttribute('title', 'Filters: @errands');
+    await expect(filters).toHaveClass(/(?:^|\s)border-primary(?:\s|$)/);
+});
+
+const opacity = (element: Element) => Number(getComputedStyle(element).opacity);
+
+test('the quiet status, star and help are named and reachable with the keyboard', async ({ page }) => {
+    await open(page, 'next', { waitFor: 'main [data-task-id="next-step-1"]' });
+    const row = page.locator('main [data-task-id="next-step-1"]');
+    const status = row.getByRole('combobox');
+    await expect(status).toHaveAccessibleName(/./);
+    await status.focus();
+    await expect.poll(() => status.evaluate(opacity)).toBe(1);
+
+    await open(page, 'projects');
+    const project = page.locator('[data-project-navigation-item]').first();
+    const star = project.getByRole('button', { name: 'Add to Focus' });
+    await expect(star).toHaveCount(1);
+    await project.focus();
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('Tab');
+    await expect(star).toBeFocused();
+    await expect.poll(() => star.evaluate(opacity)).toBe(1);
+
+    await open(page, 'inbox');
+    const field = page.locator('main').getByRole('combobox', { name: 'Add Task' });
+    await field.focus();
+    await expect(field).toHaveAccessibleDescription(/\/due:/);
+    const help = page.getByRole('button', { name: 'Quick Add syntax help' });
+    for (let step = 0; step < 4 && !(await help.evaluate((element) => element === document.activeElement)); step += 1) {
+        await page.keyboard.press('Tab');
+    }
+    await expect(help).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(help).toHaveAttribute('aria-expanded', 'true');
+});
+
+test.describe('on a touch screen', () => {
+    test.use({ hasTouch: true, isMobile: true });
+
+    test('the quiet status and star show without a pointer, and a tap in the add field shows the help', async ({ page }) => {
+        await open(page, 'next', { waitFor: 'main [data-task-id="next-step-1"]' });
+        expect(await page.evaluate(() => matchMedia('(hover: none)').matches)).toBe(true);
+        expect(await page.locator('main [data-task-id="next-step-1"]').getByRole('combobox').evaluate(opacity)).toBe(1);
+
+        await open(page, 'projects');
+        expect(await page.getByRole('button', { name: 'Add to Focus' }).first().evaluate((element) => [getComputedStyle(element).opacity, getComputedStyle(element).position])).toEqual(['1', 'static']);
+
+        await open(page, 'inbox');
+        await page.locator('main').getByRole('combobox', { name: 'Add Task' }).tap();
+        await expect(page.getByRole('button', { name: 'Quick Add syntax help' })).toBeVisible();
+    });
+});

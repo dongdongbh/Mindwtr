@@ -203,7 +203,7 @@ describe('AgendaView', () => {
 
         const { container, getByRole, getByTestId, queryByText } = renderAgenda();
 
-        expect(getByRole('combobox', { name: 'Group' })).toHaveTextContent('Eisenhower matrix');
+        expect(getByRole('combobox', { name: /^Group/ })).toHaveTextContent('Eisenhower matrix');
         expect(container.querySelector('#agenda-section-schedule')).toBeNull();
         const grid = getByTestId('focus-matrix-grid');
         const idsIn = (quadrant: string) => Array.from(getByTestId(`focus-matrix-quadrant-${quadrant}`).querySelectorAll<HTMLElement>('[data-task-id]'))
@@ -264,7 +264,7 @@ describe('AgendaView', () => {
 
         expect(queryByTestId('focus-matrix-grid')).toBeNull();
         expect(getByText('Plain task')).toBeInTheDocument();
-        expect(getByRole('combobox', { name: 'Group' })).not.toHaveTextContent('Eisenhower matrix');
+        expect(getByRole('combobox', { name: /^Group/ })).not.toHaveTextContent('Eisenhower matrix');
         expect(queryByText('Important and urgent')).toBeNull();
     });
 
@@ -2320,14 +2320,14 @@ describe('AgendaView', () => {
         let taskIds = Array.from(container.querySelectorAll<HTMLElement>('[data-task-id]'))
             .map((element) => element.dataset.taskId);
         expect(taskIds).toEqual(['low-earlier-task', 'high-later-task']);
-        expect(getByRole('combobox', { name: 'Group' })).toHaveTextContent('Project');
+        expect(getByRole('combobox', { name: /^Group/ })).toHaveTextContent('Project');
 
         fireEvent.click(getByRole('button', { name: 'Start first' }));
 
         taskIds = Array.from(container.querySelectorAll<HTMLElement>('[data-task-id]'))
             .map((element) => element.dataset.taskId);
         expect(taskIds).toEqual(['high-later-task', 'low-earlier-task']);
-        expect(getByRole('combobox', { name: 'Group' })).toHaveTextContent('Context');
+        expect(getByRole('combobox', { name: /^Group/ })).toHaveTextContent('Context');
     });
 
     it('hides only the context a Focus group already shows, and shows it again without grouping (#1703)', () => {
@@ -2797,12 +2797,12 @@ describe('AgendaView', () => {
         first.unmount();
 
         const { getByRole } = renderAgenda();
-        expect(getByRole('combobox', { name: 'Sort' })).toHaveTextContent('Start date');
-        expect(getByRole('combobox', { name: 'Group' })).toHaveTextContent('Project');
+        expect(getByRole('combobox', { name: /^Sort/ })).toHaveTextContent('Start date');
+        expect(getByRole('combobox', { name: /^Group/ })).toHaveTextContent('Project');
         fireEvent.click(getByRole('button', { name: 'Due first' }));
-        expect(getByRole('combobox', { name: 'Sort' })).toHaveTextContent('Due date');
+        expect(getByRole('combobox', { name: /^Sort/ })).toHaveTextContent('Due date');
         fireEvent.click(getByRole('button', { name: 'Due first' }));
-        expect(getByRole('combobox', { name: 'Sort' })).toHaveTextContent('Start date');
+        expect(getByRole('combobox', { name: /^Sort/ })).toHaveTextContent('Start date');
         expect(useTaskStore.getState().settings.gtd?.focusSortBy).toBe('start');
     });
 
@@ -3317,15 +3317,15 @@ describe('AgendaView in Focus mode', () => {
         expect(view.getByText('Focused task')).toBeInTheDocument();
         expect(view.queryByRole('button', { name: /^Filters/ })).not.toBeInTheDocument();
         expect(view.queryByRole('button', { name: 'Select' })).not.toBeInTheDocument();
-        expect(view.queryByRole('combobox', { name: 'Sort' })).not.toBeInTheDocument();
-        expect(view.queryByRole('combobox', { name: 'Group' })).not.toBeInTheDocument();
+        expect(view.queryByRole('combobox', { name: /^Sort/ })).not.toBeInTheDocument();
+        expect(view.queryByRole('combobox', { name: /^Group/ })).not.toBeInTheDocument();
         expect(view.queryByRole('button', { name: /^(Show|Hide) details$/ })).not.toBeInTheDocument();
 
         setFocusMode(false);
 
         expect(view.getByRole('button', { name: /^Filters/ })).toBeInTheDocument();
         expect(view.getByRole('button', { name: 'Select' })).toBeInTheDocument();
-        expect(view.getByRole('combobox', { name: 'Sort' })).toBeInTheDocument();
+        expect(view.getByRole('combobox', { name: /^Sort/ })).toBeInTheDocument();
     });
 
     it('hides the filter panel but keeps a Clear chip while a search narrows Focus (#1302)', () => {

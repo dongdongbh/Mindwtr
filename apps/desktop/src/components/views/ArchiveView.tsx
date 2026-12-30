@@ -601,6 +601,7 @@ export function ArchiveView() {
                                 <>
                                     <ToolbarButton
                                         active={filtersOpen}
+                                        value={hasFilters ? `${filterSummaryLabel}${filterSummarySuffix}` : undefined}
                                         onClick={() => setFiltersOpen(!filtersOpen)}
                                         aria-expanded={filtersOpen}
                                         aria-controls="list-filters-panel"

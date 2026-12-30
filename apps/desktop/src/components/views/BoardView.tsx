@@ -697,6 +697,7 @@ export function BoardView() {
                         />
                         <ToolbarButton
                             active={showFiltersPanel || hasBoardFilters}
+                            value={activeFilterChips.map((chip) => chip.label).join(', ')}
                             onClick={() => setPersistedViewState((current) => ({ ...current, filtersOpen: !current.filtersOpen }))}
                             aria-expanded={showFiltersPanel}
                             aria-controls="board-filters-panel"

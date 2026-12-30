@@ -88,7 +88,7 @@ const settingsNow = () => useTaskStore.getState().settings;
 const orderOf = (filterId: string) => getActiveSavedFilterTaskOrder(settingsNow().savedFilters, filterId);
 const rowIds = (root: ParentNode) => [...root.querySelectorAll('[data-task-id]')].map((row) => row.getAttribute('data-task-id'));
 const reorderHandles = (root: HTMLElement) => within(root).queryAllByRole('button', { name: 'Reorder' });
-const sortValue = () => screen.getByRole('combobox', { name: 'Sort' }).textContent;
+const sortValue = () => screen.getByRole('combobox', { name: /^Sort/ }).textContent;
 const sortOptions = () => {
     openToolbarSelect('Sort');
     const names = screen.getAllByRole('option').map((option) => option.textContent);

@@ -259,6 +259,7 @@ export function ContextsView({ onSelectionChange }: { onSelectionChange?: (selec
     const projectFilterOptions = useMemo(() => getFocusProjectFilterOptions(activeTasks, projects, t), [activeTasks, projects, t]);
     const contextCriteria = useMemo(() => ({ ...filterSelections.criteria,
         statuses: statusFilters.length ? statusFilters : undefined }), [filterSelections.criteria, statusFilters]);
+    const contextFilterCount = countActiveFilterCriteria(contextCriteria);
     const saveCriteria = getContextsSaveCriteria({ ...filterSelections.currentCriteria,
         statuses: statusFilters.length ? statusFilters : undefined }, selectedContexts, matchMode, [searchQuery]);
     const canSaveContextFilter = saveCriteria !== null && !filterSelections.activeSavedFilter && !searchQuery.trim()
@@ -857,7 +858,7 @@ export function ContextsView({ onSelectionChange }: { onSelectionChange?: (selec
                                     {formatListItemCount(filteredTasks.length, 'task', t)}
                                 </p>
                                 <FocusModeFilterChip
-                                    active={countActiveFilterCriteria(contextCriteria) > 0 || searchQuery.trim() !== ''}
+                                    active={contextFilterCount > 0 || searchQuery.trim() !== ''}
                                     onClear={() => {
                                         filterSelections.clear();
                                         clearStatusFilters();
@@ -939,7 +940,7 @@ export function ContextsView({ onSelectionChange }: { onSelectionChange?: (selec
                                         className={cn(VIEW_FILTER_INPUT, 'toolbar-row__search')}
                                     />
                                 )}
-                                <ToolbarButton active={filtersOpen} icon={<Filter className="h-3.5 w-3.5" />} onClick={() => {
+                                <ToolbarButton active={filtersOpen} value={contextFilterCount > 0 ? String(contextFilterCount) : undefined} icon={<Filter className="h-3.5 w-3.5" />} onClick={() => {
                                     if (!filtersOpen && statusFilters.length === 0 && !filterSelections.activeSavedFilter) {
                                         filterSelections.setStatusSelection([...CONTEXTS_FILTER_STATUSES]);
                                         setStatusFilters(() => [...CONTEXTS_FILTER_STATUSES]);
@@ -994,7 +995,7 @@ export function ContextsView({ onSelectionChange }: { onSelectionChange?: (selec
                                     ...statusFilters.map((status) => ({ id: `status:${status}`, label: t(`status.${status}`),
                                         onRemove: () => changeContextStatus(status) })),
                                 ]}
-                                hasFilters={countActiveFilterCriteria(contextCriteria) > 0} onClearFilters={() => { filterSelections.clear(); clearStatusFilters(); }}
+                                hasFilters={contextFilterCount > 0} onClearFilters={() => { filterSelections.clear(); clearStatusFilters(); }}
                                 allTokens={[]} showTokenFilters={false} selectedTokens={[]} excludedTokens={[]} onToggleToken={filterSelections.toggleToken}
                                 contextMatchMode={filterSelections.contextMatchMode} tagMatchMode={filterSelections.tagMatchMode}
                                 contextMatchModeLabels={{ title: '', any: '', all: '' }} tagMatchModeLabels={{ title: '', any: '', all: '' }}

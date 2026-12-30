@@ -290,6 +290,7 @@ const ListViewContent = memo(function ListViewContent({ title, statusFilter }: L
     const addInputRef = useRef<HTMLInputElement>(null);
     const [inboxStartSlot, setInboxStartSlot] = useState<HTMLDivElement | null>(null);
     const addShortcutsId = useId();
+    const addHintId = useId();
     const listScrollRef = useRef<HTMLDivElement>(null);
     const { collapsedGroups, setCollapsedGroups } = useCollapsedGroupsViewState(
         getListViewStateStorageKey(statusFilter),
@@ -1547,7 +1548,7 @@ const ListViewContent = memo(function ListViewContent({ title, statusFilter }: L
                                     }}
                                     onChange={setNewTaskTitle}
                                     onSubmit={handleAddTask}
-                                    shortcutsId={addShortcutsId}
+                                    shortcutsId={`${addShortcutsId} ${addHintId}`}
                                     onOpenAudio={() => openQuickAdd(statusFilter, 'audio')}
                                     onResetCopilot={resetCopilot}
                                 />
@@ -1570,14 +1571,14 @@ const ListViewContent = memo(function ListViewContent({ title, statusFilter }: L
                                                 }}
                                             />
                                             {quickAddPreviewEntries.length === 0 ? (
-                                                <span className="min-w-0 truncate">
+                                                <span id={addHintId} className="min-w-0 truncate">
                                                     {t('quickAdd.inlineHint')}
                                                 </span>
                                             ) : null}
                                             <button
                                                 type="button"
                                                 onClick={() => setQuickAddSyntaxOpen((open) => !open)}
-                                                className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-background"
+                                                className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-background"
                                                 aria-label={t('quickAdd.syntaxHelp')}
                                                 aria-expanded={quickAddSyntaxOpen}
                                                 title={formatQuickAddHelp(t('quickAdd.help'), { priorities: prioritiesEnabled, timeEstimates: timeEstimatesEnabled, matrix: matrixEnabled }, t('quickAdd.matrixHelp'))}

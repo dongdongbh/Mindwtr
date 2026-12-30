@@ -45,6 +45,7 @@ export function ToolbarSelect({ active = false, label, icon, value, options, onC
     const { fixedDropdownStyle } = useDropdownPosition({ open, containerRef, dropdownRef });
 
     const selected = options.find((option) => option.value === value);
+    const labelWithValue = `${label}: ${selected?.label ?? ''}`;
 
 
     const valueRef = useRef(value);
@@ -141,8 +142,8 @@ export function ToolbarSelect({ active = false, label, icon, value, options, onC
                 aria-haspopup="listbox"
                 aria-expanded={open}
                 aria-controls={open ? listboxId : undefined}
-                aria-label={label}
-                title={compact && !pill ? `${label}: ${selected?.label ?? ''}` : undefined}
+                aria-label={active ? labelWithValue : label}
+                title={compact && !pill ? labelWithValue : undefined}
                 onClick={() => setOpen((prev) => !prev)}
                 onKeyDown={(event) => {
                     if (event.key === 'Escape' && open) {
@@ -178,7 +179,7 @@ export function ToolbarSelect({ active = false, label, icon, value, options, onC
                     {icon}
                     {compact ? (
                         <span data-toolbar-label={icon ? '' : undefined} className="min-w-0 flex-1 truncate pe-7 text-start">
-                            <span className="text-muted-foreground">{label}</span>
+                            <span data-toolbar-name={icon ? '' : undefined} className="text-muted-foreground">{label}</span>
                             <span className="pl-2">{selected?.label ?? ''}</span>
                         </span>
                     ) : <>

@@ -7,8 +7,11 @@ export function useIconsWhenTight<T extends HTMLElement>() {
         const row = rowRef.current;
         if (!row) return;
         const fit = () => {
-            delete row.dataset.icons;
-            if (row.scrollWidth > row.clientWidth + 1) row.dataset.icons = '';
+            delete row.dataset.tight;
+            for (const step of ['names', 'icons']) {
+                if (row.scrollWidth <= row.clientWidth + 1) return;
+                row.dataset.tight = step;
+            }
         };
         fit();
         if (typeof ResizeObserver !== 'function') return;

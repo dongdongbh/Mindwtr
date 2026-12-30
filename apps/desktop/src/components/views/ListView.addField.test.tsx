@@ -263,7 +263,8 @@ describe('Inbox add field keys (#1723)', () => {
         expect(line).toHaveClass('invisible');
         act(() => addField().focus());
         await waitFor(() => expect(line).not.toHaveClass('invisible'));
-        expect(addField()).toHaveAttribute('aria-describedby', line.id);
+        expect(addField().getAttribute('aria-describedby')?.split(' ')).toContain(line.id);
+        expect(addField()).toHaveAccessibleDescription(/\/due:/);
         act(() => addField().blur());
         await waitFor(() => expect(line).toHaveClass('invisible'));
     });

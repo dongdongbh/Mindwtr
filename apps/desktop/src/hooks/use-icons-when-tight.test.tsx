@@ -16,22 +16,23 @@ describe('useIconsWhenTight', () => {
         vi.restoreAllMocks();
     });
 
-    it('marks the row while its labels do not fit and clears the mark when they fit again', () => {
+    it('first drops the names of the selects, then all words, and brings them back when they fit', () => {
         vi.stubGlobal('ResizeObserver', class {
             constructor(callback: () => void) { notifyResize = callback; }
             observe() {}
             disconnect() {}
         });
+        const needed = (row: Element) => ({ names: 600, icons: 400 })[row.getAttribute('data-tight') ?? ''] ?? 700;
         vi.spyOn(Element.prototype, 'clientWidth', 'get').mockImplementation(() => width);
-        vi.spyOn(Element.prototype, 'scrollWidth', 'get').mockImplementation(() => 600);
+        vi.spyOn(Element.prototype, 'scrollWidth', 'get').mockImplementation(function (this: Element) { return needed(this); });
         width = 500;
         render(<Row />);
-        expect(screen.getByTestId('row')).toHaveAttribute('data-icons');
-        width = 700;
-        act(() => notifyResize());
-        expect(screen.getByTestId('row')).not.toHaveAttribute('data-icons');
-        width = 500;
-        act(() => notifyResize());
-        expect(screen.getByTestId('row')).toHaveAttribute('data-icons');
+        const row = screen.getByTestId('row');
+        expect(row).toHaveAttribute('data-tight', 'icons');
+        for (const [available, tight] of [[650, 'names'], [700, null], [599, 'names'], [500, 'icons']] as const) {
+            width = available;
+            act(() => notifyResize());
+            expect(row.getAttribute('data-tight')).toBe(tight);
+        }
     });
 });

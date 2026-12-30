@@ -116,6 +116,7 @@ export function ListHeader({
                         {showFiltersButton && onToggleFilters && (
                             <ToolbarButton
                                 active={filtersOpen}
+                                value={hasFilters ? `${filterSummaryLabel}${filterSummarySuffix}` : undefined}
                                 onClick={onToggleFilters}
                                 aria-expanded={filtersOpen}
                                 aria-controls="list-filters-panel"
