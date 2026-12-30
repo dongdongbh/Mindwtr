@@ -817,13 +817,13 @@ struct InboxScreen: View {
             .foregroundStyle(model.defaultAreaScope ? palette.secondary : palette.tint)
             .frame(minHeight: 44).frame(maxWidth: 90).contentShape(Rectangle())
         }
-        .buttonStyle(.plain).modifier(ModelDisabled { model.busy || model.retryNeeded })
+        .buttonStyle(.plain).modifier(ModelDisabled { model.busyShown || model.retryNeeded })
         .accessibilityLabel(model.label("projects.areaFilter") + ": " + model.area.text("summary"))
         .accessibilityValue(model.area.text("label")).accessibilityIdentifier("area-open")
         Button { model.endContextsInput(); model.openSearch() } label: {
             AppIcon(name: "search", size: 22).frame(width: 44, height: 44).contentShape(Rectangle())
         }
-        .buttonStyle(.plain).modifier(ModelDisabled { model.busy || model.retryNeeded })
+        .buttonStyle(.plain).modifier(ModelDisabled { model.busyShown || model.retryNeeded })
         .accessibilityLabel(model.label("search.title")).accessibilityIdentifier("search-open")
         if model.selectedSurface == .reference {
             Button { model.referencePanel = "menu" } label: {
@@ -835,7 +835,7 @@ struct InboxScreen: View {
             Button { model.setHistoryPanel("menu") } label: {
                 Image(systemName: "ellipsis").font(.system(size: 20)).frame(width: 44, height: 44).contentShape(Rectangle())
             }
-            .buttonStyle(.plain).modifier(ModelDisabled { !model.historyActionsEnabled })
+            .buttonStyle(.plain).modifier(ModelDisabled { !model.historyActionsShown })
             .accessibilityLabel(model.label("taskEdit.moreOptions")).accessibilityIdentifier("done-overflow-button")
         }
     }
@@ -3271,7 +3271,7 @@ struct TaskCard: View {
                                     } label: {
                                         Text(metadata([part])).rnFont(12, .medium).frame(minHeight: 44).contentShape(Rectangle())
                                     }
-                                    .buttonStyle(.plain).modifier(ModelDisabled { model.busy || model.retryNeeded || readOnly || row.flag("readOnly") })
+                                    .buttonStyle(.plain).modifier(ModelDisabled { model.busyShown || model.retryNeeded || readOnly || row.flag("readOnly") })
                                     .accessibilityLabel(model.label("task.editCompletedAt"))
                                     .accessibilityIdentifier("task-completed-at-" + row.text("id"))
                                 } else if part.text("kind") == "project", !part.text("projectId").isEmpty, let onProject {

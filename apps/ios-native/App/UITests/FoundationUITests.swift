@@ -31142,6 +31142,80 @@ final class FoundationUITests: XCTestCase {
     }
 
 
+    private func historyListKeepsItsPlace(tab: String, selecting: Bool = false) {
+        continueAfterFailure = false
+        let app = uiApp()
+        let archived = tab == "archive"
+        let tasks = (1...40).map { number in
+            seedTask(String(format: "place-%02d", number), String(format: "Place %02d", number), status: archived ? "archived" : "done",
+                     ["completedAt": seedRecent(3_600 + number * 60)])
+        }
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seedDocument(tasks: tasks))]
+        app.launch()
+        if archived { boardEnabled(app.buttons["tab-menu"], timeout: 30); task172OpenArchive(app) } else { task176OpenDone(app) }
+        let list = app.descendants(matching: .any).matching(identifier: tab + "-scroll").firstMatch
+        let titlePrefix = archived ? "archive-task-none-place-" : "task-title-place-"
+        func title(_ number: Int) -> XCUIElement {
+            app.descendants(matching: .any).matching(identifier: titlePrefix + String(format: "%02d", number)).firstMatch
+        }
+        XCTAssertTrue(title(1).waitForExistence(timeout: 15))
+        if selecting {
+            title(1).press(forDuration: 0.8)
+            XCTAssertTrue(app.staticTexts["done-bulk-count"].waitForExistence(timeout: 10))
+        }
+        list.swipeUp(velocity: .slow)
+        Thread.sleep(forTimeInterval: 2)
+        XCTAssertFalse(title(1).exists && title(1).isHittable, "the list must be scrolled before the refresh")
+        guard let number = (2...40).first(where: { title($0).exists && list.frame.insetBy(dx: 0, dy: 60).contains(title($0).frame) }) else {
+            XCTFail("no row is fully visible"); return
+        }
+        let before = title(number).frame.minY
+        Thread.sleep(forTimeInterval: 65)
+        XCTAssertTrue(title(number).exists, "the row must still be on the screen after the refresh")
+        XCTAssertEqual(title(number).frame.minY, before, accuracy: 1, "the refresh must not move the list")
+        if selecting { XCTAssertTrue(app.staticTexts["done-bulk-count"].label.contains("1")) }
+        app.terminate()
+    }
+
+    private func scrollDoneToTheTop(_ app: XCUIApplication) {
+        app.descendants(matching: .any).matching(identifier: "done-scroll").firstMatch.swipeDown(velocity: .fast)
+    }
+
+    func testHistoryDoneStartsAtTheTopAfterANewSortAreaOrFilter() {
+        continueAfterFailure = false
+        let app = uiApp()
+        let tasks = (1...40).map { number in
+            seedTask(String(format: "place-%02d", number), String(format: "Place %02d", number), status: "done",
+                     ["completedAt": seedRecent(3_600 + number * 60), "areaId": "place-area"])
+        }
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seedDocument(tasks: tasks, areas: [seedArea("place-area", "Place area")]))]
+        app.launch(); task176OpenDone(app)
+        let list = app.descendants(matching: .any).matching(identifier: "done-scroll").firstMatch
+        let first = app.descendants(matching: .any).matching(identifier: "task-title-place-01").firstMatch
+        func scrollAway() {
+            XCTAssertTrue(first.waitForExistence(timeout: 15))
+            list.swipeUp(velocity: .slow)
+            Thread.sleep(forTimeInterval: 2)
+            XCTAssertFalse(first.exists && first.isHittable)
+        }
+        scrollAway()
+        historyViewChoice(app, "done", "sort", "title")
+        XCTAssertTrue(first.waitForExistence(timeout: 15)); XCTAssertTrue(first.isHittable, "a new sort must start at the top")
+        scrollAway()
+        boardTap(app, "area-open"); boardTap(app, "area-option-place-area")
+        app.buttons["area-dismiss"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2)).tap()
+        XCTAssertTrue(app.staticTexts["area-title"].waitForNonExistence(timeout: 10))
+        XCTAssertTrue(first.waitForExistence(timeout: 15)); XCTAssertTrue(first.isHittable, "a new area must start at the top")
+        scrollAway()
+        task182Filter(app, "Place")
+        XCTAssertTrue(first.waitForExistence(timeout: 15)); XCTAssertTrue(first.isHittable, "a new filter must start at the top")
+        app.terminate()
+    }
+
+    func testHistoryDoneKeepsItsPlaceWhenItRefreshes() { historyListKeepsItsPlace(tab: "done") }
+    func testHistoryDoneKeepsItsPlaceWhenItRefreshesWhileSelecting() { historyListKeepsItsPlace(tab: "done", selecting: true) }
+    func testHistoryArchivedKeepsItsPlaceWhenItRefreshes() { historyListKeepsItsPlace(tab: "archive") }
+
     private func task177OpenStatus(_ app: XCUIApplication, _ suffix: String) {
         let button = app.buttons["task-status-task177-" + suffix]
         let list = app.descendants(matching: .any).matching(identifier: "done-scroll").firstMatch
@@ -31998,6 +32072,7 @@ final class FoundationUITests: XCTestCase {
     }
     private func task184CheckRows(_ app: XCUIApplication) {
         task182Filter(app, "Task184 batch")
+        scrollDoneToTheTop(app)
         XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "task-title-task184-batch-01").firstMatch.waitForExistence(timeout: 15))
         XCTAssertFalse(app.buttons["persistence-retry"].exists)
         XCTAssertFalse(app.buttons["task-doneBulkTag-undo"].exists)
@@ -32169,6 +32244,7 @@ final class FoundationUITests: XCTestCase {
     }
     private func task185Check(_ app: XCUIApplication) {
         task182Filter(app, "Task185 batch")
+        scrollDoneToTheTop(app)
         XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "task-title-task185-batch-01").firstMatch.waitForExistence(timeout: 15))
         XCTAssertFalse(app.buttons["persistence-retry"].exists)
         XCTAssertFalse(app.buttons["task-doneBulkTag-undo"].exists)

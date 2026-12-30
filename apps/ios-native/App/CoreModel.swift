@@ -2035,7 +2035,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     private(set) var referencePickerError: String?
     private(set) var historyTabs: CoreObject = [:]
     private(set) var history: CoreObject = [:]
-    private(set) var historyCurrent = false
+    private(set) var historyCurrent = false { didSet { schedulePublishShownState() } }
     private(set) var historyError: String?
     private(set) var historyPanel = ""
     private(set) var historySearchText = ""
@@ -2311,6 +2311,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         case .savedSearch: return savedSearchCurrent
         case .widgetList: return widgetListCurrent
         case .person: return personCurrent
+        case .history: return historyCurrent
         default: return nil
         }
     }
@@ -4428,6 +4429,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     private var historyCollapsedGroupsByTab: [String: [String: [String]]] = [:]
     private var historyViewPreferencePending: Set<String> = []
     private var historyDepthByTab: [String: Int] = [:]
+    private(set) var historyListRestarts = false
     private var historyTextEdits: [String: CoreObject] = [:]
     private var historyPendingEdit: CoreObject?
     private var historyNeedsRead = false
@@ -5273,8 +5275,10 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     var historyArchived: Bool { historyTabs.text("tab") == "archived" }
     var historyPrefix: String { historyArchived ? "archive" : "done" }
     private var historyReadName: String { historyArchived ? "archive" : "done" }
-    var historyActionsEnabled: Bool {
-        ready && selectedSurface == .history && historyCurrent && !busy && !retryNeeded && !taskCoversList
+    var historyActionsEnabled: Bool { historyActions(shown: false) }
+    var historyActionsShown: Bool { historyActions(shown: true) }
+    private func historyActions(shown: Bool) -> Bool {
+        ready && listCurrent(.history, shown: shown) && !operationBusy(shown: shown) && !retryNeeded && !taskCoversList
             && archiveBulkDeleteConfirmation.isEmpty
     }
     var historyArchiveActionPending: Bool {
@@ -5292,24 +5296,24 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 taskActionUndoRequest != nil && taskActionNotice.text("source") == "done")
     }
     var historyDoneRowActionsEnabled: Bool { historyActionsEnabled && !historyDoneSelectionMode }
-    var historyDoneBulkDeleteEnabled: Bool {
-        historyActionsEnabled && !historyArchived && historyDoneSelectionMode
+    private func historyDoneSelectionUsable(shown: Bool) -> Bool {
+        historyActions(shown: shown) && !historyArchived && historyDoneSelectionMode
             && !historyDoneSelectedIDs.isEmpty && historyDoneSelectedRevisions.count == historyDoneSelectedIDs.count
-            && historyDoneBulk.object("bar").object("delete").flag("enabled")
     }
-    func historyDoneBulkStatusEnabled(_ status: String) -> Bool {
-        historyActionsEnabled && !historyArchived && historyDoneSelectionMode && !taskStatusMenuPresented
+    private func historyDoneSelectionEditable(shown: Bool) -> Bool {
+        historyDoneSelectionUsable(shown: shown) && !taskStatusMenuPresented
             && historyTextEdits.isEmpty && historyPendingEdit == nil
             && (historyPickerName.isEmpty || historyPickerCurrent)
-            && !historyDoneSelectedIDs.isEmpty && historyDoneSelectedRevisions.count == historyDoneSelectedIDs.count
+    }
+    func historyDoneBulkDeleteEnabled(shown: Bool = false) -> Bool {
+        historyDoneSelectionUsable(shown: shown) && historyDoneBulk.object("bar").object("delete").flag("enabled")
+    }
+    func historyDoneBulkStatusEnabled(_ status: String, shown: Bool = false) -> Bool {
+        historyDoneSelectionEditable(shown: shown)
             && historyDoneBulk.object("bar").objects("statuses").contains { $0.text("status") == status && $0.flag("enabled") }
     }
-    var historyDoneBulkTagEnabled: Bool {
-        historyActionsEnabled && !historyArchived && historyDoneSelectionMode && !taskStatusMenuPresented
-            && historyTextEdits.isEmpty && historyPendingEdit == nil
-            && (historyPickerName.isEmpty || historyPickerCurrent)
-            && !historyDoneSelectedIDs.isEmpty && historyDoneSelectedRevisions.count == historyDoneSelectedIDs.count
-            && historyDoneBulk.object("bar").object("addTag").flag("enabled")
+    func historyDoneBulkTagEnabled(shown: Bool = false) -> Bool {
+        historyDoneSelectionEditable(shown: shown) && historyDoneBulk.object("bar").object("addTag").flag("enabled")
     }
     var doneBulkTagSaveEnabled: Bool {
         doneBulkTagPresented && doneBulkTagInput.canSave && doneBulkTagReadError == nil && textInputAdmitted
@@ -5320,12 +5324,8 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         historyDoneSelectedIDs == doneBulkTagIDs
             && (try? json(historyDoneSelectedRevisions)) == (try? json(doneBulkTagRevisions))
     }
-    var historyDoneBulkRemoveEnabled: Bool {
-        historyActionsEnabled && !historyArchived && historyDoneSelectionMode && !taskStatusMenuPresented
-            && historyTextEdits.isEmpty && historyPendingEdit == nil
-            && (historyPickerName.isEmpty || historyPickerCurrent)
-            && !historyDoneSelectedIDs.isEmpty && historyDoneSelectedRevisions.count == historyDoneSelectedIDs.count
-            && historyDoneBulk.object("bar").object("removeTag").flag("enabled")
+    func historyDoneBulkRemoveEnabled(shown: Bool = false) -> Bool {
+        historyDoneSelectionEditable(shown: shown) && historyDoneBulk.object("bar").object("removeTag").flag("enabled")
     }
     var doneBulkRemoveSaveEnabled: Bool {
         doneBulkRemovePresented && doneBulkRemoveCurrent && !doneBulkRemoveReading && doneBulkRemoveReadError == nil
@@ -20607,7 +20607,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         case .savedSearch: return savedSearchActions(shown: shown)
         case .widgetList: return widgetListActions(shown: shown)
         case .person: return personActions(shown: shown)
-        case .history: return historyDoneRowActionsEnabled && !historyArchived
+        case .history: return historyActions(shown: shown) && !historyDoneSelectionMode && !historyArchived
         default: return false
         }
     }
@@ -36479,7 +36479,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             historyParamsByTab[name, default: [:]][key] = value
             if key == "segment", value as? String != "tasks" { clearArchiveTaskSelection() }
         }
-        if key != "collapsedGroupIds" { historyDepthByTab[name] = pageSize }
+        if key != "collapsedGroupIds" { restartHistoryList() }
         busy = true
         defer { finishOperation() }
         await readHistory()
@@ -36503,7 +36503,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     func editHistoryFilter(_ edit: CoreObject) async {
         guard historyActionsEnabled, !edit.isEmpty else { return }
         historyPendingEdit = edit
-        historyDepthByTab[historyReadName] = pageSize
+        restartHistoryList()
         busy = true
         defer { finishOperation() }
         await readHistory()
@@ -36520,8 +36520,13 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         historyNeedsRead = true
         historyCurrent = false
         historyError = nil
-        historyDepthByTab[historyReadName] = pageSize
+        restartHistoryList()
         scheduleHistoryRead()
+    }
+
+    private func restartHistoryList() {
+        historyDepthByTab[historyReadName] = pageSize
+        historyListRestarts = true
     }
 
     func retryHistory() async {
@@ -36564,7 +36569,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
 
     func openDoneBulkTag() {
         if heldForOpenTask(reopeningFirst: true, { $0.openDoneBulkTag() }) { return }
-        guard historyDoneBulkTagEnabled else { return }
+        guard historyDoneBulkTagEnabled() else { return }
         doneBulkTagOptions = historyDoneBulk.object("addTag")
         doneBulkTagIDs = historyDoneSelectedIDs
         doneBulkTagRevisions = historyDoneSelectedRevisions
@@ -36653,7 +36658,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
 
     func openDoneBulkRemove() {
         if heldForOpenTask(reopeningFirst: true, { $0.openDoneBulkRemove() }) { return }
-        guard historyDoneBulkRemoveEnabled else { return }
+        guard historyDoneBulkRemoveEnabled() else { return }
         closeDoneBulkRemove()
         doneBulkRemoveOptions = historyDoneBulk.object("removeTag")
         let labels = historyDoneBulk.object("addTag")
@@ -37426,7 +37431,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
 
     func toggleDoneTaskRange() async {
-        guard historyDoneBulkDeleteEnabled else { return }
+        guard historyDoneBulkDeleteEnabled() else { return }
         historyDoneRangeSelectMode.toggle()
         busy = true
         defer { finishOperation() }
@@ -37538,7 +37543,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
 
     func requestDeleteSelectedArchiveTasks(done: Bool = false) {
         if heldForOpenTask(reopeningFirst: true, { $0.requestDeleteSelectedArchiveTasks(done: done) }) { return }
-        guard done ? historyDoneBulkDeleteEnabled : historyArchiveBulkRestoreEnabled, !taskStatusMenuPresented else { return }
+        guard done ? historyDoneBulkDeleteEnabled() : historyArchiveBulkRestoreEnabled, !taskStatusMenuPresented else { return }
         let copy = done ? historyDoneBulk.object("deleteConfirmation") : history.object("confirmations").object("trashTasks")
         guard !copy.text("title").isEmpty, !copy.text("message").isEmpty,
               !copy.text("cancelLabel").isEmpty, !copy.text("confirmLabel").isEmpty else {
@@ -37592,7 +37597,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                     referenceError = label("task.updateFailed"); return
                 }
             } else {
-                guard done ? historyDoneBulkDeleteEnabled : historyArchiveBulkRestoreEnabled,
+                guard done ? historyDoneBulkDeleteEnabled() : historyArchiveBulkRestoreEnabled,
                       historyArchived != done,
                       try json(frozen["taskIds"] ?? NSNull()) == json(done ? historyDoneSelectedIDs : historyArchiveSelectedIDs),
                       try json(frozen.object("taskRevisions")) == json(done ? historyDoneSelectedRevisions : historyArchiveSelectedRevisions) else {
@@ -38782,6 +38787,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 syncHistoryText()
                 let correctSheet = name != "archive" || params.flag("filterSheetOpen") == (historyPanel == "filters")
                 historyCurrent = historyTextEdits.isEmpty && correctSheet
+                if historyCurrent { historyListRestarts = false }
                 historyNeedsRead = !correctSheet || !historyTextEdits.isEmpty
                 if !historyPickerName.isEmpty { historyPickerNeedsRead = true }
                 return true
@@ -42388,6 +42394,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             self.error = self.userMessage(error)
             return
         }
+        if selectedSurface == .history { restartHistoryList() }
         do { try await readSelectedSurface() } catch { self.error = self.userMessage(error) }
     }
 
