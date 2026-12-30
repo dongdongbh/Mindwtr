@@ -842,11 +842,11 @@ export function Layout({
             {             }
             {!isFocusMode && (
                 <aside className={cn(
-                    "border-r border-border bg-card flex flex-col",
-                    isCollapsed ? "w-16 shrink-0 p-2" : "w-64 shrink-0 px-3 pt-5 pb-3"
+                    "native-sidebar select-none border-r border-border bg-card flex flex-col",
+                    isCollapsed ? "w-16 shrink-0 p-2" : "w-60 shrink-0 px-2.5 pt-3 pb-2"
                 )}>
                 <div className={cn(
-                    "flex items-center gap-2 px-1.5 mb-6",
+                    "flex items-center gap-2 px-1 mb-3",
                     isCollapsed && "flex-col justify-center"
                 )}>
                     {!isCollapsed && (
@@ -876,7 +876,7 @@ export function Layout({
                 <button
                     onClick={triggerSearch}
                     className={cn(
-                        "w-full flex items-center gap-2.5 px-2.5 py-2 mb-4 rounded-md border border-border/70 bg-background/60 text-[13px] font-medium text-foreground transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:ring-2 focus-visible:ring-primary/40",
+                        "native-sidebar-search native-control--outline w-full flex items-center gap-2 px-2 mb-2 bg-background/60 text-[13px] font-medium text-foreground transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:ring-2 focus-visible:ring-primary/40",
                         isCollapsed && "justify-center px-2"
                     )}
                     title={`${searchTitleLabel} (${searchShortcutHint})`}
@@ -897,8 +897,8 @@ export function Layout({
                 <button
                     onClick={triggerInboxCapture}
                     className={cn(
-                        "w-full flex h-9 items-center gap-2.5 px-2.5 mb-3 rounded-md border border-primary/40 bg-primary/5 text-sm font-semibold text-primary transition-colors hover:bg-primary/10 hover:border-primary/60 focus-visible:ring-2 focus-visible:ring-primary/40",
-                        isCollapsed && "h-10 justify-center px-2"
+                        "native-control native-control--md w-full flex items-center gap-2 px-2.5 mb-2 border border-primary/40 bg-primary/5 text-sm font-semibold text-primary transition-colors hover:bg-primary/10 hover:border-primary/60 focus-visible:ring-2 focus-visible:ring-primary/40",
+                        isCollapsed && "justify-center px-2"
                     )}
                     title={inboxCaptureLabel}
                     aria-label={inboxCaptureLabel}
@@ -909,7 +909,7 @@ export function Layout({
                     )}
                 </button>
 
-                <div className={cn("mb-5", isCollapsed && "flex flex-col items-center")} data-sidebar-area-filter>
+                <div className={cn("mb-3", isCollapsed && "flex flex-col items-center")} data-sidebar-area-filter>
                     <SidebarAreaFilter
                         areas={sortedAreas}
                         selection={resolvedAreaFilter}
@@ -922,7 +922,7 @@ export function Layout({
                     />
                 </div>
 
-                <div className="flex-1 min-h-0 overflow-y-auto pr-1">
+                <div className="native-scroll flex-1 min-h-0 overflow-y-auto pr-0.5">
                     {savedSearches.length > 0 && (
                         <div className={cn("mb-2 space-y-1", isCollapsed && "mb-2")}>
                             {!isCollapsed && (
@@ -950,12 +950,12 @@ export function Layout({
                         </div>
                     )}
 
-                    <nav className="space-y-3.5 pb-2" data-sidebar-nav>
+                    <nav className="native-sidebar-nav pb-1" data-sidebar-nav>
                         {navSections.map((section) => {
                             const isSectionCollapsed = !isCollapsed && collapsedSections.has(section.key) && dragOpenedSectionKey !== section.key;
                             const sectionId = `sidebar-section-${section.key}`;
                             return (
-                            <div key={section.key} className="space-y-1" data-sidebar-section>
+                            <div key={section.key} className="native-sidebar-section" data-sidebar-section>
                                 {!isCollapsed && (
                                     <button
                                         type="button"
@@ -969,7 +969,7 @@ export function Layout({
                                         aria-expanded={!isSectionCollapsed}
                                         aria-controls={sectionId}
                                         data-sidebar-section-toggle
-                                        className="group w-full flex h-7 items-center gap-1 rounded-md px-2.5 text-sm font-semibold text-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 cursor-pointer"
+                                        className="native-sidebar-section-toggle group w-full flex items-center gap-1 px-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 cursor-pointer"
                                     >
                                         <ChevronDown
                                             className={cn(
@@ -983,7 +983,7 @@ export function Layout({
                                 <div
                                     id={sectionId}
                                     hidden={isSectionCollapsed}
-                                    className={cn("space-y-1", isSectionCollapsed && "hidden")}
+                                    className={cn("native-sidebar-section", isSectionCollapsed && "hidden")}
                                 >
                                 {section.items.map((item) => {
                                     const itemLabel = item.labelKey ? tFallback(t, item.labelKey, item.fallbackLabel ?? item.id) : (item.fallbackLabel ?? item.id);
@@ -1019,10 +1019,10 @@ export function Layout({
                                         data-view={item.id}
                                         data-active-views={item.activeIds?.join(' ')}
                                         className={cn(
-                                            "w-full flex items-center rounded-md text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:ring-inset",
+                                            "native-sidebar-row w-full flex items-center text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:ring-inset",
                                             itemWeightClass,
-                                            isActiveItem ? "bg-primary/5 text-primary" : inactiveItemClass,
-                                            isCollapsed ? "h-10 justify-center px-2" : "h-9 justify-between px-2.5",
+                                            isActiveItem ? "native-sidebar-row--active" : inactiveItemClass,
+                                            isCollapsed ? "justify-center px-2" : "justify-between px-2",
 
 
                                             isDropTarget && taskDragActive && "outline-dashed outline-2 -outline-offset-2 outline-primary/50 bg-primary/10 text-primary",
@@ -1055,27 +1055,27 @@ export function Layout({
                     </nav>
                 </div>
 
-                <div className="mt-auto border-t border-border/60 px-2 py-1.5" data-sidebar-footer>
+                <div className="native-sidebar-footer mt-auto border-t border-border/60" data-sidebar-footer>
                     <div className={cn(isCollapsed && "flex flex-col items-center")}>
                         <SidebarWorkspaceSwitcher collapsed={isCollapsed} />
                     </div>
                     <div>
-                        <div className={cn("flex", isCollapsed ? "flex-col items-center gap-1.5" : "items-center")}>
+                        <div className={cn("flex", isCollapsed ? "flex-col items-center gap-1" : "items-center gap-0.5")}>
                             <button
                                 type="button"
                                 onClick={() => onViewChange('settings')}
                                 className={cn(
-                                    "group relative w-full rounded-md text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:ring-inset",
-                                    isCollapsed ? "flex h-10 items-center justify-center px-0" : "h-9 min-w-0 flex-1 pl-2 pr-0.5",
+                                    "native-sidebar-row group relative w-full text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:ring-inset",
+                                    isCollapsed ? "flex items-center justify-center px-0" : "flex min-w-0 flex-1 items-center px-2",
                                     currentView === 'settings'
-                                        ? "bg-primary/5 text-primary"
+                                        ? "native-sidebar-row--active"
                                         : "text-muted-foreground hover:bg-accent/70 hover:text-accent-foreground"
                                 )}
                                 aria-current={currentView === 'settings' ? 'page' : undefined}
                                 title={isCollapsed && !syncOff ? `${t('nav.settings')}\n${syncStatusDescription}` : t('nav.settings')}
                                 aria-label={isCollapsed && !syncOff ? `${t('nav.settings')}. ${syncStatusDescription}` : t('nav.settings')}
                             >
-                                <span className="flex min-w-0 items-center gap-2 text-sm font-medium">
+                                <span className="flex min-w-0 items-center gap-2.5 text-sm font-medium">
                                     <Settings className="h-4 w-4 shrink-0" />
                                     {!isCollapsed && <span className="truncate">{t('nav.settings')}</span>}
                                 </span>
@@ -1087,7 +1087,7 @@ export function Layout({
                                 <button
                                     type="button"
                                     onClick={onOpenSyncSettings ?? (() => onViewChange('settings'))}
-                                    className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-md px-1 text-left text-[11px] text-muted-foreground transition-colors hover:bg-accent/70 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:ring-inset"
+                                    className="native-sidebar-row inline-flex shrink-0 items-center gap-1.5 px-1.5 text-left text-[11px] text-muted-foreground transition-colors hover:bg-accent/70 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:ring-inset"
                                     title={syncStatusDescription}
                                     aria-label={syncStatusDescription}
                                     data-sidebar-sync-status
@@ -1107,9 +1107,9 @@ export function Layout({
 
 
                                     className={cn(
-                                        "inline-flex shrink-0 items-center justify-center overflow-hidden rounded-md text-muted-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 disabled:cursor-not-allowed disabled:opacity-60",
+                                        "native-sidebar-row inline-flex shrink-0 items-center justify-center overflow-hidden text-muted-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 disabled:cursor-not-allowed disabled:opacity-60",
                                         "hover:bg-accent/70 hover:text-accent-foreground",
-                                        isCollapsed ? "h-10 w-10" : "h-9 w-7"
+                                        isCollapsed ? "w-9" : "w-7"
                                     )}
                                     title={`${syncNowLabel}. ${syncStatusDescription}`}
                                     aria-label={`${syncNowLabel}. ${syncStatusDescription}`}
@@ -1128,14 +1128,14 @@ export function Layout({
                 id="main-content"
 
 
-                className="flex-1 overflow-auto focus:outline-none"
+                className="native-scroll flex-1 overflow-auto focus:outline-none"
                 data-main-content
                 tabIndex={-1}
                 role="main"
                 aria-label={tFallback(t, 'accessibility.mainContent', 'Main content')}
             >
                 <div className={cn(
-                    (contentView === 'projects' || contentView === 'contexts') ? "mx-auto h-full" : "mx-auto h-full px-4 pt-4 lg:px-6 lg:pt-6 2xl:px-8 2xl:pt-8",
+                    (contentView === 'projects' || contentView === 'contexts') ? "mx-auto h-full" : "native-main-content mx-auto h-full",
                     isFocusMode
                         ? "max-w-[800px]"
                         : isFullWidthView

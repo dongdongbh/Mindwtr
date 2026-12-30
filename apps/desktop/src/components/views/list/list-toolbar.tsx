@@ -15,8 +15,8 @@ import { cn } from '../../../lib/utils';
 import { ToolbarSelect } from './ToolbarSelect';
 
 
-export const TOOLBAR_CONTROL_BASE = 'h-9 text-xs border transition-colors focus:outline-none focus:ring-2 focus:ring-primary/40';
-export const TOOLBAR_CONTROL_MUTED = 'bg-card text-muted-foreground border-border hover:bg-muted/70 hover:text-foreground';
+export const TOOLBAR_CONTROL_BASE = 'native-control native-control--sm text-xs border transition-colors';
+export const TOOLBAR_CONTROL_MUTED = 'native-control--outline bg-card text-muted-foreground border-border hover:bg-muted/70 hover:text-foreground';
 export const TOOLBAR_CONTROL_ACTIVE = 'bg-primary/10 text-primary border-primary';
 
 
@@ -52,7 +52,7 @@ export function ToolbarButton({ active = false, children, disabled = false, icon
             {...aria}
             className={cn(
                 TOOLBAR_CONTROL_BASE,
-                'inline-flex items-center gap-1.5 rounded-lg px-3',
+                'inline-flex items-center gap-1.5 px-2.5',
                 active ? TOOLBAR_CONTROL_ACTIVE : TOOLBAR_CONTROL_MUTED,
                 'disabled:cursor-not-allowed disabled:opacity-50',
             )}

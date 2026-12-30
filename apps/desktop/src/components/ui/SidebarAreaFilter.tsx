@@ -117,10 +117,10 @@ export function SidebarAreaFilter({
                         }
                     }}
                     className={cn(
-                        'flex items-center text-[13px] bg-muted/40 border-none rounded-lg text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40',
+                        'native-control native-control--md native-control--outline flex items-center text-[13px] bg-muted/40 text-foreground',
                         collapsed
-                            ? 'h-10 w-10 justify-center hover:bg-accent hover:text-accent-foreground'
-                            : 'h-9 min-w-0 flex-1 justify-between gap-2 px-3',
+                            ? 'w-10 justify-center hover:bg-accent hover:text-accent-foreground'
+                            : 'min-w-0 flex-1 justify-between gap-2 px-2.5',
                     )}
                     aria-haspopup="true"
                     aria-expanded={open}

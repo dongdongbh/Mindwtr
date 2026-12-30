@@ -39,6 +39,8 @@ import {
 import { currentWindowLook } from './lib/data-folder';
 import { TEXT_SIZE_STORAGE_KEY, applyDesktopTextSize, coerceDesktopTextSize } from './lib/text-size';
 import { FONT_FAMILY_STORAGE_KEY, applyDesktopFontFamily, coerceDesktopFontFamily } from './lib/font-family';
+import { applyDesktopPlatform } from './lib/platform-attribute';
+import { syncSystemAccentColor } from './lib/system-accent';
 import { loadStoredFullscreen } from './lib/window-state';
 import { restoreStoredWebviewZoom } from './lib/webview-zoom';
 import { isQuickAddWindowLocation } from './lib/quick-add-window';
@@ -99,6 +101,7 @@ const installCoreLoggerBridge = () => {
 };
 
 installCoreLoggerBridge();
+applyDesktopPlatform();
 const isQuickAddWindow = isQuickAddWindowLocation();
 if (isQuickAddWindow) {
     document.documentElement.dataset.quickAddWindow = 'true';
@@ -238,6 +241,7 @@ async function bootstrap() {
         sandboxMode ? sandboxSettings.appearance?.fontFamily : localStorage.getItem(FONT_FAMILY_STORAGE_KEY),
     ));
     if (isTauriRuntime()) {
+        void syncSystemAccentColor();
         void applyNativeTheme(
             resolveNativeTheme(initialTheme),
             () => import('@tauri-apps/api/app'),

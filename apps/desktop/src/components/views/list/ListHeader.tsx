@@ -93,21 +93,21 @@ export function ListHeader({
     }, [overflowOpen]);
 
     return (
-        <header className="flex flex-col gap-3 xl:flex-row xl:items-end xl:justify-between">
+        <header className="flex flex-col gap-2 xl:flex-row xl:items-end xl:justify-between">
             {
 
 
                                                                     }
-            <div className="space-y-1">
-                <h2 className="break-words text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
+            <div className="space-y-0.5">
+                <h2 className="break-words text-lg font-semibold tracking-tight text-foreground sm:text-xl">
                     {title}
                     {showNextCount && (
-                        <span className="ml-2 align-baseline text-base font-medium text-muted-foreground sm:text-lg">
+                        <span className="ml-1.5 align-baseline text-sm font-medium text-muted-foreground tabular-nums">
                             ({nextCount})
                         </span>
                     )}
                 </h2>
-                <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground" aria-live="polite">
+                <div className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground tabular-nums" aria-live="polite">
                     <span>{formatListItemCount(taskCount, 'task', t)}</span>
                     {scopeLabel && !isFocusMode && (
                         <span className="rounded-full border border-border bg-muted/40 px-2 py-0.5 text-xs font-medium">

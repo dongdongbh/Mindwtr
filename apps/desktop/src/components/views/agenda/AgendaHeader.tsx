@@ -61,12 +61,12 @@ export function AgendaHeader({
         : tFallback(t, 'agenda.expandOtherSections', 'Expand sections');
 
     return (
-        <header className="flex flex-wrap items-start justify-between gap-3">
+        <header className="flex flex-wrap items-start justify-between gap-2">
             <div>
-                <h2 className="text-3xl font-bold tracking-tight">
+                <h2 className="text-xl font-semibold tracking-tight">
                     {t('agenda.title')}
                 </h2>
-                <p className="mt-1 text-sm text-muted-foreground">
+                <p className="mt-0.5 text-xs text-muted-foreground tabular-nums">
                     {nextActionsCount} {tFallback(t, 'list.next', t('agenda.nextActions'))}
                 </p>
                 {onClearFilters && (

@@ -1874,9 +1874,8 @@ export const TaskItem = memo(function TaskItem({
                 }}
                 onContextMenu={interactionDisabled ? undefined : handleOpenQuickActionMenu}
                 className={cn(
-                    "group rounded-lg hover:bg-muted/50 dark:hover:bg-muted/20 transition-[color,background-color,border-color,opacity]",
+                    "native-task-row group hover:bg-muted/50 dark:hover:bg-muted/20 transition-[color,background-color,border-color,opacity]",
                     isRecentlyCompleted && "opacity-60",
-                    isCondensed ? "px-2.5 py-1.5" : isCompact ? "p-2.5" : "px-3 py-3",
                     "focus-within:ring-2 focus-within:ring-inset focus-within:ring-primary/40 focus-within:bg-primary/5",
                     canCalendarDrag && "cursor-grab active:cursor-grabbing",
                     isSelected && "ring-2 ring-inset ring-primary/40 bg-primary/5",
@@ -1887,7 +1886,7 @@ export const TaskItem = memo(function TaskItem({
                     quickActionMenu !== null && "ring-2 ring-inset ring-primary/40 bg-primary/5"
                 )}
             >
-                <div className={cn("flex items-start", isCondensed ? "gap-1.5" : isCompact ? "gap-2" : "gap-3")}>
+                <div className={cn("flex items-start", isCondensed ? "gap-1.5" : isCompact ? "gap-2" : "gap-2.5")}>
                     {selectionMode && !interactionDisabled && !isRecentlyCompleted && (
                         <input
                             type="checkbox"

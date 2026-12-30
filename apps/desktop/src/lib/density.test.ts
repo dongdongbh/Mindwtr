@@ -1,6 +1,27 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 
-import { nextDensityMode } from './density';
+import { applyDesktopDensity, coerceDesktopDensity, nextDensityMode } from './density';
+
+afterEach(() => {
+    delete document.documentElement.dataset.density;
+});
+
+describe('coerceDesktopDensity', () => {
+    it('accepts known modes and falls back to comfortable', () => {
+        expect(coerceDesktopDensity('comfortable')).toBe('comfortable');
+        expect(coerceDesktopDensity('compact')).toBe('compact');
+        expect(coerceDesktopDensity('condensed')).toBe('condensed');
+        expect(coerceDesktopDensity(undefined)).toBe('comfortable');
+        expect(coerceDesktopDensity('invalid')).toBe('comfortable');
+    });
+});
+
+describe('applyDesktopDensity', () => {
+    it('writes data-density to the document root', () => {
+        applyDesktopDensity('compact');
+        expect(document.documentElement.dataset.density).toBe('compact');
+    });
+});
 
 describe('nextDensityMode', () => {
     it('cycles comfortable -> compact -> condensed -> comfortable', () => {

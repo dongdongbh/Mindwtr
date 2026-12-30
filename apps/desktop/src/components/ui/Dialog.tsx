@@ -142,7 +142,7 @@ export function Dialog({
                 aria-labelledby={labelledBy}
                 aria-describedby={describedBy}
                 className={cn(
-                    'flex w-full max-w-md max-h-[85vh] flex-col overflow-hidden rounded-xl border bg-popover text-popover-foreground shadow-2xl',
+                    'native-panel flex w-full max-w-md max-h-[85vh] flex-col overflow-hidden bg-popover text-popover-foreground',
                     panelClassName,
                 )}
                 onKeyDown={handleKeyDown}

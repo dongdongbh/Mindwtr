@@ -219,7 +219,7 @@ describe('Layout content width', () => {
         const { container, getByRole, queryByRole } = renderLayout(view);
         expect(container.querySelector('[data-view-sidebar-slot]')).toBeNull();
         expect(queryByRole('separator')).not.toBeInTheDocument();
-        expect(container.querySelector('aside')).toHaveClass('w-64', 'shrink-0');
+        expect(container.querySelector('aside')).toHaveClass('w-60', 'shrink-0');
         expect(container.querySelectorAll('[data-sidebar-section-toggle]')).toHaveLength(4);
         expect(getByRole('button', { name: 'More' })).toBeInTheDocument();
         expect(getByRole('button', { name: 'Add Task (Inbox)' })).toBeInTheDocument();
@@ -284,7 +284,7 @@ describe('Layout content width', () => {
 
         expect(classNames.filter((name) => /^(lg:|2xl:)?p-\d/.test(name))).toEqual([]);
         expect(classNames.filter((name) => /^(lg:|2xl:)?p[by]-/.test(name))).toEqual([]);
-        expect(content).toHaveClass('px-4', 'pt-4', 'lg:px-6', 'lg:pt-6');
+        expect(content).toHaveClass('native-main-content');
     });
 });
 
@@ -410,10 +410,10 @@ describe('Layout sync conflict surface', () => {
         const syncStatusButton = container.querySelector('[data-sidebar-sync-status]');
         const syncButton = getByRole('button', { name: /Sync now/i });
 
-        expect(footer).toHaveClass('py-1.5');
-        expect(settingsButton).toHaveClass('h-9');
-        expect(syncStatusButton).toHaveClass('h-9');
-        expect(syncButton).toHaveClass('h-9');
+        expect(footer).toHaveClass('native-sidebar-footer');
+        expect(settingsButton).toHaveClass('native-sidebar-row');
+        expect(syncStatusButton).toHaveClass('native-sidebar-row');
+        expect(syncButton).toHaveClass('native-sidebar-row');
         expect(settingsButton.parentElement).toBe(syncStatusButton?.parentElement);
         expect(syncButton.parentElement).toBe(syncStatusButton?.parentElement);
     });

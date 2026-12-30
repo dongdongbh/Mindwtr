@@ -121,6 +121,7 @@ import {
     coerceDesktopTextSize,
 } from './lib/text-size';
 import { FONT_FAMILY_STORAGE_KEY, applyDesktopFontFamily, coerceDesktopFontFamily } from './lib/font-family';
+import { applyDesktopDensity, coerceDesktopDensity } from './lib/density';
 import { saveStoredFullscreen } from './lib/window-state';
 import { installWebviewZoomShortcuts } from './lib/webview-zoom';
 import { isEditableManualSyncShortcutTarget, isManualSyncShortcut } from './lib/manual-sync-shortcut';
@@ -335,6 +336,7 @@ function App() {
     const settingsProxyUrl = useTaskStore((state) => state.settings?.network?.proxyUrl);
     const settingsTextSize = useTaskStore((state) => state.settings?.appearance?.textSize);
     const settingsFontFamily = useTaskStore((state) => state.settings?.appearance?.fontFamily);
+    const settingsDensity = useTaskStore((state) => state.settings?.appearance?.density);
     const settingsLanguage = useTaskStore((state) => state.settings?.language);
     const settingsDateFormat = useTaskStore((state) => state.settings?.dateFormat);
     const settingsCalendarSystem = useTaskStore((state) => state.settings?.calendarSystem);
@@ -673,6 +675,11 @@ function App() {
         }
         applyDesktopFontFamily(fontFamily);
     }, [hasHydratedSettings, sandboxMode, settingsFontFamily]);
+
+    useEffect(() => {
+        if (!hasHydratedSettings) return;
+        applyDesktopDensity(coerceDesktopDensity(settingsDensity));
+    }, [hasHydratedSettings, settingsDensity]);
 
     useEffect(() => {
         if (!hasHydratedSettings) return;

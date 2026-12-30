@@ -13,7 +13,7 @@ import { useDropdownPosition } from '../../ui/use-dropdown-position';
 
 
 const TOOLBAR_SELECT_TRIGGER =
-    'relative flex h-9 select-none items-center rounded-lg border pl-2 text-xs transition-colors focus:outline-none focus:ring-2 focus:ring-primary/40';
+    'native-control native-control--sm native-control--outline relative flex select-none items-center border pl-2 text-xs transition-colors';
 const TOOLBAR_SELECT_LABEL = 'text-[10px] font-medium uppercase tracking-wide text-muted-foreground';
 const TOOLBAR_SELECT_VALUE = 'min-w-0 flex-1 truncate pl-2 pr-8 text-left';
 

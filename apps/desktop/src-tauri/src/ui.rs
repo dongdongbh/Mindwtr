@@ -314,6 +314,81 @@ pub(crate) fn get_system_theme_preference() -> Option<String> {
         .map(str::to_string)
 }
 
+#[cfg(target_os = "windows")]
+fn read_system_accent_hex() -> Option<String> {
+    use std::os::windows::process::CommandExt;
+    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+    let output = Command::new("reg")
+        .args([
+            "query",
+            r"HKCU\Software\Microsoft\Windows\DWM",
+            "/v",
+            "AccentColor",
+        ])
+        .creation_flags(CREATE_NO_WINDOW)
+        .output()
+        .ok()?;
+    if !output.status.success() {
+        return None;
+    }
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    let raw = stdout
+        .split_whitespace()
+        .find(|token| token.starts_with("0x") || token.starts_with("0X"))?;
+    let abgr = u32::from_str_radix(&raw[2..], 16).ok()?;
+    let r = (abgr & 0xff) as u8;
+    let g = ((abgr >> 8) & 0xff) as u8;
+    let b = ((abgr >> 16) & 0xff) as u8;
+    Some(format!("#{r:02x}{g:02x}{b:02x}"))
+}
+
+#[cfg(target_os = "macos")]
+fn read_system_accent_hex() -> Option<String> {
+    let output = Command::new("defaults")
+        .args(["read", "-g", "AppleAccentColor"])
+        .output()
+        .ok()?;
+    if !output.status.success() {
+        return None;
+    }
+    let value = String::from_utf8_lossy(&output.stdout).trim().to_string();
+    let hex = match value.as_str() {
+        "-1" => "#8e8e93",
+        "0" => "#ff3b30",
+        "1" => "#ff9500",
+        "2" => "#ffcc00",
+        "3" => "#34c759",
+        "4" => "#007aff",
+        "5" => "#af52de",
+        "6" => "#ff2d55",
+        _ => return None,
+    };
+    Some(hex.to_string())
+}
+
+#[cfg(target_os = "linux")]
+fn read_system_accent_hex() -> Option<String> {
+    let raw = read_gsettings_value(GNOME_INTERFACE_SCHEMA, "accent-color")?;
+    let hex = match normalize_gsettings_output(&raw).as_str() {
+        "blue" => "#3584e4",
+        "teal" => "#2190a4",
+        "green" => "#3a944a",
+        "yellow" => "#c88800",
+        "orange" => "#ed5b00",
+        "red" => "#e62d42",
+        "pink" => "#d56199",
+        "purple" => "#9141ac",
+        "slate" => "#6f8396",
+        _ => return None,
+    };
+    Some(hex.to_string())
+}
+
+#[tauri::command(async)]
+pub(crate) fn get_system_accent_color() -> Option<String> {
+    read_system_accent_hex()
+}
+
 #[cfg(target_os = "linux")]
 pub(crate) fn start_portal_theme_watcher(app: tauri::AppHandle) {
     let result = std::thread::Builder::new()

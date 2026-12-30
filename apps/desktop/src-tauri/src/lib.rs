@@ -184,7 +184,7 @@ use sync_encryption::{
 use ui::{
     acknowledge_close_request, acknowledge_quit_request, apply_global_quick_add_shortcut,
     build_tray_menu, consume_quick_add_pending, create_quick_add_window, fit_quick_add_window,
-    get_system_theme_preference, hide_quick_add_window, hide_quick_add_window_for_app,
+    get_system_accent_color, get_system_theme_preference, hide_quick_add_window, hide_quick_add_window_for_app,
     notify_ui_ready, quit_app, request_quit, reveal_main_window_after_timeout,
     set_global_quick_add_shortcut, set_tray_labels, set_tray_tooltip, set_tray_visible,
     set_window_decorations, show_macos_widget_quick_add_window, show_main, show_main_window,
@@ -2629,6 +2629,7 @@ pub fn run() {
             clear_log_file,
             get_log_file_path,
             consume_quick_add_pending,
+            get_system_accent_color,
             get_system_theme_preference,
             ui::get_windows_regional_date,
             os_version::get_os_major,

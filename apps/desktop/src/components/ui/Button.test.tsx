@@ -39,7 +39,7 @@ describe('Button', () => {
         );
         const button = getByRole('button', { name: 'Delete' });
         expect(button.className).toContain('bg-destructive');
-        expect(button.className).toContain('h-10');
+        expect(button.className).toContain('native-control--lg');
         expect(button.className).toContain('w-full');
     });
 
