@@ -63,7 +63,7 @@ export function ConfirmModal({
                 <Button ref={cancelRef} variant="secondary" onClick={onCancel}>
                     {cancelLabel}
                 </Button>
-                <Button ref={confirmRef} onClick={onConfirm}>
+                <Button ref={confirmRef} variant={destructive ? 'destructive' : 'primary'} onClick={onConfirm}>
                     {confirmLabel}
                 </Button>
             </DialogFooter>

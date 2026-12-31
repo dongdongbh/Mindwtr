@@ -89,3 +89,4 @@ Changes collected since the latest stable release.
 - Desktop on a touch screen: scrolling with a finger no longer takes over a half-typed date such as "1/2".
 - Desktop Calendar: a click on a completed task that is already in the archive now opens it. Before, nothing happened.
 - Desktop Focus: an app error is now shown once, at the top. Before, Focus showed the same error twice.
+- Desktop: the button that deletes is now red in every "Delete?" question, also "Clear Trash". Before, it was blue like a normal button.

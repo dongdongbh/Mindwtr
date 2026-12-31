@@ -101,4 +101,23 @@ describe('ConfirmModal', () => {
         expect(scroller?.contains(getByRole('button', { name: 'Delete' }))).toBe(false);
         expect(scroller?.parentElement?.className).toMatch(/\bmax-h-/);
     });
+
+    it.each([
+        [true, 'bg-destructive'],
+        [false, 'bg-primary'],
+    ])('with destructive=%s, paints the confirm button with %s', (destructive, color) => {
+        render(
+            <ConfirmModal
+                isOpen
+                destructive={destructive}
+                title="Clear Trash?"
+                confirmLabel="Clear Trash"
+                cancelLabel="Cancel"
+                onConfirm={vi.fn()}
+                onCancel={vi.fn()}
+            />,
+        );
+        expect(screen.getByRole('button', { name: 'Clear Trash' })).toHaveClass(color);
+        expect(screen.getByRole('button', { name: 'Cancel' })).toHaveClass('bg-muted');
+    });
 });
