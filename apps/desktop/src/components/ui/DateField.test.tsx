@@ -16,6 +16,7 @@ import { EditorPopoverContext } from './editor-popover-context';
 
 const translations: Record<string, string> = {
     'calendar.date': 'Date',
+    'calendar.invalidDate': 'This date is not valid. Use the format {{format}}.',
     'calendar.nextMonth': 'Next month',
     'calendar.prevMonth': 'Previous month',
     'common.clear': 'Clear',
@@ -146,6 +147,36 @@ describe('DateField', () => {
 
         fireEvent.keyDown(screen.getByRole('textbox', { name: 'Due' }), { key: 'Escape' });
         expect(onClose).toHaveBeenCalledTimes(1);
+    });
+
+    it.each([
+        ['a short date', '1/2'],
+        ['a date that does not exist', '13/45/27'],
+        ['an unfinished date', '1'],
+    ])('Escape brings back the date from before %s was typed, and the next Escape closes the dialog', async (_name, typed) => {
+        const onClose = vi.fn();
+        const onDateChange = vi.fn();
+        render(
+            <Dialog onClose={onClose} label="Host dialog">
+                <DialogBody>
+                    <DateField t={t} dateAriaLabel="Due" dateValue="2026-04-19" selectedDate={new Date(2026, 3, 19)} dateFormatSetting="mdy"
+                        nativeDateInputLocale="en-US" dateInputClassName="border" onDateChange={onDateChange} />
+                </DialogBody>
+            </Dialog>
+        );
+        const input = screen.getByRole('textbox', { name: 'Due' });
+        act(() => input.focus());
+        fireEvent.click(input);
+        fireEvent.change(input, { target: { value: typed } });
+        fireEvent.keyDown(input, { key: 'Escape' });
+        expect(input).toHaveValue('04/19/2026');
+        expect(onClose).not.toHaveBeenCalled();
+
+        fireEvent.keyDown(input, { key: 'Escape' });
+        expect(onClose).toHaveBeenCalledTimes(1);
+        act(() => input.blur());
+        await act(() => new Promise((resolve) => window.setTimeout(resolve, 0)));
+        expect(onDateChange).not.toHaveBeenCalled();
     });
 
     it('keeps the calendar open and pages it when a month arrow is pressed', () => {
@@ -416,6 +447,25 @@ describe('DateField', () => {
         expect(screen.getByLabelText('Due')).toHaveValue('05/01/2026');
     });
 
+    it('keeps a half-typed date when a finger starts to scroll, and takes it at a tap', () => {
+        const onDateChange = vi.fn();
+        render(
+            <DateField t={t} dateAriaLabel="Due" dateValue="" selectedDate={null} dateFormatSetting="mdy"
+                nativeDateInputLocale="en-US" dateInputClassName="border" onDateChange={onDateChange} />,
+        );
+        const input = screen.getByLabelText('Due');
+        act(() => input.focus());
+        fireEvent.change(input, { target: { value: '12/25/27' } });
+        fireEvent.pointerDown(document.body, { pointerType: 'touch' });
+        fireEvent.pointerCancel(document.body, { pointerType: 'touch' });
+        expect(onDateChange).not.toHaveBeenCalled();
+
+        fireEvent.pointerDown(document.body, { pointerType: 'touch' });
+        fireEvent.pointerUp(document.body, { pointerType: 'touch' });
+        fireEvent.mouseDown(document.body);
+        expect(onDateChange).toHaveBeenCalledWith('2027-12-25');
+    });
+
     it('shows the message about a wrong date only after the mouse button is released', async () => {
         render(
             <EditorPopoverContext.Provider value>
@@ -431,7 +481,7 @@ describe('DateField', () => {
         await act(() => new Promise((resolve) => window.setTimeout(resolve, 0)));
         expect(screen.queryByRole('alert')).not.toBeInTheDocument();
         fireEvent.pointerUp(document.body);
-        expect(await screen.findByRole('alert')).toHaveTextContent('MM/DD/YYYY');
+        expect(await screen.findByRole('alert')).toHaveTextContent('Due: This date is not valid. Use the format MM/DD/YYYY.');
     });
 
     it('leaves a repeat end that has a time as it is when nothing was typed', async () => {

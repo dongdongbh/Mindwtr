@@ -775,6 +775,22 @@ describe('quick-add', () => {
             expect(result.invalidDateCommands).toEqual(['/due:4292299d']);
         });
 
+        it.each(['start', 'review'] as const)('keeps the last day of the year 9999 without the default time when the time passes it (/%s)', (command) => {
+            const zone = process.env.TZ;
+            process.env.TZ = 'America/New_York';
+            try {
+                const parse = (defaultScheduleTime: string) => {
+                    const { props } = parseQuickAdd(`Trip /${command}:9999-12-31`, undefined, new Date('2026-12-27T12:00:00'), undefined, { defaultScheduleTime });
+                    return command === 'start' ? props.startTime : props.reviewAt;
+                };
+                expect(parse('23:00')).toBe('9999-12-31');
+                expect(parse('09:00')).toBe('9999-12-31T14:00:00.000Z');
+            } finally {
+                if (zone === undefined) delete process.env.TZ;
+                else process.env.TZ = zone;
+            }
+        });
+
         it('still reads far dates up to the year 9999', () => {
             const now = new Date('2026-12-27T12:00:00');
 

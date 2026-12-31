@@ -303,12 +303,28 @@ const carryForwardEntitiesMissingFromBackup = <T extends RestorableEntity>(
 };
 
 
-const stripDeviceLocalRestoreSettings = (settings: AppData['settings']): AppData['settings'] => {
-    if (settings.security === undefined && settings.pomodoroCredits === undefined) return settings;
-    const nextSettings: AppData['settings'] = { ...settings };
-    delete nextSettings.security;
-    delete nextSettings.pomodoroCredits;
-    return nextSettings;
+const DEVICE_OWNED_RESTORE_FIELDS = [
+    'deviceId',
+    'lastSyncAt',
+    'lastSyncStatus',
+    'lastSyncError',
+    'lastSyncStats',
+    'lastSyncHistory',
+    'pomodoroCredits',
+    'security',
+    'window',
+] as const satisfies readonly (keyof AppData['settings'])[];
+
+const keepDeviceOwnedFields = (
+    restored: AppData['settings'],
+    previous: AppData['settings'] | undefined,
+): AppData['settings'] => {
+    const next: Record<string, unknown> = { ...restored };
+    for (const field of DEVICE_OWNED_RESTORE_FIELDS) {
+        if (previous?.[field] !== undefined) next[field] = previous[field];
+        else if (field !== 'window') delete next[field];
+    }
+    return next as AppData['settings'];
 };
 
 
@@ -351,13 +367,9 @@ const keepDeviceLocalMigrations = (
 const keepDeviceLocalRestoreSettings = (
     restored: AppData['settings'],
     previous: AppData['settings'] | undefined,
-): AppData['settings'] => {
-    restored = keepDeviceLocalMigrations(keepDeviceLocalServers(restored, previous), previous);
-    const security = previous?.security;
-    if (previous?.pomodoroCredits !== undefined) restored = { ...restored, pomodoroCredits: previous.pomodoroCredits };
-    if (security === undefined) return restored;
-    return { ...restored, security: { ...security } };
-};
+): AppData['settings'] => (
+    keepDeviceLocalMigrations(keepDeviceLocalServers(keepDeviceOwnedFields(restored, previous), previous), previous)
+);
 
 const RESTORED_SETTINGS_SYNC_GROUPS: SettingsSyncGroup[] = [
     'appearance',
@@ -426,7 +438,7 @@ const prepareRestoredSettingsForSync = (
     previous: AppData['settings'] | undefined,
     restoredAt: string,
 ): AppData['settings'] => {
-    const restored = keepDeviceLocalRestoreSettings(stripDeviceLocalRestoreSettings(settings), previous);
+    const restored = keepDeviceLocalRestoreSettings(settings, previous);
     const settingsOnWire = (value: AppData['settings']) => sanitizeAppDataForRemote({
         tasks: [], projects: [], sections: [], areas: [], people: [], settings: value,
     }).settings;

@@ -109,6 +109,7 @@ export const SETTINGS_SEARCH_PAGE_KEYS: Record<SettingsSearchPageId, readonly Se
         'recoverySnapshots',
     ],
     data: [
+        'data',
         'sandboxWorkspace',
         'backup',
         { key: 'exportBackup', section: 'backup' },
@@ -191,6 +192,7 @@ export const SETTINGS_SEARCH_PAGE_KEYS: Record<SettingsSearchPageId, readonly Se
         { key: 'showTray', section: 'keyboardAndWindow' },
         { key: 'launchAtStartup', section: 'keyboardAndWindow' },
         { key: 'desktopAppLock', section: 'privacy' },
+        { key: 'alwaysOpenLinks', section: 'privacy' },
         { key: 'localApiServer', section: 'automation' },
         { key: 'localApiPort', section: 'automation' },
         { key: 'localApiToken', section: 'automation' },
@@ -232,6 +234,7 @@ const SEARCH_KEY_I18N_OVERRIDES: Record<string, string> = {
     sandboxWorkspace: 'sandbox.open',
     keybindings: 'keybindings.helpTitle',
     desktopAppLock: 'settings.mobile.appLock',
+    alwaysOpenLinks: 'links.alwaysOpenList',
     manageAreas: 'areas.manage',
     managePeople: 'people.title',
     manageSomedaySections: 'viewSections.somedaySections',

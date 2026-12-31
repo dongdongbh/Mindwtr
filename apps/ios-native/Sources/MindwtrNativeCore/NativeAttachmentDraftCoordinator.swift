@@ -32,6 +32,7 @@ final class AttachmentDraftHostHooks: @unchecked Sendable {
 
 public struct NativeAttachmentDraftRefusal: LocalizedError, Sendable {
     public let message: String
+    public var labelName: String?
     public var errorDescription: String? { message }
 }
 

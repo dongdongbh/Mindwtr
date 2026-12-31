@@ -3,8 +3,33 @@ import { formatI18nTemplate, getEnglishI18nValue, getI18nKeyForEnglishText, getL
 import { loadTranslations } from './i18n-loader';
 import { LOCALES, MIXED_ENGLISH_COVERAGE_CEILING, type LocaleDescriptor } from './i18n-locales';
 import { en } from './locales/en';
+import { addDays } from 'date-fns';
+import { formatListItemCount } from '../list-count';
+import { getWaitingSinceLabel } from '../waiting-since';
 
 describe('formatI18nTemplate', () => {
+    it.each([
+        [2, 'أيام'], [3, 'أيام'], [10, 'أيام'], [11, 'يومًا'], [26, 'يومًا'], [99, 'يومًا'],
+        [100, 'يوم'], [102, 'يوم'], [103, 'أيام'], [110, 'أيام'], [111, 'يومًا'], [365, 'يومًا'],
+    ])('uses the Arabic day word that %d asks for', async (count, word) => {
+        await loadTranslations('ar');
+        const t = getTranslator('ar');
+        const waiting = { status: 'waiting' as const, createdAt: '2026-01-01T12:00:00', waitingSince: undefined };
+        expect(formatI18nTemplate(t('waiting.sinceDays'), { count })).toBe(`${count} ${word}`);
+        expect(getWaitingSinceLabel(waiting, t, addDays(new Date('2026-01-01T12:00:00'), count))).toMatchObject({ label: expect.stringContaining(`${count} ${word}`) });
+        expect(formatI18nTemplate(t('calendar.mobile.visibleDayCount'), { dayCount: count })).toBe(`${count} ${word}`);
+        expect(formatListItemCount(count, 'day', t)).toBe(`${count} ${word}`);
+        if (count === 2) return;
+        expect(formatI18nTemplate(t('settings.archiveRetentionDays'), { days: count })).toBe(`${count} ${word}`);
+        expect(formatI18nTemplate(t('review.staleDaysInactive'), { days: count })).toBe(`${count} ${word} بلا نشاط`);
+        expect(formatI18nTemplate(t('trash.retentionHint'), { days: count })).toContain(`${count} ${word}`);
+    });
+
+    it('leaves Arabic day words of the person as they are', () => {
+        expect(formatI18nTemplate('{{title}} ({{count}} أيام)', { title: '12 أيام', count: 12 })).toBe('12 أيام (12 يومًا)');
+        expect(formatI18nTemplate('{{title}} أيام', { title: '12' })).toBe('12 أيام');
+    });
+
     it('replaces repeated named placeholders wherever translators place them', () => {
         expect(formatI18nTemplate('{{name}} löschen? {{ name }}', { name: 'Inbox' })).toBe('Inbox löschen? Inbox');
         expect(formatI18nTemplate('Plan for {date}', { date: 'Thu, Jul 30' })).toBe('Plan for Thu, Jul 30');

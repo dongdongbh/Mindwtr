@@ -193,10 +193,11 @@ export function buildTaskViewModel(input: TaskViewModelInput): TaskViewRow[] {
                 const uploadNote = getAttachmentUploadNoteKey(attachment);
                 const note = isDownloading
                     ? t('common.loading')
-                    : isMissing && attachment.cloudKey && !isAttachmentKeptWithoutFile(attachment)
-                        ? t('attachments.download')
-                        : isMissing ? t('attachments.missing')
-                            : uploadNote && t(uploadNote);
+                    : uploadNote === 'attachments.tooLargeToDownload' ? t(uploadNote)
+                        : isMissing && attachment.cloudKey && !isAttachmentKeptWithoutFile(attachment)
+                            ? t('attachments.download')
+                            : isMissing ? t('attachments.missing')
+                                : uploadNote && t(uploadNote);
                 return {
                     attachment,
                     title: getAttachmentDisplayTitle(attachment),

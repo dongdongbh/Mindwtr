@@ -591,6 +591,7 @@ struct InboxScreen: View {
                                         .accessibilityIdentifier("task-" + model.taskActionNotice.text("operation") + "-title")
                                 }
                                 Text(model.taskActionNotice.text("message")).rnFont(14)
+                                    .accessibilityAction(named: model.label("common.close")) { model.closeTaskActionNotice() }
                                     .accessibilityIdentifier("task-" + model.taskActionNotice.text("operation") + "-notice")
                                 if model.taskActionNotice.flag("undoEnabled") {
                                     Button {
@@ -604,6 +605,7 @@ struct InboxScreen: View {
                                 }
                             }.padding(12).frame(maxWidth: .infinity, alignment: .leading)
                                 .foregroundStyle(palette.text).background(palette.filter)
+                                .accessibilityElement(children: .contain).accessibilityAction(.escape) { model.closeTaskActionNotice() }
                         }
     }
 
@@ -2562,7 +2564,7 @@ private struct TaskRowSwipeButton: View {
         case "delete": return "trash"
         case "duplicate": return "square.on.square"
         case "restore": return "arrow.uturn.backward"
-        default: return "arrow.right"
+        default: return "arrow.forward"
         }
     }
     private var color: Color {
@@ -3240,7 +3242,7 @@ struct TaskCard: View {
                                 let part = parts[index]
                                 if meta.flag("relativeScheduleDates"), ["start", "due"].contains(part.text("kind")) {
                                     HStack(spacing: 4) {
-                                        Image(systemName: part.text("kind") == "start" ? "arrow.right" : "calendar")
+                                        Image(systemName: part.text("kind") == "start" ? "arrow.forward" : "calendar")
                                             .font(.system(size: 12)).foregroundStyle(scheduleIconColor(part)).accessibilityHidden(true)
                                         Text(metadata([part])).rnFont(12, .medium)
                                     }
@@ -3773,17 +3775,7 @@ struct TaskCard: View {
             } else { return .discarded }
             return .handled
         }
-        if let scheme = url.scheme?.lowercased(), NativeMarkdownLinkURL.appSchemes.contains(scheme),
-           let original = NativeMarkdownLinkURL.originalHref(url, runs: meta.object("description").objects("inline")) {
-            Task {
-                await NativeNoteAppLink.open(original, surface: "markdown", admission: { model.workspaceAdmissionsOpen }) { opened in
-                    await model.recordNoteAppHandoff(opened ? "opened" : "failed", surface: "markdown", scheme: scheme)
-                    if !opened { NativeNoteAppLink.showFailure(original, labels: model.strings, admission: { model.workspaceAdmissionsOpen }) }
-                }
-            }
-            return .handled
-        }
-        return NativeMarkdownLinkURL.systemSchemes.contains(url.scheme?.lowercased() ?? "") ? .systemAction : .discarded
+        return model.openExternalLink(url)
     }
 
     private var focusBlockedReason: String {
@@ -4862,6 +4854,7 @@ struct ProjectDeleteNoticeRow: View {
     var body: some View {
         HStack(spacing: 12) {
             Text(model.projectDeleteNotice.text("message")).rnFont(14)
+                .accessibilityAction(named: model.label("common.close")) { model.closeProjectDeleteNotice() }
                 .accessibilityIdentifier("project-delete-notice")
             Spacer(minLength: 0)
             if model.projectDeleteNotice.flag("undoEnabled") {
@@ -4877,5 +4870,6 @@ struct ProjectDeleteNoticeRow: View {
         }
         .padding(12).frame(maxWidth: .infinity, alignment: .leading)
         .foregroundStyle(palette.text).background(palette.filter)
+        .accessibilityElement(children: .contain).accessibilityAction(.escape) { model.closeProjectDeleteNotice() }
     }
 }

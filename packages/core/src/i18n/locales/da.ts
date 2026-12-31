@@ -467,6 +467,7 @@ export const daOverrides: Record<string, string> = {
     'quickAdd.bulkImportError': 'Kunne ikke læse den tekstfil.',
     'quickAdd.bulkCreateError': 'Kunne ikke oprette alle opgaver.',
     'quickAdd.saveAndEdit': 'Gem og rediger',
+    'quickAdd.savedTo': "Gemt i {{name}}",
     'checklist.progress': 'Tjekliste fremskridt',
     'checklist.hideDone': 'Skjul færdige ({{count}})',
     'checklist.showDone': 'Vis færdige ({{count}})',
@@ -778,6 +779,7 @@ export const daOverrides: Record<string, string> = {
     'attachments.serverRefused': 'Ikke synkroniseret: serveren afviste denne fil',
     'attachments.notUploadedYet': 'Ikke uploadet endnu',
     'attachments.heldByEncryption': 'Ikke uploadet: krypteringen af en anden synkroniseringsmetode er stadig slået til',
+    'attachments.tooLargeToDownload': 'For stor til at hente her. Åbn den aktuelle version på en anden enhed.',
     'attachments.downloadConflict':
         'Den vedhæftede fil blev ændret under overførslen. Din lokale fil blev bevaret. Synkroniser igen for at løse konflikten.',
     'attachments.unrecoverable':
@@ -1103,6 +1105,7 @@ export const daOverrides: Record<string, string> = {
     'calendar.more': 'mere',
     'calendar.time': 'Tid',
     'calendar.invalidTime': '”{{time}}” er ikke et gyldigt klokkeslæt, så det blev ikke gemt.',
+    'calendar.invalidDate': "Datoen er ikke gyldig. Brug formatet {{format}}.",
     'calendar.items': 'genstande',
     'calendar.tasks': 'Opgaver',
     'calendar.scheduleHelp': 'Find en opgave, og indstil dens kalendertid.',
@@ -1234,6 +1237,8 @@ export const daOverrides: Record<string, string> = {
     'projects.deleteSectionConfirm':
         'Vil du slette denne sektion? Dens opgaver slettes ikke; de flytter til ingen sektion.',
     'projects.areaFilter': 'Område filter',
+    'projects.areaFilterAdd': 'Føj til filteret',
+    'projects.areaFilterExclude': 'Udeluk',
     'projects.allAreas': 'Alle områder',
         'inbox.browseProjects': 'Gennemse projekter',
     'projects.noArea': 'Intet område',
@@ -1846,14 +1851,15 @@ export const daOverrides: Record<string, string> = {
     'settings.externalSyncChangeTitle': 'Ekstern synkroniseringsændring registreret',
     'settings.externalSyncChangeBody':
         'Synkroniseringsfilen blev ændret, mens lokale redigeringer afventede. Vælg, hvordan du fortsætter.',
-    'settings.useExternal': 'Brug ekstern',
+    'settings.useExternal': 'Brug synkroniseringsfilen',
     'settings.mergeChanges': 'Flet sammen',
-    'settings.keepLocal': 'Hold dig lokal',
+    'settings.keepLocal': 'Behold denne computers data',
     'settings.externalSyncUseExternalEffect': 'Denne computer får dataene fra synkroniseringsfilen. Du mister de ændringer, du har lavet her siden sidste synkronisering.',
     'settings.externalSyncUseExternalDeletes': '{{taskCount}} opgave(r) og {{projectCount}} projekt(er), der kun er på denne computer, slettes.',
     'settings.externalSyncMergeEffect': 'Begge sider flettes sammen. Hvis et element er ændret på begge sider, beholdes den nyeste ændring.',
     'settings.externalSyncKeepLocalEffect': 'Synkroniseringsfilen får dataene fra denne computer. Den mister ændringerne fra dine andre enheder, indtil de synkroniserer igen.',
     'settings.externalSyncKeepLocalRemoves': '{{taskCount}} opgave(r) og {{projectCount}} projekt(er), der kun er i filen, fjernes fra den. De kommer kun tilbage, hvis en anden enhed stadig har dem.',
+    'settings.externalSyncReviewLaterEffect': "Intet ændres nu. Den næste synkronisering fletter begge sider sammen.",
     'settings.syncStatusFresh': 'Synkroniseret',
     'settings.syncStatusStale': 'Forældet',
     'settings.syncStatusOld': 'Gamle',
@@ -3488,7 +3494,7 @@ export const daOverrides: Record<string, string> = {
         'Områder, projekter, sektioner og opgaver fra en Mindwtr CSV-fil.',
     'settings.syncBackendCloudkit': 'iCloud',
     'settings.networkProxyUrl': 'Proxy-URL',
-    'settings.networkProxyUrlDesc': 'Valgfrit. Til synkronisering og anmodninger til eksterne kalendere.',
+    'settings.networkProxyUrlDesc': 'Valgfrit. Til synkronisering via WebDAV, Dropbox eller en selvhostet server og til eksterne kalendere.',
     'settings.networkProxyUrlHint':
         'Brug http://host:port eller https://host:port. URL\'en kan indeholde et login. Den bliver på denne enhed.',
     'settings.networkProxyInvalid': 'Indtast en gyldig http(s) proxy URL.',
@@ -3677,6 +3683,7 @@ export const daOverrides: Record<string, string> = {
         'Synkronisering fuldført, men synkroniseringsmappen er stadig låst. Genstart Mindwtr, før du synkroniserer igen.',
     'settings.syncFileLockUnavailable':
         'Mindwtr kan ikke låse denne synkroniseringsmappe sikkert. Vælg den igen, genstart eller opdater Mindwtr, eller brug WebDAV.',
+    'settings.syncFolderMissing': "Synkroniseringsmappen kan ikke findes. Tilslut dens drev, opret mappen igen, eller vælg en anden i Indstillinger › Synkronisering.",
     'settings.syncEncryptionCleanupDeferred':
         'Krypteringsændringen er færdig. En midlertidig lås bliver på synkroniseringsplaceringen og udløber af sig selv. Du behøver ikke prøve igen.',
     'settings.syncEncryptionFileCleanupDeferred':

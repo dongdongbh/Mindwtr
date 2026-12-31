@@ -325,12 +325,48 @@ describe('App', () => {
                 });
             });
 
-            fireEvent.click(await findByRole('button', { name: 'Lokale behalten' }));
+            fireEvent.click(await findByRole('button', { name: 'Daten dieses Computers behalten' }));
 
             expect(await findByText(/Die Sync-Datei wurde nicht geändert/)).toBeInTheDocument();
             expect(invoke).not.toHaveBeenCalledWith('write_sync_file', expect.anything());
-            expect(await findByRole('button', { name: 'Lokale behalten' })).toBeEnabled();
+            expect(await findByRole('button', { name: 'Daten dieses Computers behalten' })).toBeEnabled();
         }, 20_000);
+
+        it('reports a missing sync folder once, not at each automatic sync, and again after it came back', async () => {
+            const missing = 'The sync folder cannot be found. Connect its drive, make the folder again, or choose another one in Settings > Sync.';
+            const sync = vi.spyOn(SyncService, 'performSync').mockResolvedValue({ success: false, error: missing });
+            vi.spyOn(SyncService, 'getPersistedSyncConfigurationSnapshot').mockResolvedValue({
+                backend: 'file', syncPath: '/gone', webdav: { url: '' }, cloud: { url: '' }, cloudProvider: 'selfhosted',
+            } as never);
+            vi.spyOn(SyncService, 'getSyncEncryptionStatus').mockResolvedValue({ state: 'off' } as never);
+            const showToast = vi.spyOn(useUiStore.getState(), 'showToast');
+            const alerts = () => showToast.mock.calls.filter(([message]) => /sync folder cannot be found/i.test(message)).length;
+            const realNow = Date.now.bind(Date);
+            let later = 0;
+            vi.spyOn(Date, 'now').mockImplementation(() => realNow() + later);
+            const { findByRole } = startWith(async () => undefined, false, 'file');
+            await findByRole('main', {}, { timeout: 10_000 });
+            const syncLater = async () => {
+                const calls = sync.mock.calls.length;
+                later += 60 * 60 * 1000;
+                act(() => { window.dispatchEvent(new Event('blur')); window.dispatchEvent(new Event('focus')); });
+                await waitFor(() => expect(sync.mock.calls.length).toBeGreaterThan(calls), { timeout: 5_000 });
+                await act(async () => { await new Promise((resolve) => setTimeout(resolve, 20)); });
+            };
+
+            await syncLater();
+            expect(alerts()).toBe(1);
+            useUiStore.setState({ toasts: [] });
+            await syncLater();
+            await syncLater();
+            expect(alerts()).toBe(1);
+
+            sync.mockResolvedValue({ success: true });
+            await syncLater();
+            sync.mockResolvedValue({ success: false, error: missing });
+            await syncLater();
+            expect(alerts()).toBe(2);
+        }, 30_000);
 
         it('says what each answer to a changed sync file does, with the number of items it removes', async () => {
             const { findByRole, findByText, getByRole } = startWith(async () => undefined, true, 'file');
@@ -346,18 +382,21 @@ describe('App', () => {
             const keepLocal = 'The sync file gets the data from this computer. It loses the changes from your other devices until those devices sync again.';
 
             ask(0, 2);
-            expect(await findByRole('button', { name: 'Keep local' })).toHaveAccessibleDescription(
+            expect(await findByRole('button', { name: "Keep this computer's data" })).toHaveAccessibleDescription(
                 `${keepLocal} 2 task(s) and 1 project(s) that are only in the file are removed from it. They come back only if another device still has them.`,
             );
-            expect(getByRole('button', { name: 'Use external' })).toHaveAccessibleDescription(useExternal);
+            expect(getByRole('button', { name: 'Use the sync file' })).toHaveAccessibleDescription(useExternal);
             expect(getByRole('button', { name: 'Merge' })).toHaveAccessibleDescription(
                 'Both sides are combined. If an item changed on both sides, the newer change is kept.',
             );
+            expect(getByRole('button', { name: 'Review later' })).toHaveAccessibleDescription(
+                'Nothing changes now. The next sync combines both sides.',
+            );
             expect(getByRole('button', { name: 'Merge' })).toHaveClass('bg-primary');
-            expect(getByRole('button', { name: 'Keep local' })).not.toHaveClass('bg-primary');
+            expect(getByRole('button', { name: "Keep this computer's data" })).not.toHaveClass('bg-primary');
 
             ask(3, 2);
-            expect(getByRole('button', { name: 'Use external' })).toHaveAccessibleDescription(
+            expect(getByRole('button', { name: 'Use the sync file' })).toHaveAccessibleDescription(
                 `${useExternal} 3 task(s) and 0 project(s) that are only on this computer are deleted.`,
             );
         }, 20_000);

@@ -11,6 +11,7 @@ import {
 import { AlertCircle, ChevronRight, type LucideIcon } from 'lucide-react';
 import type { TaskEditorDisplayValue } from '@mindwtr/core';
 
+import { isImeComposing } from '../../lib/ime';
 import { cn } from '../../lib/utils';
 import { ModalPortal } from '../ModalPortal';
 import { getDialogFocusableElements } from '../ui/Dialog';
@@ -167,6 +168,7 @@ export function TaskEditorFieldRow({
     valueLeading,
     dangerLabel,
     closeOnChoice = false,
+    closeOnDate = false,
     children,
 }: {
     fieldId: string;
@@ -177,6 +179,7 @@ export function TaskEditorFieldRow({
     valueLeading?: ReactNode;
     dangerLabel?: string;
     closeOnChoice?: boolean;
+    closeOnDate?: boolean;
     children: ReactNode;
 }) {
     const [open, setOpen] = useState(false);
@@ -255,6 +258,14 @@ export function TaskEditorFieldRow({
             close();
             return;
         }
+        const takesDate = closeOnDate && event.key === 'Enter' && !event.ctrlKey && !event.metaKey && !isImeComposing(event)
+            && event.target instanceof Element && event.target.matches('[data-date-input], [data-time-input]');
+        if (takesDate) {
+            event.preventDefault();
+            event.stopPropagation();
+            closeUnlessTimeIsWrong();
+            return;
+        }
         if (event.key !== 'Tab') return;
         event.stopPropagation();
         const focusable = getDialogFocusableElements(popoverRef.current);
@@ -321,6 +332,9 @@ export function TaskEditorFieldRow({
                         onClick={(event) => {
                             if (!closeOnChoice) return;
                             if (event.target instanceof Element && event.target.closest('button[aria-pressed]')) close();
+                        }}
+                        onDoubleClick={(event) => {
+                            if (closeOnDate && event.target instanceof Element && event.target.closest('[data-calendar-day]')) closeUnlessTimeIsWrong();
                         }}
                         style={{
                             position: 'fixed',

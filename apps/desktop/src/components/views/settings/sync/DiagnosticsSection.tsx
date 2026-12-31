@@ -24,7 +24,7 @@ function SyncEncryptionDiagnostics({ title }: { title: string }) {
     return (
 
 
-        <details data-settings-key="syncEncryptionDiagnostics" className="p-4 text-xs text-muted-foreground">
+        <details data-settings-key="syncEncryptionDiagnostics" className="px-4 py-settings-row text-xs text-muted-foreground">
             <summary className="font-medium mb-1 cursor-pointer select-none">{title}</summary>
             <pre className="font-mono whitespace-pre-wrap break-all select-text m-0">{lines.join('\n')}</pre>
         </details>
@@ -97,7 +97,7 @@ export function DiagnosticsSection({
                     onCheckedChange={onToggleLogging}
                 />
             </SettingRow>
-            <div className="flex flex-wrap items-center gap-2 p-4">
+            <div className="flex flex-wrap items-center gap-2 px-4 py-settings-row">
                 <button
                     type="button"
                     onClick={onSaveLog}

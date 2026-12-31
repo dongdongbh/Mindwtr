@@ -1,7 +1,7 @@
 import type { SyncSettingsDropboxPort } from '@mindwtr/core';
 import { createMobileAttachmentAvailability, getAttachmentDownloadFileName, getAttachmentDownloadIdentity } from '../../../packages/core/src/mobile-attachment-availability';
 import { parseCloudKitAttachmentKey } from '../../../packages/core/src/cloudkit-attachments';
-import { extractExtension } from '../../../packages/core/src/attachment-paths';
+import { getAttachmentExtension } from '../../../packages/core/src/attachment-paths';
 import type { MobileAttachmentCommonHost } from '../../../packages/core/src/mobile-attachment-common';
 import { readNativeAttachments } from '../../../packages/core/src/native-host-contract-attachments';
 import { bytesToBase64 } from '../../../packages/core/src/base64-bytes';
@@ -345,7 +345,7 @@ export const prepareNativeTaskAttachmentAvailabilityPreflight = async (json: str
         taskDownloadText(recordName, 4_096);
         const directory = taskDownloadText(input.managedDirectoryURI, 16 * 1024);
         if (!directory.startsWith('file:///') || !directory.endsWith('/')) return taskDownloadInvalid();
-        const extension = extractExtension(captured.attachment.title) || extractExtension(captured.attachment.uri);
+        const extension = getAttachmentExtension(captured.attachment);
         return { version: 1, requestId: captured.requestId, attachmentJSON: JSON.stringify(captured.attachment), recordName,
             targetURI: `${directory}${captured.attachment.id}${extension}` };
     }

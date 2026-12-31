@@ -408,7 +408,10 @@ final class NativePhotoProviderHostTests: XCTestCase {
             userInfo: [NSLocalizedDescriptionKey: "Private failure file:///private/secret.png"]))
         await expectRefusal { _ = try await operation.value }
         let unreadable = await operation.result
-        XCTAssertThrowsError(try unreadable.get()) { XCTAssertTrue($0 is NativeAttachmentDraftRefusal, "A picture that cannot be read leaves the draft active") }
+        XCTAssertThrowsError(try unreadable.get()) {
+            XCTAssertEqual(($0 as? NativeAttachmentDraftRefusal)?.labelName, "attachments.fileNotReadable",
+                "A picture that cannot be read leaves the draft active and names a translated reason")
+        }
         XCTAssertEqual(try store.readMixed()?.operations.count, 0); XCTAssertEqual(try latest(), snapshot)
         XCTAssertEqual(try rows(), before); XCTAssertTrue(try entries().isEmpty)
         _ = try await add(host, item: provider(selected))

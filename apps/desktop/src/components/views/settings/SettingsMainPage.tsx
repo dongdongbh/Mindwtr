@@ -276,7 +276,7 @@ export function SettingsMainPage({
     ];
 
     return (
-        <div className="space-y-5">
+        <div className="space-y-section">
             {                 }
             <SettingsSectionHeader>{t.lookAndFeel}</SettingsSectionHeader>
             <SettingsCard>
@@ -342,7 +342,7 @@ export function SettingsMainPage({
                 </SettingRow>
             {
                                                                                           }
-            <div data-settings-key="sidebarViews" className="p-4 flex flex-col gap-3">
+            <div data-settings-key="sidebarViews" className="px-4 py-settings-row flex flex-col gap-3">
                     <button
                         type="button"
                         aria-expanded={sidebarViewsOpen}
@@ -531,7 +531,7 @@ export function SettingsMainPage({
                     />
                 </SettingRow>
                 {isFlatpak && (
-                    <div className="px-4 py-3">
+                    <div className="px-4 py-settings-block">
                         <div className="text-[13px] font-medium">{t.globalQuickAddFlatpakCommand}</div>
                         <div className="text-xs text-muted-foreground mt-0.5">{t.globalQuickAddFlatpakCommandDesc}</div>
                         <code className="mt-2 block break-all rounded-md border border-border bg-muted/50 px-2.5 py-2 text-xs text-foreground select-all">

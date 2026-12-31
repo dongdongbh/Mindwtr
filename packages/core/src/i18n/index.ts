@@ -67,15 +67,30 @@ export function i18nTemplateSlots(template: string): string[] {
     return [...names].sort();
 }
 
+const ARABIC_DAY_COUNT_PATTERN = new RegExp(`${I18N_TEMPLATE_SLOT_PATTERN.source} (?:أيام|يومًا)`, 'g');
+
+const arabicDayWord = (count: number): string | null => {
+    const lastTwoDigits = count % 100;
+    if (lastTwoDigits >= 3 && lastTwoDigits <= 10) return 'أيام';
+    if (lastTwoDigits >= 11) return 'يومًا';
+    return count >= 100 ? 'يوم' : null;
+};
+
 export function formatI18nTemplate(
     template: string,
     values: I18nTemplateValues,
 ): string {
-    return template.replace(I18N_TEMPLATE_SLOT_PATTERN, (match, key: string) => (
-        Object.prototype.hasOwnProperty.call(values, key)
-            ? String(values[key] ?? '')
-            : match
-    ));
+    return template
+        .replace(ARABIC_DAY_COUNT_PATTERN, (match, key: string) => {
+            const count = Object.prototype.hasOwnProperty.call(values, key) ? values[key] : null;
+            const word = typeof count === 'number' && Number.isInteger(count) ? arabicDayWord(count) : null;
+            return word ? `{{${key}}} ${word}` : match;
+        })
+        .replace(I18N_TEMPLATE_SLOT_PATTERN, (match, key: string) => (
+            Object.prototype.hasOwnProperty.call(values, key)
+                ? String(values[key] ?? '')
+                : match
+        ));
 }
 
 export const tFallback = translateWithFallback;

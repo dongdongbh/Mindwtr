@@ -29,6 +29,7 @@ const storeMocks = vi.hoisted(() => {
             sequentialProjectIds: new Set(taskStoreState.projects.filter((project) => project.isSequential).map((project) => project.id)),
             sequentialWithinSectionProjectIds: new Set(taskStoreState.projects.filter((project) => project.isSequential && project.sequentialScope === 'section').map((project) => project.id)),
         }),
+        getFocusedCount: () => 0,
         moveTask: vi.fn(async () => ({ success: true })),
         people: [] as Array<{ id: string; name: string }>,
         projects: [] as Project[],
@@ -987,6 +988,11 @@ describe('CalendarView', () => {
         const completedItem = screen.getAllByText('Finished thing')[0];
         expect(completedItem).toBeInTheDocument();
         expect(screen.getAllByText('Archived thing').length).toBeGreaterThan(0);
+
+        fireEvent.click(screen.getAllByText('Archived thing')[0]);
+        const openedTask = screen.getByRole('dialog', { name: 'Edit Task' });
+        expect(within(openedTask).getByText('Archived thing')).toBeInTheDocument();
+        fireEvent.click(within(openedTask).getByRole('button', { name: 'Close' }));
 
         expect(completedItem.closest('button')).toHaveAttribute('draggable', 'false');
         expect(window.localStorage.getItem('mindwtr.calendar.showCompleted')).toBe('true');

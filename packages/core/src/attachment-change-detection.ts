@@ -116,6 +116,15 @@ export const downloadPathOfAwayEdit = (
 };
 
 
+export const claimsNoLocalFile = (
+    attachment: Pick<Attachment, 'pendingContentUpload' | 'staleContentHash' | 'uri'>,
+): boolean => (
+    !attachment.uri?.trim()
+    && attachment.pendingContentUpload !== true
+    && !awaitsReturnOfUnsentEdit(attachment)
+);
+
+
 export const isUnsentLocalEdit = (
     attachment: Pick<Attachment, 'contentMtimeMs' | 'contentSize' | 'staleContentHash'>,
     diskHash: string,

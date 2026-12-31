@@ -164,9 +164,9 @@ export function SettingsCalendarPage({
                             onCheckedChange={onToggleCalendarPush}
                         />
                     </SettingRow>
-                    <p className="-mt-2 px-4 pb-4 text-xs text-muted-foreground">{t.calendarPushDeviceCopiesHint}</p>
+                    <p className="-mt-[calc(theme(spacing.settings-row)/2)] px-4 pb-settings-row text-xs text-muted-foreground">{t.calendarPushDeviceCopiesHint}</p>
                     {calendarPushEnabled && systemCalendarPermission === 'granted' && (
-                        <div className="grid gap-3 p-4 md:grid-cols-[minmax(0,1fr)_auto] md:items-end">
+                        <div className="grid gap-3 px-4 py-settings-row md:grid-cols-[minmax(0,1fr)_auto] md:items-end">
                             <label data-settings-key="calendarPushTarget" className="space-y-1">
                                 <span className="text-sm font-medium">{t.calendarPushTarget}</span>
                                 <select
@@ -223,7 +223,7 @@ export function SettingsCalendarPage({
             >
                 <div
                     data-settings-key={externalCalendars.length === 0 ? 'externalCalendars' : undefined}
-                    className="p-4 space-y-4"
+                    className="px-4 py-settings-row space-y-settings-row"
                 >
                     <a
                         href={getDocsGuideUrl('use/calendar-integration', language)}
@@ -290,7 +290,7 @@ export function SettingsCalendarPage({
                             const explicitColor = hasExplicitExternalCalendarColor(calendar.id, calendar.color);
                             const areaNames = areas.filter((area) => calendar.areaIds?.includes(area.id)).map((area) => area.name);
                             return (
-                                <li key={calendar.id} className="p-4 flex items-start justify-between gap-4">
+                                <li key={calendar.id} className="px-4 py-settings-row flex items-start justify-between gap-4">
                                     <div className="min-w-0">
                                         <div className="text-sm font-medium truncate">{calendar.name}</div>
                                         <div className="text-xs text-muted-foreground truncate mt-1">{maskCalendarUrl(calendar.url)}</div>

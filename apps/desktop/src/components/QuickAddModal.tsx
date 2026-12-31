@@ -809,7 +809,7 @@ export function QuickAddModal({ standaloneWindow = false }: QuickAddModalProps) 
                 stoppedCaptureAdopted = true;
                 setDestinationOverride(recoveryDestination);
                 setInitialProps((current) => ({ ...current, attachments: [...(current?.attachments ?? []), audioAttachment] }));
-                setValue((current) => current.trim() ? current : displayTitle);
+                setValue((current) => current.trim() ? current : t('quickAdd.audioNoteTitle'));
                 setAudioRecoveryPending(true);
                 setCaptureMode('text');
             };
@@ -1210,7 +1210,7 @@ export function QuickAddModal({ standaloneWindow = false }: QuickAddModalProps) 
             }
             close({ keepPastedImages: true });
             if (openAfterSave && result.createdTaskId && result.props && !standaloneWindow) {
-                openCreatedTaskForEditing(result.createdTaskId, result.props, t);
+                openCreatedTaskForEditing(result.createdTaskId, result.props, t, { returnAfterEdit: true });
             } else if (initialProps?.projectId && result.createdTaskId) {
 
 

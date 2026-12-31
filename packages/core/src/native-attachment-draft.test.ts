@@ -262,6 +262,14 @@ describe('native attachment Add projection foundation', () => {
         await refused(completeNativeAttachmentDraftAdd({ prepared: frozen }, deps()));
     });
 
+    it('completes an addition of Invoice #123.pdf that 1.4.1 froze without the ending', async () => {
+        const frozen = copy(await prepare(input({ picked: { uri: 'file:///cache/123', name: 'Invoice #123.pdf', mimeType: 'application/pdf', size: 3 } })));
+        expect(frozen.targetURI).toBe(`${ROOT}${ID}.pdf`);
+        const earlier = JSON.parse(JSON.stringify(frozen).replaceAll(JSON.stringify(frozen.targetURI).slice(1, -1), `${ROOT}${ID}`)
+            .replaceAll(`${ID}.pdf`, ID));
+        expect(await completeNativeAttachmentDraftAdd({ prepared: earlier }, deps())).toMatchObject({ kind: 'added', attachment: { uri: `${ROOT}${ID}` } });
+    });
+
     it('matches actual RN Add under the same fixed clock and completed-copy adapter', async () => {
         vi.useFakeTimers(); vi.setSystemTime(AT);
         const request = input(), frozen = await prepare(request);

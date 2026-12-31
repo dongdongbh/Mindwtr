@@ -109,27 +109,6 @@ export function useListViewOptimizations(
         'low',
     );
 
-    const nextCount = useProgressiveComputation(
-        () => {
-            const perfApi = perfRef.current;
-            perfApi?.trackUseMemo?.();
-            const compute = () => {
-                let count = 0;
-                for (const task of tasks) {
-                    if (task.deletedAt) continue;
-                    if (task.status !== 'next') continue;
-                    if (!isTaskInActiveProject(task, projectMap)) continue;
-                    count += 1;
-                }
-                return count;
-            };
-            return perfApi?.measure ? perfApi.measure('nextCount', compute) : compute();
-        },
-        [tasks, projectMap],
-        0,
-        'low',
-    );
-
     return {
         allContexts,
         allTags,
@@ -139,6 +118,5 @@ export function useListViewOptimizations(
         sequentialProjectFirstTasks,
         tasksById,
         tokenCounts,
-        nextCount,
     };
 }

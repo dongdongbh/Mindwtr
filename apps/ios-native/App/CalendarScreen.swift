@@ -144,10 +144,10 @@ struct CalendarScreen: View {
             if phoneSideways {
                 HStack(spacing: 12) {
                     HStack(spacing: 0) {
-                        periodButton("previous", symbol: "chevron.left")
+                        periodButton("previous", symbol: "chevron.backward")
                         periodTitle.minimumScaleFactor(0.65)
                         todayButton.padding(.leading, 6)
-                        periodButton("next", symbol: "chevron.right")
+                        periodButton("next", symbol: "chevron.forward")
                     }
                     .layoutPriority(1)
                     viewSwitch.frame(minWidth: 300, maxWidth: 460).frame(maxWidth: .infinity, alignment: .trailing)
@@ -156,7 +156,7 @@ struct CalendarScreen: View {
             } else {
                 VStack(spacing: 0) {
                     HStack(spacing: 0) {
-                        periodButton("previous", symbol: "chevron.left")
+                        periodButton("previous", symbol: "chevron.backward")
                         ViewThatFits(in: .horizontal) {
                             HStack(spacing: 6) {
                                 todayPill.hidden().accessibilityHidden(true)
@@ -169,7 +169,7 @@ struct CalendarScreen: View {
                             }
                         }
                         .frame(maxWidth: .infinity)
-                        periodButton("next", symbol: "chevron.right")
+                        periodButton("next", symbol: "chevron.forward")
                     }
                     .frame(minHeight: 44)
                     viewSwitch
@@ -279,7 +279,7 @@ struct CalendarScreen: View {
                             queryInput
                         }
                     }
-                    .frame(height: panelHeight).background(palette.card, in: RoundedRectangle(cornerRadius: 16))
+                    .frame(height: panelHeight).background(palette.card).clipShape(RoundedRectangle(cornerRadius: 16))
                     .overlay(RoundedRectangle(cornerRadius: 16).stroke(palette.border, lineWidth: 1))
                     .accessibilityAction(.escape) { navigate(details.object("close")) }
                 }
@@ -311,6 +311,12 @@ struct CalendarScreen: View {
         return max(0, CGFloat(column) * columnWidth - max(0, viewportWidth - columnWidth) / 2)
     }
 
+    private func panelCoversSelectedDay(weekHeight: CGFloat, columns: Int, visible: CGFloat) -> Bool {
+        guard let index = days.firstIndex(where: { $0.flag("selected") }) else { return false }
+        let weeksToShow = (max(0, content.number("leadingBlanks")) + index) / columns + 1
+        return weekdayRowHeight + CGFloat(weeksToShow) * weekHeight > visible
+    }
+
     private func monthSelectedColumn(count: Int) -> Int? {
         guard let index = days.firstIndex(where: { $0.flag("selected") }) else { return nil }
         return (max(0, content.number("leadingBlanks")) + index) % count
@@ -320,7 +326,8 @@ struct CalendarScreen: View {
                            panelHeight: CGFloat, measurementIdentity: String) -> some View {
         let weekHeight = monthWeekHeight(available: height, columns: max(1, names.count), panelShown: panelHeight > 0)
         let titlesBesideNumber = panelHeight == 0 && weekHeight < monthCellHeight && columnWidth > 1.5 * weekHeight
-        let revealedDay = phoneSideways && panelHeight > 0 ? days.first { $0.flag("selected") }?.text("key") : nil
+        let revealedDay = panelHeight > 0 && (phoneSideways || panelCoversSelectedDay(weekHeight: weekHeight, columns: max(1, names.count), visible: height - panelHeight))
+            ? days.first { $0.flag("selected") }?.text("key") : nil
         return ScrollViewReader { reader in
             ScrollView {
                 VStack(spacing: 0) {
@@ -679,12 +686,14 @@ struct CalendarScreen: View {
                         VStack(alignment: .leading, spacing: 0) {
                             ForEach(group.indices, id: \.self) { row in
                                 let marker = group[row]
-                                Button { Task { await model.openCalendarItem(marker) } } label: {
-                                    VStack(alignment: .leading, spacing: 1) {
-                                        Text(marker.text("title")).rnFont(11).foregroundStyle(palette.text).lineLimit(1)
-                                        Text(marker.text("detail")).rnFont(11, .semibold).foregroundStyle(palette.tint).lineLimit(1)
-                                    }.frame(maxWidth: .infinity, minHeight: 32 * pixelsPerMinute, alignment: .leading)
-                                }.buttonStyle(.plain).disabled(!model.calendarActionsEnabled || !marker.flag("pressable"))
+                                Group {
+                                    if marker.flag("pressable") {
+                                        Button { Task { await model.openCalendarItem(marker) } } label: { deadlineLabel(marker) }
+                                            .buttonStyle(.plain).disabled(!model.calendarActionsEnabled)
+                                    } else {
+                                        deadlineLabel(marker).accessibilityElement(children: .ignore).accessibilityAddTraits(.isStaticText)
+                                    }
+                                }
                                     .accessibilityLabel(marker.text("accessibilityLabel"))
                                     .accessibilityIdentifier("calendar-deadline-" + marker.text("taskId"))
                             }
@@ -693,6 +702,13 @@ struct CalendarScreen: View {
                     .position(x: width * 0.8, y: minute * pixelsPerMinute + height / 2)
             }
         }.frame(width: width, height: timelineHeight + 22).clipped()
+    }
+
+    private func deadlineLabel(_ marker: CoreObject) -> some View {
+        VStack(alignment: .leading, spacing: 1) {
+            Text(marker.text("title")).rnFont(11).foregroundStyle(palette.text).lineLimit(1)
+            Text(marker.text("detail")).rnFont(11, .semibold).foregroundStyle(palette.tint).lineLimit(1)
+        }.frame(maxWidth: .infinity, minHeight: 32 * pixelsPerMinute, alignment: .leading)
     }
 
     @ViewBuilder private var moreButton: some View {
@@ -778,8 +794,8 @@ private struct CalendarAnchoredScroll<Content: View>: View {
                     }
 
 
-                    if maximum > 0, abs(position.offset - offset) <= 1,
-                       let previous = lastOffset, previous != offset {
+                    guard abs(position.offset - offset) <= 1 else { return }
+                    if maximum > 0, let previous = lastOffset, previous != offset {
                         anchor = Double(offset / position.pointsPerUnit)
                     }
                     lastOffset = offset

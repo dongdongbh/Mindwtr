@@ -3,7 +3,7 @@
 
 import type { Attachment } from './types';
 import { computeSha256Hex, isSha256Hex } from './attachment-hash';
-import { correctedFileSyncDownloadKey, extractExtension, getBaseSyncUrl, getCloudBaseUrl } from './attachment-paths';
+import { correctedFileSyncDownloadKey, getAttachmentExtension, getLocalAttachmentExtension, getBaseSyncUrl, getCloudBaseUrl } from './attachment-paths';
 import { reportProgress, validateAttachmentHash } from './attachment-transfer';
 import { cloudGetFile } from './cloud';
 import { parseCloudKitAttachmentKey } from './cloudkit-attachments';
@@ -26,7 +26,7 @@ export type AttachmentAvailabilityOutcome =
 
 
 export const getAttachmentDownloadFileName = (attachment: Attachment): string =>
-  attachment.cloudKey?.split('/').pop() || `${attachment.id}${extractExtension(attachment.title)}`;
+  attachment.cloudKey?.split('/').pop() || `${attachment.id}${getLocalAttachmentExtension(attachment)}`;
 
 
 export type PreparedAttachmentAvailabilityOutcome = AttachmentAvailabilityOutcome | {
@@ -305,7 +305,7 @@ export const createMobileAttachmentAvailability = (host: MobileAttachmentAvailab
     const attachmentsDir = preparing ? files.getManagedAttachmentsDir() : await files.getAttachmentsDir();
     assertAttachmentSyncNotAborted(signal);
     if (!attachmentsDir) return null;
-    const extension = extractExtension(attachment.title) || extractExtension(attachment.uri);
+    const extension = getAttachmentExtension(attachment);
     const targetUri = `${attachmentsDir}${attachment.id}${extension}`;
     const targetPresence = await files.getLocalAttachmentPresence(targetUri);
     assertAttachmentSyncNotAborted(signal);

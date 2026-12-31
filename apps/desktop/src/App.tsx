@@ -85,6 +85,7 @@ import { getInstallSourceOrFallback, isFlatpakRuntime, isLinuxRuntime, isMacRunt
 import { useDesktopShellSync } from './lib/desktop-shell-sync';
 import { useAppLockStore } from './lib/app-lock';
 import { reportError as reportAppError } from './lib/report-error';
+import { isSyncFolderMissingError } from './lib/sync-refusal-text';
 import { syncNativeProxyUrl } from './lib/tauri-http';
 import { resolveDesktopStartupView } from './lib/sidebar-views';
 import { persistLastView, readRestorableLastView } from './lib/session-restore';
@@ -902,6 +903,7 @@ function App() {
             try {
                 const result = await SyncService.performSync();
                 if (syncTriedToMerge(result)) endFirstSync();
+                if (result.success && isSyncFolderMissingError(lastSyncErrorRef.current)) lastSyncErrorRef.current = null;
                 return result;
             } catch (error) {
                 endFirstSync();
@@ -914,7 +916,8 @@ function App() {
             const isSameError = message === lastSyncErrorRef.current;
 
 
-            const shouldAlert = !isSameError || nowMs - lastSyncErrorAtRef.current > 2 * 60 * 1000;
+            const shouldAlert = !isSameError
+                || (!isSyncFolderMissingError(message) && nowMs - lastSyncErrorAtRef.current > 2 * 60 * 1000);
             if (shouldAlert) {
                 lastSyncErrorRef.current = message;
                 lastSyncErrorAtRef.current = nowMs;
@@ -1979,12 +1982,19 @@ function App() {
                                             {describeExternalSyncRemoval('settings.externalSyncKeepLocalRemoves', externalSyncChange.onlyInFile)}
                                         </dd>
                                     </div>
+                                    <div>
+                                        <dt className="font-medium">{t('common.reviewLater')}</dt>
+                                        <dd id="external-sync-review-later-effect" className="text-muted-foreground">
+                                            {t('settings.externalSyncReviewLaterEffect')}
+                                        </dd>
+                                    </div>
                                 </dl>
                             </DialogBody>
                             <DialogFooter className="p-4 flex flex-wrap justify-end gap-2">
                                 <button
                                     type="button"
                                     onClick={() => setExternalSyncChange(null)}
+                                    aria-describedby="external-sync-review-later-effect"
                                     disabled={resolvingExternalSync}
                                     className="px-3 py-1.5 rounded-md text-sm bg-muted hover:bg-muted/80 disabled:opacity-50 disabled:cursor-not-allowed"
                                 >
@@ -1997,7 +2007,7 @@ function App() {
                                     disabled={resolvingExternalSync}
                                     className="px-3 py-1.5 rounded-md text-sm bg-muted hover:bg-muted/80 disabled:opacity-50 disabled:cursor-not-allowed"
                                 >
-                                    {translateOrFallback('settings.useExternal', 'Use external')}
+                                    {translateOrFallback('settings.useExternal', 'Use the sync file')}
                                 </button>
                                 <button
                                     type="button"
@@ -2006,7 +2016,7 @@ function App() {
                                     disabled={resolvingExternalSync}
                                     className="px-3 py-1.5 rounded-md text-sm bg-secondary text-secondary-foreground hover:bg-secondary/90 disabled:opacity-50 disabled:cursor-not-allowed"
                                 >
-                                    {translateOrFallback('settings.keepLocal', 'Keep local')}
+                                    {translateOrFallback('settings.keepLocal', "Keep this computer's data")}
                                 </button>
                                 <button
                                     type="button"

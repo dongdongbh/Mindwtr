@@ -18,20 +18,26 @@ const scrollEditorToTop = (row: HTMLElement): void => {
     if (!isFullyVisible) scroller.scrollTop += editor.top - visibleTop;
 };
 
-export function keepOpenedEditorInView(row: HTMLElement): () => void {
-    const timers = SETTLE_STEPS_MS.map((delay) => window.setTimeout(() => scrollEditorToTop(row), delay));
+const NAVIGATION_KEYS = /^(Tab|Page|Arrow)/;
+
+export function scrollUntilSettled(scroll: () => void, stopKeys: RegExp): () => void {
+    const timers = SETTLE_STEPS_MS.map((delay) => window.setTimeout(scroll, delay));
     const stop = () => {
         timers.forEach((timer) => window.clearTimeout(timer));
         document.removeEventListener('wheel', stop, true);
         document.removeEventListener('pointerdown', stop, true);
-        document.removeEventListener('keydown', stopOnNavigationKey, true);
+        document.removeEventListener('keydown', stopOnKey, true);
     };
-    const stopOnNavigationKey = (event: KeyboardEvent) => {
-        if (/^(Tab|Page|Arrow)/.test(event.key)) stop();
+    const stopOnKey = (event: KeyboardEvent) => {
+        if (stopKeys.test(event.key)) stop();
     };
     document.addEventListener('wheel', stop, true);
     document.addEventListener('pointerdown', stop, true);
-    document.addEventListener('keydown', stopOnNavigationKey, true);
-    scrollEditorToTop(row);
+    document.addEventListener('keydown', stopOnKey, true);
+    scroll();
     return stop;
 }
+
+export const keepOpenedEditorInView = (row: HTMLElement): (() => void) => (
+    scrollUntilSettled(() => scrollEditorToTop(row), NAVIGATION_KEYS)
+);

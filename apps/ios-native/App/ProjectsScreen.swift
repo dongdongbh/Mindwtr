@@ -968,7 +968,7 @@ struct ProjectDetailScreen: View {
                                 Image(systemName: "line.3.horizontal.decrease").accessibilityHidden(true)
                                 Text(model.projectDetail.text("filterButtonLabel")).rnFont(16)
                                 Spacer(minLength: 0)
-                                Image(systemName: "chevron.right").accessibilityHidden(true)
+                                Image(systemName: "chevron.forward").accessibilityHidden(true)
                             }
                             .foregroundStyle(palette.text)
                             .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading).contentShape(Rectangle())
@@ -988,7 +988,7 @@ struct ProjectDetailScreen: View {
                                     }
                                 }.fixedSize(horizontal: false, vertical: true)
                                 Spacer(minLength: 0)
-                                Image(systemName: "chevron.right").accessibilityHidden(true)
+                                Image(systemName: "chevron.forward").accessibilityHidden(true)
                             }
                             .foregroundStyle(palette.text)
                             .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading).contentShape(Rectangle())

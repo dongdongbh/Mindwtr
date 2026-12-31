@@ -67,6 +67,34 @@ describe('parseInlineMarkdown', () => {
         }
     });
 
+    const wiki = 'https://en.wikipedia.org/wiki/Foo_(bar)';
+    const link = (href: string, text = href) => ({ type: 'link', text, href });
+    const plain = (text: string) => ({ type: 'text', text });
+    it.each([
+        [wiki, [link(wiki)]],
+        [`See ${wiki}.`, [plain('See '), link(wiki), plain('.')]],
+        [`(see ${wiki})`, [plain('(see '), link(wiki), plain(')')]],
+        ['(see https://example.com/a)', [plain('(see '), link('https://example.com/a'), plain(')')]],
+        ['(see https://example.com/a), then', [plain('(see '), link('https://example.com/a'), plain('),'), plain(' then')]],
+        [`[Foo](${wiki}) (later)`, [link(wiki, 'Foo'), plain(' (later)')]],
+        ['([Foo](https://example.com/a_(b_(c))))', [plain('('), link('https://example.com/a_(b_(c))', 'Foo'), plain(')')]],
+        ['[Foo](https://example.com/a_(b) later', [link('https://example.com/a_(b', 'Foo'), plain(' later')]],
+        ['[Foo]() later', [plain('[Foo]() later')]],
+    ])('keeps the closing bracket that belongs to the address in %s', (text, tokens) => {
+        expect(parseInlineMarkdown(text)).toEqual(tokens);
+    });
+
+    it('removes the whole address of a link with brackets from plain text', () => {
+        expect(stripMarkdown(`Read [Foo](${wiki}) today`)).toBe('Read Foo today');
+    });
+
+    it('reads a very long line with an open link in linear time', () => {
+        const text = `[a](${'(b '.repeat(100_000)}`;
+        const startedAt = performance.now();
+        expect(stripMarkdown(text).length).toBeGreaterThan(200_000);
+        expect(performance.now() - startedAt).toBeLessThan(2_000);
+    });
+
     it('keeps explicit markdown link labels and hrefs', () => {
         expect(parseInlineMarkdown('See [docs](https://example.com/docs).')).toEqual([
             { type: 'text', text: 'See ' },

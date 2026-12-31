@@ -35,6 +35,7 @@ import {
     type Attachment,
     type Area,
     type Project,
+    type Section,
     type ProcessInboxDecision,
     type PreparedProcessInboxCommit,
     type ProcessInboxWorkflowFields,
@@ -64,7 +65,11 @@ import { findResumableProcessingTask, forgetSavedProcessingDraft, useInboxProces
 import { createSomedaySection } from '../../../lib/someday-section-actions';
 
 
+const TASK_DATE_FIELD = { start: 'startTime', due: 'dueDate', review: 'reviewAt' } as const;
+
 const CLEARED_ON_SESSION_END = ['contexts', 'tags', 'energyLevel', 'assignedTo', 'priority', 'timeEstimate'] as const;
+
+type ProcessInboxPlace = { projectId: string; sectionId: string };
 
 type UseInboxProcessingControllerParams = {
     t: (key: string) => string;
@@ -123,6 +128,9 @@ export function useInboxProcessingController({
         processingTask,
         processingStep,
         stepHistory,
+        guidedActionability,
+        setGuidedActionability,
+        openChoiceDateField,
         quickActionability,
         setQuickActionability,
         quickTwoMinuteChoice,
@@ -350,38 +358,45 @@ export function useInboxProcessingController({
             fallbackTitle?: string;
             clearStaleReviewAt?: boolean;
             description?: string;
+            place?: ProcessInboxPlace;
         } = {},
-    ) => prepareProcessInboxCommit({
-        task,
-        plan: processInboxPlan,
-        decision,
-        title: draft.title,
-        description: options.description ?? draft.description,
-        parseTitle: (input) => (input === draft.title ? parsedTitle : parseProcessingTitle(input)),
-        selection: {
-            projectId: draft.projectId || null,
-            sectionId: draft.sectionId || null,
-            areaId: draft.areaId || null,
-            contexts: selectedContexts,
-            tags: selectedTags,
-            priority: draft.priority || undefined,
-            energyLevel: draft.energyLevel || undefined,
-            assignedTo: draft.assignedTo,
-            timeEstimate: draft.timeEstimate || undefined,
-        },
-        scheduleUpdates: buildScheduleUpdates(),
-        dirtyScheduleFields: new Set([
-            ...(dirtyScheduleFieldKeys.has('start') ? ['startTime' as const] : []),
-            ...(dirtyScheduleFieldKeys.has('due') ? ['dueDate' as const] : []),
-            ...(dirtyScheduleFieldKeys.has('review') ? ['reviewAt' as const] : []),
-        ]),
-        options: {
-            fields: options.fields,
-            titleOverride: options.titleInput,
-            fallbackTitle: options.fallbackTitle,
-            clearStaleReviewAt: options.clearStaleReviewAt,
-        },
-    }), [
+    ) => {
+        const skippedDateField = decision.type === 'skip' ? openChoiceDateField : null;
+        const scheduleUpdates: Partial<Task> = buildScheduleUpdates();
+        if (scheduleEnabled && skippedDateField) {
+            const field = TASK_DATE_FIELD[skippedDateField];
+            scheduleUpdates[field] = task[field];
+        }
+        return prepareProcessInboxCommit({
+            task,
+            plan: processInboxPlan,
+            decision,
+            title: draft.title,
+            description: options.description ?? draft.description,
+            parseTitle: (input) => (input === draft.title ? parsedTitle : parseProcessingTitle(input)),
+            selection: {
+                projectId: (options.place ?? draft).projectId || null,
+                sectionId: (options.place ?? draft).sectionId || null,
+                areaId: draft.areaId || null,
+                contexts: selectedContexts,
+                tags: selectedTags,
+                priority: draft.priority || undefined,
+                energyLevel: draft.energyLevel || undefined,
+                assignedTo: draft.assignedTo,
+                timeEstimate: draft.timeEstimate || undefined,
+            },
+            scheduleUpdates,
+            dirtyScheduleFields: new Set([...dirtyScheduleFieldKeys]
+                .filter((field) => field !== skippedDateField)
+                .map((field) => TASK_DATE_FIELD[field])),
+            options: {
+                fields: options.fields,
+                titleOverride: options.titleInput,
+                fallbackTitle: options.fallbackTitle,
+                clearStaleReviewAt: options.clearStaleReviewAt,
+            },
+        });
+    }, [
         buildScheduleUpdates,
         dirtyScheduleFieldKeys,
         draft.areaId,
@@ -393,21 +408,41 @@ export function useInboxProcessingController({
         draft.sectionId,
         draft.timeEstimate,
         draft.title,
+        openChoiceDateField,
         parseProcessingTitle,
         parsedTitle,
         processInboxPlan,
+        scheduleEnabled,
         selectedContexts,
         selectedTags,
     ]);
 
     const [projectUnavailable, setProjectUnavailable] = useState<'none' | 'untold' | 'told'>('none');
+    const closedDestinationRef = useRef<(ProcessInboxPlace & { replaced: boolean }) | null>(null);
     const projectUnavailableLine = projectUnavailable === 'none' ? null : t('process.projectUnavailable');
     const storedProjects = useTaskStore((state) => state._allProjects);
     const canFileIntoDraftProject = useCallback((task: Task, stored: readonly Project[]) => (
         canProcessInboxFileIntoProject(draft.projectId, task, [...stored, ...projects])
     ), [draft.projectId, projects]);
     const processingTaskId = processingTask?.id;
-    useEffect(() => setProjectUnavailable('none'), [processingTaskId]);
+    useEffect(() => {
+        closedDestinationRef.current = null;
+        setProjectUnavailable('none');
+    }, [processingTaskId]);
+    const findReopenedDestination = useCallback((task: Task, stored: { projects: readonly Project[]; sections: readonly Section[] }) => {
+        const closed = closedDestinationRef.current;
+        if (!closed || !canProcessInboxFileIntoProject(closed.projectId, task, [...stored.projects, ...projects])) return null;
+        const chosenAgain = !closed.replaced && !draft.projectId;
+        const sectionId = isProcessInboxSectionOpen(closed.sectionId, closed.projectId, stored.sections) ? closed.sectionId : '';
+        return { destination: chosenAgain ? { projectId: closed.projectId, sectionId } : null };
+    }, [draft.projectId, projects]);
+    const takeReopenedDestination = useCallback((destination: ProcessInboxPlace | null) => {
+        closedDestinationRef.current = null;
+        setProjectUnavailable('none');
+        if (!destination) return;
+        setField('projectId', destination.projectId);
+        setField('sectionId', destination.sectionId);
+    }, [setField]);
     const storedAreas = useTaskStore((state) => state._allAreas);
     const draftPlaceClosedAfterSyncedMove = useCallback((latestTask: Task, stored: { projects: readonly Project[]; areas: readonly Area[] }) => {
         const openedTask = processingBaseRef.current;
@@ -422,7 +457,13 @@ export function useInboxProcessingController({
             takeTaskDestination(processingTask);
             return;
         }
+        const reopened = findReopenedDestination(processingTask, { projects: storedProjects, sections });
+        if (reopened) {
+            takeReopenedDestination(reopened.destination);
+            return;
+        }
         if (!canFileIntoDraftProject(processingTask, storedProjects)) {
+            closedDestinationRef.current = { projectId: draft.projectId, sectionId: draft.sectionId, replaced: false };
             setField('projectId', '');
             setProjectUnavailable('untold');
         }
@@ -435,15 +476,21 @@ export function useInboxProcessingController({
         draft.projectId,
         draft.sectionId,
         draftPlaceClosedAfterSyncedMove,
+        findReopenedDestination,
         processingTask,
         sections,
         setField,
         storedAreas,
         storedProjects,
+        takeReopenedDestination,
         takeTaskDestination,
     ]);
     const setChosenField = useCallback<TaskDraftSetter>((field, value) => {
-        if (field === 'projectId') setProjectUnavailable('none');
+        if (field === 'projectId') {
+            closedDestinationRef.current = null;
+            setProjectUnavailable('none');
+        }
+        if (field === 'areaId' && closedDestinationRef.current) closedDestinationRef.current.replaced = true;
         setField(field, value);
     }, [setField]);
 
@@ -467,22 +514,30 @@ export function useInboxProcessingController({
         } = {},
     ): Promise<boolean> => {
         if (!processingTask) return false;
-        const { _allProjects: stored, _allAreas, _tasksById } = useTaskStore.getState();
+        const { _allProjects: stored, _allAreas, _tasksById, sections: storedSections } = useTaskStore.getState();
         const chosenId = options.fields?.projectId;
         const closed = options.projectChosenNow
             ? stored.some((project) => project.id === chosenId) && !canProcessInboxFileIntoProject(chosenId, processingTask, stored)
             : !canFileIntoDraftProject(processingTask, stored)
                 && !draftPlaceClosedAfterSyncedMove(_tasksById.get(processingTask.id) ?? processingTask, { projects: stored, areas: _allAreas });
-        const untold = projectUnavailable === 'untold' && !options.projectChosenNow && decision.type !== 'skip';
+        const reopened = options.projectChosenNow || decision.type === 'discard' ? null
+            : findReopenedDestination(processingTask, { projects: stored, sections: storedSections })?.destination ?? null;
+        if (reopened) takeReopenedDestination(reopened);
+        const untold = projectUnavailable === 'untold' && !reopened && !options.projectChosenNow && decision.type !== 'skip';
         if (decision.type !== 'discard' && (closed || untold)) {
-            if (closed) setField('projectId', '');
+            if (closed) {
+                closedDestinationRef.current = options.projectChosenNow
+                    ? { projectId: chosenId ?? '', sectionId: '', replaced: false }
+                    : { projectId: draft.projectId, sectionId: draft.sectionId, replaced: false };
+                setField('projectId', '');
+            }
             setProjectUnavailable('told');
             showToast(t('process.projectUnavailable'), 'info', 6000);
             return false;
         }
 
 
-        const prepared = prepareDraftCommit(processingTask, decision, options);
+        const prepared = prepareDraftCommit(processingTask, decision, { ...options, place: reopened ?? undefined });
         if (!prepared.ok) {
             showPrepareFailure(prepared);
             return false;
@@ -549,12 +604,14 @@ export function useInboxProcessingController({
     }, [applyWorkflowDecision]);
 
     const goToStep = useCallback((nextStep: ProcessingStep) => {
+        setGuidedActionability('initial');
         setProcessingSession((current) => enterProcessInboxStep(current, nextStep));
-    }, [setProcessingSession]);
+    }, [setGuidedActionability, setProcessingSession]);
 
     const goBack = useCallback(() => {
+        setGuidedActionability('initial');
         setProcessingSession((current) => goBackProcessInboxStep(current));
-    }, [setProcessingSession]);
+    }, [setGuidedActionability, setProcessingSession]);
 
     const buildSomedayFields = useCallback((): ProcessInboxWorkflowFields => ({
         viewSectionIds: setTaskViewSectionId(
@@ -695,8 +752,6 @@ export function useInboxProcessingController({
     }, [goToStep, twoMinuteFirst]);
 
     const handleDelegate = useCallback(() => {
-        setDelegateWho('');
-        setDelegateFollowUp('');
         goToStep('delegate');
     }, [goToStep]);
 
@@ -827,8 +882,8 @@ export function useInboxProcessingController({
     ]);
 
     const fileIntoDraftProject = useCallback(async () => {
-        await applyWorkflowDecision({ type: 'next' }, { fields: { projectId: draft.projectId || undefined } });
-    }, [applyWorkflowDecision, draft.projectId]);
+        await applyWorkflowDecision({ type: 'next' });
+    }, [applyWorkflowDecision]);
 
     const handleConfirmContexts = useCallback(() => {
         if (projectFirst) {
@@ -1205,6 +1260,8 @@ export function useInboxProcessingController({
         processingMode,
         onModeChange: setProcessingMode,
         processingStep,
+        actionabilityChoice: guidedActionability,
+        setActionabilityChoice: setGuidedActionability,
         draft,
         setField: setChosenField,
         projectUnavailable: projectUnavailableLine,

@@ -420,6 +420,17 @@ struct SearchScreen: View {
 }
 
 
+struct LongestWord: View {
+    let title: String
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    @ViewBuilder var body: some View {
+        if !dynamicTypeSize.isAccessibilitySize {
+            Text(title.components(separatedBy: .whitespacesAndNewlines).max { $0.count < $1.count } ?? "").fixedSize().hidden()
+        }
+    }
+}
+
 struct AppChipColumns: Layout {
     var minimum: CGFloat = 104
     var gap: CGFloat = 8
@@ -437,7 +448,8 @@ struct AppChipColumns: Layout {
     }
 
     private func arrangement(width: CGFloat, subviews: Subviews) -> [CGRect] {
-        let columns = max(1, Int((width + gap) / (minimum + gap)))
+        let longestWord = subviews.map { $0.sizeThatFits(ProposedViewSize(width: 0, height: nil)).width }.max() ?? 0
+        let columns = max(1, Int((width + gap) / (max(minimum, longestWord) + gap)))
         var frames: [CGRect] = []
         var y: CGFloat = 0
         for start in stride(from: 0, to: subviews.count, by: columns) {

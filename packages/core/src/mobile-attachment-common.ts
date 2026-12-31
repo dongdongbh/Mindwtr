@@ -3,7 +3,7 @@
 
 import type { AppData, Attachment } from './types';
 import { holdSelfHostedFilesBesideEncryption } from './self-hosted-upload-hold';
-import { applyAttachmentContentStat, bumpAttachmentContentRevision, checkAttachmentContentChange, downloadPathOfAwayEdit, isStaleCopyOfRemoteWinner, isUnsentLocalEdit, keepUnsentLocalEdit, logUninstalledRemoteWinner, recordWaitingContentIdentity } from './attachment-change-detection';
+import { applyAttachmentContentStat, bumpAttachmentContentRevision, checkAttachmentContentChange, claimsNoLocalFile, downloadPathOfAwayEdit, isStaleCopyOfRemoteWinner, isUnsentLocalEdit, keepUnsentLocalEdit, logUninstalledRemoteWinner, recordWaitingContentIdentity } from './attachment-change-detection';
 import { computeSha256Hex, isSha256Hex } from './attachment-hash';
 import { isAttachmentPresenceRepairCandidate, repairMissingRemoteAttachments } from './attachment-presence-repair';
 import {
@@ -17,6 +17,7 @@ import {
   type AttachmentTransferResult,
 } from './attachment-transfer';
 import { bytesToBase64 } from './base64-bytes';
+import { forgetDownloadTooLargeHere } from './attachment-upload-refusal';
 import { MAX_DOWNLOAD_BYTES, ResponseTooLargeError } from './http-utils';
 import { encryptSyncArtifact, inspectSyncArtifact, SyncCryptoUnsupportedError, type SyncCryptoPrimitives, type SyncKeyMaterial } from './sync-crypto';
 import { buildSyncEncryptionRemoteReadExtra, SYNC_ENCRYPTION_LOG_EVENTS, type SyncEncryptionRemoteReadLogInput } from './sync-encryption-diagnostics';
@@ -129,6 +130,7 @@ type InstallStagedAttachmentDownloadOptions = {
   expectation: AttachmentDownloadExpectation;
   signal?: AbortSignal;
   expectedStagedHash?: string;
+  replaceUnlinkedFile?: boolean;
 };
 
 export type PreparedPlaintextDownloadInput = Readonly<{
@@ -417,6 +419,29 @@ export const createMobileAttachmentCommon = (host: MobileAttachmentCommonHost) =
   };
 
 
+  const replaceUnlinkedAttachmentFile = async (
+    conflict: AttachmentFileInstallResult,
+    stagedPath: string,
+    targetPath: string,
+    stagedHash: string,
+  ): Promise<AttachmentFileInstallResult> => {
+    const unlinkedHash = await files.computeAttachmentFileHash(targetPath);
+    if (!unlinkedHash) return conflict;
+    const result = await host.installer.installAttachmentFileGeneration(
+      stagedPath,
+      targetPath,
+      { kind: 'present', sha256: unlinkedHash },
+      stagedHash,
+    );
+    if (result.status === 'installed') {
+      files.logAttachmentInfo('Attachment download replaced a file that no attachment used', {
+        releaseCheck: 'v1.4.2/unlinked-attachment-replaced',
+      });
+    }
+    return result;
+  };
+
+
   const installStagedAttachmentDownload = async ({
     attachment,
     stagedPath,
@@ -424,6 +449,7 @@ export const createMobileAttachmentCommon = (host: MobileAttachmentCommonHost) =
     expectation,
     signal,
     expectedStagedHash,
+    replaceUnlinkedFile = false,
   }: InstallStagedAttachmentDownloadOptions): Promise<boolean> => {
     let nativeInstallStarted = false;
     try {
@@ -454,6 +480,14 @@ export const createMobileAttachmentCommon = (host: MobileAttachmentCommonHost) =
           expectation,
           actualStagedHash,
         );
+        if (
+          result.status === 'conflict'
+          && replaceUnlinkedFile
+          && expectation.kind === 'absent'
+          && claimsNoLocalFile(attachment)
+        ) {
+          result = await replaceUnlinkedAttachmentFile(result, stagedPath, targetPath, actualStagedHash);
+        }
       } catch (error) {
 
 
@@ -473,6 +507,7 @@ export const createMobileAttachmentCommon = (host: MobileAttachmentCommonHost) =
         return false;
       }
       attachment.fileHash = actualStagedHash;
+      forgetDownloadTooLargeHere(attachment.id);
       await deleteAttachmentDownloadStageBestEffort(stagedPath);
       return true;
     } catch (error) {
@@ -493,6 +528,7 @@ export const createMobileAttachmentCommon = (host: MobileAttachmentCommonHost) =
     bytes: Uint8Array,
     expectation: AttachmentDownloadExpectation,
     signal?: AbortSignal,
+    replaceUnlinkedFile = false,
   ): Promise<boolean> => {
     const stagedPath = buildAttachmentDownloadStagePath(attachmentsDir, attachment);
     const expectedStagedHash = await computeSha256Hex(bytes);
@@ -513,6 +549,7 @@ export const createMobileAttachmentCommon = (host: MobileAttachmentCommonHost) =
       expectation,
       signal,
       expectedStagedHash,
+      replaceUnlinkedFile,
     });
   };
 

@@ -372,12 +372,13 @@ export async function replayCalendarScenario(options: {
 
             const hasDeadlineMarkers = entries.some((entry) => entry.type === 'item' && entry.lane === 'deadlineMarker');
             const compact = !hasDeadlineMarkers && weekColumnsCompact(content.visibleDays);
+            const reactNativeKeptItClosed = (item: NativeCalendarItem) => !item.pressable || item.projected === true;
             for (const day of days) {
                 press({ press: async () => { state = day.opens!; await setViewMode('day'); } }, [day.weekday, day.dayNumber]);
             }
             text(view.text.allDay);
             for (const day of days) {
-                for (const item of byDay(day.key, 'allDay')) press({ disabled: !item.pressable, press: itemPress(item) }, [item.title]);
+                for (const item of byDay(day.key, 'allDay')) press({ disabled: reactNativeKeptItClosed(item), press: itemPress(item) }, [item.title]);
                 if (day.allDayMore) press({ press: async () => { state = day.opens!; await setViewMode('day'); } }, [day.allDayMore]);
             }
             content.hourLabels.forEach(text);
@@ -385,7 +386,7 @@ export async function replayCalendarScenario(options: {
                 const timed = byDay(day.key, 'timed');
                 const texts = timed.flatMap((item) => (compact ? [item.title] : [item.title, item.detail ?? '']));
                 drawn.presses.push({ press: async () => { openComposer({ day: day.key, mode: 'new' }); }, texts });
-                for (const item of timed) press({ disabled: !item.pressable, press: itemPress(item) }, compact ? [item.title] : [item.title, item.detail ?? '']);
+                for (const item of timed) press({ disabled: reactNativeKeptItClosed(item), press: itemPress(item) }, compact ? [item.title] : [item.title, item.detail ?? '']);
                 for (const item of byDay(day.key, 'deadlineMarker')) press({ disabled: !item.pressable, press: itemPress(item) }, ['◆', item.title, item.detail ?? '']);
             }
             for (const choice of content.density.choices) {

@@ -21,7 +21,7 @@ import {
 import { formatTaskEditorDate } from './task-editor-schedule';
 import { buildTaskViewModel, type TaskViewModelInput, type TaskViewRow } from './task-view-model';
 import type { Area, Attachment, ChecklistItem, Project, Section, Task } from './types';
-import { clearAttachmentUploadGiveUps, recordHeldUploads, recordNeverUploadedAttachmentRefusal } from './attachment-upload-refusal';
+import { clearAttachmentUploadGiveUps, recordDownloadTooLargeHere, recordHeldUploads, recordNeverUploadedAttachmentRefusal } from './attachment-upload-refusal';
 
 
 type Handlers = { project: boolean; context: boolean; tag: boolean; status: boolean };
@@ -394,6 +394,23 @@ describe('Preview completion presentation', () => {
     });
 });
 
+
+describe('a file that is too large to download here', () => {
+    it.each([{ copy: 'no copy', uri: '', localStatus: 'missing' as const }, { copy: 'an old copy', uri: 'file:///a/big.pdf', localStatus: 'available' as const }])('says so on its View row with $copy on this device', ({ uri, localStatus }) => {
+        const file: Attachment = { id: 'big', kind: 'file', title: 'big.pdf', uri, localStatus, cloudKey: 'attachments/big.pdf', createdAt: 'now', updatedAt: 'now' };
+        recordDownloadTooLargeHere(file);
+        try {
+            expect(buildTaskViewModel({
+                task: { id: 'task', status: 'next' }, projects: [], sections: [], areas: [], attachments: [file], prioritiesEnabled: false,
+                timeEstimatesEnabled: false, showStatusField: true, readOnly: false, t,
+                formatDate: (value) => value, formatDueDate: (value) => value, formatTimeEstimateLabel: String,
+            }).flatMap((row) => row.type === 'attachments' ? row.items.map((item) => item.note) : []))
+                .toEqual(['Too large to download here. Open the current version on another device.']);
+        } finally {
+            clearAttachmentUploadGiveUps();
+        }
+    });
+});
 
 describe('a file the sync server refused', () => {
     it('notes "Not synced" on its View row until the give-ups clear', () => {

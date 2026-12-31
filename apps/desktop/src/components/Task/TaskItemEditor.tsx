@@ -86,11 +86,11 @@ import {
     writeStoredTaskEditorRightColumnWidth,
 } from './task-editor-column-width';
 
-const POPOVER_ROW_FIELDS: Partial<Record<TaskEditorFieldId, { display: TaskEditorDisplayField; labelKey: string; icon: LucideIcon; closeOnChoice?: boolean }>> = {
+const POPOVER_ROW_FIELDS: Partial<Record<TaskEditorFieldId, { display: TaskEditorDisplayField; labelKey: string; icon: LucideIcon; closeOnChoice?: boolean; closeOnDate?: boolean }>> = {
     status: { display: 'status', labelKey: 'taskEdit.statusLabel', icon: ListTodo, closeOnChoice: true },
-    startTime: { display: 'startTime', labelKey: 'taskEdit.startDateLabel', icon: Calendar },
-    dueDate: { display: 'dueDate', labelKey: 'taskEdit.dueDateLabel', icon: CalendarDays },
-    reviewAt: { display: 'reviewAt', labelKey: 'taskEdit.reviewDateLabel', icon: CalendarClock },
+    startTime: { display: 'startTime', labelKey: 'taskEdit.startDateLabel', icon: Calendar, closeOnDate: true },
+    dueDate: { display: 'dueDate', labelKey: 'taskEdit.dueDateLabel', icon: CalendarDays, closeOnDate: true },
+    reviewAt: { display: 'reviewAt', labelKey: 'taskEdit.reviewDateLabel', icon: CalendarClock, closeOnDate: true },
     recurrence: { display: 'recurrence', labelKey: 'taskEdit.recurrenceLabel', icon: Repeat },
     priority: { display: 'priority', labelKey: 'taskEdit.priorityLabel', icon: Flag, closeOnChoice: true },
     energyLevel: { display: 'energyLevel', labelKey: 'taskEdit.energyLevel', icon: BatteryCharging, closeOnChoice: true },
@@ -612,6 +612,7 @@ export function TaskItemEditor({
                 icon={config.icon}
                 value={displayValues[config.display]}
                 closeOnChoice={config.closeOnChoice}
+                closeOnDate={config.closeOnDate}
                 dangerLabel={tFallback(t, 'agenda.overdue', 'Overdue')}
                 valueClassName={fieldId === 'status' ? STATUS_TEXT_CLASSES[editStatus] : undefined}
                 valueLeading={fieldId === 'status'

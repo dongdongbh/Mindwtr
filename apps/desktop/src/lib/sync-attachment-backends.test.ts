@@ -456,6 +456,7 @@ describe('desktop sync attachment backends', () => {
     it.each<DownloadBackend>(['webdav', 'cloud', 'dropbox', 'cloudkit', 'file'])(
         'stages and generation-binds an absent %s attachment download before publishing metadata',
         async (backend) => {
+            installerMocks.installAttachmentDownload.mockResolvedValue({ kind: 'installed', preservedPath: '/app-data/mindwtr/attachments/.kept' });
             const fetcher = vi.fn(async () => new Response(DOWNLOAD_BYTES.slice().buffer, { status: 200 }));
             const deps: AttachmentBackendDeps = {
                 getTauriFetch: async () => fetcher as unknown as typeof fetch,
@@ -484,7 +485,12 @@ describe('desktop sync attachment backends', () => {
             const [stagedPath, targetPath, expectation, expectedDownloadSha256] = installCall;
             expect(stagedPath).toMatch(/^\/app-data\/mindwtr\/attachments\/mindwtr-download-/);
             expect(targetPath).toBe('/app-data/mindwtr/attachments/attachment-1.txt');
-            expect(expectation).toEqual({ kind: 'absent' });
+            expect(expectation).toEqual({ kind: 'unlinked' });
+            expect(deps.logSyncInfo).toHaveBeenCalledWith('Attachment download replaced a file that no attachment used', {
+                releaseCheck: 'v1.4.2/unlinked-attachment-replaced',
+                id: 'attachment-1',
+                backend,
+            });
             expect(expectedDownloadSha256).toBe(DOWNLOAD_BYTES_HASH);
             if (backend === 'cloudkit') {
                 expect(cloudKitMocks.fetchCloudKitAttachmentAsset).toHaveBeenCalledWith(
@@ -510,6 +516,27 @@ describe('desktop sync attachment backends', () => {
             });
         },
     );
+
+    it.each([
+        ['a setup check', {}, true],
+        ['a file with a saved place', { uri: '/app-data/mindwtr/attachments/attachment-1.txt' }, false],
+        ['an edit that may come back', { staleContentHash: `${'0'.repeat(16)}${'a'.repeat(48)}` }, false],
+    ])('never replaces the file at the download place for %s', async (_label, overrides, activationProbe) => {
+        const deps: AttachmentBackendDeps = {
+            getTauriFetch: async () => vi.fn(async () => new Response(DOWNLOAD_BYTES.slice().buffer, { status: 200 })) as unknown as typeof fetch,
+            isTauriRuntimeEnv: () => true,
+            logSyncInfo: vi.fn(),
+            logSyncWarning: vi.fn(),
+            resolveWebdavPassword: vi.fn(async () => 'secret'),
+        };
+        const appData = createDownloadData('webdav');
+        Object.assign(appData.tasks[0].attachments![0], overrides);
+        fsMocks.exists.mockResolvedValue(false);
+
+        await runDownload('webdav', appData, deps, { ...activationHelpers(), activationProbe });
+
+        expect(installerMocks.installAttachmentDownload.mock.calls.map(([, , expected]) => expected)).toEqual([{ kind: 'absent' }]);
+    });
 
     it.each([
         ['there', async () => true, 'present'],
@@ -599,7 +626,7 @@ describe('desktop sync attachment backends', () => {
         expect(installerMocks.installAttachmentDownload).not.toHaveBeenCalled();
     });
 
-    it('preserves a staged download and attachment metadata when the installer detects a local-edit race', async () => {
+    it('keeps the local file and its metadata, and no copy of the download, when the installer detects a local-edit race', async () => {
         const localBytes = new Uint8Array([4, 5, 6]);
         const localBytesHash = '787c798e39a5bc1910355bae6d0cd87a36b2e10fd0202a83e3bb6b005da83472';
         const canonicalPath = '/app-data/mindwtr/attachments/local-edit.txt';
@@ -642,7 +669,7 @@ describe('desktop sync attachment backends', () => {
         expect(targetPath).toBe(canonicalPath);
         expect(expectation).toEqual({ kind: 'present', sha256: localBytesHash });
         expect(expectedDownloadSha256).toBe(DOWNLOAD_BYTES_HASH);
-        expect(fsMocks.remove).not.toHaveBeenCalledWith(stagedPath);
+        expect(fsMocks.remove.mock.calls.map(([path]) => path)).toEqual([stagedPath]);
         expect(deps.logSyncInfo).toHaveBeenCalledWith(
             'Attachment download deferred after local-edit race',
             {
@@ -3692,6 +3719,20 @@ describe('desktop sync attachment backends', () => {
 
             expect(methodsOf(fetcher)).toEqual(['HEAD']);
             expect(hasCompletedAttachmentPresenceReconciliation(CLOUD_SCOPE)).toBe(true);
+        });
+
+        it.each(['Invoice #123.pdf', 'Invoice 123.pdf', 'Bill.docx'])('cloud: a file that 1.4.1 stored without the ending keeps its place and address when its title is %s', async (title) => {
+            const appData = uploadedData();
+            const row = appData.tasks[0].attachments![0];
+            Object.assign(row, { title, uri: '/app-data/mindwtr/attachments/attachment-1', cloudKey: 'attachments/attachment-1' });
+            const uri = row.uri;
+            const present = cloudFetcher(new Response(null, { status: 200, headers: { 'content-length': '3' } }));
+            await runCloud(appData, depsWith(CLOUD_SCOPE, present));
+            expect(methodsOf(present)).toEqual(['HEAD']);
+            clearAttachmentPresenceStamp();
+            const gone = cloudFetcher(new Response(null, { status: 404 }));
+            const result = expectFoldedData(await runCloud(appData, depsWith(CLOUD_SCOPE, gone)));
+            expect(result.tasks[0].attachments![0]).toMatchObject({ uri, cloudKey: 'attachments/attachment-1' });
         });
 
         it('cloud: falls back to a bodiless GET against a server with no HEAD route', async () => {

@@ -599,6 +599,19 @@ describe('native Pomodoro atomic storage over real SQLite', () => {
         expect((await env.adapter.savePomodoroTransitionWithReceipt(env.plan)).result.creditedMinutes).toBe(25);
         expect((await env.state()).receipts).toHaveLength(1);
     });
+    it('moves the change time once for booked minutes, also when the first COMMIT reply was lost, and never for a replay', async () => {
+        const env = await open(); let once = true;
+        const changeAt = () => useTaskStore.getState().lastDataChangeAt, before = changeAt();
+        env.hooks.afterRun = async (statement) => { if (statement === 'COMMIT' && once) { once = false; throw new Error('lost reply'); } };
+        await expect(env.adapter.savePomodoroTransitionWithReceipt(env.plan)).rejects.toThrow(/Pomodoro/);
+        env.hooks.afterRun = undefined;
+        expect(changeAt()).toBe(before);
+        expect(await env.adapter.savePomodoroTransitionWithReceipt(env.plan)).toMatchObject({ replayed: true, projectionReloaded: true });
+        const moved = changeAt();
+        expect(moved).toBeGreaterThan(before);
+        expect(await env.adapter.savePomodoroTransitionWithReceipt(env.plan)).toMatchObject({ replayed: true });
+        expect(changeAt()).toBe(moved);
+    });
     it('proves an actual lost COMMIT reply and cold replay before later task/session checks without rewriting', async () => {
         const env = await open(); let once = true;
         env.hooks.afterRun = async (statement) => { if (statement === 'COMMIT' && once) { once = false; throw new Error('lost reply'); } };

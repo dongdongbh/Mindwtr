@@ -105,7 +105,7 @@ export function SettingsWorkspacesSection() {
     const disabled = busy || switching;
 
     const workspaceSettings = (
-        <div className="space-y-3 p-4">
+        <div className="space-y-settings-block px-4 py-settings-row">
             {!list.available ? (
                 <p className="text-xs text-muted-foreground" role="status">
                     {t(list.unreadable ? 'workspaces.unreadable' : 'workspaces.unavailable')}
@@ -117,7 +117,7 @@ export function SettingsWorkspacesSection() {
                             const isActive = workspace.id === list.activeId;
                             const isEditing = editing?.id === workspace.id;
                             return (
-                                <li key={workspace.id} className="space-y-2 p-3" data-workspace-row={workspace.id}>
+                                <li key={workspace.id} className="space-y-2 px-3 py-settings-block" data-workspace-row={workspace.id}>
                                     {isEditing && editing ? (
                                         <div className="flex flex-wrap items-center gap-2">
                                             <input

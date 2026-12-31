@@ -47,6 +47,8 @@ export default {
                 "project-row": "var(--project-row)",
                 section: "var(--section-gap)",
                 "card-gap": "var(--card-gap)",
+                "settings-row": "max(8px, var(--row-pad))",
+                "settings-block": "max(8px, var(--card-pad))",
             },
             height: MIN_TARGET,
             minHeight: MIN_TARGET,

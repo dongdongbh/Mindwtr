@@ -1,5 +1,6 @@
 import { isSidebarRowHidden } from '../lib/sidebar-views';
-import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent } from 'react';
+import { getSyncRefusalText } from '../lib/sync-refusal-text';
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type DragEvent } from 'react';
 import {
     Calendar,
     GanttChartSquare,
@@ -23,7 +24,7 @@ import {
     type LucideIcon,
 } from 'lucide-react';
 import { cn } from '../lib/utils';
-import { isSandboxMode, shallow, useTaskStore, resolveFeatureFlags, safeFormatDate, tFallback, formatTaskMovedMessage, isSyncFileLockUnavailableError, moveTaskWithUndo, getCloudRefusalText } from '@mindwtr/core';
+import { isSandboxMode, shallow, useTaskStore, resolveFeatureFlags, safeFormatDate, tFallback, formatTaskMovedMessage, isSyncFileLockUnavailableError, moveTaskWithUndo } from '@mindwtr/core';
 import type { StoreActionResult, TaskStatus, TaskStatusMoveSnapshot } from '@mindwtr/core';
 import { settleUndo, showUndoToast } from '../lib/undo-registry';
 import { undoTaskCompletion } from '../lib/undo-task-completion';
@@ -35,9 +36,17 @@ import { reportError } from '../lib/report-error';
 import { showSyncErrorToast } from '../lib/sync-error-toast';
 import { ToastHost } from './ToastHost';
 import { openProjectNextActionPrompt, ProjectNextActionPromptHost } from './Task/ProjectNextActionPromptHost';
-import { areaFilterSelectionToFilters, isTaskVisibleInInbox, resolveAreaFilterSelection, type AreaFilterSelection } from '@mindwtr/core';
+import { areaFilterSelectionToFilters, isAreaFilterSelectionActive, isTaskVisibleInInbox, resolveAreaFilterSelection, type AreaFilterSelection } from '@mindwtr/core';
 import { SyncService } from '../lib/sync-service';
 import { SidebarAreaFilter } from './ui/SidebarAreaFilter';
+import { SidebarAreaSection } from './ui/SidebarAreaSection';
+import {
+    buildAreaOptions,
+    describeAreaSelection,
+    isAreasSectionFolded,
+    storeAreasSectionFold,
+    type AreaFilterLabels,
+} from '../lib/area-selection';
 import { SidebarWorkspaceSwitcher } from './workspaces/SidebarWorkspaceSwitcher';
 import { getCalendarTaskDragTaskId, hasCalendarTaskDragData } from '../lib/calendar-task-drag';
 import { stageCalendarDropLanding } from '../lib/calendar-view-params';
@@ -252,7 +261,7 @@ export function Layout({
             'settings.syncFileLockUnavailable',
             'Mindwtr cannot safely lock this File Sync location. Re-select the folder, restart or update Mindwtr, or use WebDAV.',
         )
-        : getCloudRefusalText(persistedLastSyncError, t) ?? persistedLastSyncError;
+        : getSyncRefusalText(persistedLastSyncError, t) ?? persistedLastSyncError;
     const lastSyncStats = settings?.lastSyncStats;
 
 
@@ -336,6 +345,7 @@ export function Layout({
                     : syncFreshness === 'none'
                         ? 'never'
                         : syncFreshness;
+    const canHideSyncTime = isOnline && syncFreshness !== 'none' && lastSyncStatus !== 'error' && lastSyncStatus !== 'conflict';
     const fullSyncTimestamp = lastSyncAt ? safeFormatDate(lastSyncAt, 'PPpp', lastSyncAt) : t('settings.lastSyncNever');
     const syncTooltip = !isOnline
         ? (tFallback(t, 'common.offline', 'Offline'))
@@ -376,7 +386,22 @@ export function Layout({
         () => resolveAreaFilterSelection(settings?.filters, areas),
         [settings?.filters, areas],
     );
-    const sortedAreas = useMemo(() => [...areas].sort((a, b) => a.order - b.order), [areas]);
+    const areaLabels = useMemo<AreaFilterLabels>(() => ({
+        areas: t('areas.manage'),
+        areaFilter: t('projects.areaFilter'),
+        allAreas: t('projects.allAreas'),
+        noArea: t('projects.noArea'),
+        excluded: t('filters.excluded'),
+        addToFilter: t('projects.areaFilterAdd'),
+        exclude: t('projects.areaFilterExclude'),
+        more: t('common.more'),
+    }), [t]);
+    const areaOptions = useMemo(
+        () => buildAreaOptions([...areas].sort((a, b) => a.order - b.order), areaLabels.noArea),
+        [areas, areaLabels.noArea],
+    );
+    const isAreaFilterActive = isAreaFilterSelectionActive(resolvedAreaFilter);
+    const showsAreaSection = !isCollapsed && (areas.length > 0 || isAreaFilterActive);
     const inboxCount = useMemo(() => {
         let count = 0;
         for (const task of tasks) {
@@ -481,6 +506,8 @@ export function Layout({
             return next;
         });
     }, []);
+    const areasFolded = isAreasSectionFolded(collapsedSections, areas.length);
+    const toggleAreasSection = () => setCollapsedSections((previous) => storeAreasSectionFold(previous, !areasFolded));
     const clearCalendarDragNavTimeout = useCallback(() => {
         if (calendarDragNavTimeoutRef.current === null) return;
         window.clearTimeout(calendarDragNavTimeoutRef.current);
@@ -808,6 +835,14 @@ export function Layout({
     };
 
 
+    const areaRows = {
+        options: areaOptions,
+        selection: resolvedAreaFilter,
+        onChange: handleAreaFilterChange,
+        labels: areaLabels,
+        theme: settings?.theme,
+    };
+
     return (
         <div className={cn(
             "flex h-screen overflow-hidden bg-background text-foreground",
@@ -890,20 +925,25 @@ export function Layout({
                     )}
                 </button>
 
-                <div className={cn("mb-5", isCollapsed && "flex flex-col items-center")} data-sidebar-area-filter>
-                    <SidebarAreaFilter
-                        areas={sortedAreas}
-                        selection={resolvedAreaFilter}
-                        onChange={handleAreaFilterChange}
-                        ariaLabel={t('projects.areaFilter')}
-                        allAreasLabel={t('projects.allAreas')}
-                        noAreaLabel={t('projects.noArea')}
-                        excludedLabel={tFallback(t, 'filters.excluded', 'Excluded')}
-                        collapsed={isCollapsed}
-                    />
-                </div>
+                {isCollapsed && (
+                    <div className="mb-5 flex flex-col items-center" data-sidebar-area-filter>
+                        <SidebarAreaFilter {...areaRows} />
+                    </div>
+                )}
+                {(isCollapsed || showsAreaSection) && (
+                    <span className="sr-only" role="status" data-sidebar-area-status>
+                        {`${areaLabels.areaFilter}: ${describeAreaSelection(resolvedAreaFilter, areaOptions, areaLabels)}`}
+                    </span>
+                )}
 
-                <div className={cn("scroll-edge-shadows flex-1 min-h-0 overflow-y-auto", isCollapsed ? "-mx-2 px-2" : "-mx-3 px-3")} data-sidebar-scroll>
+                <div
+                    className={cn(
+                        "scroll-edge-shadows flex-1 min-h-0 overflow-y-auto pb-2",
+                        isCollapsed ? "-mx-2 px-2" : "-mx-3 px-3",
+                        showsAreaSection && isAreaFilterActive && "scroll-py-9"
+                    )}
+                    data-sidebar-scroll
+                >
                     {savedSearches.length > 0 && (
                         <div className="mb-2">
                             {!isCollapsed && (
@@ -931,12 +971,13 @@ export function Layout({
                         </div>
                     )}
 
-                    <nav className="space-y-[calc(var(--section-gap)/2)] pb-2" data-sidebar-nav>
+                    <nav className="contents space-y-[calc(var(--section-gap)/2)]" data-sidebar-nav>
                         {navSections.map((section) => {
                             const isSectionCollapsed = !isCollapsed && collapsedSections.has(section.key) && dragOpenedSectionKey !== section.key;
                             const sectionId = `sidebar-section-${section.key}`;
                             return (
-                            <div key={section.key} data-sidebar-section>
+                            <Fragment key={section.key}>
+                            <div data-sidebar-section>
                                 {!isCollapsed && (
                                     <button
                                         type="button"
@@ -1031,6 +1072,10 @@ export function Layout({
                                 })}
                                 </div>
                             </div>
+                            {section.key === 'lists' && showsAreaSection && (
+                                <SidebarAreaSection {...areaRows} folded={areasFolded} onToggleFold={toggleAreasSection} />
+                            )}
+                            </Fragment>
                             );
                         })}
                     </nav>
@@ -1046,8 +1091,8 @@ export function Layout({
                                 type="button"
                                 onClick={() => onViewChange('settings')}
                                 className={cn(
-                                    "group relative w-full rounded-md text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:ring-inset",
-                                    isCollapsed ? "flex h-10 items-center justify-center px-0" : "h-9 min-w-0 flex-1 px-2.5",
+                                    "group relative rounded-md text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:ring-inset",
+                                    isCollapsed ? "flex h-10 w-full items-center justify-center px-0" : "h-nav-row min-w-0 flex-auto pl-2.5 pr-0.5",
                                     currentView === 'settings'
                                         ? "bg-primary/5 text-primary"
                                         : "text-muted-foreground hover:bg-accent/70 hover:text-accent-foreground"
@@ -1068,16 +1113,21 @@ export function Layout({
                                 <button
                                     type="button"
                                     onClick={onOpenSyncSettings ?? (() => onViewChange('settings'))}
-                                    className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-md px-1 text-left text-[11px] text-muted-foreground transition-colors hover:bg-accent/70 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:ring-inset"
+                                    className={cn(
+                                        "inline-flex h-nav-row items-center gap-x-1 rounded-md px-0.5 text-left text-[11px] text-muted-foreground transition-colors hover:bg-accent/70 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:ring-inset",
+                                        canHideSyncTime ? "min-w-5 shrink-[9999] flex-wrap content-start justify-end overflow-hidden" : "shrink-0"
+                                    )}
                                     title={syncStatusDescription}
                                     aria-label={syncStatusDescription}
                                     data-sidebar-sync-status
                                 >
-                                    <SidebarSyncIndicator state={syncIndicatorState} collapsed={false} />
+                                    <span className="inline-flex h-nav-row shrink-0 items-center">
+                                        <SidebarSyncIndicator state={syncIndicatorState} collapsed={false} />
+                                    </span>
                                     <span className="sr-only" role="status" aria-live="polite">
                                         {syncStatusLabel}
                                     </span>
-                                    <span className="shrink-0 tabular-nums text-muted-foreground">{compactSyncTimeLabel}</span>
+                                    <span className="inline-flex h-nav-row shrink-0 items-center tabular-nums text-muted-foreground">{compactSyncTimeLabel}</span>
                                 </button>
                             )}
                             {!syncOff && (
@@ -1090,7 +1140,7 @@ export function Layout({
                                     className={cn(
                                         "inline-flex shrink-0 items-center justify-center overflow-hidden rounded-md text-muted-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 disabled:cursor-not-allowed disabled:opacity-60",
                                         "hover:bg-accent/70 hover:text-accent-foreground",
-                                        isCollapsed ? "h-10 w-10" : "h-9 w-7"
+                                        isCollapsed ? "h-10 w-10" : "h-nav-row w-7"
                                     )}
                                     title={`${syncNowLabel}. ${syncStatusDescription}`}
                                     aria-label={`${syncNowLabel}. ${syncStatusDescription}`}
@@ -1111,6 +1161,7 @@ export function Layout({
 
                 className="flex-1 overflow-auto focus:outline-none"
                 data-main-content
+                data-content-view={contentView}
                 tabIndex={-1}
                 role="main"
                 aria-label={tFallback(t, 'accessibility.mainContent', 'Main content')}

@@ -2,7 +2,7 @@
 
 
 import type { AppData, Attachment } from './types';
-import { applyAttachmentContentStat, type LocalFileStat } from './attachment-change-detection';
+import { applyAttachmentContentStat, claimsNoLocalFile, type LocalFileStat } from './attachment-change-detection';
 import { computeSha256Hex, isSha256Hex } from './attachment-hash';
 import { ATTACHMENTS_DIR_NAME, buildCloudKey, buildFileSyncGenerationCloudKey, correctedFileSyncDownloadKey, extractExtension } from './attachment-paths';
 import { isAttachmentPresenceRepairCandidate, repairMissingRemoteAttachments } from './attachment-presence-repair';
@@ -26,6 +26,7 @@ import {
   countNeverUploadedRefusal,
   getAttachmentUploadRetryOptions,
   isNeverUploadedAttachmentRefusedHere,
+  recordDownloadTooLargeHere,
   withholdOversizedUploads,
 } from './attachment-upload-refusal';
 import { cloudAttachmentExists, cloudGetFile, cloudPutFile, isBlockedAttachmentContentRefusal } from './cloud';
@@ -39,7 +40,7 @@ import {
   listDropboxFolderFiles,
   uploadDropboxFileVersioned,
 } from './dropbox';
-import { isAbortError, isHostResponseTooLargeError, refuseRedirect } from './http-utils';
+import { isAbortError, isHostResponseTooLargeError, refuseRedirect, ResponseTooLargeError } from './http-utils';
 import { withRetry } from './retry-utils';
 import { encryptedSyncArtifactByteLength, inspectSyncArtifact, type SyncKeyMaterial } from './sync-crypto';
 import { isSyncRemoteMutationFenceError } from './sync-remote-fence';
@@ -276,7 +277,10 @@ export const createMobileAttachmentBackends = (host: MobileAttachmentBackendsHos
     options: { activationProbe?: boolean; onDownloadBlocked?: () => void },
     logBlocked: (message: string, fields: { operation: string; outcome: string; id: string }) => void,
   ): void => {
-    if (!options.activationProbe) files.setWebdavDownloadBackoff(attachment.id, error);
+    if (!options.activationProbe) {
+      files.setWebdavDownloadBackoff(attachment.id, error);
+      recordDownloadTooLargeHere(attachment);
+    }
     options.onDownloadBlocked?.();
     reportProgress(attachment.id, 'download', 0, attachment.size ?? 0, 'failed', error.message);
     try {
@@ -844,6 +848,7 @@ export const createMobileAttachmentBackends = (host: MobileAttachmentBackendsHos
           bytes,
           expectation,
           signal,
+          !options.activationProbe,
         );
         if (!installed) return false;
         attachment.uri = targetUri;
@@ -1098,6 +1103,31 @@ export const createMobileAttachmentBackends = (host: MobileAttachmentBackendsHos
       }
 
 
+      let replacedUri = uri;
+      if (
+        !options.activationProbe
+        && options.phase === 'post-merge'
+        && attachment.cloudKey
+        && attachmentsDir
+        && claimsNoLocalFile(attachment)
+      ) {
+        const unlinkedUri = `${attachmentsDir}${downloadFilename(attachment)}`;
+        const unlinkedSize = (await files.statAttachmentFile(unlinkedUri))?.size;
+        const canSyncUnlinkedFile = unlinkedSize !== undefined
+          && unlinkedSize <= (maxCloudBufferedUploadBytes ?? Number.MAX_SAFE_INTEGER);
+        if (canSyncUnlinkedFile && await adoptVerifiedDownloadTarget(attachment, unlinkedUri)) {
+          await common.refreshBespokeAttachmentDownloadedContentStat(attachment, unlinkedUri);
+          recordPatch(attachment);
+        } else if (canSyncUnlinkedFile) {
+          const unlinkedHash = await files.computeAttachmentFileHash(unlinkedUri);
+          if (unlinkedHash) {
+            remoteWinnerExpectation = { kind: 'present', sha256: unlinkedHash };
+            replacedUri = unlinkedUri;
+          }
+        }
+      }
+
+
       if (remoteWinnerExpectation && attachmentsDir && attachment.cloudKey) {
         if (files.getWebdavDownloadBackoff(attachment.id)) continue;
         try {
@@ -1115,7 +1145,7 @@ export const createMobileAttachmentBackends = (host: MobileAttachmentBackendsHos
           const installed = await common.installAttachmentDownloadBytes(
             attachment,
             attachmentsDir,
-            uri,
+            replacedUri,
             bytes,
             remoteWinnerExpectation,
             options.signal,
@@ -1124,8 +1154,14 @@ export const createMobileAttachmentBackends = (host: MobileAttachmentBackendsHos
             files.logAttachmentWarn(`Skipped remote attachment replacement after a native conflict (${attachment.id})`);
             continue;
           }
+          if (replacedUri !== uri) {
+            attachment.uri = replacedUri;
+            files.logAttachmentInfo('Attachment download replaced a file that no attachment used', {
+              releaseCheck: 'v1.4.2/unlinked-attachment-replaced',
+            });
+          }
           attachment.localStatus = 'available';
-          await common.refreshBespokeAttachmentDownloadedContentStat(attachment, uri);
+          await common.refreshBespokeAttachmentDownloadedContentStat(attachment, replacedUri);
           recordPatch(attachment);
           reportProgress(attachment.id, 'download', bytes.length, bytes.length, 'completed');
         } catch (error) {
@@ -1655,6 +1691,7 @@ export const createMobileAttachmentBackends = (host: MobileAttachmentBackendsHos
           bytes,
           expectation,
           options.signal,
+          !options.activationProbe,
         );
         if (!installed) {
           files.logAttachmentWarn(`Skipped remote attachment replacement after a native conflict (${attachment.id})`);
@@ -2044,6 +2081,7 @@ export const createMobileAttachmentBackends = (host: MobileAttachmentBackendsHos
               expectation,
               signal,
               expectedStagedHash,
+              replaceUnlinkedFile: !options.activationProbe,
             });
             if (!installed) return false;
             if (usesCorrectedKey) logDownloadByChecksum(files);
@@ -2072,7 +2110,9 @@ export const createMobileAttachmentBackends = (host: MobileAttachmentBackendsHos
         attachment.localStatus = 'available';
         return true;
       },
-      onDownloadError: () => {},
+      onDownloadError: (attachment, error) => {
+        if (!options.activationProbe && error instanceof ResponseTooLargeError) recordDownloadTooLargeHere(attachment);
+      },
       onUpload: async (attachment, localPath, snapshot) => {
         if (!snapshot) throw new Error('Immutable attachment upload snapshot is unavailable');
         await assertFolderHoldsNoCiphertext();

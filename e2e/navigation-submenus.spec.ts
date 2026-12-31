@@ -11,10 +11,10 @@ for (const view of ['projects', 'contexts']) {
         await page.setViewportSize({ width: 1600, height: 900 });
         await page.goto(`/?view=${view}`);
         const navigation = page.locator(view === 'projects' ? '[data-project-navigation-root]' : '[data-context-navigation-root]');
-        const globalNavigation = page.locator('[data-sidebar-nav]');
+        const globalItem = page.locator(`[data-sidebar-nav] [data-sidebar-item][data-view="${view}"]`);
         await expect(navigation).toBeVisible();
         expect(await navigation.evaluate(element => element.closest('[data-sidebar-nav]'))).toBeNull();
-        expect((await navigation.boundingBox())!.x).toBeGreaterThan((await globalNavigation.boundingBox())!.x);
+        expect((await navigation.boundingBox())!.x).toBeGreaterThan((await globalItem.boundingBox())!.x);
         await expect(page.getByRole('separator', { name: 'Resize navigation and submenu' })).toHaveCount(0);
         const item = view === 'projects' ? navigation.locator('[data-project-navigation-item]').first() : navigation.getByRole('button', { name: '@context0 (1)' });
         await item.click();

@@ -6,7 +6,7 @@ Changes collected since the latest stable release.
 - Linux: Mindwtr no longer stops working when the password store of the system (GNOME Keyring or KWallet) does not answer, for example because its unlock window is hidden behind other windows. It waits 20 seconds and then goes on. Sync says that the password is not available and works again after you unlock the store. If you save a password or key meanwhile, Mindwtr saves nothing and asks you to unlock the store and try again.
 - iPhone: a file above 8 MB no longer stops sync with Dropbox. Without sync encryption, one such file could end every sync with "Response exceeds the 8388608 byte download limit". WebDAV servers that always send the whole file had the same problem, and it is fixed for them too.
 - All apps: before you restore a backup or a recovery snapshot, or undo an import, Mindwtr now tells you what happens on your other devices when sync is on. It also says how many tasks and projects the restore deletes on all of them.
-- Desktop, file sync: when the sync file and this computer both changed, the question now says what Use external, Merge and Keep local each do. It also says how many tasks and projects you lose here or in the file. Merge is now the main button, because it combines both sides.
+- Desktop, file sync: when the sync file and this computer both changed, the question now has clearer answers and says what each one does: Use the sync file, Merge, Keep this computer's data and Review later. It also says how many tasks and projects you lose here or in the file. Merge is now the main button, because it combines both sides.
 - Android: text that you typed but did not save comes back after an app update, a crash, or when Android closes the app. This works in an open task, in Add Task, and in Process Inbox. If the task was changed or deleted in the meantime, Mindwtr shows your text and asks what to do with it. Before, an update that ran while a task was open deleted the text.
 - Android: Delete in the menu of an open task now saves your typed text first. Undo brings the task back with that text. Before, Undo brought back only the last saved text.
 - Android in Arabic and Persian: you can move a task with its drag handle on the reorder screen of a project. Before, the handle did nothing, and a touch on the other side of the row started the move. (#1590)
@@ -77,6 +77,7 @@ Changes collected since the latest stable release.
 - Android: in the filter sheet, a long name of an active filter now ends with "…", so the X that removes the filter always stays visible. Before, a long name pushed the X out of the button. The X is also easier to tap. At a large text size, fewer filters stand on one line, so their names no longer break inside a word.
 - Android: in Process Inbox, the Contexts and Tags fields are empty again after you add a value with + or with the Done key. Before, the text stayed in the field until you left it.
 - iPhone and Android: in Process Inbox, "More" no longer shows when it has nothing to show. Before, for example with Delegate it could open to an empty space.
+- iPhone and iPad: in the week view of Calendar, the days no longer move a few points to the side when you open and close Search after you scrolled to the first or last day.
 - Android: in Process Inbox, the counter at the top, such as "0/2 tasks", no longer breaks inside a word at a large text size. When it has too little room between the buttons, it stands below them.
 - Android: at a large text size, the hint in the search field of Contexts now ends with "…" when it is too long. Before, words of it were missing without a sign.
 - Android: when you open Projects from Menu, the "…" of a project now opens its menu. Before, nothing happened unless Projects was in the bottom bar. Use it to move the project up or down, or to another area.
@@ -98,3 +99,52 @@ Changes collected since the latest stable release.
 - Android, Search: when you drag the results, the keyboard closes, so you see more of them.
 - Android, Search: the text you type stays visible with a large text size and in languages with long words. The Save Search button then stands on its own line.
 - Android, Process Inbox: when a sync deletes or brings back the project you chose, the item on screen now shows it at once. What you typed stays.
+- Desktop, Process Inbox: a date that you picked for Start later or Incubate is no longer saved when you then choose something else or skip the item. This happened only with "Allow scheduling during processing" on.
+- Desktop, Process Inbox: in Guided mode, the person and the follow-up date stay when you go back from Delegate and choose Delegate again.
+- Desktop, project details: a short date such as "1/2" that you just typed is now saved when you open Settings with the keyboard or the menu, or quit the app. Before, it was lost.
+- Desktop: Escape in a date field now brings back the date from before you typed. Before, a half-typed date such as "1/2" stayed and was saved when you left the field.
+- Desktop, bulk organize: when you type a date that does not exist, Apply now says so and nothing changes. Before, the date was left out without a message.
+- Desktop on a touch screen: scrolling with a finger no longer takes over a half-typed date such as "1/2".
+- Desktop Calendar: a click on a completed task that is already in the archive now opens it. Before, nothing happened.
+- Desktop Focus: an app error is now shown once, at the top. Before, Focus showed the same error twice.
+- Desktop: the button that deletes is now red in every "Delete?" question, also "Clear Trash". Before, it was blue like a normal button.
+- Desktop Quick Add: when a voice recording could not be saved the first time, the second try no longer sets the time of the recording as the due date.
+- Desktop Trash and Archive: the counts now read "1 task · 0 projects". Before, "Projects" had a capital letter, also for one project.
+- Desktop Next Actions: the title shows one count, the tasks in the list. Before, a second number beside the title counted tasks from all areas.
+- Desktop: a link such as `mindwtr://capture?title=Milk` now opens Quick Add with the title filled in, as on phones. Before, it only showed the main window.
+- Desktop Quick Add: after "Save & edit", closing the editor brings you back to the view where you opened Quick Add. A message names the list that holds the task, with a button to open it (#1738).
+- Desktop task editor: a double click on a day, or Enter in the date or time field, takes the date and closes the date panel. A single click keeps it open, so you can add a time (#1738).
+- Desktop: when a typed date is wrong, the red line now says so in a full sentence and shows the format to use, in every language.
+- Desktop: the proxy setting now names the kinds of sync that use the proxy: WebDAV, Dropbox and self-hosted servers.
+- Desktop, file sync: when the sync folder is missing, for example because its drive is not connected, Mindwtr now says so and waits for it. Before, it made a new empty folder in that place and showed "Synced". You can connect the drive again, make the folder again, or choose another folder in Settings › Sync.
+- Desktop: Save & edit in Quick Add now also opens the editor when you add a task over the Weekly Review or in Contexts. Before, the task was saved but the editor could stay closed. Lists come back at the place where you had scrolled (#1738).
+- Desktop: Settings now follows the Density choice. Compact and Condensed show more settings on one screen (#1734).
+- All apps: a new attached file with # or ? in its name, such as "Invoice #123.pdf", now keeps its file ending, so the system knows which app opens it. Files that you attached before stay as they are and still open.
+- All apps: a link with brackets in its address, such as https://en.wikipedia.org/wiki/Foo_(bar), now opens the whole address, also as [name](link). Before, the last bracket was missing.
+- All apps, settings search: it now finds the list of links that open without a question. On desktop it also finds the Data page by its name.
+- All apps in Arabic: day counts now use the right word for "days", for example in the Waiting age of a task, the calendar and Archive retention.
+- All apps, Process Inbox: when you delete the chosen project and then undo that, the project and its section are chosen again and the line that says the project is not available goes away. The same happens when sync closes and reopens the project. If you chose another project or area in the meantime, that choice stays.
+- Desktop: when the system refuses a reminder, for example just after login, Mindwtr tries again a few times and then once more at its next start. Before, that reminder never showed.
+- Desktop: your areas now have their own section in the sidebar, between Lists and Organize. It replaces the area list under Add Task. Click an area to see only that area, and click it again to see everything. Before, each click added one more area. To add an area now, hold Ctrl (Cmd on a Mac) while you click. To hide an area, right-click it, or use its "…" button, and choose Exclude. While a filter is on, the heading of the section always shows its name.
+- Desktop: the Settings row at the bottom of the sidebar now shows its whole word in Portuguese, Italian, Swedish, Ukrainian and German when you use the 12-hour clock. If there is no room for the time of the last sync beside it, the time is hidden. Point at the sync sign to see it. A failed sync still always shows its sign and time.
+- Desktop: the Settings row at the bottom of the sidebar now follows the Density setting, like the rows above it (#1734).
+- iPhone and iPad: when iOS does not answer a question about notifications, lists, saves and sync now go on after a short wait. Before, the app could stay busy until you closed it.
+- iPhone and iPad: when a file that you add cannot be read, the reason now shows in your language. Before, it was always in English.
+- iPhone and iPad, VoiceOver: buttons that open and close a part of the settings now say this in your language. Before, they said "collapsed" or "expanded" in English.
+- iPhone and iPad, VoiceOver: a message with Undo is now read aloud and stays until you use it or close it. Before, it went away after 5 seconds, often before you could reach the button.
+- iPhone, iPad and Android: in the week view of Calendar, you can now open a future repeat of a task, as in the day view.
+- iPhone and iPad: in the day and week views of Calendar, the deadline of a future repeat is no longer dimmed. VoiceOver no longer calls it a button.
+- iPhone and iPad: in the month view of Calendar, the list of a day no longer covers the day you tapped, and its last rows no longer run over the edge of the list.
+- iPhone and iPad: in an open task, the Repeat row now shows its whole text on more lines. Before, a long rule ended with "…".
+- iPhone and iPad: a link to a note app, such as Obsidian, in a checklist line of a list now says so when no app can open it. Before, nothing happened.
+- iPhone and iPad in Arabic and Persian: the arrows in Settings, Calendar, Review, Process Inbox and the task form now point the right way. In Process Inbox, "Browse projects" and the chosen area now stand in the right order.
+- iPhone and iPad: at normal text sizes, the choices in View options of Focus and in the filters of Board no longer break inside a word in languages with long words, such as German.
+- iPhone and iPad: in the weekly review, the window to rename a project or change its area is now only as high as its content.
+- iPhone and iPad: when you search for a project or an area to move a task to, the list now starts at the first match. Before, with large text on a small iPhone, the match could be hidden.
+- All apps: an attached file no longer stays missing on a device after you set up sync there. This happened when the file was edited on another device at about the same time. Sync reported success, but the new version never arrived. Files that are missing for this reason now arrive with the next sync that checks files. On a computer, Mindwtr also left a hidden copy of the file on the disk at every such sync. It no longer does this. When it repairs such a file, it also deletes the extra copies that have the same content as a file that stays.
+- All apps: when you restore a backup that another device made, this device now keeps its own sync history and window settings. Before, it took those of the other device, and both devices counted as the same one. A new installation still takes the window settings of the backup.
+- Desktop: when Mindwtr cannot read its settings file for a moment, it no longer overwrites it with empty settings. Before, the sync folder, calendar addresses and other settings could be lost. Now the change is not saved, and you can try again.
+- All apps: after you removed an attached file, a device could clean up the same file again at every sync. A computer with WebDAV, Self-Hosted or Dropbox sync went through the whole library each time, for up to 90 days. Now each device cleans up a removed file once.
+- iPhone: when an attached file is too large to download, the file now says so. This is a file over 8 MB with File Sync, WebDAV or Dropbox, or a new version over 8 MB of a file with Self-Hosted sync. Before, the old version stayed, or the file stayed missing, and Mindwtr only said that sync was complete. Open such a file on another device.
+- iPhone with iCloud sync: an attached file between 16 and 50 MB now arrives and opens. Before, it stayed missing, and Mindwtr could download it again and again.
+- iPhone and Android: the minutes of a finished Pomodoro now reach your other devices with the next sync. Before, they could wait on the phone until something else changed, and in rare cases they were lost.

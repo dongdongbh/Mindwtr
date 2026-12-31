@@ -9,7 +9,7 @@ import { SettingsWorkspacesSection } from './SettingsWorkspacesSection';
 
 export function SettingsDataPage(props: SettingsDataPageProps) {
     return (
-        <div className="space-y-6">
+        <div className="space-y-section">
             {props.isTauri && <SettingsWorkspacesSection />}
             {props.isTauri && <SettingsDataFolderSection />}
             <BackupSection {...props} />

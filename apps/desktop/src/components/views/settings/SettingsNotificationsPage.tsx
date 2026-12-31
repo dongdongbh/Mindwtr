@@ -90,7 +90,7 @@ export function SettingsNotificationsPage({
     };
 
     return (
-        <div className="bg-card border border-border rounded-lg p-4 space-y-4">
+        <div className="bg-card border border-border rounded-lg px-4 py-settings-row space-y-settings-row">
             <p className="text-sm text-muted-foreground">{t.notificationsDesc}</p>
 
             <SettingRow settingsKey="notificationsEnable" title={t.notificationsEnable}>
@@ -179,7 +179,7 @@ export function SettingsNotificationsPage({
 
             <div className="border-t border-divider"></div>
 
-            <div data-settings-key="weeklyReview" className="space-y-3">
+            <div data-settings-key="weeklyReview" className="space-y-settings-block">
                 {                                                            }
                 {
 
@@ -221,7 +221,7 @@ export function SettingsNotificationsPage({
 
             <div className="border-t border-divider"></div>
 
-            <div data-settings-key="dailyDigest" className="space-y-3">
+            <div data-settings-key="dailyDigest" className="space-y-settings-block">
                 <div>
                     <p className="text-sm font-medium">{t.dailyDigest}</p>
                     <p className="text-xs text-muted-foreground mt-1">{t.dailyDigestDesc}</p>

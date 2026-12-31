@@ -33,6 +33,7 @@ import {
 import { Dialog, DialogBody, DialogFooter, DialogHeader } from '../../ui/Dialog';
 import { Button } from '../../ui/Button';
 import { DateField } from '../../ui/DateField';
+import { refuseWrongTime } from '../../ui/TimeInput';
 import { ProjectSelector } from '../../ui/ProjectSelector';
 import { AreaSelector } from '../../ui/AreaSelector';
 import { useNativeDateInputLocale } from '../../../hooks/use-native-date-input-locale';
@@ -96,6 +97,7 @@ export function TaskBulkOrganizeModal({
     const [personChoice, setPersonChoice] = useState<BulkOrganizeDraft['personChoice']>(KEEP_VALUE);
     const [delegateWho, setDelegateWho] = useState('');
     const [showValidation, setShowValidation] = useState(false);
+    const dateFieldsRef = useRef<HTMLDivElement>(null);
     const [createPending, setCreatePending] = useState(false);
     const [createError, setCreateError] = useState<string | null>(null);
     const createPendingRef = useRef(false);
@@ -284,6 +286,7 @@ export function TaskBulkOrganizeModal({
 
     const apply = () => {
         if (isBusy || createPendingRef.current) return;
+        if (refuseWrongTime(dateFieldsRef.current)) return;
         if (!canApply) {
             setShowValidation(true);
             return;
@@ -497,7 +500,7 @@ export function TaskBulkOrganizeModal({
 
                 {
                                                             }
-                <div className="grid gap-3 sm:grid-cols-3">
+                <div ref={dateFieldsRef} className="grid gap-3 sm:grid-cols-3">
                     <div className="space-y-1 text-xs font-medium text-muted-foreground">
                         <span>{startDateLabel}</span>
                         <DateField

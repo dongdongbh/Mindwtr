@@ -101,6 +101,38 @@ describe('desktop task link lifecycle', () => {
         await waitFor(() => expect(screen.getByRole('dialog')).toHaveTextContent(task.title));
     });
 
+    it.each(['cold', 'warm', 'locked'])('opens Quick Add once with the title of a %s capture link and saves nothing', async (start) => {
+        const captureUrl = 'mindwtr://capture?title=Private%20milk';
+        const opened = vi.fn();
+        window.addEventListener('mindwtr:quick-add', opened);
+        if (start === 'cold') plugin.current.mockResolvedValue([captureUrl]);
+        if (start === 'locked') resetAppLockStoreForTests({ enabled: true, locked: true, trigger: 'manual' });
+        const { rerender } = render(<Harness ready={start !== 'cold'} />);
+        await waitFor(() => expect(plugin.current).toHaveBeenCalledOnce());
+        if (start !== 'cold') act(() => receive([captureUrl]));
+        if (start !== 'warm') expect(opened).not.toHaveBeenCalled();
+        if (start === 'locked') act(() => resetAppLockStoreForTests({ enabled: true, locked: false }));
+        rerender(<Harness ready />);
+        await waitFor(() => expect(opened).toHaveBeenCalledOnce());
+        window.removeEventListener('mindwtr:quick-add', opened);
+        expect((opened.mock.calls[0]![0] as CustomEvent).detail).toEqual({ initialValue: 'Private milk' });
+        expect(useTaskStore.getState().addTask).not.toHaveBeenCalled();
+        expect(plugin.info).toHaveBeenLastCalledWith('Capture link opened Quick Add with its title', {
+            scope: 'routing', extra: { releaseCheck: 'v1.4.2/capture-link-title' },
+        });
+        expect(JSON.stringify(plugin.info.mock.calls)).not.toMatch(/Private/);
+    });
+
+    it('leaves a capture link without a title to the native Quick Add window', async () => {
+        const opened = vi.fn();
+        window.addEventListener('mindwtr:quick-add', opened);
+        render(<Harness />);
+        await waitFor(() => expect(plugin.current).toHaveBeenCalledOnce());
+        act(() => receive(['mindwtr://capture']));
+        window.removeEventListener('mindwtr:quick-add', opened);
+        expect(opened).not.toHaveBeenCalled();
+    });
+
     it.each(['missing', 'deleted'])('reports a %s task without fuzzy matching or creating data', async (kind) => {
         if (kind === 'deleted') useTaskStore.setState({ _allTasks: [{ ...task, deletedAt: '2026-10-11T10:00:00Z' }] });
         render(<Harness />);

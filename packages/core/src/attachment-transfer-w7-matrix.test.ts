@@ -403,7 +403,7 @@ describe('design D9b W7 per backend: three refused saves, then a restart', () =>
 const DOWNLOAD_CELLS = CELLS.filter((cell) => downloadsInSync(cell) && cell.hashed && cell.etag === 'strong');
 
 describe('design D9b W7: a file at the download target', () => {
-    it.each(table(DOWNLOAD_CELLS))('%s: a matching file costs zero GETs; a mismatching one is never adopted', async (_name, cell) => {
+    it.each(table(DOWNLOAD_CELLS))('%s: a matching file costs zero GETs; a mismatching one is replaced, never adopted', async (_name, cell) => {
         for (const present of [DOWN, WRONG]) {
             const w = await createWorld(cell);
             w.world.memory.put(DOWN_TARGET, present);
@@ -418,8 +418,11 @@ describe('design D9b W7: a file at the download target', () => {
             } else {
 
                 expect(transfersOf(w, { id: 'down', dir: 'get' })).toHaveLength(1);
-                expect(down.localStatus === 'available' && down.uri === DOWN_TARGET).toBe(false);
-                expect(w.world.memory.read(DOWN_TARGET)).toEqual(WRONG);
+                expect(w.installer.installAttachmentFileGeneration).toHaveBeenLastCalledWith(
+                    expect.any(String), DOWN_TARGET, { kind: 'present', sha256: await sha(WRONG) }, await sha(DOWN),
+                );
+                expect(down).toMatchObject({ localStatus: 'available', uri: DOWN_TARGET, fileHash: await sha(DOWN) });
+                expect(w.world.memory.read(DOWN_TARGET)).toEqual(DOWN);
             }
         }
     });

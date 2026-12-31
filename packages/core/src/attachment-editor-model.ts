@@ -5,6 +5,7 @@ import type { Attachment, Project } from './types';
 import type { AttachmentAvailabilityOutcome } from './mobile-attachment-availability';
 import { getAttachmentDisplayTitle, normalizeLinkAttachmentInput, parseAttachmentLinkBatch, parseSavedAttachmentLinkBatch } from './attachment-link-utils';
 import { classifyExternalLink, externalLinkTypeForLog, isIncompleteExternalLink } from './external-link-policy';
+import { extractExtension } from './attachment-paths';
 import { validateAttachmentForUpload } from './attachment-validation';
 import { formatI18nTemplate, tFallback } from './i18n';
 import { isLikelyFilePath } from './mobile-sync-utils';
@@ -93,8 +94,7 @@ const MIME_BY_EXTENSION: Record<string, string> = {
 export const resolveAttachmentViewMimeType = (uri: string, mimeType?: string): string => {
     const stored = mimeType?.trim();
     if (stored) return stored;
-    const extension = uri.split('?')[0]?.split('.').pop()?.toLowerCase() ?? '';
-    return MIME_BY_EXTENSION[extension] ?? '*/*';
+    return MIME_BY_EXTENSION[extractExtension(uri).slice(1)] ?? '*/*';
 };
 
 export const isAudioAttachment = (attachment: Pick<Attachment, 'mimeType' | 'uri'>): boolean => {
@@ -445,7 +445,5 @@ export function mergeTaskDraftAttachments(
 export const describeAttachmentUriForLog = (uri: string | undefined): string => {
     if (!uri) return 'none';
     const scheme = /^[A-Za-z][A-Za-z0-9+.-]*:/.exec(uri)?.[0] ?? '';
-    const path = uri.split(/[?#]/, 1)[0] ?? '';
-    const extension = /\.[A-Za-z0-9]{1,8}$/.exec(path.slice(path.lastIndexOf('/') + 1))?.[0] ?? '';
-    return `${scheme || 'path:'}${extension}`;
+    return `${scheme || 'path:'}${extractExtension(uri)}`;
 };

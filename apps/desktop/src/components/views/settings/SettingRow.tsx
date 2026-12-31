@@ -32,7 +32,7 @@ export function SettingRow({
             data-settings-key={settingsKey ?? undefined}
             className={cn(
                 'flex items-center justify-between',
-                padded ? 'p-4 gap-6' : 'gap-4',
+                padded ? 'px-4 py-settings-row gap-6' : 'gap-4',
                 className,
             )}
         >
@@ -114,7 +114,7 @@ export function SettingsDisclosureCard({
                 aria-expanded={open}
                 data-settings-section={sectionKey}
                 data-settings-key={settingsKey ?? undefined}
-                className="w-full p-4 flex items-center justify-between gap-4 text-left"
+                className="w-full px-4 py-settings-row flex items-center justify-between gap-4 text-left"
             >
                 <div className="min-w-0">
                     <div className="text-sm font-medium">{title}</div>

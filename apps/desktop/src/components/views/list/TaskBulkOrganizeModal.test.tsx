@@ -1,4 +1,5 @@
 import { act, fireEvent, render, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import type { ComponentProps } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useTaskStore, type Area, type Project, type Section, type Task } from '@mindwtr/core';
@@ -139,6 +140,27 @@ describe('TaskBulkOrganizeModal', () => {
         fireEvent.click(getByRole('button', { name: 'Keep existing' }));
         fireEvent.click(apply);
         expect(onApply).toHaveBeenLastCalledWith({ contexts: [], tags: [] });
+    });
+
+    it('keeps the window open and says which date is wrong when a typed date does not exist', async () => {
+        const user = userEvent.setup();
+        useTaskStore.setState({ settings: { dateFormat: 'mdy' } });
+        const { onApply, getByLabelText, getByRole } = renderModal();
+        const dueDate = getByLabelText('Due');
+        await user.click(dueDate);
+        await user.keyboard('13/45/27');
+        await user.click(getByRole('button', { name: 'Apply to selected' }));
+        await act(() => new Promise((resolve) => window.setTimeout(resolve, 0)));
+
+        expect(onApply).not.toHaveBeenCalled();
+        expect(getByRole('alert')).toHaveTextContent('Due');
+        expect(dueDate).toHaveFocus();
+        expect(dueDate).toHaveValue('13/45/27');
+
+        await user.clear(dueDate);
+        await user.keyboard('12/25/27');
+        await user.click(getByRole('button', { name: 'Apply to selected' }));
+        expect(onApply).toHaveBeenCalledWith(expect.objectContaining({ dueDate: '2027-12-25' }));
     });
 
     it('uses the translated bulk organize label for the heading', () => {

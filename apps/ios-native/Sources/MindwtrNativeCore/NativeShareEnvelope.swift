@@ -17,13 +17,16 @@ public struct NativeShareEnvelope: Codable, Equatable, Sendable {
             try validate()
         }
         public var managedFileName: String {
-            let query = name.split(separator: "?", omittingEmptySubsequences: false).first ?? ""
-            let fragment = query.split(separator: "#", omittingEmptySubsequences: false).first ?? ""
-            let leaf = fragment.split(omittingEmptySubsequences: false, whereSeparator: { $0 == "/" || $0 == "\\" }).last ?? ""
-            guard let dot = leaf.lastIndex(of: ".") else { return id }
+            let ending = Self.ending(name[...])
+            return ending.isEmpty ? managedFileNameBeforeVersion142 : id + ending
+        }
+        var managedFileNameBeforeVersion142: String { id + Self.ending(name.prefix { $0 != "?" && $0 != "#" }) }
+        private static func ending(_ name: Substring) -> String {
+            let leaf = name.split(omittingEmptySubsequences: false, whereSeparator: { $0 == "/" || $0 == "\\" }).last ?? ""
+            guard let dot = leaf.lastIndex(of: ".") else { return "" }
             let suffix = leaf[leaf.index(after: dot)...]
-            guard (1...8).contains(suffix.count), suffix.unicodeScalars.allSatisfy({ $0.isASCII && CharacterSet.alphanumerics.contains($0) }) else { return id }
-            return id + "." + suffix.lowercased()
+            guard (1...8).contains(suffix.count), suffix.unicodeScalars.allSatisfy({ $0.isASCII && CharacterSet.alphanumerics.contains($0) }) else { return "" }
+            return "." + suffix.lowercased()
         }
         func validate() throws {
             guard UUID(uuidString: id)?.uuidString.lowercased() == id,

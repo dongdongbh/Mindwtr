@@ -121,7 +121,7 @@ describe('Layout shared view actions', () => {
         expect(screen.queryByRole('button', { name: 'Export CSV' })).not.toBeInTheDocument();
     });
 
-    it('groups the daily loop, GTD lists and organizing views, with the area filter above them (#1302)', () => {
+    it('groups the daily loop, GTD lists and organizing views (#1302)', () => {
         const { container } = renderLayout('inbox');
         const viewsIn = (key: string) => Array.from(
             container.querySelectorAll(`#sidebar-section-${key} [data-sidebar-item]`),
@@ -132,11 +132,6 @@ describe('Layout shared view actions', () => {
         expect(viewsIn('lists')).toEqual(['projects', 'waiting', 'someday']);
         expect(viewsIn('organize')).toEqual(['calendar', 'contexts', 'reference']);
         expect(viewsIn('secondary')).toEqual(['board', 'history', 'trash']);
-
-        const areaFilter = screen.getByRole('button', { name: /^Area filter:/ });
-        const nav = container.querySelector('[data-sidebar-nav]')!;
-        expect(container.querySelector('[data-sidebar-footer]')).not.toContainElement(areaFilter);
-        expect(areaFilter.compareDocumentPosition(nav) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     });
 
     it('hosts the project next-action prompt outside every task row', async () => {
@@ -411,11 +406,29 @@ describe('Layout sync conflict surface', () => {
         const syncButton = getByRole('button', { name: /Sync now/i });
 
         expect(footer).toHaveClass('py-1.5');
-        expect(settingsButton).toHaveClass('h-9');
-        expect(syncStatusButton).toHaveClass('h-9');
-        expect(syncButton).toHaveClass('h-9');
+        expect(settingsButton).toHaveClass('h-nav-row');
+        expect(syncStatusButton).toHaveClass('h-nav-row');
+        expect(syncButton).toHaveClass('h-nav-row');
         expect(settingsButton.parentElement).toBe(syncStatusButton?.parentElement);
         expect(syncButton.parentElement).toBe(syncStatusButton?.parentElement);
+    });
+
+    it('keeps the layout of the Settings row while a sync runs', () => {
+        act(() => {
+            useTaskStore.setState((state) => ({
+                ...state,
+                settings: { ...state.settings, lastSyncAt: '2026-04-22T12:05:00.000Z', lastSyncStatus: 'success' },
+            }));
+        });
+        const { container, getByRole } = renderLayout();
+        const readClasses = () => [
+            getByRole('button', { name: 'Settings' }).className,
+            container.querySelector('[data-sidebar-sync-status]')?.className,
+        ];
+        const idleClasses = readClasses();
+        emitSyncStatus({ inFlight: true });
+        expect(container.querySelector('[data-sidebar-sync-dot]')).toHaveAttribute('data-sidebar-sync-state', 'syncing');
+        expect(readClasses()).toEqual(idleClasses);
     });
 
     it.each([
@@ -1028,7 +1041,111 @@ describe('Layout collapsed sidebar area filter', () => {
     });
 });
 
+describe('Layout Areas section', () => {
+    const FOLD_KEY = 'mindwtr:sidebar:collapsedSections';
+    const createArea = (index: number) => ({
+        id: `area-${index}`, name: `Area ${index}`, order: 100 - index, createdAt: '', updatedAt: '',
+    });
+    const seedAreas = (count: number, filters: { areaIds?: string[]; excludedAreaIds?: string[] } = {}) => act(() => {
+        useTaskStore.setState((state) => ({
+            ...state,
+            _allAreas: Array.from({ length: count }, (_, index) => createArea(index + 1)),
+            settings: { ...state.settings, filters: { areaId: '__all__', areaIds: [], excludedAreaIds: [], ...filters } },
+        }));
+    });
+    const areasHeading = () => screen.getByRole('button', { name: /^Areas/ });
+
+    it('sits between Lists and Organize in the order of the number keys', () => {
+        seedAreas(3);
+        const { container } = renderLayout();
+        const headings = Array.from(container.querySelectorAll('[data-sidebar-section-toggle]'), (item) => item.textContent);
+        const rows = Array.from(container.querySelectorAll('[data-sidebar-area]'), (item) => item.getAttribute('title'));
+
+        expect(headings).toEqual(['Focus', 'Lists', 'Areas', 'Organize', 'More']);
+        expect(rows).toEqual(['Area 3 (1)', 'Area 2 (2)', 'Area 1 (3)', 'No area']);
+    });
+
+    it('filters without leaving the present view', async () => {
+        const onViewChange = vi.fn();
+        seedAreas(2);
+        renderLayout('waiting', onViewChange);
+        fireEvent.click(screen.getByRole('button', { name: 'Area 1' }));
+
+        await waitFor(() => expect(useTaskStore.getState().settings.filters).toMatchObject({
+            areaId: 'area-1', areaIds: ['area-1'], excludedAreaIds: [],
+        }));
+        expect(onViewChange).not.toHaveBeenCalled();
+        expect(document.querySelector('[data-sidebar-area-status]')).toHaveTextContent('Area filter: Area 1');
+    });
+
+    it('stays away without areas, but shows a filter that is still on', () => {
+        const { unmount } = renderLayout();
+        expect(screen.queryByRole('button', { name: /^Areas/ })).toBeNull();
+        unmount();
+
+        seedAreas(0, { excludedAreaIds: ['__none__'] });
+        renderLayout();
+        expect(areasHeading()).toHaveAttribute('title', 'Area filter: Excluded: No area');
+    });
+
+    it('folds from the sixth area without storing a choice', () => {
+        seedAreas(5);
+        renderLayout();
+        expect(areasHeading()).toHaveAttribute('aria-expanded', 'true');
+        const stored = window.localStorage.getItem(FOLD_KEY);
+
+        seedAreas(6);
+        expect(areasHeading()).toHaveAttribute('aria-expanded', 'false');
+        expect(window.localStorage.getItem(FOLD_KEY)).toBe(stored);
+        seedAreas(5);
+        expect(areasHeading()).toHaveAttribute('aria-expanded', 'true');
+    });
+
+    it.each([
+        { stored: 'open', first: 12, second: 12, expanded: 'true' },
+        { stored: 'folded', first: 2, second: 2, expanded: 'false' },
+    ])('keeps a stored $stored choice after a restart', ({ first, second, expanded }) => {
+        seedAreas(first);
+        const { unmount } = renderLayout();
+        fireEvent.click(areasHeading());
+        unmount();
+
+        seedAreas(second);
+        renderLayout();
+        expect(areasHeading()).toHaveAttribute('aria-expanded', expanded);
+    });
+
+    it('drops a deleted area from the filter and follows a new name', async () => {
+        seedAreas(2, { areaIds: ['area-1', 'area-2'] });
+        renderLayout();
+        act(() => {
+            useTaskStore.setState({
+                _allAreas: [{ ...createArea(1), name: 'Renamed' }, { ...createArea(2), deletedAt: '2026-12-30T00:00:00.000Z' }],
+            });
+        });
+
+        await waitFor(() => expect(useTaskStore.getState().settings.filters?.areaIds).toEqual(['area-1']));
+        expect(areasHeading()).toHaveAttribute('title', 'Area filter: Renamed');
+    });
+
+    it('passes the j and k path through the area rows', () => {
+        seedAreas(1);
+        renderLayout();
+        areasHeading().focus();
+        fireEvent.keyDown(areasHeading(), { key: 'j' });
+        expect(screen.getByRole('button', { name: 'Area 1' })).toHaveFocus();
+        fireEvent.keyDown(document.activeElement!, { key: 'k' });
+        expect(areasHeading()).toHaveFocus();
+    });
+});
+
 describe('Layout sync security warning', () => {
+    it('shows an app error once, above the open view', () => {
+        useTaskStore.setState({ error: 'Storage request timed out. Try again.' });
+        const { getAllByText } = renderLayout();
+        expect(getAllByText('Storage request timed out. Try again.')).toHaveLength(1);
+    });
+
     it('dismisses only the current destination across refresh and remount, without changing HTTP permission', async () => {
         const backend = vi.spyOn(SyncService, 'getSyncBackend').mockResolvedValue('webdav');
         const webdav = vi.spyOn(SyncService, 'getWebDavConfig').mockResolvedValue({

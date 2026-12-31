@@ -159,6 +159,7 @@ function QuickPanelHarness({ initialDraft, ...overrides }: Partial<InboxProcessi
 
 function WizardHarness({ processingStep = 'refine' as ProcessingStep, initialDraft, ...overrides }: Partial<InboxProcessingWizardProps> & HarnessDraft = {}) {
     const { draft, setField } = useLiveDraft(initialDraft);
+    const [actionabilityChoice, setActionabilityChoice] = useState<InboxProcessingWizardProps['actionabilityChoice']>('initial');
 
     return (
         <LanguageProvider>
@@ -169,6 +170,8 @@ function WizardHarness({ processingStep = 'refine' as ProcessingStep, initialDra
             processingMode="guided"
             onModeChange={noop}
             processingStep={processingStep}
+            actionabilityChoice={actionabilityChoice}
+            setActionabilityChoice={setActionabilityChoice}
             draft={draft}
             setField={setField}
             similarTasks={[]}

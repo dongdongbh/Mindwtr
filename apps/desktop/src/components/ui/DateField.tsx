@@ -6,6 +6,7 @@ import {
     formatCalendarInputDate,
     getCalendarDayOfMonth,
     getCalendarMonthIndex,
+    formatI18nTemplate,
     getDateFormattingConfig,
     getQuickDate,
     getShortWeekdayLabels,
@@ -353,12 +354,15 @@ export function DateField({
 
 
     const draftDate = parseDateInputDisplay(draftDateValue, dateInputOrder, calendarSystem, true);
-    const shownDate = parseDateInputDisplay(formatDateInputDisplay(dateValue, dateInputOrder, calendarSystem), dateInputOrder, calendarSystem);
+    const shownDateValue = formatDateInputDisplay(dateValue, dateInputOrder, calendarSystem);
+    const shownDate = parseDateInputDisplay(shownDateValue, dateInputOrder, calendarSystem);
     const unsavedDraftDate = draftDate !== shownDate ? draftDate : null;
     const staysOnWrongDate = calendarInline && draftDate === null;
     useLayoutEffect(() => {
         if (!unsavedDraftDate) return;
         const takeOverBeforeOtherHandlers = (event: Event) => {
+            const mayStartScroll = !calendarInline && event.type === 'pointerdown' && (event as PointerEvent).pointerType === 'touch';
+            if (mayStartScroll) return;
             const leavesField = event instanceof KeyboardEvent
                 ? event.key === 'Enter' && !isImeComposing(event) && event.target === inputRef.current
                 : !(event.target instanceof Node && rootRef.current?.contains(event.target));
@@ -367,7 +371,7 @@ export function DateField({
         const eventNames = ['keydown', 'pointerdown', 'mousedown', 'click'];
         eventNames.forEach((name) => window.addEventListener(name, takeOverBeforeOtherHandlers, true));
         return () => eventNames.forEach((name) => window.removeEventListener(name, takeOverBeforeOtherHandlers, true));
-    }, [onDateChange, unsavedDraftDate]);
+    }, [calendarInline, onDateChange, unsavedDraftDate]);
     const hasUnsavedDate = Boolean(unsavedDraftDate);
     useEffect(() => {
         onUnsavedDateChange?.(hasUnsavedDate);
@@ -465,8 +469,12 @@ export function DateField({
             className={cn('relative flex w-full flex-col gap-1', !calendarInline && 'max-w-[min(22rem,100%)]', className)}
             ref={rootRef}
             onKeyDown={(event) => {
-                if (event.key !== 'Escape' || !isCalendarOpen) return;
+                if (event.key !== 'Escape' || isImeComposing(event)) return;
+                const hasTypedDraft = event.target === inputRef.current && draftDateValue !== shownDateValue;
+                if (!isCalendarOpen && !hasTypedDraft) return;
+                if (hasTypedDraft) resetFieldState();
                 setIsCalendarOpen(false);
+                event.preventDefault();
                 event.stopPropagation();
             }}
             onBlurCapture={() => {
@@ -579,7 +587,8 @@ export function DateField({
             </div>
             {announceInvalid && (
                 <span role="alert" className="text-xs text-destructive">
-                    {`${dateAriaLabel}: ${getDateInputPlaceholder(dateInputOrder)}`}
+                    <span className="sr-only">{`${dateAriaLabel}: `}</span>
+                    {formatI18nTemplate(t('calendar.invalidDate'), { format: getDateInputPlaceholder(dateInputOrder) })}
                 </span>
             )}
             {calendarVisible && (
@@ -639,7 +648,10 @@ export function DateField({
                                         tabIndex={menuCard ? (value === tabStopDayValue ? 0 : -1) : undefined}
                                         onKeyDown={menuCard ? (event) => moveDayFocus(event, day) : undefined}
                                         onMouseDown={keepFieldFocus}
-                                        onClick={() => applyCalendarDate(day)}
+                                        onClick={(event) => {
+                                            const isSecondClickOfDoubleClick = calendarInline && event.detail > 1;
+                                            if (!isSecondClickOfDoubleClick) applyCalendarDate(day);
+                                        }}
                                         className={[
                                             'h-8 rounded text-xs transition-colors',
                                             isSelected
