@@ -679,12 +679,14 @@ struct CalendarScreen: View {
                         VStack(alignment: .leading, spacing: 0) {
                             ForEach(group.indices, id: \.self) { row in
                                 let marker = group[row]
-                                Button { Task { await model.openCalendarItem(marker) } } label: {
-                                    VStack(alignment: .leading, spacing: 1) {
-                                        Text(marker.text("title")).rnFont(11).foregroundStyle(palette.text).lineLimit(1)
-                                        Text(marker.text("detail")).rnFont(11, .semibold).foregroundStyle(palette.tint).lineLimit(1)
-                                    }.frame(maxWidth: .infinity, minHeight: 32 * pixelsPerMinute, alignment: .leading)
-                                }.buttonStyle(.plain).disabled(!model.calendarActionsEnabled || !marker.flag("pressable"))
+                                Group {
+                                    if marker.flag("pressable") {
+                                        Button { Task { await model.openCalendarItem(marker) } } label: { deadlineLabel(marker) }
+                                            .buttonStyle(.plain).disabled(!model.calendarActionsEnabled)
+                                    } else {
+                                        deadlineLabel(marker).accessibilityElement(children: .ignore).accessibilityAddTraits(.isStaticText)
+                                    }
+                                }
                                     .accessibilityLabel(marker.text("accessibilityLabel"))
                                     .accessibilityIdentifier("calendar-deadline-" + marker.text("taskId"))
                             }
@@ -693,6 +695,13 @@ struct CalendarScreen: View {
                     .position(x: width * 0.8, y: minute * pixelsPerMinute + height / 2)
             }
         }.frame(width: width, height: timelineHeight + 22).clipped()
+    }
+
+    private func deadlineLabel(_ marker: CoreObject) -> some View {
+        VStack(alignment: .leading, spacing: 1) {
+            Text(marker.text("title")).rnFont(11).foregroundStyle(palette.text).lineLimit(1)
+            Text(marker.text("detail")).rnFont(11, .semibold).foregroundStyle(palette.tint).lineLimit(1)
+        }.frame(maxWidth: .infinity, minHeight: 32 * pixelsPerMinute, alignment: .leading)
     }
 
     @ViewBuilder private var moreButton: some View {

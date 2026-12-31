@@ -49844,3 +49844,17 @@ extension FoundationUITests {
         XCTAssertTrue(star.waitForExistence(timeout: 20)); XCTAssertTrue(star.isSelected, "Undo changed nothing, so the star stays")
     }
 
+    func testCalendarReadOnlyDeadlineIsTextInsteadOfADimmedButton() {
+        continueAfterFailure = false
+        let app = uiApp(), daily: [String: Any] = ["rule": "daily", "strategy": "strict"]
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seedDocument(tasks: [
+            seedTask("due-repeat", "Repeat with a deadline", status: "next", ["dueDate": localToday + "T10:00", "recurrence": daily, "showFutureRecurrence": true]),
+            seedTask("start-repeat", "Repeat with a start", status: "next", ["startTime": localToday + "T13:00", "recurrence": daily, "showFutureRecurrence": true]),
+        ], settings: ["weekStart": "monday", "calendar": ["viewMode": "day"]]))]
+        app.launch(); defer { app.terminate() }
+        calendarHeaderOpen(app); boardTap(app, "calendar-next")
+        let deadline = NSPredicate(format: "identifier BEGINSWITH 'calendar-deadline-due-repeat:projected'")
+        XCTAssertTrue(app.staticTexts.matching(deadline).firstMatch.waitForExistence(timeout: 20))
+        XCTAssertFalse(app.buttons.matching(deadline).firstMatch.exists)
+    }
+
