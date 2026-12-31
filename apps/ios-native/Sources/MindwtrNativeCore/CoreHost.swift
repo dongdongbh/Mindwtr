@@ -2550,7 +2550,7 @@ public final class CoreHost: @unchecked Sendable {
         return try await withTaskCancellationHandler(operation: {
             do {
                 let admission = try await perform { try $0.admitReminderPlanRead(cancellation: token) }
-                let permission = try await admission.read()
+                let permission = try await token.notificationAnswer(admission.read)
                 try token.check()
                 let result = try await perform {
                     try $0.readReminderPlan(permission: permission, generation: admission.generation, cancellation: token)
@@ -2623,7 +2623,7 @@ public final class CoreHost: @unchecked Sendable {
         return try await withTaskCancellationHandler(operation: {
             if let replay = try await perform({ try $0.reminderSnoozeReplay(requestJSON: requestJSON) }) { return replay }
             let admission = try await perform { try $0.admitReminderPlanRead(cancellation: token) }
-            let permission = try await admission.read()
+            let permission = try await token.notificationAnswer(admission.read)
             try token.check()
             return try await perform {
                 try $0.snoozeReminder(requestJSON: requestJSON, permission: permission,
@@ -3336,7 +3336,7 @@ public final class CoreHost: @unchecked Sendable {
                         }
                         if admission.requiresAuthorization {
                             let permission: NativeNotificationPermission
-                            do { permission = try await admission.read(); try cancellation.check() }
+                            do { permission = try await cancellation.notificationAnswer(admission.read); try cancellation.check() }
                             catch {
                                 if cancellation.isCancelled { throw CoreHostRejection(message: "STALE_REVISION: Notification edit is no longer current") }
                                 throw CoreHostRejection(message: "ACTION_FAILED: Notification authorization is unavailable")
@@ -3392,15 +3392,25 @@ public final class CoreHost: @unchecked Sendable {
                 return result
             } catch {
                 _ = try? await perform(reminderOwned: true) { $0.finishReminderReconciliation(owner) }
+                await logUnansweredNotificationQuestion(error, alarms: "reminders")
                 if token.isCancelled || Task.isCancelled { throw CancellationError() }
                 throw NativeReminderEffects.unavailable
             }
         } onCancel: { token.cancel() }
     }
 
+    private func logUnansweredNotificationQuestion(_ failure: Error, alarms: String) async {
+        guard let unanswered = failure as? NativeNotificationUnanswered, unanswered.waitedMs >= 2_000 else { return }
+        _ = try? await perform(reminderOwned: true) { [self] in
+            try $0.call("logLine", argumentsJSON: json(["Native iOS stopped waiting for a notification answer",
+                try json(["releaseCheck": "v1.4.2/ios-notification-unanswered", "outcome": "released", "alarms": alarms,
+                          "waitMs": String(unanswered.waitedMs)])]))
+        }
+    }
+
     private func runReminderReconciliation(owner: UUID, cancellation: NativeAttachmentCancellation) async throws -> String {
         let admission = try await perform(reminderOwned: true) { try $0.beginReminderReconciliation(owner, cancellation: cancellation) }
-        let port = admission.port, namespace = admission.namespace
+        let port = NativeCancellableReminderPort(port: admission.port, cancellation: cancellation), namespace = admission.namespace
         func current() async throws {
             try cancellation.check()
             _ = try await perform(reminderOwned: true) { try $0.checkReminderReconciliation(owner) }
@@ -3536,6 +3546,7 @@ public final class CoreHost: @unchecked Sendable {
                 return result
             } catch {
                 _ = try? await perform(reminderOwned: true) { $0.finishPomodoroAlarmReconciliation(owner) }
+                await logUnansweredNotificationQuestion(error, alarms: "pomodoro")
                 if cancellation.isCancelled || Task.isCancelled { throw CancellationError() }
                 throw NativePomodoroAlarmEffects.unavailable
             }
@@ -3615,13 +3626,13 @@ public final class CoreHost: @unchecked Sendable {
     private func runPomodoroAlarmReconciliation(owner: UUID, cancellation: NativeAttachmentCancellation,
                                                 requestingPermission: Bool) async throws -> String {
         let admission = try await perform(reminderOwned: true) { try $0.beginPomodoroAlarmReconciliation(owner, cancellation: cancellation) }
-        let port = admission.port, namespace = admission.namespace
+        let port = NativeCancellablePomodoroAlarmPort(port: admission.port, cancellation: cancellation), namespace = admission.namespace
         func current() async throws {
             try cancellation.check()
             _ = try await perform(reminderOwned: true) { try $0.checkPomodoroAlarmReconciliation(owner) }
         }
         #if DEBUG && (targetEnvironment(simulator) || NATIVE_DEVICE_TEST)
-        if let fixture = port as? NativeSimulatorPomodoroAlarmPort {
+        if let fixture = admission.port as? NativeSimulatorPomodoroAlarmPort {
             try await fixture.bind(namespace: namespace, libraryID: admission.libraryID); try await current()
         }
         #endif
@@ -27592,6 +27603,9 @@ private final class Engine: @unchecked Sendable {
             valid = Self.clientDiagnostic(context, "v1.4.1/ios-reminder-retry", tokens: ["attempt", "alarms"])
         case "Native iOS typed text kept on leave":
             valid = Self.clientDiagnostic(context, "v1.4.1/ios-typed-text-on-leave", tokens: ["kind", "outcome"])
+        case "Native iOS stopped waiting for a notification answer":
+            valid = Self.clientDiagnostic(context, "v1.4.2/ios-notification-unanswered", fixed: ["outcome": "released"],
+                                          tokens: ["alarms", "waitMs"])
         case "Native iOS settings waited for sync":
             valid = Self.clientDiagnostic(context, "v1.4.1/ios-settings-wait-for-sync")
         case "Native iOS unlocked screen read before startup sync":

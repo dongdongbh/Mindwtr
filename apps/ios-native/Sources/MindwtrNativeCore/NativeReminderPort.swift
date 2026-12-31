@@ -33,6 +33,22 @@ protocol NativeReminderPort: Sendable {
     func removeDelivered(_ identifiers: [String]) async throws
 }
 
+struct NativeCancellableReminderPort: NativeReminderPort {
+    let port: any NativeReminderPort
+    let cancellation: NativeAttachmentCancellation
+    func permission() async throws -> NativeNotificationPermission {
+        try await cancellation.notificationAnswer { try await port.permission() }
+    }
+    func pending(namespace: String) async throws -> [NativeReminderObservation] {
+        try await cancellation.notificationAnswer { try await port.pending(namespace: namespace) }
+    }
+    func delivered(namespace: String) async throws -> [NativeReminderObservation] {
+        try await cancellation.notificationAnswer { try await port.delivered(namespace: namespace) }
+    }
+    func add(_ alarm: NativeReminderEffects.Alarm, namespace: String) async throws { try await port.add(alarm, namespace: namespace) }
+    func removePending(_ identifiers: [String]) async throws { try await port.removePending(identifiers) }
+    func removeDelivered(_ identifiers: [String]) async throws { try await port.removeDelivered(identifiers) }
+}
 
 #if DEBUG
 actor NativeSimulatorReminderPort: NativeReminderPort {

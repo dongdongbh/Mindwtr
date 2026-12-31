@@ -22,6 +22,8 @@ private actor ReminderEffectsFakePort: NativeReminderPort {
     private var permissionHoldAt: Int?
     private var permissionEntered: XCTestExpectation?
     private var heldPermission: CheckedContinuation<Void, Never>?
+    private var deliveredEntered: XCTestExpectation?
+    private var heldDelivered: CheckedContinuation<Void, Never>?
     private var removalEntered: XCTestExpectation?
     private var heldRemoval: CheckedContinuation<Void, Never>?
     private(set) var mutations: [Mutation] = []
@@ -46,7 +48,13 @@ private actor ReminderEffectsFakePort: NativeReminderPort {
         }
         return pendingValues
     }
-    func delivered(namespace: String) async throws -> [NativeReminderObservation] { deliveredValues }
+    func delivered(namespace: String) async throws -> [NativeReminderObservation] {
+        if let deliveredEntered {
+            self.deliveredEntered = nil
+            await withCheckedContinuation { continuation in heldDelivered = continuation; deliveredEntered.fulfill() }
+        }
+        return deliveredValues
+    }
     func configure(granted: Bool = true, failAdd: Int? = nil, ignoreRemoval: Bool = false) {
         grant = granted; self.failAdd = failAdd; self.ignoreRemoval = ignoreRemoval
     }
@@ -58,6 +66,17 @@ private actor ReminderEffectsFakePort: NativeReminderPort {
     func releasePermission() { heldPermission?.resume(); heldPermission = nil }
     func holdPending(at count: Int, entered: XCTestExpectation) { pendingHoldAt = count; pendingEntered = entered }
     func releasePending() { heldPending?.resume(); heldPending = nil }
+    func hold(question: String, entered: XCTestExpectation) {
+        switch question {
+        case "permission": holdPermission(at: permissionCount + 1, entered: entered)
+        case "pending": holdPending(at: pendingCount + 1, entered: entered)
+        default: deliveredEntered = entered
+        }
+    }
+    func releaseQuestions() {
+        releasePermission(); releasePending()
+        heldDelivered?.resume(); heldDelivered = nil
+    }
     func holdDeliveredRemoval(_ expectation: XCTestExpectation) { removalEntered = expectation }
     func releaseDeliveredRemoval() { heldRemoval?.resume(); heldRemoval = nil }
     private func record(_ operation: String, _ identifiers: [String]) throws {
@@ -1075,6 +1094,40 @@ final class ReminderEffectsHostTests: XCTestCase {
         XCTAssertGreaterThan(try XCTUnwrap(recorder.events.last?.1), registration.revision)
         _ = try await value.reconcileReminders(); _ = try await value.readAboutUpdateState()
         XCTAssertEqual(recorder.events.count, 1); XCTAssertEqual(try markers().count, 1)
+    }
+
+    private func assertGoesOnWhileIOSIsSilent(_ question: String, _ value: CoreHost, waitNanoseconds: UInt64 = 0,
+                                             _ work: @escaping @Sendable (CoreHost) async throws -> Void) async throws {
+        let entered = expectation(description: "iOS got the \(question) question"), done = expectation(description: "Work went on after \(question)")
+        await port.hold(question: question, entered: entered)
+        let reminder = Task { try await value.reconcileReminders() }
+        await fulfillment(of: [entered], timeout: 5)
+        try await Task.sleep(nanoseconds: waitNanoseconds)
+        let working = Task { try await work(value); done.fulfill() }
+        await fulfillment(of: [done], timeout: 5)
+        await port.releaseQuestions()
+        await cancelled { try await reminder.value }
+        try await working.value
+    }
+
+    func testAListReadASaveAndCloseGoOnWhileIOSNeverAnswersANotificationQuestion() async throws {
+        let value = try await seed()
+        for question in ["permission", "pending", "delivered"] {
+            try await assertGoesOnWhileIOSIsSilent(question, value) { _ = try await $0.readAboutUpdateState() }
+        }
+        try await assertGoesOnWhileIOSIsSilent("permission", value, waitNanoseconds: 2_100_000_000) {
+            _ = try await $0.call("complete", argumentsJSON: "[\"task-0\"]")
+        }
+        let tasks = try sql("SELECT status FROM tasks WHERE id='task-0'")
+        XCTAssertTrue(tasks.contains("done"), tasks)
+        let log = try String(contentsOf: root.appendingPathComponent("logs/mindwtr.log"), encoding: .utf8)
+        let lines = try log.split(separator: "\n").filter { $0.contains("v1.4.2/ios-notification-unanswered") }.map { try object(String($0)) }
+        XCTAssertEqual(lines.count, 1)
+        let context = try XCTUnwrap(lines.first?["context"] as? [String: String])
+        XCTAssertEqual(context["alarms"], "reminders"); XCTAssertGreaterThanOrEqual(try XCTUnwrap(Int(context["waitMs"] ?? "")), 2_000)
+        let result = try object(try await value.reconcileReminders())
+        XCTAssertEqual(result["scheduled"] as? Int, 1)
+        try await assertGoesOnWhileIOSIsSilent("delivered", value) { await $0.close() }
     }
 
     func testDirectReadAndAttachmentFacadesDrainReminderBeforeOriginalAdmission() async throws {
