@@ -5467,7 +5467,8 @@ private struct TaskEditorRowContent: View {
                         valueBadge
                         Text(value.text).rnFont(14, value.tone == .danger ? .medium : .regular)
                             .foregroundStyle(valueColor)
-                            .lineLimit(1).truncationMode(.tail)
+                            .lineLimit(field == "recurrence" ? nil : 1).truncationMode(.tail)
+                            .multilineTextAlignment(.trailing)
                     }
                     chevron
                 }
