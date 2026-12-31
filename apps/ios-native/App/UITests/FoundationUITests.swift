@@ -44651,19 +44651,21 @@ extension FoundationUITests {
         boardTap(app, "calendar-show-completed"); waitSelected("calendar-show-completed", shown)
     }
 
-    private func calendarSearchApp(_ mode: String) -> XCUIApplication {
+    private func calendarSearchApp(_ mode: String, onAFutureDay: Bool = false) -> XCUIApplication {
         continueAfterFailure = false
         XCUIDevice.shared.orientation = .portrait
         let calendar = Calendar.current, today = calendar.startOfDay(for: Date())
-        let parts = calendar.dateComponents([.year, .month, .day], from: today)
-        let key = String(format: "%04d-%02d-%02d", parts.year!, parts.month!, parts.day!)
+        let monthStart = calendar.dateInterval(of: .month, for: today)!.start
+        let futureDay = mode == "month" ? calendar.date(byAdding: DateComponents(month: 1, day: 14), to: monthStart)! : calendarDay(1, from: today)
+        let key = calendarDayKey(onAFutureDay ? futureDay : today)
         let tasks = (1...6).map { seedTask("search-all-\($0)", "All day \($0)", status: "next", ["startTime": key]) }
             + (1...3).map { seedTask("search-paint-\($0)", "Paint \($0)", status: "next") }
         let (app, _) = seededApp(seedDocument(tasks: tasks, settings: ["language": "en", "theme": "light", "weekStart": "monday",
             "calendar": ["viewMode": mode, "showCompleted": true]]), arguments: ["-AppleLanguages", "(en-US)", "-AppleLocale", "en_US"])
         app.launch()
         calendarHeaderOpen(app)
-        if mode == "month" { boardTap(app, "calendar-today") }
+        if onAFutureDay { boardTap(app, "calendar-next") }
+        if mode == "month" { boardTap(app, onAFutureDay ? "calendar-day-" + key : "calendar-today") }
         return app
     }
 
@@ -44674,7 +44676,7 @@ extension FoundationUITests {
     }
 
     private func assertCalendarSearchTakesText(_ mode: String) {
-        let app = calendarSearchApp(mode); defer { app.terminate() }
+        let app = calendarSearchApp(mode, onAFutureDay: true); defer { app.terminate() }
         let field = app.textFields["calendar-query"]
         XCTAssertTrue(field.waitForExistence(timeout: 20))
         let timeline = app.scrollViews["calendar-day-timeline"]
