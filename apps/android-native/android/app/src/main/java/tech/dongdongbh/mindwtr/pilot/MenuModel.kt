@@ -67,6 +67,8 @@ internal fun projectReturnFrom(tab: Screen, menu: MenuScreen?, projectsTab: Bool
     else -> ProjectReturn(tab, menu)
 }
 
+internal fun openProjectRemoved(id: String?, found: Boolean): Boolean = id != null && !found
+
 internal fun projectReturnText(back: ProjectReturn?): String? =
     back?.let { listOfNotNull(it.tab.name, it.menu?.name.orEmpty(), if (it.inbox) INBOX_RETURN else it.search?.state()?.toString()).joinToString("|") }
 

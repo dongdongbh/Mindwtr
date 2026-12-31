@@ -2969,6 +2969,7 @@ class InboxViewModel(app: Application, private val saved: SavedStateHandle) : An
         }
         val mine = ++issued
         val started = tryPerform(finished = { if (openProjectId != id) notOpened() }) { runtime ->
+            debugProperty("open_project_delay_ms").toLongOrNull()?.let(Thread::sleep)
             val detail = readProject(runtime, id, null, PAGE)
             ui { if (fresh(mine, Part.Project)) { keepProject(id); project = detail } }
         }
@@ -3070,7 +3071,7 @@ class InboxViewModel(app: Application, private val saved: SavedStateHandle) : An
     private fun showProject(id: String?, detail: ProjectDetail?) {
         if (id != openProjectId) return
         project = detail
-        if (detail == null) leaveRemovedProject()
+        if (openProjectRemoved(id, detail != null)) leaveRemovedProject()
     }
 
     private fun leaveRemovedProject() {

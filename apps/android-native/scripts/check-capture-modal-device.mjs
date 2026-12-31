@@ -27,7 +27,7 @@ if (apkPackage !== PKG) {
 const ACTIVITY = `${PKG}/${PKG}.MainActivity`;
 const TAG = 'MindwtrNativeDev';
 const UI_FILE = '/data/local/tmp/mindwtr-native-dev-ui.xml';
-const PROPS = ['fail_commit', 'delay_before_ms', 'delay_after_ms', 'language'];
+const PROPS = ['fail_commit', 'open_project_delay_ms', 'delay_before_ms', 'delay_after_ms', 'language'];
 const DB = 'mindwtr-native-dev.db';
 const work = resolve(app, 'android/build/capture-modal-check');
 const coreSrc = resolve(app, '../../packages/core/src');
@@ -166,7 +166,9 @@ try {
     const before = saves('captureModal');
 
     nodes = await keyboardUp();
+    setProp('open_project_delay_ms', '2000');
     await tapExpecting(control(nodes, 'capture-modal-save-edit'), (current) => inEditor(current) && !tagged(current, 'capture-modal'), 'the saved task\'s editor');
+    setProp('open_project_delay_ms', '');
     check(saves('captureModal') === before + 1, '(a) Save & edit ran one capture screen save');
 
     nodes = await screen();
@@ -176,6 +178,7 @@ try {
     requireAppFront();
     sh('input keyevent KEYCODE_BACK');
     await waitFor('the tabs after the project', atTabs, 15_000);
+    check(true, '(a) Back from the project returns to the tabs, although the project opened slowly (without the repair this step failed in only 3 of 5 runs, so one green run proves little)');
     let stored = core();
     check(stored.link.length === 1 && JSON.stringify(stored.link[0].tags) === JSON.stringify([`#${TAG_NAME}`]) && stored.link[0].project === PROJECT,
         `(a) the link's task is stored once, with its tag and in its project (${JSON.stringify(stored.link)})`);

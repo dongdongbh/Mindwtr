@@ -1,7 +1,9 @@
 package tech.dongdongbh.mindwtr.pilot
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ProjectReturnTest {
@@ -32,6 +34,15 @@ class ProjectReturnTest {
         val someday = ProjectReturn(Screen.Inbox, MenuScreen.Someday)
         assertEquals(ProjectReturn(Screen.Inbox, null, inbox = true), projectReturnFrom(Screen.Inbox, null, true, null, null, inbox = true))
         assertEquals(ProjectReturn(Screen.Focus, MenuScreen.Daily, inbox = true), projectReturnFrom(Screen.Focus, MenuScreen.Daily, false, "p1", someday, inbox = true))
+    }
+
+    @Test fun aReadFromBeforeTheProjectOpenedKeepsTheWayBack() {
+        assertFalse(openProjectRemoved(null, found = false))
+    }
+
+    @Test fun anOpenProjectThatIsGoneIsLeft() {
+        assertTrue(openProjectRemoved("p1", found = false))
+        assertFalse(openProjectRemoved("p1", found = true))
     }
 
     @Test fun theReturnSurvivesSavedState() {

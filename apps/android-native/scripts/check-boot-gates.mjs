@@ -1635,7 +1635,7 @@ assert.match(coreHost, /private fun debugFault\(name: String\): String = debugPr
 assert.match(coreHost, /fun debugProperty\(name: String\): String \{\s*if \(!BuildConfig\.DEBUG\) return ""/);
 
 
-assert.equal([activity, model, owner, editorUi, focusUi, projectsUi, labelsKt, captureUi].join('\n').match(/debugProperty\(/g).length, 6);
+assert.equal([activity, model, owner, editorUi, focusUi, projectsUi, labelsKt, captureUi].join('\n').match(/debugProperty\(/g).length, 7);
 assert.match(model, /private val harnessStart = debugProperty\("start_tab"\)/);
 assert.match(model, /fun storeProcessing\(\) \{\s+main\.removeCallbacks\(storeTypedStep\)\s+runCatching \{ processing\?\.let \{ processingStore\.write\(it\.state\(\)\) \} \}[^\n]+\s+\}\s+fun restart\(\) \{\s+storeProcessing\(\)\s+waitingDrafts\.hold\(waitingDrafts\.drafts \+ WaitingDrafts\.open \{ saved\.get<Any>\(it\) \}\)\s+Workspace\.restart\(getApplication\(\)\)\s+\}/, 'Restart names the open drafts before the process ends');
 assert.match(model, /found\.forEach \{ \(draft, value\) -> saved\[draft\] = value \}\s+val resumed = named \+ found\s+if \(found\.isNotEmpty\(\)\) waitingDrafts\.hold\(resumed\)\s+editorKey = saved\.get<String>\("editorKey"\)\s+val savedDraft = editorKey\?\.let\(drafts::read\)\s+drafts\.tidy\(editorKey, unopenedDrafts\)/, 'unsaved text that no saved state names opens again, before empty drafts are deleted');
@@ -2825,7 +2825,7 @@ assert.match(bulkUi, /BarButton\(t\("projects\.reorderTasks"\), idle, c\.filterB
 assert.match(projectsUi, /TaskRowItem\(model, entry\.row, status = RowStatus\.Icon, completable = completable,\s*available = entry\.sequenceCue == "available",\s*actions = menu\.projectBulkRow\(entry\.row, bulkParams, readOnly = !completable\)\)/);
 
 assert.match(model, /if \(failure\.message\?\.startsWith\("STALE_REVISION"\) != true\) throw failure\s+return if \(start == null\) view else readProject\(runtime, id, null, depth\)/);
-assert.match(model, /if \(id != openProjectId\) return\s+project = detail\s+if \(detail == null\) leaveRemovedProject\(\)/,
+assert.match(model, /if \(id != openProjectId\) return\s+project = detail\s+if \(openProjectRemoved\(id, detail != null\)\) leaveRemovedProject\(\)/,
     'a reply for a closed project is dropped; a project core no longer has closes');
 assert.match(model, /private fun leaveRemovedProject\(\) \{\s+if \(projectReturn\?\.inbox == true && menu\.projectShown && editor == null\) return backFromProject\(\)\s+keepProject\(null\)\s+keepProjectReturn\(null\)\s+\}/,
     'a removed project opened from Process Inbox goes back to it; any other removed project closes (#1712)');
