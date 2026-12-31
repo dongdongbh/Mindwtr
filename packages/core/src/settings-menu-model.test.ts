@@ -22,6 +22,15 @@ describe('mobile settings menu search', () => {
     });
 });
 
+describe('always-open links in the phone settings search', () => {
+    it('finds the row under General › Privacy, where both phones show it', () => {
+        const visible = (Object.keys(rows) as SettingsMenuRowId[]).filter((id) =>
+            settingsMenuMatchesQuery(buildSettingsMenuSearchText(id, rows[id], undefined, t), 'without a question'));
+        expect(visible).toEqual(['general']);
+        expect(findSettingsMenuMatch('general', 'General', t, 'without a question')).toEqual({ title: 'Links that open without a question', path: 'General → Privacy' });
+    });
+});
+
 describe('sync methods named in the Settings menu', () => {
     const syncRow = (translate: (key: string) => string, syncPlatform?: { os: 'android' | 'ios'; isFossBuild: boolean }, query = '') =>
         buildSettingsMenu({ t: translate, query, updateAvailable: false, syncPlatform }).groups.flat().find((row) => row.id === 'sync');

@@ -528,7 +528,7 @@ Source: `apps/desktop/src` (Tauri + React). Labels come from `packages/core/src/
 - Shortcuts: `Up`/`Down` move, `Enter` opens the match, `Esc` clears.
 - Code: `apps/desktop/src/components/views/SettingsView.tsx`, `apps/desktop/src/components/views/settings/SettingsSidebar.tsx`, `apps/desktop/src/components/views/settings/settings-search.ts`, `packages/core/src/settings-search-keys.ts`
 - Checks: `e2e/ai-request-timeout.spec.ts`, `apps/desktop/src/components/views/settings/SettingsSidebar.test.tsx`, `apps/desktop/src/components/views/settings/settings-search.test.tsx`, `apps/desktop/src/components/views/settings/settings-search-coverage.test.tsx`
-- Notes: A match opens its page, expands its section, and highlights the row (`data-settings-key`).
+- Notes: A match opens its page, expands its section, and highlights the row (`data-settings-key`). Links that open without a question are always found, but their row shows only when the list is not empty.
 
 ## Settings › General
 

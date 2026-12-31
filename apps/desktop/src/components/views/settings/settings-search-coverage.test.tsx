@@ -39,7 +39,9 @@ const noop = () => undefined;
 const asyncNoop = async () => undefined;
 
 
-const CONDITIONALLY_RENDERED: Record<string, string> = {};
+const CONDITIONALLY_RENDERED: Record<string, string> = {
+    alwaysOpenLinks: 'The row shows only after a link type was saved as always open.',
+};
 
 
 function isPageLevelEntry(pageId: SettingsSearchPageId, key: string): boolean {

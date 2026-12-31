@@ -122,6 +122,22 @@ describe('settings search key roster', () => {
         });
     });
 
+    it('finds every page by its own title', () => {
+        for (const page of ALL_PAGE_IDS) {
+            const title = getEnglishI18nValue(SETTINGS_SEARCH_PAGE_TITLE_KEYS[page]) ?? '';
+            expect(search(title)).toContainEqual({ title, page, path: title });
+        }
+    });
+
+    it('finds the Data page by its extra words', () => {
+        const results = buildSettingsSearchResults((key) => getEnglishI18nValue(key), { data: ['workspaces'] });
+        expect(matchSettingsSearchResults(results, 'workspaces').map((result) => result.key)).toEqual(['data']);
+    });
+
+    it('finds the always-open links', () => {
+        expect(search('without a question')).toEqual([{ title: 'Links that open without a question', page: 'advanced', path: 'Advanced → Privacy' }]);
+    });
+
     it('finds the default area setting for "area"', () => {
         expect(search('area')).toContainEqual({
             title: 'Default area for new tasks',

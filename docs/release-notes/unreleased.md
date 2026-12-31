@@ -83,3 +83,4 @@ Changes collected since the latest stable release.
 - Android, adding a task: with large text or a long language such as German, the Save buttons no longer break in the middle of a word or lose part of their text. A button that does not fit goes to the next line. The title is no longer cut off at the top.
 - All apps: a new attached file with # or ? in its name, such as "Invoice #123.pdf", now keeps its file ending, so the system knows which app opens it. Files that you attached before stay as they are and still open.
 - All apps: a link with brackets in its address, such as https://en.wikipedia.org/wiki/Foo_(bar), now opens the whole address, also as [name](link). Before, the last bracket was missing.
+- All apps, settings search: it now finds the list of links that open without a question. On desktop it also finds the Data page by its name.
