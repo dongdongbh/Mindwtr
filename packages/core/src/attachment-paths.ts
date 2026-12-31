@@ -23,7 +23,7 @@ type NamedAttachment = Pick<Attachment, 'id' | 'title' | 'uri' | 'cloudKey'>;
 const extensionOfStoredFile = (id: string, address = ''): string | undefined => {
     const [folder, leaf = ''] = address.split(/[\\/]/).slice(-2);
     const ending = folder === ATTACHMENTS_DIR_NAME && leaf.startsWith(id) ? leaf.slice(id.length).match(/^(?:\.[a-f0-9]{64})?(\.[A-Za-z0-9]{1,8})?$/) : null;
-    return ending ? ending[1] ?? '' : undefined;
+    return ending ? ending[1]?.toLowerCase() ?? '' : undefined;
 };
 
 export const getLocalAttachmentExtension = ({ id, title, uri }: Pick<Attachment, 'id' | 'title' | 'uri'>): string =>

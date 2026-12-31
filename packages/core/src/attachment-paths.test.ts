@@ -121,6 +121,12 @@ describe('attachment-paths', () => {
         });
     });
 
+    it('writes the ending of a stored file in small letters, so its File Sync address is valid', () => {
+        const key = buildFileSyncGenerationCloudKey(makeAttachment({ uri: '/data/attachments/att-1.PDF', cloudKey: undefined }), 'a'.repeat(64));
+        expect(key).toBe(`attachments/att-1.${'a'.repeat(64)}.pdf`);
+        expect(isFileSyncGenerationCloudKey(key)).toBe(true);
+    });
+
     it('never changes a sync address because the local file has another ending', () => {
         const row = makeAttachment({ title: 'Invoice #123.pdf', uri: 'file:///data/attachments/att-1.pdf', cloudKey: 'attachments/att-1' });
         expect(buildCloudKey(row)).toBe('attachments/att-1');
