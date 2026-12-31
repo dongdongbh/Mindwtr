@@ -1,4 +1,5 @@
 import Network
+import Vision
 import XCTest
 
 private func pageScroll(_ app: XCUIApplication) -> XCUIElement {
@@ -5009,6 +5010,67 @@ final class FoundationUITests: XCTestCase {
         }
         let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = "Search project names"; shot.lifetime = .keepAlways; add(shot)
         app.terminate()
+    }
+
+    private func shownText(_ element: XCUIElement, file: StaticString = #filePath, line: UInt = #line) -> String {
+        guard let image = element.screenshot().image.cgImage else { XCTFail("Screenshot unavailable", file: file, line: line); return "" }
+        let request = VNRecognizeTextRequest()
+        XCTAssertNoThrow(try VNImageRequestHandler(cgImage: image).perform([request]), file: file, line: line)
+        return (request.results ?? []).compactMap { $0.topCandidates(1).first?.string }.joined(separator: " ")
+    }
+
+    private func keepShot(_ app: XCUIApplication, _ name: String) {
+        let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = name; shot.lifetime = .keepAlways; add(shot)
+    }
+
+    func testCaptureDestinationButtonSaysDestinationUntilOneIsChosen() {
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seedDocument(
+            projects: [seedProject("kitchen", "Kitchen")]))]
+        app.launch(); defer { app.terminate() }
+        boardEnabled(app.buttons["capture-open"], timeout: 30); boardTap(app, "capture-open")
+        let button = app.buttons["capture-destination"]; boardEnabled(button)
+        XCTAssertEqual(button.label, "Destination: None")
+        keepShot(app, "Add Task without a destination")
+        let open = shownText(button)
+        XCTAssertTrue(open.contains("Destination"), open); XCTAssertFalse(open.contains("None"), open)
+        XCTAssertGreaterThanOrEqual(button.frame.height, 43.99)
+
+        let input = app.textViews["capture-input"]; input.tap(); input.typeText("Buy tiles +Bathroom")
+        expectation(for: NSPredicate(format: "label == 'Destination: Bathroom'"), evaluatedWith: button); waitForExpectations(timeout: 15)
+        let typed = shownText(button)
+        XCTAssertTrue(typed.contains("Destination: Bathroom"), typed)
+
+        button.tap()
+        let project = app.buttons["capture-destination-option-kitchen"]; boardEnabled(project); project.tap()
+        expectation(for: NSPredicate(format: "label == 'Destination: Kitchen'"), evaluatedWith: button); waitForExpectations(timeout: 15)
+        keepShot(app, "Add Task with a destination")
+        let chosen = shownText(button)
+        XCTAssertTrue(chosen.contains("Destination: Kitchen"), chosen)
+    }
+
+    func testSearchHelpShowsWhileTheFieldIsEmptyOrNothingWasFound() {
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seedDocument(
+            tasks: (1...12).map { seedTask("paint-\($0)", "Paint wall \($0)", status: "next") }))]
+        app.launch(); defer { app.terminate() }
+        boardEnabled(app.buttons["search-open"], timeout: 30); boardTap(app, "search-open")
+        let input = app.textFields["search-input"], help = app.staticTexts["search-operator-help"]; boardEnabled(input)
+        XCTAssertTrue(help.waitForExistence(timeout: 10)); keepShot(app, "Search with an empty field")
+        input.tap(); input.typeText("Paint")
+        let row = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'search-task-paint-'")).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 15)); XCTAssertFalse(help.exists); keepShot(app, "Search with results")
+
+        XCTAssertTrue(app.keyboards.firstMatch.exists)
+        row.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.98)))
+        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 10), "A drag in the results closes the keyboard")
+
+        input.tap(); input.typeText("zzz")
+        let empty = app.staticTexts["search-empty"]
+        XCTAssertTrue(empty.waitForExistence(timeout: 15)); XCTAssertTrue(help.exists)
+        XCTAssertGreaterThanOrEqual(help.frame.minY, empty.frame.maxY - 0.5); keepShot(app, "Search without a result")
+        boardTap(app, "search-clear")
+        XCTAssertTrue(empty.waitForNonExistence(timeout: 10)); XCTAssertTrue(help.exists)
+        XCTAssertLessThan(help.frame.minY, app.frame.height / 3)
     }
 
     private func searchHeaderFlow(seed: String, stacked: Bool) {
@@ -49845,6 +49907,42 @@ extension FoundationUITests {
         XCTAssertTrue(first.waitForExistence(timeout: 20)); XCTAssertTrue(undo.waitForNonExistence(timeout: 20))
         XCTAssertFalse(starred.evaluate(with: first)); XCTAssertTrue(starred.evaluate(with: second))
         XCTAssertFalse(app.staticTexts["Could not undo date changes. Try again."].exists)
+    }
+
+    func testFailedSelfHostedDownloadInAProjectShowsItsMessageAndTheAppGoesOn() {
+        continueAfterFailure = false
+        let hash = String(repeating: "a", count: 64)
+        func file(_ id: String, _ title: String, size: Int) -> [String: Any] {
+            ["id": id, "kind": "file", "title": title, "uri": "", "size": size, "mimeType": "application/pdf", "localStatus": "missing",
+             "cloudKey": "attachments/" + id + ".pdf", "fileHash": hash, "createdAt": Self.seedTimestamp, "updatedAt": Self.seedTimestamp]
+        }
+        let small = "41700000-1111-4111-8111-111111111111", large = "41700000-2222-4222-8222-222222222222"
+        let (app, _) = seededApp(seedDocument(projects: [seedProject("download-offline", "Kitchen",
+            ["attachments": [file(small, "Plan.pdf", size: 2_000), file(large, "Drawings.pdf", size: 9_000_000)]])]))
+        app.launch(); defer { app.terminate() }
+        task322OpenSync(app)
+        let option = app.buttons["sync-option-selfhosted"]
+        boardEnabled(option, timeout: 30); revealPagedElement(app, option, in: app.scrollViews["sync-screen"])
+        boardTap(app, "sync-option-selfhosted")
+        task322Type(app, "sync-url", "http://127.0.0.1:9/v1/data")
+        task322Type(app, "sync-token", "synthetic-download-offline", secure: true)
+        revealPagedElement(app, app.buttons["sync-save"], in: app.scrollViews["sync-screen"])
+        boardTap(app, "sync-save"); boardEnabled(app.buttons["sync-back"], timeout: 60)
+        boardTap(app, "sync-back"); boardTap(app, "settings-back")
+        boardEnabled(app.buttons["tab-menu"], timeout: 30); boardTap(app, "tab-menu"); boardTap(app, "menu-projects")
+        boardEnabled(app.buttons["project-open-download-offline"], timeout: 30); app.buttons["project-open-download-offline"].tap()
+        boardEnabled(app.buttons["project-actions-menu"], timeout: 30); boardTap(app, "project-details-toggle")
+        for id in [small, large, small] {
+            boardEnabled(app.buttons["project-attachment-download-" + id], timeout: 30)
+            task350TapProject(app, "project-attachment-download-" + id)
+            let dismiss = app.alerts.buttons["project-attachment-open-dismiss"].firstMatch
+            XCTAssertTrue(dismiss.waitForExistence(timeout: 60), "A failed download gives its message")
+            XCTAssertTrue(app.alerts.staticTexts["Missing file"].firstMatch.exists)
+            let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = "Failed download " + id; shot.lifetime = .keepAlways; add(shot)
+            dismiss.tap(); XCTAssertTrue(dismiss.waitForNonExistence(timeout: 15))
+        }
+        XCTAssertFalse(app.descendants(matching: .any).matching(identifier: "sync-restart-gate").firstMatch.exists)
+        boardTap(app, "project-back"); boardEnabled(app.textFields["projects-create-title"], timeout: 30)
     }
 
     func testDateUndoKeepsTheStarWhenTheDateChangedAgain() {

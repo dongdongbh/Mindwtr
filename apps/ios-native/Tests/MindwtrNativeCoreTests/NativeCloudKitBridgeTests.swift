@@ -138,6 +138,45 @@ final class NativeCloudKitBridgeTests: XCTestCase {
         await selected.cancel()
     }
 
+    func testDownloadedFileOfTwentyMegabytesIsHashedAndInstalledWhileWholeFileReadsAreRefused() async throws {
+        let bytes = Data((0..<(20 * 1024 * 1024)).map { UInt8(truncatingIfNeeded: $0 &* 31 &+ $0 >> 13) })
+        let provider = root.appendingPathComponent("large-sdk-asset"); try bytes.write(to: provider)
+        let selected = bridge { operation in
+            DispatchQueue.global().async {
+                guard let op = operation as? CKFetchRecordsOperation, let id = op.recordIDs?.first else {
+                    self.fail(operation, HostFailure("Expected asset lookup")); return
+                }
+                let record = CKRecord(recordType: "MindwtrAttachment", recordID: id)
+                record["asset"] = CKAsset(fileURL: provider)
+                op.perRecordResultBlock?(id, .success(record)); op.fetchRecordsResultBlock?(.success(()))
+            }
+        }
+        let stage = documents.appendingPathComponent("attachments/.mindwtr-download-100-1-abcd-task.staged")
+        let target = documents.appendingPathComponent("attachments/large.bin"), checksum = digest(bytes)
+        func answer(_ request: [String: Any], installer: Bool = false) throws -> [String: Any] {
+            _ = try files.submit(json(request), installer: installer); files.drain()
+            return try object(files.next())
+        }
+        func install(_ expected: String) throws -> [String: Any] {
+            try answer(["op": "install", "staged": stage.absoluteString, "target": target.absoluteString,
+                "expected": ["kind": "absent"], "expectedDownloadSha256": expected], installer: true)
+        }
+        _ = try await selected.call(download(stage))
+        XCTAssertEqual(try answer(["op": "sha256File", "uri": stage.absoluteString])["value"] as? String, checksum)
+
+        XCTAssertNotNil(try install(String(repeating: "0", count: 64))["error"])
+        XCTAssertFalse(FileManager.default.fileExists(atPath: target.path))
+        if !FileManager.default.fileExists(atPath: stage.path) { _ = try await selected.call(download(stage)) }
+
+        XCTAssertEqual((try install(checksum)["value"] as? [String: Any])?["status"] as? String, "installed")
+        XCTAssertEqual(try answer(["op": "sha256File", "uri": target.absoluteString])["value"] as? String, checksum)
+        XCTAssertEqual(try Data(contentsOf: target), bytes)
+
+        XCTAssertNotNil(try answer(["op": "readBytes", "uri": target.absoluteString])["error"])
+        XCTAssertThrowsError(try files.submit(json(["op": "sha256", "base64": bytes.base64EncodedString()])))
+        await selected.cancel()
+    }
+
     func testCancelHeldUploadRetainsSDKCopyUntilCallbackDrainsThenRetiresOnlyOwnedCopy() async throws {
         let bytes = Data("upload held by SDK".utf8), source = documents.appendingPathComponent("attachments/task.txt")
         try bytes.write(to: source)

@@ -695,6 +695,19 @@ final class NativeTaskAttachmentDownloadTests: XCTestCase {
         XCTAssertEqual(try Data(contentsOf: editor.url), checkpoint); XCTAssertFalse(FileManager.default.fileExists(atPath: target.path))
         XCTAssertNil(try store.readAvailability()); XCTAssertEqual(try files(cache), [])
     }
+    func testTaskFileWithAKnownSizeOverTheLimitIsAnsweredAsTooLarge() async throws {
+        let fixtureRoot = root!; defer { root = fixtureRoot }
+        for backend in ["webdav", "cloud"] {
+            root = fixtureRoot.appendingPathComponent("large-" + backend, isDirectory: true)
+            try await seed(backend: backend); remote.bytes = Data(count: 8_388_609); try replaceSelected367 { $0["size"] = 8_388_609 }
+            let original = try rows(), checkpoint = try Data(contentsOf: editor.url), live = host(); _ = try await live.start()
+            let reply = try object(await live.downloadTaskAttachmentV5(requestJSON: request()))
+            XCTAssertEqual(reply["status"] as? String, "too-large", backend); XCTAssertEqual(reply["attachmentId"] as? String, attachmentID, backend)
+            XCTAssertEqual(try rows(), original, backend); XCTAssertEqual(try Data(contentsOf: editor.url), checkpoint, backend)
+            XCTAssertFalse(FileManager.default.fileExists(atPath: target.path), backend)
+            XCTAssertEqual(try store.readAvailability()?.operations.count, 0, backend); XCTAssertEqual(try files(cache), [], backend); await live.close()
+        }
+    }
     func testSelfHostedTaskResponseCapRefusesWithoutSourceOrMetadataPublication() async throws {
         try await seed(backend: "cloud"); remote.bytes = Data(count: 8_388_609)
         let original = try rows(), settings = try Data(contentsOf: manifest), checkpoint = try Data(contentsOf: editor.url)
@@ -758,7 +771,7 @@ final class NativeTaskAttachmentDownloadTests: XCTestCase {
         }
         for _ in 0..<2 {
             do { _ = try await live.foregroundSync(command: "projectAttachmentDownload", requestJSON: input); XCTFail("Same-URI available Project download must refuse before IO") }
-            catch { XCTAssertEqual(error.localizedDescription, "Foreground sync could not be confirmed") }
+            catch { XCTAssertEqual(error.localizedDescription, "The Project download ended before anything was saved.") }
             try assertPreserved()
 
 
@@ -774,7 +787,7 @@ final class NativeTaskAttachmentDownloadTests: XCTestCase {
         let coldInput = try json(["projectId": projectID, "attachmentId": attachmentID, "revision": coldRevision])
         workBefore = fileWork; installsBefore = installerWork; secretsBefore = secretWork
         do { _ = try await cold.foregroundSync(command: "projectAttachmentDownload", requestJSON: coldInput); XCTFail("Cold same-URI available Project download must refuse before IO") }
-        catch { XCTAssertEqual(error.localizedDescription, "Foreground sync could not be confirmed") }
+        catch { XCTAssertEqual(error.localizedDescription, "The Project download ended before anything was saved.") }
         let coldFresh = try object(await cold.call("projectAttachmentEditOptions", argumentsJSON: json([json(["projectId": projectID])])))
         XCTAssertEqual(coldFresh["revision"] as? String, coldRevision)
         _ = try await cold.call("setAreaFilter", argumentsJSON: json([sameSelection]))
@@ -802,6 +815,20 @@ final class NativeTaskAttachmentDownloadTests: XCTestCase {
         _ = try await live.finishAttachmentDraftDiscardV3(expectedSession: checkpoint.sessionID, requestId: discardID)
         XCTAssertEqual(try inode(target), identity); XCTAssertEqual(try Data(contentsOf: target), bytes); XCTAssertEqual(try rows(), original)
     }
+    func testSelfHostedTaskDownloadThatFailsAnswersAndASecondTapWorks() async throws {
+        try await seed(backend: "cloud")
+        let original = try rows(), live = host(); _ = try await live.start()
+        let input = try request()
+        TaskDownloadHTTPProtocol.set(hostname, nil)
+        let offline = try object(await live.downloadTaskAttachmentV5(requestJSON: input)); XCTAssertEqual(offline["status"] as? String, "unavailable")
+        TaskDownloadHTTPProtocol.set(hostname, remote); remote.status = 503
+        let refused = try object(await live.downloadTaskAttachmentV5(requestJSON: input)); XCTAssertEqual(refused["status"] as? String, "unavailable")
+        XCTAssertEqual(try rows(), original); XCTAssertFalse(FileManager.default.fileExists(atPath: target.path))
+        remote.status = 200
+        let second = try object(await live.downloadTaskAttachmentV5(requestJSON: input))
+        XCTAssertEqual(second["status"] as? String, "draftAvailable"); XCTAssertEqual(try Data(contentsOf: target), bytes)
+    }
+
     func test404PreservesCheckpointAndSameIdentityColdRetrySucceeds() async throws {
         try await seed(); remote.status = 404
         let original = try rows(), settings = try Data(contentsOf: manifest), checkpoint = try Data(contentsOf: editor.url)

@@ -2147,7 +2147,7 @@ final class NativeForegroundWebDAVTests: XCTestCase {
             do {
                 _ = try await host.foregroundSync(command: "projectAttachmentDownload", requestJSON: json(input))
                 XCTFail("The native owned preflight must refuse stale and non-live selections")
-            } catch { XCTAssertEqual(error.localizedDescription, "Foreground sync could not be confirmed") }
+            } catch { XCTAssertEqual(error.localizedDescription, "The Project download ended before anything was saved.") }
             XCTAssertEqual(remote.recorded.count, requests); XCTAssertEqual(try rows(), before); XCTAssertEqual(try Data(contentsOf: manifest), saved)
             let summary = try await host.projectFileAvailabilitySummary(); XCTAssertEqual(summary, "null")
         }
@@ -2223,13 +2223,34 @@ final class NativeForegroundWebDAVTests: XCTestCase {
         do {
             _ = try await host.foregroundSync(command: "projectAttachmentDownload", requestJSON: json(conflictInput))
             XCTFail("A conflicting present target must refuse before the native cached path can fall through")
-        } catch { XCTAssertEqual(error.localizedDescription, "Foreground sync could not be confirmed") }
+        } catch { XCTAssertEqual((error as? CoreHostProjectDownloadEndedUnsaved)?.cause, .fileInTheWay, "\(error)") }
         XCTAssertEqual(remote.recorded.count, requestStart, "Existing managed targets are proved locally, never overwritten by a GET")
         XCTAssertEqual(try Data(contentsOf: conflict.target), foreignBytes); XCTAssertEqual(try inode(conflict.target), conflictInode)
         XCTAssertEqual(try inode(matching.target), matchedInode)
         XCTAssertNil(try projectDownloadAttachment(conflict)["deletedAt"])
         try assertDownloadPreservation(rows: before, projects: oldProjects, selected: conflict.projectID)
         try assertProjectDownloadMarker([], cached: 1); assertNativeCredentialObservation(); await host.close()
+    }
+
+    func testProjectDownloadDuringASyncIsRefusedAsBusyAndWorksAfterTheSync() async throws {
+        try await seed(); let setup = core(); try await openAndTest(setup); try await save(setup); await setup.close()
+        let fixture = try seedProjectDownload(); remote.seed(fixture.remotePath, bytes: fixture.bytes)
+        let host = try projectCore(); _ = try await host.start()
+        let input = try json(await projectDownloadInput(host, fixture)), before = try projectDownloadAttachment(fixture)
+        let gate = remote.holdNextRequest(), finished = ForegroundFlag()
+        let sync = Task { defer { finished.set() }; return try await host.foregroundSync(command: "syncStored", requestJSON: "{}") }
+        XCTAssertEqual(gate.reached.wait(timeout: .now() + 30), .success, "The sync must reach the network")
+        do { _ = try await host.foregroundSync(command: "projectAttachmentDownload", requestJSON: input); XCTFail("Expected a refusal") }
+        catch { XCTAssertEqual((error as? CoreHostProjectDownloadEndedUnsaved)?.cause, .busy, "\(error)") }
+        XCTAssertFalse(finished.isSet, "The answer comes while the sync still runs")
+        XCTAssertEqual(try json(projectDownloadAttachment(fixture)), try json(before)); XCTAssertFalse(FileManager.default.fileExists(atPath: fixture.target.path))
+        gate.release.signal()
+        let synced = try object(await sync.value)
+        XCTAssertEqual((synced["value"] as? [String: Any])?["success"] as? Bool, true, "The refused download leaves the sync intact")
+        XCTAssertEqual(try markers("v1.4.2/ios-project-download-ended").map { ($0["context"] as? [String: String])?["outcome"] }, ["refused"])
+        let answer = try await command(host, "projectAttachmentDownload", try await projectDownloadInput(host, fixture))
+        XCTAssertEqual(answer["status"] as? String, "available"); XCTAssertEqual(try Data(contentsOf: fixture.target), fixture.bytes)
+        await host.close()
     }
 
     func testProjectDownloadLostCommitAcknowledgementReconcilesColdWithoutRefetch() async throws {

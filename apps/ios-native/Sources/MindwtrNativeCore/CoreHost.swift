@@ -213,6 +213,12 @@ public struct CoreHostProjectFileAddRecovery: LocalizedError, Sendable {
     public var errorDescription: String? { "A pending Project file operation needs Retry or Stop." }
 }
 
+public struct CoreHostProjectDownloadEndedUnsaved: LocalizedError, Sendable {
+    public enum Cause: Sendable { case busy, fileInTheWay, other }
+    public let cause: Cause
+    init(_ cause: Cause = .other) { self.cause = cause }
+    public var errorDescription: String? { "The Project download ended before anything was saved." }
+}
 public struct CoreHostProjectFileAvailabilityRecovery: LocalizedError, Sendable {
     public var errorDescription: String? { "A pending Project download needs Retry or Stop download." }
 }
@@ -2035,7 +2041,18 @@ public final class CoreHost: @unchecked Sendable {
 
 
     public func foregroundSync(command: String, requestJSON: String) async throws -> String {
-        try await afterSettingsSave { try await self.foregroundSyncOnce(command: command, requestJSON: requestJSON) }
+        do { return try await afterSettingsSave { try await self.foregroundSyncOnce(command: command, requestJSON: requestJSON) } }
+        catch where command == "projectAttachmentDownload" && (error is CancellationError || error is CoreHostProjectDownloadEndedUnsaved) {
+            await logProjectDownloadEndedUnsaved(outcome: Task.isCancelled ? "left" : "refused")
+            throw error as? CoreHostProjectDownloadEndedUnsaved ?? CoreHostProjectDownloadEndedUnsaved()
+        }
+    }
+
+    private func logProjectDownloadEndedUnsaved(outcome: String) async {
+        _ = try? await perform(reminderOwned: true) { [self] in
+            try $0.call("logLine", argumentsJSON: json(["Native iOS project download ended before its save",
+                try json(["releaseCheck": "v1.4.2/ios-project-download-ended", "outcome": outcome])]))
+        }
     }
 
     public func syncTurnOpen() async -> Bool {
@@ -4129,6 +4146,8 @@ private final class Engine: @unchecked Sendable {
         }
     }
     private var projectDownloadTurn: ProjectDownloadTurn?
+    private var projectDownloadChangedNothing = false
+    private var projectDownloadEndCause = CoreHostProjectDownloadEndedUnsaved.Cause.other
 
     private var projectDownloadAcknowledgedTurn: ProjectDownloadTurn?
     #if DEBUG
@@ -11474,7 +11493,7 @@ private final class Engine: @unchecked Sendable {
                       let status = reply["status"] as? String else { throw Self.taskDownloadFailure }
                 if ["unavailable", "generation-conflict"].contains(status) {
                     guard Set(reply.keys) == Set(["version", "requestId", "status"]), turn.receipt == nil, !turn.callbackUsed else { throw Self.taskDownloadFailure }
-                    return try taskDownloadKnown(status, request)
+                    return try taskDownloadKnown(status == "unavailable" && !cloudKit && Self.exceedsDownloadLimit(selected) ? "too-large" : status, request)
                 }
                 let resolvedJSON: String, resource: NativeAttachmentDraftStore.AvailabilityResource
                 if status == "prepared" {
@@ -27611,6 +27630,8 @@ private final class Engine: @unchecked Sendable {
         case "Native iOS stopped waiting for a notification answer":
             valid = Self.clientDiagnostic(context, "v1.4.2/ios-notification-unanswered", fixed: ["outcome": "released"],
                                           tokens: ["alarms", "waitMs"])
+        case "Native iOS project download ended before its save":
+            valid = Self.clientDiagnostic(context, "v1.4.2/ios-project-download-ended", tokens: ["outcome"])
         case "Native iOS settings waited for sync":
             valid = Self.clientDiagnostic(context, "v1.4.1/ios-settings-wait-for-sync")
         case "Native iOS unlocked screen read before startup sync":
@@ -31274,6 +31295,9 @@ private final class Engine: @unchecked Sendable {
             if (try? changeSyncEngineIdle()) != true { throw Self.changeSyncDeferred }
         }
         var cancelSettled = false
+        projectDownloadChangedNothing = command == "projectAttachmentDownload"
+        projectDownloadEndCause = .other
+        defer { projectDownloadChangedNothing = false }
         do {
             try denyCleanupOwner()
             guard ["syncSettings", "openSyncSettings", "closeSyncSettings", "selectSyncBackend", "saveSyncBackend", "connectDropbox", "disconnectDropbox", "syncNow", "testSyncConnection", "syncStored", "syncResume", "syncLeave", "syncChange", "syncPush", "syncPull", "archiveRetention", "projectAttachmentDownload", "runSyncEncryptionAction",
@@ -31283,6 +31307,7 @@ private final class Engine: @unchecked Sendable {
                   Self.validMissingFilesAnswer(command, requestObject, pickedBookmark: nil, directory: false),
                   started, !closed, lockFD >= 0, !recoveryActivationPending else { throw Self.foregroundSyncFailure }
             if let reason = try foregroundSyncBusyReason() {
+                projectDownloadEndCause = .busy
                 throw CoreHostRejection(message: "NOT_READY: Sync is busy (\(reason))")
             }
             guard let runtime = context else { throw Self.foregroundSyncFailure }
@@ -31362,6 +31387,7 @@ private final class Engine: @unchecked Sendable {
                     let result = try downloadProjectFile(requestJSON: requestJSON, storage: storage, config: saved, cancellation: cancellation)
                     return try Self.ownedJSON(["ok": true, "value": Self.projectObject(result)])
                 }
+                projectDownloadChangedNothing = false
             }
             if command == "runSyncEncryptionAction" {
                 try Self.validateEncryptionUnlockRequest(requestJSON)
@@ -31399,9 +31425,16 @@ private final class Engine: @unchecked Sendable {
             if NativeSyncTurnCancellation.isClean(error, command: command, cleanupOwed: cleanupOwed, settled: cancelSettled) {
                 throw CancellationError()
             }
+            if projectDownloadEndedUnsaved { throw CoreHostProjectDownloadEndedUnsaved(projectDownloadEndCause) }
             if !cleanupOwed, error is CoreHostRejection { throw error }
             throw cleanupOwed ? Self.cleanupFailure : Self.foregroundSyncFailure
         }
+    }
+
+    private var projectDownloadEndedUnsaved: Bool {
+        projectDownloadChangedNothing && started && !closed && lockFD >= 0 && !recoveryActivationPending && !cleanupOwed && context != nil
+            && pending == nil && projectDownloadTurn == nil && projectAvailabilityTurn == nil && projectFileAddTurn == nil
+            && retainedOrdinaryTurn == nil && ((try? ownedJournalIsAbsent()) ?? false)
     }
 
     private func requireNoSyncForSettings() throws {
@@ -32224,7 +32257,8 @@ private final class Engine: @unchecked Sendable {
             guard Self.ownedEqual(originalURI, mapped) else { throw Self.foregroundSyncFailure }
             proofSelected["fileHash"] = proof.sha256
         }
-        try relocatedFileOpenProof(proof, selected: proofSelected); try rowOwner()
+        if cached { projectDownloadEndCause = .fileInTheWay }
+        try relocatedFileOpenProof(proof, selected: proofSelected); projectDownloadEndCause = .other; try rowOwner()
         let turn = ProjectAvailabilityTurn(targetURI: mapped, requireOwner: rowOwner, readStorage: { names in
             try rowOwner()
             guard !names.isEmpty, names.count <= Self.taskDownloadConfigKeys.count,
@@ -32244,7 +32278,7 @@ private final class Engine: @unchecked Sendable {
             }
             scheduleAttachmentIdle(immediate: true)
         }
-        writesAllowed = true
+        writesAllowed = true; projectDownloadChangedNothing = false
         let result = try invoke(cached ? "projectAttachmentCachedAvailability" : "iosForegroundSync",
             arguments: cached ? (webdav && selected["fileHash"] == nil
                 ? [input, mapped, try Self.ownedJSON(["sha256": proof.sha256, "size": proof.size])] : [input, mapped]) : ["projectAttachmentDownload", requestJSON, callback, mapped], localCancellation: cancellation)
@@ -33230,6 +33264,7 @@ private final class Engine: @unchecked Sendable {
         try faults?.journalWrite?()
         #endif
         try requireProjectDownloadTurn(strict: false)
+        projectDownloadChangedNothing = false
         pending = command; turn.command = command; turn.unacknowledged = true
         do { try DurableFile.write(data, to: journalURL, privateDraft: true) }
         catch {
@@ -33288,6 +33323,22 @@ private final class Engine: @unchecked Sendable {
         guard captured.source.sha256 == hash, captured.source.size == size.int64Value else { throw Self.projectDownloadFailure }
         return try Self.ownedJSON(["kind": "prepared-source", "sourceToken": turn.sourceToken!])
     }
+    private func projectFileExceedsDownloadLimit(_ project: String, _ attachment: String) throws -> Bool {
+        guard let encoded = try projectAvailabilityOptionalRow(project)?["attachments"] as? String,
+              let items = try NativeJSON.jsonObject(with: Data(encoded.utf8)) as? [[String: Any]],
+              let selected = items.first(where: { $0["id"] as? String == attachment }) else { return false }
+        return Self.exceedsDownloadLimit(selected)
+    }
+    private static func exceedsDownloadLimit(_ attachment: [String: Any]) -> Bool {
+        guard let size = attachment["size"], isInteger(size) else { return false }
+        return (size as? NSNumber)?.int64Value ?? 0 > 8_388_608
+    }
+    private func projectFileTooLargeAnswer(_ cancellation: NativeAttachmentCancellation) throws -> String {
+        let key = "attachments.tooLargeToDownload"
+        let labels = try Self.projectObject(invoke("strings", arguments: [Self.ownedJSON([key])], localCancellation: cancellation))
+        guard let message = labels["strings"].flatMap({ $0 as? [String: Any] })?[key] as? String else { throw Self.projectDownloadFailure }
+        return try Self.ownedJSON(["status": "unavailable", "message": message, "update": NSNull()])
+    }
     private func downloadProjectFile(requestJSON: String, storage: NativeDeviceKV, config: [(String, String?)], cancellation: NativeAttachmentCancellation) throws -> String {
         let original = try Self.projectObject(requestJSON, maximum: 128 * 1024)
         guard Set(original.keys) == Set(["projectId", "attachmentId", "revision"]), let project = original["projectId"] as? String,
@@ -33299,6 +33350,7 @@ private final class Engine: @unchecked Sendable {
         guard dropbox || url?.isEmpty == false else { throw Self.projectDownloadFailure }
         let backend = dropbox ? "dropbox" : config[0].1 == "webdav" ? "webdav" : "cloud"
         let operation = backend == "webdav" ? "webdav-project-download" : dropbox ? "dropbox-project-download" : "selfhosted-project-download"
+        if try projectFileExceedsDownloadLimit(project, attachment) { return try projectFileTooLargeAnswer(cancellation) }
         let turn = try captureProjectDownloadTurn(command: nil)
         projectDownloadAcknowledgedTurn = nil
         do {
@@ -33328,6 +33380,8 @@ private final class Engine: @unchecked Sendable {
             try observeProjectDownloadCredential(turn)
             try requireProjectDownloadTurn(strict: true)
             let baseline = try projectDownloadFile(.snapshotBaseline(attachmentID: attachment, targetURI: target), turn: turn, cancellation: cancellation)
+            if baseline["kind"] as? String == "present", let hash = try Self.projectObject(attachmentJSON, maximum: 1_000_000)["fileHash"] as? String,
+               baseline["sha256"] as? String != hash.lowercased() { projectDownloadEndCause = .fileInTheWay }
             guard baseline["kind"] as? String == "noOwnedGeneration", baseline["targetURI"] as? String == target,
                   Set(baseline.keys) == Set(["kind", "targetURI", "absence"]), let absence = baseline["absence"] as? [String: Any],
                   ["leafAbsent", "managedDirectoryAbsent"].contains(absence["kind"] as? String ?? "") else { throw Self.projectDownloadFailure }
@@ -33351,7 +33405,7 @@ private final class Engine: @unchecked Sendable {
             } else { preparedSource = try Self.projectObject(invoke("iosProjectFilePrepareAvailability", arguments: [preparationInput, callbackValue], localCancellation: cancellation)) }
             turn.preparing = false
             try requireProjectDownloadTurn(strict: true)
-            if backend == "webdav" || dropbox, let status = preparedSource["status"] as? String, status != "prepared" {
+            if let status = preparedSource["status"] as? String, status != "prepared" {
                 guard preparedSource["version"] as? Int == 1, preparedSource["requestId"] as? String == id,
                       !turn.callbackUsed, turn.source == nil, turn.receipt == nil else { throw Self.projectDownloadFailure }
                 if ["unavailable", "generation-conflict"].contains(status) {
@@ -33362,7 +33416,7 @@ private final class Engine: @unchecked Sendable {
                     projectDownloadTurn = nil
                     return try Self.ownedJSON(result)
                 }
-                guard status == "unrecoverable", Set(preparedSource.keys) == Set(["version", "requestId", "status", "attachmentJSON"]),
+                guard status == "unrecoverable", backend != "cloud", Set(preparedSource.keys) == Set(["version", "requestId", "status", "attachmentJSON"]),
                       let unavailableJSON = preparedSource["attachmentJSON"] as? String else { throw Self.projectDownloadFailure }
                 let unavailable = try Self.projectObject(unavailableJSON, maximum: 1_000_000)
                 guard let stamp = unavailable["updatedAt"] as? String, unavailable["deletedAt"] as? String == stamp,
@@ -33410,7 +33464,10 @@ private final class Engine: @unchecked Sendable {
             if turn.command == nil {
                 if let receipt = turn.receipt {
                     do { try turn.jobs.retireProviderSource(receipt, requireOwner: { try self.requireProjectDownloadTurn(strict: false) }); turn.receipt = nil }
-                    catch { _ = try? invoke("attachmentDraftAcknowledged", arguments: [operation, "cleanup-pending"]) }
+                    catch {
+                        projectDownloadChangedNothing = false
+                        _ = try? invoke("attachmentDraftAcknowledged", arguments: [operation, "cleanup-pending"])
+                    }
                 }
                 projectDownloadTurn = nil
             } else {
