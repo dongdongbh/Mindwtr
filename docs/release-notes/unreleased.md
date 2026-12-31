@@ -82,3 +82,4 @@ Changes collected since the latest stable release.
 - Android: when you open Projects from Menu, the "…" of a project now opens its menu. Before, nothing happened unless Projects was in the bottom bar. Use it to move the project up or down, or to another area.
 - Android, adding a task: with large text or a long language such as German, the Save buttons no longer break in the middle of a word or lose part of their text. A button that does not fit goes to the next line. The title is no longer cut off at the top.
 - Desktop, Process Inbox: a date that you picked for Start later or Incubate is no longer saved when you then choose something else or skip the item. This happened only with "Allow scheduling during processing" on.
+- Desktop, Process Inbox: in Guided mode, the person and the follow-up date stay when you go back from Delegate and choose Delegate again.

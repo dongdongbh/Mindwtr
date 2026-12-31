@@ -1326,6 +1326,23 @@ describe('InboxProcessor', () => {
         expect(updates.description).toBeUndefined();
     });
 
+    it('keeps the person and the follow-up date after Back and Delegate again', () => {
+        const view = renderInboxProcessor();
+        fireEvent.click(view.getByRole('button', { name: /process\.btn/i }));
+        fireEvent.click(view.getByText('process.refineNext'));
+        fireEvent.click(view.getByText('process.yesActionable'));
+        fireEvent.click(view.getByText('process.moreThanOneStepNo'));
+        fireEvent.click(view.getByText('process.takesLonger'));
+        fireEvent.click(view.getByText('process.delegate'));
+        fireEvent.change(view.getByPlaceholderText('process.delegateWhoPlaceholder'), { target: { value: 'Alex' } });
+        fireEvent.change(view.getByLabelText('process.delegateFollowUpLabel'), { target: { value: '2027-03-23' } });
+        fireEvent.click(view.getByLabelText('common.back'));
+        fireEvent.click(view.getByText('process.delegate'));
+
+        expect(view.getByPlaceholderText('process.delegateWhoPlaceholder')).toHaveValue('Alex');
+        expect(view.getByLabelText('process.delegateFollowUpLabel')).not.toHaveValue('');
+    });
+
     it('offers AI clarify in the guided refine step when AI is on (#1022)', () => {
         const { getByRole } = renderInboxProcessor({
             settings: { ai: { enabled: true, provider: 'openai' } },

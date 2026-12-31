@@ -710,8 +710,6 @@ export function useInboxProcessingController({
     }, [goToStep, twoMinuteFirst]);
 
     const handleDelegate = useCallback(() => {
-        setDelegateWho('');
-        setDelegateFollowUp('');
         goToStep('delegate');
     }, [goToStep]);
 
