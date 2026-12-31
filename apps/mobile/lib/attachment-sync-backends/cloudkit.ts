@@ -2,7 +2,7 @@ import { createMobileCloudKitAttachmentSync, type AppData } from '@mindwtr/core'
 import { deleteCloudKitAttachmentAssets, fetchCloudKitAttachmentAsset, isCloudKitAttachmentNotFoundError,
     saveCloudKitAttachmentAsset } from '../cloudkit-sync';
 import { computeAttachmentFileHash, getLocalAttachmentPresence, getAttachmentByteSize, getAttachmentsDir,
-    logAttachmentWarn, markAttachmentPresenceReconciled, readAttachmentBytesForUpload, readFileAsBytes,
+    logAttachmentInfo, logAttachmentWarn, markAttachmentPresenceReconciled, readAttachmentBytesForUpload,
     statAttachmentFile, writeBytesSafely, getWebdavDownloadBackoff, setWebdavDownloadBackoff, clearWebdavDownloadBackoff } from '../attachment-sync-utils';
 import { createAttachmentDownloadStagePath, deleteAttachmentDownloadStageBestEffort, installStagedAttachmentDownload,
     migrateAttachmentsLocallyBeforeSync, runMobileAttachmentLifecycle } from './common';
@@ -20,10 +20,10 @@ export const syncCloudKitAttachments = async (
             getLocalAttachmentPresence: (...args) => getLocalAttachmentPresence(...args),
             getAttachmentByteSize: (...args) => getAttachmentByteSize(...args),
             getAttachmentsDir: () => getAttachmentsDir(),
+            logAttachmentInfo: (...args) => logAttachmentInfo(...args),
             logAttachmentWarn: (...args) => logAttachmentWarn(...args),
             markAttachmentPresenceReconciled: () => markAttachmentPresenceReconciled(),
             readAttachmentBytesForUpload: (...args) => readAttachmentBytesForUpload(...args),
-            readFileAsBytes: (...args) => readFileAsBytes(...args),
             statAttachmentFile: (...args) => statAttachmentFile(...args),
             writeBytesSafely: (...args) => writeBytesSafely(...args),
             getWebdavDownloadBackoff: (...args) => getWebdavDownloadBackoff(...args),
