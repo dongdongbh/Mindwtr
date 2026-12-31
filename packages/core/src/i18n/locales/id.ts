@@ -3417,7 +3417,7 @@ export const idOverrides: Record<string, string> = {
     'settings.syncFileLockActivationBusy': 'Operasi Mindwtr lain masih menggunakan Sinkronisasi File. Tunggu selesai, lalu jalankan Sinkronkan sekarang lagi.',
     'settings.syncFileLockCleanupDeferred': 'Sinkronisasi selesai, tetapi folder sinkronisasi masih terkunci. Mulai ulang Mindwtr sebelum menyinkronkan lagi.',
     'settings.syncFileLockUnavailable': 'Mindwtr tidak dapat mengunci folder sinkronisasi ini dengan aman. Pilih lagi foldernya, mulai ulang atau perbarui Mindwtr, atau gunakan WebDAV.',
-    'settings.syncFolderMissing': "Folder sinkronisasi tidak ditemukan. Sambungkan drive-nya, atau pilih lagi foldernya di Pengaturan › Sinkronisasi.",
+    'settings.syncFolderMissing': "Folder sinkronisasi tidak ditemukan. Sambungkan drive-nya, buat lagi foldernya, atau pilih folder lain di Pengaturan › Sinkronisasi.",
     'settings.syncEncryptionCleanupDeferred': 'Perubahan enkripsi selesai. Kunci sementara masih ada di lokasi sinkronisasi dan akan kedaluwarsa sendiri. Tidak perlu mencoba lagi.',
     'settings.syncEncryptionFileCleanupDeferred': 'Perubahan enkripsi selesai, tetapi folder sinkronisasi masih terkunci. Mulai ulang Mindwtr sebelum menyinkronkan lagi. Jangan ulangi perubahan ini.',
     'shareCard.title': "Refleksi mingguan saya",

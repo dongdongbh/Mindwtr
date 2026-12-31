@@ -2859,7 +2859,7 @@ fn normalize_sync_dir(input: &str) -> PathBuf {
     path
 }
 
-const SYNC_FOLDER_MISSING_ERROR: &str = "The sync folder cannot be found. Connect its drive, or choose the folder again in Settings > Sync.";
+const SYNC_FOLDER_MISSING_ERROR: &str = "The sync folder cannot be found. Connect its drive, make the folder again, or choose another one in Settings > Sync.";
 
 fn sync_dir_identity(path: &Path) -> PathBuf {
     let resolved = path
@@ -2884,8 +2884,19 @@ fn missing_sync_dir_error(path: &Path) -> String {
     }
 }
 
+fn is_missing_saved_sync_dir(candidate: &Path, saved: Option<&str>) -> bool {
+    !candidate.exists() && is_saved_sync_dir(candidate, saved)
+}
+
+fn sync_dir_to_save(candidate: &PathBuf, saved: Option<&str>) -> Result<Option<PathBuf>, String> {
+    if is_missing_saved_sync_dir(candidate, saved) {
+        return Ok(None);
+    }
+    validate_sync_dir(candidate).map(Some)
+}
+
 fn sync_dir_from_choice(candidate: &PathBuf, saved: Option<&str>) -> Result<PathBuf, String> {
-    if !candidate.exists() && is_saved_sync_dir(candidate, saved) {
+    if is_missing_saved_sync_dir(candidate, saved) {
         return Err(missing_sync_dir_error(candidate));
     }
     validate_sync_dir(candidate)
@@ -3044,7 +3055,15 @@ pub(crate) fn set_sync_path(
     sync_path: String,
 ) -> Result<serde_json::Value, String> {
     let config_path = get_config_path(&app);
-    let sanitized_path = resolve_sync_dir(&app, Some(sync_path))?;
+    let candidate = normalize_sync_dir(sync_path.trim());
+    let saved = saved_sync_path(&app)?;
+    let Some(sanitized_path) = sync_dir_to_save(&candidate, saved.as_deref())? else {
+        return Ok(serde_json::json!({
+            "success": true,
+            "path": saved,
+            "icloud": is_icloud_path(&candidate)
+        }));
+    };
     probe_sync_dir(&sanitized_path)?;
 
     let icloud = is_icloud_path(&sanitized_path);
@@ -6331,6 +6350,30 @@ mod tests {
             Err(SYNC_FOLDER_MISSING_ERROR.to_string())
         );
         assert!(!real.join("Sync").exists());
+    }
+
+    #[test]
+    fn the_saved_address_can_be_put_back_while_its_folder_is_missing() {
+        let drive = tempfile::tempdir().expect("drive");
+        let drive = drive.path().canonicalize().unwrap();
+        let folder = drive.join("Sync/mindwtr");
+        let saved = folder.to_string_lossy().to_string();
+
+        assert_eq!(sync_dir_to_save(&folder, Some(&saved)), Ok(None));
+        assert!(!drive.join("Sync").exists());
+
+        let other = drive.join("other");
+        assert_eq!(
+            sync_dir_to_save(&other, Some(&saved)),
+            Ok(Some(other.clone()))
+        );
+        assert!(other.is_dir());
+
+        fs::create_dir_all(&folder).expect("the folder comes back");
+        assert_eq!(
+            sync_dir_to_save(&folder, Some(&saved)),
+            Ok(Some(folder.clone()))
+        );
     }
 
     #[test]

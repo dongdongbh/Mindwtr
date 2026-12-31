@@ -333,7 +333,7 @@ describe('App', () => {
         }, 20_000);
 
         it('reports a missing sync folder once, not at each automatic sync, and again after it came back', async () => {
-            const missing = 'The sync folder cannot be found. Connect its drive, or choose the folder again in Settings > Sync.';
+            const missing = 'The sync folder cannot be found. Connect its drive, make the folder again, or choose another one in Settings > Sync.';
             const sync = vi.spyOn(SyncService, 'performSync').mockResolvedValue({ success: false, error: missing });
             vi.spyOn(SyncService, 'getPersistedSyncConfigurationSnapshot').mockResolvedValue({
                 backend: 'file', syncPath: '/gone', webdav: { url: '' }, cloud: { url: '' }, cloudProvider: 'selfhosted',

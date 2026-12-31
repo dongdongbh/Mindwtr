@@ -1029,7 +1029,7 @@ export const nlOverrides: Record<string, string> = {
         'settings.syncFileLockActivationBusy': 'Een andere Mindwtr-bewerking gebruikt nog Bestandssynchronisatie. Wacht daarop en voer daarna weer Nu synchroniseren uit.',
         'settings.syncFileLockCleanupDeferred': 'Synchronisatie voltooid, maar de synchronisatiemap is nog vergrendeld. Start Mindwtr opnieuw voordat je weer synchroniseert.',
         'settings.syncFileLockUnavailable': 'Mindwtr kan deze synchronisatiemap niet veilig vergrendelen. Selecteer de map opnieuw, herstart of werk Mindwtr bij, of gebruik WebDAV.',
-        'settings.syncFolderMissing': "De synchronisatiemap is niet gevonden. Sluit de schijf aan of kies de map opnieuw in Instellingen › Synchronisatie.",
+        'settings.syncFolderMissing': "De synchronisatiemap is niet gevonden. Sluit de schijf aan, maak de map opnieuw aan of kies een andere map in Instellingen › Synchronisatie.",
         'settings.syncEncryptionCleanupDeferred': 'De versleutelingswijziging is klaar. Er blijft een tijdelijke vergrendeling op de synchronisatielocatie die vanzelf verloopt. Opnieuw proberen hoeft niet.',
         'settings.syncEncryptionFileCleanupDeferred': 'De versleutelingswijziging is klaar, maar de synchronisatiemap is nog vergrendeld. Start Mindwtr opnieuw voordat je weer synchroniseert. Herhaal de wijziging niet.',
         "settings.syncEncryptionUpgradeUseLocal": "Upgraden met deze lokale bibliotheek",

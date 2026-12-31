@@ -2935,7 +2935,7 @@ export const koOverrides: Record<string, string> = {
         'settings.syncFileLockActivationBusy': '다른 Mindwtr 작업이 아직 파일 동기화 중입니다. 기다린 뒤 지금 동기화를 다시 실행하세요.',
         'settings.syncFileLockCleanupDeferred': '동기화는 완료되었지만 동기화 폴더가 아직 잠겨 있습니다. 다시 동기화하기 전에 Mindwtr를 다시 시작하세요.',
         'settings.syncFileLockUnavailable': 'Mindwtr가 이 동기화 폴더를 안전하게 잠글 수 없습니다. 다시 선택하거나 Mindwtr를 재시작 또는 업데이트하거나 WebDAV를 사용하세요.',
-        'settings.syncFolderMissing': "동기화 폴더를 찾을 수 없습니다. 해당 드라이브를 연결하거나 설정 › 동기화에서 폴더를 다시 선택하세요.",
+        'settings.syncFolderMissing': "동기화 폴더를 찾을 수 없습니다. 해당 드라이브를 연결하거나, 폴더를 다시 만들거나, 설정 › 동기화에서 다른 폴더를 선택하세요.",
         'settings.syncEncryptionCleanupDeferred': '암호화 변경이 완료되었습니다. 동기화 위치에 임시 잠금이 남아 있지만 저절로 만료됩니다. 다시 시도할 필요 없습니다.',
         'settings.syncEncryptionFileCleanupDeferred': '암호화 변경은 완료되었지만 동기화 폴더가 아직 잠겨 있습니다. 다시 동기화하기 전에 Mindwtr를 다시 시작하세요. 변경을 반복하지 마세요.',
         "settings.syncEncryptionUpgradeUseLocal": "이 로컬 라이브러리로 업그레이드",

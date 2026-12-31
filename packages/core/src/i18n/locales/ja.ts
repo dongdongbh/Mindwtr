@@ -3452,7 +3452,7 @@ export const jaOverrides: Record<string, string> = {
         'settings.syncFileLockActivationBusy': '別の Mindwtr の処理がまだフォルダ同期を使っています。待ってからもう一度「今すぐ同期」を実行してください。',
         'settings.syncFileLockCleanupDeferred': '同期は完了しましたが、同期フォルダがロックされたままです。次に同期する前に Mindwtr を再起動してください。',
         'settings.syncFileLockUnavailable': 'Mindwtr はこの同期フォルダを安全にロックできません。選び直すか、Mindwtr を再起動・更新するか、WebDAV を使ってください。',
-        'settings.syncFolderMissing': "同期フォルダが見つかりません。そのドライブを接続するか、「設定 › 同期」でフォルダを選び直してください。",
+        'settings.syncFolderMissing': "同期フォルダが見つかりません。そのドライブを接続するか、フォルダを作り直すか、「設定 › 同期」で別のフォルダを選んでください。",
         'settings.syncEncryptionCleanupDeferred': '暗号化の変更は完了しました。同期先に一時ロックが残っていますが、自動で期限切れになります。やり直す必要はありません。',
         'settings.syncEncryptionFileCleanupDeferred': '暗号化の変更は完了しましたが、同期フォルダがロックされたままです。次に同期する前に Mindwtr を再起動してください。変更は繰り返さないでください。',
         'shareCard.title': "今週の振り返り",

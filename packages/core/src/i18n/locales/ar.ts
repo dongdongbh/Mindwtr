@@ -1926,7 +1926,7 @@ export const arOverrides: Record<string, string> = {
         'settings.syncFileLockActivationBusy': 'لا تزال عملية أخرى في Mindwtr تستخدم مزامنة الملفات. انتظرها، ثم شغّل «مزامنة الآن» مجددًا.',
         'settings.syncFileLockCleanupDeferred': 'انتهت المزامنة، لكن مجلد المزامنة لا يزال مقفلًا. أعد تشغيل Mindwtr قبل المزامنة مرة أخرى.',
         'settings.syncFileLockUnavailable': 'لا يستطيع Mindwtr قفل مجلد المزامنة هذا بأمان. حدده مجددًا، أو أعد تشغيل Mindwtr أو حدّثه، أو استخدم WebDAV.',
-        'settings.syncFolderMissing': "لا يمكن العثور على مجلد المزامنة. وصّل محرك الأقراص الخاص به، أو حدد المجلد مجددًا في الإعدادات › المزامنة.",
+        'settings.syncFolderMissing': "لا يمكن العثور على مجلد المزامنة. وصّل محرك الأقراص الخاص به، أو أنشئ المجلد مجددًا، أو حدد مجلدًا آخر في الإعدادات › المزامنة.",
         'settings.syncEncryptionCleanupDeferred': 'اكتمل تغيير التشفير. يبقى قفل مؤقت في موقع المزامنة وتنتهي صلاحيته تلقائيًا. لا داعي للمحاولة مجددًا.',
         'settings.syncEncryptionFileCleanupDeferred': 'اكتمل تغيير التشفير، لكن مجلد المزامنة لا يزال مقفلًا. أعد تشغيل Mindwtr قبل المزامنة مرة أخرى. لا تكرر التغيير.',
         'settings.syncEncryptionAbandon': 'التخلي عن الإعداد',

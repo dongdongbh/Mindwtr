@@ -1993,7 +1993,7 @@ export const ptOverrides: Record<string, string> = {
         'settings.syncFileLockActivationBusy': 'Outra operação do Mindwtr ainda está usando a sincronização de arquivos. Aguarde e execute Sincronizar agora de novo.',
         'settings.syncFileLockCleanupDeferred': 'A sincronização terminou, mas a pasta de sincronização ainda está bloqueada. Reinicie o Mindwtr antes de sincronizar novamente.',
         'settings.syncFileLockUnavailable': 'O Mindwtr não consegue bloquear esta pasta de sincronização com segurança. Selecione-a de novo, reinicie ou atualize o Mindwtr, ou use o WebDAV.',
-        'settings.syncFolderMissing': "A pasta de sincronização não foi encontrada. Conecte a unidade dela ou escolha a pasta de novo em Configurações › Sincronização.",
+        'settings.syncFolderMissing': "A pasta de sincronização não foi encontrada. Conecte a unidade dela, crie a pasta de novo ou escolha outra em Configurações › Sincronização.",
         'settings.syncEncryptionCleanupDeferred': 'A alteração de criptografia terminou. Um bloqueio temporário ficou no local de sincronização e expira sozinho. Não é preciso tentar de novo.',
         'settings.syncEncryptionFileCleanupDeferred': 'A alteração de criptografia terminou, mas a pasta de sincronização ainda está bloqueada. Reinicie o Mindwtr antes de sincronizar novamente. Não repita a alteração.',
         "settings.syncEncryptionUpgradeUseLocal": "Atualizar usando esta biblioteca local",

@@ -3356,6 +3356,7 @@ export class SyncService {
             SyncService.fileWatcherPath = watchPath;
             SyncService.fileWatcherBackend = backend;
         } catch (error) {
+            SyncService.watcherWaitsForSyncFolder = true;
             logSyncWarning('Failed to start sync file watcher', withoutWatchedPath(error));
         }
     }

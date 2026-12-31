@@ -1923,7 +1923,7 @@ export const plOverrides: Record<string, string> = {
         'settings.syncFileLockActivationBusy': 'Inna operacja Mindwtr nadal korzysta z synchronizacji plików. Poczekaj na nią, a potem znów uruchom Synchronizuj teraz.',
         'settings.syncFileLockCleanupDeferred': 'Synchronizacja zakończona, ale folder synchronizacji nadal jest zablokowany. Uruchom ponownie Mindwtr przed kolejną synchronizacją.',
         'settings.syncFileLockUnavailable': 'Mindwtr nie może bezpiecznie zablokować tego folderu synchronizacji. Wybierz go ponownie, uruchom ponownie lub zaktualizuj Mindwtr albo użyj WebDAV.',
-        'settings.syncFolderMissing': "Nie można znaleźć folderu synchronizacji. Podłącz jego dysk albo wybierz folder ponownie w sekcji Ustawienia › Synchronizacja.",
+        'settings.syncFolderMissing': "Nie można znaleźć folderu synchronizacji. Podłącz jego dysk, utwórz folder ponownie albo wybierz inny w sekcji Ustawienia › Synchronizacja.",
         'settings.syncEncryptionCleanupDeferred': 'Zmiana szyfrowania jest gotowa. Tymczasowa blokada została w miejscu synchronizacji i wygaśnie sama. Nie trzeba ponawiać.',
         'settings.syncEncryptionFileCleanupDeferred': 'Zmiana szyfrowania jest gotowa, ale folder synchronizacji nadal jest zablokowany. Uruchom ponownie Mindwtr przed kolejną synchronizacją. Nie powtarzaj tej zmiany.',
         "settings.syncEncryptionUpgradeUseLocal": "Zaktualizuj, używając tej lokalnej biblioteki",

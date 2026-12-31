@@ -1899,7 +1899,7 @@ export const hiOverrides: Record<string, string> = {
         'settings.syncFileLockActivationBusy': 'Mindwtr की कोई अन्य प्रक्रिया अब भी फ़ाइल सिंक उपयोग कर रही है। प्रतीक्षा करें, फिर "अभी सिंक करें" दोबारा चलाएँ।',
         'settings.syncFileLockCleanupDeferred': 'सिंक पूरा हुआ, लेकिन सिंक फ़ोल्डर अब भी लॉक है। दोबारा सिंक करने से पहले Mindwtr फिर से शुरू करें।',
         'settings.syncFileLockUnavailable': 'Mindwtr इस सिंक फ़ोल्डर को सुरक्षित रूप से लॉक नहीं कर सकता। इसे फिर से चुनें, Mindwtr को फिर से शुरू या अपडेट करें, या WebDAV उपयोग करें।',
-        'settings.syncFolderMissing': "सिंक फ़ोल्डर नहीं मिला। उसकी ड्राइव कनेक्ट करें, या सेटिंग्स › सिंक में फ़ोल्डर फिर से चुनें।",
+        'settings.syncFolderMissing': "सिंक फ़ोल्डर नहीं मिला। उसकी ड्राइव कनेक्ट करें, फ़ोल्डर फिर से बनाएँ, या सेटिंग्स › सिंक में दूसरा फ़ोल्डर चुनें।",
         'settings.syncEncryptionCleanupDeferred': 'एन्क्रिप्शन बदलाव पूरा हुआ। सिंक स्थान पर एक अस्थायी लॉक रहता है और अपने आप समाप्त हो जाता है। फिर कोशिश की ज़रूरत नहीं।',
         'settings.syncEncryptionFileCleanupDeferred': 'एन्क्रिप्शन बदलाव पूरा हो गया है, लेकिन सिंक फ़ोल्डर अब भी लॉक है। दोबारा सिंक करने से पहले Mindwtr फिर से शुरू करें। बदलाव दोहराएँ नहीं।',
         "settings.syncEncryptionUpgradeUseLocal": "इस स्थानीय लाइब्रेरी का उपयोग करके अपग्रेड करें",

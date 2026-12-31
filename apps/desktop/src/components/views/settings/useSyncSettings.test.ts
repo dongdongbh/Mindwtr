@@ -616,7 +616,7 @@ describe('useSyncSettings cloud token validation', () => {
     });
 
     it('says in the language of the app that the sync folder is missing, for Test folder and Sync now', async () => {
-        const missing = 'The sync folder cannot be found. Connect its drive, or choose the folder again in Settings > Sync.';
+        const missing = 'The sync folder cannot be found. Connect its drive, make the folder again, or choose another one in Settings > Sync.';
         const text = 'Der Sync-Ordner wurde nicht gefunden.';
         languageMocks.t.mockImplementation((key: string) => (key === 'settings.syncFolderMissing' ? text : key));
         vi.mocked(SyncService.testSyncPath).mockRejectedValueOnce(missing);

@@ -3370,7 +3370,7 @@ export const huOverrides: Record<string, string> = {
     'settings.syncFileLockActivationBusy': 'Egy másik Mindwtr-művelet még használja a fájlszinkronizálást. Várja meg, majd futtassa újra a Szinkronizálás most műveletet.',
     'settings.syncFileLockCleanupDeferred': 'A szinkronizálás kész, de a szinkronizálási mappa még zárolva van. Újabb szinkronizálás előtt indítsa újra a Mindwtr-t.',
     'settings.syncFileLockUnavailable': 'A Mindwtr nem tudja biztonságosan zárolni ezt a szinkronizálási mappát. Válassza ki újra, indítsa újra vagy frissítse a Mindwtr-t, vagy használjon WebDAV-ot.',
-    'settings.syncFolderMissing': "A szinkronizálási mappa nem található. Csatlakoztassa a meghajtóját, vagy válassza ki újra a mappát a Beállítások › Szinkronizálás menüben.",
+    'settings.syncFolderMissing': "A szinkronizálási mappa nem található. Csatlakoztassa a meghajtóját, hozza létre újra a mappát, vagy válasszon másikat a Beállítások › Szinkronizálás menüben.",
     'settings.syncEncryptionCleanupDeferred': 'A titkosítási módosítás kész. Egy ideiglenes zárolás a szinkronizálási helyen marad, és magától lejár. Nem kell újra próbálkoznia.',
     'settings.syncEncryptionFileCleanupDeferred': 'A titkosítási módosítás kész, de a szinkronizálási mappa még zárolva van. Újabb szinkronizálás előtt indítsa újra a Mindwtr-t. Ne ismételje meg a módosítást.',
     'shareCard.title': 'Heti gondolataim',

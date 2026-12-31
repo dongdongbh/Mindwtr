@@ -3370,7 +3370,7 @@ export const esOverrides: Record<string, string> = {
 'settings.syncFileLockActivationBusy': "Otra operación de Mindwtr sigue usando la sincronización de archivos. Espera y ejecuta Sincronizar ahora otra vez.",
 'settings.syncFileLockCleanupDeferred': "La sincronización terminó, pero la carpeta de sincronización sigue bloqueada. Reinicia Mindwtr antes de volver a sincronizar.",
 'settings.syncFileLockUnavailable': "Mindwtr no puede bloquear esta carpeta de sincronización de forma segura. Selecciónala de nuevo, reinicia o actualiza Mindwtr, o usa WebDAV.",
-'settings.syncFolderMissing': "No se encuentra la carpeta de sincronización. Conecta su unidad o selecciona la carpeta de nuevo en Ajustes › Sincronizar.",
+'settings.syncFolderMissing': "No se encuentra la carpeta de sincronización. Conecta su unidad, vuelve a crear la carpeta o selecciona otra en Ajustes › Sincronizar.",
 'settings.syncEncryptionCleanupDeferred': "El cambio de cifrado terminó. Queda un bloqueo temporal en la ubicación de sincronización que caducará solo. No hace falta reintentar.",
 'settings.syncEncryptionFileCleanupDeferred': "El cambio de cifrado terminó, pero la carpeta de sincronización sigue bloqueada. Reinicia Mindwtr antes de volver a sincronizar. No repitas el cambio.",
 'shareCard.title': "Mi reflexión semanal",
