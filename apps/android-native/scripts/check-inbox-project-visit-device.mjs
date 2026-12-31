@@ -262,10 +262,14 @@ try {
     check(itemTitle(nodes) === undefined || itemTitle(nodes) === `${names.item}${TYPED}`, '(f) Delete returns to the item with Undo and the line that the project is no longer available');
     await sleep(1500);
     check(!core('read', pullDatabase('undo')).projectDeleted, '(f) Undo restores the project');
-    check(!link(await screen()), '(f) Undo does not choose the project by itself');
+    nodes = await screen();
+    check(!unavailable(nodes) && Boolean(link(nodes)) && chosen(nodes, en['taskEdit.projectLabel'], names.project), '(f) Undo takes the line away and chooses the project again without a tap');
+    await device.revealNode((now) => withDescription(now, section), 'the section after Undo', false);
+    check(chosen(await screen(), en['taskEdit.sectionLabel'], names.section), '(f) the section is chosen again too');
+    await device.revealNode((now) => tagged(now, 'process-title'), 'the title after Undo');
+    check(itemTitle(await screen()) === `${names.item}${TYPED}`, '(f) the typed title is still there after Undo');
     check(visits('project-closed') === 1, '(f) the log has "Process Inbox project visit ended" with project-closed');
 
-    await chooseProject();
     await visit();
     await projectAction(en['projects.complete'], (now) => onProject(now) && !button(now, en['projects.complete']), 'the completed project');
     press('KEYCODE_BACK');
