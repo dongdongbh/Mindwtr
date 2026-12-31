@@ -5491,6 +5491,20 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         }
     }
 
+    func openExternalLink(_ url: URL) -> OpenURLAction.Result {
+        guard workspaceAdmissionsOpen, let scheme = url.scheme?.lowercased() else { return .discarded }
+        if NativeMarkdownLinkURL.systemSchemes.contains(scheme) { return .systemAction }
+        guard NativeMarkdownLinkURL.appSchemes.contains(scheme) else { return .discarded }
+        let original = url.absoluteString
+        Task {
+            await NativeNoteAppLink.open(original, surface: "markdown", admission: { self.workspaceAdmissionsOpen }) { opened in
+                await recordNoteAppHandoff(opened ? "opened" : "failed", surface: "markdown", scheme: scheme)
+                if !opened { NativeNoteAppLink.showFailure(original, labels: strings, admission: { self.workspaceAdmissionsOpen }) }
+            }
+        }
+        return .handled
+    }
+
     private func openAskedLink(_ href: String, type: String, surface: String, success: String) async {
         guard workspaceAdmissionsOpen else { return }
         var opened = false

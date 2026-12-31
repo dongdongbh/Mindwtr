@@ -49858,6 +49858,27 @@ extension FoundationUITests {
         XCTAssertFalse(app.buttons.matching(deadline).firstMatch.exists)
     }
 
+    func testANoteAppLinkInAChecklistLineSaysThatNoAppOpensIt() throws {
+        #if !targetEnvironment(simulator)
+        throw XCTSkip("A device can have the note app")
+        #else
+        continueAfterFailure = false
+        let app = uiApp()
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seedDocument(tasks: [seedTask("line-link", "Line link", status: "next",
+            ["isFocusedToday": true, "checklist": [["id": "line", "title": "[plan](obsidian://open?vault=Plan)", "isCompleted": false]]])]))]
+        app.launch(); defer { app.terminate() }
+        boardEnabled(app.buttons["tab-focus"], timeout: 40); boardTap(app, "tab-focus")
+        boardEnabled(app.buttons["task-title-line-link"], timeout: 30)
+        let open = app.buttons["task-inline-checklist-line-link"].firstMatch
+        if open.waitForExistence(timeout: 3) { open.tap() }
+        let line = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'task-inline-checklist-toggle-line-link-'")).firstMatch
+        XCTAssertTrue(line.waitForExistence(timeout: 10))
+        let link = app.links["plan"].firstMatch
+        if link.exists { link.tap() } else { line.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 66, dy: 22)).tap() }
+        XCTAssertTrue(app.alerts.buttons["Copy link"].waitForExistence(timeout: 10), "A link that no app opens says so")
+        #endif
+    }
+
     func testMonthDayListLeavesTheTappedDayVisible() {
         continueAfterFailure = false
         let app = uiApp(), first = Calendar(identifier: .gregorian).dateInterval(of: .month, for: Date())!

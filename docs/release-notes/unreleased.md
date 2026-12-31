@@ -90,3 +90,4 @@ Changes collected since the latest stable release.
 - iPhone and iPad: in the day and week views of Calendar, the deadline of a future repeat is no longer dimmed. VoiceOver no longer calls it a button.
 - iPhone and iPad: in the month view of Calendar, the list of a day no longer covers the day you tapped, and its last rows no longer run over the edge of the list.
 - iPhone and iPad: in an open task, the Repeat row now shows its whole text on more lines. Before, a long rule ended with "…".
+- iPhone and iPad: a link to a note app, such as Obsidian, in a checklist line of a list now says so when no app can open it. Before, nothing happened.

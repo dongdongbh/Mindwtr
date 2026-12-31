@@ -3775,17 +3775,7 @@ struct TaskCard: View {
             } else { return .discarded }
             return .handled
         }
-        if let scheme = url.scheme?.lowercased(), NativeMarkdownLinkURL.appSchemes.contains(scheme),
-           let original = NativeMarkdownLinkURL.originalHref(url, runs: meta.object("description").objects("inline")) {
-            Task {
-                await NativeNoteAppLink.open(original, surface: "markdown", admission: { model.workspaceAdmissionsOpen }) { opened in
-                    await model.recordNoteAppHandoff(opened ? "opened" : "failed", surface: "markdown", scheme: scheme)
-                    if !opened { NativeNoteAppLink.showFailure(original, labels: model.strings, admission: { model.workspaceAdmissionsOpen }) }
-                }
-            }
-            return .handled
-        }
-        return NativeMarkdownLinkURL.systemSchemes.contains(url.scheme?.lowercased() ?? "") ? .systemAction : .discarded
+        return model.openExternalLink(url)
     }
 
     private var focusBlockedReason: String {
