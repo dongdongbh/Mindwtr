@@ -26,9 +26,11 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentWidth
@@ -83,6 +85,7 @@ fun Modifier.windowScrim(color: Color): Modifier {
     }
     var origin by remember { mutableStateOf(IntOffset.Zero) }
     var window by remember { mutableStateOf(IntSize.Zero) }
+    val bars = sideBars(WindowInsets.navigationBars, placed = LocalDialogPlace.current != null)
     return onPlaced { placed ->
         val root = placed.findRootCoordinates()
         origin = root.localPositionOf(placed, Offset.Zero).round()
@@ -96,7 +99,13 @@ fun Modifier.windowScrim(color: Color): Modifier {
             layout(constraints.maxWidth, constraints.maxHeight) { placeable.place(-shift.x, -shift.y) }
         }
         .background(color)
+        .padding(bars.asPaddingValues())
+        .consumeWindowInsets(bars)
 }
+
+
+internal fun sideBars(navigation: WindowInsets, placed: Boolean): WindowInsets =
+    if (placed) WindowInsets(0, 0, 0, 0) else navigation.only(WindowInsetsSides.Horizontal)
 
 
 @Composable
