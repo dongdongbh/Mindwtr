@@ -8,6 +8,7 @@ import { createMobileAttachmentFiles } from './mobile-attachment-files';
 import { createMobileAttachmentCommon, type MobileAttachmentCommonHost } from './mobile-attachment-common';
 import { createMobileAttachmentAvailability } from './mobile-attachment-availability';
 import { SYNC_BACKEND_KEY } from './sync-storage-keys';
+import { setSha256HexProvider } from './attachment-hash';
 import { defaultSyncCryptoPrimitives } from './sync-crypto';
 import { createMobileCloudKitAttachmentSync, type MobileCloudKitAttachmentAssetPort } from './mobile-cloudkit-attachment-sync';
 import { createMemoryFileSystem, createMemoryStorage, createRecordingLog, MANAGED } from './__fixtures__/mobile-attachment-fakes';
@@ -121,6 +122,7 @@ describe('shared CloudKit attachment sync', () => {
                 if (bytes.length >= REMOTE.length) throw new Error('Attachment file exceeds the bridge byte limit');
                 return bytes;
             };
+            setSha256HexProvider(async () => { throw new Error('Attachment file exceeds the bridge byte limit'); });
             let data = document(attachment({ uri: '', localStatus: 'missing', cloudKey: 'cloudkit:attachment-1', fileHash: hash(REMOTE) }));
             const syncAfterFiveMinutes = async () => {
                 vi.setSystemTime(Date.now() + 5 * 60_000);
@@ -142,6 +144,7 @@ describe('shared CloudKit attachment sync', () => {
             expect(await f.availability.ensureAttachmentAvailable(row())).toMatchObject({ uri: TARGET, localStatus: 'available' });
             expect(f.memory.read(TARGET)).toEqual(REMOTE);
         } finally {
+            setSha256HexProvider(null);
             vi.useRealTimers();
         }
     });

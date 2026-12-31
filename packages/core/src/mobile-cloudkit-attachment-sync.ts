@@ -218,6 +218,7 @@ export const createMobileCloudKitAttachmentSync = ({ files, common, cloudKit }: 
                     stagedUri = createAttachmentDownloadStagePath(attachmentsDir, attachment);
                     reportProgress(attachment.id, 'download', 0, attachment.size ?? 0, 'active');
                     const metadata = await fetchCloudKitAttachmentAsset(recordName, stagedUri, { signal });
+                    const expectedStagedHash = await computeAttachmentFileHash(stagedUri) ?? undefined;
                     installerOwnsStage = true;
                     const installed = await installStagedAttachmentDownload({
                         attachment,
@@ -225,6 +226,7 @@ export const createMobileCloudKitAttachmentSync = ({ files, common, cloudKit }: 
                         targetPath: targetUri,
                         expectation,
                         signal,
+                        expectedStagedHash,
                         replaceUnlinkedFile: !options.activationProbe,
                     });
                     if (!installed) return false;
