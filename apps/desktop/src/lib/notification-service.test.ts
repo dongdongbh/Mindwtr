@@ -686,6 +686,20 @@ describe('desktop reminders after a long pause', () => {
             expect(tries).toHaveBeenCalledTimes(4);
         });
 
+        it('tries 4 times and then waits for the next start when notifications are switched off for Mindwtr', async () => {
+            setTasks([taskDue('Call Ana', 1)]);
+            await openApp();
+            const show = vi.fn();
+            const askPermission = vi.fn(() => 'denied');
+            vi.stubGlobal('Notification', Object.defineProperty(show, 'permission', { get: askPermission }));
+            await vi.advanceTimersByTimeAsync(30 * 60_000);
+            expect(askPermission).toHaveBeenCalledTimes(4);
+            expect(show).not.toHaveBeenCalled();
+            await reopenAfter(60);
+            await vi.advanceTimersByTimeAsync(30 * 60_000);
+            expect(logMock.logInfo.mock.calls.filter(([message]) => message === 'Desktop reminder fired')).toHaveLength(8);
+        });
+
         it('still shows a missed reminder when the stored list of shown reminders is damaged', async () => {
             for (const shown of ['x', 5, null, [1, null, ['a'], [{}, 'b']]]) {
                 delivered.mockClear();

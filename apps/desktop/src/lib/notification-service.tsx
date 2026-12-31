@@ -31,6 +31,8 @@ import { invokeNative } from './tauri-invoke';
 import { logInfo, logWarn } from './app-log';
 import { isAppLocked } from './app-lock';
 
+type NotificationResult = 'sent' | 'refused' | 'maybe-shown';
+
 const deliveredReminders = new Map<string, number>();
 const refusedReminders = new Map<string, { fireAt: number; tries: number }>();
 const advanceObservedByTask = new Set<string>();
@@ -66,6 +68,7 @@ const LINUX_NOTIFICATION_ERROR_TYPES = [
     'unsupported_install',
     'unsupported_platform',
 ] as const;
+const ERRORS_AFTER_POSSIBLE_DELIVERY = new Set(['delivery_timeout', 'protocol_error', 'unknown']);
 
 
 const LONG_PAUSE_MS = 5 * 60_000;
@@ -164,7 +167,7 @@ export function resolveDueRepeatToFire(
     return chosen;
 }
 
-type PendingReminder = { reminder: string; entityId: string; fireAt: Date; advanceKey?: string; deliver: () => Promise<boolean> };
+type PendingReminder = { reminder: string; entityId: string; fireAt: Date; advanceKey?: string; deliver: () => Promise<NotificationResult> };
 
 function markReminderDelivered(entityId: string, fireAt: Date, followsLocalTime: boolean | undefined): string | null {
     const time = followsLocalTime
@@ -184,13 +187,13 @@ function logRefusedReminders(outcome: 'refused' | 'shown-later', count: number):
     } });
 }
 
-function rememberOutcome(reminders: PendingReminder[], shown: boolean): void {
+function rememberOutcome(reminders: PendingReminder[], result: NotificationResult): void {
     if (!started) return;
     const refusedBefore = reminders.filter(({ reminder }) => refusedReminders.has(reminder)).length;
-    if (shown) {
+    if (result !== 'refused') {
         if (refusedBefore === 0) return;
         for (const { reminder } of reminders) refusedReminders.delete(reminder);
-        logRefusedReminders('shown-later', refusedBefore);
+        if (result === 'sent') logRefusedReminders('shown-later', refusedBefore);
     } else {
         for (const { reminder, fireAt, advanceKey } of reminders) {
             const tries = (refusedReminders.get(reminder)?.tries ?? 0) + 1;
@@ -335,7 +338,7 @@ function classifyLinuxNotificationError(error: unknown): string {
 }
 
 
-async function handleLinuxNotification(title: string, body?: string, tag?: string): Promise<boolean | null> {
+async function handleLinuxNotification(title: string, body?: string, tag?: string): Promise<NotificationResult | null> {
     if (!isTauriRuntime() || (!isLinuxRuntime() && !isFlatpakRuntime())) return null;
 
     const flatpak = isFlatpakRuntime();
@@ -355,20 +358,19 @@ async function handleLinuxNotification(title: string, body?: string, tag?: strin
                 outcome: 'submitted',
             },
         });
-        return true;
+        return 'sent';
     } catch (error) {
+        const errorType = classifyLinuxNotificationError(error);
         void logWarn('Linux desktop notification delivery failed', {
             scope: 'notification',
             extra: {
                 backend,
                 outcome: 'failed',
-                errorType: classifyLinuxNotificationError(error),
+                errorType,
             },
         });
+        return ERRORS_AFTER_POSSIBLE_DELIVERY.has(errorType) ? 'maybe-shown' : 'refused';
     }
-
-
-    return false;
 }
 
 
@@ -406,7 +408,7 @@ async function sendReplacingNotification(title: string, body: string | undefined
 }
 
 
-async function sendNotification(title: string, body?: string, tag?: string): Promise<boolean> {
+async function sendNotification(title: string, body?: string, tag?: string): Promise<NotificationResult> {
 
 
     if (isAppLocked()) {
@@ -418,19 +420,19 @@ async function sendNotification(title: string, body?: string, tag?: string): Pro
 
     if (await sendWindowsPackagedNotification(title, body, tag)) {
         logNotificationSent('windows-packaged');
-        return true;
+        return 'sent';
     }
 
     if (tag && await sendReplacingNotification(title, body, tag)) {
         logNotificationSent('replacing');
-        return true;
+        return 'sent';
     }
 
     if (tauriNotificationApi?.sendNotification) {
         try {
             tauriNotificationApi.sendNotification({ title, body });
             logNotificationSent('plugin');
-            return true;
+            return 'sent';
         } catch (error) {
             logNotificationFailed('plugin', error);
 
@@ -443,12 +445,12 @@ async function sendNotification(title: string, body?: string, tag?: string): Pro
             const options = { ...(body ? { body } : {}), ...(tag ? { tag, renotify: true } : {}) } as NotificationOptions;
             new Notification(title, Object.keys(options).length > 0 ? options : undefined);
             logNotificationSent('web');
-            return true;
+            return 'sent';
         } catch (error) {
             logNotificationFailed('web', error);
         }
     }
-    return false;
+    return 'refused';
 }
 
 
@@ -537,10 +539,10 @@ function checkDueAndNotify(afterStart = false) {
         if (!reminder) return;
         pending.push({ reminder, entityId: task.id, fireAt: repeat.scheduledAt, deliver: async () => {
             logReminderFired('due-repeat', repeat.scheduledAt.toISOString());
-            const sent = await sendNotification(task.title, buildDesktopTaskNotificationBody(task, 'due-repeat', tr), getTaskReminderNotificationTag(task.id));
-            if (sent && repeat.dateOnly) void logInfo('Date-only reminder delivered', { scope: 'notifications', force: true,
+            const result = await sendNotification(task.title, buildDesktopTaskNotificationBody(task, 'due-repeat', tr), getTaskReminderNotificationTag(task.id));
+            if (result === 'sent' && repeat.dateOnly) void logInfo('Date-only reminder delivered', { scope: 'notifications', force: true,
                 extra: { releaseCheck: 'v1.3.9/date-only-reminders', outcome: 'delivered' } });
-            return sent;
+            return result;
         } });
     });
 
@@ -573,14 +575,14 @@ function checkDueAndNotify(afterStart = false) {
                 if (announcedTimePassed && !request.data.reminderSelection) continue;
                 const message = task && announcedTimePassed ? buildDesktopTaskNotificationBody(task, kind, tr) : request.message;
                 pending.push({ reminder, entityId: taskId, fireAt: request.fireAt, advanceKey: request.key, deliver: async () => {
-                    const sent = await sendNotification(request.title, message, getReminderNotificationTag(request.key));
-                    if (sent && request.data.dateOnly === 'true') void logInfo('Date-only reminder delivered', { scope: 'notifications', force: true,
+                    const result = await sendNotification(request.title, message, getReminderNotificationTag(request.key));
+                    if (result === 'sent' && request.data.dateOnly === 'true') void logInfo('Date-only reminder delivered', { scope: 'notifications', force: true,
                         extra: { releaseCheck: 'v1.3.9/date-only-reminders', outcome: 'delivered' } });
-                    if (sent && request.data.reminderSelection) void logInfo('Selective task reminder delivered', { scope: 'notifications', force: true,
+                    if (result === 'sent' && request.data.reminderSelection) void logInfo('Selective task reminder delivered', { scope: 'notifications', force: true,
                         extra: { releaseCheck: 'v1.3.9/selective-task-reminder', outcome: 'delivered' } });
-                    if (sent) void logInfo('Advance reminder delivered', { scope: 'notifications', force: true,
+                    if (result === 'sent') void logInfo('Advance reminder delivered', { scope: 'notifications', force: true,
                         extra: { releaseCheck: request.data.kind === 'task-start-advance' ? 'v1.3.8/start-advance-reminder' : 'v1.3.8/due-advance-reminder', outcome: 'delivered' } });
-                    return sent;
+                    return result;
                 } });
                 continue;
             }
@@ -588,12 +590,12 @@ function checkDueAndNotify(afterStart = false) {
             if (!reminder) continue;
             pending.push({ reminder, entityId: taskId, fireAt: request.fireAt, deliver: async () => {
                 logReminderFired('task', fireIso);
-                const sent = await sendNotification(request.title, request.message, getReminderNotificationTag(request.key));
-                if (sent && request.data.dateOnly === 'true') void logInfo('Date-only reminder delivered', { scope: 'notifications', force: true,
+                const result = await sendNotification(request.title, request.message, getReminderNotificationTag(request.key));
+                if (result === 'sent' && request.data.dateOnly === 'true') void logInfo('Date-only reminder delivered', { scope: 'notifications', force: true,
                     extra: { releaseCheck: 'v1.3.9/date-only-reminders', outcome: 'delivered' } });
-                if (sent && request.data.reminderSelection) void logInfo('Selective task reminder delivered', { scope: 'notifications', force: true,
+                if (result === 'sent' && request.data.reminderSelection) void logInfo('Selective task reminder delivered', { scope: 'notifications', force: true,
                     extra: { releaseCheck: 'v1.3.9/selective-task-reminder', outcome: 'delivered' } });
-                return sent;
+                return result;
             } });
         } else if (projectId) {
             const reminder = markReminderDelivered(projectId, request.fireAt, request.followsLocalTime);
@@ -608,7 +610,7 @@ function checkDueAndNotify(afterStart = false) {
     }
 
     const deliver = (reminder: PendingReminder) => {
-        void reminder.deliver().then((shown) => rememberOutcome([reminder], shown));
+        void reminder.deliver().then((result) => rememberOutcome([reminder], result));
     };
     if (afterLongPause) {
         const { shown, combined } = selectRemindersAfterPause(pending);
@@ -617,7 +619,7 @@ function checkDueAndNotify(afterStart = false) {
                 translator,
                 combined.length === 1 ? 'notifications.moreCameDueSingular' : 'notifications.moreCameDue',
                 { values: { count: combined.length } },
-            ), undefined, getReminderNotificationTag('combined')).then((sent) => rememberOutcome(combined, sent));
+            ), undefined, getReminderNotificationTag('combined')).then((result) => rememberOutcome(combined, result));
         }
         shown.forEach(deliver);
         void logInfo('Reminders checked after a pause', { scope: 'notification', force: true, extra: {
@@ -675,8 +677,8 @@ function checkDueAndNotify(afterStart = false) {
         const isDue = daysSinceReviewDay === 0 ? reviewAt <= now : reviewAt > lookbackFrom;
         if (isDue && weeklyReviewSentOnDate !== reviewDateKey) {
             weeklyReviewSentOnDate = reviewDateKey;
-            void sendNotification(text('digest.weeklyReviewTitle', 'Weekly review'), text('digest.weeklyReviewBody', 'Open Mindwtr to review and reset your week.')).then((shown) => {
-                if (!shown || !started) return;
+            void sendNotification(text('digest.weeklyReviewTitle', 'Weekly review'), text('digest.weeklyReviewBody', 'Open Mindwtr to review and reset your week.')).then((result) => {
+                if (result === 'refused' || !started) return;
                 weeklyReviewShownOnDate = reviewDateKey;
                 rememberCheck(Date.now(), true);
             });
