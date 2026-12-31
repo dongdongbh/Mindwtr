@@ -1,9 +1,10 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
 import { useTaskStore, type Project } from '@mindwtr/core';
 
 import { LanguageProvider } from '../../../contexts/language-context';
+import { runAfterTaskEditExit } from '../../Task/task-edit-session';
 import { ProjectDetailsFields } from './ProjectDetailsFields';
 
 const translations: Record<string, string> = {
@@ -237,6 +238,29 @@ describe('ProjectDetailsFields', () => {
 
         fireEvent.change(startInput, { target: { value: '2026-10-05' } });
         expect(onStartDateChange).toHaveBeenCalledWith('2026-10-05');
+    });
+
+    it.each([
+        ['start date', 'Start Date', '12/25/27', 'onStartDateChange', '2027-12-25'],
+        ['cleared review time', 'task.aria.reviewTime', '', 'onReviewAtChange', '2027-01-06'],
+    ] as const)('saves a typed %s before the page changes from the menu or the app quits', (_name, label, typed, callback, saved) => {
+        useTaskStore.setState({ settings: { dateFormat: 'mdy' } });
+        const steps: string[] = [];
+        render(
+            <LanguageProvider>
+                <ProjectDetailsFields
+                    {...defaultProps}
+                    reviewAtValue="2027-01-06T09:30"
+                    {...{ [callback]: (value: string) => steps.push(value) }}
+                />
+            </LanguageProvider>
+        );
+        const field = screen.getByLabelText(label);
+        act(() => field.focus());
+        fireEvent.change(field, { target: { value: typed } });
+        act(() => runAfterTaskEditExit(() => steps.push('leaves')));
+
+        expect(steps).toEqual([saved, 'leaves']);
     });
 
     it('renders Project color as the last field in the project details grid', () => {
