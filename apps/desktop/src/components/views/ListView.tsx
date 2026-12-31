@@ -307,7 +307,6 @@ const ListViewContent = memo(function ListViewContent({ title, statusFilter }: L
         sequentialProjectFirstTasks,
         tasksById,
         tokenCounts,
-        nextCount,
     } = useListViewOptimizations(
         tasks,
         baseTasks,
@@ -1112,7 +1111,6 @@ const ListViewContent = memo(function ListViewContent({ title, statusFilter }: L
 
     const showFilters = ['next', 'all', 'done', 'waiting', 'someday', 'inbox', 'reference'].includes(statusFilter);
     const isInbox = statusFilter === 'inbox';
-    const isNextView = statusFilter === 'next';
     const isWaitingView = statusFilter === 'waiting';
     const showQuickAdd = isInbox;
 
@@ -1308,8 +1306,6 @@ const ListViewContent = memo(function ListViewContent({ title, statusFilter }: L
                                 className={cn(VIEW_FILTER_INPUT, 'toolbar-row__search')}
                             />
                         )}
-                        showNextCount={isNextView}
-                        nextCount={nextCount}
                         taskCount={filteredTasks.length}
                         scopeLabel={isInbox ? t('projects.allAreas') : undefined}
                         hasFilters={hasFilters}

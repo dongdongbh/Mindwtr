@@ -13,8 +13,6 @@ type ListHeaderProps = {
     title: string;
     primaryActions?: ReactNode;
     search?: ReactNode;
-    showNextCount: boolean;
-    nextCount: number;
     taskCount: number;
     scopeLabel?: string;
     hasFilters: boolean;
@@ -46,8 +44,6 @@ export function ListHeader({
     title,
     primaryActions,
     search,
-    showNextCount,
-    nextCount,
     taskCount,
     scopeLabel,
     hasFilters,
@@ -99,16 +95,7 @@ export function ListHeader({
 
     return (
         <PageHeader
-            title={(
-                <>
-                    {title}
-                    {showNextCount && (
-                        <span className="tabular-nums ml-2 align-baseline text-base font-medium text-muted-foreground">
-                            ({nextCount})
-                        </span>
-                    )}
-                </>
-            )}
+            title={title}
             toolbar={(
                 <ViewChrome>
                     <Toolbar>

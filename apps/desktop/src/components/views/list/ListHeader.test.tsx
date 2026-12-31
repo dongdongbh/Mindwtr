@@ -66,8 +66,6 @@ describe('ListHeader', () => {
         const header = (sortBy: 'default' | 'timeEstimate') => (
             <ListHeader
                 title="Next"
-                showNextCount={false}
-                nextCount={0}
                 taskCount={3}
                 hasFilters={false}
                 filterSummaryLabel=""
@@ -107,8 +105,6 @@ describe('ListHeader', () => {
         render(
             <ListHeader
                 title="Focus"
-                showNextCount={false}
-                nextCount={0}
                 taskCount={3}
                 hasFilters={false}
                 filterSummaryLabel=""
@@ -139,8 +135,6 @@ describe('ListHeader', () => {
         render(
             <ListHeader
                 title="Aguardando"
-                showNextCount={false}
-                nextCount={0}
                 taskCount={12}
                 hasFilters={false}
                 filterSummaryLabel=""
@@ -167,8 +161,6 @@ describe('ListHeader', () => {
         render(
             <ListHeader
                 title="Focus"
-                showNextCount={false}
-                nextCount={0}
                 taskCount={3}
                 hasFilters={false}
                 filterSummaryLabel=""
@@ -195,8 +187,6 @@ describe('ListHeader', () => {
         const renderHeader = () => render(
             <ListHeader
                 title="Focus"
-                showNextCount={false}
-                nextCount={0}
                 taskCount={3}
                 hasFilters={false}
                 filterSummaryLabel=""
@@ -232,8 +222,6 @@ describe('ListHeader', () => {
         render(
             <ListHeader
                 title="Completed"
-                showNextCount={false}
-                nextCount={0}
                 taskCount={3}
                 hasFilters={false}
                 filterSummaryLabel=""
@@ -259,8 +247,6 @@ describe('ListHeader', () => {
         render(
             <ListHeader
                 title="Someday"
-                showNextCount={false}
-                nextCount={0}
                 taskCount={3}
                 hasFilters={false}
                 filterSummaryLabel=""
@@ -286,8 +272,6 @@ describe('ListHeader', () => {
         const { rerender } = render(
             <ListHeader
                 title="Focus"
-                showNextCount={false}
-                nextCount={0}
                 taskCount={3}
                 hasFilters={false}
                 filterSummaryLabel=""
@@ -308,8 +292,6 @@ describe('ListHeader', () => {
         rerender(
             <ListHeader
                 title="Focus"
-                showNextCount={false}
-                nextCount={0}
                 taskCount={3}
                 hasFilters={false}
                 filterSummaryLabel=""
@@ -331,8 +313,6 @@ describe('ListHeader', () => {
     it('can omit the Details action without changing its default-on contract', () => {
         const baseProps = {
             title: 'Reference',
-            showNextCount: false,
-            nextCount: 0,
             taskCount: 3,
             hasFilters: false,
             filterSummaryLabel: '',
@@ -358,8 +338,6 @@ describe('ListHeader', () => {
         render(
             <ListHeader
                 title="Completed"
-                showNextCount={false}
-                nextCount={0}
                 taskCount={3}
                 hasFilters={false}
                 filterSummaryLabel=""

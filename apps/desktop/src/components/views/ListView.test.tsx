@@ -204,6 +204,15 @@ describe('ListView', () => {
     expect(html).toContain('Inbox');
   });
 
+  it('shows one count in Next Actions, not a second one inside the title', async () => {
+    const tasks = [makeTask('one', { title: 'Buy milk' }), makeTask('two', { title: 'Paint fence' })];
+    act(() => useTaskStore.setState({ tasks, _allTasks: tasks, _tasksById: new Map(tasks.map((task) => [task.id, task])) }));
+    const view = renderListView('next', 'Next Actions');
+    await act(() => new Promise((resolve) => window.setTimeout(resolve, 50)));
+    expect(view.getByRole('heading', { name: /^Next Actions/ })).toHaveTextContent(/^Next Actions$/);
+    expect(view.getByText('2 tasks')).toBeInTheDocument();
+  });
+
   it('omits redundant Details in Reference while preserving its preview and other list controls', () => {
     useTaskStore.setState({
       _allTasks: [makeTask('reference', {
