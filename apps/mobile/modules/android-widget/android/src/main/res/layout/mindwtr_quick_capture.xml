@@ -85,7 +85,7 @@
                 android:gravity="start|center_vertical"
                 android:minHeight="48dp"
                 android:textAllCaps="false"
-                android:textColor="@color/mindwtr_widget_accent" />
+                android:textColor="@color/mindwtr_dialog_accent" />
 
 
             <Button
@@ -97,7 +97,7 @@
                 android:gravity="start|center_vertical"
                 android:minHeight="48dp"
                 android:textAllCaps="false"
-                android:textColor="@color/mindwtr_widget_accent" />
+                android:textColor="@color/mindwtr_dialog_accent" />
 
             </LinearLayout>
 
@@ -109,7 +109,7 @@
                 android:gravity="start|center_vertical"
                 android:minHeight="48dp"
                 android:textAllCaps="false"
-                android:textColor="@color/mindwtr_widget_accent"
+                android:textColor="@color/mindwtr_dialog_accent"
                 android:visibility="gone" />
 
             <LinearLayout
@@ -156,7 +156,7 @@
                     android:background="?attr/selectableItemBackgroundBorderless"
                     android:padding="12dp"
                     android:src="@drawable/mindwtr_capture_mic"
-                    android:tint="@color/mindwtr_widget_accent" />
+                    android:tint="@color/mindwtr_dialog_accent" />
 
                 <TextView
                     android:id="@+id/mindwtr_quick_capture_audio_status"
@@ -186,7 +186,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:textAllCaps="false"
-            android:textColor="@color/mindwtr_widget_accent" />
+            android:textColor="@color/mindwtr_dialog_accent" />
 
         <Button
             android:id="@+id/mindwtr_quick_capture_save"

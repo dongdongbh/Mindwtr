@@ -137,7 +137,9 @@ data class WidgetPayload(
     val onAccent: Int,
     val border: Int,
     val warning: Int,
-  )
+  ) {
+    val accentText: Int get() = readableOn(background, accent, text)
+  }
 
   data class TaskPeekLabels(
     val complete: String,
@@ -775,6 +777,12 @@ data class WidgetPayload(
   }
 }
 
+
+internal const val READABLE_CONTRAST = 4.5
+
+internal fun readableOn(background: Int, color: Int, text: Int): Int = (0..10)
+  .map { step -> ColorUtils.blendARGB(color, text, step / 10f) }
+  .firstOrNull { ColorUtils.calculateContrast(it, ColorUtils.setAlphaComponent(background, 255)) >= READABLE_CONTRAST } ?: text
 
 internal fun wallpaperWarning(accent: Int, dark: Boolean): Int {
   fun lab(color: Int) = DoubleArray(3).also { ColorUtils.colorToLAB(color, it) }

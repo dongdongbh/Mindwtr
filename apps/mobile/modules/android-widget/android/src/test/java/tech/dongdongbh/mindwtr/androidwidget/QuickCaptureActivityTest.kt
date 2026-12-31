@@ -11,6 +11,7 @@ import android.widget.Button
 import android.widget.EditText
 import android.widget.ScrollView
 import androidx.appcompat.app.AlertDialog
+import androidx.core.graphics.ColorUtils
 import androidx.test.core.app.ApplicationProvider
 import java.io.File
 import org.json.JSONObject
@@ -420,5 +421,40 @@ class QuickCaptureActivityTest {
     val (largeCancel, largeSave) = footerAt(2f)
     assertTrue(largeSave.top >= largeCancel.bottom)
     assertEquals(1, largeSave.lineCount)
+  }
+
+  @Test
+  fun textButtonsAreReadableOnEveryBackground() {
+    val darkBackground = 0xFF111827.toInt()
+    val lightBackground = 0xFFF8FAFC.toInt()
+    val blue = 0xFF2563EB.toInt()
+    val readable = readableOn(darkBackground, blue, 0xFFF9FAFB.toInt())
+    assertTrue(ColorUtils.calculateContrast(blue, darkBackground) < READABLE_CONTRAST)
+    assertTrue(ColorUtils.calculateContrast(readable, darkBackground) >= READABLE_CONTRAST)
+    assertEquals(blue, readableOn(lightBackground, blue, 0xFF0F172A.toInt()))
+  }
+
+  @Test
+  fun aDarkThemeColorsTheTextButtonsReadably() {
+    WidgetPayloadStore.write(context, JSONObject().put("captureDestinations", captureDestinationCatalog()).put("themeMode", "dark")
+      .put("palette", JSONObject("""{"background":"#111827","card":"#1F2937","text":"#F9FAFB","mutedText":"#CBD5E1","accent":"#2563EB","onAccent":"#FFFFFF","border":"#374151","warning":"#F59E0B"}"""))
+      .toString())
+    val host = controller().setup()
+    for (id in listOf(R.id.mindwtr_quick_capture_status, R.id.mindwtr_quick_capture_destination, R.id.mindwtr_quick_capture_contexts, R.id.mindwtr_quick_capture_cancel)) {
+      val contrast = ColorUtils.calculateContrast(host.get().findViewById<Button>(id).currentTextColor, 0xFF111827.toInt())
+      assertTrue("$contrast", contrast >= READABLE_CONTRAST)
+    }
+    host.pause().stop().destroy()
+  }
+
+  @Test
+  @Config(sdk = [35], qualifiers = "night")
+  fun theDarkSystemColorsKeepTheTextButtonsReadable() {
+    val host = controller().setup()
+    for (id in listOf(R.id.mindwtr_quick_capture_status, R.id.mindwtr_quick_capture_destination, R.id.mindwtr_quick_capture_contexts, R.id.mindwtr_quick_capture_cancel)) {
+      val contrast = ColorUtils.calculateContrast(host.get().findViewById<Button>(id).currentTextColor, context.getColor(R.color.mindwtr_widget_background))
+      assertTrue("$contrast", contrast >= READABLE_CONTRAST)
+    }
+    host.pause().stop().destroy()
   }
 }

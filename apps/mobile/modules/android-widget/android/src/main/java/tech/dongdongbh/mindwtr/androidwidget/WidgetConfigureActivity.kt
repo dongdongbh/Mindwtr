@@ -257,7 +257,7 @@ class WidgetConfigureActivity : AppCompatActivity() {
   private fun applyPalette(palette: WidgetPayload.Palette, textColor: Int) {
     (findViewById<View>(R.id.mindwtr_widget_configure_root).background?.mutate() as? GradientDrawable)?.setColor(palette.background)
     findViewById<TextView>(R.id.mindwtr_widget_configure_title).setTextColor(textColor)
-    findViewById<Button>(R.id.mindwtr_widget_configure_cancel).setTextColor(palette.accent)
+    findViewById<Button>(R.id.mindwtr_widget_configure_cancel).setTextColor(palette.accentText)
     findViewById<Button>(R.id.mindwtr_widget_configure_ok).apply {
       (background?.mutate() as? GradientDrawable)?.setColor(palette.accent)
       setTextColor(palette.onAccent)

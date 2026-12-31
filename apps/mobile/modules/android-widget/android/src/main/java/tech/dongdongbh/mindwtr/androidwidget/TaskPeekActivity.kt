@@ -56,7 +56,7 @@ class TaskPeekActivity : AppCompatActivity() {
 
     findViewById<Button>(R.id.mindwtr_task_peek_open).apply {
       text = payload.taskPeek.open
-      palette?.let { setTextColor(it.accent) }
+      palette?.let { setTextColor(it.accentText) }
       setOnClickListener {
         startActivity(WidgetRenderer.appIntent(this@TaskPeekActivity, item.openUri ?: payload.focusUri))
         finish()

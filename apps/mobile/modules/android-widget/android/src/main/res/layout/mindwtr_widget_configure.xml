@@ -130,7 +130,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:textAllCaps="false"
-            android:textColor="@color/mindwtr_widget_accent" />
+            android:textColor="@color/mindwtr_dialog_accent" />
 
         <Button
             android:id="@+id/mindwtr_widget_configure_ok"
