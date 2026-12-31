@@ -26,7 +26,7 @@ import { useLanguage } from '../../contexts/language-context';
 import { taskRowEstimate } from '../../lib/density';
 import { cn } from '../../lib/utils';
 import { useUiStore } from '../../store/ui-store';
-import { AlertCircle, CalendarDays, ChevronDown, ChevronRight, Clock, ArrowLeft, ArrowRight, Folder, CheckCircle2, MoreHorizontal, Trash2 } from 'lucide-react';
+import { CalendarDays, ChevronDown, ChevronRight, Clock, ArrowLeft, ArrowRight, Folder, CheckCircle2, MoreHorizontal, Trash2 } from 'lucide-react';
 import { useConfirmDialog } from '../../hooks/useConfirmDialog';
 import { usePerformanceMonitor } from '../../hooks/usePerformanceMonitor';
 import { checkBudget } from '../../config/performanceBudgets';
@@ -490,7 +490,7 @@ function AgendaTaskList({
 
 export function AgendaView() {
     const perf = usePerformanceMonitor('AgendaView');
-    const { projects, sections: projectSections, areas, updateTask, reorderFocusedTasks, batchDeleteTasks, batchMoveTasks, batchUpdateTasks, restoreTask, settings, error, highlightTaskId, setHighlightTask, taskChangeToken, hasAnyTasks } = useTaskStore(
+    const { projects, sections: projectSections, areas, updateTask, reorderFocusedTasks, batchDeleteTasks, batchMoveTasks, batchUpdateTasks, restoreTask, settings, highlightTaskId, setHighlightTask, taskChangeToken, hasAnyTasks } = useTaskStore(
         (state) => ({
             projects: state.projects,
             sections: state.sections,
@@ -502,7 +502,6 @@ export function AgendaView() {
             batchUpdateTasks: state.batchUpdateTasks,
             restoreTask: state.restoreTask,
             settings: state.settings,
-            error: state.error,
             highlightTaskId: state.highlightTaskId,
             setHighlightTask: state.setHighlightTask,
             taskChangeToken: state.lastDataChangeAt,
@@ -1721,19 +1720,6 @@ export function AgendaView() {
                     />
                 )}
             </ViewChrome>
-
-            {error && (
-                <div
-                    role="alert"
-                    className="flex items-start gap-3 rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive"
-                >
-                    <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-                    <div className="min-w-0">
-                        <p className="font-medium">{resolveText('errorBoundary.title', 'Something went wrong')}</p>
-                        <p className="break-words text-destructive/90">{error}</p>
-                    </div>
-                </div>
-            )}
 
             {todaysFocusSection}
 

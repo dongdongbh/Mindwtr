@@ -2086,16 +2086,15 @@ describe('AgendaView', () => {
         expect(getByText('Desk task')).toBeInTheDocument();
     });
 
-    it('shows store errors inside the Agenda surface', () => {
+    it('leaves app errors to the frame around the views, so they are not shown twice', () => {
         useTaskStore.setState({
             error: 'Storage request timed out. Try again.',
         });
 
-        const { getByRole, getByText } = renderAgenda();
+        const { queryByRole, queryByText } = renderAgenda();
 
-        expect(getByRole('alert')).toBeInTheDocument();
-        expect(getByText('Something went wrong')).toBeInTheDocument();
-        expect(getByText('Storage request timed out. Try again.')).toBeInTheDocument();
+        expect(queryByRole('alert')).not.toBeInTheDocument();
+        expect(queryByText('Storage request timed out. Try again.')).not.toBeInTheDocument();
     });
 
     it('clears an active saved Focus filter when its chip is clicked again without mutating it', () => {

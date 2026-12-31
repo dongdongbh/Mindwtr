@@ -88,3 +88,4 @@ Changes collected since the latest stable release.
 - Desktop, bulk organize: when you type a date that does not exist, Apply now says so and nothing changes. Before, the date was left out without a message.
 - Desktop on a touch screen: scrolling with a finger no longer takes over a half-typed date such as "1/2".
 - Desktop Calendar: a click on a completed task that is already in the archive now opens it. Before, nothing happened.
+- Desktop Focus: an app error is now shown once, at the top. Before, Focus showed the same error twice.
