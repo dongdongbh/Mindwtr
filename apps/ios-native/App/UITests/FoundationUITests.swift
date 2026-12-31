@@ -49858,6 +49858,24 @@ extension FoundationUITests {
         XCTAssertFalse(app.buttons.matching(deadline).firstMatch.exists)
     }
 
+    func testGermanFocusChoicesKeepTheirWordsWholeAndTheRepeatRowShowsAllItsText() {
+        continueAfterFailure = false
+        let app = uiApp()
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seedDocument(tasks: [seedTask("rep", "Filter", status: "next",
+            ["isFocusedToday": true, "dueDate": localToday, "recurrence": ["rule": "daily", "strategy": "fluid", "rrule": "FREQ=DAILY;INTERVAL=60"]])],
+            settings: ["language": "de"])), "-AppleLanguages", "(de)", "-AppleLocale", "de_DE"]
+        app.launch(); defer { app.terminate() }
+        boardEnabled(app.buttons["tab-focus"], timeout: 40); boardTap(app, "tab-focus")
+        boardEnabled(app.buttons["task-title-rep"], timeout: 30); boardTap(app, "focus-view-options")
+        for sort in app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'focus-sort-'")).allElementsBoundByIndex {
+            XCTAssertLessThan(sort.frame.height, 46, sort.label + " stays on one line")
+        }
+        boardTap(app, "focus-controls-close"); app.buttons["task-title-rep"].tap(); boardEnabled(app.buttons["task-view-close"], timeout: 30)
+        let repeats = app.buttons["task-editor-row-recurrence"].firstMatch, due = app.buttons["task-editor-row-dueDate"].firstMatch
+        XCTAssertTrue(repeats.waitForExistence(timeout: 10))
+        XCTAssertGreaterThan(repeats.frame.height, due.frame.height + 10, "The rule and its end are readable")
+    }
+
     func testANoteAppLinkInAChecklistLineSaysThatNoAppOpensIt() throws {
         #if !targetEnvironment(simulator)
         throw XCTSkip("A device can have the note app")

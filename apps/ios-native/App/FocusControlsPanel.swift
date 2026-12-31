@@ -351,8 +351,11 @@ struct FocusControlsPanel: View {
         let tone = excluded ? palette.danger : palette.tint
         return PickerRowButton(action: action) {
             HStack(spacing: 4) {
-                Text(title).rnFont(12, .semibold).strikethrough(excluded).multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
+                ZStack {
+                    if fill { LongestWord(title: title).rnFont(12, .semibold) }
+                    Text(title).rnFont(12, .semibold).strikethrough(excluded).multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
                 if removable { AppIcon(name: "x", size: 12) }
             }
             .foregroundStyle(selected ? palette.onTint : palette.text).padding(.horizontal, fill ? 10 : 12).padding(.vertical, fill ? 10 : 6)

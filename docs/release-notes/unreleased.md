@@ -92,3 +92,4 @@ Changes collected since the latest stable release.
 - iPhone and iPad: in an open task, the Repeat row now shows its whole text on more lines. Before, a long rule ended with "…".
 - iPhone and iPad: a link to a note app, such as Obsidian, in a checklist line of a list now says so when no app can open it. Before, nothing happened.
 - iPhone and iPad in Arabic and Persian: the arrows in Settings, Calendar, Review, Process Inbox and the task form now point the right way. In Process Inbox, "Browse projects" and the chosen area now stand in the right order.
+- iPhone and iPad: at normal text sizes, the choices in View options of Focus and in the filters of Board no longer break inside a word in languages with long words, such as German.
