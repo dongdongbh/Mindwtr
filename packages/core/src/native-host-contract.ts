@@ -148,6 +148,7 @@ import {
     commitProcessInboxDecision,
     createProcessInboxDraft,
     reloadProcessInboxDraft,
+    sameProcessInboxDestination,
     createProcessInboxTitleParser,
     formatProcessInboxCommitMessage,
     formatProcessInboxProgressLabel,
@@ -3890,7 +3891,7 @@ type InboxProcessingEntry = {
     answers: ProcessInboxAnswers;
     draft: ProcessInboxDraft;
     projectUnavailable: 'none' | 'untold' | 'told';
-    closedProjectId: string | null;
+    closedDestination: { projectId: string; sectionId: string | null; replaced: boolean } | null;
 
     taskRevision: string;
 
@@ -4027,10 +4028,20 @@ function createInboxProcessingMethods(deps: InboxProcessingDeps) {
         entry.answers = { ...INITIAL_PROCESS_INBOX_ANSWERS };
         entry.draft = createProcessInboxDraft(task, processInboxDefaultAreaId());
         entry.projectUnavailable = 'none';
-        entry.closedProjectId = null;
+        entry.closedDestination = null;
         entry.taskRevision = inboxTaskRevision(task);
         entry.base = task;
         return true;
+    };
+
+    const chooseReopenedProject = (entry: InboxProcessingEntry, task: Task) => {
+        const closed = entry.closedDestination;
+        if (!closed || !canProcessInboxFileIntoProject(closed.projectId, task, useTaskStore.getState()._allProjects)) return;
+        if (!closed.replaced && !entry.draft.projectId) {
+            entry.draft = { ...entry.draft, projectId: closed.projectId, sectionId: closed.sectionId };
+        }
+        entry.projectUnavailable = 'none';
+        entry.closedDestination = null;
     };
 
     const dropClosedDestination = (entry: InboxProcessingEntry, task: Task) => {
@@ -4043,25 +4054,33 @@ function createInboxProcessingMethods(deps: InboxProcessingDeps) {
                 scope: 'native-host', category: 'sync', force: true, context: { releaseCheck: 'v1.4.2/inbox-moved-destination' },
             });
         }
+        chooseReopenedProject(entry, task);
         const { projectId, sectionId, areaId } = entry.draft;
         if (!isProcessInboxAreaOpen(areaId, _allAreas)) entry.draft = { ...entry.draft, areaId: null };
-        if (!canProcessInboxFileIntoProject(projectId, task, _allProjects)) {
+        if (projectId && !canProcessInboxFileIntoProject(projectId, task, _allProjects)) {
             entry.draft = { ...entry.draft, projectId: null, sectionId: null };
             entry.projectUnavailable = 'untold';
-            entry.closedProjectId = projectId;
+            entry.closedDestination = { projectId, sectionId: sectionId ?? null, replaced: false };
         } else if (!isProcessInboxSectionOpen(sectionId, projectId, sections)) {
             entry.draft = { ...entry.draft, sectionId: null };
-        }
-        if (entry.closedProjectId && canProcessInboxFileIntoProject(entry.closedProjectId, task, _allProjects)) {
-            entry.projectUnavailable = 'none';
-            entry.closedProjectId = null;
         }
     };
 
     const chooseProject = (entry: InboxProcessingEntry, projectId: string | null) => {
         entry.draft = applyProcessInboxDraftEdit(entry.draft, { type: 'selectProject', value: projectId }, context().plan);
         entry.projectUnavailable = 'none';
-        entry.closedProjectId = null;
+        entry.closedDestination = null;
+    };
+
+    const replaceClosedDestination = (entry: InboxProcessingEntry) => {
+        if (entry.closedDestination) entry.closedDestination.replaced = true;
+    };
+
+    const reloadEditedTask = (entry: InboxProcessingEntry, task: Task) => {
+        if (!sameProcessInboxDestination(entry.base, task)) replaceClosedDestination(entry);
+        entry.draft = reloadProcessInboxDraft(entry.draft, task, processInboxDefaultAreaId());
+        entry.taskRevision = inboxTaskRevision(task);
+        entry.base = task;
     };
 
     const tellProjectUnavailable = (entry: InboxProcessingEntry, kind: ProcessInboxCommitKind | 'convert'): ProcessInboxNotice | null => {
@@ -4166,9 +4185,7 @@ function createInboxProcessingMethods(deps: InboxProcessingDeps) {
     ): NativeHostResult<null> => {
         if (input.refresh === true && entry.mergeSyncedChanges) mergeOntoLatest(entry, task);
         if (input.reload === true && inboxTaskRevision(task) !== entry.taskRevision) {
-            entry.draft = reloadProcessInboxDraft(entry.draft, task, processInboxDefaultAreaId());
-            entry.taskRevision = inboxTaskRevision(task);
-            entry.base = task;
+            reloadEditedTask(entry, task);
             void logInfo('Inbox processing reloaded the edited task', {
                 scope: 'inbox', force: true, context: { releaseCheck: 'v1.3.8/inbox-processing-editor-reload' },
             });
@@ -4188,6 +4205,7 @@ function createInboxProcessingMethods(deps: InboxProcessingDeps) {
             || (input.edit?.type === 'set' && input.edit.field === 'title')) entry.suggestionRevision++;
         if (input.edit?.type === 'selectProject') chooseProject(entry, input.edit.value);
         else if (input.edit) entry.draft = applyProcessInboxDraftEdit(entry.draft, input.edit, context().plan);
+        if (input.edit?.type === 'setArea') replaceClosedDestination(entry);
         if (input.mode) entry.mode = input.mode;
         return { ok: true, value: null };
     };
@@ -4432,7 +4450,7 @@ function createInboxProcessingMethods(deps: InboxProcessingDeps) {
                 answers: resume?.answers ?? { ...INITIAL_PROCESS_INBOX_ANSWERS },
                 draft: resume?.draft ?? createProcessInboxDraft(first, processInboxDefaultAreaId()),
                 projectUnavailable: 'none',
-                closedProjectId: null,
+                closedDestination: null,
                 suggestionRevision: resume?.suggestionRevision ?? 0,
                 taskRevision: inboxTaskRevision(resume?.opened ?? first),
                 base: resume?.opened ?? first,
@@ -4469,9 +4487,7 @@ function createInboxProcessingMethods(deps: InboxProcessingDeps) {
                 entry.session = advanceProcessInboxSession(entry.session, queue);
                 if (!openCurrent(entry, queue)) entry.ended = true;
             } else if (inboxTaskRevision(latest) !== entry.taskRevision) {
-                entry.draft = reloadProcessInboxDraft(entry.draft, latest, processInboxDefaultAreaId());
-                entry.taskRevision = inboxTaskRevision(latest);
-                entry.base = latest;
+                reloadEditedTask(entry, latest);
             }
             return { ok: true, value: result(entry, null, null) };
         },

@@ -147,21 +147,107 @@ describe.each([['direct', false], ['prepared', true]] as const)('Process Inbox w
         expect(savedTask().projectId).toBeUndefined();
     });
 
-    it.each(['untold', 'told'])('removes the line when Undo brings the deleted project back, without choosing it again (%s)', async (line) => {
+    it.each((['untold', 'told'] as const).flatMap((line) => (['Undo', 'sync'] as const).map((by) => ({ line, by }))))('chooses the project and its section again when $by brings the project back ($line)', async ({ line, by }) => {
         const flow = chosen();
         await flow.choose('next');
-        expect(await useTaskStore.getState().deleteProject('p1')).toMatchObject({ success: true });
+        if (by === 'sync') syncedProjectStatus('archived');
+        else expect(await useTaskStore.getState().deleteProject('p1')).toMatchObject({ success: true });
         if (line === 'told') await flow.choose('fileIt');
         else flow.step({});
-        expect(flow.view.project).toMatchObject({ unavailable: UNAVAILABLE });
-        expect(await useTaskStore.getState().restoreProject('p1')).toMatchObject({ success: true });
+        expect(flow.view.project).toMatchObject({ current: null, unavailable: UNAVAILABLE });
+        if (by === 'sync') syncedProjectStatus('active');
+        else expect(await useTaskStore.getState().restoreProject('p1')).toMatchObject({ success: true });
         flow.step({});
 
-        expect(flow.view.project).toMatchObject({ current: null });
+        expect(flow.view.draft).toMatchObject({ title: 'Typed title', contexts: ['@home'], projectId: 'p1', sectionId: 's1' });
+        expect(flow.view.project).toMatchObject({ current: { label: '✓ Project p1' } });
         expect(flow.view.project).not.toHaveProperty('unavailable');
-        flow.step({ edit: { type: 'selectProject', value: 'p1' } });
         expect((await flow.choose('fileIt')).notice).toBeNull();
-        expect(savedTask()).toMatchObject({ status: 'next', title: 'Typed title', projectId: 'p1' });
+        expect(savedTask()).toMatchObject({ status: 'next', title: 'Typed title', projectId: 'p1', sectionId: 's1' });
+    });
+
+    it.each(['untold', 'told'])('files into a project that comes back in the same moment as the tap (%s)', async (line) => {
+        const flow = chosen();
+        await flow.choose('next');
+        syncedProjectStatus('archived');
+        if (line === 'told') await flow.choose('fileIt');
+        else flow.step({});
+        syncedProjectStatus('active');
+
+        expect((await flow.choose('fileIt')).notice).toBeNull();
+        expect(savedTask()).toMatchObject({ status: 'next', projectId: 'p1', sectionId: 's1' });
+    });
+
+    it('chooses the project again without a section that was deleted in the meantime', async () => {
+        const flow = chosen();
+        await flow.choose('next');
+        syncedProjectStatus('archived');
+        flow.step({});
+        syncMove({}, { project: { status: 'active' }, section: 's1' });
+        flow.step({});
+
+        expect(flow.view.draft).toMatchObject({ projectId: 'p1', sectionId: null });
+        expect(flow.view.project).not.toHaveProperty('unavailable');
+    });
+
+    it('shows the line again when the project closes a second time', async () => {
+        const flow = chosen();
+        await flow.choose('next');
+        for (const status of ['archived', 'active', 'archived']) {
+            syncedProjectStatus(status);
+            flow.step({});
+        }
+        expect(flow.view.project).toMatchObject({ current: null, unavailable: UNAVAILABLE });
+        expect((await flow.choose('fileIt')).notice?.message).toBe(UNAVAILABLE);
+    });
+
+    it.each([
+        ['another project', { type: 'selectProject', value: 'p2' }, { projectId: 'p2', areaId: null }],
+        ['no project', { type: 'selectProject', value: null }, { projectId: null, areaId: null }],
+        ['an area', { type: 'setArea', value: 'ar1' }, { projectId: null, areaId: 'ar1' }],
+        ['no area', { type: 'setArea', value: null }, { projectId: null, areaId: null }],
+    ] as const)('keeps the choice of %s when the closed project comes back', async (_name, edit, kept) => {
+        const flow = chosen();
+        await flow.choose('next');
+        syncedProjectStatus('archived');
+        flow.step({});
+        flow.step({ edit });
+        syncedProjectStatus('active');
+        flow.step({});
+
+        expect(flow.view.draft).toMatchObject({ ...kept, sectionId: null });
+        expect(flow.view.project).not.toHaveProperty('unavailable');
+        expect((await flow.choose('fileIt')).notice).toBeNull();
+        expect(savedTask()).toMatchObject({ status: 'next' });
+        expect(savedTask().projectId ?? null).toBe(kept.projectId);
+        expect(savedTask().areaId ?? null).toBe(kept.areaId);
+    });
+
+    it('keeps the area that the person set in the full editor when the closed project comes back', async () => {
+        const flow = chosen();
+        await flow.choose('next');
+        syncedProjectStatus('archived');
+        flow.step({});
+        expect(await useTaskStore.getState().updateTask('inbox-a', { areaId: 'ar2' })).toMatchObject({ success: true });
+        flow.step({ reload: true });
+        syncedProjectStatus('active');
+        flow.step({});
+
+        expect(flow.view.draft).toMatchObject({ projectId: null, areaId: 'ar2' });
+    });
+
+    it.each(['filed', 'left'])('changes nothing when the project comes back after the item was %s', async (ended) => {
+        const flow = chosen();
+        await flow.choose('next');
+        syncedProjectStatus('archived');
+        await flow.choose('fileIt');
+        if (ended === 'filed') await flow.choose('fileIt');
+        else flow.view = ok(await host.skipInboxProcessingTask({ sessionId: flow.view.sessionId, taskId: 'inbox-a', requestId: generateUUID() })).view!;
+        syncedProjectStatus('active');
+        flow.step({});
+
+        expect(flow.view).toMatchObject({ taskId: 'inbox-b', draft: { projectId: null } });
+        expect(savedTask().projectId).toBeUndefined();
     });
 
     it('keeps the line while another project comes back', async () => {

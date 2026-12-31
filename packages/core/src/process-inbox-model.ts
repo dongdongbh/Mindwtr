@@ -924,7 +924,7 @@ type ProcessInboxDestination = { projectId?: string | null; sectionId?: string |
 
 const PROCESS_INBOX_DESTINATION_FIELDS = ['projectId', 'sectionId', 'areaId'] as const;
 
-const sameProcessInboxDestination = (left: ProcessInboxDestination, right: ProcessInboxDestination): boolean => (
+export const sameProcessInboxDestination = (left: ProcessInboxDestination, right: ProcessInboxDestination): boolean => (
     PROCESS_INBOX_DESTINATION_FIELDS.every((field) => (left[field] || null) === (right[field] || null))
 );
 

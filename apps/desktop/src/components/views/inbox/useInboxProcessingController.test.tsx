@@ -1287,7 +1287,7 @@ describe('useInboxProcessingController when the chosen project closes', () => {
     const messages = () => useUiStore.getState().toasts.map((toast) => toast.message);
 
     afterEach(() => {
-        useTaskStore.setState({ tasks: [], _allTasks: [], projects: [], _allProjects: [] });
+        useTaskStore.setState({ tasks: [], _allTasks: [], projects: [], _allProjects: [], sections: [], _allSections: [] });
         useUiStore.setState({ toasts: [] });
     });
 
@@ -1348,17 +1348,77 @@ describe('useInboxProcessingController when the chosen project closes', () => {
         expect(messages()).toEqual(['process.projectUnavailable']);
     });
 
-    it.each(['untold', 'told'])('removes the line when Undo brings the project back, without choosing it again (%s)', async (line) => {
-        const { result, updateTask } = await open();
+    const sections = [{ id: 's-design', projectId: 'p-work', title: 'Design', order: 0, createdAt: at, updatedAt: at }];
+    const closeChosen = (result: Awaited<ReturnType<typeof open>>['result']) => {
+        act(() => useTaskStore.setState({ sections, _allSections: sections }));
+        act(() => result.current.wizardProps.setField('sectionId', 's-design'));
         act(() => setProjects([project('p-work', { deletedAt: at }), project('p-home')]));
+        expect(result.current.wizardProps.projectUnavailable).toBe('process.projectUnavailable');
+        expect(result.current.wizardProps.draft).toMatchObject({ projectId: '', sectionId: '' });
+    };
+    const reopenChosen = () => setProjects([project('p-work'), project('p-home')]);
+
+    it.each(['untold', 'told'])('chooses the project and its section again when the project comes back (%s)', async (line) => {
+        const { result, updateTask } = await open();
+        closeChosen(result);
         if (line === 'told') await act(async () => { await result.current.wizardProps.handleConfirmReference(); });
         expect(result.current.wizardProps.projectUnavailable).toBe('process.projectUnavailable');
-        act(() => setProjects([project('p-work'), project('p-home', { deletedAt: at })]));
+        act(reopenChosen);
 
         expect(result.current.wizardProps.projectUnavailable).toBeNull();
-        expect(result.current.wizardProps.draft.projectId).toBe('');
+        expect(result.current.wizardProps.draft).toMatchObject({ title: 'Typed title', projectId: 'p-work', sectionId: 's-design' });
         await act(async () => { await result.current.wizardProps.handleConfirmReference(); });
         expect(updateTask).toHaveBeenCalledTimes(1);
+        expect(updateTask.mock.calls[0][1]).toMatchObject({ projectId: 'p-work', sectionId: 's-design', status: 'reference' });
+    });
+
+    it.each(['untold', 'told'])('files into a project that comes back in the same moment as the click (%s)', async (line) => {
+        const { result, updateTask } = await open();
+        closeChosen(result);
+        if (line === 'told') await act(async () => { await result.current.wizardProps.handleConfirmReference(); });
+        await act(async () => {
+            const { handleConfirmReference } = result.current.wizardProps;
+            reopenChosen();
+            await handleConfirmReference();
+        });
+
+        expect(updateTask).toHaveBeenCalledTimes(1);
+        expect(updateTask.mock.calls[0][1]).toMatchObject({ projectId: 'p-work', sectionId: 's-design', status: 'reference' });
+    });
+
+    it('chooses the project again without a section that was deleted in the meantime', async () => {
+        const { result } = await open();
+        closeChosen(result);
+        act(() => useTaskStore.setState({ sections: [], _allSections: [] }));
+        act(reopenChosen);
+
+        expect(result.current.wizardProps.draft).toMatchObject({ projectId: 'p-work', sectionId: '' });
+    });
+
+    it.each([
+        ['another project', 'projectId', 'p-home', { projectId: 'p-home' }],
+        ['no project', 'projectId', '', { projectId: '' }],
+        ['an area', 'areaId', 'a-home', { projectId: '', areaId: 'a-home' }],
+    ] as const)('keeps the choice of %s when the closed project comes back', async (_name, field, value, kept) => {
+        const area: Area = { id: 'a-home', name: 'Home', color: '#000', order: 0, createdAt: at, updatedAt: at };
+        useTaskStore.setState({ areas: [area], _allAreas: [area] });
+        const { result } = await open();
+        closeChosen(result);
+        act(() => result.current.wizardProps.setField(field, value));
+        act(reopenChosen);
+
+        expect(result.current.wizardProps.projectUnavailable).toBeNull();
+        expect(result.current.wizardProps.draft).toMatchObject(kept);
+        useTaskStore.setState({ areas: [], _allAreas: [] });
+    });
+
+    it('keeps the line while another project comes back', async () => {
+        const { result } = await open();
+        act(() => setProjects([project('p-work', { deletedAt: at }), project('p-home', { deletedAt: at })]));
+        act(() => setProjects([project('p-work', { deletedAt: at }), project('p-home')]));
+
+        expect(result.current.wizardProps.projectUnavailable).toBe('process.projectUnavailable');
+        expect(result.current.wizardProps.draft.projectId).toBe('');
     });
 
     it('removes the line when the user selects another project', async () => {
