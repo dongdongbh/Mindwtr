@@ -920,10 +920,19 @@ pub(crate) fn read_config(app: &tauri::AppHandle) -> AppConfigToml {
     config
 }
 
+fn advice_for_unreadable_config(config_path: &Path, secrets_path: &Path, error: String) -> String {
+    preflight_existing_config_toml(config_path)
+        .and_then(|_| preflight_existing_config_toml(secrets_path))
+        .err()
+        .unwrap_or(error)
+}
+
 pub(crate) fn read_config_for_update_without_password_store(
     app: &tauri::AppHandle,
 ) -> Result<AppConfigToml, String> {
     read_config_before_legacy_secret_migration(app).map_err(|error| {
+        let error =
+            advice_for_unreadable_config(&get_config_path(app), &get_secrets_path(app), error);
         log::warn!(
             "Setting not saved because the config could not be read extra.releaseCheck=v1.4.2/config-write-needs-read: {error}"
         );
@@ -5213,6 +5222,42 @@ mod tests {
             }
         }
         assert_eq!(hiding_writers, Vec::<String>::new());
+    }
+
+    #[test]
+    fn a_setting_not_saved_because_of_a_damaged_file_names_the_file_and_what_to_do() {
+        for damaged in ["config.toml", "secrets.toml"] {
+            let dir = tempfile::tempdir().expect("should create temp dir");
+            let config_path = dir.path().join("config.toml");
+            let secrets_path = dir.path().join("secrets.toml");
+            fs::write(dir.path().join(damaged), "sync_backend = webdav\n").expect("write damaged");
+
+            let error = read_config_files_verified(&config_path, &secrets_path)
+                .map(|_| ())
+                .expect_err("a damaged file must not read as empty settings");
+            let shown = advice_for_unreadable_config(&config_path, &secrets_path, error);
+
+            assert_eq!(
+                shown,
+                format!(
+                    "Refusing to overwrite {}: its current contents could not be parsed. \
+                     Fix or remove the file by hand, then retry.",
+                    dir.path().join(damaged).display()
+                )
+            );
+        }
+    }
+
+    #[test]
+    fn a_setting_not_saved_for_another_reason_keeps_that_reason() {
+        let dir = tempfile::tempdir().expect("should create temp dir");
+        let shown = advice_for_unreadable_config(
+            &dir.path().join("config.toml"),
+            &dir.path().join("secrets.toml"),
+            "another reason".to_string(),
+        );
+
+        assert_eq!(shown, "another reason");
     }
 
     #[test]
