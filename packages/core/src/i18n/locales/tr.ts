@@ -1946,6 +1946,7 @@ export const trOverrides: Record<string, string> = {
         'settings.syncFileLockActivationBusy': 'Başka bir Mindwtr işlemi hâlâ Dosya Eşitleme\'yi kullanıyor. Bitince Şimdi eşitle\'yi yeniden çalıştırın.',
         'settings.syncFileLockCleanupDeferred': 'Eşitleme tamamlandı, ancak eşitleme klasörü hâlâ kilitli. Yeniden eşitlemeden önce Mindwtr\'ı yeniden başlatın.',
         'settings.syncFileLockUnavailable': 'Mindwtr bu eşitleme klasörünü güvenle kilitleyemiyor. Klasörü yeniden seçin, Mindwtr\'ı yeniden başlatın veya güncelleyin ya da WebDAV kullanın.',
+        'settings.syncFolderMissing': "Eşitleme klasörü bulunamadı. Sürücüsünü bağlayın ya da klasörü Ayarlar › Eşitleme bölümünde yeniden seçin.",
         'settings.syncEncryptionCleanupDeferred': 'Şifreleme değişikliği tamamlandı. Eşitleme konumunda geçici bir kilit kalır ve kendiliğinden sona erer. Yeniden denemeniz gerekmez.',
         'settings.syncEncryptionFileCleanupDeferred': 'Şifreleme değişikliği tamamlandı, ancak eşitleme klasörü hâlâ kilitli. Yeniden eşitlemeden önce Mindwtr\'ı yeniden başlatın. Değişikliği tekrarlamayın.',
         "settings.syncEncryptionUpgradeUseLocal": "Bu yerel kitaplığı kullanarak yükselt",

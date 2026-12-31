@@ -3282,6 +3282,7 @@ export const itOverrides: Record<string, string> = {
         "settings.syncFileLockActivationBusy": "Un’altra operazione di Mindwtr sta ancora usando la sincronizzazione file. Attendi, poi esegui di nuovo Sincronizza ora.",
         'settings.syncFileLockCleanupDeferred': 'La sincronizzazione è completata, ma la cartella di sincronizzazione è ancora bloccata. Riavvia Mindwtr prima di sincronizzare di nuovo.',
         'settings.syncFileLockUnavailable': 'Mindwtr non può bloccare in sicurezza questa cartella di sincronizzazione. Selezionala di nuovo, riavvia o aggiorna Mindwtr, oppure usa WebDAV.',
+        'settings.syncFolderMissing': "La cartella di sincronizzazione non è stata trovata. Collega la sua unità oppure scegli di nuovo la cartella in Impostazioni › Sincronizzazione.",
         'settings.syncEncryptionCleanupDeferred': 'La modifica della crittografia è completata. Un blocco temporaneo resta nella posizione di sincronizzazione e scade da solo. Non serve riprovare.',
         "settings.syncEncryptionFileCleanupDeferred": "La modifica della crittografia è completata, ma la cartella di sincronizzazione è ancora bloccata. Riavvia Mindwtr prima di sincronizzare di nuovo. Non ripetere la modifica.",
         'settings.syncEncryptionAbandon': 'Abbandona la configurazione',

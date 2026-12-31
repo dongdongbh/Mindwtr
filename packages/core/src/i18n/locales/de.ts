@@ -2133,6 +2133,7 @@ export const deOverrides: Record<string, string> = {
         'settings.syncFileLockActivationBusy': 'Ein anderer Mindwtr-Vorgang nutzt noch die Dateisynchronisierung. Warte, bis er fertig ist, und führe „Jetzt synchronisieren“ erneut aus.',
         'settings.syncFileLockCleanupDeferred': 'Synchronisierung abgeschlossen, aber der Sync-Ordner ist noch gesperrt. Starte Mindwtr vor der nächsten Synchronisierung neu.',
         'settings.syncFileLockUnavailable': 'Mindwtr kann diesen Sync-Ordner nicht sicher sperren. Wähle ihn erneut aus, starte Mindwtr neu, aktualisiere es oder nutze WebDAV.',
+        'settings.syncFolderMissing': "Der Sync-Ordner wurde nicht gefunden. Schließe das Laufwerk an oder wähle den Ordner unter Einstellungen › Synchronisieren erneut aus.",
         'settings.syncEncryptionCleanupDeferred': 'Die Verschlüsselungsänderung ist fertig. Eine temporäre Sperre bleibt am Sync-Speicherort und läuft von selbst ab. Kein erneuter Versuch nötig.',
         'settings.syncEncryptionFileCleanupDeferred': 'Die Verschlüsselungsänderung ist fertig, aber der Sync-Ordner ist noch gesperrt. Starte Mindwtr vor der nächsten Synchronisierung neu. Wiederhole die Änderung nicht.',
         'areas.manage': 'Bereiche',

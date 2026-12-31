@@ -2798,6 +2798,7 @@ export const viOverrides: Record<string, string> = {
         'settings.syncFileLockActivationBusy': 'Một thao tác Mindwtr khác vẫn đang dùng Đồng bộ tệp. Hãy đợi xong rồi chạy lại Đồng bộ ngay.',
         'settings.syncFileLockCleanupDeferred': 'Đồng bộ đã xong, nhưng thư mục đồng bộ vẫn đang bị khóa. Hãy khởi động lại Mindwtr trước khi đồng bộ lại.',
         'settings.syncFileLockUnavailable': 'Mindwtr không thể khóa an toàn thư mục đồng bộ này. Chọn lại thư mục, khởi động lại hoặc cập nhật Mindwtr, hoặc dùng WebDAV.',
+        'settings.syncFolderMissing': "Không tìm thấy thư mục đồng bộ. Hãy kết nối ổ đĩa của nó, hoặc chọn lại thư mục trong Cài đặt › Đồng bộ.",
         'settings.syncEncryptionCleanupDeferred': 'Đã đổi mã hóa xong. Một khóa tạm thời vẫn còn ở vị trí đồng bộ và sẽ tự hết hạn. Không cần thử lại.',
         'settings.syncEncryptionFileCleanupDeferred': 'Đã đổi mã hóa xong, nhưng thư mục đồng bộ vẫn đang bị khóa. Hãy khởi động lại Mindwtr trước khi đồng bộ lại. Đừng lặp lại thay đổi này.',
         "settings.syncEncryptionUpgradeUseLocal": "Nâng cấp bằng thư viện cục bộ này",

@@ -85,6 +85,7 @@ import { getInstallSourceOrFallback, isFlatpakRuntime, isLinuxRuntime, isMacRunt
 import { useDesktopShellSync } from './lib/desktop-shell-sync';
 import { useAppLockStore } from './lib/app-lock';
 import { reportError as reportAppError } from './lib/report-error';
+import { isSyncFolderMissingError } from './lib/sync-refusal-text';
 import { syncNativeProxyUrl } from './lib/tauri-http';
 import { resolveDesktopStartupView } from './lib/sidebar-views';
 import { persistLastView, readRestorableLastView } from './lib/session-restore';
@@ -902,6 +903,7 @@ function App() {
             try {
                 const result = await SyncService.performSync();
                 if (syncTriedToMerge(result)) endFirstSync();
+                if (result.success && isSyncFolderMissingError(lastSyncErrorRef.current)) lastSyncErrorRef.current = null;
                 return result;
             } catch (error) {
                 endFirstSync();
@@ -914,7 +916,8 @@ function App() {
             const isSameError = message === lastSyncErrorRef.current;
 
 
-            const shouldAlert = !isSameError || nowMs - lastSyncErrorAtRef.current > 2 * 60 * 1000;
+            const shouldAlert = !isSameError
+                || (!isSyncFolderMissingError(message) && nowMs - lastSyncErrorAtRef.current > 2 * 60 * 1000);
             if (shouldAlert) {
                 lastSyncErrorRef.current = message;
                 lastSyncErrorAtRef.current = nowMs;

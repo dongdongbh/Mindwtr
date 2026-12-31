@@ -3680,6 +3680,7 @@ export const daOverrides: Record<string, string> = {
         'Synkronisering fuldført, men synkroniseringsmappen er stadig låst. Genstart Mindwtr, før du synkroniserer igen.',
     'settings.syncFileLockUnavailable':
         'Mindwtr kan ikke låse denne synkroniseringsmappe sikkert. Vælg den igen, genstart eller opdater Mindwtr, eller brug WebDAV.',
+    'settings.syncFolderMissing': "Synkroniseringsmappen kan ikke findes. Tilslut dens drev, eller vælg mappen igen i Indstillinger › Synkronisering.",
     'settings.syncEncryptionCleanupDeferred':
         'Krypteringsændringen er færdig. En midlertidig lås bliver på synkroniseringsplaceringen og udløber af sig selv. Du behøver ikke prøve igen.',
     'settings.syncEncryptionFileCleanupDeferred':

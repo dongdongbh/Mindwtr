@@ -254,6 +254,7 @@ const fsMocks = vi.hoisted(() => ({
     rename: vi.fn(),
     remove: vi.fn(),
     readDir: vi.fn(),
+    watch: vi.fn(),
 
 
     stat: vi.fn().mockRejectedValue(new Error('not stubbed')),
@@ -2440,6 +2441,52 @@ describe('desktop sync-service runtime', () => {
             });
             expect(ids(state.file)).toEqual(['a', 'b', 'peer']);
             expect(ids(state.local)).toEqual(['a', 'b', 'new']);
+        });
+
+        it('leaves everything as it is while the sync folder is missing, and syncs and watches again when it is back', async () => {
+            const { SyncService, state, addHere } = await openFolder(['a', 'b']);
+            const acquireLease = invokeWithFileSyncLeaseMock.getMockImplementation()!;
+            const missing = 'The sync folder cannot be found. Connect its drive, or choose the folder again in Settings > Sync.';
+            invokeWithFileSyncLeaseMock.mockImplementation(async (command: string, args?: Record<string, unknown>) => {
+                if (command === 'acquire_file_sync_lease') return Promise.reject(missing);
+                return acquireLease(command, args);
+            });
+            const stopWatching = vi.fn();
+            fsMocks.watch.mockReset();
+            fsMocks.watch.mockResolvedValue(stopWatching);
+            await SyncService.startFileWatcher();
+            addHere('new');
+            const before = structuredClone(state);
+
+            const failed = await SyncService.performSync();
+            await SyncService.performSync();
+
+            expect(failed).toMatchObject({ success: false, error: expect.stringContaining(missing) });
+            expect(state.local.tasks).toEqual(before.local.tasks);
+            expect(state.file).toEqual(before.file);
+            expect(state.reads).toBe(0);
+            expect(stopWatching).toHaveBeenCalledOnce();
+            expect(fsMocks.watch).toHaveBeenCalledOnce();
+
+            invokeWithFileSyncLeaseMock.mockImplementation(acquireLease);
+            expect((await SyncService.performSync()).success).toBe(true);
+            await SyncService.performSync();
+
+            expect(ids(state.file)).toEqual(['a', 'b', 'new']);
+            expect(fsMocks.watch).toHaveBeenCalledTimes(2);
+            expect(fsMocks.watch).toHaveBeenLastCalledWith('/sync/data.json', expect.any(Function));
+        });
+
+        it('does not write the address of the sync folder into the log when it cannot be watched', async () => {
+            const { SyncService } = await openFolder(['a']);
+            fsMocks.watch.mockReset();
+            fsMocks.watch.mockRejectedValue('No path was found. about ["/sync/data.json"]');
+
+            await SyncService.startFileWatcher();
+
+            expect(logWarnMock).toHaveBeenCalledWith('Failed to start sync file watcher', {
+                scope: 'sync', extra: { error: 'No path was found.' },
+            });
         });
 
         it('asks the user again after Use external worked', async () => {

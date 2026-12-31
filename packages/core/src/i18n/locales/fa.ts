@@ -3413,6 +3413,7 @@ export const faOverrides: Record<string, string> = {
         'settings.syncFileLockActivationBusy': 'عملیات دیگری در Mindwtr هنوز از همگام‌سازی فایل استفاده می‌کند. صبر کنید و دوباره همگام‌سازی اکنون را اجرا کنید.',
         'settings.syncFileLockCleanupDeferred': 'همگام‌سازی تمام شد، اما پوشه همگام‌سازی هنوز قفل است. پیش از همگام‌سازی دوباره، Mindwtr را راه‌اندازی مجدد کنید.',
         'settings.syncFileLockUnavailable': 'Mindwtr نمی‌تواند این پوشه همگام‌سازی را با ایمنی قفل کند. دوباره انتخابش کنید، Mindwtr را راه‌اندازی مجدد یا به‌روز کنید، یا از WebDAV استفاده کنید.',
+        'settings.syncFolderMissing': "پوشه همگام‌سازی پیدا نشد. درایو آن را وصل کنید، یا پوشه را دوباره در تنظیمات › همگام‌سازی انتخاب کنید.",
         'settings.syncEncryptionCleanupDeferred': 'تغییر رمزگذاری انجام شد. یک قفل موقت در محل همگام‌سازی می‌ماند و خودش منقضی می‌شود. نیازی به تلاش دوباره نیست.',
         'settings.syncEncryptionFileCleanupDeferred': 'تغییر رمزگذاری انجام شد، اما پوشه همگام‌سازی هنوز قفل است. پیش از همگام‌سازی دوباره، Mindwtr را راه‌اندازی مجدد کنید. تغییر را تکرار نکنید.',
         'shareCard.title': "تأمل هفتگی من",

@@ -3460,6 +3460,7 @@ const labels = {
         'settings.syncFileLockActivationBusy': 'Another Mindwtr operation is still using File Sync. Wait for it, then run Sync now again.',
         'settings.syncFileLockCleanupDeferred': 'Sync finished, but the sync folder is still locked. Restart Mindwtr before you sync again.',
         'settings.syncFileLockUnavailable': 'Mindwtr cannot lock this sync folder safely. Select it again, restart or update Mindwtr, or use WebDAV.',
+        'settings.syncFolderMissing': "The sync folder cannot be found. Connect its drive, or choose the folder again in Settings › Sync.",
         'settings.syncEncryptionCleanupDeferred': 'The encryption change is done. A temporary lock stays at the sync location and expires by itself. No need to try again.',
         'settings.syncEncryptionFileCleanupDeferred': 'The encryption change is done, but the sync folder is still locked. Restart Mindwtr before you sync again. Do not repeat the change.',
         'shareCard.title': "My weekly reflection",

@@ -615,6 +615,30 @@ describe('useSyncSettings cloud token validation', () => {
         expect(result.current.syncPageProps.isTestingSyncPath).toBe(false);
     });
 
+    it('says in the language of the app that the sync folder is missing, for Test folder and Sync now', async () => {
+        const missing = 'The sync folder cannot be found. Connect its drive, or choose the folder again in Settings > Sync.';
+        const text = 'Der Sync-Ordner wurde nicht gefunden.';
+        languageMocks.t.mockImplementation((key: string) => (key === 'settings.syncFolderMissing' ? text : key));
+        vi.mocked(SyncService.testSyncPath).mockRejectedValueOnce(missing);
+        vi.mocked(SyncService.performSync).mockResolvedValue({ success: false, error: missing });
+        const showToast = vi.fn();
+        useUiStore.setState({ showToast } as never);
+        const { result } = setup(vi.fn(), vi.fn().mockResolvedValue(true), true);
+        await waitFor(() => expect(SyncService.getCloudConfig).toHaveBeenCalled());
+        act(() => result.current.syncPageProps.onSyncPathChange('/sync/folder'));
+
+        await act(async () => { await result.current.syncPageProps.onTestSyncPath(); });
+
+        expect(result.current.syncPageProps.syncError).toBe(text);
+        expect(showToast).toHaveBeenCalledWith(text, 'error');
+        await act(async () => { await result.current.syncPageProps.onSyncNow(); });
+        expect(showToast).toHaveBeenLastCalledWith(expect.stringContaining(text), 'error');
+        expect(SyncService.setSyncPath).not.toHaveBeenCalled();
+
+        act(() => useTaskStore.setState({ settings: { lastSyncStatus: 'error', lastSyncError: `${missing} (log: x)` } }));
+        expect(result.current.syncPageProps.lastSyncError).toBe(text);
+    });
+
     it('shows the folder-probe stage when saving a changed folder fails', async () => {
         const stageError = 'Could not finish writing a file in this folder: flush refused';
         vi.mocked(SyncService.commitProvenSyncConfiguration).mockRejectedValueOnce(new Error(stageError));

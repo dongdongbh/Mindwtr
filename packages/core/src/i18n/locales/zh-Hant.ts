@@ -3376,6 +3376,7 @@ export const zhHant: Record<string, string> = {
         'settings.syncFileLockActivationBusy': '另一個 Mindwtr 作業仍在使用檔案同步。等待完成後，再執行一次「立即同步」。',
         'settings.syncFileLockCleanupDeferred': '同步已完成，但同步資料夾仍被鎖定。再次同步前先重新啟動 Mindwtr。',
         'settings.syncFileLockUnavailable': 'Mindwtr 無法安全鎖定此同步資料夾。重新選取它、重新啟動或更新 Mindwtr，或改用 WebDAV。',
+        'settings.syncFolderMissing': "找不到同步資料夾。請連接它所在的磁碟機，或在「設定 › 同步」中重新選擇資料夾。",
         'settings.syncEncryptionCleanupDeferred': '加密變更已完成。同步位置留有暫時鎖，會自動失效，無需重試。',
         'settings.syncEncryptionFileCleanupDeferred': '加密變更已完成，但同步資料夾仍被鎖定。再次同步前先重新啟動 Mindwtr，不要重複執行此變更。',
         'shareCard.title': "我的每週回顧",

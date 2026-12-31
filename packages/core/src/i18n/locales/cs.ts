@@ -2730,6 +2730,7 @@ export const csOverrides: Record<string, string> = {
         'settings.syncFileLockActivationBusy': 'Jiná operace Mindwtr stále používá Synchronizaci souborů. Počkejte na ni a pak znovu spusťte Synchronizovat.',
         'settings.syncFileLockCleanupDeferred': 'Synchronizace dokončena, ale synchronizační složka je stále uzamčená. Před další synchronizací Mindwtr restartujte.',
         'settings.syncFileLockUnavailable': 'Mindwtr nemůže tuto synchronizační složku bezpečně uzamknout. Vyberte ji znovu, restartujte nebo aktualizujte Mindwtr, případně použijte WebDAV.',
+        'settings.syncFolderMissing': "Synchronizační složku nelze najít. Připojte její disk, nebo složku znovu vyberte v Nastavení › Synchronizace.",
         'settings.syncEncryptionCleanupDeferred': 'Změna šifrování je hotová. V umístění synchronizace zůstal dočasný zámek, který vyprší sám. Není třeba to zkoušet znovu.',
         'settings.syncEncryptionFileCleanupDeferred': 'Změna šifrování je hotová, ale synchronizační složka je stále uzamčená. Před další synchronizací Mindwtr restartujte. Změnu neopakujte.',
         'settings.syncEncryptionAbandon': 'Zahodit nastavení',

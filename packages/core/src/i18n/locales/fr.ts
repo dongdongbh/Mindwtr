@@ -2735,6 +2735,7 @@ export const frOverrides: Record<string, string> = {
         'settings.syncFileLockActivationBusy': 'Une autre opération Mindwtr utilise encore la synchronisation de fichiers. Patientez, puis relancez Synchroniser maintenant.',
         'settings.syncFileLockCleanupDeferred': 'La synchronisation est terminée, mais le dossier de synchronisation est encore verrouillé. Redémarrez Mindwtr avant de synchroniser à nouveau.',
         'settings.syncFileLockUnavailable': 'Mindwtr ne peut pas verrouiller ce dossier de synchronisation de façon sûre. Sélectionnez-le à nouveau, redémarrez ou mettez à jour Mindwtr, ou utilisez WebDAV.',
+        'settings.syncFolderMissing': "Le dossier de synchronisation est introuvable. Connectez son disque ou choisissez à nouveau le dossier dans Paramètres › Synchronisation.",
         'settings.syncEncryptionCleanupDeferred': 'La modification du chiffrement est terminée. Un verrou temporaire reste à l’emplacement de synchronisation et expirera tout seul. Inutile de réessayer.',
         'settings.syncEncryptionFileCleanupDeferred': 'La modification du chiffrement est terminée, mais le dossier de synchronisation est encore verrouillé. Redémarrez Mindwtr avant de synchroniser à nouveau. Ne répétez pas la modification.',
         'settings.syncEncryptionAbandon': 'Abandonner la configuration',

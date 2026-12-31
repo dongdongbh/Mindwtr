@@ -2859,6 +2859,47 @@ fn normalize_sync_dir(input: &str) -> PathBuf {
     path
 }
 
+const SYNC_FOLDER_MISSING_ERROR: &str = "The sync folder cannot be found. Connect its drive, or choose the folder again in Settings > Sync.";
+
+fn sync_dir_identity(path: &Path) -> PathBuf {
+    let resolved = path
+        .ancestors()
+        .find_map(|ancestor| Some((ancestor, fs::canonicalize(ancestor).ok()?)))
+        .and_then(|(ancestor, canonical)| Some(canonical.join(path.strip_prefix(ancestor).ok()?)));
+    PathBuf::from(sync_dir_to_display_string(
+        resolved.as_deref().unwrap_or(path),
+    ))
+}
+
+fn is_saved_sync_dir(candidate: &Path, saved: Option<&str>) -> bool {
+    saved.is_some_and(|saved| {
+        sync_dir_identity(&normalize_sync_dir(saved)) == sync_dir_identity(candidate)
+    })
+}
+
+fn missing_sync_dir_error(path: &Path) -> String {
+    match fs::symlink_metadata(path) {
+        Err(error) if error.kind() != std::io::ErrorKind::NotFound => error.to_string(),
+        _ => SYNC_FOLDER_MISSING_ERROR.to_string(),
+    }
+}
+
+fn sync_dir_from_choice(candidate: &PathBuf, saved: Option<&str>) -> Result<PathBuf, String> {
+    if !candidate.exists() && is_saved_sync_dir(candidate, saved) {
+        return Err(missing_sync_dir_error(candidate));
+    }
+    validate_sync_dir(candidate)
+}
+
+fn saved_sync_dir_for_display(saved: &str) -> Result<String, String> {
+    let candidate = normalize_sync_dir(saved);
+    let dir = match sync_dir_from_choice(&candidate, Some(saved)) {
+        Err(error) if error == SYNC_FOLDER_MISSING_ERROR => candidate,
+        resolved => resolved?,
+    };
+    Ok(sync_dir_to_display_string(&dir))
+}
+
 fn validate_sync_dir(path: &PathBuf) -> Result<PathBuf, String> {
     if path.as_os_str().is_empty() {
         return Err("Sync path cannot be empty".to_string());
@@ -2909,7 +2950,20 @@ fn resolve_sync_dir(app: &tauri::AppHandle, path: Option<String>) -> Result<Path
         Some(raw) => normalize_sync_dir(raw.trim()),
         None => default_sync_dir(app)?,
     };
-    validate_sync_dir(&candidate)
+    let resolved = sync_dir_from_choice(&candidate, saved_sync_path(app).as_deref());
+    if matches!(&resolved, Err(error) if error == SYNC_FOLDER_MISSING_ERROR) {
+        log::warn!(
+            "File Sync did not make the missing sync folder again extra.releaseCheck=v1.4.2/sync-folder-missing outcome=refused"
+        );
+    }
+    resolved
+}
+
+fn saved_sync_path(app: &tauri::AppHandle) -> Option<String> {
+    read_config(app)
+        .sync_path
+        .map(|value| value.trim().to_string())
+        .filter(|value| !value.is_empty())
 }
 
 fn resolve_sync_dir_granting_scope(
@@ -2922,16 +2976,9 @@ fn resolve_sync_dir_granting_scope(
 }
 
 fn configured_sync_dir(app: &tauri::AppHandle) -> Result<Option<PathBuf>, String> {
-    let config = read_config(app);
-    let Some(sync_path) = config
-        .sync_path
-        .as_ref()
-        .map(|value| value.trim())
-        .filter(|value| !value.is_empty())
-    else {
-        return Ok(None);
-    };
-    resolve_sync_dir(app, Some(sync_path.to_string())).map(Some)
+    saved_sync_path(app)
+        .map(|sync_path| resolve_sync_dir(app, Some(sync_path)))
+        .transpose()
 }
 
 #[cfg(target_os = "macos")]
@@ -2972,9 +3019,10 @@ pub(crate) fn expand_tauri_fs_scope(app: &tauri::AppHandle, dir: &Path) {
 
 #[tauri::command(async)]
 pub(crate) fn get_sync_path(app: tauri::AppHandle) -> Result<String, String> {
-    Ok(configured_sync_dir(&app)?
-        .map(|path| sync_dir_to_display_string(&path))
-        .unwrap_or_default())
+    saved_sync_path(&app).map_or_else(
+        || Ok(String::new()),
+        |saved| saved_sync_dir_for_display(&saved),
+    )
 }
 
 #[tauri::command(async)]
@@ -6236,6 +6284,68 @@ mod tests {
         );
 
         release_file_sync_lease_token(&state, &token, "main").expect("owner releases lease");
+    }
+
+    #[test]
+    fn a_saved_sync_folder_that_is_missing_is_not_made_again() {
+        let drive = tempfile::tempdir().expect("drive");
+        let folder = drive.path().canonicalize().unwrap().join("Sync/mindwtr");
+        let saved = folder.to_string_lossy().to_string();
+
+        for typed in [
+            saved.clone(),
+            format!("{saved}/"),
+            format!("{saved}/data.json"),
+        ] {
+            let error = sync_dir_from_choice(&normalize_sync_dir(&typed), Some(&saved))
+                .expect_err("a missing saved folder must be reported");
+            assert_eq!(error, SYNC_FOLDER_MISSING_ERROR, "{typed}");
+            assert!(!folder.exists(), "{typed}");
+            assert!(!drive.path().join("Sync").exists(), "{typed}");
+        }
+        assert_eq!(saved_sync_dir_for_display(&saved), Ok(saved.clone()));
+        assert!(!folder.exists());
+
+        fs::create_dir_all(&folder).expect("the folder comes back");
+        assert_eq!(
+            sync_dir_from_choice(&folder, Some(&saved)),
+            Ok(folder.clone())
+        );
+        assert_eq!(saved_sync_dir_for_display(&saved), Ok(saved));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_missing_saved_sync_folder_is_known_by_its_linked_address() {
+        let root = tempfile::tempdir().expect("root");
+        let real = root.path().canonicalize().unwrap().join("var-home");
+        fs::create_dir(&real).unwrap();
+        let link = root.path().join("home");
+        std::os::unix::fs::symlink(&real, &link).unwrap();
+        let saved = real.join("Sync").to_string_lossy().to_string();
+
+        assert_eq!(
+            sync_dir_from_choice(&link.join("Sync"), Some(&saved)),
+            Err(SYNC_FOLDER_MISSING_ERROR.to_string())
+        );
+        assert!(!real.join("Sync").exists());
+    }
+
+    #[test]
+    fn a_sync_folder_chosen_now_is_made_when_it_is_missing() {
+        let home = tempfile::tempdir().expect("home");
+        let home = home.path().canonicalize().unwrap();
+        let saved = home.join("gone").to_string_lossy().to_string();
+
+        for (name, saved) in [
+            ("Sync/mindwtr", None),
+            ("other", Some(saved.as_str())),
+            ("gone/inside", Some(saved.as_str())),
+        ] {
+            let chosen = home.join(name);
+            assert_eq!(sync_dir_from_choice(&chosen, saved), Ok(chosen.clone()));
+            assert!(chosen.is_dir(), "{name}");
+        }
     }
 
     #[test]

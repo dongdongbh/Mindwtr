@@ -1,4 +1,5 @@
 import { isSidebarRowHidden } from '../lib/sidebar-views';
+import { getSyncRefusalText } from '../lib/sync-refusal-text';
 import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent } from 'react';
 import {
     Calendar,
@@ -23,7 +24,7 @@ import {
     type LucideIcon,
 } from 'lucide-react';
 import { cn } from '../lib/utils';
-import { isSandboxMode, shallow, useTaskStore, resolveFeatureFlags, safeFormatDate, tFallback, formatTaskMovedMessage, isSyncFileLockUnavailableError, moveTaskWithUndo, getCloudRefusalText } from '@mindwtr/core';
+import { isSandboxMode, shallow, useTaskStore, resolveFeatureFlags, safeFormatDate, tFallback, formatTaskMovedMessage, isSyncFileLockUnavailableError, moveTaskWithUndo } from '@mindwtr/core';
 import type { StoreActionResult, TaskStatus, TaskStatusMoveSnapshot } from '@mindwtr/core';
 import { settleUndo, showUndoToast } from '../lib/undo-registry';
 import { undoTaskCompletion } from '../lib/undo-task-completion';
@@ -252,7 +253,7 @@ export function Layout({
             'settings.syncFileLockUnavailable',
             'Mindwtr cannot safely lock this File Sync location. Re-select the folder, restart or update Mindwtr, or use WebDAV.',
         )
-        : getCloudRefusalText(persistedLastSyncError, t) ?? persistedLastSyncError;
+        : getSyncRefusalText(persistedLastSyncError, t) ?? persistedLastSyncError;
     const lastSyncStats = settings?.lastSyncStats;
 
 

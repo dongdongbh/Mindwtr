@@ -332,6 +332,42 @@ describe('App', () => {
             expect(await findByRole('button', { name: 'Daten dieses Computers behalten' })).toBeEnabled();
         }, 20_000);
 
+        it('reports a missing sync folder once, not at each automatic sync, and again after it came back', async () => {
+            const missing = 'The sync folder cannot be found. Connect its drive, or choose the folder again in Settings > Sync.';
+            const sync = vi.spyOn(SyncService, 'performSync').mockResolvedValue({ success: false, error: missing });
+            vi.spyOn(SyncService, 'getPersistedSyncConfigurationSnapshot').mockResolvedValue({
+                backend: 'file', syncPath: '/gone', webdav: { url: '' }, cloud: { url: '' }, cloudProvider: 'selfhosted',
+            } as never);
+            vi.spyOn(SyncService, 'getSyncEncryptionStatus').mockResolvedValue({ state: 'off' } as never);
+            const showToast = vi.spyOn(useUiStore.getState(), 'showToast');
+            const alerts = () => showToast.mock.calls.filter(([message]) => /sync folder cannot be found/i.test(message)).length;
+            const realNow = Date.now.bind(Date);
+            let later = 0;
+            vi.spyOn(Date, 'now').mockImplementation(() => realNow() + later);
+            const { findByRole } = startWith(async () => undefined, false, 'file');
+            await findByRole('main', {}, { timeout: 10_000 });
+            const syncLater = async () => {
+                const calls = sync.mock.calls.length;
+                later += 60 * 60 * 1000;
+                act(() => { window.dispatchEvent(new Event('blur')); window.dispatchEvent(new Event('focus')); });
+                await waitFor(() => expect(sync.mock.calls.length).toBeGreaterThan(calls), { timeout: 5_000 });
+                await act(async () => { await new Promise((resolve) => setTimeout(resolve, 20)); });
+            };
+
+            await syncLater();
+            expect(alerts()).toBe(1);
+            useUiStore.setState({ toasts: [] });
+            await syncLater();
+            await syncLater();
+            expect(alerts()).toBe(1);
+
+            sync.mockResolvedValue({ success: true });
+            await syncLater();
+            sync.mockResolvedValue({ success: false, error: missing });
+            await syncLater();
+            expect(alerts()).toBe(2);
+        }, 30_000);
+
         it('says what each answer to a changed sync file does, with the number of items it removes', async () => {
             const { findByRole, findByText, getByRole } = startWith(async () => undefined, true, 'file');
             await findByText(/could not read your tasks/i);

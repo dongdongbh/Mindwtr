@@ -3412,6 +3412,7 @@ export const svOverrides: Record<string, string> = {
         'settings.syncFileLockActivationBusy': 'En annan Mindwtr-åtgärd använder fortfarande Filsynk. Vänta på den och kör sedan Synka nu igen.',
         'settings.syncFileLockCleanupDeferred': 'Synken är klar, men synkmappen är fortfarande låst. Starta om Mindwtr innan du synkar igen.',
         'settings.syncFileLockUnavailable': 'Mindwtr kan inte låsa den här synkmappen säkert. Välj den igen, starta om eller uppdatera Mindwtr, eller använd WebDAV.',
+        'settings.syncFolderMissing': "Synkmappen kan inte hittas. Anslut dess enhet eller välj mappen igen i Inställningar › Synk.",
         'settings.syncEncryptionCleanupDeferred': 'Krypteringsändringen är klar. Ett tillfälligt lås ligger kvar på synkplatsen och löper ut av sig självt. Du behöver inte försöka igen.',
         'settings.syncEncryptionFileCleanupDeferred': 'Krypteringsändringen är klar, men synkmappen är fortfarande låst. Starta om Mindwtr innan du synkar igen. Upprepa inte ändringen.',
         'shareCard.title': "Min veckoreflektion",
