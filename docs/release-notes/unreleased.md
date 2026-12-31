@@ -93,3 +93,4 @@ Changes collected since the latest stable release.
 - Desktop Quick Add: when a voice recording could not be saved the first time, the second try no longer sets the time of the recording as the due date.
 - Desktop Trash and Archive: the counts now read "1 task · 0 projects". Before, "Projects" had a capital letter, also for one project.
 - Desktop Next Actions: the title shows one count, the tasks in the list. Before, a second number beside the title counted tasks from all areas.
+- Desktop: a link such as `mindwtr://capture?title=Milk` now opens Quick Add with the title filled in, as on phones. Before, it only showed the main window.

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { isEntityOpenUrl, parseEntityOpenUrl, translateWithFallback, useTaskStore } from '@mindwtr/core';
+import { isEntityOpenUrl, parseEntityOpenUrl, parseShortcutCaptureUrl, translateWithFallback, useTaskStore } from '@mindwtr/core';
 import { logInfo, logWarn } from '../lib/app-log';
 import { OpenAttachmentTaskEvent } from '../lib/navigation-events';
 import { useUiStore } from '../store/ui-store';
@@ -8,6 +8,7 @@ import { logLockGuard, useAppLockStore } from '../lib/app-lock';
 
 export function useTaskDeepLink(dataReady: boolean, enabled: boolean, t: (key: string) => string) {
     const [pendingTask, setPendingTask] = useState<{ id: string; source: 'attachment' | 'external' } | null>(null);
+    const [pendingCaptureTitle, setPendingCaptureTitle] = useState<string | null>(null);
     const [openTaskId, setOpenTaskId] = useState<string | null>(null);
     const linkedTask = useTaskStore((state) => openTaskId ? state._tasksById.get(openTaskId) : undefined);
     const projects = useTaskStore((state) => state.projects);
@@ -31,6 +32,8 @@ export function useTaskDeepLink(dataReady: boolean, enabled: boolean, t: (key: s
         const receive = (urls: string[]) => {
             if (disposed) return;
             delivered = true;
+            const captureTitle = urls.map((url) => parseShortcutCaptureUrl(url)?.title).find(Boolean);
+            if (captureTitle) setPendingCaptureTitle(captureTitle);
             const url = urls.find(isEntityOpenUrl);
             if (url) {
                 const target = parseEntityOpenUrl(url);
@@ -83,6 +86,20 @@ export function useTaskDeepLink(dataReady: boolean, enabled: boolean, t: (key: s
             },
         }).catch(() => undefined);
     }, [dataReady, error, locked, pendingTask, t]);
+
+    useEffect(() => {
+        if (!pendingCaptureTitle || !dataReady) return;
+        if (locked) {
+            logLockGuard('App lock held a link until unlock', 'quick-add');
+            return;
+        }
+        setPendingCaptureTitle(null);
+        window.dispatchEvent(new CustomEvent('mindwtr:quick-add', { detail: { initialValue: pendingCaptureTitle } }));
+        void logInfo('Capture link opened Quick Add with its title', {
+            scope: 'routing',
+            extra: { releaseCheck: 'v1.4.2/capture-link-title' },
+        }).catch(() => undefined);
+    }, [dataReady, locked, pendingCaptureTitle]);
 
     const openTask = linkedTask && !linkedTask.deletedAt ? linkedTask : null;
     return {

@@ -504,7 +504,7 @@ Source: `apps/desktop/src` (Tauri + React). Labels come from `packages/core/src/
 
 ## Task links
 
-- Reach: Task menu › Copy Mindwtr link. Opening a `mindwtr://open?task=<id>` link opens that task.
+- Reach: Task menu › Copy Mindwtr link. Opening a `mindwtr://open?task=<id>` link opens that task. Opening `mindwtr://capture?title=<text>` shows the main window with Quick Add open and the title filled in; nothing is saved before Save. Its `note`, `project` and `tags` values are not used on desktop. A link that arrives before the data is loaded, or while the app is locked, waits. A Quick Add that is already open keeps its text.
 - Code: `apps/desktop/src/hooks/use-task-deep-link.ts`, `apps/desktop/src/lib/task-clipboard.ts`
 - Checks: `apps/desktop/src/hooks/use-task-deep-link.test.tsx`
 
