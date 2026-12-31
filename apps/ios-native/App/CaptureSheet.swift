@@ -247,13 +247,18 @@ struct CaptureSheet: View {
 
             Button { model.openCaptureDestinationPicker() } label: {
                 HStack(spacing: 6) {
-                    AppIcon(name: "folder", size: 16).foregroundStyle(palette.text)
-                    Text(model.label("task.destination") + ": " + model.capture.object("destination").text("label"))
+                    if destinationIsOpen {
+                        Image(systemName: "plus").font(.system(size: 13, weight: .semibold)).foregroundStyle(palette.secondary).accessibilityHidden(true)
+                    } else {
+                        AppIcon(name: "folder", size: 16).foregroundStyle(palette.text)
+                    }
+                    Text(model.label("task.destination") + (destinationIsOpen ? "" : ": " + model.capture.object("destination").text("label")))
                         .rnFont(12, .semibold).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
-                        .foregroundStyle(model.capture.object("destination").flag("available") ? palette.text : palette.danger)
+                        .foregroundStyle(destinationIsOpen ? palette.secondary
+                            : model.capture.object("destination").flag("available") ? palette.text : palette.danger)
                 }
-                .padding(.horizontal, 10).padding(.vertical, 8).frame(minHeight: 44)
-                .background(palette.filter, in: Capsule()).overlay(Capsule().stroke(palette.border, lineWidth: 1))
+                .padding(.horizontal, 10).padding(.vertical, 8).frame(minHeight: 44).contentShape(Capsule())
+                .background(destinationIsOpen ? .clear : palette.filter, in: Capsule()).overlay(Capsule().stroke(palette.border, lineWidth: 1))
             }
             .buttonStyle(.plain).modifier(ModelDisabled { model.busy || model.retryNeeded || model.captureVoiceWorking })
             .accessibilityLabel(model.label("task.destination") + ": " + model.capture.object("destination").text("accessibilityLabel"))
@@ -355,6 +360,12 @@ struct CaptureSheet: View {
         .padding(.horizontal, 16).padding(.bottom, 20)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background((windowLayout.compact ? palette.card : Color.clear).ignoresSafeArea(edges: .bottom))
+    }
+
+    private var destinationIsOpen: Bool {
+        let destination = model.capture.object("destination")
+        return destination.object("value").text("kind") == "none" && destination.flag("available")
+            && destination.text("pendingProjectTitle").isEmpty
     }
 
     @ViewBuilder private var captureCopilot: some View {

@@ -1,4 +1,5 @@
 import Network
+import Vision
 import XCTest
 
 private func pageScroll(_ app: XCUIApplication) -> XCUIElement {
@@ -5009,6 +5010,42 @@ final class FoundationUITests: XCTestCase {
         }
         let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = "Search project names"; shot.lifetime = .keepAlways; add(shot)
         app.terminate()
+    }
+
+    private func shownText(_ element: XCUIElement, file: StaticString = #filePath, line: UInt = #line) -> String {
+        guard let image = element.screenshot().image.cgImage else { XCTFail("Screenshot unavailable", file: file, line: line); return "" }
+        let request = VNRecognizeTextRequest()
+        XCTAssertNoThrow(try VNImageRequestHandler(cgImage: image).perform([request]), file: file, line: line)
+        return (request.results ?? []).compactMap { $0.topCandidates(1).first?.string }.joined(separator: " ")
+    }
+
+    private func keepShot(_ app: XCUIApplication, _ name: String) {
+        let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = name; shot.lifetime = .keepAlways; add(shot)
+    }
+
+    func testCaptureDestinationButtonSaysDestinationUntilOneIsChosen() {
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seedDocument(
+            projects: [seedProject("kitchen", "Kitchen")]))]
+        app.launch(); defer { app.terminate() }
+        boardEnabled(app.buttons["capture-open"], timeout: 30); boardTap(app, "capture-open")
+        let button = app.buttons["capture-destination"]; boardEnabled(button)
+        XCTAssertEqual(button.label, "Destination: None")
+        keepShot(app, "Add Task without a destination")
+        let open = shownText(button)
+        XCTAssertTrue(open.contains("Destination"), open); XCTAssertFalse(open.contains("None"), open)
+        XCTAssertGreaterThanOrEqual(button.frame.height, 43.99)
+
+        let input = app.textViews["capture-input"]; input.tap(); input.typeText("Buy tiles +Bathroom")
+        expectation(for: NSPredicate(format: "label == 'Destination: Bathroom'"), evaluatedWith: button); waitForExpectations(timeout: 15)
+        let typed = shownText(button)
+        XCTAssertTrue(typed.contains("Destination: Bathroom"), typed)
+
+        button.tap()
+        let project = app.buttons["capture-destination-option-kitchen"]; boardEnabled(project); project.tap()
+        expectation(for: NSPredicate(format: "label == 'Destination: Kitchen'"), evaluatedWith: button); waitForExpectations(timeout: 15)
+        keepShot(app, "Add Task with a destination")
+        let chosen = shownText(button)
+        XCTAssertTrue(chosen.contains("Destination: Kitchen"), chosen)
     }
 
     private func searchHeaderFlow(seed: String, stacked: Bool) {
