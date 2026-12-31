@@ -41169,8 +41169,13 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             #endif
             guard encoded.utf8.count <= 128 * 1024 else { throw CocoaError(.coderReadCorrupt) }
             reply = try validateProjectAttachmentDownloadReply(decode(encoded))
-        } catch is CoreHostProjectDownloadEndedUnsaved {
-            reply = .resolution(status: "unavailable", message: label("attachments.missing"))
+        } catch let ended as CoreHostProjectDownloadEndedUnsaved {
+            let text = switch ended.cause {
+            case .busy: "settings.syncBusyTryAgain"
+            case .fileInTheWay: "attachments.downloadConflict"
+            case .other: "attachments.missing"
+            }
+            reply = .resolution(status: "unavailable", message: label(text))
         } catch {
             guard host === owner.host, projectAttachmentDownloadOwner?.id == owner.id else { return }
             do {

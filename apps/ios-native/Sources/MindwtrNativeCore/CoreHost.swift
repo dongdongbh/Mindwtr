@@ -214,6 +214,9 @@ public struct CoreHostProjectFileAddRecovery: LocalizedError, Sendable {
 }
 
 public struct CoreHostProjectDownloadEndedUnsaved: LocalizedError, Sendable {
+    public enum Cause: Sendable { case busy, fileInTheWay, other }
+    public let cause: Cause
+    init(_ cause: Cause = .other) { self.cause = cause }
     public var errorDescription: String? { "The Project download ended before anything was saved." }
 }
 public struct CoreHostProjectFileAvailabilityRecovery: LocalizedError, Sendable {
@@ -2041,7 +2044,7 @@ public final class CoreHost: @unchecked Sendable {
         do { return try await afterSettingsSave { try await self.foregroundSyncOnce(command: command, requestJSON: requestJSON) } }
         catch where command == "projectAttachmentDownload" && (error is CancellationError || error is CoreHostProjectDownloadEndedUnsaved) {
             await logProjectDownloadEndedUnsaved(outcome: Task.isCancelled ? "left" : "refused")
-            throw CoreHostProjectDownloadEndedUnsaved()
+            throw error as? CoreHostProjectDownloadEndedUnsaved ?? CoreHostProjectDownloadEndedUnsaved()
         }
     }
 
@@ -4144,6 +4147,7 @@ private final class Engine: @unchecked Sendable {
     }
     private var projectDownloadTurn: ProjectDownloadTurn?
     private var projectDownloadChangedNothing = false
+    private var projectDownloadEndCause = CoreHostProjectDownloadEndedUnsaved.Cause.other
 
     private var projectDownloadAcknowledgedTurn: ProjectDownloadTurn?
     #if DEBUG
@@ -31292,6 +31296,7 @@ private final class Engine: @unchecked Sendable {
         }
         var cancelSettled = false
         projectDownloadChangedNothing = command == "projectAttachmentDownload"
+        projectDownloadEndCause = .other
         defer { projectDownloadChangedNothing = false }
         do {
             try denyCleanupOwner()
@@ -31302,6 +31307,7 @@ private final class Engine: @unchecked Sendable {
                   Self.validMissingFilesAnswer(command, requestObject, pickedBookmark: nil, directory: false),
                   started, !closed, lockFD >= 0, !recoveryActivationPending else { throw Self.foregroundSyncFailure }
             if let reason = try foregroundSyncBusyReason() {
+                projectDownloadEndCause = .busy
                 throw CoreHostRejection(message: "NOT_READY: Sync is busy (\(reason))")
             }
             guard let runtime = context else { throw Self.foregroundSyncFailure }
@@ -31419,7 +31425,7 @@ private final class Engine: @unchecked Sendable {
             if NativeSyncTurnCancellation.isClean(error, command: command, cleanupOwed: cleanupOwed, settled: cancelSettled) {
                 throw CancellationError()
             }
-            if projectDownloadEndedUnsaved { throw CoreHostProjectDownloadEndedUnsaved() }
+            if projectDownloadEndedUnsaved { throw CoreHostProjectDownloadEndedUnsaved(projectDownloadEndCause) }
             if !cleanupOwed, error is CoreHostRejection { throw error }
             throw cleanupOwed ? Self.cleanupFailure : Self.foregroundSyncFailure
         }
@@ -32251,7 +32257,8 @@ private final class Engine: @unchecked Sendable {
             guard Self.ownedEqual(originalURI, mapped) else { throw Self.foregroundSyncFailure }
             proofSelected["fileHash"] = proof.sha256
         }
-        try relocatedFileOpenProof(proof, selected: proofSelected); try rowOwner()
+        if cached { projectDownloadEndCause = .fileInTheWay }
+        try relocatedFileOpenProof(proof, selected: proofSelected); projectDownloadEndCause = .other; try rowOwner()
         let turn = ProjectAvailabilityTurn(targetURI: mapped, requireOwner: rowOwner, readStorage: { names in
             try rowOwner()
             guard !names.isEmpty, names.count <= Self.taskDownloadConfigKeys.count,
@@ -33369,6 +33376,8 @@ private final class Engine: @unchecked Sendable {
             try observeProjectDownloadCredential(turn)
             try requireProjectDownloadTurn(strict: true)
             let baseline = try projectDownloadFile(.snapshotBaseline(attachmentID: attachment, targetURI: target), turn: turn, cancellation: cancellation)
+            if baseline["kind"] as? String == "present", let hash = try Self.projectObject(attachmentJSON, maximum: 1_000_000)["fileHash"] as? String,
+               baseline["sha256"] as? String != hash.lowercased() { projectDownloadEndCause = .fileInTheWay }
             guard baseline["kind"] as? String == "noOwnedGeneration", baseline["targetURI"] as? String == target,
                   Set(baseline.keys) == Set(["kind", "targetURI", "absence"]), let absence = baseline["absence"] as? [String: Any],
                   ["leafAbsent", "managedDirectoryAbsent"].contains(absence["kind"] as? String ?? "") else { throw Self.projectDownloadFailure }
