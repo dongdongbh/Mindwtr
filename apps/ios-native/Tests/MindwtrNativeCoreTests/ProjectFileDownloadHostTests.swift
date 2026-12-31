@@ -567,12 +567,12 @@ final class ProjectFileDownloadHostTests: XCTestCase {
         XCTAssertNil(try selected()["size"]); XCTAssertEqual(try Data(contentsOf: target), bytes)
     }
 
-    private func assertFailedDownloadLeavesTheAppWorking(_ core: CoreHost, _ name: String, downloads: Int) async throws {
+    private func assertFailedDownloadLeavesTheAppWorking(_ core: CoreHost, _ name: String, downloads: Int, message: String = "Missing file") async throws {
         let input = try await request(core), before = try rows(), count = remote.counts[0]
         do {
             let response = try object(await core.foregroundSync(command: "projectAttachmentDownload", requestJSON: input))
             let value = try XCTUnwrap(response["value"] as? [String: Any])
-            XCTAssertEqual(value["status"] as? String, "unavailable", name); XCTAssertEqual(value["message"] as? String, "Missing file", name)
+            XCTAssertEqual(value["status"] as? String, "unavailable", name); XCTAssertEqual(value["message"] as? String, message, name)
             XCTAssertTrue(value["update"] is NSNull, name)
         } catch { XCTFail("\(name): the app must get an answer, not \(error.localizedDescription)") }
         XCTAssertEqual(remote.counts, [count + downloads, 0], name); XCTAssertEqual(try rows(), before, name); XCTAssertEqual(try cacheFiles(), [], name)
@@ -721,18 +721,19 @@ final class ProjectFileDownloadHostTests: XCTestCase {
     }
 
     func testDownloadOfAFileOverTheSizeLimitGivesItsMessageWithoutARequest() async throws {
+        let tooLarge = "Too large to download here. Open the current version on another device."
         for backend in ["cloud", "webdav"] {
             scenario("large " + backend); if backend == "webdav" { try await seedWebDAV416() } else { try await seed() }
             try changeSelected { $0["size"] = 8_388_609 }
             let core = host(); _ = try await core.start()
-            try await assertFailedDownloadLeavesTheAppWorking(core, "large " + backend, downloads: 0)
+            try await assertFailedDownloadLeavesTheAppWorking(core, "large " + backend, downloads: 0, message: tooLarge)
             await core.close(); remote.expectedAuthorization = "Bearer synthetic-token-405"
         }
         scenario("large dropbox"); try await seed(); try dropboxSelectedSettings()
         try changeSelected { $0["size"] = 8_388_609 }
         let fixture = NativeDropboxSelectedHTTPFixture(path: "/attachments/" + attachmentID + ".txt", bytes: bytes)
         let core = try dropboxSelectedHost(fixture); _ = try await core.start()
-        try await assertFailedDownloadLeavesTheAppWorking(core, "large dropbox", downloads: 0)
+        try await assertFailedDownloadLeavesTheAppWorking(core, "large dropbox", downloads: 0, message: tooLarge)
         XCTAssertEqual(fixture.counts, [0, 0, 0]); await core.close()
     }
 

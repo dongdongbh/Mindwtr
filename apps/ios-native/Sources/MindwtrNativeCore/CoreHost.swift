@@ -11493,7 +11493,7 @@ private final class Engine: @unchecked Sendable {
                       let status = reply["status"] as? String else { throw Self.taskDownloadFailure }
                 if ["unavailable", "generation-conflict"].contains(status) {
                     guard Set(reply.keys) == Set(["version", "requestId", "status"]), turn.receipt == nil, !turn.callbackUsed else { throw Self.taskDownloadFailure }
-                    return try taskDownloadKnown(status, request)
+                    return try taskDownloadKnown(status == "unavailable" && !cloudKit && Self.exceedsDownloadLimit(selected) ? "too-large" : status, request)
                 }
                 let resolvedJSON: String, resource: NativeAttachmentDraftStore.AvailabilityResource
                 if status == "prepared" {
@@ -33326,11 +33326,15 @@ private final class Engine: @unchecked Sendable {
     private func projectFileExceedsDownloadLimit(_ project: String, _ attachment: String) throws -> Bool {
         guard let encoded = try projectAvailabilityOptionalRow(project)?["attachments"] as? String,
               let items = try NativeJSON.jsonObject(with: Data(encoded.utf8)) as? [[String: Any]],
-              let size = items.first(where: { $0["id"] as? String == attachment })?["size"], Self.isInteger(size) else { return false }
+              let selected = items.first(where: { $0["id"] as? String == attachment }) else { return false }
+        return Self.exceedsDownloadLimit(selected)
+    }
+    private static func exceedsDownloadLimit(_ attachment: [String: Any]) -> Bool {
+        guard let size = attachment["size"], isInteger(size) else { return false }
         return (size as? NSNumber)?.int64Value ?? 0 > 8_388_608
     }
-    private func projectFileUnavailableAnswer(_ cancellation: NativeAttachmentCancellation) throws -> String {
-        let key = "attachments.missing"
+    private func projectFileTooLargeAnswer(_ cancellation: NativeAttachmentCancellation) throws -> String {
+        let key = "attachments.tooLargeToDownload"
         let labels = try Self.projectObject(invoke("strings", arguments: [Self.ownedJSON([key])], localCancellation: cancellation))
         guard let message = labels["strings"].flatMap({ $0 as? [String: Any] })?[key] as? String else { throw Self.projectDownloadFailure }
         return try Self.ownedJSON(["status": "unavailable", "message": message, "update": NSNull()])
@@ -33346,7 +33350,7 @@ private final class Engine: @unchecked Sendable {
         guard dropbox || url?.isEmpty == false else { throw Self.projectDownloadFailure }
         let backend = dropbox ? "dropbox" : config[0].1 == "webdav" ? "webdav" : "cloud"
         let operation = backend == "webdav" ? "webdav-project-download" : dropbox ? "dropbox-project-download" : "selfhosted-project-download"
-        if try projectFileExceedsDownloadLimit(project, attachment) { return try projectFileUnavailableAnswer(cancellation) }
+        if try projectFileExceedsDownloadLimit(project, attachment) { return try projectFileTooLargeAnswer(cancellation) }
         let turn = try captureProjectDownloadTurn(command: nil)
         projectDownloadAcknowledgedTurn = nil
         do {

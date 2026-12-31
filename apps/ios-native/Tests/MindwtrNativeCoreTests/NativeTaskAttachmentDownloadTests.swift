@@ -695,6 +695,19 @@ final class NativeTaskAttachmentDownloadTests: XCTestCase {
         XCTAssertEqual(try Data(contentsOf: editor.url), checkpoint); XCTAssertFalse(FileManager.default.fileExists(atPath: target.path))
         XCTAssertNil(try store.readAvailability()); XCTAssertEqual(try files(cache), [])
     }
+    func testTaskFileWithAKnownSizeOverTheLimitIsAnsweredAsTooLarge() async throws {
+        let fixtureRoot = root!; defer { root = fixtureRoot }
+        for backend in ["webdav", "cloud"] {
+            root = fixtureRoot.appendingPathComponent("large-" + backend, isDirectory: true)
+            try await seed(backend: backend); remote.bytes = Data(count: 8_388_609); try replaceSelected367 { $0["size"] = 8_388_609 }
+            let original = try rows(), checkpoint = try Data(contentsOf: editor.url), live = host(); _ = try await live.start()
+            let reply = try object(await live.downloadTaskAttachmentV5(requestJSON: request()))
+            XCTAssertEqual(reply["status"] as? String, "too-large", backend); XCTAssertEqual(reply["attachmentId"] as? String, attachmentID, backend)
+            XCTAssertEqual(try rows(), original, backend); XCTAssertEqual(try Data(contentsOf: editor.url), checkpoint, backend)
+            XCTAssertFalse(FileManager.default.fileExists(atPath: target.path), backend)
+            XCTAssertEqual(try store.readAvailability()?.operations.count, 0, backend); XCTAssertEqual(try files(cache), [], backend); await live.close()
+        }
+    }
     func testSelfHostedTaskResponseCapRefusesWithoutSourceOrMetadataPublication() async throws {
         try await seed(backend: "cloud"); remote.bytes = Data(count: 8_388_609)
         let original = try rows(), settings = try Data(contentsOf: manifest), checkpoint = try Data(contentsOf: editor.url)

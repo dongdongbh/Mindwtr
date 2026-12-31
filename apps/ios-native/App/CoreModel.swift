@@ -5956,7 +5956,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
               let session = reply["sessionID"] as? String, session.utf8.elementsEqual(owner.session.utf8),
               let attachment = reply["attachmentId"] as? String, attachment.utf8.elementsEqual(owner.attachmentID.utf8),
               let status = reply["status"] as? String,
-              ["draftAvailable", "draftUnrecoverable", "unavailable", "generation-conflict"].contains(status),
+              ["draftAvailable", "draftUnrecoverable", "unavailable", "too-large", "generation-conflict"].contains(status),
               resultGeneration.intValue == generation + (["draftAvailable", "draftUnrecoverable"].contains(status) ? 1 : 0) else {
             throw CocoaError(.coderReadCorrupt)
         }
@@ -6057,6 +6057,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             taskAttachmentDownloadUnconfirmedRequest = nil
             if reply.status == "draftUnrecoverable" { taskAttachmentOpenError = label("attachments.unrecoverable") }
             else if reply.status == "generation-conflict" { taskAttachmentOpenError = label("attachments.downloadConflict") }
+            else if reply.status == "too-large" { taskAttachmentOpenError = label("attachments.tooLargeToDownload") }
             else if reply.status == "unavailable" { taskAttachmentOpenError = label("attachments.missing") }
         } catch {
             guard host === owner.host else { return }
