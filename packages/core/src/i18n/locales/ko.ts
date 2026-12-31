@@ -657,6 +657,7 @@ export const koOverrides: Record<string, string> = {
         'attachments.serverRefused': '동기화되지 않음: 서버가 이 파일을 거부했습니다',
         'attachments.notUploadedYet': '아직 업로드되지 않음',
         'attachments.heldByEncryption': '업로드되지 않음: 다른 동기화 방식의 암호화가 아직 켜져 있습니다',
+        'attachments.tooLargeToDownload': '파일이 너무 커서 여기에서 다운로드할 수 없습니다. 현재 버전은 다른 기기에서 여세요.',
         'attachments.downloadConflict': '다운로드 중에 이 첨부 파일이 변경되었습니다. 로컬 파일은 유지되었습니다. 충돌을 해결하려면 다시 동기화하세요.',
         'attachments.unrecoverable': '이 첨부 파일은 더 이상 동기화된 저장소에서 사용할 수 없습니다. 끊어진 참조가 제거되었습니다.',
         'attachments.remove': '제거',

@@ -185,14 +185,38 @@ export const withholdOversizedUploads = async (
     });
 };
 
-export type AttachmentUploadNoteKey = 'attachments.fileTooLarge' | 'attachments.serverRefused' | 'attachments.heldByEncryption' | 'attachments.notUploadedYet';
+type DownloadSubject = Pick<Attachment, 'id' | 'cloudKey' | 'fileHash' | 'contentRev'>;
 
-export const getAttachmentUploadNoteKey = (attachment: RefusalSubject): AttachmentUploadNoteKey | null => {
+const serverVersionIdentity = (attachment: DownloadSubject): string => (
+    `${attachment.cloudKey}\n${attachment.fileHash}\n${attachment.contentRev ?? 0}`
+);
+
+const oversizedDownloads = new Map<string, string>();
+
+export const recordDownloadTooLargeHere = (attachment: DownloadSubject): void => {
+    const identity = serverVersionIdentity(attachment);
+    if (oversizedDownloads.get(attachment.id) === identity) return;
+    oversizedDownloads.set(attachment.id, identity);
+    logInfo('An attachment is too large to download on this device', {
+        scope: 'sync',
+        force: true,
+        context: { releaseCheck: 'v1.4.2/download-too-large-here', attachmentId: attachment.id },
+    });
+};
+
+export const isDownloadTooLargeHere = (attachment: DownloadSubject): boolean => (
+    oversizedDownloads.get(attachment.id) === serverVersionIdentity(attachment)
+);
+
+export type AttachmentUploadNoteKey = 'attachments.fileTooLarge' | 'attachments.serverRefused' | 'attachments.heldByEncryption' | 'attachments.notUploadedYet' | 'attachments.tooLargeToDownload';
+
+export const getAttachmentUploadNoteKey = (attachment: RefusalSubject & DownloadSubject): AttachmentUploadNoteKey | null => {
     if (isUploadOversizedHere(attachment)) return 'attachments.fileTooLarge';
     if (isNeverUploadedAttachmentRefusedHere(attachment)) return 'attachments.serverRefused';
     if (isUploadHeldByEncryption(attachment)) return 'attachments.heldByEncryption';
     const held = heldUploads?.identities.get(attachment.id);
-    return held !== undefined && held === waitingUploadIdentity(attachment) ? 'attachments.notUploadedYet' : null;
+    if (held !== undefined && held === waitingUploadIdentity(attachment)) return 'attachments.notUploadedYet';
+    return isDownloadTooLargeHere(attachment) ? 'attachments.tooLargeToDownload' : null;
 };
 
 export type UploadFailureOutcome = {
@@ -296,6 +320,7 @@ export const clearAttachmentUploadGiveUps = (): void => {
     failedUploads.clear();
     uploadsHeldByEncryption = new Map();
     oversizedUploads = new Map();
+    oversizedDownloads.clear();
     liveUploadFailures = 0;
     giveUpGeneration += 1;
     if (!resetsLiveCounts) return;

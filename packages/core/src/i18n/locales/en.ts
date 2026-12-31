@@ -790,6 +790,7 @@ const labels = {
         'attachments.serverRefused': 'Not synced: the server refused this file',
         'attachments.notUploadedYet': 'Not uploaded yet',
         'attachments.heldByEncryption': 'Not uploaded: the encryption of another sync method is still on',
+        'attachments.tooLargeToDownload': 'Too large to download here. Open the current version on another device.',
         'attachments.downloadConflict': 'This attachment changed during download. Your local file was kept. Sync again to resolve the conflict.',
         'attachments.unrecoverable': 'This attachment is no longer available in synced storage. Its broken reference was removed.',
         'attachments.remove': 'Remove',

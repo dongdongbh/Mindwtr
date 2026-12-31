@@ -772,6 +772,7 @@ export const huOverrides: Record<string, string> = {
     'attachments.serverRefused': 'Nincs szinkronizálva: a szerver elutasította ezt a fájlt',
     'attachments.notUploadedYet': 'Még nincs feltöltve',
     'attachments.heldByEncryption': 'Nincs feltöltve: egy másik szinkronizálási mód titkosítása még be van kapcsolva',
+    'attachments.tooLargeToDownload': 'Túl nagy ahhoz, hogy itt letölthető legyen. Nyisd meg az aktuális verziót egy másik eszközön.',
     'attachments.downloadConflict': 'Ez a melléklet megváltozott letöltés közben. A helyi fájlja megmaradt. Szinkronizáljon újra az ütközés feloldásához.',
     'attachments.unrecoverable': 'Ez a melléklet már nem érhető el a szinkronizált tárhelyen. A törött hivatkozás eltávolításra került.',
     'attachments.remove': 'Eltávolítás',

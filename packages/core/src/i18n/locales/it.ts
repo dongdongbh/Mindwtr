@@ -757,6 +757,7 @@ export const itOverrides: Record<string, string> = {
         'attachments.serverRefused': 'Non sincronizzato: il server ha rifiutato questo file',
         'attachments.notUploadedYet': 'Non ancora caricato',
         'attachments.heldByEncryption': 'Non caricato: la crittografia di un altro metodo di sincronizzazione è ancora attiva',
+        'attachments.tooLargeToDownload': 'Troppo grande per essere scaricato qui. Apri la versione attuale su un altro dispositivo.',
         'attachments.downloadConflict': 'Questo allegato è cambiato durante il download. Il file locale è stato conservato. Sincronizza di nuovo per risolvere il conflitto.',
         'attachments.unrecoverable': 'Questo allegato non è più disponibile nello spazio di archiviazione sincronizzato. Il riferimento non valido è stato rimosso.',
         'attachments.remove': 'Rimuovi',

@@ -1020,6 +1020,7 @@ describe('WebDAV attachment pass', () => {
     const second = await backends.syncWebdavAttachments(input, webdavConfig, BASE_URL, undefined, options);
 
     expect(webdavGetFile).toHaveBeenCalledTimes(1);
+    expect(getAttachmentUploadNoteKey(input.tasks[0].attachments![0])).toBe('attachments.tooLargeToDownload');
     expect(onDownloadBlocked).toHaveBeenCalledTimes(1);
     expect(backoff).toHaveBeenCalledExactlyOnceWith('att-1', error);
     expect(files.getWebdavDownloadBackoff('att-1')).toBeGreaterThan(Date.now() + 10 * 60_000);

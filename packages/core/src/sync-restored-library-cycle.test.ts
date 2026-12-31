@@ -3,8 +3,9 @@ import type { AppData, Attachment, Project, Task } from './types';
 import { computeSha256Hex } from './attachment-hash';
 import { createMemoryFileSystem, createMemoryStorage, createRecordingLog, MANAGED } from './__fixtures__/mobile-attachment-fakes';
 import { dropLostAttachmentUploads, leaveOutUploadsOnServer, runAttachmentCleanupLifecycle, markMissingLocalAttachmentFiles, preferServerVersionsToDroppedUploads } from './attachment-cleanup';
-import { clearAttachmentUploadGiveUps } from './attachment-upload-refusal';
+import { clearAttachmentUploadGiveUps, getAttachmentUploadNoteKey } from './attachment-upload-refusal';
 import { serializeBackupData, validateBackupJson } from './backup-transfer';
+import { ResponseTooLargeError } from './http-utils';
 import { applyImportSource } from './import-runner';
 import { consoleLogger, setLogger, type LogPayload } from './logger';
 import { createMobileAttachmentBackends } from './mobile-attachment-backends';
@@ -33,9 +34,9 @@ const neverUploaded: Attachment = {
 };
 
 const SYNC_FOLDER = 'file:///sync-folder/';
-type Server = { document: AppData | null; reads: number; writes: number; downloads: number; failsDownloads: boolean; files: Map<string, { bytes: Uint8Array; version: number }>; folder: ReturnType<typeof createMemoryFileSystem>['files'] };
+type Server = { document: AppData | null; reads: number; writes: number; downloads: number; failsDownloads: boolean; downloadsTooLarge: boolean; files: Map<string, { bytes: Uint8Array; version: number }>; folder: ReturnType<typeof createMemoryFileSystem>['files'] };
 
-const createServer = (): Server => ({ document: null, reads: 0, writes: 0, downloads: 0, failsDownloads: false, files: new Map(), folder: new Map() });
+const createServer = (): Server => ({ document: null, reads: 0, writes: 0, downloads: 0, failsDownloads: false, downloadsTooLarge: false, files: new Map(), folder: new Map() });
 
 const createDevice = (server: Server, options: { name: string; data: AppData; encrypted: boolean; newLocation: boolean; hasFile?: boolean; refusesUploads?: boolean; mergingServer?: boolean; checksFilesEverySync?: boolean; keepsExistingFiles?: boolean; usesFileSync?: boolean; comparesFingerprints?: boolean; service?: 'Self-Hosted' | 'Dropbox' }) => {
     const memory = createMemoryFileSystem();
@@ -71,6 +72,9 @@ const createDevice = (server: Server, options: { name: string; data: AppData; en
     const noteDownload = () => {
         server.downloads += 1;
         if (server.failsDownloads) throw Object.assign(new Error('HTTP 503'), { status: 503 });
+        if (server.downloadsTooLarge) {
+            throw options.usesFileSync ? new ResponseTooLargeError(8) : Object.assign(new Error('too large'), { code: 'response-too-large', limitBytes: 8 });
+        }
     };
     const getFromServer = (key: string): ArrayBuffer => {
         noteDownload();
@@ -1565,6 +1569,7 @@ describe.each(['WebDAV', 'File Sync', 'Self-Hosted', 'Dropbox'] as const)('the f
 
         it('gets the newer version after a failed download, without another change', async () => {
             const devices = await waitForNewerFile();
+            expect(getAttachmentUploadNoteKey(attachmentOf(devices.other.data)!)).toBeNull();
             const counts = await syncTwentyTimes(devices, devices.other);
 
             expect(contentOn(devices.other)).toEqual(EDIT);
@@ -1587,6 +1592,30 @@ describe.each(['WebDAV', 'File Sync', 'Self-Hosted', 'Dropbox'] as const)('the f
             expect(contentOn(devices.other)).toEqual(BYTES);
             expect(devices.other.errors).toEqual([]);
             expect(counts).toEqual(countsOf(fullSyncs(7), method === 'File Sync' ? 0 : 7));
+        });
+
+        it('says that a newer version is too large, stops asking for it, and takes the next version that fits', async () => {
+            const devices = await openDevices(comparesFingerprints);
+            const note = () => getAttachmentUploadNoteKey(attachmentOf(devices.other.data)!);
+            edit(devices.editor, EDIT);
+            await syncLater(devices.editor);
+            devices.server.downloadsTooLarge = true;
+            await syncLater(devices.other);
+
+            expect(note()).toBe('attachments.tooLargeToDownload');
+            const { early, writes } = await syncTwentyTimes(devices, devices.other);
+            expect({ early, writes }).toEqual({ early: 20 - fullSyncs(0), writes: 0 });
+            expect(note()).toBe('attachments.tooLargeToDownload');
+            expect(contentOn(devices.other)).toEqual(BYTES);
+            expect(devices.other.errors).toEqual([]);
+
+            devices.server.downloadsTooLarge = false;
+            edit(devices.editor, OTHER);
+            await syncLater(devices.editor, devices.other);
+            vi.setSystemTime(Date.now() + 20 * MINUTE);
+            await devices.other.sync();
+            expect(contentOn(devices.other)).toEqual(OTHER);
+            expect(note()).toBeNull();
         });
 
         it('ends early between its attempts when the old copy cannot be read', async () => {

@@ -764,6 +764,7 @@ export const esOverrides: Record<string, string> = {
 'attachments.serverRefused': "Sin sincronizar: el servidor rechazó este archivo",
 'attachments.notUploadedYet': "Aún no se ha subido",
 'attachments.heldByEncryption': "No se ha subido: el cifrado de otro método de sincronización sigue activado",
+'attachments.tooLargeToDownload': "Es demasiado grande para descargarlo aquí. Abre la versión actual en otro dispositivo.",
 'attachments.downloadConflict': "Este archivo adjunto cambió durante la descarga. Se conservó el archivo local. Vuelve a sincronizar para resolver el conflicto.",
 'attachments.unrecoverable': "Este archivo adjunto ya no está disponible en el almacenamiento sincronizado. Se eliminó su referencia rota.",
 'attachments.remove': "Quitar",

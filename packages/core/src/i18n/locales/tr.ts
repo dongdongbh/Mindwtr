@@ -505,6 +505,7 @@ export const trOverrides: Record<string, string> = {
         'attachments.serverRefused': 'Eşitlenmedi: sunucu bu dosyayı reddetti',
         'attachments.notUploadedYet': 'Henüz yüklenmedi',
         'attachments.heldByEncryption': 'Yüklenmedi: başka bir eşitleme yönteminin şifrelemesi hâlâ açık',
+        'attachments.tooLargeToDownload': 'Buraya indirilemeyecek kadar büyük. Güncel sürümü başka bir cihazda açın.',
         'attachments.downloadConflict': 'Bu ek indirilirken değişti. Yerel dosyanız korundu. Çakışmayı çözmek için yeniden eşitleyin.',
         'attachments.unrecoverable': 'Bu ek artık eşzamanlanan depolamada kullanılamıyor. Bozuk başvurusu kaldırıldı.',
         'attachments.remove': 'Kaldır',

@@ -4,6 +4,7 @@ import { base64ToBytes, bytesToBase64, FILE_SYNC_ABSENT_FINGERPRINT, FileSyncPat
 import { createNativeFileSync, prepareNativeFileSync, type NativeFileSyncCall } from './host-file-sync';
 import { createNativeAttachments, type NativeFileChannels } from './host-attachments';
 import { createMemoryFileSystem, createMemoryStorage, createRecordingLog, CACHE, DOCUMENTS, MANAGED } from '../../../packages/core/src/__fixtures__/mobile-attachment-fakes';
+import { clearAttachmentUploadGiveUps, getAttachmentUploadNoteKey } from '../../../packages/core/src/attachment-upload-refusal';
 import { setSha256HexProvider } from '../../../packages/core/src/attachment-hash';
 import { buildFileSyncGenerationCloudKey } from '../../../packages/core/src/attachment-paths';
 import { defaultSyncCryptoPrimitives, encryptSyncArtifact, SYNC_CRYPTO_DEFAULT_KDF_PARAMS } from '../../../packages/core/src/sync-crypto';
@@ -286,9 +287,9 @@ describe('File Sync attachments in the selected folder', () => {
         }, channels);
         return { memory, folder, ops, port, native, storage, lines: recorded.lines };
     };
-    const sync = async (context: ReturnType<typeof setup>, data: AppData) => {
+    const sync = async (context: ReturnType<typeof setup>, data: AppData, phase?: 'post-merge') => {
         const lease = await context.port.acquireLease(selection.canonicalPath);
-        const result = await context.native.syncPort.syncFile(data, selection.canonicalPath, new AbortController().signal, { activationProbe: false });
+        const result = await context.native.syncPort.syncFile(data, selection.canonicalPath, new AbortController().signal, { activationProbe: false, phase });
         await context.port.releaseLease(lease);
         return result;
     };
@@ -316,6 +317,39 @@ describe('File Sync attachments in the selected folder', () => {
         const result = await sync(context, withAttachments(linkAttachment));
         expect(result).toBe(false);
         expect(context.ops.filter((op) => ['attachmentPrepare', 'attachmentWrite', 'attachmentRead'].includes(op))).toEqual([]);
+    });
+
+    it.each(['no copy', 'an old copy'])('says that a file over the transfer limit is too large here, with %s on this device', async (copy) => {
+        const remote = new Uint8Array(8 * 1024 * 1024 + 1);
+        const cloudKey = buildFileSyncGenerationCloudKey(fileAttachment(), sha(remote));
+        const context = setup({ folder: new Map([[cloudKey.split('/').pop()!, remote]]) });
+        const shared = { cloudKey, fileHash: sha(remote), size: remote.byteLength, contentRev: 1 };
+        const row = copy === 'no copy'
+            ? fileAttachment({ ...shared, uri: '', localStatus: 'missing' })
+            : fileAttachment({ ...shared, staleContentHash: sha(LOCAL) });
+        if (copy === 'an old copy') context.memory.put(LOCAL_URI, LOCAL);
+
+        const result = await sync(context, withAttachments(row), 'post-merge');
+
+        const after = attachmentOf(result) ?? row;
+        expect(getAttachmentUploadNoteKey(after)).toBe('attachments.tooLargeToDownload');
+        expect(after).toMatchObject({ cloudKey, fileHash: sha(remote) });
+        expect([...context.memory.files.keys()]).toEqual(copy === 'an old copy' ? [LOCAL_URI] : []);
+        clearAttachmentUploadGiveUps();
+    });
+
+    it.each(['cannot be read', 'is not in the folder'])('says nothing about the size when the file %s', async (reason) => {
+        const wanted = new TextEncoder().encode('peer bytes');
+        const cloudKey = buildFileSyncGenerationCloudKey(fileAttachment(), sha(wanted));
+        const context = setup({
+            folder: new Map(reason === 'cannot be read' ? [[cloudKey.split('/').pop()!, wanted]] : []), fail: (op) => op === 'attachmentRead',
+        });
+        const row = fileAttachment({ uri: '', cloudKey, fileHash: sha(wanted), localStatus: 'missing' });
+
+        const after = attachmentOf(await sync(context, withAttachments(row), 'post-merge')) ?? row;
+
+        expect(after.localStatus).toBe('missing');
+        expect(getAttachmentUploadNoteKey(after)).toBeNull();
     });
 
     it('downloads a generation another device published into the managed folder during the pass', async () => {

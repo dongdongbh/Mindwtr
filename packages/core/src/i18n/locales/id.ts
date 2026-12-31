@@ -772,6 +772,7 @@ export const idOverrides: Record<string, string> = {
     'attachments.serverRefused': 'Tidak disinkronkan: server menolak file ini',
     'attachments.notUploadedYet': 'Belum diunggah',
     'attachments.heldByEncryption': 'Tidak diunggah: enkripsi metode sinkronisasi lain masih aktif',
+    'attachments.tooLargeToDownload': 'Terlalu besar untuk diunduh di sini. Buka versi saat ini di perangkat lain.',
     'attachments.downloadConflict': 'Lampiran ini berubah saat pengunduhan. File lokal Anda tetap dipertahankan. Sinkronkan lagi untuk menyelesaikan konflik.',
     'attachments.unrecoverable': 'Lampiran ini tidak lagi tersedia di penyimpanan tersinkronisasi. Referensinya yang rusak telah dihapus.',
     'attachments.remove': 'Hapus',

@@ -496,6 +496,7 @@ export const ruOverrides: Record<string, string> = {
         'attachments.serverRefused': 'Не синхронизировано: сервер отклонил этот файл',
         'attachments.notUploadedYet': 'Ещё не загружено',
         'attachments.heldByEncryption': 'Не загружено: шифрование другого способа синхронизации ещё включено',
+        'attachments.tooLargeToDownload': 'Файл слишком велик для скачивания здесь. Откройте текущую версию на другом устройстве.',
         'attachments.downloadConflict': 'Это вложение изменилось во время загрузки. Локальный файл сохранён. Повторите синхронизацию, чтобы устранить конфликт.',
         'attachments.unrecoverable': 'Это вложение больше недоступно в синхронизированном хранилище. Недействительная ссылка была удалена.',
         'attachments.remove': 'Удалить',

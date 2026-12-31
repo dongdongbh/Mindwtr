@@ -778,6 +778,7 @@ export const daOverrides: Record<string, string> = {
     'attachments.serverRefused': 'Ikke synkroniseret: serveren afviste denne fil',
     'attachments.notUploadedYet': 'Ikke uploadet endnu',
     'attachments.heldByEncryption': 'Ikke uploadet: krypteringen af en anden synkroniseringsmetode er stadig slået til',
+    'attachments.tooLargeToDownload': 'For stor til at hente her. Åbn den aktuelle version på en anden enhed.',
     'attachments.downloadConflict':
         'Den vedhæftede fil blev ændret under overførslen. Din lokale fil blev bevaret. Synkroniser igen for at løse konflikten.',
     'attachments.unrecoverable':

@@ -794,6 +794,7 @@ export const jaOverrides: Record<string, string> = {
         'attachments.serverRefused': '未同期：サーバーがこのファイルを拒否しました',
         'attachments.notUploadedYet': 'まだアップロードされていません',
         'attachments.heldByEncryption': '未アップロード：別の同期方法の暗号化がまだオンです',
+        'attachments.tooLargeToDownload': '大きすぎてこのデバイスではダウンロードできません。最新のバージョンは別のデバイスで開いてください。',
         'attachments.downloadConflict': 'ダウンロード中にこの添付ファイルが変更されました。ローカルのファイルは保持されています。競合を解決するには、もう一度同期してください。',
         'attachments.unrecoverable': 'この添付ファイルは同期ストレージで利用できなくなりました。無効な参照は削除されました。',
         'attachments.remove': '削除',
