@@ -36,6 +36,11 @@ describe('normalizeLinkAttachmentInput', () => {
         expect(result.title).not.toContain('?');
     });
 
+    it('keeps the whole address of a Markdown link with brackets', () => {
+        expect(normalizeLinkAttachmentInput('[Foo](https://en.wikipedia.org/wiki/Foo_(bar))'))
+            .toEqual({ kind: 'link', title: 'Foo', uri: 'https://en.wikipedia.org/wiki/Foo_(bar)' });
+    });
+
     it('supports markdown-style custom labels', () => {
         const result = normalizeLinkAttachmentInput('[Sprint Plan](https://example.com/doc)');
         expect(result.kind).toBe('link');

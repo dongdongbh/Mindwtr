@@ -82,3 +82,4 @@ Changes collected since the latest stable release.
 - Android: when you open Projects from Menu, the "…" of a project now opens its menu. Before, nothing happened unless Projects was in the bottom bar. Use it to move the project up or down, or to another area.
 - Android, adding a task: with large text or a long language such as German, the Save buttons no longer break in the middle of a word or lose part of their text. A button that does not fit goes to the next line. The title is no longer cut off at the top.
 - All apps: a new attached file with # or ? in its name, such as "Invoice #123.pdf", now keeps its file ending, so the system knows which app opens it. Files that you attached before stay as they are and still open.
+- All apps: a link with brackets in its address, such as https://en.wikipedia.org/wiki/Foo_(bar), now opens the whole address, also as [name](link). Before, the last bracket was missing.

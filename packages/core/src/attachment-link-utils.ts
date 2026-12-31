@@ -1,11 +1,12 @@
 import type { Attachment, AttachmentKind } from './types';
 import { isIncompleteExternalLink } from './external-link-policy';
+import { MARKDOWN_LINK_TARGET } from './markdown';
 import { generateUUID } from './uuid';
 
 const FILE_URI_PREFIX = /^file:\/\//i;
 const WINDOWS_DRIVE = /^[A-Za-z]:[\\/]/;
 const UNC_PATH = /^\\\\/;
-const MARKDOWN_LINK_RE = /^\[([^\]]+)\]\(([^)]+)\)$/;
+const MARKDOWN_LINK_RE = new RegExp(String.raw`^\[([^\]]+)\]\((${MARKDOWN_LINK_TARGET})\)$`);
 const MAX_COMPACT_LABEL = 72;
 
 export type NormalizedAttachmentInput = {
