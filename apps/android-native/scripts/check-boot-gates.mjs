@@ -743,6 +743,9 @@ const rowUi = source('TaskRowView.kt');
 const areaUi = source('AreaSwitcher.kt');
 const viewStateKt = source('ViewState.kt');
 const searchUi = source('SearchScreen.kt');
+assert.match(searchUi, /val dragged by list\.interactionSource\.collectIsDraggedAsState\(\)[\s\S]{0,120}LaunchedEffect\(dragged\) \{ if \(dragged\) focusManager\.clearFocus\(\) \}/,
+    'a drag on the search results closes the keyboard and keeps the typed text');
+assert.doesNotMatch(searchUi, /imeNestedScroll/);
 const processUi = source('ProcessInbox.kt');
 
 

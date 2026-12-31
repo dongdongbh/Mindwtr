@@ -6,6 +6,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -35,6 +36,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
@@ -240,6 +242,9 @@ fun SearchScreen(model: InboxViewModel, state: SearchState) = with(model) {
         if (view == null) Box(Modifier.weight(1f)) else {
             val list = rememberLazyListState(state.scrollIndex, state.scrollOffset)
             val leave = { keepSearchScroll(list.firstVisibleItemIndex, list.firstVisibleItemScrollOffset) }
+            val dragged by list.interactionSource.collectIsDraggedAsState()
+            val focusManager = LocalFocusManager.current
+            LaunchedEffect(dragged) { if (dragged) focusManager.clearFocus() }
             LazyColumn(Modifier.weight(1f).imePadding(), state = list, contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 if (searching && shown == 0) item(key = "empty") {
                     Text(if (trimmed.isEmpty()) t("search.noResults") else "${t("search.noResults")} \"$trimmed\"", style = rnText(16, 400),

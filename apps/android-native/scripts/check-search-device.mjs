@@ -277,8 +277,15 @@ try {
     const shown = (current) => current.filter((node) => (node['resource-id'] ?? '').endsWith('search-result') && box(node)[1] >= rt && box(node)[3] <= rb)
         .map((node) => `${node['content-desc'] || node.text}@${box(node)[1]}`).join(',');
     const atTop = shown(nodes);
+    const keyboardOpen = () => /mInputShown=true/.test(sh('dumpsys input_method'));
+    check(keyboardOpen(), '(i) the keyboard is open before the drag');
     sh(`input swipe ${Math.round((rl + rr) / 2)} ${rb - 200} ${Math.round((rl + rr) / 2)} ${rb - 420} 900`);
     nodes = await device.settle(await screen());
+    check(!keyboardOpen() && field(nodes)?.text === busyToken, '(i) a drag on the results closes the keyboard and keeps the typed text');
+    await tapExpecting(field(nodes), () => keyboardOpen(), 'the keyboard after a tap on the field');
+    requireAppFront();
+    sh('input keyevent KEYCODE_BACK');
+    nodes = await device.settle(await waitFor('the results without the keyboard', (current) => inSearch(current) && !keyboardOpen(), 10_000));
     const scrolledTo = shown(nodes);
     check(scrolledTo !== atTop && projectHits(nodes).some((node) => box(node)[1] >= rt), `the ${busyToken} results scroll and still show a project hit (${scrolledTo})`);
     const target = projectHits(nodes).find((node) => box(node)[1] >= rt);

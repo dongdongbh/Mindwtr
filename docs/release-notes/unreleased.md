@@ -95,4 +95,5 @@ Changes collected since the latest stable release.
 - Android, adding a task with the phone held sideways: the window no longer goes under the status bar while the keyboard is open. The close button then stands beside the text field, so more of the window is visible.
 - Android, adding a task: when no destination is chosen, the button now says "+ Destination" instead of "Destination: None".
 - Android, Search: the line about operators shows only while the field is empty or when nothing was found. It no longer stands above the results.
+- Android, Search: when you drag the results, the keyboard closes, so you see more of them.
 - Android, Process Inbox: when a sync deletes or brings back the project you chose, the item on screen now shows it at once. What you typed stays.
