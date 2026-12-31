@@ -6334,6 +6334,19 @@ mod tests {
     }
 
     #[test]
+    fn a_settings_file_that_cannot_be_read_never_counts_as_no_saved_sync_folder() {
+        let source = include_str!("sync.rs").replace("\r\n", "\n");
+        let body = source
+            .split_once("fn saved_sync_path(app: &tauri::AppHandle)")
+            .and_then(|(_, rest)| rest.split_once("\n}\n"))
+            .map(|(body, _)| body)
+            .expect("saved sync path reader");
+
+        assert!(body.contains("read_config_before_legacy_secret_migration(app)?"));
+        assert!(!body.contains("read_config(app)"));
+    }
+
+    #[test]
     fn a_sync_folder_chosen_now_is_made_when_it_is_missing() {
         let home = tempfile::tempdir().expect("home");
         let home = home.path().canonicalize().unwrap();
