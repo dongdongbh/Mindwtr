@@ -134,6 +134,8 @@ private fun JSONObject.text(name: String) = if (!has(name) || isNull(name)) null
 fun toastDurationMs(toast: JSONObject?, action: String?): Long =
     toast?.takeIf { it.has("durationMs") && !it.isNull("durationMs") }?.getLong("durationMs") ?: if (action != null) 5_200 else 3_200
 
+internal fun toastStays(action: String?, touchExploration: Boolean): Boolean = action != null && touchExploration
+
 
 fun json(values: Map<String, String?>): String =
     JSONObject().apply { values.forEach { (name, value) -> put(name, value ?: JSONObject.NULL) } }.toString()
@@ -328,6 +330,9 @@ class InboxViewModel(app: Application, private val saved: SavedStateHandle) : An
     var datesPicker by mutableStateOf<String?>(null)
     private var datesFor: String? = null
     var toast by mutableStateOf<Toast?>(null); private set
+    private val screenReaderListener = android.view.accessibility.AccessibilityManager.TouchExplorationStateChangeListener { running ->
+        if (!running && toast?.action != null) expireToast(actionTimeout(toastDurationMs(null, toast?.action)))
+    }
 
     var projectDraft by mutableStateOf(saved.get<String>("projectDraft") ?: ""); private set
     var projectAreaId by mutableStateOf(saved.get<String>("projectAreaId")); private set
@@ -588,6 +593,7 @@ class InboxViewModel(app: Application, private val saved: SavedStateHandle) : An
 
     override fun onCleared() {
         ProcessCoreHost.unlistenSync(syncListener)
+        accessibility()?.removeTouchExplorationStateChangeListener(screenReaderListener)
         main.removeCallbacks(rereadWhenUncovered)
         entries.close()
         routeWrites.shutdown()
@@ -608,6 +614,7 @@ class InboxViewModel(app: Application, private val saved: SavedStateHandle) : An
     init {
         saved["started"] = true
         ProcessCoreHost.listenSync(syncListener)
+        accessibility()?.addTouchExplorationStateChangeListener(screenReaderListener)
         viewModelScope.launch { while (true) { kotlinx.coroutines.delay(ARCHIVE_RETENTION_MS); runArchiveRetention() } }
         saved["projectRequestId"] = projectRequestId
         val at = depth()
@@ -2069,15 +2076,21 @@ class InboxViewModel(app: Application, private val saved: SavedStateHandle) : An
     internal fun showToast(title: String?, message: String, tone: String = "warning", action: String? = null, durationMs: Long? = null,
                            onAction: () -> Unit = {}) {
         toast = Toast(title, message, tone, action, onAction)
-        val mine = ++toastShown
+        toastShown++
         val shown = durationMs ?: toastDurationMs(null, action)
-        main.postDelayed({ if (mine == toastShown) toast = null }, if (action != null) actionTimeout(shown) else shown)
+        expireToast(if (action != null) actionTimeout(shown) else shown)
     }
 
+    private fun expireToast(afterMs: Long) {
+        val mine = toastShown
+        main.postDelayed({ if (mine == toastShown && !toastStays(toast?.action, accessibility()?.isTouchExplorationEnabled == true)) toast = null }, afterMs)
+    }
+
+    private fun accessibility() = getApplication<Application>().getSystemService(android.view.accessibility.AccessibilityManager::class.java)
 
     private fun actionTimeout(shown: Long): Long {
         if (android.os.Build.VERSION.SDK_INT < 29) return shown
-        val accessibility = getApplication<Application>().getSystemService(android.view.accessibility.AccessibilityManager::class.java) ?: return shown
+        val accessibility = accessibility() ?: return shown
         return maxOf(shown, accessibility.getRecommendedTimeoutMillis(shown.toInt(),
             android.view.accessibility.AccessibilityManager.FLAG_CONTENT_TEXT or android.view.accessibility.AccessibilityManager.FLAG_CONTENT_CONTROLS).toLong())
     }

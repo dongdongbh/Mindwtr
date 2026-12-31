@@ -86,3 +86,4 @@ Changes collected since the latest stable release.
 - Android: at a large text size, the number on the filter button of the Inbox and the step names of the Weekly Review are no longer cut off.
 - Android: the repeat settings of a task now show the next date, for example "If done today, next: Jan 6, 2027."
 - Android: when "Push tasks to calendar" is on but the phone has no calendar that Mindwtr can write to, Settings now says so. Before, the switch was on and nothing happened.
+- Android, with TalkBack: a message with a button, such as Undo, now stays until you use it, close it, or a new message comes. Before, it went away after about ten seconds.

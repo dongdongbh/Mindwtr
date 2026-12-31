@@ -1255,7 +1255,7 @@ assert.match(editorUi, /if \(status == "waiting" && !active\) openWaitingPrompt\
 assert.match(model, /keepEditor\(current\.assignWaiting\(person\)\)\s+editFields\(mapOf\("status" to "waiting", "assignedTo" to person\)\)/);
 
 
-const listenerOnly = /\n    override fun onCleared\(\) \{\n        ProcessCoreHost\.unlistenSync\(syncListener\)\n        main\.removeCallbacks\(rereadWhenUncovered\)\n        entries\.close\(\)\n        routeWrites\.shutdown\(\)\n        prompts\.shutdown\(\)\n        super\.onCleared\(\)\n    \}\n/;
+const listenerOnly = /\n    override fun onCleared\(\) \{\n        ProcessCoreHost\.unlistenSync\(syncListener\)\n        accessibility\(\)\?\.removeTouchExplorationStateChangeListener\(screenReaderListener\)\n        main\.removeCallbacks\(rereadWhenUncovered\)\n        entries\.close\(\)\n        routeWrites\.shutdown\(\)\n        prompts\.shutdown\(\)\n        super\.onCleared\(\)\n    \}\n/;
 assert.match(model, listenerOnly);
 for (const file of [activity, shellUi, model.replace(listenerOnly, '\n'), editorUi, focusUi, projectsUi, labelsKt, rowUi, areaUi, viewStateKt, searchUi, processUi, captureUi, captureModalUi, captureModalModel, menuModel, ...Object.values(menuScreens)]) {
     assert.doesNotMatch(file, /close\(|onDestroy|onCleared|CoreHost\(/);
@@ -10897,6 +10897,9 @@ console.log('Runner: CoreWork on the one host after the app\'s boot order, the q
     assert.match(header, /val listState = rememberSaveable\(openProjectId, saver = LazyListState\.Saver\) \{ LazyListState\(\) \}[\s\S]{0,300}listState\.scrollToItem\(0\)[\s\S]{0,2600}LazyColumn\([^\n]*state = listState/);
 
     assert.match(source('InboxViewModel.kt'), /if \(action != null\) actionTimeout\(shown\) else shown/);
+    assert.match(source('InboxViewModel.kt'), /main\.postDelayed\(\{ if \(mine == toastShown && !toastStays\(toast\?\.action, accessibility\(\)\?\.isTouchExplorationEnabled == true\)\) toast = null \}, afterMs\)/, 'with a screen reader the Undo bar stays until it is used, closed or replaced');
+    assert.match(source('InboxViewModel.kt'), /TouchExplorationStateChangeListener \{ running ->\s+if \(!running && toast\?\.action != null\) expireToast\(/, 'a bar that stayed for the screen reader times out when the screen reader is turned off');
+    assert.match(source('TaskRowView.kt'), /\.clickable\(onClickLabel = t\("common\.close"\)\) \{ model\.dismissToast\(\) \}\.semantics \{ liveRegion = LiveRegionMode\.Polite \}/, 'TalkBack reads the bar once and says that a double tap closes it');
     assert.match(source('InboxViewModel.kt'), /getRecommendedTimeoutMillis\(shown\.toInt\(\),\s+android\.view\.accessibility\.AccessibilityManager\.FLAG_CONTENT_TEXT or android\.view\.accessibility\.AccessibilityManager\.FLAG_CONTENT_CONTROLS\)/);
 
 

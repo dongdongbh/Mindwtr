@@ -622,7 +622,7 @@ fun ToastCard(model: InboxViewModel, modifier: Modifier) {
     Row(
         modifier.toastInPane().padding(horizontal = 16.dp).widthIn(max = 520.dp).fillMaxWidth().heightIn(min = 56.dp)
             .shadow(10.dp, shape).clip(shape).background(c.cardBg).rnBorder(1.dp, c.border, shape)
-            .clickable { model.dismissToast() }.semantics { liveRegion = LiveRegionMode.Polite }
+            .clickable(onClickLabel = t("common.close")) { model.dismissToast() }.semantics { liveRegion = LiveRegionMode.Polite }
             .padding(start = 16.dp, end = 14.dp, top = 14.dp, bottom = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
