@@ -49427,12 +49427,14 @@ extension FoundationUITests {
         XCTAssertTrue(undo.isHittable)
         XCTAssertTrue(line.waitForExistence(timeout: 10))
         XCTAssertFalse(app.buttons["process-inbox-open-project"].exists)
-        let listed = app.buttons["process-inbox-project-1"]
-        XCTAssertFalse(listed.exists, "The deleted project is not in the list")
+        let chosen = app.buttons["process-inbox-project-current"]
+        XCTAssertFalse(app.buttons["process-inbox-project-1"].exists, "The deleted project is not in the list")
+        XCTAssertFalse(chosen.exists)
         undo.tap()
         XCTAssertTrue(undo.waitForNonExistence(timeout: 20))
-        XCTAssertTrue(listed.waitForExistence(timeout: 10), "The restored project can be chosen again")
-        XCTAssertFalse(app.buttons["process-inbox-project-current"].exists, "The restored project is not chosen without a tap")
+        XCTAssertTrue(chosen.waitForExistence(timeout: 10), "The restored project is chosen again")
+        XCTAssertTrue(chosen.label.contains("Visit project"))
+        XCTAssertFalse(line.exists)
         XCTAssertEqual(processInboxText(app, "process-inbox-title").value as? String, "Typed before the visit")
         processEditorObserve(app, "Closed project line in Process Inbox")
     }
