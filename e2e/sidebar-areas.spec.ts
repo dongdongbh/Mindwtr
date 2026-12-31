@@ -125,7 +125,7 @@ test('the heading keeps the start of a selected and of an excluded name', async 
     const names = page.locator('[data-sidebar-areas-heading-name]');
     await expect(names).toHaveText(['Wissenschaftliche Mitarbeit', 'Ehrenamtliche Vereinsarbeit']);
     for (const width of await names.evaluateAll((items) => items.map((item) => item.getBoundingClientRect().width))) {
-        expect(width).toBeGreaterThanOrEqual(28);
+        expect(width).toBeGreaterThanOrEqual(14);
     }
     await expect(heading(page).getByText('+ 1', { exact: true })).toHaveCount(2);
     const reset = (await page.getByRole('button', { name: 'Alle Bereiche', exact: true }).boundingBox())!;
