@@ -636,6 +636,56 @@ describe('desktop reminders after a long pause', () => {
             expect(titles()).toEqual(['Weekly review']);
         });
 
+        const refuse = () => {
+            const tries = vi.fn();
+            vi.stubGlobal('Notification', Object.assign(function () { tries(); throw new Error('refused'); }, { permission: 'granted' }));
+            return tries;
+        };
+        const allow = () => vi.stubGlobal('Notification', Object.assign(function (...args: unknown[]) { delivered(...args); }, { permission: 'granted' }));
+
+        it('shows a missed reminder after a restart when the system refused it before', async () => {
+            setTasks([taskDue('Call Ana', 1), taskDue('Shown', 30)]);
+            await openApp();
+            refuse();
+            await reopenAfter(20);
+            await vi.advanceTimersByTimeAsync(5 * 60_000);
+            allow();
+            await vi.advanceTimersByTimeAsync(6 * 60_000);
+            expect(titles()).toEqual(['Shown']);
+            await reopenAfter(40);
+            expect(titles()).toEqual(['Call Ana']);
+            await reopenAfter(50);
+            expect(delivered).not.toHaveBeenCalled();
+            expect(logMock.logInfo.mock.calls.filter(([message]) => message === 'Reminders refused by the system').map(([, context]) => context?.extra)).toEqual([
+                { releaseCheck: 'v1.4.2/refused-reminder', outcome: 'refused', count: '1' },
+            ]);
+        });
+
+        it('shows a reminder that the system refused as soon as it accepts one, without a restart', async () => {
+            const advance = { ...taskDue('Advance', 60), dueReminderLeadMinutes: 59 };
+            setTasks([taskDue('Call Ana', 1), advance, taskDue('Late', 2), taskDue('Later', 3), taskDue('Latest', 4)]);
+            await openApp();
+            refuse();
+            await reopenAfter(20);
+            await vi.advanceTimersByTimeAsync(20_000);
+            allow();
+            await vi.advanceTimersByTimeAsync(15_000);
+            expect(titles()).toEqual(['2 more reminders came due', 'Late', 'Later', 'Latest']);
+            await vi.advanceTimersByTimeAsync(10 * 60_000);
+            expect(delivered).toHaveBeenCalledTimes(4);
+            expect(logMock.logInfo).toHaveBeenCalledWith('Reminders refused by the system', expect.objectContaining({
+                extra: { releaseCheck: 'v1.4.2/refused-reminder', outcome: 'shown-later', count: '2' },
+            }));
+        });
+
+        it('tries a refused reminder 4 times and then waits for the next start', async () => {
+            setTasks([taskDue('Call Ana', 1)]);
+            await openApp();
+            const tries = refuse();
+            await vi.advanceTimersByTimeAsync(30 * 60_000);
+            expect(tries).toHaveBeenCalledTimes(4);
+        });
+
         it('still shows a missed reminder when the stored list of shown reminders is damaged', async () => {
             for (const shown of ['x', 5, null, [1, null, ['a'], [{}, 'b']]]) {
                 delivered.mockClear();

@@ -86,3 +86,4 @@ Changes collected since the latest stable release.
 - All apps, settings search: it now finds the list of links that open without a question. On desktop it also finds the Data page by its name.
 - All apps in Arabic: day counts now use the right word for "days", for example in the Waiting age of a task, the calendar and Archive retention.
 - All apps, Process Inbox: when you delete the chosen project and then undo that, the line that says the project is not available goes away. Choose the project again to file the item into it.
+- Desktop: when the system refuses a reminder, for example just after login, Mindwtr tries again a few times and then once more at its next start. Before, that reminder never showed.
