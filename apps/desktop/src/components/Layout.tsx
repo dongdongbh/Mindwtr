@@ -344,6 +344,7 @@ export function Layout({
                     : syncFreshness === 'none'
                         ? 'never'
                         : syncFreshness;
+    const canHideSyncTime = isOnline && syncFreshness !== 'none' && lastSyncStatus !== 'error' && lastSyncStatus !== 'conflict';
     const fullSyncTimestamp = lastSyncAt ? safeFormatDate(lastSyncAt, 'PPpp', lastSyncAt) : t('settings.lastSyncNever');
     const syncTooltip = !isOnline
         ? (tFallback(t, 'common.offline', 'Offline'))
@@ -1089,8 +1090,8 @@ export function Layout({
                                 type="button"
                                 onClick={() => onViewChange('settings')}
                                 className={cn(
-                                    "group relative w-full rounded-md text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:ring-inset",
-                                    isCollapsed ? "flex h-10 items-center justify-center px-0" : "h-9 min-w-0 flex-1 px-2.5",
+                                    "group relative rounded-md text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:ring-inset",
+                                    isCollapsed ? "flex h-10 w-full items-center justify-center px-0" : "h-9 min-w-0 flex-auto pl-2.5 pr-0.5",
                                     currentView === 'settings'
                                         ? "bg-primary/5 text-primary"
                                         : "text-muted-foreground hover:bg-accent/70 hover:text-accent-foreground"
@@ -1111,16 +1112,21 @@ export function Layout({
                                 <button
                                     type="button"
                                     onClick={onOpenSyncSettings ?? (() => onViewChange('settings'))}
-                                    className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-md px-1 text-left text-[11px] text-muted-foreground transition-colors hover:bg-accent/70 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:ring-inset"
+                                    className={cn(
+                                        "inline-flex h-9 items-center gap-x-1 rounded-md px-0.5 text-left text-[11px] text-muted-foreground transition-colors hover:bg-accent/70 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:ring-inset",
+                                        canHideSyncTime ? "min-w-5 shrink-[9999] flex-wrap content-start justify-end overflow-hidden" : "shrink-0"
+                                    )}
                                     title={syncStatusDescription}
                                     aria-label={syncStatusDescription}
                                     data-sidebar-sync-status
                                 >
-                                    <SidebarSyncIndicator state={syncIndicatorState} collapsed={false} />
+                                    <span className="inline-flex h-9 shrink-0 items-center">
+                                        <SidebarSyncIndicator state={syncIndicatorState} collapsed={false} />
+                                    </span>
                                     <span className="sr-only" role="status" aria-live="polite">
                                         {syncStatusLabel}
                                     </span>
-                                    <span className="shrink-0 tabular-nums text-muted-foreground">{compactSyncTimeLabel}</span>
+                                    <span className="inline-flex h-9 shrink-0 items-center tabular-nums text-muted-foreground">{compactSyncTimeLabel}</span>
                                 </button>
                             )}
                             {!syncOff && (

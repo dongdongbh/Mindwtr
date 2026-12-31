@@ -413,6 +413,24 @@ describe('Layout sync conflict surface', () => {
         expect(syncButton.parentElement).toBe(syncStatusButton?.parentElement);
     });
 
+    it('keeps the layout of the Settings row while a sync runs', () => {
+        act(() => {
+            useTaskStore.setState((state) => ({
+                ...state,
+                settings: { ...state.settings, lastSyncAt: '2026-04-22T12:05:00.000Z', lastSyncStatus: 'success' },
+            }));
+        });
+        const { container, getByRole } = renderLayout();
+        const readClasses = () => [
+            getByRole('button', { name: 'Settings' }).className,
+            container.querySelector('[data-sidebar-sync-status]')?.className,
+        ];
+        const idleClasses = readClasses();
+        emitSyncStatus({ inFlight: true });
+        expect(container.querySelector('[data-sidebar-sync-dot]')).toHaveAttribute('data-sidebar-sync-state', 'syncing');
+        expect(readClasses()).toEqual(idleClasses);
+    });
+
     it.each([
         ['12h', /^\d{1,2}:\d{2}\s?(AM|PM)$/],
         ['24h', /^\d{2}:\d{2}$/],
