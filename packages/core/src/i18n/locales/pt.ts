@@ -257,6 +257,7 @@ export const ptOverrides: Record<string, string> = {
         'quickAdd.keepDateText': 'Manter “{text}” como texto',
         'quickAdd.invalidDateCommand': 'Comando de data inválido',
         'quickAdd.saveAndEdit': 'Salvar e editar',
+        'quickAdd.savedTo': "Salvo em {{name}}",
         'quickDate.today': 'Hoje',
         'quickDate.tomorrow': 'Amanhã',
         'quickDate.in2Days': '+2 dias',

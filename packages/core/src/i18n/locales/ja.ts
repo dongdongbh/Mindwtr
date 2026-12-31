@@ -469,6 +469,7 @@ export const jaOverrides: Record<string, string> = {
         'quickAdd.bulkImportError': 'このテキストファイルは読み込めませんでした。',
         'quickAdd.bulkCreateError': 'すべてのタスクを作成できませんでした。',
         'quickAdd.saveAndEdit': '保存して編集',
+        'quickAdd.savedTo': "{{name}} に保存しました",
 
 
         'checklist.progress': 'チェックリストの進捗',

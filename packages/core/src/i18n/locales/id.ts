@@ -460,6 +460,7 @@ export const idOverrides: Record<string, string> = {
     'quickAdd.bulkImportError': 'Tidak dapat membaca file teks tersebut.',
     'quickAdd.bulkCreateError': 'Tidak dapat membuat semua tugas.',
     'quickAdd.saveAndEdit': 'Simpan & edit',
+    'quickAdd.savedTo': "Disimpan ke {{name}}",
 
     'checklist.progress': 'Kemajuan daftar periksa',
     'checklist.hideDone': 'Sembunyikan yang selesai ({{count}})',

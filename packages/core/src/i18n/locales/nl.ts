@@ -394,6 +394,7 @@ export const nlOverrides: Record<string, string> = {
         'quickAdd.keepDateText': '“{text}” als tekst behouden',
         'quickAdd.invalidDateCommand': 'Ongeldige datumopdracht',
         'quickAdd.saveAndEdit': 'Opslaan en bewerken',
+        'quickAdd.savedTo': "Opgeslagen in {{name}}",
         'quickDate.today': 'Vandaag',
         'quickDate.tomorrow': 'Morgen',
         'quickDate.in2Days': '+2 dagen',

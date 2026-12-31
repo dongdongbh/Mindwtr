@@ -94,3 +94,4 @@ Changes collected since the latest stable release.
 - Desktop Trash and Archive: the counts now read "1 task · 0 projects". Before, "Projects" had a capital letter, also for one project.
 - Desktop Next Actions: the title shows one count, the tasks in the list. Before, a second number beside the title counted tasks from all areas.
 - Desktop: a link such as `mindwtr://capture?title=Milk` now opens Quick Add with the title filled in, as on phones. Before, it only showed the main window.
+- Desktop Quick Add: after "Save & edit", closing the editor brings you back to the view where you opened Quick Add. A message names the list that holds the task, with a button to open it (#1738).

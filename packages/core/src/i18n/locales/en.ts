@@ -465,6 +465,7 @@ const labels = {
         'quickAdd.bulkImportError': 'Could not read that text file.',
         'quickAdd.bulkCreateError': 'Could not create all tasks.',
         'quickAdd.saveAndEdit': 'Save & edit',
+        'quickAdd.savedTo': "Saved to {{name}}",
 
 
         'checklist.progress': 'Checklist progress',

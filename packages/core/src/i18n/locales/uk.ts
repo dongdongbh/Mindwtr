@@ -496,6 +496,7 @@ export const ukOverrides: Record<string, string> = {
     "quickAdd.bulkImportError": "Не вдалося прочитати цей текстовий файл.",
     "quickAdd.bulkCreateError": "Не вдалося створити всі завдання.",
     "quickAdd.saveAndEdit": "Зберегти та відредагувати",
+    "quickAdd.savedTo": "Збережено: {{name}}",
     "checklist.progress": "Прогрес контрольного списку",
     "checklist.hideDone": "Сховати виконані ({{count}})",
     "checklist.showDone": "Показати виконані ({{count}})",

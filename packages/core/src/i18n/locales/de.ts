@@ -428,6 +428,7 @@ export const deOverrides: Record<string, string> = {
         'quickAdd.keepDateText': '„{text}“ als Text behalten',
         'quickAdd.invalidDateCommand': 'Ungültiger Datumsbefehl',
         'quickAdd.saveAndEdit': 'Speichern und bearbeiten',
+        'quickAdd.savedTo': "Gespeichert in {{name}}",
         'quickDate.today': 'Heute',
         'quickDate.tomorrow': 'Morgen',
         'quickDate.in2Days': '+2 Tage',

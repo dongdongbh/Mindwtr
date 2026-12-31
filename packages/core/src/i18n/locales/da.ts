@@ -467,6 +467,7 @@ export const daOverrides: Record<string, string> = {
     'quickAdd.bulkImportError': 'Kunne ikke læse den tekstfil.',
     'quickAdd.bulkCreateError': 'Kunne ikke oprette alle opgaver.',
     'quickAdd.saveAndEdit': 'Gem og rediger',
+    'quickAdd.savedTo': "Gemt i {{name}}",
     'checklist.progress': 'Tjekliste fremskridt',
     'checklist.hideDone': 'Skjul færdige ({{count}})',
     'checklist.showDone': 'Vis færdige ({{count}})',

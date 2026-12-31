@@ -259,6 +259,7 @@ export const arOverrides: Record<string, string> = {
         'quickAdd.keepDateText': 'إبقاء “{text}” كنص',
         'quickAdd.invalidDateCommand': 'أمر تاريخ غير صالح',
         'quickAdd.saveAndEdit': 'حفظ وتحرير',
+        'quickAdd.savedTo': "تم الحفظ في {{name}}",
         'quickDate.today': 'اليوم',
         'quickDate.tomorrow': 'غدًا',
         'quickDate.in2Days': '+2 أيام',

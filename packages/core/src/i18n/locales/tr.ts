@@ -285,6 +285,7 @@ export const trOverrides: Record<string, string> = {
         'quickAdd.keepDateText': '“{text}” metin olarak kalsın',
         'quickAdd.invalidDateCommand': 'Geçersiz tarih komutu',
         'quickAdd.saveAndEdit': 'Kaydet ve düzenle',
+        'quickAdd.savedTo': "Kaydedildi: {{name}}",
         'quickDate.today': 'Bugün',
         'quickDate.tomorrow': 'Yarın',
         'quickDate.in2Days': '+2 gün',

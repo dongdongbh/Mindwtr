@@ -2627,6 +2627,7 @@ export const zhHans: Record<string, string> = {
         'quickAdd.inputHint': '输入标题，可选添加命令。',
         'quickAdd.inputLabel': '任务标题',
         'quickAdd.saveAndEdit': '保存并编辑',
+        'quickAdd.savedTo': "已保存到 {{name}}",
         'recurrence.ordinalSelectLabel': '重复序号',
         'recurrence.weekdaySelectLabel': '重复星期',
         'settings.attachmentSyncRetryWarning': '附件仍未同步。Mindwtr 会自动重试。',

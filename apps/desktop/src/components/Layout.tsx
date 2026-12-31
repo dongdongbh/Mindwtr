@@ -1111,6 +1111,7 @@ export function Layout({
 
                 className="flex-1 overflow-auto focus:outline-none"
                 data-main-content
+                data-content-view={contentView}
                 tabIndex={-1}
                 role="main"
                 aria-label={tFallback(t, 'accessibility.mainContent', 'Main content')}

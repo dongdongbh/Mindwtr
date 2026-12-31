@@ -280,6 +280,7 @@ export const plOverrides: Record<string, string> = {
         'quickAdd.keepDateText': 'Zostaw „{text}” jako tekst',
         'quickAdd.invalidDateCommand': 'Nieprawidłowe polecenie daty',
         'quickAdd.saveAndEdit': 'Zapisz i edytuj',
+        'quickAdd.savedTo': "Zapisano w: {{name}}",
         'quickDate.today': 'Dzisiaj',
         'quickDate.tomorrow': 'Jutro',
         'quickDate.in2Days': '+2 dni',

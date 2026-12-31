@@ -279,6 +279,7 @@ export const hiOverrides: Record<string, string> = {
         'quickAdd.keepDateText': '“{text}” को टेक्स्ट ही रखें',
         'quickAdd.invalidDateCommand': 'अमान्य तारीख आदेश',
         'quickAdd.saveAndEdit': 'सहेजें और संपादित करें',
+        'quickAdd.savedTo': "{{name}} में सहेजा गया",
         'quickDate.today': 'आज',
         'quickDate.tomorrow': 'कल',
         'quickDate.in2Days': '+2 दिन',

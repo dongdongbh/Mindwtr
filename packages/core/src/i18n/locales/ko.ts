@@ -404,6 +404,7 @@ export const koOverrides: Record<string, string> = {
         'quickAdd.bulkImportError': '이 텍스트 파일을 읽을 수 없습니다.',
         'quickAdd.bulkCreateError': '모든 할 일을 생성할 수 없습니다.',
         'quickAdd.saveAndEdit': '저장하고 편집',
+        'quickAdd.savedTo': "{{name}}에 저장했습니다",
 
 
         'checklist.progress': '체크리스트 진행상황',

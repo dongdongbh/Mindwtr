@@ -471,6 +471,7 @@ export const faOverrides: Record<string, string> = {
         'quickAdd.bulkImportError': 'این فایل متنی خوانده نشد.',
         'quickAdd.bulkCreateError': 'همه کارها ایجاد نشدند.',
         'quickAdd.saveAndEdit': 'ذخیره و ویرایش',
+        'quickAdd.savedTo': "در {{name}} ذخیره شد",
 
         'checklist.progress': 'پیشرفت چک‌لیست',
         'checklist.hideDone': 'پنهان کردن انجام‌شده‌ها ({{count}})',

@@ -279,6 +279,7 @@ export const ruOverrides: Record<string, string> = {
         'quickAdd.keepDateText': 'Оставить «{text}» как текст',
         'quickAdd.invalidDateCommand': 'Недопустимая команда даты',
         'quickAdd.saveAndEdit': 'Сохранить и редактировать',
+        'quickAdd.savedTo': "Сохранено: {{name}}",
         'quickDate.today': 'Сегодня',
         'quickDate.tomorrow': 'Завтра',
         'quickDate.in2Days': '+2 дня',

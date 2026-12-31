@@ -468,6 +468,7 @@ export const itOverrides: Record<string, string> = {
         'quickAdd.bulkImportError': 'Impossibile leggere quel file di testo.',
         'quickAdd.bulkCreateError': 'Impossibile creare tutte le attività.',
         'quickAdd.saveAndEdit': 'Salva e modifica',
+        'quickAdd.savedTo': "Salvato in {{name}}",
         'quickDate.today': 'Oggi',
         'quickDate.tomorrow': 'Domani',
         'quickDate.in2Days': '+2 giorni',

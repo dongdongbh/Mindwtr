@@ -346,6 +346,7 @@ export const viOverrides: Record<string, string> = {
         'quickAdd.bulkImportError': 'Không thể đọc tệp văn bản đó.',
         'quickAdd.bulkCreateError': 'Không thể tạo tất cả nhiệm vụ.',
         'quickAdd.saveAndEdit': 'Lưu và sửa',
+        'quickAdd.savedTo': "Đã lưu vào {{name}}",
 
 
         'checklist.progress': 'Tiến độ danh sách kiểm tra',

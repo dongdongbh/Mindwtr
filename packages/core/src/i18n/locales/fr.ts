@@ -422,6 +422,7 @@ export const frOverrides: Record<string, string> = {
         'quickAdd.keepDateText': 'Garder « {text} » comme texte',
         'quickAdd.invalidDateCommand': 'Commande de date invalide.',
         'quickAdd.saveAndEdit': 'Enregistrer et modifier',
+        'quickAdd.savedTo': "Enregistré dans {{name}}",
 
 
         'checklist.progress': 'Progression de la liste de contrôle',

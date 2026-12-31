@@ -465,6 +465,7 @@ export const esOverrides: Record<string, string> = {
 'quickAdd.bulkImportError': "No se pudo leer ese archivo de texto.",
 'quickAdd.bulkCreateError': "No se pudieron crear todas las tareas.",
 'quickAdd.saveAndEdit': "Guardar y editar",
+'quickAdd.savedTo': "Guardado en {{name}}",
 'checklist.progress': "Progreso de la lista de verificación",
 'checklist.hideDone': "Ocultar completados ({{count}})",
 'checklist.showDone': "Mostrar completados ({{count}})",

@@ -471,6 +471,7 @@ export const svOverrides: Record<string, string> = {
         'quickAdd.bulkImportError': 'Kunde inte läsa textfilen.',
         'quickAdd.bulkCreateError': 'Kunde inte skapa alla uppgifter.',
         'quickAdd.saveAndEdit': 'Spara och redigera',
+        'quickAdd.savedTo': "Sparat i {{name}}",
 
         'checklist.progress': 'Checklistans förlopp',
         'checklist.hideDone': 'Dölj klara ({{count}})',

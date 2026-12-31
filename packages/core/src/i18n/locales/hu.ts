@@ -465,6 +465,7 @@ export const huOverrides: Record<string, string> = {
     'quickAdd.bulkImportError': 'Nem sikerült beolvasni a szövegfájlt.',
     'quickAdd.bulkCreateError': 'Nem sikerült létrehozni az összes feladatot.',
     'quickAdd.saveAndEdit': 'Mentés és szerkesztés',
+    'quickAdd.savedTo': "Mentve ide: {{name}}",
     'checklist.progress': 'Ellenőrzőlista folyamata',
     'checklist.hideDone': 'Készek elrejtése ({{count}})',
     'checklist.showDone': 'Készek megjelenítése ({{count}})',

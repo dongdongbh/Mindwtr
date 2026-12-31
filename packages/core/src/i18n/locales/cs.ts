@@ -332,6 +332,7 @@ export const csOverrides: Record<string, string> = {
         'quickAdd.bulkImportError': 'Textový soubor se nepodařilo přečíst.',
         'quickAdd.bulkCreateError': 'Nepodařilo se vytvořit všechny úkoly.',
         'quickAdd.saveAndEdit': 'Uložit a upravit',
+        'quickAdd.savedTo': "Uloženo do: {{name}}",
         'checklist.progress': 'Průběh checklistu',
         'checklist.hideDone': 'Skrýt hotové ({{count}})',
         'checklist.showDone': 'Zobrazit hotové ({{count}})',
