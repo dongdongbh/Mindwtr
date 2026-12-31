@@ -31,27 +31,33 @@ test("chrono maintenance exception rejects changed versions and additional consu
   }
 });
 
-test("zbus exception covers only the old password store dependency and requires the patched version elsewhere", () => {
-  const workflow = parse(readFileSync(".github/workflows/dependency-audit.yml", "utf8"));
-  const steps = workflow.jobs["cargo-audit"].steps;
+test("zbus and zvariant exceptions cover only the old password store dependency and require patched versions elsewhere", () => {
+  const steps = parse(readFileSync(".github/workflows/dependency-audit.yml", "utf8")).jobs["cargo-audit"].steps;
   const guard = steps.find((step) => step.name === "Assert the unpatched zbus remains limited to the reviewed password store dependency");
-  expect(steps.find((step) => step.name === "Audit Rust dependencies").run).toContain("--ignore RUSTSEC-2026-0724");
-  const reviewedTree = "zbus v3.15.2\nsecret-service v3.1.0\nkeyring v2.3.3";
-  const reviewedLock = readFileSync("apps/desktop/src-tauri/Cargo.lock", "utf8");
-  for (const [tree, lock, status] of [
-    [reviewedTree, reviewedLock, 0],
-    [`${reviewedTree}\nother v1.0.0`, reviewedLock, 1],
-    [reviewedTree, reviewedLock.replace('name = "zbus"\nversion = "5.19.1"', 'name = "zbus"\nversion = "5.12.0"'), 1],
+  const reviewed = [["RUSTSEC-2026-0724", "zbus", "3.15.2"], ["RUSTSEC-2026-0740", "zbus", "3.15.2"], ["RUSTSEC-2026-0741", "zvariant", "3.15.2"]];
+  const audit = steps.find((step) => step.name === "Audit Rust dependencies").run;
+  for (const [id] of reviewed) expect(audit).toContain(`--ignore ${id} `);
+  const zbusTree = "zbus v3.15.2\nsecret-service v3.1.0\nkeyring v2.3.3";
+  const zvariantTree = "zvariant v3.15.2\nzbus v3.15.2\nzbus_names v2.6.1";
+  const report = (found) => JSON.stringify({ vulnerabilities: { list: [...found, ["RUSTSEC-2026-0235", "rkyv", "0.7.46"]]
+    .map(([id, name, version]) => ({ advisory: { id }, package: { name, version } })) } });
+  const fakeCargo = `cargo() { case "$*" in audit*) printf '%s' "$AUDIT"; return 1;; *zvariant@*) printf '%s\\n' "$ZVARIANT_TREE";; *) printf '%s\\n' "$ZBUS_TREE";; esac; }`;
+  const temp = mkdtempSync(join(tmpdir(), "mindwtr-zbus-guard-"));
+  for (const [name, AUDIT, ZBUS_TREE, ZVARIANT_TREE, status] of [
+    ["reviewed", report(reviewed), zbusTree, zvariantTree, 0],
+    ["patched line vulnerable again", report([...reviewed, ["RUSTSEC-2026-0740", "zbus", "5.19.1"]]), zbusTree, zvariantTree, 1],
+    ["new advisory", report([...reviewed, ["RUSTSEC-2027-0001", "zvariant", "3.15.2"]]), zbusTree, zvariantTree, 1],
+    ["exception no longer needed", report(reviewed.slice(1)), zbusTree, zvariantTree, 1],
+    ["no audit report", "", zbusTree, zvariantTree, 1],
+    ["new zbus consumer", report(reviewed), `${zbusTree}\nother v1.0.0`, zvariantTree, 1],
+    ["new zvariant consumer", report(reviewed), zbusTree, `${zvariantTree}\nother v1.0.0`, 1],
   ]) {
-    const root = mkdtempSync(join(tmpdir(), "mindwtr-zbus-guard-"));
-    mkdirSync(join(root, "apps/desktop/src-tauri"), { recursive: true });
-    writeFileSync(join(root, "apps/desktop/src-tauri/Cargo.lock"), lock);
-    const result = spawnSync("bash", ["-c", `cargo() { printf '%s\\n' "$ZBUS_TEST_TREE"; }; ${guard.run}`], {
-      cwd: root, env: { ...process.env, ZBUS_TEST_TREE: tree }, encoding: "utf8",
+    const result = spawnSync("bash", ["-c", `${fakeCargo}; ${guard.run}`], {
+      env: { ...process.env, RUNNER_TEMP: temp, AUDIT, ZBUS_TREE, ZVARIANT_TREE }, encoding: "utf8",
     });
-    rmSync(root, { recursive: true });
-    expect(result.status).toBe(status);
+    expect([name, result.status]).toEqual([name, status]);
   }
+  rmSync(temp, { recursive: true });
 });
 
 const IMAGE_SIZE_ADVISORIES = ["GHSA-5p2g-fcmc-qvqq", "GHSA-w3rx-r6r6-pgpr"];
