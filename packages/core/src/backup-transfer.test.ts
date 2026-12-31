@@ -475,6 +475,25 @@ describe('backup transfer', () => {
         expect(prepareRestoredBackupDataForSync(data, { restoredAt }).settings.security).toBeUndefined();
     });
 
+    it('keeps the identity, sync history and window settings of this device when it restores a backup of another device', () => {
+        const ofDevice = (name: string, hour: number): AppData['settings'] => ({
+            deviceId: name,
+            lastSyncAt: `2026-12-01T0${hour}:00:00.000Z`,
+            lastSyncStatus: 'error',
+            lastSyncError: `error of ${name}`,
+            lastSyncHistory: [{ at: `2026-12-01T0${hour}:00:00.000Z`, status: 'error', conflicts: 0, conflictIds: [], maxClockSkewMs: 0, timestampAdjustments: 0 }],
+            window: { launchAtStartup: name === 'this-device', closeBehavior: name === 'this-device' ? 'tray' : 'quit' },
+        });
+        const own = ofDevice('this-device', 1);
+        const restore = (previous: AppData['settings']) => prepareRestoredBackupDataForSync(
+            { ...buildAppData(), settings: { ...ofDevice('other-device', 2), theme: 'dark' } },
+            { restoredAt: '2026-12-02T12:00:00.000Z', previousData: { ...buildAppData(), settings: previous } },
+        ).settings;
+
+        expect(restore(own)).toMatchObject({ ...own, theme: 'dark' });
+        for (const field of Object.keys(own)) expect(restore({})).not.toHaveProperty(field);
+    });
+
     it('restores 32768 saved-filter tombstones, more times than a QuickJS call takes arguments', () => {
         const backup = buildAppData();
         const at = '2026-09-01T00:00:00.000Z';
