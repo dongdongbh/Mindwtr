@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { getArchiveRetentionPreview, isArchiveRetentionDays, useTaskStore } from '@mindwtr/core';
+import { formatI18nTemplate, getArchiveRetentionPreview, isArchiveRetentionDays, useTaskStore } from '@mindwtr/core';
 import { useConfirmDialog } from '../../../hooks/useConfirmDialog';
 import { SettingsDisclosureCard } from './SettingRow';
 import type { SettingsSyncLabels } from './sync/types';
@@ -33,7 +33,7 @@ export function ArchiveRetentionSection({ t }: { t: SettingsSyncLabels }) {
                 ...preview.taskIds.map((id) => `${t.tasks}: ${taskTitles.get(id) ?? id}`),
             ];
             const description = [
-                t.archiveRetentionConfirmDescription.replace('{days}', String(nextDays)),
+                formatI18nTemplate(t.archiveRetentionConfirmDescription, { days: nextDays }),
                 t.archiveRetentionCounts
                     .replace('{tasks}', String(preview.taskIds.length))
                     .replace('{projects}', String(preview.projectIds.length))
@@ -61,7 +61,7 @@ export function ArchiveRetentionSection({ t }: { t: SettingsSyncLabels }) {
     };
 
     const valid = /^[1-9]\d*$/.test(draft) && Number.isSafeInteger(Number(draft)) && Number(draft) <= 36500;
-    const currentValue = days > 0 ? t.archiveRetentionDays.replace('{days}', String(days)) : t.archiveRetentionNever;
+    const currentValue = days > 0 ? formatI18nTemplate(t.archiveRetentionDays, { days }) : t.archiveRetentionNever;
     return (
         <>
             <SettingsDisclosureCard

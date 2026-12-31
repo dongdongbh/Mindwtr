@@ -1,10 +1,10 @@
-import { tFallback } from './i18n';
+import { formatI18nTemplate, tFallback } from './i18n';
 
 type CountKind = 'task' | 'project' | 'event' | 'day';
 
 
 export function formatListItemCount(count: number, kind: CountKind, t: (key: string) => string): string {
-    return `${count} ${formatListItemCountNoun(count, kind, t)}`;
+    return formatI18nTemplate(`{{count}} ${formatListItemCountNoun(count, kind, t)}`, { count });
 }
 
 export function formatListItemCountNoun(count: number, kind: CountKind, t: (key: string) => string): string {
