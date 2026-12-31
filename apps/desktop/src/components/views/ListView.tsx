@@ -1636,6 +1636,7 @@ const ListViewContent = memo(function ListViewContent({ title, statusFilter }: L
                 </div>
             <div
                 ref={listScrollRef}
+                data-view-scroll
                 className="flex-1 min-h-0 overflow-y-auto pt-3"
                 role="list"
                 aria-label={tFallback(t, 'list.tasks', 'Task list')}

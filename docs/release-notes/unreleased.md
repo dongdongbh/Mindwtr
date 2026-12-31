@@ -98,3 +98,4 @@ Changes collected since the latest stable release.
 - Desktop task editor: a double click on a day, or Enter in the date or time field, takes the date and closes the date panel. A single click keeps it open, so you can add a time (#1738).
 - Desktop: when a typed date is wrong, the red line now says so in a full sentence and shows the format to use, in every language.
 - Desktop: the proxy setting now names the kinds of sync that use the proxy: WebDAV, Dropbox and self-hosted servers.
+- Desktop: Save & edit in Quick Add now also opens the editor when you add a task over the Weekly Review, Process Inbox or Contexts. Before, the task was saved but the editor could stay closed. Lists come back at the place where you had scrolled (#1738).

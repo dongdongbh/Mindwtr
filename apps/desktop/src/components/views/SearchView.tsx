@@ -373,6 +373,7 @@ const energyInUse = useTaskStore((state) => hasTaskEnergyLevel(state.tasks));
 
             <div
                 ref={listScrollRef}
+                data-view-scroll={shouldVirtualize || undefined}
                 className={shouldVirtualize ? "flex-1 min-h-0 overflow-y-auto" : undefined}
             >
                 <div data-list-end className={cn(LIST_END_GAP, !shouldVirtualize && !isGrouping && "divide-y divide-divider")}>

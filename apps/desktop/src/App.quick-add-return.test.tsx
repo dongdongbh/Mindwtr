@@ -120,6 +120,33 @@ describe('Save & edit in Quick Add comes back to where the person was (#1738)', 
         expect(toasts()).toEqual([]);
     });
 
+    it('opens the editor in the new list when a row for the task shows first where the person was', async () => {
+        openIn('contexts');
+        await settle();
+        const { addTask } = useTaskStore.getState();
+        useTaskStore.setState({ addTask: async (...task) => {
+            const result = await addTask(...task);
+            await waitFor(() => expect(document.querySelector('[data-task-id="created"]')).not.toBeNull());
+            return result;
+        } });
+        await saveAndEdit('Buy milk', { contexts: ['@home'] });
+        expect(currentView()).toBe('inbox');
+        expect(screen.getByRole('main')).toHaveAttribute('data-content-view', 'inbox');
+        await closeEditor();
+        expect(currentView()).toBe('contexts');
+    });
+
+    it('shows a list with its own scroll area again at its scroll place', async () => {
+        openIn('waiting');
+        const list = () => document.querySelector<HTMLElement>('[data-view-scroll]')!;
+        await waitFor(() => expect(list()).not.toBeNull());
+        Object.defineProperty(list(), 'scrollTop', { value: 240, writable: true });
+        await saveAndEdit('Buy milk');
+        await closeEditor();
+        await waitFor(() => expect(screen.getByRole('main')).toHaveAttribute('data-content-view', 'waiting'));
+        await waitFor(() => expect(list().scrollTop).toBe(240));
+    });
+
     it('shows Focus again at its scroll place', async () => {
         openIn('agenda');
         await settle();

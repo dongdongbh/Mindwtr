@@ -778,6 +778,7 @@ export function ArchiveView() {
             ) : (
             <div
                 ref={listScrollRef}
+                data-view-scroll={shouldVirtualize || undefined}
                 className={shouldVirtualize ? "flex-1 min-h-0 overflow-y-auto" : undefined}
             >
                 <div data-list-end className={LIST_END_GAP}>

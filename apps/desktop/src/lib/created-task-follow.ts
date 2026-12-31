@@ -9,6 +9,7 @@ import {
 
 import { runAfterTaskEditExit } from '../components/Task/task-edit-session';
 import { useUiStore } from '../store/ui-store';
+import { scrollUntilSettled } from './editor-scroll';
 import { dispatchNavigateEvent, type DesktopViewId } from './navigation-events';
 import { showAllAreas } from './show-all-areas';
 import { resolveTaskNavigationView, type TaskNavigationInput } from './task-navigation';
@@ -54,20 +55,30 @@ const currentPlace = (): Place => (
 
 const isSamePlace = (a: Place, b: Place): boolean => a.view === b.view && a.projectId === b.projectId;
 
-const SCROLL_RESTORE_LIMIT_MS = 2000;
+const VIEW_CHANGE_LIMIT_MS = 2000;
+
+const mainContent = () => document.querySelector<HTMLElement>('[data-main-content]');
+const viewScroller = () => mainContent()?.querySelector<HTMLElement>('[data-view-scroll]') ?? mainContent();
+
+function runOnceShown(view: DesktopViewId, action: () => void): void {
+    const deadline = Date.now() + VIEW_CHANGE_LIMIT_MS;
+    const run = () => {
+        const main = mainContent();
+        if (!main || main.dataset.contentView === view || Date.now() >= deadline) action();
+        else window.setTimeout(run, 10);
+    };
+    run();
+}
+
+const ANY_KEY = /./;
 
 function restoreScrollOnceShown(place: Place, scrollTop: number): void {
-    const deadline = Date.now() + SCROLL_RESTORE_LIMIT_MS;
-    const restore = () => {
-        if (!isSamePlace(currentPlace(), place)) return;
-        const main = document.querySelector<HTMLElement>('[data-main-content]');
-        if (main?.dataset.contentView === place.view) {
-            main.scrollTop = scrollTop;
-            if (Math.abs(main.scrollTop - scrollTop) < 1) return;
-        }
-        if (Date.now() < deadline) window.setTimeout(restore, 30);
-    };
-    window.setTimeout(restore, 0);
+    runOnceShown(place.view, () => {
+        scrollUntilSettled(() => {
+            const scroller = viewScroller();
+            if (scroller && isSamePlace(currentPlace(), place)) scroller.scrollTop = scrollTop;
+        }, ANY_KEY);
+    });
 }
 
 function offerTaskList(task: Task, view: DesktopViewId, t: (key: string) => string): void {
@@ -124,23 +135,27 @@ export function openCreatedTaskForEditing(
     t: (key: string) => string,
     { returnAfterEdit = false }: { returnAfterEdit?: boolean } = {},
 ): void {
-    const origin = { ...currentPlace(), scrollTop: document.querySelector('[data-main-content]')?.scrollTop ?? 0 };
+    const origin = { ...currentPlace(), scrollTop: viewScroller()?.scrollTop ?? 0 };
     runAfterTaskEditExit(() => {
         const created = { ...props, status: props.status ?? 'inbox' };
         const opensEditor = !isTaskFinished(created);
         const view = opensEditor ? resolveViewForTask(created) : resolveTaskNavigationView(created);
         if (view !== 'inbox' && isHiddenByAreaFilter(taskId)) showAllAreas(t);
-        useTaskStore.getState().setHighlightTask(taskId);
         if (!opensEditor) {
+            useTaskStore.getState().setHighlightTask(taskId);
             dispatchNavigateEvent(view);
             return;
         }
-        useUiStore.getState().setEditingTaskId(taskId);
         if (view === 'projects' && props.projectId) {
             useUiStore.getState().setProjectView({ selectedProjectId: props.projectId });
         }
         dispatchNavigateEvent(view);
-        if (returnAfterEdit) returnAfterCreatedTaskEdit(taskId, placeOf(view, props.projectId), origin, t);
-        else followCreatedTaskAfterEdit(taskId, view);
+        const openedIn = placeOf(view, props.projectId);
+        runOnceShown(view, () => {
+            useTaskStore.getState().setHighlightTask(taskId);
+            useUiStore.getState().setEditingTaskId(taskId);
+            if (returnAfterEdit) returnAfterCreatedTaskEdit(taskId, openedIn, origin, t);
+            else followCreatedTaskAfterEdit(taskId, view);
+        });
     });
 }

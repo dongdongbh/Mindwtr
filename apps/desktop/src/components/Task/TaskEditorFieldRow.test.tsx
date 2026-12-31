@@ -65,9 +65,9 @@ describe('date panel of the task editor (#1738)', () => {
         expect(row).not.toHaveTextContent(/07/);
     });
 
-    it('Enter takes a typed date, closes the panel and does not save the task', async () => {
+    it.each(['startTime', 'dueDate', 'reviewAt'])('Enter takes a typed date of %s, closes the panel and does not save the task', async (fieldId) => {
         const user = userEvent.setup();
-        const { row, panel } = await openPanel('dueDate');
+        const { row, panel } = await openPanel(fieldId);
         const input = panel()!.querySelector<HTMLInputElement>('[data-date-input]')!;
         await user.clear(input);
         await user.type(input, '12/25/27{Enter}');

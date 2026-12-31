@@ -1081,6 +1081,7 @@ export function ContextsView({ onSelectionChange }: { onSelectionChange?: (selec
 
                         <div
                             ref={listScrollRef}
+                            data-view-scroll
                             className="flex-1 min-h-0 overflow-y-auto"
                         >
                             <div data-list-end className={LIST_END_GAP}>
