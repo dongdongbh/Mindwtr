@@ -747,6 +747,50 @@ describe('InboxProcessor', () => {
         });
     });
 
+    const PICKED_DATE = '2027-03-23';
+    const text = (value: string) => (view: RenderResult) => fireEvent.click(view.getByText(value));
+    const label = (value: string) => (view: RenderResult) => fireEvent.click(view.getByLabelText(value));
+    const button = (name: string) => (view: RenderResult) => fireEvent.click(view.getByRole('button', { name }));
+    const pick = (field: string) => (view: RenderResult) => (
+        fireEvent.change(view.getByLabelText(field), { target: { value: PICKED_DATE } })
+    );
+    const guidedLater = [text('process.refineNext'), text('Start later'), pick('taskEdit.startDateLabel')];
+    const guidedIncubate = [text('process.refineNext'), text('inbox.no'), text('Incubate'), pick('taskEdit.reviewDateLabel')];
+    const quickLater = [text('Start later'), pick('taskEdit.startDateLabel')];
+    const quickIncubate = [text('Incubate'), pick('taskEdit.reviewDateLabel')];
+    const abandonedDates = [
+        ['guided', 'Start later, Back, Done', [...guidedLater, text('common.back'), text('process.doneIt')]],
+        ['guided', 'Start later, Back to the text, Done', [...guidedLater, label('common.back'), text('process.refineNext'), text('process.doneIt')]],
+        ['guided', 'Start later, Skip', [...guidedLater, button('inbox.skip')]],
+        ['guided', 'Start later, Quick, Next', [...guidedLater, button('process.modeQuick'), button('process.next')]],
+        ['guided', 'Incubate, Back, Someday', [...guidedIncubate, text('common.back'), text('process.someday'), button('process.someday')]],
+        ['guided', 'Incubate, Skip', [...guidedIncubate, button('inbox.skip')]],
+        ['quick', 'Start later, Someday', [...quickLater, text('process.someday'), button('process.next')]],
+        ['quick', 'Start later, Skip', [...quickLater, button('inbox.skip')]],
+        ['quick', 'Incubate, Yes', [...quickIncubate, text('process.yesActionable'), button('process.next')]],
+        ['quick', 'Incubate, Guided, Done', [...quickIncubate, button('process.modeGuided'), text('process.refineNext'), text('process.doneIt')]],
+    ] as const;
+
+    it.each([true, false].flatMap((scheduleEnabled) => (
+        abandonedDates.map(([mode, name, steps]) => ({ scheduleEnabled, mode, name, steps }))
+    )))('$mode, date fields $scheduleEnabled: leaves out a date that was picked for another choice: $name', async ({ scheduleEnabled, mode, steps }) => {
+        const dated: Task = { ...inboxTask, startTime: '2026-01-05', reviewAt: '2027-01-06' };
+        const view = renderInboxProcessor({
+            settings: { gtd: { inboxProcessing: { defaultMode: mode, scheduleEnabled }, taskEditor: { hidden: [] } } },
+            tasks: [dated, inboxTaskTwo],
+        });
+        fireEvent.click(view.getByRole('button', { name: /process\.btn/i }));
+        steps.forEach((step) => step(view));
+
+        await waitFor(() => expect(view.getByDisplayValue(inboxTaskTwo.title)).toBeInTheDocument());
+        const savedDates = view.updateTask.mock.calls.flatMap(([, updates]) => [updates.startTime, updates.reviewAt]);
+        expect(savedDates).not.toContain(PICKED_DATE);
+        for (const [, updates] of view.updateTask.mock.calls) {
+            expect('startTime' in updates ? updates.startTime : dated.startTime).toBe(dated.startTime);
+            expect('reviewAt' in updates ? updates.reviewAt : dated.reviewAt).toBe(dated.reviewAt);
+        }
+    });
+
     it('brings a due incubated item back into the pass and says where it came from', async () => {
         const returning: Task = {
             id: 'task-returning',
