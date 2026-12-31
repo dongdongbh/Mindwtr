@@ -87,3 +87,4 @@ Changes collected since the latest stable release.
 - Android: the repeat settings of a task now show the next date, for example "If done today, next: Jan 6, 2027."
 - Android: when "Push tasks to calendar" is on but the phone has no calendar that Mindwtr can write to, Settings now says so. Before, the switch was on and nothing happened.
 - Android, with TalkBack: a message with a button, such as Undo, now stays until you use it, close it, or a new message comes. Before, it went away after about ten seconds.
+- Android, Process Inbox: when a sync deletes or brings back the project you chose, the item on screen now shows it at once. What you typed stays.

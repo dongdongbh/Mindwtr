@@ -2740,6 +2740,14 @@ class InboxViewModel(app: Application, private val saved: SavedStateHandle) : An
     }
 
 
+    fun rereadStep() {
+        val current = processing?.takeIf { it.onScreen } ?: return
+        if (failedAction != null) return
+        keepProcessing(current.copy(edits = current.edits + JSONObject()), persist = false)
+        pumpStep()
+    }
+
+
     fun editStep(input: JSONObject) {
         val current = processing ?: return
         keepProcessing(current.copy(edits = current.edits.withEdit(input, stepInFlight), leaveRefused = false, discarding = false), persist = false)
@@ -2775,6 +2783,10 @@ class InboxViewModel(app: Application, private val saved: SavedStateHandle) : An
 
 
                     Log.w(CoreHost.TAG, "Process Inbox edit refused", failure)
+                    if (next.length() == 0) {
+                        keepProcessing(now.copy(edits = now.edits.drop(1)), persist = false)
+                        return@background pumpStep()
+                    }
                     if (next.optBoolean("refresh") && cannotResumeInbox(failure.message)) return@background reopenAfterVisit(now.copy(edits = now.edits.drop(1), queued = null))
                     val message = failure.message ?: failure.javaClass.simpleName
                     val shown = userMessage(failure)
@@ -3027,6 +3039,7 @@ class InboxViewModel(app: Application, private val saved: SavedStateHandle) : An
             menu.refresh()
             if (search != null) readSearch()
             rereadTaskBeside()
+            rereadStep()
             return
         }
 

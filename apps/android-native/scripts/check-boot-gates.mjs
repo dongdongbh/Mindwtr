@@ -2900,7 +2900,7 @@ assert.match(model, /if \(action\.kind == "saveSearch"\) keepSearch\(SearchState
     'a new screen reopens the save dialog on an owed save, never re-sends it');
 assert.match(searchUi, /failedAction == null \|\| failedAction == saveSearchAction\(state, sent\)/);
 assert.match(searchUi, /failedAction == null \|\| failedAction == completeAction\(task\.id, task\.taskRevision\)/, 'Mark Done from search is the lists\' Done with its exact retry');
-assert.match(model, /private fun refreshAll\(synced: Boolean = false\) \{[\s\S]*?if \(search != null\) readSearch\(\)\s+rereadTaskBeside\(\)\s+return\s+\}/, 'search is read again after every sync');
+assert.match(model, /private fun refreshAll\(synced: Boolean = false\) \{[\s\S]*?if \(search != null\) readSearch\(\)\s+rereadTaskBeside\(\)\s+rereadStep\(\)\s+return\s+\}/, 'search is read again after every sync');
 assert.match(model, /AfterCommandReads\.Read\.Search -> readSearch\(done\)/, 'search is read again after every command, first when open');
 
 assert.doesNotMatch(code(searchUi), /\.(sort\w*|sorted\w*|groupBy|reversed|shuffled|distinct\w*)\b/);
@@ -10884,7 +10884,9 @@ console.log('Runner: CoreWork on the one host after the app\'s boot order, the q
     const header = source('ProjectsScreen.kt'), details = source('ProjectDetails.kt');
     assert.match(header, /ProjectTitleField\([^\n]*\n[\s\S]{0,800}\{ projectDetails\.openActions\(\) \}[\s\S]{0,200}testTag\("project-actions-menu-button"\)/);
     assert.match(details, /"project-duplicate-button"[\s\S]{0,300}calendarStored\?\.takeIf \{ !archived && !reorderMode && it\.optBoolean\("configured"\) \}[\s\S]{0,300}"project-link-calendar-button"[\s\S]{0,500}"project-convert-to-section-button"[\s\S]{0,300}"project-reactivate-button"[\s\S]{0,300}"project-archive-button"[\s\S]{0,300}"project-cancel-button"[\s\S]{0,300}"project-delete-button"/);
-    assert.match(details, /deleteId = edit\(id, "delete", refused = [^\n]*answer = \{[\s\S]{0,400}shell\.closeProject\(\)[\s\S]{0,300}edit\(id, "deleteUndo", refused = [^\n]*,\s+answer = \{ if \(shell\.processing\?\.onScreen == true\) shell\.editStep\(JSONObject\(\)\) \}\) \{ put\("deleteRequestId", deleteId\) \}/, 'Undo of a deleted project reads the open Process Inbox item again, so its project list has the project (#1712)');
+    assert.match(details, /deleteId = edit\(id, "delete", refused = [^\n]*answer = \{[\s\S]{0,400}shell\.closeProject\(\)[\s\S]{0,300}edit\(id, "deleteUndo", refused = [^\n]*,\s+answer = \{ shell\.rereadStep\(\) \}\) \{ put\("deleteRequestId", deleteId\) \}/, 'Undo of a deleted project reads the open Process Inbox item again, so its project list has the project (#1712)');
+    assert.match(source('InboxViewModel.kt'), /if \(synced\) \{[\s\S]{0,300}rereadTaskBeside\(\)\s+rereadStep\(\)\s+return/, 'a sync reads the open Process Inbox item again, so a project that another device deleted or restored is right on screen');
+    assert.match(source('InboxViewModel.kt'), /if \(next\.length\(\) == 0\) \{\s+keepProcessing\(now\.copy\(edits = now\.edits\.drop\(1\)\), persist = false\)\s+return@background pumpStep\(\)/, 'a refused reread changes nothing on screen and keeps the typed text');
 
 
     assert.match(details, /answers\.remove\(action\.id\)\?\.let \{ answer -> shell\.ui \{ shell\.menu\.whenIdle \{ answer\(reply\) \} \} \}/);

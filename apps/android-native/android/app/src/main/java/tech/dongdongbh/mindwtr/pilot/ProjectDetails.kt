@@ -810,7 +810,7 @@ class ProjectDetailsModel(private val shell: InboxViewModel) : FilterSheetHost {
             if (shell.openProjectId == id) { if (shell.projectReturn?.inbox == true) shell.backFromProject() else shell.closeProject() }
             shell.showToast(t("common.notice"), deletion.getString("message"), "info", deletion.getString("undoLabel"), 5_200) {
                 edit(id, "deleteUndo", refused = { shell.showToast(t("common.notice"), t("projects.restoreFailed"), "error") },
-                    answer = { if (shell.processing?.onScreen == true) shell.editStep(JSONObject()) }) { put("deleteRequestId", deleteId) }
+                    answer = { shell.rereadStep() }) { put("deleteRequestId", deleteId) }
             }
         }) ?: return
     }
