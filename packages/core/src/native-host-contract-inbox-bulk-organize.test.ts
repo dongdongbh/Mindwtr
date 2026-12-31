@@ -53,6 +53,15 @@ const raw = async (sqlite: Sqlite) => Object.fromEntries(await Promise.all([
     rows: await sqlite.sql(`SELECT rowid AS _rowid, * FROM ${table} ORDER BY rowid`),
 }])));
 const rows = () => clone(buildSaveSnapshot(useTaskStore.getState()));
+const splitNewPerson = (draft: Partial<BulkOrganizeDraft>, data: AppData, tables: Awaited<ReturnType<typeof raw>>) => {
+    const name = draft.delegateWho?.trim();
+    const isNew = (person: { name?: unknown }) => name !== undefined && person.name === name;
+    return {
+        newPeople: (data.people ?? []).filter(isNew).length,
+        data: { ...data, people: (data.people ?? []).filter((person) => !isNew(person)) },
+        tables: { ...tables, people: { ...tables.people, rows: (tables.people.rows as { name?: unknown }[]).filter((row) => !isNew(row)) } },
+    };
+};
 const canonical = async () => getStorageAdapter().saveData(buildSaveSnapshot(useTaskStore.getState()));
 const request = (draft: Partial<BulkOrganizeDraft> = { tags: 'new' }, taskIds = ['a', 'b'], params = {}) => ({ requestId: REQUEST_ID, source: 'inbox' as const,
     taskIds, taskRevisions: Object.fromEntries(taskIds.map(id => [id, taskRevisionOf(useTaskStore.getState()._tasksById.get(id)!)])),
@@ -166,7 +175,7 @@ describe('Inbox Organize RN/store parity', () => {
     ] satisfies [string, Partial<BulkOrganizeDraft>][])('matches actual RN builder/batchUpdateTasks all AppData and nine raw SQLite domains: %s', async (_label, draft) => {
         clock(); const initial = seed();
         if (draft.status === 'done') initial.tasks![0].recurrence = { rule: 'daily', strategy: 'strict', seriesId: 'series' };
-        const rn = await openSqliteHost(initial); let expected; let expectedRaw; let count = 0;
+        const rn = await openSqliteHost(initial); let expected: AppData; let expectedRaw: Awaited<ReturnType<typeof raw>>; let count = 0;
         try {
             await canonical(); ids(); const write = planBulkOrganize(['a', 'b'], useTaskStore.getState()._tasksById,
                 buildBulkOrganizeInput({ ...EMPTY_BULK_ORGANIZE_DRAFT, ...draft }));
@@ -179,7 +188,9 @@ describe('Inbox Organize RN/store parity', () => {
             await canonical(); ids(); const command = await prepare(sqlite, request(draft));
             expect(command.prepared.result).toEqual({ count, changed: true });
             expect(value(await sqlite.host.commitPreparedInboxTasksOrganize(command))).toEqual({ count, changed: true });
-            expect(rows()).toEqual(expected); expect(await raw(sqlite)).toEqual(expectedRaw); expect(await sqlite.receiptIds()).toEqual([REQUEST_ID]);
+            const fromStore = splitNewPerson(draft, expected, expectedRaw), fromIphone = splitNewPerson(draft, rows(), await raw(sqlite));
+            expect([fromStore.newPeople, fromIphone.newPeople]).toEqual(draft.delegateWho ? [1, 0] : [0, 0]);
+            expect(fromIphone.data).toEqual(fromStore.data); expect(fromIphone.tables).toEqual(fromStore.tables); expect(await sqlite.receiptIds()).toEqual([REQUEST_ID]);
         } finally { await sqlite.close(); }
     });
     it('explicit unchanged tokens still count while all Keep/blank makes zero writes, allocations, notice or receipt', async () => {

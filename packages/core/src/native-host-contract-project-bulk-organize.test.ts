@@ -48,6 +48,15 @@ const raw = async (s: Sqlite) => Object.fromEntries(await Promise.all([
     definitions: await s.sql('SELECT type,name,tbl_name,sql FROM sqlite_master WHERE tbl_name = ? ORDER BY type,name', [table]),
     rows: await s.sql(`SELECT rowid AS _rowid,* FROM ${table} ORDER BY rowid`),
 }])));
+const splitNewPerson = (draft: Partial<BulkOrganizeDraft>, data: AppData, tables: Awaited<ReturnType<typeof raw>>) => {
+    const name = draft.delegateWho?.trim();
+    const isNew = (person: { name?: unknown }) => name !== undefined && person.name === name;
+    return {
+        newPeople: (data.people ?? []).filter(isNew).length,
+        data: { ...data, people: (data.people ?? []).filter((person) => !isNew(person)) },
+        tables: { ...tables, people: { ...tables.people, rows: (tables.people.rows as { name?: unknown }[]).filter((row) => !isNew(row)) } },
+    };
+};
 const request = (draft: Partial<BulkOrganizeDraft> = { tags: 'new' }, taskIds = selected, scope = params) => ({ requestId: WRITE, source: 'project' as const, taskIds,
     taskRevisions: Object.fromEntries(taskIds.map(id => [id, taskRevisionOf(useTaskStore.getState()._tasksById.get(id)!)])),
     draft: { ...EMPTY_BULK_ORGANIZE_DRAFT, ...draft }, params: scope });
@@ -76,7 +85,7 @@ describe('Project Organize actual RN/raw SQLite parity', () => {
         ['Next preserves ordinary status policy', { status: 'next' }],
         ['Inbox returns selected tasks for reprocessing', { status: 'inbox' }],
     ] satisfies [string, Partial<BulkOrganizeDraft>][])('matches real planBulkOrganize/buildBulkOrganizeInput/batchUpdateTasks across nine SQL domains: %s', async (_label, draft) => {
-        clock(); const initial = seed(), rn = await openSqliteHost(initial); let expected, expectedRows, count = 0;
+        clock(); const initial = seed(), rn = await openSqliteHost(initial); let expected: Awaited<ReturnType<typeof raw>>, expectedRows: AppData, count = 0;
         try {
             await getStorageAdapter().saveData(buildSaveSnapshot(useTaskStore.getState())); identities();
             const plan = planBulkOrganize(selected, useTaskStore.getState()._tasksById, buildBulkOrganizeInput({ ...EMPTY_BULK_ORGANIZE_DRAFT, ...draft }));
@@ -90,7 +99,10 @@ describe('Project Organize actual RN/raw SQLite parity', () => {
             const before = await raw(s); expect(e.prepared.result).toEqual({ count, changed: true });
             expect(value(s.host.validatePreparedProjectTasksOrganize(e))).toEqual(e.prepared.result); expect(await raw(s)).toEqual(before);
             expect(value(await s.host.commitPreparedProjectTasksOrganize(e))).toEqual({ count, changed: true });
-            expect(await raw(s)).toEqual(expected); expect(clone(buildSaveSnapshot(useTaskStore.getState()))).toEqual(expectedRows);
+            const fromStore = splitNewPerson(draft, expectedRows, expected);
+            const fromIphone = splitNewPerson(draft, clone(buildSaveSnapshot(useTaskStore.getState())), await raw(s));
+            expect([fromStore.newPeople, fromIphone.newPeople]).toEqual(draft.delegateWho ? [1, 0] : [0, 0]);
+            expect(fromIphone.tables).toEqual(fromStore.tables); expect(fromIphone.data).toEqual(fromStore.data);
             expect(await s.receiptIds()).toEqual([WRITE]);
         } finally { await s.close(); }
     });

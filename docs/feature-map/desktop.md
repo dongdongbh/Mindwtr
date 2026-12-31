@@ -552,7 +552,7 @@ Source: `apps/desktop/src` (Tauri + React). Labels come from `packages/core/src/
 - Reach: Settings › Manage. Areas, People, Someday sections, Contexts, Tags. Each can be renamed, deleted, or reordered.
 - Code: `apps/desktop/src/components/views/settings/SettingsManagePage.tsx`
 - Checks: `e2e/person-review.spec.ts`, `e2e/saved-taxonomy.spec.ts`, `apps/desktop/src/components/views/settings/SettingsManagePage.test.tsx`
-- Notes: Unused contexts and tags saved here survive reload and appear in the task editor. A person's task count opens their person page.
+- Notes: Unused contexts and tags saved here survive reload and appear in the task editor. A person's task count opens their person page. A new name on a task (Quick Add, task editor, Process Inbox, bulk Organize) is under People at once; a deleted person stays deleted (#849). Code: `packages/core/src/people.ts` (`addMissingPeople`). Check: `packages/core/src/store-task-person.test.ts`
 
 ## Settings › Notifications
 

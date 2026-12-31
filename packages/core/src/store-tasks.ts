@@ -60,6 +60,7 @@ import {
 } from './task-status';
 import { beginNotifyProfile, endNotifyProfile, type NotifyProfile } from './store-notify-profiler';
 import { generateUUID as uuidv4 } from './uuid';
+import { addMissingPeople } from './people';
 import { buildNextRecurringTask, canSkipRecurringTaskOccurrence, createNextRecurringTask,
     normalizeRecurrenceForLoad, type RecurrenceProjection } from './recurrence';
 import { normalizeFocusTaskLimit } from './focus-utils';
@@ -1306,12 +1307,15 @@ export function createTaskActions({ set, get, getStorage, debouncedSave, flushPe
         set((state) => {
             const settings = retainTaxonomyEffects(completedCreationContext.deviceState.updated
                 ? completedCreationContext.deviceState.settings : state.settings, newTasks.map((after) => ({ after })));
+            const people = addMissingPeople(state._allPeople, newTasks, now, completedCreationContext.deviceState.deviceId);
             persist(set, debouncedSave, state, {
                 tasks: nextAllTasks,
+                people,
                 settings,
             });
             return {
                 _allTasks: nextAllTasks,
+                ...(people === state._allPeople ? {} : { _allPeople: people }),
                 lastDataChangeAt: getNextDataChangeAt(state.lastDataChangeAt, changeAt),
                 settings,
             };
@@ -2475,11 +2479,13 @@ export function createTaskActions({ set, get, getStorage, debouncedSave, flushPe
             focusOutcome: 'unchanged' | 'focused' | 'queued';
             hasRecurringFollowUp: boolean;
             settingsChanged: boolean;
+            personAdded: boolean;
             reactivatedProjectIds: string[];
         } = {
             focusOutcome: 'unchanged',
             hasRecurringFollowUp: false,
             settingsChanged: false,
+            personAdded: false,
             reactivatedProjectIds: [],
         };
         let setProducerMs = 0;
@@ -2528,10 +2534,15 @@ export function createTaskActions({ set, get, getStorage, debouncedSave, flushPe
                 incrementalPersistence.hasRecurringFollowUp = recurringFollowUpTask !== null;
                 incrementalPersistence.settingsChanged = planned.data.settings !== state.settings;
                 incrementalPersistence.reactivatedProjectIds = planned.reactivatedProjectIds;
+                const people = updatedTask.assignedTo === oldTask.assignedTo
+                    ? state._allPeople
+                    : addMissingPeople(state._allPeople, [updatedTask], now, deviceState.deviceId);
+                incrementalPersistence.personAdded = people !== state._allPeople;
                 snapshot = buildSaveSnapshot(state, {
                     tasks: planned.data.tasks,
                     projects: planned.data.projects,
                     sections: planned.data.sections,
+                    people,
                     settings: planned.data.settings,
                 });
                 setProducerMs = Date.now() - producerStartedAt;
@@ -2539,6 +2550,7 @@ export function createTaskActions({ set, get, getStorage, debouncedSave, flushPe
                     _allTasks: planned.data.tasks,
                     _allProjects: planned.data.projects,
                     _allSections: planned.data.sections,
+                    ...(people === state._allPeople ? {} : { _allPeople: people }),
                     lastDataChangeAt: getNextDataChangeAt(state.lastDataChangeAt, changeAt),
                     settings: planned.data.settings,
                 };
@@ -2559,6 +2571,7 @@ export function createTaskActions({ set, get, getStorage, debouncedSave, flushPe
             incrementalPersistence.task
             && !incrementalPersistence.hasRecurringFollowUp
             && !incrementalPersistence.settingsChanged
+            && !incrementalPersistence.personAdded
             && incrementalPersistence.reactivatedProjectIds.length === 0
             && storage.saveTask
             && !hasQueuedSnapshotSave()
@@ -3192,10 +3205,17 @@ export function createTaskActions({ set, get, getStorage, debouncedSave, flushPe
                         ? [{ before: task, after: projectReactivation.tasks[index] }] : []);
             }
 
+            const people = addMissingPeople(
+                state._allPeople,
+                taxonomyPairs.flatMap(({ before, after }) => (before.assignedTo === after.assignedTo ? [] : [after])),
+                now,
+                deviceState.deviceId,
+            );
             persist(set, debouncedSave, state, {
                 tasks: projectReactivation.tasks,
                 projects: projectReactivation.projects,
                 sections: projectReactivation.sections,
+                people,
                 settings,
             });
 
@@ -3203,6 +3223,7 @@ export function createTaskActions({ set, get, getStorage, debouncedSave, flushPe
                 _allTasks: projectReactivation.tasks,
                 _allProjects: projectReactivation.projects,
                 _allSections: projectReactivation.sections,
+                ...(people === state._allPeople ? {} : { _allPeople: people }),
                 lastDataChangeAt: getNextDataChangeAt(state.lastDataChangeAt, changeAt),
                 settings,
             };

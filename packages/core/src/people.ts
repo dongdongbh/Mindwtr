@@ -158,6 +158,34 @@ const mergeDuplicatePeople = (
     return merged;
 };
 
+export const addMissingPeople = (
+    people: Person[],
+    tasks: readonly Task[],
+    nowIso: string,
+    deviceId?: string,
+): Person[] => {
+    const assignedTasks = tasks.filter((task) => !task.deletedAt && normalizePersonName(task.assignedTo));
+    if (assignedTasks.length === 0) return people;
+
+    const knownNames = new Set(people.map((person) => getPersonNameKey(person.name)));
+    const added: Person[] = [];
+    for (const task of assignedTasks) {
+        const name = normalizePersonName(task.assignedTo);
+        const key = getPersonNameKey(name);
+        if (knownNames.has(key)) continue;
+        knownNames.add(key);
+        added.push({
+            id: generateUUID(),
+            name,
+            createdAt: nowIso,
+            updatedAt: nowIso,
+            rev: 1,
+            ...(deviceId ? { revBy: deviceId } : {}),
+        });
+    }
+    return added.length > 0 ? [...people, ...added] : people;
+};
+
 export function normalizePeopleForLoad(
     people: readonly Person[] | undefined,
     tasks: readonly Task[],
@@ -166,7 +194,6 @@ export function normalizePeopleForLoad(
 ): NormalizePeopleForLoadResult {
     let didChange = false;
     const livePeopleByName = new Map<string, Person[]>();
-    const deletedNames = new Set<string>();
     const normalizedPeople: Person[] = [];
 
     for (const person of Array.isArray(people) ? people : []) {
@@ -208,7 +235,6 @@ export function normalizePeopleForLoad(
             didChange = true;
         }
         if (person.deletedAt) {
-            deletedNames.add(key);
             normalizedPeople.push(normalized);
             continue;
         }
@@ -228,27 +254,11 @@ export function normalizePeopleForLoad(
     if (duplicatesRemoved > 0) didChange = true;
     const resultPeople = normalizedPeople.map((person) => mergedDuplicates.get(person) ?? person);
 
-    for (const task of tasks) {
-        if (task.deletedAt) continue;
-        const name = normalizePersonName(task.assignedTo);
-        if (!name) continue;
-        const key = getPersonNameKey(name);
-        if (livePeopleByName.has(key) || deletedNames.has(key)) continue;
-        const person: Person = {
-            id: generateUUID(),
-            name,
-            createdAt: nowIso,
-            updatedAt: nowIso,
-            rev: 1,
-            ...(deviceId ? { revBy: deviceId } : {}),
-        };
-        livePeopleByName.set(key, [person]);
-        resultPeople.push(person);
-        didChange = true;
-    }
+    const peopleWithAssigned = addMissingPeople(resultPeople, tasks, nowIso, deviceId);
+    if (peopleWithAssigned !== resultPeople) didChange = true;
 
     return {
-        people: resultPeople,
+        people: peopleWithAssigned,
         didChange,
         duplicatesRemoved,
     };
