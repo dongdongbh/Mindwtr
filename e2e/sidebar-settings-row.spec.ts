@@ -38,3 +38,19 @@ test('the time of a failed sync always stays in view', async ({ page }) => {
     await open(page, 'Einstellungen', { language: 'de', timeFormat: '12h', lastSyncStatus: 'error', lastSyncError: 'Network timeout' });
     expect(await readRow(page)).toMatchObject({ isTimeInView: true, hasSign: true });
 });
+
+for (const { density, height } of [
+    { density: 'comfortable', height: 40 },
+    { density: 'compact', height: 34 },
+    { density: 'condensed', height: 30 },
+]) {
+    test(`the Settings row is as high as the rows above it (${density}) (#1734)`, async ({ page }) => {
+        await open(page, 'Settings', { language: 'en', appearance: { density } });
+        await page.locator(`html[data-density="${density}"]`).waitFor();
+        const heights = await page.locator('[data-sidebar-footer] button').evaluateAll((buttons) => (
+            buttons.map((button) => button.getBoundingClientRect().height)
+        ));
+        expect(heights).toEqual([height, height, height]);
+        expect((await page.locator('[data-sidebar-item][data-view="inbox"]').boundingBox())!.height).toBe(height);
+    });
+}

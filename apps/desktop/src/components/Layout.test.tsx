@@ -406,9 +406,9 @@ describe('Layout sync conflict surface', () => {
         const syncButton = getByRole('button', { name: /Sync now/i });
 
         expect(footer).toHaveClass('py-1.5');
-        expect(settingsButton).toHaveClass('h-9');
-        expect(syncStatusButton).toHaveClass('h-9');
-        expect(syncButton).toHaveClass('h-9');
+        expect(settingsButton).toHaveClass('h-nav-row');
+        expect(syncStatusButton).toHaveClass('h-nav-row');
+        expect(syncButton).toHaveClass('h-nav-row');
         expect(settingsButton.parentElement).toBe(syncStatusButton?.parentElement);
         expect(syncButton.parentElement).toBe(syncStatusButton?.parentElement);
     });

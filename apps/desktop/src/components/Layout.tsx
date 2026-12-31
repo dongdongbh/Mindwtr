@@ -1091,7 +1091,7 @@ export function Layout({
                                 onClick={() => onViewChange('settings')}
                                 className={cn(
                                     "group relative rounded-md text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:ring-inset",
-                                    isCollapsed ? "flex h-10 w-full items-center justify-center px-0" : "h-9 min-w-0 flex-auto pl-2.5 pr-0.5",
+                                    isCollapsed ? "flex h-10 w-full items-center justify-center px-0" : "h-nav-row min-w-0 flex-auto pl-2.5 pr-0.5",
                                     currentView === 'settings'
                                         ? "bg-primary/5 text-primary"
                                         : "text-muted-foreground hover:bg-accent/70 hover:text-accent-foreground"
@@ -1113,20 +1113,20 @@ export function Layout({
                                     type="button"
                                     onClick={onOpenSyncSettings ?? (() => onViewChange('settings'))}
                                     className={cn(
-                                        "inline-flex h-9 items-center gap-x-1 rounded-md px-0.5 text-left text-[11px] text-muted-foreground transition-colors hover:bg-accent/70 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:ring-inset",
+                                        "inline-flex h-nav-row items-center gap-x-1 rounded-md px-0.5 text-left text-[11px] text-muted-foreground transition-colors hover:bg-accent/70 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:ring-inset",
                                         canHideSyncTime ? "min-w-5 shrink-[9999] flex-wrap content-start justify-end overflow-hidden" : "shrink-0"
                                     )}
                                     title={syncStatusDescription}
                                     aria-label={syncStatusDescription}
                                     data-sidebar-sync-status
                                 >
-                                    <span className="inline-flex h-9 shrink-0 items-center">
+                                    <span className="inline-flex h-nav-row shrink-0 items-center">
                                         <SidebarSyncIndicator state={syncIndicatorState} collapsed={false} />
                                     </span>
                                     <span className="sr-only" role="status" aria-live="polite">
                                         {syncStatusLabel}
                                     </span>
-                                    <span className="inline-flex h-9 shrink-0 items-center tabular-nums text-muted-foreground">{compactSyncTimeLabel}</span>
+                                    <span className="inline-flex h-nav-row shrink-0 items-center tabular-nums text-muted-foreground">{compactSyncTimeLabel}</span>
                                 </button>
                             )}
                             {!syncOff && (
@@ -1139,7 +1139,7 @@ export function Layout({
                                     className={cn(
                                         "inline-flex shrink-0 items-center justify-center overflow-hidden rounded-md text-muted-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 disabled:cursor-not-allowed disabled:opacity-60",
                                         "hover:bg-accent/70 hover:text-accent-foreground",
-                                        isCollapsed ? "h-10 w-10" : "h-9 w-7"
+                                        isCollapsed ? "h-10 w-10" : "h-nav-row w-7"
                                     )}
                                     title={`${syncNowLabel}. ${syncStatusDescription}`}
                                     aria-label={`${syncNowLabel}. ${syncStatusDescription}`}
