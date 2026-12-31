@@ -6,6 +6,7 @@ import { execFileSync } from 'node:child_process';
 import { closeSync, mkdirSync, openSync, writeFileSync } from 'node:fs';
 import { basename, resolve } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
+import { screenNodes } from './screen-nodes.mjs';
 
 export class Stopped extends Error {}
 
@@ -68,8 +69,6 @@ export const blended = (dim, full, under, alpha = 0.5) => {
 };
 
 
-const decode = (value) => value.replace(/&#(\d+);/g, (_, code) => String.fromCodePoint(Number(code))).replace(/&quot;/g, '"')
-    .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
 export const field = (nodes) => nodes.find((node) => node.class === 'android.widget.EditText');
 
 export const EDGE_SAFE_X = 160;
@@ -336,9 +335,7 @@ export function connect({ serial, pkg, uiFile, adb = process.env.ADB ?? DEFAULT_
             try {
                 const xml = dump().toString('utf8');
                 if (xml.includes('<hierarchy')) {
-                    return [...xml.matchAll(/<node [^>]*>/g)].map(([tag]) => Object.fromEntries(
-                        [...tag.matchAll(/([\w-]+)="([^"]*)"/g)].map(([, name, value]) => [name, decode(value)]),
-                    ));
+                    return screenNodes(xml);
                 }
             } catch {                                                              }
             await sleep(500);
