@@ -84,3 +84,4 @@ Changes collected since the latest stable release.
 - Android, with TalkBack: in the filter, sort, view, review, calendar and board windows and in other small windows, TalkBack no longer reads the dark area around the window as one big button. It now also reads the headings and texts of the window.
 - Android: at a large text size, the status menu shows the full names again, such as "Someday". Before, five of six names were cut in German. Words also no longer break in the buttons of questions, in the dates window, in Menu, in Process Inbox, and in the heading of a day in the Calendar.
 - Android: at a large text size, the number on the filter button of the Inbox and the step names of the Weekly Review are no longer cut off.
+- Android: the repeat settings of a task now show the next date, for example "If done today, next: Jan 6, 2027."

@@ -1642,10 +1642,13 @@ private fun RecurrenceField(model: InboxViewModel, editor: TaskEditor, locked: B
         }
     }
     val future = editor.flag("showFutureRecurrence")
-    SwitchRow(t("recurrence.showFutureInCalendar"), t("recurrence.showFutureInCalendarHint"), future, !locked) {
+    SwitchRow(t("recurrence.showFutureInCalendar"), futureRepeatHint(t("recurrence.showFutureInCalendarHint"), details.optString("calendarPreviewHint")), future, !locked) {
         editFields(mapOf("showFutureRecurrence" to !future))
     }
 }
+
+
+internal fun futureRepeatHint(hint: String, preview: String): String = listOf(hint, preview).filter(String::isNotEmpty).joinToString(" ")
 
 
 internal fun settledInput(text: String, drawn: String, core: String, coreChanged: Boolean, pending: Boolean, typing: Boolean): String =
