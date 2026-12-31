@@ -32,6 +32,7 @@ import {
 const now = '2026-09-28T00:00:00.000Z';
 const LOCAL = new Uint8Array([1, 2, 3, 4]);
 const REMOTE = new Uint8Array([9, 8, 7, 6]);
+const TOO_LARGE = new Uint8Array([3, 3, 3, 3, 3]);
 const LOCAL_URI = `${MANAGED}att-1.txt`;
 const BASE_URL = 'https://dav.example.com/Mindwtr';
 const toArrayBuffer = (bytes: Uint8Array) => bytes.slice().buffer as ArrayBuffer;
@@ -2009,6 +2010,58 @@ describe('design D9b W7 on the bespoke backends', () => {
     const adopted = attachmentOf(await env.backends.syncDropboxAttachments(withAttachment(remote), 'app-key', fetcher, { resolveAccessToken }));
     expect(downloadDropboxFile).toHaveBeenCalledTimes(1);
     expect(adopted).toMatchObject({ uri: LOCAL_URI, localStatus: 'available' });
+  });
+
+  it.each([
+    ['webdav', false], ['webdav', true], ['dropbox', false], ['dropbox', true],
+  ] as const)('%s replaces a leftover file that no attachment uses, but not in a setup check (%s)', async (backend, activationProbe) => {
+    const env = setup({ core: { webdavGetFile: async () => toArrayBuffer(REMOTE), downloadDropboxFile: async () => toArrayBuffer(REMOTE) } });
+    nativeHash(env);
+    env.memory.put(LOCAL_URI, LOCAL);
+    env.installer.installAttachmentFileGeneration.mockImplementation((async (stagedPath: string, targetPath: string, expected: { kind: string }) => {
+      if (expected.kind === 'absent') return { status: 'conflict', preservedPath: stagedPath };
+      await env.memory.fs.move(stagedPath, targetPath);
+      return { status: 'installed' };
+    }) as never);
+    const input = withAttachment(fileAttachment({
+      uri: '', localStatus: 'missing', cloudKey: 'attachments/att-1.txt', fileHash: (await computeSha256Hex(REMOTE))!,
+    }));
+    const options = { phase: 'post-merge' as const, activationProbe };
+
+    const result = backend === 'webdav'
+      ? await env.backends.syncWebdavAttachments(input, webdavConfig, BASE_URL, undefined, options)
+      : await env.backends.syncDropboxAttachments(input, 'app-key', vi.fn() as unknown as typeof fetch, { resolveAccessToken, ...options });
+
+    expect(env.memory.read(LOCAL_URI)).toEqual(activationProbe ? LOCAL : REMOTE);
+    expect(attachmentOf(result)?.uri || '').toBe(activationProbe ? '' : LOCAL_URI);
+  });
+
+  it.each([
+    ['links a verified file of the setup check without a download', REMOTE, {}, 0, REMOTE, LOCAL_URI],
+    ['replaces an older file of the setup check', LOCAL, {}, 1, REMOTE, LOCAL_URI],
+    ['downloads nothing for a file that was never on this device', null, {}, 0, undefined, ''],
+    ['keeps an edit that may come back', LOCAL, { staleContentHash: `${'0'.repeat(16)}${'a'.repeat(48)}` }, 0, LOCAL, ''],
+    ['leaves an old file alone that is too large to upload', TOO_LARGE, {}, 0, TOO_LARGE, ''],
+  ] as const)('Self-Hosted on a phone %s', async (_label, onDisk, overrides, downloads, expectedBytes, expectedUri) => {
+    const cloudGetFile = vi.fn(async () => toArrayBuffer(REMOTE));
+    const env = setup({ core: { cloudGetFile }, maxCloudBufferedUploadBytes: REMOTE.byteLength });
+    nativeHash(env);
+    if (onDisk) env.memory.put(LOCAL_URI, onDisk);
+    const input = withAttachment(fileAttachment({
+      uri: '', localStatus: 'missing', cloudKey: 'attachments/att-1.txt', fileHash: (await computeSha256Hex(REMOTE))!, ...overrides,
+    }));
+
+    const result = await env.backends.syncCloudAttachments(input, { url: BASE_URL, token: 'token' }, BASE_URL, { phase: 'post-merge' });
+
+    expect(cloudGetFile).toHaveBeenCalledTimes(downloads);
+    if (downloads > 0) {
+      expect(env.installer.installAttachmentFileGeneration).toHaveBeenCalledWith(
+        expect.any(String), LOCAL_URI, { kind: 'present', sha256: await computeSha256Hex(LOCAL) }, await computeSha256Hex(REMOTE),
+      );
+    }
+    expect(env.memory.read(LOCAL_URI)).toEqual(expectedBytes);
+    expect(attachmentOf(result)?.uri ?? '').toBe(expectedUri);
+    if (expectedUri) expect(attachmentOf(result)).toMatchObject({ contentSize: REMOTE.length, contentMtimeMs: expect.any(Number) });
   });
 
   it('Cloud makes one PUT per attachment across the phases of one cycle', async () => {

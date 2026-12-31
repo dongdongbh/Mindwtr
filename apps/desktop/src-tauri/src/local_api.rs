@@ -1,3 +1,4 @@
+use crate::config::read_config_for_update_without_password_store;
 use crate::storage::{
     ensure_data_file, load_data_snapshot, mutate_project_rows_with_retries,
     mutate_task_rows_with_receipt_retries, mutate_task_rows_with_retries, ProjectMutationReadScope,
@@ -5,8 +6,8 @@ use crate::storage::{
     TASK_MUTATION_FOCUSED_COUNT_KEY, TASK_MUTATION_PROJECT_NEXT_ORDERS_KEY,
 };
 use crate::{
-    get_config_path, get_secrets_path, lock_config_read_modify_write,
-    read_config_without_password_store, write_config_files, AppConfigToml,
+    get_config_path, get_secrets_path, lock_config_read_modify_write, write_config_files,
+    AppConfigToml,
 };
 use rand::RngCore;
 use serde::Serialize;
@@ -255,24 +256,24 @@ fn normalize_local_api_token(value: Option<&String>) -> Option<String> {
         .filter(|raw| !raw.is_empty())
 }
 
-fn read_local_api_config(app: &tauri::AppHandle) -> LocalApiConfig {
-    let config = read_config_without_password_store(app);
+fn read_local_api_config(app: &tauri::AppHandle) -> Result<LocalApiConfig, String> {
+    let config = read_config_for_update_without_password_store(app)?;
     let port = config
         .local_api_port
         .as_deref()
         .and_then(|raw| raw.trim().parse::<u16>().ok())
         .and_then(|value| normalize_local_api_port(Some(value)).ok())
         .unwrap_or(DEFAULT_LOCAL_API_PORT);
-    LocalApiConfig {
+    Ok(LocalApiConfig {
         enabled: parse_bool_setting(config.local_api_enabled.as_ref()),
         port,
         token: normalize_local_api_token(config.local_api_token.as_ref()),
-    }
+    })
 }
 
 fn write_local_api_config(app: &tauri::AppHandle, next: LocalApiConfig) -> Result<(), String> {
     let _config_guard = lock_config_read_modify_write()?;
-    let mut config: AppConfigToml = read_config_without_password_store(app);
+    let mut config: AppConfigToml = read_config_for_update_without_password_store(app)?;
     config.local_api_enabled = Some(if next.enabled { "true" } else { "false" }.to_string());
     config.local_api_port = Some(next.port.to_string());
     config.local_api_token = next.token;
@@ -457,7 +458,9 @@ pub(crate) fn start_configured_local_api_server(
     app: &tauri::AppHandle,
     state: &LocalApiServerState,
 ) {
-    let config = read_local_api_config(app);
+    let Ok(config) = read_local_api_config(app) else {
+        return;
+    };
     if !config.enabled {
         return;
     }
@@ -494,7 +497,7 @@ pub(crate) fn get_local_api_server_status(
     app: tauri::AppHandle,
     state: tauri::State<'_, LocalApiServerState>,
 ) -> Result<LocalApiServerStatus, String> {
-    let config = read_local_api_config(&app);
+    let config = read_local_api_config(&app)?;
     let config = ensure_local_api_token(&app, config.clone(), config.enabled)?;
     let runtime = lock_recovering(&state.inner);
     Ok(status_from_runtime(config, &runtime))
@@ -508,7 +511,7 @@ pub(crate) fn set_local_api_server_config(
     port: Option<u16>,
 ) -> Result<LocalApiServerStatus, String> {
     let port = normalize_local_api_port(port)?;
-    let current_config = ensure_local_api_token(&app, read_local_api_config(&app), enabled)?;
+    let current_config = ensure_local_api_token(&app, read_local_api_config(&app)?, enabled)?;
     let token = current_config.token.clone();
     let mut runtime = lock_recovering(&state.inner);
 

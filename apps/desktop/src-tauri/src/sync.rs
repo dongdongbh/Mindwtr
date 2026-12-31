@@ -2981,7 +2981,7 @@ pub(crate) fn get_sync_path(app: tauri::AppHandle) -> Result<String, String> {
 pub(crate) fn clear_sync_path(app: tauri::AppHandle) -> Result<bool, String> {
     let _config_guard = lock_config_read_modify_write()?;
     let config_path = get_config_path(&app);
-    let mut config = read_config(&app);
+    let mut config = crate::config::read_config_for_update(&app)?;
     config.sync_path = None;
     config.sync_path_bookmark = None;
     write_config_files(&config_path, &get_secrets_path(&app), &config)?;
@@ -3010,7 +3010,7 @@ pub(crate) fn set_sync_path(
     let bookmark = create_sync_path_bookmark(&sanitized_path);
 
     let _config_guard = lock_config_read_modify_write()?;
-    let mut config = read_config(&app);
+    let mut config = crate::config::read_config_for_update(&app)?;
     config.sync_path = Some(sync_dir_to_display_string(&sanitized_path));
     #[cfg(target_os = "macos")]
     {

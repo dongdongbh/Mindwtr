@@ -225,6 +225,7 @@ export const createMobileCloudKitAttachmentSync = ({ files, common, cloudKit }: 
                         targetPath: targetUri,
                         expectation,
                         signal,
+                        replaceUnlinkedFile: !options.activationProbe,
                     });
                     if (!installed) return false;
                     const bytes = await readFileAsBytes(targetUri);
