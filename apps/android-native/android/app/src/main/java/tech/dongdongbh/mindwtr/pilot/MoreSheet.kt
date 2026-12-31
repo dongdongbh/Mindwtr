@@ -59,6 +59,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
 import org.json.JSONObject
 import kotlin.math.roundToInt
@@ -147,8 +148,9 @@ fun MoreSheet(model: InboxViewModel) = with(model.menu) {
             val sheet = more
             Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 8.dp)) {
                 if (sheet != null) {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        for (item in sheet.view.list("utilities")) CompactItem(model, item, Modifier.weight(1f))
+                    val utilities = sheet.view.list("utilities")
+                    WordRows(utilities.map { it.getString("displayLabel") }, COMPACT_LABEL, roomWithoutText = 6.dp, gap = 4.dp, most = utilities.size) { index, place ->
+                        CompactItem(model, utilities[index], place)
                     }
                     val searches = sheet.collection("savedSearches")
                     if (searches.isNotEmpty()) {
@@ -156,7 +158,7 @@ fun MoreSheet(model: InboxViewModel) = with(model.menu) {
                             Text(sheet.view.getString("savedSearchesTitle").uppercase(), style = rnText(12, 800), color = c.secondaryText,
                                 modifier = Modifier.padding(bottom = 8.dp))
                             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                for (item in searches) CompactItem(model, item, Modifier.width(76.dp))
+                                for (item in searches) CompactItem(model, item, Modifier.width(with(density) { grownWithText(76.dp, 10.sp) }))
                                 if (searches.size < sheet.collectionTotal("savedSearches")) {
                                     MoreChip(idle) { loadCollection("savedSearches") }
                                 }
@@ -205,6 +207,8 @@ private fun Tile(model: InboxViewModel, item: JSONObject, modifier: Modifier) {
 }
 
 
+private val COMPACT_LABEL = rnText(10, 700, 12)
+
 @Composable
 private fun CompactItem(model: InboxViewModel, item: JSONObject, modifier: Modifier) {
     val theme = LocalTheme.current
@@ -226,7 +230,7 @@ private fun CompactItem(model: InboxViewModel, item: JSONObject, modifier: Modif
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
     ) {
         item.icon()?.let { Icon(it, null, tint = theme.identityColorOrNull(item.getString("iconColor")) ?: c.tint, modifier = Modifier.size(18.dp).fade(0.64f)) }
-        Text(item.getString("displayLabel"), style = rnText(10, 700, 12), color = c.secondaryText, textAlign = TextAlign.Center, maxLines = 2,
+        Text(item.getString("displayLabel"), style = COMPACT_LABEL, color = c.secondaryText, textAlign = TextAlign.Center, maxLines = 2,
             overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp).heightIn(min = 16.dp))
     }
 }

@@ -55,6 +55,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -71,6 +72,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import org.json.JSONObject
 import java.util.UUID
 
@@ -196,6 +198,7 @@ fun PrimaryButton(label: String, modifier: Modifier, enabled: Boolean, descripti
 
 @Composable
 private fun StepRail(view: JSONObject) {
+    val density = LocalDensity.current
     val theme = LocalTheme.current
     val c = theme.colors
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -204,11 +207,11 @@ private fun StepRail(view: JSONObject) {
             val current = state == "current"
             val complete = state == "complete"
             val number = step.getInt("number")
-            Row(Modifier.widthIn(min = 104.dp, max = 148.dp).height(32.dp).clip(CircleShape)
+            Row(Modifier.widthIn(min = 104.dp, max = density.grownWithText(148.dp, 12.sp)).heightIn(min = 32.dp).clip(CircleShape)
                 .background(if (current) theme.railCurrent else if (complete) theme.railDone else c.filterBg)
-                .rnBorder(1.dp, if (current) c.tint else if (complete) theme.railDoneBorder else c.border, CircleShape).padding(horizontal = 8.dp),
+                .rnBorder(1.dp, if (current) c.tint else if (complete) theme.railDoneBorder else c.border, CircleShape).padding(horizontal = 8.dp, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Box(Modifier.size(18.dp).clip(CircleShape).background(if (current) c.tint else c.cardBg), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(density.grownWithText(18.dp, 10.sp)).clip(CircleShape).background(if (current) c.tint else c.cardBg), contentAlignment = Alignment.Center) {
                     if (complete) Icon(Lucide.CheckCircle2, null, tint = c.text, modifier = Modifier.size(12.dp))
                     else Text("$number", style = rnText(10, 800), color = if (current) c.onTint else c.text)
                 }

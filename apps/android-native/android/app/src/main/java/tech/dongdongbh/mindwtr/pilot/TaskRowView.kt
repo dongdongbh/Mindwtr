@@ -420,7 +420,8 @@ private fun StatusControl(model: InboxViewModel, task: TaskRow, editable: Boolea
 }
 
 
-@OptIn(ExperimentalLayoutApi::class)
+private const val STATUS_BUTTONS_SHARE = 0.88f
+
 @Composable
 fun StatusMenu(model: InboxViewModel) = with(model) {
     DestinationPicker(model)
@@ -432,13 +433,15 @@ fun StatusMenu(model: InboxViewModel) = with(model) {
     BackHandler { showStatusMenu(null) }
     Box(Modifier.fillMaxSize().windowScrim(theme.menuScrim).pointerInput(Unit) { detectTapGestures { showStatusMenu(null) } }
         .dialogFrame().padding(20.dp), contentAlignment = Alignment.Center) {
-        Column(Modifier.widthIn(max = 340.dp).fillMaxWidth().shadow(5.dp, RoundedCornerShape(16.dp)).clip(RoundedCornerShape(16.dp))
-            .background(c.cardBg).pointerInput(Unit) { detectTapGestures { } }.padding(20.dp)) {
+        Column(Modifier.widthIn(max = 340.dp).fillMaxWidth().heightIn(max = (LocalConfiguration.current.screenHeightDp * 0.82f).dp).shadow(5.dp, RoundedCornerShape(16.dp)).clip(RoundedCornerShape(16.dp))
+            .background(c.cardBg).pointerInput(Unit) { detectTapGestures { } }.verticalScroll(rememberScrollState()).padding(20.dp)) {
             Text(t("taskStatus.changeStatus"), style = rnText(18, 600), color = c.text, textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp).semantics { heading() })
-            FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
-                verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                for (status in MENU_STATUSES) {
+            val nameStyle = rnText(14, 500)
+            val names = MENU_STATUSES.map { status -> t("status.$status").replaceFirstChar { it.uppercase() } }
+            Box(Modifier.fillMaxWidth(STATUS_BUTTONS_SHARE).align(Alignment.CenterHorizontally)) {
+                WordRows(names, nameStyle, roomWithoutText = 42.dp, gap = 12.dp, most = 2) { index, place ->
+                    val status = MENU_STATUSES[index]
                     val colors = theme.status(status)
                     val current = status == task.status
                     val enabled = writable && !busy && (failedAction == null
@@ -446,7 +449,7 @@ fun StatusMenu(model: InboxViewModel) = with(model) {
 
                     val backdate = if (status == "done" && task.status != "done" && failedAction == null) { { showStatusMenu(null); completedAt.open(task, "complete") } } else null
                     Row(
-                        Modifier.fade(if (enabled) 1f else 0.5f).fillMaxWidth(0.42f).clip(RoundedCornerShape(20.dp)).then(if (current) Modifier.background(colors.bg) else Modifier)
+                        Modifier.fade(if (enabled) 1f else 0.5f).then(place).clip(RoundedCornerShape(20.dp)).then(if (current) Modifier.background(colors.bg) else Modifier)
                             .rnBorder(1.dp, colors.text, RoundedCornerShape(20.dp))
                             .combinedClickable(enabled = enabled, role = Role.Button, onLongClickLabel = backdate?.let { t("task.completeBackdateHintMobile") },
                                 onLongClick = backdate) { chooseStatus(task, status) }
@@ -455,8 +458,8 @@ fun StatusMenu(model: InboxViewModel) = with(model) {
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Box(Modifier.size(8.dp).clip(CircleShape).background(colors.text))
-                        Text(t("status.$status").replaceFirstChar { it.uppercase() }, style = rnText(14, 500), color = c.text,
-                            maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 8.dp))
+                        Text(names[index], style = nameStyle, color = c.text,
+                            maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 8.dp))
                     }
                 }
             }
@@ -568,18 +571,19 @@ private fun DatesSheet(model: InboxViewModel) = with(model) {
                 sheet.menuText("issue")?.takeIf { it.isNotEmpty() }?.let { Text(it, style = rnText(14, 400), color = c.warning, modifier = Modifier.padding(top = 8.dp)) }
             }
             val canSave = writable && !busy && failedAction == null
-            Row(Modifier.fillMaxWidth().padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                val pill = RoundedCornerShape(20.dp)
-                Box(Modifier.weight(1f).heightIn(min = 48.dp).clip(pill).rnBorder(1.dp, c.border, pill).clickable(role = Role.Button) { closeDates() }
+            val pill = RoundedCornerShape(20.dp)
+            val actionStyle = rnText(14, 500)
+            Box(Modifier.padding(top = 16.dp)) { WordRows(listOf(sheet.getString("cancel"), sheet.getString("save")), actionStyle, roomWithoutText = 26.dp, gap = 8.dp, most = 2) { index, place ->
+                if (index == 0) Box(place.heightIn(min = 48.dp).clip(pill).rnBorder(1.dp, c.border, pill).clickable(role = Role.Button) { closeDates() }
                     .padding(horizontal = 12.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
-                    Text(sheet.getString("cancel"), style = rnText(14, 500), color = c.text)
+                    Text(sheet.getString("cancel"), style = actionStyle, color = c.text, textAlign = TextAlign.Center)
                 }
-                Box(Modifier.weight(1f).fade(if (canSave) 1f else 0.5f).heightIn(min = 48.dp).clip(pill).background(c.tint).rnBorder(1.dp, c.tint, pill)
+                else Box(place.fade(if (canSave) 1f else 0.5f).heightIn(min = 48.dp).clip(pill).background(c.tint).rnBorder(1.dp, c.tint, pill)
                     .clickable(enabled = canSave, role = Role.Button) { saveDates() }.testTag("dates-save")
                     .padding(horizontal = 12.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
-                    Text(sheet.getString("save"), style = rnText(14, 500), color = c.onTint)
+                    Text(sheet.getString("save"), style = actionStyle, color = c.onTint, textAlign = TextAlign.Center)
                 }
-            }
+            } }
         }
     }
 }

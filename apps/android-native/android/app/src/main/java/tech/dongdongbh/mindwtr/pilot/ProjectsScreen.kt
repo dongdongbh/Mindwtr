@@ -439,7 +439,7 @@ private fun AddProjectField(model: InboxViewModel) = with(model) {
                 modifier = Modifier.weight(1f).semantics { contentDescription = placeholder },
                 decorationBox = { field ->
                     Box(Modifier.clip(shape).background(c.inputBg).rnBorder(1.dp, c.border, shape).padding(horizontal = 12.dp, vertical = 12.dp)) {
-                        if (projectDraft.isEmpty()) Text(placeholder, style = rnText(16, 400), color = c.secondaryText, maxLines = 1)
+                        if (projectDraft.isEmpty()) Text(placeholder, style = rnText(16, 400), color = c.secondaryText, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         field()
                     }
                 },

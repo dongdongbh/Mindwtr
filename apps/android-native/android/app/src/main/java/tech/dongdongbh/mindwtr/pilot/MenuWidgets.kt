@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -83,11 +84,14 @@ import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.semantics.text
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -832,6 +836,31 @@ internal fun GrowingChipRows(count: Int, chip: @Composable (Int) -> Unit) = BoxW
         }
     }
 }
+
+@Composable
+internal fun widestWord(text: String, style: TextStyle): Dp {
+    val measurer = rememberTextMeasurer()
+    return with(LocalDensity.current) { text.split(' ').maxOf { measurer.measure(it, style, maxLines = 1).size.width }.toDp() }
+}
+
+internal fun fitFactor(needed: Float, room: Float): Float = if (needed <= room) 1f else 0.98f * room / needed
+
+internal fun columnsForWords(room: Float, widestItem: Float, gap: Float, most: Int): Int =
+    (most downTo 2).firstOrNull { (room - gap * (it - 1)) / it >= widestItem } ?: 1
+
+@Composable
+internal fun WordRows(labels: List<String>, style: TextStyle, roomWithoutText: Dp, gap: Dp, most: Int, item: @Composable (Int, Modifier) -> Unit) =
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val widestItem = (labels.maxOfOrNull { widestWord(it, style).value } ?: 0f) + roomWithoutText.value
+        val columns = columnsForWords(maxWidth.value, widestItem, gap.value, most)
+        Column(verticalArrangement = Arrangement.spacedBy(gap)) {
+            for (row in labels.indices.chunked(columns)) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(gap)) {
+                for (index in row) item(index, Modifier.weight(1f))
+                repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
+            }
+        }
+    }
+
 
 
 @Composable

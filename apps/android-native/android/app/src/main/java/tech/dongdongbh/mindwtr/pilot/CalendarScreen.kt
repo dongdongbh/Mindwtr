@@ -1184,24 +1184,23 @@ private fun ItemSheet(model: InboxViewModel, sheet: JSONObject) = with(model.men
             Text(title, style = rnText(20, 700), color = c.text, modifier = Modifier.semantics { heading() })
             sheet.menuText("message")?.let { Text(it, style = rnText(16, 400, 23), color = c.secondaryText, modifier = Modifier.heightIn(max = 240.dp).verticalScroll(rememberScrollState())) }
             val buttons = sheet.menuObjects("buttons")
-            val stacked = buttons.size > 2
             val primary = buttons.indexOfLast { it.getString("style") == "default" }.takeIf { it == buttons.lastIndex } ?: -1
-            val content: @Composable (Modifier) -> Unit = { weight ->
-                buttons.forEachIndexed { index, button ->
+            val labelStyle = rnText(14, 700)
+            Box(Modifier.padding(top = 8.dp)) {
+                WordRows(buttons.map { it.getString("label") }, labelStyle, roomWithoutText = 34.dp, gap = 10.dp, most = if (buttons.size > 2) 1 else buttons.size) { index, place ->
+                    val button = buttons[index]
                     val style = button.getString("style")
                     val fill = when { style == "destructive" -> c.danger; index == primary -> c.tint; else -> c.filterBg }
                     val label = button.getString("label")
                     val enabled = style == "cancel" || button.getString("id") == "ok" || idle
-                    Box(weight.fade(if (enabled) 1f else 0.5f).heightIn(min = 44.dp).clip(RoundedCornerShape(12.dp)).background(fill)
+                    Box(place.fade(if (enabled) 1f else 0.5f).heightIn(min = 44.dp).clip(RoundedCornerShape(12.dp)).background(fill)
                         .rnBorder(1.dp, if (fill == c.filterBg) c.border else fill, RoundedCornerShape(12.dp))
                         .clearAndSetSemantics { contentDescription = label; role = Role.Button; if (enabled) onClick { calendar.press(button.getString("id")); true } else disabled() }
                         .clickable(enabled = enabled) { calendar.press(button.getString("id")) }.padding(horizontal = 16.dp), contentAlignment = Alignment.Center) {
-                        Text(label, style = rnText(14, 700), color = if (fill == c.filterBg) c.text else c.onTint, textAlign = TextAlign.Center)
+                        Text(label, style = labelStyle, color = if (fill == c.filterBg) c.text else c.onTint, textAlign = TextAlign.Center)
                     }
                 }
             }
-            if (stacked) Column(Modifier.padding(top = 8.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) { content(Modifier.fillMaxWidth()) }
-            else Row(Modifier.padding(top = 8.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End)) { content(Modifier.weight(1f)) }
         }
     }
 }

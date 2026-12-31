@@ -73,8 +73,6 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.rememberTextMeasurer
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import org.json.JSONArray
 import org.json.JSONObject
@@ -352,6 +350,9 @@ private fun ProgressHeader(model: InboxViewModel, flow: InboxProcessing, canSkip
     BoxWithConstraints(Modifier.fillMaxWidth().heightIn(min = headerMinHeight(statusTop).dp).rnBorderBottom(c.border)
         .padding(start = 20.dp, end = 20.dp, top = headerTopPadding(statusTop).dp, bottom = 10.dp),
         contentAlignment = Alignment.CenterStart) {
+        val skipStyle = rnText(16, 600)
+        val skipFit = fitFactor(widestWord(skip, skipStyle).value, (maxWidth - 72.dp - 44.dp - 44.dp).value)
+        val skipSize = with(LocalDensity.current) { (skipStyle.fontSize.toPx() * skipFit).toSp() }
         val roomBetweenButtons = maxWidth - 72.dp - 44.dp - 44.dp - maxOf(72.dp, widestWord(skip, rnText(16, 600)))
         val progressBelow = widestWord(progress.getString("label"), rnText(12, 400)) > roomBetweenButtons
         Column {
@@ -376,18 +377,12 @@ private fun ProgressHeader(model: InboxViewModel, flow: InboxProcessing, canSkip
                 }
                 Box(Modifier.widthIn(min = 72.dp).heightIn(min = 44.dp).clickable(enabled = canSkip, role = Role.Button) { answer("inboxSkip", "") }
                     .semantics { contentDescription = skip }, contentAlignment = Alignment.CenterEnd) {
-                    Text(skip, style = rnText(16, 600), color = c.tint, modifier = Modifier.fade(if (canSkip) 1f else 0.5f))
+                    Text(skip, style = skipStyle.copy(fontSize = skipSize), color = c.tint, modifier = Modifier.fade(if (canSkip) 1f else 0.5f))
                 }
             }
             if (progressBelow) Progress(progress, Modifier.fillMaxWidth().padding(top = 4.dp))
         }
     }
-}
-
-@Composable
-private fun widestWord(text: String, style: TextStyle): Dp {
-    val measurer = rememberTextMeasurer()
-    return with(LocalDensity.current) { text.split(' ').maxOf { measurer.measure(it, style, maxLines = 1).size.width }.toDp() }
 }
 
 @Composable
@@ -522,12 +517,10 @@ private fun StepBody(model: InboxViewModel, flow: InboxProcessing, locked: Boole
     val main = choices.filterNot { it.getBoolean("danger") }
     if (main.isNotEmpty()) {
         val grid = view.getString("step") in GRID_STEPS
-        Column(Modifier.padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            for (row in main.chunked(if (grid) 2 else 1)) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                for (choice in row) ChoiceButton(choice, grid, canAnswer("inboxCommit", choice.getString("id")), Modifier.weight(1f)) {
-                    answer("inboxCommit", choice.getString("id"))
-                }
-                if (grid && row.size == 1) Spacer(Modifier.weight(1f))
+        Box(Modifier.padding(top = 12.dp)) {
+            WordRows(main.map { it.getString("label") }, CHOICE_TEXT, CHOICE_ROOM_WITHOUT_TEXT, gap = 10.dp, most = if (grid) 2 else 1) { index, place ->
+                val choice = main[index]
+                ChoiceButton(choice, grid, canAnswer("inboxCommit", choice.getString("id")), place) { answer("inboxCommit", choice.getString("id")) }
             }
         }
     }
@@ -577,6 +570,9 @@ private fun Modifier.button(label: String, enabled: Boolean, action: () -> Unit)
 }
 
 
+private val CHOICE_TEXT = rnText(16, 600)
+private val CHOICE_ROOM_WITHOUT_TEXT = 52.dp
+
 @Composable
 private fun ChoiceButton(choice: JSONObject, compact: Boolean, enabled: Boolean, modifier: Modifier, onClick: () -> Unit) {
     val c = LocalTheme.current.colors
@@ -587,7 +583,7 @@ private fun ChoiceButton(choice: JSONObject, compact: Boolean, enabled: Boolean,
         .padding(horizontal = if (compact) 12.dp else 16.dp, vertical = if (compact) 10.dp else 12.dp),
         horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
         choice.text("icon")?.let(CHOICE_ICONS::get)?.let { Icon(it, null, tint = c.text, modifier = Modifier.padding(end = 8.dp).size(18.dp)) }
-        Text(label, style = rnText(16, 600), color = c.text, textAlign = TextAlign.Center)
+        Text(label, style = CHOICE_TEXT, color = c.text, textAlign = TextAlign.Center)
     }
 }
 

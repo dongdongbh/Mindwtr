@@ -6,7 +6,6 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -72,19 +71,19 @@ fun ThemedAlert(title: String, message: String?, buttons: List<AlertButton>, onD
                     Text(it, style = rnText(16, 400, 23), color = c.secondaryText, modifier = Modifier.heightIn(max = 240.dp).verticalScroll(rememberScrollState()).padding(end = 2.dp))
                 }
                 val primary = buttons.indexOfLast { it.style != "cancel" && it.style != "destructive" }.takeIf { it == buttons.lastIndex } ?: -1
-                val content: @Composable (Modifier) -> Unit = { weight ->
-                    buttons.forEachIndexed { index, button ->
+                val style = rnText(14, 700)
+                Box(Modifier.padding(top = 8.dp)) {
+                    WordRows(buttons.map { it.label }, style, roomWithoutText = 34.dp, gap = 10.dp, most = if (buttons.size > 2) 1 else buttons.size) { index, place ->
+                        val button = buttons[index]
                         val fill = when { button.style == "destructive" -> c.danger; index == primary -> c.tint; else -> c.filterBg }
-                        Box(weight.heightIn(min = 44.dp).clip(RoundedCornerShape(12.dp)).background(fill)
+                        Box(place.heightIn(min = 44.dp).clip(RoundedCornerShape(12.dp)).background(fill)
                             .rnBorder(1.dp, if (fill == c.filterBg) c.border else fill, RoundedCornerShape(12.dp))
                             .clearAndSetSemantics { contentDescription = button.label; role = Role.Button; button.tag?.let { testTag = it }; onClick { button.onPress(); true } }
                             .clickable { button.onPress() }.padding(horizontal = 16.dp), contentAlignment = Alignment.Center) {
-                            Text(button.label, style = rnText(14, 700), color = if (fill == c.filterBg) c.text else c.onTint, textAlign = TextAlign.Center)
+                            Text(button.label, style = style, color = if (fill == c.filterBg) c.text else c.onTint, textAlign = TextAlign.Center)
                         }
                     }
                 }
-                if (buttons.size > 2) Column(Modifier.padding(top = 8.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) { content(Modifier.fillMaxWidth()) }
-                else Row(Modifier.padding(top = 8.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End)) { content(Modifier.weight(1f)) }
             }
         }
     }

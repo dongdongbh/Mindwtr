@@ -8,6 +8,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -103,12 +105,13 @@ fun InboxList(model: InboxViewModel, modifier: Modifier) = with(model.menu) {
 }
 
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun InboxToolbar(model: InboxViewModel, view: JSONObject) = with(model.menu) {
     val toolbar = view.getJSONObject("toolbar")
-    Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+    FlowRow(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 6.dp), itemVerticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(Modifier.padding(end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             DirectControl(Lucide.ArrowUpDown, toolbar.getJSONObject("sort").getString("accessibilityLabel"), null, null, idle) { openDialog("sort") }
             DirectControl(Lucide.Folder, toolbar.getJSONObject("group").getString("accessibilityLabel"), null, null, idle) { openDialog("group") }
             val filters = toolbar.getJSONObject("filters")
