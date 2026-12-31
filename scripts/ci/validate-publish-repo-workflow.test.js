@@ -24,9 +24,6 @@ test("beta repository package versions preserve the prerelease tilde", () => {
 
   expect(normalizeStep).toBeDefined();
   expect(normalizeStep.run).toContain('PKG_VERSION="${VERSION/-/\\~}"');
-  expect(normalizeStep.run).toContain(
-    "fedora@sha256:99e203b80b1c3d8f7e161ec10a68fd02b081ef83a3963553e513c82846b97814"
-  );
   expect(normalizeStep.run).toContain('-e "PKG_VERSION=${PKG_VERSION}"');
   expect(normalizeStep.run).toContain("dnf -q install -y rpmrebuild");
   expect(normalizeStep.run).not.toContain("apt-get install -y rpm rpmrebuild");
@@ -42,8 +39,23 @@ test("each prerelease rpm is rebuilt in a container of its own architecture", ()
   expect(steps[qemuIndex].with.platforms).toBe("arm64");
 
   const run = steps[normalizeIndex].run;
-  expect(run).toContain('x86_64) container_platform="linux/amd64" ;;');
-  expect(run).toContain('aarch64) container_platform="linux/arm64" ;;');
+  const containers = [...run.matchAll(
+    /(x86_64|aarch64)\)\s+container_platform="([^"]+)"\s+container_image="(fedora@sha256:[0-9a-f]{64})"\s+;;/g
+  )].map(([, architecture, platform, image]) => ({ architecture, platform, image }));
+  expect(containers.map(({ architecture, platform }) => [architecture, platform])).toEqual([
+    ["x86_64", "linux/amd64"],
+    ["aarch64", "linux/arm64"],
+  ]);
   expect(run).toContain('--platform "$container_platform"');
+  expect(run).toContain('"$container_image"');
+  expect(run.match(/fedora@sha256:/g)).toHaveLength(2);
   expect(run).toContain('-p "$RPM_FILE"');
+});
+
+test("the two rebuild containers never share one image digest, which Docker refuses to pull for a second platform", () => {
+  const steps = parse(readFileSync(".github/workflows/publish-repo.yml", "utf8")).jobs["build-repo"].steps;
+  const run = steps.find((step) => step.name === "Normalize prerelease package versions").run;
+  const images = run.match(/fedora@sha256:[0-9a-f]{64}/g);
+  expect(images).toHaveLength(2);
+  expect(new Set(images).size).toBe(2);
 });

@@ -158,8 +158,14 @@ jobs:
             rpm_arch="${rpmfile%.rpm}"
             rpm_arch="${rpm_arch##*.}"
             case "$rpm_arch" in
-              x86_64) container_platform="linux/amd64" ;;
-              aarch64) container_platform="linux/arm64" ;;
+              x86_64)
+                container_platform="linux/amd64"
+                container_image="fedora@sha256:7c63468daf71fdc5bda3699cd483b169bb995b5137265d5ffe8f04e2ce87fbb8"
+                ;;
+              aarch64)
+                container_platform="linux/arm64"
+                container_image="fedora@sha256:e5c4111b7d6ddcf8186b6b2903644c9ddb930a86c183472770907536d4e93dda"
+                ;;
               *)
                 echo "::error::No rebuild container for $(basename "$rpmfile") (architecture ${rpm_arch})." >&2
                 exit 1
@@ -171,7 +177,7 @@ jobs:
               -e "RPM_FILE=/work/${rpmfile}" \
               -v "$PWD:/work" \
               -w /work \
-              fedora@sha256:99e203b80b1c3d8f7e161ec10a68fd02b081ef83a3963553e513c82846b97814 \
+              "$container_image" \
               bash -lc '
                 set -euo pipefail
                 dnf -q install -y rpmrebuild >/dev/null
