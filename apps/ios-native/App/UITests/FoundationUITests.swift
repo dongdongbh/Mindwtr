@@ -8890,7 +8890,9 @@ final class FoundationUITests: XCTestCase {
         let countBefore = countLabel.label
         XCTAssertFalse(countBefore.isEmpty)
         openSweep(at: "inbox")
-        boardTap(app, "mind-sweep-scope-work"); boardTap(app, "mind-sweep-start")
+        for id in ["mind-sweep-scope-work", "mind-sweep-start"] {
+            revealPagedElement(app, app.buttons[id], in: app.scrollViews["mind-sweep-scroll"]); boardTap(app, id)
+        }
         let prefix = "iOS review sweep " + String(UUID().uuidString.prefix(8)).lowercased()
         let title = prefix + " +NeverCreate /due:tomorrow"
         let input = app.textFields["mind-sweep-input"]
@@ -12751,6 +12753,13 @@ final class FoundationUITests: XCTestCase {
             let row = list.buttons.matching(identifier: id).firstMatch
             let element = row.exists ? row : app.buttons.matching(identifier: id).firstMatch
             enabled(element)
+            for _ in 0..<12 where !element.isHittable {
+                let frame = element.frame, width = app.frame.width
+                if frame.midX > width || frame.midX < 0 {
+                    let start = app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: width / 2, dy: frame.midY))
+                    start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: frame.midX > width ? -width / 3 : width / 3, dy: 0)))
+                } else { (list.exists ? list : app.scrollViews.containing(.button, identifier: id).firstMatch).swipeUp(velocity: .slow) }
+            }
             element.tap()
         }
         func selected(_ id: String) {
@@ -30902,7 +30911,9 @@ final class FoundationUITests: XCTestCase {
             boardEnabled(app.buttons["task-view-close"]); boardTap(app, "task-view-close")
         }
         boardTap(app, "archive-select-toggle")
-        boardEnabled(app.buttons["archive-select-none-plain-done"], timeout: 20)
+        let selectable = app.buttons["archive-select-none-plain-done"]
+        revealPagedElement(app, selectable, in: app.descendants(matching: .any).matching(identifier: "archive-scroll").firstMatch, requireHittable: false)
+        boardEnabled(selectable, timeout: 20)
         XCTAssertEqual(app.links.count, 0, "Archive offers no link while you select")
         boardTap(app, "archive-select-toggle")
         task174OpenTrash(app)
@@ -44962,6 +44973,7 @@ extension FoundationUITests {
     private func reviewLaterReveal(_ app: XCUIApplication, _ id: String, weekly: Bool = false) -> XCUIElement {
         let button = app.buttons[id]
         let scroll = weekly ? app.scrollViews["review-guide-content-projects"] : pageScroll(app)
+        if id == "review-scope" { for _ in 0..<20 where !button.isHittable { scroll.swipeDown() } }
         revealPagedElement(app, button, in: scroll, more: weekly ? "review-guide-more" : "review-more",
             ready: app.buttons[weekly ? "review-guide-close" : "review-start"], outerEdge: true)
         return button
@@ -45000,6 +45012,7 @@ extension FoundationUITests {
     private func reviewLaterRevealSavedTask(_ app: XCUIApplication, _ savedID: String, anchorIDs: [String]) {
         let target = app.buttons[savedID]
         let scroll = app.scrollViews["review-guide-content-projects"]
+        if !target.exists { revealPagedElement(app, target, in: scroll, outerEdge: true) }
         boardEnabled(target, timeout: 30)
         XCTAssertTrue(scroll.waitForExistence(timeout: 30))
         func fail(_ reason: String) {
