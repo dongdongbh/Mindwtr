@@ -198,7 +198,7 @@ export function TrashView() {
                 title: t('trash.deleteConfirm'),
 
 
-                description: `${formatListItemCount(scope.taskIds.length, 'task', t)} · ${scope.projectIds.length} ${t('projects.title')}\n${t('trash.deleteConfirmBody')}`,
+                description: `${formatListItemCount(scope.taskIds.length, 'task', t)} · ${formatListItemCount(scope.projectIds.length, 'project', t)}\n${t('trash.deleteConfirmBody')}`,
                 confirmLabel: t('trash.clearAll'),
                 destructive: true,
                 cancelLabel: tFallback(t, 'common.cancel', 'Cancel'),
@@ -318,7 +318,7 @@ export function TrashView() {
             <div className={`space-y-3 ${LIST_END_GAP}`} data-list-end>
             <PageHeader
                 title={t('trash.title')}
-                meta={`${formatListItemCount(trashedTasks.length, 'task', t)} · ${trashedProjects.length} ${t('projects.title')}`}
+                meta={`${formatListItemCount(trashedTasks.length, 'task', t)} · ${formatListItemCount(trashedProjects.length, 'project', t)}`}
                 toolbar={(
                     <input
                         type="text"

@@ -33,7 +33,7 @@ import type {
     QuickTwoMinuteChoice,
 } from '../../InboxProcessingQuickPanel';
 import type { InboxProcessingScheduleFieldKey, InboxProcessingScheduleFieldsControls } from '../../InboxProcessingScheduleFields';
-import type { ProcessingStep } from '../../InboxProcessingWizard';
+import type { GuidedActionabilityChoice, ProcessingStep } from '../../InboxProcessingWizard';
 import { isTaskVisibleInInbox } from '@mindwtr/core';
 import { logInfo } from '../../../lib/app-log';
 import {
@@ -44,6 +44,11 @@ import {
 } from './inbox-processing-utils';
 
 type ProcessingMode = 'guided' | 'quick';
+
+const DATE_FIELD_OF_CHOICE: Partial<Record<GuidedActionabilityChoice | QuickActionabilityChoice, 'start' | 'review'>> = {
+    later: 'start',
+    incubate: 'review',
+};
 
 const suggestTokens = (usage: readonly TaskTokenUsage[]): string[] => mergeSuggestedTokens(
     getRecentTaskTokensFromUsage(usage, 6),
@@ -67,6 +72,7 @@ type SavedProcessingDraft = {
     mode: ProcessingMode;
     step: ProcessingStep | null;
     stepHistory: ProcessingStep[];
+    guidedActionability: GuidedActionabilityChoice;
     quickActionability: QuickActionabilityChoice;
     quickTwoMinuteChoice: QuickTwoMinuteChoice;
     quickExecutionChoice: QuickExecutionChoice;
@@ -137,11 +143,12 @@ export function useInboxProcessingState({
     areas,
     settings,
 }: UseInboxProcessingStateParams) {
-    const [processingMode, setProcessingMode] = useState<ProcessingMode>('guided');
+    const [processingMode, setProcessingModeValue] = useState<ProcessingMode>('guided');
     const [processingSession, setProcessingSession] = useState<ProcessInboxSession<ProcessingStep>>(
         () => createProcessInboxSession('actionable'),
     );
-    const [quickActionability, setQuickActionability] = useState<QuickActionabilityChoice>('actionable');
+    const [guidedActionability, setGuidedActionabilityValue] = useState<GuidedActionabilityChoice>('initial');
+    const [quickActionability, setQuickActionabilityValue] = useState<QuickActionabilityChoice>('actionable');
     const [quickTwoMinuteChoice, setQuickTwoMinuteChoice] = useState<QuickTwoMinuteChoice>('no');
     const [quickExecutionChoice, setQuickExecutionChoice] = useState<QuickExecutionChoice>('defer');
 
@@ -277,9 +284,10 @@ export function useInboxProcessingState({
     );
 
     const resetProcessingSession = useCallback(() => {
-        setProcessingMode(defaultProcessingMode);
+        setProcessingModeValue(defaultProcessingMode);
         setProcessingSession(createProcessInboxSession('actionable'));
-        setQuickActionability('actionable');
+        setGuidedActionabilityValue('initial');
+        setQuickActionabilityValue('actionable');
         setQuickTwoMinuteChoice('no');
         setQuickExecutionChoice('defer');
         setDraft(EMPTY_PROCESSING_DRAFT);
@@ -337,7 +345,8 @@ export function useInboxProcessingState({
         setDelegateWho('');
         setDelegateFollowUp('');
         setProcessingSession((current) => openProcessInboxTask(session ?? current, task.id, 'refine'));
-        setQuickActionability('actionable');
+        setGuidedActionabilityValue('initial');
+        setQuickActionabilityValue('actionable');
         setQuickTwoMinuteChoice('no');
         setQuickExecutionChoice('defer');
 
@@ -371,9 +380,10 @@ export function useInboxProcessingState({
             return;
         }
         untouchedDraftRef.current = null;
-        setProcessingMode(saved.mode);
+        setProcessingModeValue(saved.mode);
         setProcessingSession((current) => ({ ...current, currentStep: saved.step, stepHistory: saved.stepHistory }));
-        setQuickActionability(saved.quickActionability);
+        setGuidedActionabilityValue(saved.guidedActionability ?? 'initial');
+        setQuickActionabilityValue(saved.quickActionability);
         setQuickTwoMinuteChoice(saved.quickTwoMinuteChoice);
         setQuickExecutionChoice(saved.quickExecutionChoice);
         setDraft(saved.draft);
@@ -410,6 +420,7 @@ export function useInboxProcessingState({
             mode: processingMode,
             step: processingSession.currentStep,
             stepHistory: [...processingSession.stepHistory],
+            guidedActionability,
             quickActionability,
             quickTwoMinuteChoice,
             quickExecutionChoice,
@@ -457,6 +468,7 @@ export function useInboxProcessingState({
         dueTime,
         dueTimeDraft,
         extraActionDrafts,
+        guidedActionability,
         nextActionDraft,
         pendingLinks,
         processingMode,
@@ -525,6 +537,39 @@ export function useInboxProcessingState({
             return new Set([...current, field]);
         });
     }, []);
+
+    const openChoice = processingMode === 'quick' ? quickActionability : guidedActionability;
+    const openChoiceDateField = DATE_FIELD_OF_CHOICE[openChoice] ?? null;
+    const dropDateOfOpenChoice = useCallback(() => {
+        const task = processingBaseRef.current;
+        if (!task || !openChoiceDateField || !dirtyScheduleFieldKeys.has(openChoiceDateField)) return;
+        if (openChoiceDateField === 'start') {
+            const { date, time, timeDraft } = getDateFieldDraft(task.startTime);
+            setScheduleDate(date);
+            setScheduleTime(time);
+            setScheduleTimeDraft(timeDraft);
+        } else {
+            const { date, time, timeDraft } = getDateFieldDraft(task.reviewAt);
+            setReviewDate(date);
+            setReviewTime(time);
+            setReviewTimeDraft(timeDraft);
+        }
+        setDirtyScheduleFieldKeys((current) => new Set([...current].filter((field) => field !== openChoiceDateField)));
+    }, [dirtyScheduleFieldKeys, openChoiceDateField]);
+    const setProcessingMode = useCallback((mode: ProcessingMode) => {
+        if (mode === processingMode) return;
+        dropDateOfOpenChoice();
+        setGuidedActionabilityValue('initial');
+        setProcessingModeValue(mode);
+    }, [dropDateOfOpenChoice, processingMode]);
+    const setGuidedActionability = useCallback((choice: GuidedActionabilityChoice) => {
+        if (choice !== guidedActionability) dropDateOfOpenChoice();
+        setGuidedActionabilityValue(choice);
+    }, [dropDateOfOpenChoice, guidedActionability]);
+    const setQuickActionability = useCallback((choice: QuickActionabilityChoice) => {
+        if (choice !== quickActionability) dropDateOfOpenChoice();
+        setQuickActionabilityValue(choice);
+    }, [dropDateOfOpenChoice, quickActionability]);
 
     const handleScheduleTimeCommit = useCallback(() => {
         handleProcessingTimeCommit(scheduleTimeDraft, scheduleTime, setScheduleTimeDraft, setScheduleTime);
@@ -679,6 +724,9 @@ export function useInboxProcessingState({
         processingTask,
         processingStep,
         stepHistory,
+        guidedActionability,
+        setGuidedActionability,
+        openChoiceDateField,
         quickActionability,
         setQuickActionability,
         quickTwoMinuteChoice,

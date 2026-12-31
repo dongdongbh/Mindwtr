@@ -101,7 +101,7 @@ export function SettingsAboutPage({
 
     return (
         <>
-            <div className="bg-card rounded-lg p-4 space-y-4 border border-border text-sm">
+            <div className="bg-card rounded-lg px-4 py-settings-row space-y-settings-row border border-border text-sm">
                 <div data-settings-key="version" className="flex justify-between items-center">
                     <span className="text-muted-foreground">{t.version}</span>
                     <span className="font-mono bg-muted px-2 py-1 rounded text-sm">v{appVersion}</span>

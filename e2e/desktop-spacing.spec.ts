@@ -488,3 +488,36 @@ for (const [textSize, width] of [['default', 224], ['extra-large', 280]] as cons
         await expect.poll(() => names.evaluate((element) => element.getBoundingClientRect().width)).toBe(width);
     });
 }
+
+const SETTINGS_HEIGHTS: Record<Density, { row: number; page: number }> = {
+    comfortable: { row: 73, page: 40 },
+    compact: { row: 59, page: 34 },
+    condensed: { row: 57, page: 30 },
+};
+
+for (const density of ['comfortable', 'compact', 'condensed'] as const) {
+    test(`Settings rows and pages follow the ${density} density`, async ({ page }) => {
+        await open(page, 'settings', { density });
+        const row = page.locator('[data-settings-key="density"]');
+        await expect(row).toBeVisible();
+        const settingsPage = page.locator('main aside nav button').first();
+        const mainSidebarHeight = await page.locator('[data-sidebar-item][data-view="inbox"]').evaluate((item) => item.getBoundingClientRect().height);
+        expect({
+            row: await row.evaluate((element) => element.getBoundingClientRect().height),
+            page: await settingsPage.evaluate((element) => element.getBoundingClientRect().height),
+        }).toEqual(SETTINGS_HEIGHTS[density]);
+        expect(mainSidebarHeight).toBe(SETTINGS_HEIGHTS[density].page);
+    });
+}
+
+test('Settings rows keep 8 px above and below in the condensed density with extra large German text', async ({ page }) => {
+    await open(page, 'settings', { density: 'condensed', textSize: 'extra-large', language: 'de' });
+    await expect(page.locator('[data-settings-key="density"]')).toBeVisible();
+    const gaps = await page.locator('[data-settings-key="density"], [data-settings-key="textSize"], [data-settings-key="language"]').evaluateAll((rows) => rows.map((row) => {
+        const box = row.getBoundingClientRect();
+        const parts = [...row.children].map((part) => part.getBoundingClientRect());
+        return Math.min(...parts.flatMap((part) => [part.top - box.top, box.bottom - part.bottom]));
+    }));
+    expect(gaps).toHaveLength(3);
+    expect(Math.min(...gaps)).toBeGreaterThanOrEqual(8);
+});

@@ -1937,6 +1937,27 @@ describe('QuickAddModal', () => {
         expect(addProject).toHaveBeenCalledOnce();
     });
 
+    it('saves a recording without a due date when the first save failed and nothing was typed', async () => {
+        const addTask = vi.fn().mockResolvedValueOnce({ success: false }).mockResolvedValue({ success: true, id: 'saved-audio' });
+        (window as typeof window & { __TAURI_INTERNALS__?: unknown }).__TAURI_INTERNALS__ = {};
+        tauriMocks.invoke.mockImplementation(async (command?: string) => command === 'stop_audio_recording'
+            ? { path: '/data/retry-audio.wav', sampleRate: 16000, channels: 1, size: 128 } : false);
+        act(() => useTaskStore.setState((state) => ({ addTask, settings: { ...state.settings, dateFormat: 'mdy',
+            ai: { ...state.settings.ai, speechToText: { enabled: true, provider: 'whisper', offlineModelPath: '/models/whisper.bin' } } } })));
+        render(<LanguageProvider><QuickAddModal /></LanguageProvider>);
+        await act(async () => { window.dispatchEvent(new CustomEvent('mindwtr:quick-add', { detail: { captureMode: 'audio' } })); });
+        await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Start recording' })); });
+        await waitFor(() => expect(screen.getByRole('button', { name: 'Stop recording' })).toBeEnabled());
+        await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Stop recording' })); });
+        await act(async () => { fireEvent.click(await screen.findByRole('button', { name: 'Save' })); });
+
+        await waitFor(() => expect(addTask).toHaveBeenCalledTimes(2));
+        const [title, props] = addTask.mock.calls[1]!;
+        expect(title).toContain('Audio Note');
+        expect(props.dueDate).toBeUndefined();
+        expect(props.attachments).toEqual([expect.objectContaining({ uri: '/data/retry-audio.wav', title: expect.stringMatching(/^Audio Note .*\d/) })]);
+    });
+
     it('owns audio processing as a non-dismissible capture submission', async () => {
         const stoppedCapture = createDeferred<{
             path: string;

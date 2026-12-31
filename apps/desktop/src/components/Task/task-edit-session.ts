@@ -23,7 +23,14 @@ export function registerTaskEditExitRequest(request: (action: () => void) => voi
     };
 }
 
+const commitTypedDateOutsideEditor = (): void => {
+    const field = document.activeElement;
+    if (!(field instanceof HTMLInputElement) || !field.matches('[data-date-input], [data-time-input]')) return;
+    if (!field.closest('[data-task-editor-popover]')) field.blur();
+};
+
 export function runAfterTaskEditExit(action: () => void): void {
+    commitTypedDateOutsideEditor();
     if (activeExitRequest) activeExitRequest(action);
     else action();
 }

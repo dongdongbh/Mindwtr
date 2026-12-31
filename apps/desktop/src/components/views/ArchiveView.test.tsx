@@ -230,6 +230,7 @@ describe('ArchiveView', () => {
         expect(screen.queryByText('Archived project')).not.toBeInTheDocument();
         fireEvent.click(screen.getByRole('button', { name: 'Projects' }));
         expect(screen.getByText('Archived project')).toBeInTheDocument();
+        expect(screen.getByText('1 project')).toBeInTheDocument();
     });
 
     it('distinguishes cancelled projects in the Archive project segment', () => {

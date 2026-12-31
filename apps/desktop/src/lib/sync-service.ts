@@ -222,6 +222,7 @@ import {
     writeSyncPath,
     writeWebDavConfig,
 } from './sync-service-config';
+import { isSyncFolderMissingError } from './sync-refusal-text';
 import {
     commitProvenSyncConfiguration as commitProvenSyncConfigurationTransaction,
     SyncConfigurationDisabledError,
@@ -440,6 +441,10 @@ const logSyncWarning = (message: string, error?: unknown, safeExtra?: Record<str
         : undefined;
     void syncServiceDependencies.logWarn(message, { scope: 'sync', extra });
 };
+
+const withoutWatchedPath = (error: unknown): string => (
+    String(error instanceof Error ? error.message : error).replace(/( about \[|path: ).*$/s, '')
+);
 
 const logSyncInfo = (message: string, extra?: Record<string, string>) => {
     void syncServiceDependencies.logInfo(message, { scope: 'sync', extra });
@@ -1177,6 +1182,7 @@ export class SyncService {
     private static fileWatcherStop: (() => void) | null = null;
     private static fileWatcherPath: string | null = null;
     private static fileWatcherBackend: SyncBackend | null = null;
+    private static watcherWaitsForSyncFolder = false;
     private static lastWrittenHash: string | null = null;
     private static lastObservedHash: string | null = null;
     private static lastSuccessfulSyncLocalChangeAt = 0;
@@ -1453,6 +1459,7 @@ export class SyncService {
         SyncService.fileWatcherStop = null;
         SyncService.fileWatcherPath = null;
         SyncService.fileWatcherBackend = null;
+        SyncService.watcherWaitsForSyncFolder = false;
         SyncService.lastWrittenHash = null;
         SyncService.lastObservedHash = null;
         SyncService.lastSuccessfulSyncLocalChangeAt = 0;
@@ -2621,7 +2628,19 @@ export class SyncService {
         if (context.backend === 'file') {
 
 
-            context.fileSyncLeaseToken = await acquireFileSyncLease(context.syncPath);
+            try {
+                context.fileSyncLeaseToken = await acquireFileSyncLease(context.syncPath);
+            } catch (error) {
+                if (!context.usesConfigOverride && isSyncFolderMissingError(error)) {
+                    await SyncService.stopFileWatcher();
+                    SyncService.watcherWaitsForSyncFolder = true;
+                }
+                throw error;
+            }
+            if (!context.usesConfigOverride && SyncService.watcherWaitsForSyncFolder) {
+                SyncService.watcherWaitsForSyncFolder = false;
+                await SyncService.startFileWatcher();
+            }
         }
 
 
@@ -3337,7 +3356,8 @@ export class SyncService {
             SyncService.fileWatcherPath = watchPath;
             SyncService.fileWatcherBackend = backend;
         } catch (error) {
-            logSyncWarning('Failed to start sync file watcher', error);
+            SyncService.watcherWaitsForSyncFolder = true;
+            logSyncWarning('Failed to start sync file watcher', withoutWatchedPath(error));
         }
     }
 

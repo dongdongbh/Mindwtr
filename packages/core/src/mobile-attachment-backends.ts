@@ -26,6 +26,7 @@ import {
   countNeverUploadedRefusal,
   getAttachmentUploadRetryOptions,
   isNeverUploadedAttachmentRefusedHere,
+  recordDownloadTooLargeHere,
   withholdOversizedUploads,
 } from './attachment-upload-refusal';
 import { cloudAttachmentExists, cloudGetFile, cloudPutFile, isBlockedAttachmentContentRefusal } from './cloud';
@@ -39,7 +40,7 @@ import {
   listDropboxFolderFiles,
   uploadDropboxFileVersioned,
 } from './dropbox';
-import { isAbortError, isHostResponseTooLargeError, refuseRedirect } from './http-utils';
+import { isAbortError, isHostResponseTooLargeError, refuseRedirect, ResponseTooLargeError } from './http-utils';
 import { withRetry } from './retry-utils';
 import { encryptedSyncArtifactByteLength, inspectSyncArtifact, type SyncKeyMaterial } from './sync-crypto';
 import { isSyncRemoteMutationFenceError } from './sync-remote-fence';
@@ -276,7 +277,10 @@ export const createMobileAttachmentBackends = (host: MobileAttachmentBackendsHos
     options: { activationProbe?: boolean; onDownloadBlocked?: () => void },
     logBlocked: (message: string, fields: { operation: string; outcome: string; id: string }) => void,
   ): void => {
-    if (!options.activationProbe) files.setWebdavDownloadBackoff(attachment.id, error);
+    if (!options.activationProbe) {
+      files.setWebdavDownloadBackoff(attachment.id, error);
+      recordDownloadTooLargeHere(attachment);
+    }
     options.onDownloadBlocked?.();
     reportProgress(attachment.id, 'download', 0, attachment.size ?? 0, 'failed', error.message);
     try {
@@ -2106,7 +2110,9 @@ export const createMobileAttachmentBackends = (host: MobileAttachmentBackendsHos
         attachment.localStatus = 'available';
         return true;
       },
-      onDownloadError: () => {},
+      onDownloadError: (attachment, error) => {
+        if (!options.activationProbe && error instanceof ResponseTooLargeError) recordDownloadTooLargeHere(attachment);
+      },
       onUpload: async (attachment, localPath, snapshot) => {
         if (!snapshot) throw new Error('Immutable attachment upload snapshot is unavailable');
         await assertFolderHoldsNoCiphertext();

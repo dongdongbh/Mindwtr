@@ -313,9 +313,9 @@ export function SettingsAiPage({
 
     return (
         <>
-            <div className="space-y-6">
+            <div className="space-y-section">
                 <div className="bg-card border border-border rounded-lg">
-                <div className="p-4 flex items-center justify-between gap-4">
+                <div className="px-4 py-settings-row flex items-center justify-between gap-4">
                     <button data-settings-key="aiEnable" data-settings-section="aiEnable"
                         type="button"
                         onClick={() => setAiOpen((prev) => !prev)}
@@ -337,8 +337,8 @@ export function SettingsAiPage({
 
                 {aiOpen && (
                     <>
-                        <div className="border-t border-border p-4">
-                            <div className="rounded-lg border border-border bg-muted/30 p-3 space-y-2">
+                        <div className="border-t border-border px-4 py-settings-row">
+                            <div className="rounded-lg border border-border bg-muted/30 px-3 py-settings-block space-y-2">
                                 <div className="text-sm font-medium">{t.aiUsageTitle}</div>
                                 <ul className="list-disc pl-4 space-y-1 text-xs text-muted-foreground">
                                     <li>{t.aiUsageClarify}</li>
@@ -349,7 +349,7 @@ export function SettingsAiPage({
                             </div>
                         </div>
 
-                        <div className="border-t border-border p-4 space-y-3">
+                        <div className="border-t border-border px-4 py-settings-row space-y-settings-block">
                             <SettingRow settingsKey="aiProvider" title={t.aiProvider}>
                                 <select
                                     aria-label={t.aiProvider}
@@ -417,7 +417,7 @@ export function SettingsAiPage({
                                 <SettingField
                                     settingsKey="aiBaseUrl"
                                     title={t.aiBaseUrl}
-                                    className="rounded-lg border border-border bg-muted/30 p-3"
+                                    className="rounded-lg border border-border bg-muted/30 px-3 py-settings-block"
                                 >
                                     {(controlId) => (
                                         <>
@@ -448,7 +448,7 @@ export function SettingsAiPage({
                                         type="button"
                                         onClick={() => setOpenAIExtraOpen((open) => !open)}
                                         aria-expanded={openAIExtraOpen}
-                                        className="flex w-full items-center justify-between gap-4 p-3 text-left"
+                                        className="flex w-full items-center justify-between gap-4 px-3 py-settings-block text-left"
                                     >
                                         <div className="min-w-0">
                                             <div className="text-sm font-medium">{t.aiExtraBodyParams}</div>
@@ -461,7 +461,7 @@ export function SettingsAiPage({
                                         )}
                                     </button>
                                     {openAIExtraOpen && (
-                                        <div className="space-y-2 border-t border-border p-3">
+                                        <div className="space-y-2 border-t border-border px-3 py-settings-block">
                                             <textarea
                                                 aria-label={t.aiExtraBodyParams}
                                                 value={openAIExtraDraft}
@@ -488,7 +488,7 @@ export function SettingsAiPage({
                             )}
 
                             {aiProvider === 'anthropic' && (
-                                <div className="space-y-3">
+                                <div className="space-y-settings-block">
                                     <SettingRow settingsKey="aiThinkingEnable" title={t.aiThinkingEnable} description={t.aiThinkingEnableDesc}>
                                         <Switch
                                             aria-label={t.aiThinkingEnable}
@@ -540,7 +540,7 @@ export function SettingsAiPage({
                         <SettingField
                             settingsKey="aiApiKey"
                             title={t.aiApiKey}
-                            className="border-t border-border p-4"
+                            className="border-t border-border px-4 py-settings-row"
                         >
                             {(controlId) => (
                                 <>
@@ -572,7 +572,7 @@ export function SettingsAiPage({
                                 aria-label={t.aiAdvanced}
                                 aria-expanded={aiAdvancedOpen}
                                 data-settings-section="aiRequestTimeout"
-                                className="flex w-full items-center justify-between gap-4 p-4 text-left"
+                                className="flex w-full items-center justify-between gap-4 px-4 py-settings-row text-left"
                             >
                                 <div className="min-w-0 text-sm font-medium">{t.aiAdvanced}</div>
                                 {aiAdvancedOpen ? (
@@ -582,7 +582,7 @@ export function SettingsAiPage({
                                 )}
                             </button>
                             {aiAdvancedOpen && (
-                                <div className="border-t border-border p-4">
+                                <div className="border-t border-border px-4 py-settings-row">
                                     <SettingRow
                                         settingsKey="aiRequestTimeout"
                                         title={t.aiRequestTimeout}
@@ -611,7 +611,7 @@ export function SettingsAiPage({
             </div>
 
             <div className="bg-card border border-border rounded-lg">
-                <div className="p-4 flex items-center justify-between gap-4">
+                <div className="px-4 py-settings-row flex items-center justify-between gap-4">
                     <button data-settings-key="speechTitle" data-settings-section="speechTitle"
                         type="button"
                         onClick={() => setSpeechOpen((prev) => !prev)}
@@ -633,7 +633,7 @@ export function SettingsAiPage({
                 </div>
 
                 {speechOpen && (
-                    <div className="border-t border-border p-4 space-y-3">
+                    <div className="border-t border-border px-4 py-settings-row space-y-settings-block">
                         <SettingRow settingsKey="speechProvider" title={t.speechProvider}>
                             <select
                                 value={speechProvider}
@@ -686,7 +686,7 @@ export function SettingsAiPage({
                             <SettingField
                                 settingsKey="speechBaseUrl"
                                 title={t.speechBaseUrl}
-                                className="rounded-lg border border-border bg-muted/30 p-3"
+                                className="rounded-lg border border-border bg-muted/30 px-3 py-settings-block"
                             >
                                 {(controlId) => (
                                     <>
@@ -715,7 +715,7 @@ export function SettingsAiPage({
                                 settingsKey="speechOfflineModel"
                                 title={t.speechOfflineModel}
                                 description={t.speechOfflineModelDesc}
-                                className="rounded-lg border border-border bg-muted/30 p-3"
+                                className="rounded-lg border border-border bg-muted/30 px-3 py-settings-block"
                             >
                                 <div className="flex items-center justify-between gap-3">
                                     <div className="text-xs text-muted-foreground">
@@ -760,7 +760,7 @@ export function SettingsAiPage({
                                 settingsKey={null}
                                 title={t.speechOfflineModel}
                                 description={t.speechParakeetModelDesc}
-                                className="rounded-lg border border-border bg-muted/30 p-3"
+                                className="rounded-lg border border-border bg-muted/30 px-3 py-settings-block"
                             >
                                 <label className="block space-y-1">
                                     <span className="text-xs font-medium text-muted-foreground">{t.speechParakeetModelPath}</span>

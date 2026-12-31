@@ -154,7 +154,7 @@ export function SettingsDataFolderSection() {
                 open={isOpen}
                 onToggle={toggle}
             >
-                <div className="space-y-4 p-4" aria-busy={isBusy}>
+                <div className="space-y-settings-row px-4 py-settings-row" aria-busy={isBusy}>
                     {info && <FolderPath folder={info.folder} />}
                     {offer !== 'move' && (
                         <p className="text-xs text-muted-foreground">
@@ -171,7 +171,7 @@ export function SettingsDataFolderSection() {
                     )}
                     {problem && <p role="alert" className="text-xs text-destructive">{problem}</p>}
                     {offer === 'move' && info && (info.isMoved || info.copies.length > 0) && (
-                        <details className="space-y-3">
+                        <details className="space-y-settings-block">
                             <summary className="w-fit cursor-pointer text-sm font-medium">{t('taskEdit.moreOptions')}</summary>
                             {info.isMoved && (
                                 <Button variant="secondary" disabled={isBusy} onClick={() => void moveBack()}>
@@ -184,7 +184,7 @@ export function SettingsDataFolderSection() {
                                         const note = describeCopy(copy);
                                         const title = t(copy.mayDiffer ? 'dataFolder.keptCopy' : 'dataFolder.oldCopy');
                                         return (
-                                            <li key={copy.folder} className="flex items-start justify-between gap-3 p-3">
+                                            <li key={copy.folder} className="flex items-start justify-between gap-3 px-3 py-settings-block">
                                                 <div className="min-w-0 space-y-1">
                                                     <p className="text-sm font-medium">
                                                         {title}

@@ -45,6 +45,7 @@ import { InboxProcessingLinks, type InboxProcessingLinksProps } from './InboxPro
 import { pasteRichNote, type PastedImageImporter } from '../lib/rich-paste';
 
 export type ProcessingStep = 'refine' | 'actionable' | 'projectcheck' | 'twomin' | 'decide' | 'context' | 'reference' | 'someday' | 'project' | 'delegate';
+export type GuidedActionabilityChoice = 'initial' | 'not-actionable' | 'later' | 'incubate';
 
 const CORE_PROCESS_INBOX_STEP: Record<ProcessingStep, ProcessInboxStep> = {
     refine: 'actionable',
@@ -66,6 +67,8 @@ export type InboxProcessingWizardProps = {
     processingMode: 'guided' | 'quick';
     onModeChange: (mode: 'guided' | 'quick') => void;
     processingStep: ProcessingStep;
+    actionabilityChoice: GuidedActionabilityChoice;
+    setActionabilityChoice: (choice: GuidedActionabilityChoice) => void;
 
     draft: TaskDraft;
     setField: TaskDraftSetter;
@@ -153,6 +156,8 @@ export const InboxProcessingWizard = memo(function InboxProcessingWizard({
     processingMode,
     onModeChange,
     processingStep,
+    actionabilityChoice,
+    setActionabilityChoice,
     draft,
     setField,
     projectUnavailable,
@@ -332,16 +337,11 @@ export const InboxProcessingWizard = memo(function InboxProcessingWizard({
 
 
     const panelRef = useRef<HTMLDivElement | null>(null);
-    const [actionableChoice, setActionableChoice] = useState<'initial' | 'not-actionable' | 'later' | 'incubate'>('initial');
     const processingTaskId = processingTask?.id;
     useEffect(() => {
         if (!processingTaskId) return;
         panelRef.current?.scrollIntoView?.({ block: 'start' });
     }, [processingTaskId]);
-
-    useEffect(() => {
-        setActionableChoice('initial');
-    }, [processingStep, processingTaskId]);
 
     if (!isProcessing || !processingTask) return null;
 
@@ -693,7 +693,7 @@ export const InboxProcessingWizard = memo(function InboxProcessingWizard({
                     <p className="text-center text-sm text-muted-foreground">
                         {t('process.actionableDesc')}
                     </p>
-                    {actionableChoice === 'initial' && (
+                    {actionabilityChoice === 'initial' && (
                         <div className="space-y-3">
                             <div className="flex flex-wrap gap-3">
                                 <button
@@ -704,7 +704,7 @@ export const InboxProcessingWizard = memo(function InboxProcessingWizard({
                                 </button>
                                 <button
                                     type="button"
-                                    onClick={() => setActionableChoice('not-actionable')}
+                                    onClick={() => setActionabilityChoice('not-actionable')}
                                     className={DECISION_CHOICE_BUTTON_CLASS}
                                 >
                                     {t('inbox.no')}
@@ -723,18 +723,18 @@ export const InboxProcessingWizard = memo(function InboxProcessingWizard({
                                                                                }
                             <button
                                 type="button"
-                                onClick={() => setActionableChoice('later')}
+                                onClick={() => setActionabilityChoice('later')}
                                 className="mx-auto flex items-center gap-2 rounded-md px-3 py-2 text-sm font-medium text-info transition-colors hover:bg-info/10"
                             >
                                 <StartLaterIcon className="h-4 w-4" /> {laterLabel}
                             </button>
                         </div>
                     )}
-                    {actionableChoice === 'not-actionable' && (
+                    {actionabilityChoice === 'not-actionable' && (
                         <div className="space-y-3">
                             <button
                                 type="button"
-                                onClick={() => setActionableChoice('initial')}
+                                onClick={() => setActionabilityChoice('initial')}
                                 className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-muted-foreground hover:bg-muted hover:text-foreground"
                             >
                                 <ChevronLeft className="h-3.5 w-3.5" /> {t('common.back')}
@@ -762,7 +762,7 @@ export const InboxProcessingWizard = memo(function InboxProcessingWizard({
                                 )}
                                 <button
                                     type="button"
-                                    onClick={() => setActionableChoice('incubate')}
+                                    onClick={() => setActionabilityChoice('incubate')}
                                     className="flex items-center justify-center gap-1.5 rounded-lg bg-status-someday/10 py-2.5 text-xs font-medium text-status-someday transition-colors hover:bg-status-someday/20"
                                 >
                                     <IncubateIcon className="h-3.5 w-3.5" /> {incubateLabel}
@@ -770,11 +770,11 @@ export const InboxProcessingWizard = memo(function InboxProcessingWizard({
                             </div>
                         </div>
                     )}
-                    {actionableChoice === 'later' && (
+                    {actionabilityChoice === 'later' && (
                         <div className="space-y-3 border-t border-border pt-3">
                             <button
                                 type="button"
-                                onClick={() => setActionableChoice('initial')}
+                                onClick={() => setActionabilityChoice('initial')}
                                 className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-muted-foreground hover:bg-muted hover:text-foreground"
                             >
                                 <ChevronLeft className="h-3.5 w-3.5" /> {t('common.back')}
@@ -797,11 +797,11 @@ export const InboxProcessingWizard = memo(function InboxProcessingWizard({
                             </button>
                         </div>
                     )}
-                    {actionableChoice === 'incubate' && (
+                    {actionabilityChoice === 'incubate' && (
                         <div className="space-y-3 border-t border-border pt-3">
                             <button
                                 type="button"
-                                onClick={() => setActionableChoice('not-actionable')}
+                                onClick={() => setActionabilityChoice('not-actionable')}
                                 className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-muted-foreground hover:bg-muted hover:text-foreground"
                             >
                                 <ChevronLeft className="h-3.5 w-3.5" /> {t('common.back')}

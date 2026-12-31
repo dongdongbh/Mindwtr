@@ -32,7 +32,7 @@ import { SyncRemoteWriteConflict, type SyncFollowUpReason } from './sync-run-por
 import { parseUnreachableAttachments, pruneUnreachableAttachments, rememberUnreachableAttachments, type UnreachableAttachments } from './unreachable-attachments';
 import { LocalSyncAbort, captureInMemoryAppDataSnapshot, ensureFreshLocalSyncSnapshot, getInMemoryAppDataSnapshot, shouldRunAttachmentCleanup } from './sync-client-helpers';
 import { dropLostAttachmentUploads, hasFreshAttachmentCleanupWork, leaveOutUploadsOnServer, preferServerVersionsToDroppedUploads } from './attachment-cleanup';
-import { hasOversizedUploads, recordHeldUploads } from './attachment-upload-refusal';
+import { hasOversizedUploads, isDownloadTooLargeHere, recordHeldUploads } from './attachment-upload-refusal';
 import { NativeAttachmentCleanupUnconfirmedError } from './native-attachment-cleanup';
 import { createAttachmentTransferAdmission, isAttachmentUploadTooLargeError, isCloudHostUploadLimitError, isWebdavHostUploadLimitError } from './attachment-transfer';
 import { isSyncEncryptionPartlyEncryptedError } from './sync-encryption';
@@ -205,7 +205,7 @@ const findNewerFilesToFetch = (data: AppData): string[] => (
     [...data.tasks, ...data.projects]
         .filter((owner) => !owner.deletedAt)
         .flatMap((owner) => owner.attachments ?? [])
-        .filter(isWaitingForNewerFile)
+        .filter((attachment) => isWaitingForNewerFile(attachment) && !isDownloadTooLargeHere(attachment))
         .map((attachment) => `${attachment.id}|${attachment.fileHash}`)
 );
 

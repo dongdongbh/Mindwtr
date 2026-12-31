@@ -7,6 +7,7 @@ import {
 import { classifySyncEncryptionFailure } from '../../../lib/sync-encryption-service';
 import { useUiStore } from '../../../store/ui-store';
 import { showSyncErrorToast } from '../../../lib/sync-error-toast';
+import { getSyncRefusalText } from '../../../lib/sync-refusal-text';
 import { logError, logInfo } from '../../../lib/app-log';
 
 
@@ -27,7 +28,6 @@ import {
     getSyncFailureMessage,
     isConnectionAllowed,
     isSyncFileLockUnavailableError,
-    getCloudRefusalText,
     isSyncEncryptionRemoteVersionUnavailableError,
     isValidCloudSyncToken,
     safeFormatDate,
@@ -586,7 +586,7 @@ export const useSyncSettings = ({
         } catch (error) {
             void logError(error, { scope: 'sync', step: 'testSyncPath' });
             if (syncConfigurationGeneration.current !== testGeneration) return;
-            const message = toErrorMessage(
+            const message = getSyncRefusalText(error, t) ?? toErrorMessage(
                 error,
                 resolveText('settings.feedback.actionFailed', "Couldn't complete this action. Try again."),
             );
@@ -595,7 +595,7 @@ export const useSyncSettings = ({
         } finally {
             setIsTestingSyncPath(false);
         }
-    }, [isTauri, resolveText, showToast, syncPath, toErrorMessage]);
+    }, [isTauri, resolveText, showToast, syncPath, t, toErrorMessage]);
 
     const handleChangeSyncLocation = useCallback(async () => {
         try {
@@ -1403,7 +1403,7 @@ export const useSyncSettings = ({
                     );
 
 
-                    const probeReason = getCloudRefusalText(probeResult.error, t) ?? probeResult.error?.trim().slice(0, 200);
+                    const probeReason = getSyncRefusalText(probeResult.error, t) ?? probeResult.error?.trim().slice(0, 200);
                     const verificationToast = probeReason
                         ? [verificationMessage, probeReason].join('\n')
                         : verificationMessage;
@@ -1541,7 +1541,7 @@ export const useSyncSettings = ({
                         'settings.sync.incomplete',
                         'Sync did not complete. Your previous sync settings are still active.',
                     );
-                const refusal = getCloudRefusalText(result.error, t);
+                const refusal = getSyncRefusalText(result.error, t);
                 showSyncErrorToast(refusal ? `${refusal} ${message}` : message);
             }
         } catch (error) {
@@ -2285,7 +2285,7 @@ export const useSyncSettings = ({
             lastSyncStatus: settings?.lastSyncStatus,
             lastSyncStats,
             lastSyncHistory: (settings?.lastSyncHistory ?? []).map((entry) => {
-                const refusal = getCloudRefusalText(entry.error, t);
+                const refusal = getSyncRefusalText(entry.error, t);
                 return refusal ? { ...entry, error: refusal } : entry;
             }),
             conflictCount: summarizeMergeStats(lastSyncStats).conflicts,
@@ -2294,7 +2294,7 @@ export const useSyncSettings = ({
                     'settings.syncFileLockUnavailable',
                     'Mindwtr cannot safely lock this File Sync location. Re-select the folder, restart or update Mindwtr, or use WebDAV.',
                 )
-                : getCloudRefusalText(settings?.lastSyncError, t) ?? settings?.lastSyncError,
+                : getSyncRefusalText(settings?.lastSyncError, t) ?? settings?.lastSyncError,
             snapshots,
             isLoadingSnapshots,
             isRestoringSnapshot,

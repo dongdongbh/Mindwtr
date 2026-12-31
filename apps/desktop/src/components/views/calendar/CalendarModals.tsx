@@ -110,7 +110,7 @@ export function CalendarOpenTaskModal({ controller, readOnly = false }: Calendar
                 task={openTask}
                 project={openProject}
                 showQuickDone={false}
-                readOnly={readOnly}
+                readOnly={readOnly || openTask.status === 'archived'}
                 interactionDisabled={readOnly}
                 compactMetaEnabled={true}
                 editorPresentation="inline"

@@ -665,7 +665,7 @@ export function ArchiveView() {
                         <span>
                             {segment === 'tasks'
                                 ? formatListItemCount(archivedTasks.length, 'task', t)
-                                : `${archivedProjects.length} ${t('projects.title')}`}
+                                : formatListItemCount(archivedProjects.length, 'project', t)}
                         </span>
                         <FocusModeFilterChip
                             active={searchQuery.trim() !== '' || (segment === 'tasks' && hasFilters)}
@@ -778,6 +778,7 @@ export function ArchiveView() {
             ) : (
             <div
                 ref={listScrollRef}
+                data-view-scroll={shouldVirtualize || undefined}
                 className={shouldVirtualize ? "flex-1 min-h-0 overflow-y-auto" : undefined}
             >
                 <div data-list-end className={LIST_END_GAP}>

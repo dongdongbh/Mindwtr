@@ -1,4 +1,4 @@
-import { base64ToBytes, bytesToBase64, createMobileFileSync, FileSyncPathOwnerTerminatedError, type MobileFileSyncFullHost, type MobileSyncFileSyncPort, type SyncEncryptionRemotePort } from '@mindwtr/core';
+import { base64ToBytes, bytesToBase64, createMobileFileSync, FileSyncPathOwnerTerminatedError, ResponseTooLargeError, type MobileFileSyncFullHost, type MobileSyncFileSyncPort, type SyncEncryptionRemotePort } from '@mindwtr/core';
 import {
     SyncEncryptionKeyMissingError,
     SyncEncryptionNoKeyError,
@@ -239,7 +239,7 @@ const createNativeFileSyncAttachments = (selection: NativeFileSyncSelection, adm
         if (!admitted()) throw unavailableAttachment();
         const answer = await request('attachmentRead', { uri, position, length });
         if (answer.value === 'absent') throw missingAttachment();
-        if (answer.value === 'tooLarge') throw new Error('File Sync attachment exceeds the 8 MiB transfer limit');
+        if (answer.value === 'tooLarge') throw new ResponseTooLargeError(maximumBytes);
         return decode(answer.base64);
     };
     const stagePath = (target: string, operationId: string) => `${target.slice(0, target.lastIndexOf('/') + 1)}.mindwtr-install-${operationId}.candidate/stage`;

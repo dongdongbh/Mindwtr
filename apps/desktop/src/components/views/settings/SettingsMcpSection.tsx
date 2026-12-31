@@ -168,7 +168,7 @@ export function SettingsMcpSection({ isTauri }: { isTauri: boolean }) {
             title={t('settings.mcpTitle')} description={t('settings.mcpDesc')}
             open={open} onToggle={() => setOpen((value) => !value)}
         >
-            <div className="p-4 space-y-4" aria-busy={busy}>
+            <div className="px-4 py-settings-row space-y-settings-row" aria-busy={busy}>
                 {!available ? <p className="text-sm text-muted-foreground">{t('settings.mcpUnavailable')}</p> : <>
                     <SettingRow settingsKey={null} title={t('settings.mcpEnable')} description={t('settings.mcpReadPermission')}>
                         <Switch aria-label={t('settings.mcpEnable')} checked={status?.enabled ?? false}
@@ -200,7 +200,7 @@ export function SettingsMcpSection({ isTauri }: { isTauri: boolean }) {
                     </>}
                     {status && <SettingsDisclosureCard sectionKey="mcpAdvanced" settingsKey={null}
                         title={t('settings.advanced')} open={advancedOpen} onToggle={() => setAdvancedOpen((value) => !value)}>
-                        <div className="p-4 space-y-4">
+                        <div className="px-4 py-settings-row space-y-settings-row">
                             <SettingRow settingsKey={null} title={t('settings.mcpAllowArchive')} description={t('settings.mcpAllowArchiveDesc')}>
                                 <Switch aria-label={t('settings.mcpAllowArchive')} checked={status.allowArchive} disabled={busy}
                                     onCheckedChange={(allowArchive) => void runAction({ enabled: status.enabled, allowWrite: status.allowWrite, allowArchive })} />

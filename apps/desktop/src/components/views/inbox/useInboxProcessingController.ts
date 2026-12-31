@@ -65,6 +65,8 @@ import { findResumableProcessingTask, forgetSavedProcessingDraft, useInboxProces
 import { createSomedaySection } from '../../../lib/someday-section-actions';
 
 
+const TASK_DATE_FIELD = { start: 'startTime', due: 'dueDate', review: 'reviewAt' } as const;
+
 const CLEARED_ON_SESSION_END = ['contexts', 'tags', 'energyLevel', 'assignedTo', 'priority', 'timeEstimate'] as const;
 
 type ProcessInboxPlace = { projectId: string; sectionId: string };
@@ -126,6 +128,9 @@ export function useInboxProcessingController({
         processingTask,
         processingStep,
         stepHistory,
+        guidedActionability,
+        setGuidedActionability,
+        openChoiceDateField,
         quickActionability,
         setQuickActionability,
         quickTwoMinuteChoice,
@@ -355,37 +360,43 @@ export function useInboxProcessingController({
             description?: string;
             place?: ProcessInboxPlace;
         } = {},
-    ) => prepareProcessInboxCommit({
-        task,
-        plan: processInboxPlan,
-        decision,
-        title: draft.title,
-        description: options.description ?? draft.description,
-        parseTitle: (input) => (input === draft.title ? parsedTitle : parseProcessingTitle(input)),
-        selection: {
-            projectId: (options.place ?? draft).projectId || null,
-            sectionId: (options.place ?? draft).sectionId || null,
-            areaId: draft.areaId || null,
-            contexts: selectedContexts,
-            tags: selectedTags,
-            priority: draft.priority || undefined,
-            energyLevel: draft.energyLevel || undefined,
-            assignedTo: draft.assignedTo,
-            timeEstimate: draft.timeEstimate || undefined,
-        },
-        scheduleUpdates: buildScheduleUpdates(),
-        dirtyScheduleFields: new Set([
-            ...(dirtyScheduleFieldKeys.has('start') ? ['startTime' as const] : []),
-            ...(dirtyScheduleFieldKeys.has('due') ? ['dueDate' as const] : []),
-            ...(dirtyScheduleFieldKeys.has('review') ? ['reviewAt' as const] : []),
-        ]),
-        options: {
-            fields: options.fields,
-            titleOverride: options.titleInput,
-            fallbackTitle: options.fallbackTitle,
-            clearStaleReviewAt: options.clearStaleReviewAt,
-        },
-    }), [
+    ) => {
+        const skippedDateField = decision.type === 'skip' ? openChoiceDateField : null;
+        const scheduleUpdates: Partial<Task> = buildScheduleUpdates();
+        if (scheduleEnabled && skippedDateField) {
+            const field = TASK_DATE_FIELD[skippedDateField];
+            scheduleUpdates[field] = task[field];
+        }
+        return prepareProcessInboxCommit({
+            task,
+            plan: processInboxPlan,
+            decision,
+            title: draft.title,
+            description: options.description ?? draft.description,
+            parseTitle: (input) => (input === draft.title ? parsedTitle : parseProcessingTitle(input)),
+            selection: {
+                projectId: (options.place ?? draft).projectId || null,
+                sectionId: (options.place ?? draft).sectionId || null,
+                areaId: draft.areaId || null,
+                contexts: selectedContexts,
+                tags: selectedTags,
+                priority: draft.priority || undefined,
+                energyLevel: draft.energyLevel || undefined,
+                assignedTo: draft.assignedTo,
+                timeEstimate: draft.timeEstimate || undefined,
+            },
+            scheduleUpdates,
+            dirtyScheduleFields: new Set([...dirtyScheduleFieldKeys]
+                .filter((field) => field !== skippedDateField)
+                .map((field) => TASK_DATE_FIELD[field])),
+            options: {
+                fields: options.fields,
+                titleOverride: options.titleInput,
+                fallbackTitle: options.fallbackTitle,
+                clearStaleReviewAt: options.clearStaleReviewAt,
+            },
+        });
+    }, [
         buildScheduleUpdates,
         dirtyScheduleFieldKeys,
         draft.areaId,
@@ -397,9 +408,11 @@ export function useInboxProcessingController({
         draft.sectionId,
         draft.timeEstimate,
         draft.title,
+        openChoiceDateField,
         parseProcessingTitle,
         parsedTitle,
         processInboxPlan,
+        scheduleEnabled,
         selectedContexts,
         selectedTags,
     ]);
@@ -591,12 +604,14 @@ export function useInboxProcessingController({
     }, [applyWorkflowDecision]);
 
     const goToStep = useCallback((nextStep: ProcessingStep) => {
+        setGuidedActionability('initial');
         setProcessingSession((current) => enterProcessInboxStep(current, nextStep));
-    }, [setProcessingSession]);
+    }, [setGuidedActionability, setProcessingSession]);
 
     const goBack = useCallback(() => {
+        setGuidedActionability('initial');
         setProcessingSession((current) => goBackProcessInboxStep(current));
-    }, [setProcessingSession]);
+    }, [setGuidedActionability, setProcessingSession]);
 
     const buildSomedayFields = useCallback((): ProcessInboxWorkflowFields => ({
         viewSectionIds: setTaskViewSectionId(
@@ -737,8 +752,6 @@ export function useInboxProcessingController({
     }, [goToStep, twoMinuteFirst]);
 
     const handleDelegate = useCallback(() => {
-        setDelegateWho('');
-        setDelegateFollowUp('');
         goToStep('delegate');
     }, [goToStep]);
 
@@ -1247,6 +1260,8 @@ export function useInboxProcessingController({
         processingMode,
         onModeChange: setProcessingMode,
         processingStep,
+        actionabilityChoice: guidedActionability,
+        setActionabilityChoice: setGuidedActionability,
         draft,
         setField: setChosenField,
         projectUnavailable: projectUnavailableLine,

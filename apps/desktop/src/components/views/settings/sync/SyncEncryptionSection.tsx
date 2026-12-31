@@ -112,9 +112,9 @@ export function SyncEncryptionSection({ encryption, t }: SyncEncryptionSectionPr
     if (state === null) {
         if (!encryption.stateUnavailable) return null;
         return (
-            <section className="space-y-3">
+            <section className="space-y-settings-block">
                 <SettingsSectionHeader settingsKey="syncEncryption">{t.syncEncryption}</SettingsSectionHeader>
-                <div className="bg-card border border-border rounded-lg p-4 space-y-4">
+                <div className="bg-card border border-border rounded-lg px-4 py-settings-row space-y-settings-row">
                     <p role="alert" className="text-sm text-destructive">
                         {t.syncEncryptionStateUnavailable}
                     </p>
@@ -217,7 +217,7 @@ export function SyncEncryptionSection({ encryption, t }: SyncEncryptionSectionPr
     );
 
     const enableForm = (submitLabel: string) => (
-        <div className="space-y-4 border-t border-border pt-4">
+        <div className="space-y-settings-row border-t border-border pt-settings-row">
             <p className="text-sm text-warning">{t.syncEncryptionWarningLost}</p>
             <p className="text-sm text-warning">{t.syncEncryptionWarningDevices}</p>
             {encryption.pendingFirstSync && (
@@ -238,9 +238,9 @@ export function SyncEncryptionSection({ encryption, t }: SyncEncryptionSectionPr
     );
 
     return (
-        <section className="space-y-3">
+        <section className="space-y-settings-block">
             <SettingsSectionHeader settingsKey="syncEncryption">{t.syncEncryption}</SettingsSectionHeader>
-            <div className="bg-card border border-border rounded-lg p-4 space-y-4">
+            <div className="bg-card border border-border rounded-lg px-4 py-settings-row space-y-settings-row">
                 <a
                     href={getDocsGuideUrl('data-sync/', language, 'sync-encryption')}
                     target="_blank"
@@ -292,7 +292,7 @@ export function SyncEncryptionSection({ encryption, t }: SyncEncryptionSectionPr
                         )}
                         {state === 'remote-plaintext' && flow === 'enable' && enableForm(t.syncEncryptionEncryptLocation)}
                         {flow === 'change' && (
-                            <div className="space-y-4 border-t border-border pt-4">
+                            <div className="space-y-settings-row border-t border-border pt-settings-row">
                                 {passphraseInput(t.syncEncryptionCurrentPassphrase, currentPassphrase, setCurrentPassphrase, true)}
                                 {passphraseInput(t.syncEncryptionNewPassphrase, nextPassphrase, setNextPassphrase)}
                                 {passphraseInput(t.syncEncryptionPassphraseConfirm, confirmPassphrase, setConfirmPassphrase)}
@@ -311,7 +311,7 @@ export function SyncEncryptionSection({ encryption, t }: SyncEncryptionSectionPr
                             </div>
                         )}
                         {flow === 'disable' && (
-                            <div className="space-y-4 border-t border-border pt-4">
+                            <div className="space-y-settings-row border-t border-border pt-settings-row">
                                 <p className="text-sm text-warning">
                                     {encryption.pendingFirstSync
                                         ? t.syncEncryptionDisableWarningNoBackend
@@ -336,7 +336,7 @@ export function SyncEncryptionSection({ encryption, t }: SyncEncryptionSectionPr
                                 </button>
                             </div>
                         ) : flow === 'unlock' ? (
-                            <div className="space-y-4 border-t border-border pt-4">
+                            <div className="space-y-settings-row border-t border-border pt-settings-row">
                                 {passphraseInput(t.syncEncryptionPassphrase, currentPassphrase, setCurrentPassphrase, true)}
                                 <div className="flex flex-wrap items-center justify-end gap-2">
                                     <button
@@ -373,14 +373,14 @@ export function SyncEncryptionSection({ encryption, t }: SyncEncryptionSectionPr
                     </div>
                 )}
                 {flow === 'upgrade' && (
-                    <div className="space-y-4 border-t border-border pt-4">
+                    <div className="space-y-settings-row border-t border-border pt-settings-row">
                         <p className="text-sm text-warning">{t.syncEncryptionUpgradeWarning}</p>
                         {passphraseInput(t.syncEncryptionCurrentPassphrase, currentPassphrase, setCurrentPassphrase, true)}
                         {reconciliationSummary && (
                             <p className="text-sm text-muted-foreground">{reconciliationSummary}</p>
                         )}
                         {encryption.upgradeReconciliation?.canPublishTrustedLocal && (
-                            <div className="space-y-3 rounded-md border border-warning/40 bg-warning/5 p-3">
+                            <div className="space-y-settings-block rounded-md border border-warning/40 bg-warning/5 px-3 py-settings-block">
                                 <p className="text-sm text-warning">{t.syncEncryptionUpgradeUseLocalWarning}</p>
                                 <div className="flex justify-end">
                                     <button

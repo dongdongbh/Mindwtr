@@ -131,7 +131,7 @@ export function SettingsGmailCaptureSection({ isTauri, showSaved, released = GMA
                 data-settings-section="gmailCapture"
                 onClick={() => setOpen((previous) => !previous)}
                 aria-expanded={open}
-                className="w-full p-4 text-left flex items-center justify-between gap-4 rounded-lg cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                className="w-full px-4 py-settings-row text-left flex items-center justify-between gap-4 rounded-lg cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
             >
                 <div className="min-w-0">
                     <div className="text-sm font-medium">{t('settings.gmailCapture')}</div>
@@ -140,14 +140,14 @@ export function SettingsGmailCaptureSection({ isTauri, showSaved, released = GMA
                 {open ? <ChevronDown className="w-4 h-4 text-muted-foreground shrink-0" aria-hidden="true" /> : <ChevronRight className="w-4 h-4 text-muted-foreground shrink-0" aria-hidden="true" />}
             </button>
             {open && (
-                <div className="border-t border-border p-4 space-y-4">
+                <div className="border-t border-border px-4 py-settings-row space-y-settings-row">
                     <p className="text-xs text-muted-foreground">{t('settings.gmailCaptureDisclosure')}</p>
                     {(!isTauri || (config && !config.available)) ? (
                         <p className="text-sm text-muted-foreground">{t('settings.gmailCaptureUnavailable')}</p>
                     ) : (
                         <>
                             {config?.connected && (
-                                <div className="space-y-3">
+                                <div className="space-y-settings-block">
                                     <p className="text-sm break-all"><span className="text-muted-foreground">{t('settings.gmailCaptureAccount')}: </span>{config.account}</p>
                                     <label data-settings-key="gmailCaptureLabel" className="block space-y-1">
                                         <span className="text-sm font-medium">{t('settings.gmailCaptureLabel')}</span>

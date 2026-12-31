@@ -223,7 +223,7 @@ function NewTokenRow({ kind, onCreate, translate, disabled = false }: {
         }
     };
     return (
-        <div className="border-t border-divider pt-3 space-y-2">
+        <div className="border-t border-divider pt-settings-block space-y-2">
             <label htmlFor={`manage-new-${kind}`} className="text-xs text-muted-foreground font-medium">{label}</label>
             <div className="flex items-center gap-2">
                 <input
@@ -358,7 +358,7 @@ function PersonRow({
     };
 
     return (
-        <div className="rounded-md border border-border bg-muted/20 p-3">
+        <div className="rounded-md border border-border bg-muted/20 px-3 py-settings-block">
             <div className="flex items-center gap-2">
                 <input
                     key={`${person.id}-name-${person.updatedAt}`}
@@ -446,13 +446,13 @@ function ManageSection({
                 data-settings-key={settingsKey}
                 aria-expanded={open}
                 onClick={() => setOpen((prev) => !prev)}
-                className="w-full flex items-center gap-2 px-4 py-3 text-left hover:bg-muted/50 transition-colors"
+                className="w-full flex items-center gap-2 px-4 py-settings-block text-left hover:bg-muted/50 transition-colors"
             >
                 {open ? <ChevronDown className="w-4 h-4 text-muted-foreground" /> : <ChevronRight className="w-4 h-4 text-muted-foreground" />}
                 <span className="font-medium text-sm">{title}</span>
                 <span className="tabular-nums text-xs text-muted-foreground ml-auto">{count}</span>
             </button>
-            {open && <div className="px-4 pb-4 space-y-2">{children}</div>}
+            {open && <div className="px-4 pb-settings-row space-y-2">{children}</div>}
         </div>
     );
 }
@@ -638,7 +638,7 @@ export function SettingsManagePage({ t: _t, translate, requestConfirmation }: Se
     }, [areas, requestConfirmation, resolveText, updateArea]);
 
     return (
-        <div className="space-y-6">
+        <div className="space-y-section">
             {           }
             <ManageSection
                 settingsKey="manageAreas"
@@ -684,7 +684,7 @@ export function SettingsManagePage({ t: _t, translate, requestConfirmation }: Se
                         </DndContext>
                     </>
                 )}
-                <div className="border-t border-divider pt-3 space-y-2">
+                <div className="border-t border-divider pt-settings-block space-y-2">
                     <label htmlFor="manage-new-area-name" className="text-xs text-muted-foreground font-medium uppercase tracking-wider">
                         {resolveText('areas.new', 'New Area')}
                     </label>
@@ -754,7 +754,7 @@ export function SettingsManagePage({ t: _t, translate, requestConfirmation }: Se
                         translate={translate}
                     />
                 ))}
-                <div className="border-t border-divider pt-3 space-y-2">
+                <div className="border-t border-divider pt-settings-block space-y-2">
                     <label htmlFor="manage-new-person-name" className="text-xs text-muted-foreground font-medium uppercase tracking-wider">
                         {resolveText('people.new', 'New Person')}
                     </label>

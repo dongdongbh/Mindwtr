@@ -12,6 +12,7 @@ import {
     getHeldUploadRetryAt,
     isNeverUploadedAttachmentRefusedHere,
     isPermanentAttachmentUploadRefusal,
+    recordDownloadTooLargeHere,
     recordHeldUploads,
     recordNeverUploadedAttachmentRefusal,
     withholdOversizedUploads,
@@ -320,5 +321,27 @@ describe('a file that is over the size limit of the sync method', () => {
         await screen([file('a')], { a: 6 });
         clearAttachmentUploadGiveUps();
         expect(getAttachmentUploadNoteKey(file('a'))).toBeNull();
+    });
+});
+
+describe('a file that is too large to download here', () => {
+    const synced = { id: 'big', kind: 'file' as const, title: 'big.pdf', uri: '', createdAt: T1, updatedAt: T1, cloudKey: 'attachments/big.pdf', fileHash: 'a'.repeat(64), contentRev: 2 };
+
+    it('has a note until another version replaces it or the sync settings change, and is logged once per version', () => {
+        const logged: string[] = [];
+        setLogger((payload) => { logged.push(JSON.stringify(payload)); });
+        try {
+            for (let pass = 0; pass < 3; pass += 1) recordDownloadTooLargeHere(synced);
+        } finally {
+            setLogger(consoleLogger);
+        }
+        expect(logged.filter((line) => line.includes('v1.4.2/download-too-large-here'))).toHaveLength(1);
+        expect(getAttachmentUploadNoteKey({ ...synced, updatedAt: 'later', uri: 'file:///old-copy.pdf' })).toBe('attachments.tooLargeToDownload');
+        expect(getAttachmentUploadNoteKey({ ...synced, fileHash: 'b'.repeat(64) })).toBeNull();
+        expect(getAttachmentUploadNoteKey({ ...synced, contentRev: 3 })).toBeNull();
+        expect(getAttachmentUploadNoteKey({ ...synced, id: 'other' })).toBeNull();
+
+        clearAttachmentUploadGiveUps();
+        expect(getAttachmentUploadNoteKey(synced)).toBeNull();
     });
 });

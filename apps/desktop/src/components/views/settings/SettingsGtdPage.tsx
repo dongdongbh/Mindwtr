@@ -534,12 +534,12 @@ export function SettingsGtdPage({
     }));
 
     return (
-        <div className="space-y-6">
+        <div className="space-y-section">
             <p className="max-w-2xl text-sm text-muted-foreground">
                 {t.gtdDesc}
             </p>
             {SHOW_TEMP_ONBOARDING_TRIGGER ? (
-                <div className="rounded-lg border border-warning/30 bg-warning/10 p-4 flex items-center justify-between gap-4">
+                <div className="rounded-lg border border-warning/30 bg-warning/10 px-4 py-settings-row flex items-center justify-between gap-4">
                     <div className="min-w-0">
                         <div className="text-sm font-medium text-foreground">Temporary onboarding test</div>
                         <div className="text-xs text-muted-foreground mt-1">
@@ -674,7 +674,7 @@ export function SettingsGtdPage({
                         settingsKey="pomodoroCustomPreset"
                         title={t.pomodoroCustomPreset}
                         description={t.pomodoroCustomPresetDesc}
-                        className="p-4 gap-3"
+                        className="px-4 py-settings-row gap-3"
                     >
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                             <label className="space-y-1.5">
@@ -771,7 +771,7 @@ export function SettingsGtdPage({
                 open={captureOpen}
                 onToggle={() => setCaptureOpen((prev) => !prev)}
             >
-                <div className="p-4 space-y-3">
+                <div className="px-4 py-settings-row space-y-settings-block">
                     <div className="inline-flex h-8 items-center rounded-md border border-border bg-muted/40 p-px">
                         <button
                             type="button"
@@ -900,7 +900,7 @@ export function SettingsGtdPage({
                     aria-expanded={inboxOpen}
                     data-settings-section="inboxProcessing"
                     data-settings-key="inboxProcessing"
-                    className="w-full p-4 flex items-center justify-between gap-4 text-left"
+                    className="w-full px-4 py-settings-row flex items-center justify-between gap-4 text-left"
                 >
                     <div className="min-w-0">
                         <div className="text-sm font-medium">{t.inboxProcessing}</div>
@@ -909,7 +909,7 @@ export function SettingsGtdPage({
                     {inboxOpen ? <ChevronDown className="w-4 h-4 text-muted-foreground shrink-0" /> : <ChevronRight className="w-4 h-4 text-muted-foreground shrink-0" />}
                 </button>
                 {inboxOpen && <div className="divide-y divide-border border-t border-border">
-                    <SettingField settingsKey="inboxDefaultMode" title={t.inboxDefaultMode} className="p-4 gap-3">
+                    <SettingField settingsKey="inboxDefaultMode" title={t.inboxDefaultMode} className="px-4 py-settings-row gap-3">
                         <div className="inline-flex h-8 items-center rounded-md border border-border bg-muted/40 p-px">
                             <button
                                 type="button"
@@ -982,7 +982,7 @@ export function SettingsGtdPage({
                     aria-expanded={taskEditorOpen}
                     data-settings-section="taskEditorLayout"
                     data-settings-key="taskEditorLayout"
-                    className="w-full p-4 flex items-center justify-between gap-4 text-left"
+                    className="w-full px-4 py-settings-row flex items-center justify-between gap-4 text-left"
                 >
                     <div className="min-w-0">
                         <div className="text-sm font-medium">{t.taskEditorLayout}</div>
@@ -991,12 +991,12 @@ export function SettingsGtdPage({
                     </div>
                     {taskEditorOpen ? <ChevronDown className="w-4 h-4 text-muted-foreground shrink-0" /> : <ChevronRight className="w-4 h-4 text-muted-foreground shrink-0" />}
                 </button>
-                {taskEditorOpen && <div className="p-4 space-y-4">
+                {taskEditorOpen && <div className="px-4 py-settings-row space-y-settings-row">
                     <SettingField
                         settingsKey="taskEditorPresentation"
                         title={t.taskEditorPresentation}
                         description={t.taskEditorPresentationDesc}
-                        className="rounded-md border border-border bg-muted/20 p-3 gap-3"
+                        className="rounded-md border border-border bg-muted/20 px-3 py-settings-block gap-3"
                     >
                         <div className="grid gap-2 sm:grid-cols-2">
                             {([

@@ -2159,6 +2159,7 @@ export function ProjectWorkspace({
                         <div
                             ref={projectScrollRef}
                             data-project-scroll-container
+                            data-view-scroll
                             onScroll={handleProjectScroll}
                             className="flex-1 min-h-0 overflow-y-auto -me-2 pe-2"
                         >

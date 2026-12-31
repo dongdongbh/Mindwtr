@@ -213,7 +213,7 @@ export function SettingsIntegrationsPage({
     onRescanObsidian,
 }: SettingsIntegrationsPageProps) {
     return (
-        <div className="space-y-6">
+        <div className="space-y-section">
             <SettingsCalendarPage
                 t={t}
                 newCalendarName={newCalendarName}

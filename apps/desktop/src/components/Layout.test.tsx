@@ -1140,6 +1140,12 @@ describe('Layout Areas section', () => {
 });
 
 describe('Layout sync security warning', () => {
+    it('shows an app error once, above the open view', () => {
+        useTaskStore.setState({ error: 'Storage request timed out. Try again.' });
+        const { getAllByText } = renderLayout();
+        expect(getAllByText('Storage request timed out. Try again.')).toHaveLength(1);
+    });
+
     it('dismisses only the current destination across refresh and remount, without changing HTTP permission', async () => {
         const backend = vi.spyOn(SyncService, 'getSyncBackend').mockResolvedValue('webdav');
         const webdav = vi.spyOn(SyncService, 'getWebDavConfig').mockResolvedValue({

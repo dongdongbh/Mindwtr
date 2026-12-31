@@ -8,6 +8,7 @@ import { createMobileAttachmentFiles } from './mobile-attachment-files';
 import { createMobileAttachmentCommon, type MobileAttachmentCommonHost } from './mobile-attachment-common';
 import { createMobileAttachmentAvailability } from './mobile-attachment-availability';
 import { SYNC_BACKEND_KEY } from './sync-storage-keys';
+import { setSha256HexProvider } from './attachment-hash';
 import { defaultSyncCryptoPrimitives } from './sync-crypto';
 import { createMobileCloudKitAttachmentSync, type MobileCloudKitAttachmentAssetPort } from './mobile-cloudkit-attachment-sync';
 import { createMemoryFileSystem, createMemoryStorage, createRecordingLog, MANAGED } from './__fixtures__/mobile-attachment-fakes';
@@ -109,6 +110,52 @@ describe('shared CloudKit attachment sync', () => {
         expect(downloaded(result)).toMatchObject({ title: 'attachment-1.txt', mimeType: 'text/plain', updatedAt: NOW,
             uri: TARGET, size: REMOTE.length, fileHash: hash(REMOTE), localStatus: 'available' });
         expect(input).toEqual(before);
+    });
+
+    it('downloads a file once that is too large to be read in one piece, then stays quiet and opens it', async () => {
+        vi.useFakeTimers({ toFake: ['Date'], now: new Date(NOW) });
+        try {
+            const f = setup();
+            const { readBytes } = f.memory.fs;
+            f.memory.fs.readBytes = async (uri: string) => {
+                const bytes = await readBytes(uri);
+                if (bytes.length >= REMOTE.length) throw new Error('Attachment file exceeds the bridge byte limit');
+                return bytes;
+            };
+            setSha256HexProvider(async () => { throw new Error('Attachment file exceeds the bridge byte limit'); });
+            let data = document(attachment({ uri: '', localStatus: 'missing', cloudKey: 'cloudkit:attachment-1', fileHash: hash(REMOTE) }));
+            const syncAfterFiveMinutes = async () => {
+                vi.setSystemTime(Date.now() + 5 * 60_000);
+                for (const phase of ['prepare', 'post-merge'] as const) {
+                    const result = await f.sync(data, undefined, { phase });
+                    if (result) data = result;
+                }
+            };
+            await syncAfterFiveMinutes();
+            const row = () => data.tasks[0].attachments![0];
+            expect(row()).toMatchObject({ uri: TARGET, localStatus: 'available', fileHash: hash(REMOTE), size: REMOTE.length });
+            expect(f.lines).toContainEqual({ level: 'info', message: 'Attachment download from iCloud finished',
+                extra: { releaseCheck: 'v1.4.2/icloud-download-finished', bytes: String(REMOTE.length) } });
+            const settled = data;
+            for (let run = 0; run < 10; run += 1) await syncAfterFiveMinutes();
+
+            expect(f.fetchAsset).toHaveBeenCalledOnce();
+            expect(data).toEqual(settled);
+            expect(await f.availability.ensureAttachmentAvailable(row())).toMatchObject({ uri: TARGET, localStatus: 'available' });
+            expect(f.memory.read(TARGET)).toEqual(REMOTE);
+        } finally {
+            setSha256HexProvider(null);
+            vi.useRealTimers();
+        }
+    });
+
+    it('refuses a file that is too large to be read in one piece when its content is not the wanted one', async () => {
+        const f = setup(), input = document(attachment({ uri: '', localStatus: 'missing', cloudKey: 'cloudkit:attachment-1', fileHash: hash(LOCAL) }));
+        f.memory.fs.readBytes = async () => { throw new Error('Attachment file exceeds the bridge byte limit'); };
+
+        expect(await f.sync(input, undefined, { phase: 'post-merge' })).toBe(false);
+        expect(f.install).not.toHaveBeenCalled();
+        expect(f.memory.read(TARGET)).toBeUndefined();
     });
 
     it('during a setup check keeps the conflicting target and installer-owned scratch rather than publishing fetched metadata', async () => {
