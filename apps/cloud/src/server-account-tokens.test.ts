@@ -94,6 +94,10 @@ describe('allowlist entries that share an account', () => {
         expectConfigError(`short@${ACCOUNT}`, 'Configured auth token #1 is invalid: tokens must be 20-512 characters');
     });
 
+    test('a plain token with @ in it gets a message that names the @', () => {
+        expectConfigError('a-plain-password-with@in-the-middle', 'A plain token cannot contain "@"');
+    });
+
     test('a conflict across the env sources is refused', () => {
         const dir = newDataDir();
         const tokenFile = join(dir, 'tokens');

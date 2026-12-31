@@ -50,7 +50,7 @@ function parseAllowlistEntry(entry: string, position: number): AllowlistEntry {
     }
     if (!ACCOUNT_KEY_PATTERN.test(accountKey)) {
         throw new AuthTokenConfigError(
-            `Configured auth token #${position} has an invalid account key: use the 64 lowercase hex characters of sha256 of the account's original token.`
+            `Configured auth token #${position} has an invalid account key after "@". A plain token cannot contain "@": use 20-512 letters, numbers, or . _ ~ + / = -. Only to add a token to an existing account, write TOKEN@ACCOUNTKEY, where ACCOUNTKEY is the 64 lowercase hex characters of sha256 of that account's first token.`
         );
     }
     return { token, accountKey, grouped: true };

@@ -127,7 +127,7 @@ Multiple tokens are supported, comma-separated:
 MINDWTR_CLOUD_AUTH_TOKENS=alices-long-random-token,bobs-long-random-token
 ```
 
-Each distinct token gets its own private dataset on the server, so several people can share one instance without seeing each other's data. Devices that should sync together must use the same token. Tokens are 20-512 characters.
+Each distinct token gets its own private dataset on the server, so several people can share one instance without seeing each other's data. Devices that should sync together must use the same token. Tokens are 20-512 characters: letters, numbers, or `. _ ~ + / = -`. A plain token cannot contain `@`. After you change a token, run `docker compose up -d`; a restart alone keeps the old value.
 
 To give several devices their own tokens for one account, write each extra token as `TOKEN@ACCOUNTKEY`. ACCOUNTKEY is the sha256 of the account's first token:
 
@@ -139,7 +139,7 @@ printf %s "$FIRST_TOKEN" | sha256sum | cut -d' ' -f1
 MINDWTR_CLOUD_AUTH_TOKENS=first-long-random-token,mcp-long-random-token@<ACCOUNTKEY>
 ```
 
-To revoke one token, remove its entry and restart. To replace a leaked first token, write the new token as `NEW@<ACCOUNTKEY>` and restart. The account key never changes. The server refuses to start if an `@` entry names an account that does not exist yet.
+To revoke one token, remove its entry and run `docker compose up -d`. To replace a leaked first token, write the new token as `NEW@<ACCOUNTKEY>` and run `docker compose up -d`. The account key never changes. The server refuses to start if an `@` entry names an account that does not exist yet.
 
 `MINDWTR_CLOUD_TOKEN` is still accepted for backward compatibility, but deprecated.
 
