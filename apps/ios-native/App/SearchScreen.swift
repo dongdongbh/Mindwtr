@@ -12,15 +12,15 @@ struct SearchScreen: View {
     private var options: CoreObject { model.searchView.object("filterOptions") }
     private var presentation: CoreObject { options.object("presentation") }
     private var filtersEnabled: Bool { !model.searchFilters.isEmpty && !model.busy && !model.retryNeeded && !model.taskCoversList }
+    private var helpAboveResults: Bool { model.searchQuery.isEmpty && !model.searchView.flag("hasActiveFilters") }
     private var hasSearch: Bool { !model.searchView.text("query").isEmpty || model.searchView.flag("hasActiveFilters") }
 
     var body: some View {
         ZStack(alignment: .bottom) {
             VStack(spacing: 0) {
                 header
-                if !model.searchView.text("query").isEmpty {
-                    Text(model.label("search.helpOperators")).rnFont(12).foregroundStyle(palette.secondary)
-                        .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 16).padding(.top, 8)
+                if helpAboveResults {
+                    operatorHelp.frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 16).padding(.top, 8)
                 }
                 if !model.searchQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                     Button {
@@ -77,6 +77,11 @@ struct SearchScreen: View {
                 await model.refresh()
             }
         }
+    }
+
+    private var operatorHelp: some View {
+        Text(model.label("search.helpOperators")).rnFont(12).foregroundStyle(palette.secondary)
+            .fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("search-operator-help")
     }
 
     private var header: some View {
@@ -187,6 +192,9 @@ struct SearchScreen: View {
                              ? "" : " \"" + model.searchView.text("query") + "\""))
                             .rnFont(16).foregroundStyle(palette.secondary).multilineTextAlignment(.center)
                             .frame(maxWidth: .infinity).padding(32).accessibilityIdentifier("search-empty")
+                        if !helpAboveResults {
+                            operatorHelp.multilineTextAlignment(.center).frame(maxWidth: .infinity).padding(.horizontal, 32)
+                        }
                     }
                 }
             }

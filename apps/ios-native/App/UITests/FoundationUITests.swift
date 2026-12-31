@@ -5048,6 +5048,31 @@ final class FoundationUITests: XCTestCase {
         XCTAssertTrue(chosen.contains("Destination: Kitchen"), chosen)
     }
 
+    func testSearchHelpShowsWhileTheFieldIsEmptyOrNothingWasFound() {
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seedDocument(
+            tasks: (1...12).map { seedTask("paint-\($0)", "Paint wall \($0)", status: "next") }))]
+        app.launch(); defer { app.terminate() }
+        boardEnabled(app.buttons["search-open"], timeout: 30); boardTap(app, "search-open")
+        let input = app.textFields["search-input"], help = app.staticTexts["search-operator-help"]; boardEnabled(input)
+        XCTAssertTrue(help.waitForExistence(timeout: 10)); keepShot(app, "Search with an empty field")
+        input.tap(); input.typeText("Paint")
+        let row = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'search-task-paint-'")).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 15)); XCTAssertFalse(help.exists); keepShot(app, "Search with results")
+
+        XCTAssertTrue(app.keyboards.firstMatch.exists)
+        row.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.98)))
+        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 10), "A drag in the results closes the keyboard")
+
+        input.tap(); input.typeText("zzz")
+        let empty = app.staticTexts["search-empty"]
+        XCTAssertTrue(empty.waitForExistence(timeout: 15)); XCTAssertTrue(help.exists)
+        XCTAssertGreaterThanOrEqual(help.frame.minY, empty.frame.maxY - 0.5); keepShot(app, "Search without a result")
+        boardTap(app, "search-clear")
+        XCTAssertTrue(empty.waitForNonExistence(timeout: 10)); XCTAssertTrue(help.exists)
+        XCTAssertLessThan(help.frame.minY, app.frame.height / 3)
+    }
+
     private func searchHeaderFlow(seed: String, stacked: Bool) {
         let app = uiApp(); app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seed)]
         app.launch(); boardTap(app, "search-open")

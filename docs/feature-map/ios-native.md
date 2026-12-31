@@ -275,6 +275,7 @@ RN's App Intents and Siri code lives in `apps/mobile`; this client compiles only
 ## Search and saved searches
 
 - Reach: Search icon in the screen header. Save the query as a named search. Menu › Saved Searches opens one.
+- Operator hint (`search-operator-help`): shows while the field is empty and no filter is set, and under the message when nothing was found (testSearchHelpShowsWhileTheFieldIsEmptyOrNothingWasFound).
 - Selectors: `search-input`, `search-clear`, `search-close`, `search-filters-open`, `search-save-open`, `saved-search-query`, `saved-search-sort`, `saved-search-group-by-` (+ choice), `saved-search-group-` (+ group id), `saved-search-delete`, `saved-search-write-name`, `saved-search-write-confirm`
 - Code: `apps/ios-native/App/SearchScreen.swift`, `apps/ios-native/App/SavedSearchScreen.swift`
 - Checks: `apps/ios-native/App/UITests/FoundationUITests.swift` (testSearchHeader…, testSearchNamesTheProjectOfEachTask…, testSavedSearch…), `apps/ios-native/Tests/MindwtrNativeCoreTests/CoreHostTests.swift` (testSavedSearchGroupPersistsAcrossHostRestartAndNoGroupingRemovesIt), `packages/core/src/native-host-contract-saved-search.test.ts`

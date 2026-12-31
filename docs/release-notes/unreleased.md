@@ -111,3 +111,4 @@ Changes collected since the latest stable release.
 - Desktop: when Mindwtr cannot read its settings file for a moment, it no longer overwrites it with empty settings. Before, the sync folder, calendar addresses and other settings could be lost. Now the change is not saved, and you can try again.
 - All apps: after you removed an attached file, a device could clean up the same file again at every sync. A computer with WebDAV, Self-Hosted or Dropbox sync went through the whole library each time, for up to 90 days. Now each device cleans up a removed file once.
 - iPhone and iPad: Add Task shows "+ Destination" while no destination is chosen, instead of "Destination: None".
+- iPhone and iPad: Search shows the hint about operators only while the field is empty or nothing was found.
