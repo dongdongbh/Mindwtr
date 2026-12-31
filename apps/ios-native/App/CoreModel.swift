@@ -3069,6 +3069,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         let admission: UUID
         let requestID: String
         var requestJSON: String? = nil
+        var snapshot: EditorDraftSnapshot? = nil
         var dispatched = false
     }
     private var taskAttachmentDownloadOwner: TaskAttachmentDownloadOwner?
@@ -3079,6 +3080,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     #if DEBUG && (targetEnvironment(simulator) || NATIVE_DEVICE_TEST)
     private var taskAttachmentDownloadTestThrowOnce = false
     private var taskAttachmentDownloadTestDelayOnce = false
+    private var taskAttachmentDownloadTestDelayAdoptedOnce = false
     private var taskAttachmentDownloadTestMalformedOnce = false
     #endif
     var taskFileImporterKind: TaskAttachmentPickerKind? { taskFileImportClaim?.kind }
@@ -5904,6 +5906,14 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         taskRecoveryCheckpointedGeneration = snapshot.generation
         taskRecoveryCheckpointError = nil
         taskRecoveryHydrating = false
+        #if DEBUG && (targetEnvironment(simulator) || NATIVE_DEVICE_TEST)
+        if expectedGeneration != nil, taskAttachmentDownloadTestDelayAdoptedOnce {
+            taskAttachmentDownloadTestDelayAdoptedOnce = false
+            await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+                DispatchQueue.main.asyncAfter(deadline: .now() + 8) { continuation.resume() }
+            }
+        }
+        #endif
         try await refreshTaskAttachmentRows(ownedGuard: ownedGuard)
     }
 
@@ -5981,14 +5991,17 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             host === owner.host && taskAttachmentDownloadOwner?.id == owner.id && !settingsSyncRestartRequired
                 && taskPresented && viewedTaskID == owner.taskID && taskRecoverySession == owner.session
         }
-        guard Task.isCancelled, same(), let snapshot = taskRecoverySnapshot, snapshot.sessionID == owner.session,
+        guard Task.isCancelled, same(), let snapshot = taskAttachmentDownloadOwner?.snapshot, snapshot == taskRecoverySnapshot,
               snapshot.generation == taskRecoveryGeneration else { return false }
         return await Task {
             do {
                 try await confirmTaskAttachmentDownloadChangedNothing(owner, snapshot: snapshot, ownedGuard: same)
-                _ = try? await owner.host.call("logLine", argumentsJSON: json(["Native iOS task download left without a change",
-                    #"{"releaseCheck":"v1.4.2/ios-task-download-left","outcome":"kept"}"#]))
-                return same()
+                guard same() else { return false }
+                Task {
+                    _ = try? await owner.host.call("logLine", argumentsJSON: json(["Native iOS task download left without a change",
+                        #"{"releaseCheck":"v1.4.2/ios-task-download-left","outcome":"kept"}"#]))
+                }
+                return true
             } catch { return false }
         }.value
     }
@@ -6030,6 +6043,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 "generation": snapshot.generation, "attachmentId": owner.attachmentID, "identity": owner.identity])
             guard request.utf8.count <= 64 * 1024 else { throw CocoaError(.coderInvalidValue) }
             taskAttachmentDownloadOwner?.requestJSON = request
+            taskAttachmentDownloadOwner?.snapshot = snapshot
             taskAttachmentDownloadOwner?.dispatched = true
             taskAttachmentDownloadUnconfirmedRequest = request
             taskRecoverySaving = true
@@ -9094,6 +9108,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                     projectAttachmentDownloadTestMalformedOnce = arguments.contains("--native-project-download-malformed-reply-once")
                     taskAttachmentDownloadTestThrowOnce = arguments.contains("--native-task-download-command-throw-once")
                     taskAttachmentDownloadTestDelayOnce = arguments.contains("--native-task-download-delay-reply-once")
+                    taskAttachmentDownloadTestDelayAdoptedOnce = arguments.contains("--native-task-download-delay-adopted-once")
                     taskAttachmentDownloadTestMalformedOnce = arguments.contains("--native-task-download-malformed-reply-once")
                     var dropboxFixture: NativeDropboxAuthorization?
                     #if DEBUG && (targetEnvironment(simulator) || NATIVE_DEVICE_TEST)

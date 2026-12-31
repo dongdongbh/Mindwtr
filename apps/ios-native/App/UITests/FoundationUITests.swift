@@ -50088,10 +50088,10 @@ extension FoundationUITests {
 
     private static let taskDraftFile = "41700000-5555-4555-8555-555555555555", taskDraftBytes = Data("Native project file406 bytes\n".utf8)
 
-    private func taskDraftWithMissingFile(arguments: [String] = []) throws -> (XCUIApplication, SelfHostedFixtureServer) {
+    private func taskDraftWithMissingFile(size: Int = FoundationUITests.taskDraftBytes.count, arguments: [String] = []) throws -> (XCUIApplication, SelfHostedFixtureServer) {
         let id = Self.taskDraftFile
         let (app, server) = try appWithItemFromAnotherDevice(seedTask("download-task", "Paint wall", ["attachments": [
-            missingFile(id, "Plan.pdf", Self.taskDraftBytes.count, "12dff9add1e7868c14dbfb005b9be93b7a4b7e70b0b86b92faef926ad686686d")]]),
+            missingFile(id, "Plan.pdf", size, "12dff9add1e7868c14dbfb005b9be93b7a4b7e70b0b86b92faef926ad686686d")]]),
             in: "tasks", arguments: arguments)
         fileSyncLeaveToInbox(app); boardEnabled(app.buttons["task-title-download-task"], timeout: 30)
         boardTap(app, "task-title-download-task"); showTaskForm(app)
@@ -50101,6 +50101,18 @@ extension FoundationUITests {
         let download = app.buttons["task-attachment-download-" + id]
         revealPagedElement(app, download, in: scroll, outerEdge: true); boardEnabled(download)
         return (app, server)
+    }
+
+    func testTooLargeTaskFileSaysSoAndTheDraftStaysOpen() throws {
+        continueAfterFailure = false
+        let (app, server) = try taskDraftWithMissingFile(size: 9_000_000); defer { app.terminate(); server.stop() }
+        let download = app.buttons["task-attachment-download-" + Self.taskDraftFile]; download.tap()
+        let dismiss = app.alerts.buttons["task-attachment-open-dismiss"].firstMatch
+        XCTAssertTrue(dismiss.waitForExistence(timeout: 60)); keepShot(app, "Too large file in a task")
+        XCTAssertTrue(app.alerts.staticTexts["Too large to download here. Open the current version on another device."].firstMatch.exists)
+        dismiss.tap(); XCTAssertTrue(dismiss.waitForNonExistence(timeout: 15)); boardEnabled(download); task337NoRestartGate(app, timeout: 3)
+        let title = editorTextInput(app, "task-editor-title")
+        revealPagedElement(app, title, in: app.scrollViews["task-editor-scroll"], outerEdge: true); XCTAssertEqual(title.value as? String, "Paint wall blue")
     }
 
     func testLeavingTheAppDuringATaskDownloadKeepsTheDraftAndDoesNotAskForARestart() throws {
@@ -50134,15 +50146,25 @@ extension FoundationUITests {
     }
 
     func testLeavingTheAppAfterATaskFileArrivedStillAsksForARestart() throws {
+        try leavingAfterATaskFileArrivedAsksForARestart(hook: "--native-task-download-delay-reply-once")
+    }
+
+    func testLeavingTheAppAfterTheDraftTookATaskFileStillAsksForARestart() throws {
+        try leavingAfterATaskFileArrivedAsksForARestart(hook: "--native-task-download-delay-adopted-once")
+    }
+
+    private func leavingAfterATaskFileArrivedAsksForARestart(hook: String) throws {
         continueAfterFailure = false
-        let (app, server) = try taskDraftWithMissingFile(arguments: ["--native-task-download-delay-reply-once"]); defer { app.terminate(); server.stop() }
+        let (app, server) = try taskDraftWithMissingFile(arguments: [hook]); defer { app.terminate(); server.stop() }
         let id = Self.taskDraftFile, scroll = app.scrollViews["task-editor-scroll"]; server.setFiles(.served(Self.taskDraftBytes))
         app.buttons["task-attachment-download-" + id].tap()
         let loading = app.descendants(matching: .any).matching(identifier: "task-attachment-downloading-" + id).firstMatch
         XCTAssertTrue(loading.waitForExistence(timeout: 10)); RunLoop.current.run(until: Date().addingTimeInterval(2))
-        XCTAssertTrue(loading.exists, "The file is in the draft and its reply is still held back")
+        XCTAssertTrue(loading.exists, "The download has not ended"); XCTAssertFalse(app.buttons["task-editor-save"].isEnabled)
+        let tookFile = app.staticTexts["File editing is active. Save or discard this draft to finish."].firstMatch
+        XCTAssertEqual(tookFile.exists, hook == "--native-task-download-delay-adopted-once"); keepShot(app, "Leaving after " + hook)
         task344BackgroundAndActivate(app); task322RestartGate(app)
-        app.terminate(); app.launchArguments.removeAll { $0 == "--native-task-download-delay-reply-once" }; app.launch()
+        app.terminate(); app.launchArguments.removeAll { $0 == hook }; app.launch()
         let title = editorTextInput(app, "task-editor-title"); boardEnabled(title, timeout: 30); showTaskForm(app)
         revealPagedElement(app, title, in: scroll, outerEdge: true); XCTAssertEqual(title.value as? String, "Paint wall blue")
         revealPagedElement(app, app.buttons["task-attachment-open-" + id], in: scroll, outerEdge: true)
