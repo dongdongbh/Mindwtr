@@ -2,7 +2,7 @@
 
 
 import type { AppData, Attachment } from './types';
-import { applyAttachmentContentStat, type LocalFileStat } from './attachment-change-detection';
+import { applyAttachmentContentStat, claimsNoLocalFile, type LocalFileStat } from './attachment-change-detection';
 import { computeSha256Hex, isSha256Hex } from './attachment-hash';
 import { ATTACHMENTS_DIR_NAME, buildCloudKey, buildFileSyncGenerationCloudKey, correctedFileSyncDownloadKey, extractExtension } from './attachment-paths';
 import { isAttachmentPresenceRepairCandidate, repairMissingRemoteAttachments } from './attachment-presence-repair';
@@ -1099,6 +1099,31 @@ export const createMobileAttachmentBackends = (host: MobileAttachmentBackendsHos
       }
 
 
+      let replacedUri = uri;
+      if (
+        !options.activationProbe
+        && options.phase === 'post-merge'
+        && attachment.cloudKey
+        && attachmentsDir
+        && claimsNoLocalFile(attachment)
+      ) {
+        const unlinkedUri = `${attachmentsDir}${downloadFilename(attachment)}`;
+        const unlinkedSize = (await files.statAttachmentFile(unlinkedUri))?.size;
+        const canSyncUnlinkedFile = unlinkedSize !== undefined
+          && unlinkedSize <= (maxCloudBufferedUploadBytes ?? Number.MAX_SAFE_INTEGER);
+        if (canSyncUnlinkedFile && await adoptVerifiedDownloadTarget(attachment, unlinkedUri)) {
+          await common.refreshBespokeAttachmentDownloadedContentStat(attachment, unlinkedUri);
+          recordPatch(attachment);
+        } else if (canSyncUnlinkedFile) {
+          const unlinkedHash = await files.computeAttachmentFileHash(unlinkedUri);
+          if (unlinkedHash) {
+            remoteWinnerExpectation = { kind: 'present', sha256: unlinkedHash };
+            replacedUri = unlinkedUri;
+          }
+        }
+      }
+
+
       if (remoteWinnerExpectation && attachmentsDir && attachment.cloudKey) {
         if (files.getWebdavDownloadBackoff(attachment.id)) continue;
         try {
@@ -1116,7 +1141,7 @@ export const createMobileAttachmentBackends = (host: MobileAttachmentBackendsHos
           const installed = await common.installAttachmentDownloadBytes(
             attachment,
             attachmentsDir,
-            uri,
+            replacedUri,
             bytes,
             remoteWinnerExpectation,
             options.signal,
@@ -1125,8 +1150,14 @@ export const createMobileAttachmentBackends = (host: MobileAttachmentBackendsHos
             files.logAttachmentWarn(`Skipped remote attachment replacement after a native conflict (${attachment.id})`);
             continue;
           }
+          if (replacedUri !== uri) {
+            attachment.uri = replacedUri;
+            files.logAttachmentInfo('Attachment download replaced a file that no attachment used', {
+              releaseCheck: 'v1.4.2/unlinked-attachment-replaced',
+            });
+          }
           attachment.localStatus = 'available';
-          await common.refreshBespokeAttachmentDownloadedContentStat(attachment, uri);
+          await common.refreshBespokeAttachmentDownloadedContentStat(attachment, replacedUri);
           recordPatch(attachment);
           reportProgress(attachment.id, 'download', bytes.length, bytes.length, 'completed');
         } catch (error) {
