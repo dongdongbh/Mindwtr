@@ -4378,7 +4378,7 @@ final class FoundationUITests: XCTestCase {
         app.terminate()
     }
 
-    func testTaskDownloadDelayedOffReplyRetainsBusyThroughObservedBackgroundUntilRecoveryGate() {
+    func testTaskDownloadDelayedOffReplyRetainsBusyThroughObservedBackgroundThenKeepsTheDraft() {
         continueAfterFailure = false
         let app = uiApp(), library = task364Library(app)
         let title = "Task364 delayed reply draft", notes = title + " exact Notes", checklist = title + " checklist"
@@ -4401,8 +4401,10 @@ final class FoundationUITests: XCTestCase {
         XCTAssertTrue(loading.exists, "Cancel cannot release the retained owner before its awaited reply drains")
         XCTAssertFalse(app.buttons["task-editor-save"].isEnabled)
         XCTAssertFalse(app.buttons["task-view-close"].isEnabled)
-        task322RestartGate(app)
+        XCTAssertTrue(loading.waitForNonExistence(timeout: 30)); task337NoRestartGate(app, timeout: 5)
         XCTAssertFalse(app.alerts.firstMatch.exists, "A revoked reply must not publish the stale Off error")
+        XCTAssertTrue(app.buttons["task-editor-save"].isEnabled)
+        task364AssertDraft(app, title: title, notes: notes, checklist: checklist)
         task364NoFilePresentation(app)
         task364ColdResume(app, library: library, title: title, notes: notes, checklist: checklist)
     }
@@ -46885,11 +46887,12 @@ private final class SelfHostedFixtureServer: @unchecked Sendable {
 
     func stop() { listener.cancel() }
     func setFiles(_ value: Files) { lock.lock(); files = value; lock.unlock() }
-    func addProject(_ project: [String: Any]) throws {
+    func has(_ text: String) -> Bool { lock.lock(); defer { lock.unlock() }; return document.map { String(decoding: $0, as: UTF8.self).contains(text) } ?? false }
+    func add(_ item: [String: Any], to list: String) throws {
         lock.lock(); defer { lock.unlock() }
         var library = try document.map { try JSONSerialization.jsonObject(with: $0) } as? [String: Any]
             ?? ["tasks": [], "projects": [], "sections": [], "areas": [], "people": [], "settings": [String: Any]()]
-        library["projects"] = (library["projects"] as? [Any] ?? []) + [project]
+        library[list] = (library[list] as? [Any] ?? []) + [item]
         document = try JSONSerialization.data(withJSONObject: library); version += 1
     }
     func holdData(_ value: Bool) {
@@ -49990,14 +49993,14 @@ extension FoundationUITests {
         XCTAssertFalse(app.staticTexts["Could not undo date changes. Try again."].exists)
     }
 
-    private func projectWithMissingFiles(_ files: [(id: String, title: String, size: Int)],
-                                         hash: String = String(repeating: "a", count: 64)) throws -> (XCUIApplication, SelfHostedFixtureServer) {
-        let project = seedProject("download-files", "Kitchen", ["attachments": files.map {
-            ["id": $0.id, "kind": "file", "title": $0.title, "uri": "", "size": $0.size, "mimeType": "application/pdf",
-             "cloudKey": "attachments/" + $0.id + ".pdf", "fileHash": hash,
-             "createdAt": Self.seedTimestamp, "updatedAt": Self.seedTimestamp] as [String: Any] }])
+    private func missingFile(_ id: String, _ title: String, _ size: Int, _ hash: String) -> [String: Any] {
+        ["id": id, "kind": "file", "title": title, "uri": "", "size": size, "mimeType": "application/pdf",
+         "cloudKey": "attachments/" + id + ".pdf", "fileHash": hash, "createdAt": Self.seedTimestamp, "updatedAt": Self.seedTimestamp]
+    }
+
+    private func appWithItemFromAnotherDevice(_ item: [String: Any], in list: String, arguments: [String] = []) throws -> (XCUIApplication, SelfHostedFixtureServer) {
         let server = try SelfHostedFixtureServer()
-        let (app, _) = seededApp(seedDocument()); app.launch(); task322OpenSync(app)
+        let (app, _) = seededApp(seedDocument(), arguments: arguments); app.launch(); task322OpenSync(app)
         let option = app.buttons["sync-option-selfhosted"]
         boardEnabled(option, timeout: 30); revealPagedElement(app, option, in: app.scrollViews["sync-screen"])
         boardTap(app, "sync-option-selfhosted")
@@ -50006,9 +50009,16 @@ extension FoundationUITests {
         revealPagedElement(app, app.buttons["sync-save"], in: app.scrollViews["sync-screen"])
         boardTap(app, "sync-save")
         XCTAssertTrue(app.staticTexts["sync-status"].waitForExistence(timeout: 90)); boardEnabled(app.buttons["sync-back"], timeout: 90)
-        XCTAssertTrue(option.isSelected, "Self-Hosted is in use"); try server.addProject(project)
+        XCTAssertTrue(option.isSelected, "Self-Hosted is in use"); try server.add(item, to: list)
         revealPagedElement(app, app.buttons["sync-now"], in: app.scrollViews["sync-screen"]); boardTap(app, "sync-now")
-        boardEnabled(app.buttons["sync-back"], timeout: 90); keepShot(app, "A project from another device")
+        boardEnabled(app.buttons["sync-back"], timeout: 90); keepShot(app, "An item from another device")
+        return (app, server)
+    }
+
+    private func projectWithMissingFiles(_ files: [(id: String, title: String, size: Int)],
+                                         hash: String = String(repeating: "a", count: 64)) throws -> (XCUIApplication, SelfHostedFixtureServer) {
+        let project = seedProject("download-files", "Kitchen", ["attachments": files.map { missingFile($0.id, $0.title, $0.size, hash) }])
+        let (app, server) = try appWithItemFromAnotherDevice(project, in: "projects")
         boardTap(app, "sync-back"); boardTap(app, "settings-back")
         boardEnabled(app.buttons["tab-menu"], timeout: 30); boardTap(app, "tab-menu"); boardTap(app, "menu-projects")
         openProjectWithMissingFiles(app)
@@ -50074,6 +50084,69 @@ extension FoundationUITests {
         XCTAssertFalse(gated, "Leaving the app stops the download and the app goes on")
         XCTAssertFalse(app.alerts.firstMatch.exists, "The app stopped the download itself, so it says nothing")
         server.setFiles(.served(bytes)); downloadAfterAnySync(app, id); keepShot(app, "File downloaded after coming back")
+    }
+
+    private static let taskDraftFile = "41700000-5555-4555-8555-555555555555", taskDraftBytes = Data("Native project file406 bytes\n".utf8)
+
+    private func taskDraftWithMissingFile(arguments: [String] = []) throws -> (XCUIApplication, SelfHostedFixtureServer) {
+        let id = Self.taskDraftFile
+        let (app, server) = try appWithItemFromAnotherDevice(seedTask("download-task", "Paint wall", ["attachments": [
+            missingFile(id, "Plan.pdf", Self.taskDraftBytes.count, "12dff9add1e7868c14dbfb005b9be93b7a4b7e70b0b86b92faef926ad686686d")]]),
+            in: "tasks", arguments: arguments)
+        fileSyncLeaveToInbox(app); boardEnabled(app.buttons["task-title-download-task"], timeout: 30)
+        boardTap(app, "task-title-download-task"); showTaskForm(app)
+        let title = editorTextInput(app, "task-editor-title"), scroll = app.scrollViews["task-editor-scroll"]
+        revealPagedElement(app, title, in: scroll, outerEdge: true); XCTAssertEqual(title.value as? String, "Paint wall")
+        replaceProjectNotesText(title, with: "Paint wall blue")
+        let download = app.buttons["task-attachment-download-" + id]
+        revealPagedElement(app, download, in: scroll, outerEdge: true); boardEnabled(download)
+        return (app, server)
+    }
+
+    func testLeavingTheAppDuringATaskDownloadKeepsTheDraftAndDoesNotAskForARestart() throws {
+        continueAfterFailure = false
+        let (app, server) = try taskDraftWithMissingFile(); defer { app.terminate(); server.stop() }
+        let id = Self.taskDraftFile, title = editorTextInput(app, "task-editor-title"), scroll = app.scrollViews["task-editor-scroll"]
+        let download = app.buttons["task-attachment-download-" + id]; server.setFiles(.held)
+        func titleText() -> String? { revealPagedElement(app, title, in: scroll, outerEdge: true); return title.value as? String }
+        let before = server.heldFiles
+        download.tap()
+        let asked = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in server.heldFiles > before }, object: nil)
+        XCTAssertEqual(XCTWaiter.wait(for: [asked], timeout: 30), .completed, "The download is under way")
+        server.setFiles(.refused); task344BackgroundAndActivate(app)
+        let gated = app.descendants(matching: .any).matching(identifier: "sync-restart-gate").firstMatch.waitForExistence(timeout: 15)
+        keepShot(app, "Back in the task")
+        XCTAssertFalse(gated, "Leaving the app stops the download and the draft stays open")
+        XCTAssertFalse(app.alerts.firstMatch.exists, "The app stopped the download itself, so it says nothing")
+        XCTAssertEqual(titleText(), "Paint wall blue"); XCTAssertFalse(server.has("Paint wall blue"), "Nothing is saved yet")
+        server.setFiles(.served(Self.taskDraftBytes))
+        revealPagedElement(app, download, in: scroll, outerEdge: true); boardEnabled(download); download.tap()
+        XCTAssertTrue(download.waitForNonExistence(timeout: 30)); boardEnabled(app.buttons["task-attachment-open-" + id], timeout: 30)
+        XCTAssertFalse(download.exists, "The next tap downloads the file"); XCTAssertFalse(app.alerts.firstMatch.exists)
+        XCTAssertEqual(titleText(), "Paint wall blue"); keepShot(app, "Task file downloaded after coming back")
+        boardTap(app, "task-editor-save"); XCTAssertTrue(title.waitForNonExistence(timeout: 30))
+        XCTAssertTrue(app.staticTexts["Paint wall blue"].waitForExistence(timeout: 30) || app.buttons["Paint wall blue"].exists)
+        boardTap(app, "task-title-download-task"); showTaskForm(app)
+        XCTAssertEqual(titleText(), "Paint wall blue", "Save keeps the text")
+        revealPagedElement(app, app.buttons["task-attachment-open-" + id], in: scroll, outerEdge: true)
+        XCTAssertFalse(download.exists, "Save keeps the file"); keepShot(app, "Task saved with its file")
+        task337NoRestartGate(app, timeout: 3)
+    }
+
+    func testLeavingTheAppAfterATaskFileArrivedStillAsksForARestart() throws {
+        continueAfterFailure = false
+        let (app, server) = try taskDraftWithMissingFile(arguments: ["--native-task-download-delay-reply-once"]); defer { app.terminate(); server.stop() }
+        let id = Self.taskDraftFile, scroll = app.scrollViews["task-editor-scroll"]; server.setFiles(.served(Self.taskDraftBytes))
+        app.buttons["task-attachment-download-" + id].tap()
+        let loading = app.descendants(matching: .any).matching(identifier: "task-attachment-downloading-" + id).firstMatch
+        XCTAssertTrue(loading.waitForExistence(timeout: 10)); RunLoop.current.run(until: Date().addingTimeInterval(2))
+        XCTAssertTrue(loading.exists, "The file is in the draft and its reply is still held back")
+        task344BackgroundAndActivate(app); task322RestartGate(app)
+        app.terminate(); app.launchArguments.removeAll { $0 == "--native-task-download-delay-reply-once" }; app.launch()
+        let title = editorTextInput(app, "task-editor-title"); boardEnabled(title, timeout: 30); showTaskForm(app)
+        revealPagedElement(app, title, in: scroll, outerEdge: true); XCTAssertEqual(title.value as? String, "Paint wall blue")
+        revealPagedElement(app, app.buttons["task-attachment-open-" + id], in: scroll, outerEdge: true)
+        XCTAssertFalse(app.buttons["task-attachment-download-" + id].exists, "The draft kept the file"); task337NoRestartGate(app, timeout: 3)
     }
 
     func testProjectDownloadDuringASyncSaysToTryAgain() throws {

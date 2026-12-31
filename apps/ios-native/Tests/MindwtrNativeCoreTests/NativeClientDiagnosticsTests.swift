@@ -86,6 +86,7 @@ final class NativeClientDiagnosticsTests: XCTestCase {
             ("Native iOS stopped waiting for a notification answer", [
                 "releaseCheck": "v1.4.2/ios-notification-unanswered", "outcome": "released", "alarms": "reminders", "waitMs": "2100"]),
             ("Native iOS project download ended before its save", ["releaseCheck": "v1.4.2/ios-project-download-ended", "outcome": "left"]),
+            ("Native iOS task download left without a change", ["releaseCheck": "v1.4.2/ios-task-download-left", "outcome": "kept"]),
             ("Native iOS settings waited for sync", ["releaseCheck": "v1.4.1/ios-settings-wait-for-sync"]),
             ("Native iOS alarms checked after leaving", ["releaseCheck": "v1.4.1/ios-reminder-check-on-leave", "outcome": "confirmed", "alarms": "both"]),
             ("Native iOS refused alarms confirmed by a later try", ["releaseCheck": "v1.4.1/ios-reminder-retry", "attempt": "2", "alarms": "reminders"]),

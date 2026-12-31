@@ -27632,6 +27632,8 @@ private final class Engine: @unchecked Sendable {
                                           tokens: ["alarms", "waitMs"])
         case "Native iOS project download ended before its save":
             valid = Self.clientDiagnostic(context, "v1.4.2/ios-project-download-ended", tokens: ["outcome"])
+        case "Native iOS task download left without a change":
+            valid = Self.clientDiagnostic(context, "v1.4.2/ios-task-download-left", fixed: ["outcome": "kept"])
         case "Native iOS settings waited for sync":
             valid = Self.clientDiagnostic(context, "v1.4.1/ios-settings-wait-for-sync")
         case "Native iOS unlocked screen read before startup sync":

@@ -5963,6 +5963,36 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         return (status, resultGeneration.intValue)
     }
 
+    private func confirmTaskAttachmentDownloadChangedNothing(_ owner: TaskAttachmentDownloadOwner, snapshot: EditorDraftSnapshot,
+                                                             ownedGuard: @escaping () -> Bool) async throws {
+        let actual = try await readTaskAttachmentInventory(owner.host, ownedGuard: ownedGuard)
+        guard ownedGuard(), let actual, actual.sessionID == snapshot.sessionID, actual.taskID == snapshot.taskID,
+              actual.generation == snapshot.generation, actual.payloadJSON.utf8.elementsEqual(snapshot.payloadJSON.utf8),
+              taskAttachmentSummary.isEmpty || (taskAttachmentSummary.number("version") == 5
+                && taskAttachmentState == .active
+                && taskAttachmentSummary.object("checkpoint").number("generation") == snapshot.generation) else {
+            throw CocoaError(.coderReadCorrupt)
+        }
+        try await refreshTaskAttachmentRows(ownedGuard: ownedGuard)
+    }
+
+    private func taskAttachmentDownloadLeftNothing(_ owner: TaskAttachmentDownloadOwner) async -> Bool {
+        let same = { [self] in
+            host === owner.host && taskAttachmentDownloadOwner?.id == owner.id && !settingsSyncRestartRequired
+                && taskPresented && viewedTaskID == owner.taskID && taskRecoverySession == owner.session
+        }
+        guard Task.isCancelled, same(), let snapshot = taskRecoverySnapshot, snapshot.sessionID == owner.session,
+              snapshot.generation == taskRecoveryGeneration else { return false }
+        return await Task {
+            do {
+                try await confirmTaskAttachmentDownloadChangedNothing(owner, snapshot: snapshot, ownedGuard: same)
+                _ = try? await owner.host.call("logLine", argumentsJSON: json(["Native iOS task download left without a change",
+                    #"{"releaseCheck":"v1.4.2/ios-task-download-left","outcome":"kept"}"#]))
+                return same()
+            } catch { return false }
+        }.value
+    }
+
     private func performTaskAttachmentDownload(_ owner: TaskAttachmentDownloadOwner) async {
         defer {
             if taskAttachmentDownloadOwner?.id == owner.id {
@@ -6027,12 +6057,14 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 #endif
                 encoded = result
             } catch {
+                if await taskAttachmentDownloadLeftNothing(owner) { taskAttachmentDownloadUnconfirmedRequest = nil; return }
                 requireSettingsSyncRestart(owner.host)
                 if host === owner.host, taskRecoverySession == owner.session, viewedTaskID == owner.taskID { taskAttachmentState = .interrupted }
                 return
             }
             let reply = try validateTaskAttachmentDownloadReply(encoded, owner: owner, generation: snapshot.generation)
             guard current(), taskRecoveryGeneration == snapshot.generation else {
+                if await taskAttachmentDownloadLeftNothing(owner) { taskAttachmentDownloadUnconfirmedRequest = nil; return }
                 requireSettingsSyncRestart(owner.host)
                 return
             }
@@ -6043,15 +6075,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                     throw CocoaError(.coderReadCorrupt)
                 }
             } else {
-                let actual = try await readTaskAttachmentInventory(owner.host, ownedGuard: current)
-                guard current(), let actual, actual.sessionID == snapshot.sessionID, actual.taskID == snapshot.taskID,
-                      actual.generation == snapshot.generation, actual.payloadJSON.utf8.elementsEqual(snapshot.payloadJSON.utf8),
-                      taskAttachmentSummary.isEmpty || (taskAttachmentSummary.number("version") == 5
-                        && taskAttachmentState == .active
-                        && taskAttachmentSummary.object("checkpoint").number("generation") == snapshot.generation) else {
-                    throw CocoaError(.coderReadCorrupt)
-                }
-                try await refreshTaskAttachmentRows(ownedGuard: current)
+                try await confirmTaskAttachmentDownloadChangedNothing(owner, snapshot: snapshot, ownedGuard: current)
                 guard current() else { throw CancellationError() }
             }
             taskAttachmentDownloadUnconfirmedRequest = nil
@@ -6062,8 +6086,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         } catch {
             guard host === owner.host else { return }
             if taskAttachmentDownloadOwner?.dispatched == true {
-
-
+                if await taskAttachmentDownloadLeftNothing(owner) { taskAttachmentDownloadUnconfirmedRequest = nil; return }
                 requireSettingsSyncRestart(owner.host)
                 if taskRecoverySession == owner.session, viewedTaskID == owner.taskID { taskAttachmentState = .interrupted }
             } else if scope() { taskAttachmentError = self.userMessage(error) }
