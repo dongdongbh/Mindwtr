@@ -46850,6 +46850,87 @@ extension FoundationUITests {
 }
 
 
+private final class SelfHostedFixtureServer: @unchecked Sendable {
+    private let listener: NWListener
+    private let queue = DispatchQueue(label: "self-hosted-fixture")
+    private let lock = NSLock()
+    private var document: Data?
+    private var version = 0
+    private var held: [NWConnection] = []
+    private var holdsData = false
+    private var waiting: [(connection: NWConnection, request: [String], body: Data)] = []
+    private var files = Files.refused
+    enum Files { case refused, held, served(Data) }
+    var heldFiles: Int { lock.lock(); defer { lock.unlock() }; return held.count }
+    var heldData: Int { lock.lock(); defer { lock.unlock() }; return waiting.count }
+
+    init() throws {
+        let parameters = NWParameters.tcp
+        parameters.requiredLocalEndpoint = .hostPort(host: "127.0.0.1", port: .any)
+        listener = try NWListener(using: parameters)
+        listener.newConnectionHandler = { [weak self, queue] connection in
+            connection.start(queue: queue); self?.read(connection, Data())
+        }
+    }
+
+    func start() throws -> String {
+        let ready = DispatchSemaphore(value: 0)
+        listener.stateUpdateHandler = { state in
+            switch state { case .ready, .failed: ready.signal(); default: break }
+        }
+        listener.start(queue: queue)
+        guard ready.wait(timeout: .now() + 10) == .success, let port = listener.port?.rawValue else { throw CocoaError(.fileReadUnknown) }
+        return "http://127.0.0.1:\(port)"
+    }
+
+    func stop() { listener.cancel() }
+    func setFiles(_ value: Files) { lock.lock(); files = value; lock.unlock() }
+    func addProject(_ project: [String: Any]) throws {
+        lock.lock(); defer { lock.unlock() }
+        var library = try document.map { try JSONSerialization.jsonObject(with: $0) } as? [String: Any]
+            ?? ["tasks": [], "projects": [], "sections": [], "areas": [], "people": [], "settings": [String: Any]()]
+        library["projects"] = (library["projects"] as? [Any] ?? []) + [project]
+        document = try JSONSerialization.data(withJSONObject: library); version += 1
+    }
+    func holdData(_ value: Bool) {
+        lock.lock(); holdsData = value
+        let released = value ? [] : waiting; if !value { waiting = [] }
+        lock.unlock(); released.forEach { answer($0.connection, $0.request, $0.body) }
+    }
+
+    private func read(_ connection: NWConnection, _ received: Data) {
+        connection.receive(minimumIncompleteLength: 1, maximumLength: 1 << 20) { [weak self] data, _, complete, error in
+            guard let self, let data, !data.isEmpty else { return connection.cancel() }
+            let all = received + data
+            guard let end = all.range(of: Data("\r\n\r\n".utf8)) else { return self.read(connection, all) }
+            let head = String(decoding: all[..<end.lowerBound], as: UTF8.self).components(separatedBy: "\r\n")
+            let length = head.first { $0.lowercased().hasPrefix("content-length:") }
+                .flatMap { Int($0.dropFirst("content-length:".count).trimmingCharacters(in: .whitespaces)) } ?? 0
+            let body = all[end.upperBound...]
+            guard body.count >= length || complete || error != nil else { return self.read(connection, all) }
+            self.answer(connection, head[0].components(separatedBy: " "), Data(body))
+        }
+    }
+
+    private func answer(_ connection: NWConnection, _ request: [String], _ body: Data) {
+        lock.lock(); defer { lock.unlock() }
+        let method = request[0], isFile = request.count > 1 && request[1].contains("/attachments/")
+        if !isFile, holdsData { waiting.append((connection, request, body)); return }
+        var status = "200 OK", reply = Data()
+        if isFile {
+            switch files {
+            case .held where method == "GET": held.append(connection); return
+            case .served(let bytes): reply = bytes
+            default: status = "503 Service Unavailable"
+            }
+        }
+        else if method == "PUT" { document = body; version += 1; reply = Data("{\"ok\":true}".utf8) }
+        else if let document { reply = document } else { status = "404 Not Found" }
+        let head = "HTTP/1.1 \(status)\r\nContent-Type: application/json\r\nETag: \"\(version)\"\r\nContent-Length: \(reply.count)\r\nConnection: close\r\n\r\n"
+        connection.send(content: Data(head.utf8) + (method == "HEAD" ? Data() : reply), completion: .contentProcessed { _ in connection.cancel() })
+    }
+}
+
 private final class LinkTitleFixtureServer: @unchecked Sendable {
     private let listener: NWListener
     private let queue = DispatchQueue(label: "link-title-fixture")
@@ -49909,40 +49990,109 @@ extension FoundationUITests {
         XCTAssertFalse(app.staticTexts["Could not undo date changes. Try again."].exists)
     }
 
-    func testFailedSelfHostedDownloadInAProjectShowsItsMessageAndTheAppGoesOn() {
-        continueAfterFailure = false
-        let hash = String(repeating: "a", count: 64)
-        func file(_ id: String, _ title: String, size: Int) -> [String: Any] {
-            ["id": id, "kind": "file", "title": title, "uri": "", "size": size, "mimeType": "application/pdf", "localStatus": "missing",
-             "cloudKey": "attachments/" + id + ".pdf", "fileHash": hash, "createdAt": Self.seedTimestamp, "updatedAt": Self.seedTimestamp]
-        }
-        let small = "41700000-1111-4111-8111-111111111111", large = "41700000-2222-4222-8222-222222222222"
-        let (app, _) = seededApp(seedDocument(projects: [seedProject("download-offline", "Kitchen",
-            ["attachments": [file(small, "Plan.pdf", size: 2_000), file(large, "Drawings.pdf", size: 9_000_000)]])]))
-        app.launch(); defer { app.terminate() }
-        task322OpenSync(app)
+    private func projectWithMissingFiles(_ files: [(id: String, title: String, size: Int)],
+                                         hash: String = String(repeating: "a", count: 64)) throws -> (XCUIApplication, SelfHostedFixtureServer) {
+        let project = seedProject("download-files", "Kitchen", ["attachments": files.map {
+            ["id": $0.id, "kind": "file", "title": $0.title, "uri": "", "size": $0.size, "mimeType": "application/pdf",
+             "cloudKey": "attachments/" + $0.id + ".pdf", "fileHash": hash,
+             "createdAt": Self.seedTimestamp, "updatedAt": Self.seedTimestamp] as [String: Any] }])
+        let server = try SelfHostedFixtureServer()
+        let (app, _) = seededApp(seedDocument()); app.launch(); task322OpenSync(app)
         let option = app.buttons["sync-option-selfhosted"]
         boardEnabled(option, timeout: 30); revealPagedElement(app, option, in: app.scrollViews["sync-screen"])
         boardTap(app, "sync-option-selfhosted")
-        task322Type(app, "sync-url", "http://127.0.0.1:9/v1/data")
-        task322Type(app, "sync-token", "synthetic-download-offline", secure: true)
+        task322Type(app, "sync-url", try server.start() + "/v1/data")
+        task322Type(app, "sync-token", "synthetic-download-files", secure: true)
         revealPagedElement(app, app.buttons["sync-save"], in: app.scrollViews["sync-screen"])
-        boardTap(app, "sync-save"); boardEnabled(app.buttons["sync-back"], timeout: 60)
+        boardTap(app, "sync-save")
+        XCTAssertTrue(app.staticTexts["sync-status"].waitForExistence(timeout: 90)); boardEnabled(app.buttons["sync-back"], timeout: 90)
+        XCTAssertTrue(option.isSelected, "Self-Hosted is in use"); try server.addProject(project)
+        revealPagedElement(app, app.buttons["sync-now"], in: app.scrollViews["sync-screen"]); boardTap(app, "sync-now")
+        boardEnabled(app.buttons["sync-back"], timeout: 90); keepShot(app, "A project from another device")
         boardTap(app, "sync-back"); boardTap(app, "settings-back")
         boardEnabled(app.buttons["tab-menu"], timeout: 30); boardTap(app, "tab-menu"); boardTap(app, "menu-projects")
-        boardEnabled(app.buttons["project-open-download-offline"], timeout: 30); app.buttons["project-open-download-offline"].tap()
-        boardEnabled(app.buttons["project-actions-menu"], timeout: 30); boardTap(app, "project-details-toggle")
+        openProjectWithMissingFiles(app)
+        return (app, server)
+    }
+
+    private func openProjectWithMissingFiles(_ app: XCUIApplication) {
+        boardEnabled(app.buttons["project-open-download-files"], timeout: 30); app.buttons["project-open-download-files"].tap()
+        boardEnabled(app.buttons["project-actions-menu"], timeout: 30)
+        if app.buttons["project-details-toggle"].value as? String == "Expand" { boardTap(app, "project-details-toggle") }
+    }
+
+    private func downloadAfterAnySync(_ app: XCUIApplication, _ id: String) {
+        let download = app.buttons["project-attachment-download-" + id], dismiss = app.alerts.buttons["project-attachment-open-dismiss"].firstMatch
+        for _ in 0..<6 {
+            revealProjectDownload(app, id).tap()
+            if download.waitForNonExistence(timeout: 15) { break }
+            guard app.alerts.staticTexts["Mindwtr is finishing other work. Try again in a moment."].firstMatch.exists else { break }
+            dismiss.tap(); XCTAssertTrue(dismiss.waitForNonExistence(timeout: 15))
+        }
+        XCTAssertFalse(download.exists, "The next tap downloads the file")
+        XCTAssertTrue(app.buttons["project-attachment-open-" + id].exists, "The file stays in the list")
+        XCTAssertFalse(app.alerts.firstMatch.exists)
+    }
+
+    @discardableResult private func revealProjectDownload(_ app: XCUIApplication, _ id: String) -> XCUIElement {
+        let download = app.buttons["project-attachment-download-" + id]
+        revealPagedElement(app, download, in: app.scrollViews["project-detail-scroll"], outerEdge: true)
+        boardEnabled(download, timeout: 90)
+        return download
+    }
+
+    func testFailedSelfHostedDownloadInAProjectShowsItsMessageAndTheAppGoesOn() throws {
+        continueAfterFailure = false
+        let small = "41700000-1111-4111-8111-111111111111", large = "41700000-2222-4222-8222-222222222222"
+        let (app, server) = try projectWithMissingFiles([(small, "Plan.pdf", 2_000), (large, "Drawings.pdf", 9_000_000)])
+        defer { app.terminate(); server.stop() }
         for id in [small, large, small] {
-            boardEnabled(app.buttons["project-attachment-download-" + id], timeout: 30)
-            task350TapProject(app, "project-attachment-download-" + id)
+            revealProjectDownload(app, id).tap()
             let dismiss = app.alerts.buttons["project-attachment-open-dismiss"].firstMatch
             XCTAssertTrue(dismiss.waitForExistence(timeout: 60), "A failed download gives its message")
-            XCTAssertTrue(app.alerts.staticTexts["Missing file"].firstMatch.exists)
-            let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = "Failed download " + id; shot.lifetime = .keepAlways; add(shot)
+            XCTAssertTrue(app.alerts.staticTexts[id == large ? "Too large to download here. Open the current version on another device." : "Missing file"].firstMatch.exists)
+            keepShot(app, "Failed download " + id)
             dismiss.tap(); XCTAssertTrue(dismiss.waitForNonExistence(timeout: 15))
         }
         XCTAssertFalse(app.descendants(matching: .any).matching(identifier: "sync-restart-gate").firstMatch.exists)
         boardTap(app, "project-back"); boardEnabled(app.textFields["projects-create-title"], timeout: 30)
+    }
+
+    func testLeavingTheAppDuringAProjectDownloadDoesNotAskForARestart() throws {
+        continueAfterFailure = false
+        let id = "41700000-3333-4333-8333-333333333333", bytes = Data("Native project file406 bytes\n".utf8)
+        let (app, server) = try projectWithMissingFiles([(id, "Plan.pdf", bytes.count)],
+            hash: "12dff9add1e7868c14dbfb005b9be93b7a4b7e70b0b86b92faef926ad686686d"); defer { app.terminate(); server.stop() }
+        let download = revealProjectDownload(app, id); server.setFiles(.held)
+        let before = server.heldFiles
+        download.tap()
+        let asked = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in server.heldFiles > before }, object: nil)
+        XCTAssertEqual(XCTWaiter.wait(for: [asked], timeout: 30), .completed, "The download is under way")
+        server.setFiles(.refused); task344BackgroundAndActivate(app)
+        let gated = app.descendants(matching: .any).matching(identifier: "sync-restart-gate").firstMatch.waitForExistence(timeout: 15)
+        keepShot(app, "Back in the app")
+        XCTAssertFalse(gated, "Leaving the app stops the download and the app goes on")
+        XCTAssertFalse(app.alerts.firstMatch.exists, "The app stopped the download itself, so it says nothing")
+        server.setFiles(.served(bytes)); downloadAfterAnySync(app, id); keepShot(app, "File downloaded after coming back")
+    }
+
+    func testProjectDownloadDuringASyncSaysToTryAgain() throws {
+        continueAfterFailure = false
+        let id = "41700000-4444-4444-8444-444444444444", bytes = Data("Native project file406 bytes\n".utf8)
+        let (app, server) = try projectWithMissingFiles([(id, "Plan.pdf", bytes.count)],
+            hash: "12dff9add1e7868c14dbfb005b9be93b7a4b7e70b0b86b92faef926ad686686d"); defer { app.terminate(); server.stop() }
+        boardTap(app, "project-back"); server.holdData(true)
+        boardEnabled(app.buttons["project-focus-download-files"], timeout: 30); app.buttons["project-focus-download-files"].tap()
+        openProjectWithMissingFiles(app); let download = revealProjectDownload(app, id)
+        let syncing = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in server.heldData > 0 }, object: nil)
+        XCTAssertEqual(XCTWaiter.wait(for: [syncing], timeout: 60), .completed, "The change starts a sync by itself")
+        download.tap()
+        let dismiss = app.alerts.buttons["project-attachment-open-dismiss"].firstMatch
+        XCTAssertTrue(dismiss.waitForExistence(timeout: 20)); keepShot(app, "Download during a sync")
+        XCTAssertTrue(app.alerts.staticTexts["Mindwtr is finishing other work. Try again in a moment."].firstMatch.exists)
+        XCTAssertFalse(app.descendants(matching: .any).matching(identifier: "sync-restart-gate").firstMatch.exists)
+        dismiss.tap(); XCTAssertTrue(dismiss.waitForNonExistence(timeout: 15))
+        server.setFiles(.served(bytes)); server.holdData(false); downloadAfterAnySync(app, id)
     }
 
     func testDateUndoKeepsTheStarWhenTheDateChangedAgain() {
