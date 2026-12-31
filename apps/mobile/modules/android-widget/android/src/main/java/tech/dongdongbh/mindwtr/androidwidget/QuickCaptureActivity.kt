@@ -630,7 +630,7 @@ class QuickCaptureActivity : AppCompatActivity() {
           defaultStatus = audioSession.defaultStatus, status = audioSession.captureStatus, destination = destinations[index])
       } catch (error: IOException) {
         Log.w(TAG, "quick capture write failed: ${error.message}")
-        Toast.makeText(this, error.message ?: "Could not save", Toast.LENGTH_SHORT).show()
+        Toast.makeText(this, labels.saveFailed, Toast.LENGTH_SHORT).show()
         if (index > 0) {
           input.setText(titles.drop(index).joinToString("\n"))
           CaptureSyncHeadlessService.start(this)

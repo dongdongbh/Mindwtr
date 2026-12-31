@@ -169,6 +169,7 @@ data class WidgetPayload(
     val linesMore: String = "+{{count}} more",
     val linesCreate: String = "Create tasks",
     val linesOneTask: String = "Create as one task",
+    val saveFailed: String = "Could not save the task.",
   )
 
 
@@ -556,6 +557,7 @@ data class WidgetPayload(
         linesMore = labels.stringOr("linesMore", defaults.quickCapture.linesMore),
         linesCreate = labels.stringOr("linesCreate", defaults.quickCapture.linesCreate),
         linesOneTask = labels.stringOr("linesOneTask", defaults.quickCapture.linesOneTask),
+        saveFailed = labels.stringOr("saveFailed", defaults.quickCapture.saveFailed),
         descriptionPlaceholder = labels.stringOr("descriptionPlaceholder", defaults.quickCapture.descriptionPlaceholder),
         save = labels.stringOr("save", defaults.quickCapture.save),
         cancel = labels.stringOr("cancel", defaults.quickCapture.cancel),

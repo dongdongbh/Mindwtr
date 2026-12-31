@@ -25,6 +25,7 @@ import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowDialog
+import org.robolectric.shadows.ShadowToast
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
@@ -347,5 +348,29 @@ class QuickCaptureActivityTest {
     assertEquals(1, queued().size)
     assertTrue(activity.isFinishing)
     host.pause().stop().destroy()
+  }
+
+  private fun messageOfAFailedSave(quickCapture: JSONObject): String {
+    WidgetPayloadStore.write(context, JSONObject().put("captureDestinations", captureDestinationCatalog()).put("quickCapture", quickCapture).toString())
+    val host = controller().setup()
+    val activity = host.get()
+    queue.deleteRecursively()
+    queue.writeText("Block queue directory creation")
+    activity.findViewById<EditText>(R.id.mindwtr_quick_capture_input).setText("Buy milk")
+    activity.findViewById<Button>(R.id.mindwtr_quick_capture_save).performClick()
+    host.pause().stop().destroy()
+    QuickCaptureAudioSessionStore.clearForTests()
+    return ShadowToast.getTextOfLatestToast()
+  }
+
+  @Test
+  fun aFailedSaveSpeaksTheLanguageOfTheAppAndNeverShowsTheErrorOfTheSystem() {
+    assertEquals("Die Aufgabe konnte nicht gespeichert werden.",
+      messageOfAFailedSave(JSONObject().put("saveFailed", "Die Aufgabe konnte nicht gespeichert werden.")))
+  }
+
+  @Test
+  fun aFailedSaveHasATextWhenTheSavedDataIsOlderThanTheApp() {
+    assertEquals("Could not save the task.", messageOfAFailedSave(JSONObject().put("save", "Save")))
   }
 }
