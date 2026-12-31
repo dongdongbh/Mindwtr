@@ -1,7 +1,9 @@
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 
-const GLOB_ADVISORIES = ["GHSA-3g3m-2fjr-6pw4", "GHSA-qxr8-q827-836c"];
+const GLOB_ADVISORIES = {
+  "GHSA-3g3m-2fjr-6pw4": "14.0.6", "GHSA-qxr8-q827-836c": "14.0.6", "GHSA-ph72-6qx5-m2gq": "15.0.5", "GHSA-w4g8-mp59-hhc3": "15.0.14",
+};
 const MINIMATCH_ADVISORIES = { "GHSA-g3hv-75wg-m249": "11.0.1", "GHSA-c859-jr93-m5j4": "11.0.8" };
 const TAR_ADVISORIES = "tar <8.0.2";
 const MINIMATCH_CONSUMERS = [
@@ -11,7 +13,7 @@ const MINIMATCH_CONSUMERS = [
 ];
 
 export const UPSTREAM_GUARDS = [
-  ...GLOB_ADVISORIES.map((advisory) => ({ advisory, consumer: "@expo/cli", range: "^54.0.20", dependency: "glob", fixed: "14.0.6" })),
+  ...Object.entries(GLOB_ADVISORIES).map(([advisory, fixed]) => ({ advisory, consumer: "@expo/cli", range: "^54.0.20", dependency: "glob", fixed })),
   ...Object.entries(MINIMATCH_ADVISORIES).flatMap(([advisory, fixed]) => MINIMATCH_CONSUMERS
     .map(([consumer, range]) => ({ advisory, consumer, range, dependency: "minimatch", fixed }))),
   { advisory: TAR_ADVISORIES, consumer: "@expo/cli", range: "^54.0.20", dependency: "tar", fixed: "8.0.2" },

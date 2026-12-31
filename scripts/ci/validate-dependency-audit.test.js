@@ -58,10 +58,12 @@ const IMAGE_SIZE_ADVISORIES = ["GHSA-5p2g-fcmc-qvqq", "GHSA-w3rx-r6r6-pgpr"];
 const DEEPMERGE_ADVISORY = "GHSA-gcqx-w48m-w2h4";
 const GLOB_ADVISORY = "GHSA-3g3m-2fjr-6pw4";
 const GLOB_IGNORE_ADVISORY = "GHSA-qxr8-q827-836c";
+const GLOB_CHILD_MATCHES_ADVISORY = "GHSA-ph72-6qx5-m2gq";
+const GLOB_CHILDREN_IGNORED_ADVISORY = "GHSA-w4g8-mp59-hhc3";
 const MINIMATCH_ADVISORY = "GHSA-g3hv-75wg-m249";
 const MINIMATCH_ESCAPE_ADVISORY = "GHSA-c859-jr93-m5j4";
 const TAR_ADVISORIES = Object.keys(AUDIT_EXCEPTIONS.tar.advisories);
-const BUN_ADVISORIES = [...IMAGE_SIZE_ADVISORIES, GLOB_ADVISORY, MINIMATCH_ADVISORY, MINIMATCH_ESCAPE_ADVISORY, ...TAR_ADVISORIES];
+const BUN_ADVISORIES = [...IMAGE_SIZE_ADVISORIES, GLOB_ADVISORY, GLOB_CHILD_MATCHES_ADVISORY, GLOB_CHILDREN_IGNORED_ADVISORY, MINIMATCH_ADVISORY, MINIMATCH_ESCAPE_ADVISORY, ...TAR_ADVISORIES];
 const profiles = {mobile: "apps/mobile", desktop: "apps/desktop", "android-native": "apps/android-native/build-tools"};
 const bunLockText = readFileSync("bun.lock", "utf8");
 const parsedBunLock = (() => {
@@ -284,6 +286,8 @@ const allowedReport = (profile) => {
     vulnerabilities.glob = {name: "glob", severity: "moderate", via: [
       advisory("glob", GLOB_ADVISORY, ">=9.0.0 <13.0.7", "moderate"),
       advisory("glob", GLOB_IGNORE_ADVISORY, ">=13.0.5 <=14.0.5", "moderate"),
+      advisory("glob", GLOB_CHILD_MATCHES_ADVISORY, ">=10.4.0 <=15.0.4", "moderate"),
+      advisory("glob", GLOB_CHILDREN_IGNORED_ADVISORY, ">=9.2.0 <15.0.14", "low"),
       "minimatch",
     ], nodes: ["node_modules/glob"]};
   }
@@ -526,6 +530,8 @@ test("glob, minimatch and tar exceptions name only the reviewed advisories and f
   expect(AUDIT_EXCEPTIONS.glob).toEqual({versions: ["6.0.4", "7.2.3", "10.5.0", "13.0.1", "13.0.6"], advisories: {
     [GLOB_ADVISORY]: {range: ">=9.0.0 <13.0.7", severity: "moderate"},
     [GLOB_IGNORE_ADVISORY]: {range: ">=13.0.5 <=14.0.5", severity: "moderate"},
+    [GLOB_CHILD_MATCHES_ADVISORY]: {range: ">=10.4.0 <=15.0.4", severity: "moderate"},
+    [GLOB_CHILDREN_IGNORED_ADVISORY]: {range: ">=9.2.0 <15.0.14", severity: "low"},
   }});
   expect(AUDIT_EXCEPTIONS.minimatch).toEqual({versions: ["3.1.5", "5.1.8", "9.0.9", "10.2.4", "10.2.6"], advisories: {
     [MINIMATCH_ADVISORY]: {range: ">=7.0.0 <11.0.1", severity: "moderate"},
@@ -542,7 +548,10 @@ test("glob, minimatch and tar exceptions name only the reviewed advisories and f
   expect(upstream.run.trim().endsWith("bun scripts/ci/check-audit-exception-upstreams.js")).toBe(true);
   expect(steps.slice(0, -1).some((step) => /check-audit-exception-upstreams|npm view deepmerge/.test(step.run ?? ""))).toBe(false);
   expect(UPSTREAM_GUARDS.filter((guard) => guard.dependency === "glob").map((guard) => [guard.consumer, guard.fixed, guard.advisory]))
-    .toEqual([["@expo/cli", "14.0.6", GLOB_ADVISORY], ["@expo/cli", "14.0.6", GLOB_IGNORE_ADVISORY]]);
+    .toEqual([
+      ["@expo/cli", "14.0.6", GLOB_ADVISORY], ["@expo/cli", "14.0.6", GLOB_IGNORE_ADVISORY],
+      ["@expo/cli", "15.0.5", GLOB_CHILD_MATCHES_ADVISORY], ["@expo/cli", "15.0.14", GLOB_CHILDREN_IGNORED_ADVISORY],
+    ]);
   const minimatchConsumers = UPSTREAM_GUARDS.filter((guard) => guard.dependency === "minimatch");
   const consumerNames = [
     "eslint", "@eslint/config-array", "@eslint/eslintrc", "glob", "glob", "glob", "@expo/cli", "@expo/fingerprint", "@expo/metro-config",
@@ -576,6 +585,8 @@ test("every locked glob and minimatch consumer in bun.lock sits inside a guarded
   expect(unwatchedLockedVersions(movedLine)).toEqual([
     "@expo/cli@55.0.1 in bun.lock is outside the GHSA-3g3m-2fjr-6pw4 guard ranges ^54.0.20 for glob: move the guard to the locked line.",
     "@expo/cli@55.0.1 in bun.lock is outside the GHSA-qxr8-q827-836c guard ranges ^54.0.20 for glob: move the guard to the locked line.",
+    "@expo/cli@55.0.1 in bun.lock is outside the GHSA-ph72-6qx5-m2gq guard ranges ^54.0.20 for glob: move the guard to the locked line.",
+    "@expo/cli@55.0.1 in bun.lock is outside the GHSA-w4g8-mp59-hhc3 guard ranges ^54.0.20 for glob: move the guard to the locked line.",
     "@expo/cli@55.0.1 in bun.lock is outside the GHSA-g3hv-75wg-m249 guard ranges ^54.0.20 for minimatch: move the guard to the locked line.",
     "@expo/cli@55.0.1 in bun.lock is outside the GHSA-c859-jr93-m5j4 guard ranges ^54.0.20 for minimatch: move the guard to the locked line.",
     "@expo/cli@55.0.1 in bun.lock is outside the tar <8.0.2 guard ranges ^54.0.20 for tar: move the guard to the locked line.",
