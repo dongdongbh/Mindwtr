@@ -20,6 +20,7 @@ class FileJobsTest {
 
     @Test fun aProviderStuckInOpenNeverBlocksTheNextFileCallAndIsClosedOnceItReturns() {
         val filesDir = File(folder.root, "files").apply { File(this, "attachments").mkdirs() }
+        val opening = CountDownLatch(1)
         val release = CountDownLatch(1)
         var closed = false
         val stream = object : InputStream() {
@@ -27,7 +28,7 @@ class FileJobsTest {
             override fun close() { closed = true }
         }
         val files = HostFiles(filesDir, File(folder.root, "cache"), syncDirectory = { }, content = object : HostFiles.ContentSource {
-            override fun open(uri: String): InputStream { release.await(); return stream }
+            override fun open(uri: String): InputStream { opening.countDown(); release.await(); return stream }
             override fun size(uri: String): Long? = null
         })
         val jobs = FileJobs(Executors.newSingleThreadExecutor(), abortReader = files::abortRead, readDone = files::readDone)
@@ -42,6 +43,7 @@ class FileJobsTest {
         assertEquals("the next file call answers while the provider is stuck", "2", first?.first)
         assertTrue(first!!.second.isSuccess)
 
+        assertTrue("the provider is asked for the document", opening.await(5, TimeUnit.SECONDS))
         jobs.abort("1")
         release.countDown()
         val stuck = answers.poll(5, TimeUnit.SECONDS)
