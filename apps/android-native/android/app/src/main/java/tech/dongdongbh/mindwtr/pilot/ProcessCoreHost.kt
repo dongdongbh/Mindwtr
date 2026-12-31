@@ -180,7 +180,7 @@ internal object ProcessCoreHost {
             keyValue, HostFiles(app.filesDir, app.cacheDir, content = AndroidContentSource(app)), installer,
             if (sandbox) SandboxReminders else ReminderAlarms(app, keyValue, checkpointRnState = { if (legacy != null) LegacyRnStoreGuard.checkpointRnState(app.dataDir) }),
             if (sandbox) null else HostWidgets(app) { appState },
-            scheduleBackgroundSync = if (sandbox) null else { on -> CoreWork.scheduleSyncStored(app, on) }, appInfo = aboutAppInfo(),
+            scheduleBackgroundSync = if (sandbox) null else { on -> CoreWork.scheduleSyncStored(app, on) }, appInfo = aboutAppInfo(app.resources.configuration.smallestScreenWidthDp),
             backups = BackupOperations(Workspace.dir(app, "backup-operations", sandbox), if (sandbox) Workspace.dir(app, "snapshots", true) else File(app.filesDir, "snapshots"),
                 maxPlanBytes = DataTransferLimits.MAX_PLAN_BYTES),
             calendars = HostCalendars(app), documents = HostDocuments(app), syncLock = HostSyncLock(app),

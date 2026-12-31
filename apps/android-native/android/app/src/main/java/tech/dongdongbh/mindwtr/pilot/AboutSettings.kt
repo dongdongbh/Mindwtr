@@ -81,7 +81,7 @@ import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 
 
-fun aboutAppInfo(): String {
+fun aboutAppInfo(smallestWidthDp: Int): String {
     val stub = aboutStub(debugProperty("about_stub"))
     return JSONObject()
         .put("appName", BuildConfig.RN_NAME)
@@ -94,6 +94,7 @@ fun aboutAppInfo(): String {
         .put("platform", "android")
         .put("platformVersion", Build.VERSION.SDK_INT)
         .put("osRelease", Build.VERSION.RELEASE ?: "")
+        .put("isPad", isTablet(smallestWidthDp))
         .put("deviceModel", aboutDeviceModel(Build.MANUFACTURER, Build.MODEL))
         .put("feedbackEndpointUrl", aboutFeedbackEndpoint(BuildConfig.BUILD_TYPE, BuildConfig.FEEDBACK_ENDPOINT_URL, stub))
         .put("analyticsHeartbeatUrl", stub?.let { "$it/heartbeat" } ?: BuildConfig.ANALYTICS_HEARTBEAT_URL)
@@ -103,6 +104,8 @@ fun aboutAppInfo(): String {
         .toString()
 }
 
+
+internal fun isTablet(smallestWidthDp: Int): Boolean = smallestWidthDp >= 600
 
 internal fun aboutDeviceModel(manufacturer: String?, model: String?): String =
     listOfNotNull(manufacturer?.trim()?.takeIf { it.isNotEmpty() }, model?.trim()?.takeIf { it.isNotEmpty() }).joinToString(" ")

@@ -33,6 +33,13 @@ class AboutEndpointsTest {
         assertEquals("", aboutDeviceModel(null, null))
     }
 
+    @Test fun aScreenOf600DpOrMoreIsATablet() {
+        assertEquals(false, isTablet(599))
+        assertEquals(true, isTablet(600))
+        assertEquals(true, JSONObject(aboutAppInfo(800)).getBoolean("isPad"))
+        assertEquals(false, JSONObject(aboutAppInfo(411)).getBoolean("isPad"))
+    }
+
     @Test fun thisVariantFollowsTheRule() {
         if (BuildConfig.BUILD_TYPE != "release") assertEquals("", aboutFeedbackEndpoint(BuildConfig.BUILD_TYPE, BuildConfig.FEEDBACK_ENDPOINT_URL, null))
     }
