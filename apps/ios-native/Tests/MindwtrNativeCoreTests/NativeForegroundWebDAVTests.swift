@@ -1331,7 +1331,7 @@ final class NativeForegroundWebDAVTests: XCTestCase {
     }
 
     func testSnoozeDuringASyncIsSavedAndArmed() async throws {
-        let sync = try await alarmsDuringASync()
+        let sync = try await alarmsDuringASync(beforeSync: { _ in try self.addTaskFromAnotherDevice() })
         let request: [String: Any] = ["requestId": UUID().uuidString.lowercased(), "requestedAt": floor(Date().timeIntervalSince1970 * 1000),
             "details": ["title": "Snoozed", "message": "Body", "tag": "task:" + taskID, "play_sound": true, "snooze_interval": 5,
                         "data": ["alarmKey": "task:" + taskID, "taskId": taskID]] as [String: Any]]
@@ -1702,6 +1702,14 @@ final class NativeForegroundWebDAVTests: XCTestCase {
         return Set(rows.compactMap { $0["title"] as? String })
     }
 
+    private func addTaskFromAnotherDevice() throws {
+        var document = try object(String(decoding: try XCTUnwrap(remote.bytes("/sync/data.json")), as: UTF8.self))
+        let at = ISO8601DateFormatter().string(from: Date())
+        document["tasks"] = (document["tasks"] as? [[String: Any]] ?? []) + [["id": UUID().uuidString.lowercased(), "title": "Remote change",
+            "status": "inbox", "tags": [], "contexts": [], "createdAt": at, "updatedAt": at, "rev": 1, "revBy": "remote-fixture"]]
+        remote.seed("/sync/data.json", bytes: Data(try json(document).utf8))
+    }
+
     func testLocalChangeSyncYieldsToATapMidReadAndTheNextSyncKeepsAllThreeChanges() async throws {
         try await seed()
         let setup = core()
@@ -1709,11 +1717,7 @@ final class NativeForegroundWebDAVTests: XCTestCase {
         let host = core()
         _ = try await host.start()
         try await Self.captureTask(host, "Local change before the sync")
-        var document = try object(String(decoding: try XCTUnwrap(remote.bytes("/sync/data.json")), as: UTF8.self))
-        let at = ISO8601DateFormatter().string(from: Date())
-        document["tasks"] = (document["tasks"] as? [[String: Any]] ?? []) + [["id": UUID().uuidString.lowercased(), "title": "Remote change",
-            "status": "inbox", "tags": [], "contexts": [], "createdAt": at, "updatedAt": at, "rev": 1, "revBy": "remote-fixture"]]
-        remote.seed("/sync/data.json", bytes: Data(try json(document).utf8))
+        try addTaskFromAnotherDevice()
 
         let gate = remote.holdNext(method: "GET")
         let sync = Task { try await host.foregroundSync(command: "syncChange", requestJSON: "{}") }
