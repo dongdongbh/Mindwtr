@@ -338,6 +338,7 @@ private fun PushCard(model: InboxViewModel, push: JSONObject) {
                 Detail(target.getString("description"))
                 target.menuText("localHint")?.let { Detail(it, top = 8) }
                 target.menuText("sharedAccountHint")?.let { Detail(it, top = 8) }
+                target.menuText("unavailable")?.let { Detail(it, top = 8) }
             }
             if (target.getBoolean("loading")) Box(Modifier.fillMaxWidth().padding(bottom = 16.dp), contentAlignment = Alignment.Center) { Spinner() }
             else target.menuObjects("options").forEachIndexed { index, option ->

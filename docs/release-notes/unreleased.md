@@ -85,3 +85,4 @@ Changes collected since the latest stable release.
 - Android: at a large text size, the status menu shows the full names again, such as "Someday". Before, five of six names were cut in German. Words also no longer break in the buttons of questions, in the dates window, in Menu, in Process Inbox, and in the heading of a day in the Calendar.
 - Android: at a large text size, the number on the filter button of the Inbox and the step names of the Weekly Review are no longer cut off.
 - Android: the repeat settings of a task now show the next date, for example "If done today, next: Jan 6, 2027."
+- Android: when "Push tasks to calendar" is on but the phone has no calendar that Mindwtr can write to, Settings now says so. Before, the switch was on and nothing happened.
