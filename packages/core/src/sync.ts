@@ -1019,6 +1019,7 @@ export function* mergeAppDataWithStatsPass(local: AppData, incoming: AppData, op
     let filesOnlyHereKept = 0;
     let addressesOfOtherContentReplaced = 0;
     let neverSentEditsKept = 0;
+    let cleanedUpMarksKept = 0;
     const mergeAttachments = (localAttachments?: Attachment[], incomingAttachments?: Attachment[]): Attachment[] | undefined => {
         const hadExplicitAttachments = localAttachments !== undefined || incomingAttachments !== undefined;
         const localList = localAttachments || [];
@@ -1199,7 +1200,10 @@ export function* mergeAppDataWithStatsPass(local: AppData, incoming: AppData, op
                 }
             } else {
                 uri = winnerUri || localUri || incomingUri || '';
-                localStatus = normalizeMissingFileStatus(localStatus, winner.deletedAt);
+                const isCleanedUpHere = Boolean(winner.deletedAt && localAttachment.deletedAt)
+                    && localAttachment.localStatus === 'missing';
+                if (isCleanedUpHere) cleanedUpMarksKept += 1;
+                localStatus = isCleanedUpHere ? 'missing' : normalizeMissingFileStatus(localStatus, winner.deletedAt);
             }
             if ((localStatus === undefined || localStatus === null) && !!sanitizeMergedAttachmentUri(uri)) {
                 localStatus = 'available';
@@ -1350,6 +1354,12 @@ export function* mergeAppDataWithStatsPass(local: AppData, incoming: AppData, op
         logInfo('Sync kept a file that only this device has', {
             scope: 'sync', force: true,
             context: { releaseCheck: 'v1.4.2/only-copy-kept', count: filesOnlyHereKept },
+        });
+    }
+    if (cleanedUpMarksKept > 0) {
+        logInfo('Sync merge kept the mark of removed files that are already cleaned up', {
+            scope: 'sync',
+            context: { releaseCheck: 'v1.4.2/removed-file-cleaned-once', count: cleanedUpMarksKept },
         });
     }
     if (neverSentEditsKept > 0) {

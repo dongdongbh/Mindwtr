@@ -3141,6 +3141,34 @@ describe('runSharedSyncCycle', () => {
             expect(bundle.harness.fastStates.size).toBe(0);
         });
 
+        it.each([
+            ['webdav', 'task'], ['webdav', 'project'], ['file', 'task'], ['file', 'project'],
+        ] as const)('cleans up a removed file once, then writes and saves nothing (%s, %s)', async (backend, owner) => {
+            const local = localWithTombstone(owner), cleanUp = cleanupHook();
+            const runAttachmentCleanup = vi.fn(async (data: AppData) => ({ ...await cleanUp(data), invalidateFastSyncState: true }));
+            const bundle = createHarness({
+                local, remote: toRemoteSyncDocument(cloneAppData(local)), backend,
+                fastSyncScope: backend === 'file' ? null : `scope-cleanup-settles-${owner}`, hooks: { runAttachmentCleanup },
+            });
+            const syncAgain = async () => {
+                bundle.harness.inMemory = cloneAppData(bundle.harness.persisted);
+                return bundle.run();
+            };
+            await bundle.run();
+            await syncAgain();
+            expect(runAttachmentCleanup).toHaveBeenCalledTimes(1);
+            vi.mocked(bundle.storage.persistLocal).mockClear();
+            vi.mocked(bundle.io.writeRemote).mockClear();
+            vi.mocked(bundle.io.readRemote).mockClear();
+
+            for (let round = 0; round < 5; round += 1) expect((await syncAgain()).success).toBe(true);
+
+            expect(runAttachmentCleanup).toHaveBeenCalledTimes(1);
+            expect(bundle.io.writeRemote).not.toHaveBeenCalled();
+            expect(bundle.storage.persistLocal).not.toHaveBeenCalled();
+            expect(bundle.io.readRemote).toHaveBeenCalledTimes(backend === 'file' ? 5 : 0);
+        });
+
         it('keeps fresh cleanup eligible when its fixed diagnostic throws', async () => {
             const local = localWithTombstone('task'), runAttachmentCleanup = cleanupHook();
             const bundle = createHarness({
