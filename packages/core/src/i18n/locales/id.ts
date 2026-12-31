@@ -1104,6 +1104,7 @@ export const idOverrides: Record<string, string> = {
     'calendar.more': 'lainnya',
     'calendar.time': 'Waktu',
     'calendar.invalidTime': '“{{time}}” bukan waktu yang valid, jadi tidak disimpan.',
+    'calendar.invalidDate': "Tanggal ini tidak valid. Gunakan format {{format}}.",
     'calendar.items': 'item',
     'calendar.tasks': 'Tugas',
     'calendar.scheduleHelp': 'Cari tugas dan tentukan waktu kalendernya.',

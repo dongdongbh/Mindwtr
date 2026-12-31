@@ -958,6 +958,7 @@ export const frOverrides: Record<string, string> = {
         'calendar.more': 'Plus',
         'calendar.time': 'Temps',
         'calendar.invalidTime': '« {{time}} » n’est pas une heure valide et n’a donc pas été enregistrée.',
+        'calendar.invalidDate': "Cette date n’est pas valide. Utilisez le format {{format}}.",
         'calendar.items': 'Éléments',
         'calendar.tasks': 'Tâches',
         'calendar.scheduleHelp': 'Chercher une tâche et la planifier dans le calendrier.',

@@ -1842,6 +1842,7 @@ export const nlOverrides: Record<string, string> = {
     "calendar.title": "Kalender",
     "calendar.time": "Tijd",
     "calendar.invalidTime": "“{{time}}” is geen geldige tijd en is daarom niet opgeslagen.",
+    "calendar.invalidDate": "Deze datum is niet geldig. Gebruik de notatie {{format}}.",
     "calendar.items": "items",
     "calendar.tasks": "Taken",
     "calendar.scheduleHelp": "Zoek een taak en stel de tijd in de kalender in.",

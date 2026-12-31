@@ -1115,6 +1115,7 @@ export const faOverrides: Record<string, string> = {
         'calendar.more': 'مورد دیگر',
         'calendar.time': 'زمان',
         'calendar.invalidTime': '«{{time}}» ساعت معتبری نیست، بنابراین ذخیره نشد.',
+        'calendar.invalidDate': "این تاریخ معتبر نیست. از قالب {{format}} استفاده کنید.",
         'calendar.items': 'مورد',
         'calendar.tasks': 'کارها',
         'calendar.scheduleHelp': 'یک کار را پیدا کرده و زمان تقویمی آن را تنظیم کنید.',

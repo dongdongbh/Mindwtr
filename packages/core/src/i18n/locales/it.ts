@@ -2914,6 +2914,7 @@ export const itOverrides: Record<string, string> = {
     "recurrence.nextCalendarPreview": "Prossima data",
         'calendar.time': 'Ora',
         'calendar.invalidTime': '“{{time}}” non è un orario valido, quindi non è stato salvato.',
+        'calendar.invalidDate': "Questa data non è valida. Usa il formato {{format}}.",
         'calendar.items': 'Elementi',
         'calendar.tasks': 'Attività',
         "calendar.scheduleHelp": "Trova un’attività e imposta il suo orario nel calendario.",

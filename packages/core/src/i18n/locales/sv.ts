@@ -1110,6 +1110,7 @@ export const svOverrides: Record<string, string> = {
         'calendar.more': 'fler',
         'calendar.time': 'Tid',
         'calendar.invalidTime': '”{{time}}” är inte en giltig tid, så den sparades inte.',
+        'calendar.invalidDate': "Datumet är inte giltigt. Använd formatet {{format}}.",
         'calendar.items': 'poster',
         'calendar.tasks': 'Uppgifter',
         'calendar.scheduleHelp': 'Hitta en uppgift och ange dess kalendertid.',

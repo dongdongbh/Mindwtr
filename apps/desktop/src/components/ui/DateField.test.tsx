@@ -16,6 +16,7 @@ import { EditorPopoverContext } from './editor-popover-context';
 
 const translations: Record<string, string> = {
     'calendar.date': 'Date',
+    'calendar.invalidDate': 'This date is not valid. Use the format {{format}}.',
     'calendar.nextMonth': 'Next month',
     'calendar.prevMonth': 'Previous month',
     'common.clear': 'Clear',
@@ -480,7 +481,7 @@ describe('DateField', () => {
         await act(() => new Promise((resolve) => window.setTimeout(resolve, 0)));
         expect(screen.queryByRole('alert')).not.toBeInTheDocument();
         fireEvent.pointerUp(document.body);
-        expect(await screen.findByRole('alert')).toHaveTextContent('MM/DD/YYYY');
+        expect(await screen.findByRole('alert')).toHaveTextContent('Due: This date is not valid. Use the format MM/DD/YYYY.');
     });
 
     it('leaves a repeat end that has a time as it is when nothing was typed', async () => {

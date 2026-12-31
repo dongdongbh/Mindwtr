@@ -101,7 +101,7 @@ describe('PromptModal typed date', () => {
         expect(onConfirm).not.toHaveBeenCalled();
         expect(date).toHaveFocus();
         expect(date).toHaveValue('13/45/26');
-        expect(screen.getByRole('alert')).toHaveTextContent('MM/DD/YYYY');
+        expect(screen.getByRole('alert')).toHaveTextContent('calendar.invalidDate');
     });
 });
 

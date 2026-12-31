@@ -2542,6 +2542,7 @@ export const ptOverrides: Record<string, string> = {
     "filters.remove": "Remover filtro",
     "calendar.time": "Horário",
     "calendar.invalidTime": "“{{time}}” não é um horário válido, por isso não foi salvo.",
+    "calendar.invalidDate": "Esta data não é válida. Use o formato {{format}}.",
     "calendar.items": "itens",
     "calendar.tasks": "Tarefas",
     "calendar.scheduleHelp": "Encontre uma tarefa e defina o horário dela no calendário.",

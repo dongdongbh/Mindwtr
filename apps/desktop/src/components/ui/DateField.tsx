@@ -6,6 +6,7 @@ import {
     formatCalendarInputDate,
     getCalendarDayOfMonth,
     getCalendarMonthIndex,
+    formatI18nTemplate,
     getDateFormattingConfig,
     getQuickDate,
     getShortWeekdayLabels,
@@ -586,7 +587,8 @@ export function DateField({
             </div>
             {announceInvalid && (
                 <span role="alert" className="text-xs text-destructive">
-                    {`${dateAriaLabel}: ${getDateInputPlaceholder(dateInputOrder)}`}
+                    <span className="sr-only">{`${dateAriaLabel}: `}</span>
+                    {formatI18nTemplate(t('calendar.invalidDate'), { format: getDateInputPlaceholder(dateInputOrder) })}
                 </span>
             )}
             {calendarVisible && (

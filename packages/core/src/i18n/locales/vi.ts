@@ -895,6 +895,7 @@ export const viOverrides: Record<string, string> = {
         'calendar.more': 'thêm',
         'calendar.time': 'Thời gian',
         'calendar.invalidTime': '“{{time}}” không phải là giờ hợp lệ nên không được lưu.',
+        'calendar.invalidDate': "Ngày này không hợp lệ. Hãy dùng định dạng {{format}}.",
         'calendar.items': 'mục',
         'calendar.tasks': 'Nhiệm vụ',
         'calendar.scheduleHelp': 'Tìm nhiệm vụ và đặt thời gian lịch.',

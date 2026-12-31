@@ -1131,6 +1131,7 @@ export const jaOverrides: Record<string, string> = {
         'calendar.more': '件',
         'calendar.time': '時刻',
         'calendar.invalidTime': '「{{time}}」は正しい時刻ではないため、保存されませんでした。',
+        'calendar.invalidDate': "この日付は正しくありません。{{format}} の形式で入力してください。",
         'calendar.items': '件',
         'calendar.tasks': 'タスク',
         'calendar.scheduleHelp': 'タスクを探して、カレンダー上の時間を決めます。',

@@ -776,6 +776,7 @@ export const arOverrides: Record<string, string> = {
         'calendar.more': 'المزيد',
         'calendar.time': 'الوقت',
         'calendar.invalidTime': '“{{time}}” ليس وقتًا صالحًا، لذلك لم يُحفظ.',
+        'calendar.invalidDate': "هذا التاريخ غير صالح. استخدم التنسيق {{format}}.",
         'calendar.items': 'العناصر',
         'calendar.tasks': 'المهام',
         'calendar.scheduleHelp': 'اختر مهمة وجدولها في التقويم.',

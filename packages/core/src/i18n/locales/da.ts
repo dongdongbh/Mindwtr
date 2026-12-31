@@ -1104,6 +1104,7 @@ export const daOverrides: Record<string, string> = {
     'calendar.more': 'mere',
     'calendar.time': 'Tid',
     'calendar.invalidTime': '”{{time}}” er ikke et gyldigt klokkeslæt, så det blev ikke gemt.',
+    'calendar.invalidDate': "Datoen er ikke gyldig. Brug formatet {{format}}.",
     'calendar.items': 'genstande',
     'calendar.tasks': 'Opgaver',
     'calendar.scheduleHelp': 'Find en opgave, og indstil dens kalendertid.',

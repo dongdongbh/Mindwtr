@@ -1098,6 +1098,7 @@ export const ukOverrides: Record<string, string> = {
     "calendar.more": "більше",
     "calendar.time": "Час",
     "calendar.invalidTime": "«{{time}}» — неправильний час, тому його не збережено.",
+    "calendar.invalidDate": "Ця дата неправильна. Використовуйте формат {{format}}.",
     "calendar.items": "елементи",
     "calendar.tasks": "Завдання",
     "calendar.scheduleHelp": "Знайдіть завдання та встановіть його календарний час.",

@@ -2488,6 +2488,7 @@ export const trOverrides: Record<string, string> = {
     "filters.remove": "Filtreyi kaldır",
     "calendar.time": "Saat",
     "calendar.invalidTime": "“{{time}}” geçerli bir saat değil, bu yüzden kaydedilmedi.",
+    "calendar.invalidDate": "Bu tarih geçerli değil. {{format}} biçimini kullanın.",
     "calendar.items": "öğe",
     "calendar.tasks": "Görevler",
     "calendar.scheduleHelp": "Bir görev bulun ve takvim saatini ayarlayın.",

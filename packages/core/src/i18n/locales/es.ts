@@ -1081,6 +1081,7 @@ export const esOverrides: Record<string, string> = {
 'calendar.more': "más",
 'calendar.time': "Hora",
 'calendar.invalidTime': '«{{time}}» no es una hora válida, así que no se guardó.',
+'calendar.invalidDate': "Esta fecha no es válida. Usa el formato {{format}}.",
 'calendar.items': "elementos",
 'calendar.tasks': "Tareas",
 'calendar.scheduleHelp': "Busca una tarea y define su hora en el calendario.",

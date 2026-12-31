@@ -1089,6 +1089,7 @@ export const huOverrides: Record<string, string> = {
     'calendar.more': 'további',
     'calendar.time': 'Idő',
     'calendar.invalidTime': 'A(z) „{{time}}” nem érvényes időpont, ezért nem lett elmentve.',
+    'calendar.invalidDate': "Ez a dátum érvénytelen. Használja ezt a formátumot: {{format}}.",
     'calendar.items': 'elem',
     'calendar.tasks': 'Feladatok',
     'calendar.scheduleHelp': 'Keressen egy feladatot, és állítsa be a naptáridőpontját.',

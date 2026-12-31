@@ -869,6 +869,7 @@ export const csOverrides: Record<string, string> = {
         'calendar.more': 'více',
         'calendar.time': 'Čas',
         'calendar.invalidTime': '„{{time}}“ není platný čas, proto se neuložil.',
+        'calendar.invalidDate': "Toto datum není platné. Použijte formát {{format}}.",
         'calendar.items': 'položek',
         'calendar.tasks': 'Úkoly',
         'calendar.scheduleHelp': 'Najděte úkol a nastavte mu čas v kalendáři.',

@@ -1129,6 +1129,7 @@ const labels = {
         'calendar.more': 'more',
         'calendar.time': 'Time',
         'calendar.invalidTime': '“{{time}}” is not a valid time, so it was not saved.',
+        'calendar.invalidDate': "This date is not valid. Use the format {{format}}.",
         'calendar.items': 'items',
         'calendar.tasks': 'Tasks',
         'calendar.scheduleHelp': 'Find a task and set its calendar time.',
