@@ -8,7 +8,7 @@ import XCTest
 
 private final class ProjectDownloadHTTPState: @unchecked Sendable {
     let lock = NSLock()
-    var bytes = Data(), status = 200
+    var bytes = Data(), status = 200, offline = false
     var expectedAuthorization = "Bearer synthetic-token-405"
     var duringGET: (() -> Void)?
     private var requests = 0, unexpected = 0
@@ -33,7 +33,9 @@ private final class ProjectDownloadHTTPProtocol: URLProtocol {
     override func startLoading() {
         Self.lock.lock(); let state = Self.states[request.url?.host ?? ""]
         if state == nil { Self.unknown += 1 }; Self.lock.unlock()
-        guard let state, let bytes = state.reply(request), let url = request.url else { client?.urlProtocol(self, didFailWithError: URLError(.cannotConnectToHost)); return }
+        guard let state, let bytes = state.reply(request), !state.offline, let url = request.url else {
+            client?.urlProtocol(self, didFailWithError: URLError(state?.offline == true ? .notConnectedToInternet : .cannotConnectToHost)); return
+        }
         client?.urlProtocol(self, didReceive: HTTPURLResponse(url: url, statusCode: state.status, httpVersion: "HTTP/1.1", headerFields: ["Content-Length": String(bytes.count)])!, cacheStoragePolicy: .notAllowed)
         client?.urlProtocol(self, didLoad: bytes); client?.urlProtocolDidFinishLoading(self)
     }
@@ -151,6 +153,10 @@ final class ProjectFileDownloadHostTests: XCTestCase {
     }
     private func refused(_ work: () async throws -> Void, file: StaticString = #filePath, line: UInt = #line) async {
         do { try await work(); XCTFail("Expected refusal", file: file, line: line) } catch {}
+    }
+    private func unavailable(_ core: CoreHost, _ input: String, _ name: String) async throws {
+        let response = try object(await core.foregroundSync(command: "projectAttachmentDownload", requestJSON: input))
+        XCTAssertEqual((response["value"] as? [String: Any])?["status"] as? String, "unavailable", name)
     }
     private func sourceURL(_ state: [String: Any]) throws -> URL {
         let source = try XCTUnwrap(state["source"] as? [String: Any]); return try XCTUnwrap(URL(string: XCTUnwrap(source["sourceURI"] as? String)))
@@ -561,6 +567,56 @@ final class ProjectFileDownloadHostTests: XCTestCase {
         XCTAssertNil(try selected()["size"]); XCTAssertEqual(try Data(contentsOf: target), bytes)
     }
 
+    private func assertFailedDownloadLeavesTheAppWorking(_ core: CoreHost, _ name: String, downloads: Int) async throws {
+        let input = try await request(core), before = try rows(), count = remote.counts[0]
+        do {
+            let response = try object(await core.foregroundSync(command: "projectAttachmentDownload", requestJSON: input))
+            let value = try XCTUnwrap(response["value"] as? [String: Any])
+            XCTAssertEqual(value["status"] as? String, "unavailable", name); XCTAssertEqual(value["message"] as? String, "Missing file", name)
+            XCTAssertTrue(value["update"] is NSNull, name)
+        } catch { XCTFail("\(name): the app must get an answer, not \(error.localizedDescription)") }
+        XCTAssertEqual(remote.counts, [count + downloads, 0], name); XCTAssertEqual(try rows(), before, name); XCTAssertEqual(try cacheFiles(), [], name)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: target.path), name); XCTAssertFalse(FileManager.default.fileExists(atPath: journal.path), name)
+        let title = "Saved after " + name, opened = try object(await core.call("captureOpen")), options = try XCTUnwrap(opened["options"])
+        _ = try await core.call("captureSubmit", argumentsJSON: json([json(["text": title, "options": options,
+            "captureId": UUID().uuidString.lowercased(), "openAfterSave": false])]))
+        XCTAssertTrue(try sql("SELECT title FROM tasks").contains(title), name)
+    }
+
+    func testFailedDownloadGivesItsMessageAndASecondTapWorks() async throws {
+        for backend in ["cloud", "webdav"] {
+            for failure in ["offline", "503"] {
+                let name = backend + " " + failure
+                scenario(name); if backend == "webdav" { try await seedWebDAV416() } else { try await seed() }
+                remote.offline = failure == "offline"; remote.status = failure == "503" ? 503 : 200
+                let core = host(); _ = try await core.start()
+                try await assertFailedDownloadLeavesTheAppWorking(core, name, downloads: 3)
+                remote.offline = false; remote.status = 200
+                let input = try await request(core)
+                let second = try object(await core.foregroundSync(command: "projectAttachmentDownload", requestJSON: input))
+                XCTAssertEqual((second["value"] as? [String: Any])?["status"] as? String, "available", name)
+                XCTAssertEqual(try Data(contentsOf: target), bytes, name)
+                await core.close(); remote.expectedAuthorization = "Bearer synthetic-token-405"
+            }
+        }
+    }
+
+    func testDownloadOfAFileOverTheSizeLimitGivesItsMessageWithoutARequest() async throws {
+        for backend in ["cloud", "webdav"] {
+            scenario("large " + backend); if backend == "webdav" { try await seedWebDAV416() } else { try await seed() }
+            try changeSelected { $0["size"] = 8_388_609 }
+            let core = host(); _ = try await core.start()
+            try await assertFailedDownloadLeavesTheAppWorking(core, "large " + backend, downloads: 0)
+            await core.close(); remote.expectedAuthorization = "Bearer synthetic-token-405"
+        }
+        scenario("large dropbox"); try await seed(); try dropboxSelectedSettings()
+        try changeSelected { $0["size"] = 8_388_609 }
+        let fixture = NativeDropboxSelectedHTTPFixture(path: "/attachments/" + attachmentID + ".txt", bytes: bytes)
+        let core = try dropboxSelectedHost(fixture); _ = try await core.start()
+        try await assertFailedDownloadLeavesTheAppWorking(core, "large dropbox", downloads: 0)
+        XCTAssertEqual(fixture.counts, [0, 0, 0]); await core.close()
+    }
+
     func testIncompleteHashSizeCapAndUnavailableRefusalsLeaveNoQueuedProgressDebt() async throws {
         for failure in ["incomplete", "hash", "size", "cap", "unavailable"] {
             scenario(failure); try await seed()
@@ -571,7 +627,8 @@ final class ProjectFileDownloadHostTests: XCTestCase {
             if failure == "unavailable" { remote.status = 404 }
             let core = host(); _ = try await core.start(); try await selectNoAreaFilter(core)
             let input = try await request(core), before = try rows(), config = try Data(contentsOf: manifest), count = remote.counts[0]
-            await refused { _ = try await core.foregroundSync(command: "projectAttachmentDownload", requestJSON: input) }
+            if failure == "incomplete" { await refused { _ = try await core.foregroundSync(command: "projectAttachmentDownload", requestJSON: input) } }
+            else { try await unavailable(core, input, failure) }
             XCTAssertEqual(remote.counts[0], count + (failure == "incomplete" ? 0 : 1)); XCTAssertEqual(try rows(), before); XCTAssertEqual(try Data(contentsOf: manifest), config)
             XCTAssertEqual(try cacheFiles(), []); XCTAssertFalse(FileManager.default.fileExists(atPath: target.path)); XCTAssertFalse(FileManager.default.fileExists(atPath: journal.path))
             try await noProgressDebt(core, expectedRows: before); await core.close()
@@ -789,7 +846,8 @@ final class ProjectFileDownloadHostTests: XCTestCase {
             faults.secretStatus = { operation, _ in XCTAssertEqual(operation, "get"); return errSecItemNotFound }
             let core = host(faults: faults); _ = try await core.start(); try await selectNoAreaFilter(core)
             let input = try await request(core), before = try rows(), other = try others(), configuration = try Data(contentsOf: manifest)
-            await refused { _ = try await core.foregroundSync(command: "projectAttachmentDownload", requestJSON: input) }
+            if name == "no-key-posture" { await refused { _ = try await core.foregroundSync(command: "projectAttachmentDownload", requestJSON: input) } }
+            else { try await unavailable(core, input, name) }
             XCTAssertEqual(remote.counts, [count + downloads, 0], name); XCTAssertEqual(remote.bytes, ciphertext)
             XCTAssertEqual(operations, Array(repeating: "aesGcmOpen", count: attempts), name)
             try assertUnpublished(before, other, configuration)

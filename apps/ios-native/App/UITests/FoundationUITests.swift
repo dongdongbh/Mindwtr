@@ -49847,6 +49847,42 @@ extension FoundationUITests {
         XCTAssertFalse(app.staticTexts["Could not undo date changes. Try again."].exists)
     }
 
+    func testFailedSelfHostedDownloadInAProjectShowsItsMessageAndTheAppGoesOn() {
+        continueAfterFailure = false
+        let hash = String(repeating: "a", count: 64)
+        func file(_ id: String, _ title: String, size: Int) -> [String: Any] {
+            ["id": id, "kind": "file", "title": title, "uri": "", "size": size, "mimeType": "application/pdf", "localStatus": "missing",
+             "cloudKey": "attachments/" + id + ".pdf", "fileHash": hash, "createdAt": Self.seedTimestamp, "updatedAt": Self.seedTimestamp]
+        }
+        let small = "41700000-1111-4111-8111-111111111111", large = "41700000-2222-4222-8222-222222222222"
+        let (app, _) = seededApp(seedDocument(projects: [seedProject("download-offline", "Kitchen",
+            ["attachments": [file(small, "Plan.pdf", size: 2_000), file(large, "Drawings.pdf", size: 9_000_000)]])]))
+        app.launch(); defer { app.terminate() }
+        task322OpenSync(app)
+        let option = app.buttons["sync-option-selfhosted"]
+        boardEnabled(option, timeout: 30); revealPagedElement(app, option, in: app.scrollViews["sync-screen"])
+        boardTap(app, "sync-option-selfhosted")
+        task322Type(app, "sync-url", "http://127.0.0.1:9/v1/data")
+        task322Type(app, "sync-token", "synthetic-download-offline", secure: true)
+        revealPagedElement(app, app.buttons["sync-save"], in: app.scrollViews["sync-screen"])
+        boardTap(app, "sync-save"); boardEnabled(app.buttons["sync-back"], timeout: 60)
+        boardTap(app, "sync-back"); boardTap(app, "settings-back")
+        boardEnabled(app.buttons["tab-menu"], timeout: 30); boardTap(app, "tab-menu"); boardTap(app, "menu-projects")
+        boardEnabled(app.buttons["project-open-download-offline"], timeout: 30); app.buttons["project-open-download-offline"].tap()
+        boardEnabled(app.buttons["project-actions-menu"], timeout: 30); boardTap(app, "project-details-toggle")
+        for id in [small, large, small] {
+            boardEnabled(app.buttons["project-attachment-download-" + id], timeout: 30)
+            task350TapProject(app, "project-attachment-download-" + id)
+            let dismiss = app.alerts.buttons["project-attachment-open-dismiss"].firstMatch
+            XCTAssertTrue(dismiss.waitForExistence(timeout: 60), "A failed download gives its message")
+            XCTAssertTrue(app.alerts.staticTexts["Missing file"].firstMatch.exists)
+            let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = "Failed download " + id; shot.lifetime = .keepAlways; add(shot)
+            dismiss.tap(); XCTAssertTrue(dismiss.waitForNonExistence(timeout: 15))
+        }
+        XCTAssertFalse(app.descendants(matching: .any).matching(identifier: "sync-restart-gate").firstMatch.exists)
+        boardTap(app, "project-back"); boardEnabled(app.textFields["projects-create-title"], timeout: 30)
+    }
+
     func testDateUndoKeepsTheStarWhenTheDateChangedAgain() {
         let app = dateUndoWithAFullFocusApp(); defer { app.terminate() }
         projectOrganizeSearchTask(app, "limit-first"); editorOpenSheet(app, "startTime")

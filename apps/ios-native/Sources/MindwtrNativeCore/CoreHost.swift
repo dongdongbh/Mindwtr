@@ -33288,6 +33288,18 @@ private final class Engine: @unchecked Sendable {
         guard captured.source.sha256 == hash, captured.source.size == size.int64Value else { throw Self.projectDownloadFailure }
         return try Self.ownedJSON(["kind": "prepared-source", "sourceToken": turn.sourceToken!])
     }
+    private func projectFileExceedsDownloadLimit(_ project: String, _ attachment: String) throws -> Bool {
+        guard let encoded = try projectAvailabilityOptionalRow(project)?["attachments"] as? String,
+              let items = try NativeJSON.jsonObject(with: Data(encoded.utf8)) as? [[String: Any]],
+              let size = items.first(where: { $0["id"] as? String == attachment })?["size"], Self.isInteger(size) else { return false }
+        return (size as? NSNumber)?.int64Value ?? 0 > 8_388_608
+    }
+    private func projectFileUnavailableAnswer(_ cancellation: NativeAttachmentCancellation) throws -> String {
+        let key = "attachments.missing"
+        let labels = try Self.projectObject(invoke("strings", arguments: [Self.ownedJSON([key])], localCancellation: cancellation))
+        guard let message = labels["strings"].flatMap({ $0 as? [String: Any] })?[key] as? String else { throw Self.projectDownloadFailure }
+        return try Self.ownedJSON(["status": "unavailable", "message": message, "update": NSNull()])
+    }
     private func downloadProjectFile(requestJSON: String, storage: NativeDeviceKV, config: [(String, String?)], cancellation: NativeAttachmentCancellation) throws -> String {
         let original = try Self.projectObject(requestJSON, maximum: 128 * 1024)
         guard Set(original.keys) == Set(["projectId", "attachmentId", "revision"]), let project = original["projectId"] as? String,
@@ -33299,6 +33311,7 @@ private final class Engine: @unchecked Sendable {
         guard dropbox || url?.isEmpty == false else { throw Self.projectDownloadFailure }
         let backend = dropbox ? "dropbox" : config[0].1 == "webdav" ? "webdav" : "cloud"
         let operation = backend == "webdav" ? "webdav-project-download" : dropbox ? "dropbox-project-download" : "selfhosted-project-download"
+        if try projectFileExceedsDownloadLimit(project, attachment) { return try projectFileUnavailableAnswer(cancellation) }
         let turn = try captureProjectDownloadTurn(command: nil)
         projectDownloadAcknowledgedTurn = nil
         do {
@@ -33351,7 +33364,7 @@ private final class Engine: @unchecked Sendable {
             } else { preparedSource = try Self.projectObject(invoke("iosProjectFilePrepareAvailability", arguments: [preparationInput, callbackValue], localCancellation: cancellation)) }
             turn.preparing = false
             try requireProjectDownloadTurn(strict: true)
-            if backend == "webdav" || dropbox, let status = preparedSource["status"] as? String, status != "prepared" {
+            if let status = preparedSource["status"] as? String, status != "prepared" {
                 guard preparedSource["version"] as? Int == 1, preparedSource["requestId"] as? String == id,
                       !turn.callbackUsed, turn.source == nil, turn.receipt == nil else { throw Self.projectDownloadFailure }
                 if ["unavailable", "generation-conflict"].contains(status) {
@@ -33362,7 +33375,7 @@ private final class Engine: @unchecked Sendable {
                     projectDownloadTurn = nil
                     return try Self.ownedJSON(result)
                 }
-                guard status == "unrecoverable", Set(preparedSource.keys) == Set(["version", "requestId", "status", "attachmentJSON"]),
+                guard status == "unrecoverable", backend != "cloud", Set(preparedSource.keys) == Set(["version", "requestId", "status", "attachmentJSON"]),
                       let unavailableJSON = preparedSource["attachmentJSON"] as? String else { throw Self.projectDownloadFailure }
                 let unavailable = try Self.projectObject(unavailableJSON, maximum: 1_000_000)
                 guard let stamp = unavailable["updatedAt"] as? String, unavailable["deletedAt"] as? String == stamp,

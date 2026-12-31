@@ -802,6 +802,20 @@ final class NativeTaskAttachmentDownloadTests: XCTestCase {
         _ = try await live.finishAttachmentDraftDiscardV3(expectedSession: checkpoint.sessionID, requestId: discardID)
         XCTAssertEqual(try inode(target), identity); XCTAssertEqual(try Data(contentsOf: target), bytes); XCTAssertEqual(try rows(), original)
     }
+    func testSelfHostedTaskDownloadThatFailsAnswersAndASecondTapWorks() async throws {
+        try await seed(backend: "cloud")
+        let original = try rows(), live = host(); _ = try await live.start()
+        let input = try request()
+        TaskDownloadHTTPProtocol.set(hostname, nil)
+        let offline = try object(await live.downloadTaskAttachmentV5(requestJSON: input)); XCTAssertEqual(offline["status"] as? String, "unavailable")
+        TaskDownloadHTTPProtocol.set(hostname, remote); remote.status = 503
+        let refused = try object(await live.downloadTaskAttachmentV5(requestJSON: input)); XCTAssertEqual(refused["status"] as? String, "unavailable")
+        XCTAssertEqual(try rows(), original); XCTAssertFalse(FileManager.default.fileExists(atPath: target.path))
+        remote.status = 200
+        let second = try object(await live.downloadTaskAttachmentV5(requestJSON: input))
+        XCTAssertEqual(second["status"] as? String, "draftAvailable"); XCTAssertEqual(try Data(contentsOf: target), bytes)
+    }
+
     func test404PreservesCheckpointAndSameIdentityColdRetrySucceeds() async throws {
         try await seed(); remote.status = 404
         let original = try rows(), settings = try Data(contentsOf: manifest), checkpoint = try Data(contentsOf: editor.url)
