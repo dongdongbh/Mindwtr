@@ -907,13 +907,34 @@ pub(crate) fn read_config_without_password_store(app: &tauri::AppHandle) -> AppC
     })
 }
 
-pub(crate) fn read_config(app: &tauri::AppHandle) -> AppConfigToml {
-    let mut config = read_config_without_password_store(app);
-    if let Err(error) = migrate_legacy_secrets(app, &mut config) {
+fn migrate_legacy_secrets_or_warn(app: &tauri::AppHandle, config: &mut AppConfigToml) {
+    if let Err(error) = migrate_legacy_secrets(app, config) {
         log::warn!("Failed to clear migrated plaintext secrets from config.toml: {error}");
         emit_keyring_fallback_warning(app, "Migrated secrets");
     }
+}
+
+pub(crate) fn read_config(app: &tauri::AppHandle) -> AppConfigToml {
+    let mut config = read_config_without_password_store(app);
+    migrate_legacy_secrets_or_warn(app, &mut config);
     config
+}
+
+pub(crate) fn read_config_for_update_without_password_store(
+    app: &tauri::AppHandle,
+) -> Result<AppConfigToml, String> {
+    read_config_before_legacy_secret_migration(app).map_err(|error| {
+        log::warn!(
+            "Setting not saved because the config could not be read extra.releaseCheck=v1.4.2/config-write-needs-read: {error}"
+        );
+        error
+    })
+}
+
+pub(crate) fn read_config_for_update(app: &tauri::AppHandle) -> Result<AppConfigToml, String> {
+    let mut config = read_config_for_update_without_password_store(app)?;
+    migrate_legacy_secrets_or_warn(app, &mut config);
+    Ok(config)
 }
 
 const SECRET_FIELDS: &[&str] = &[
@@ -2658,9 +2679,9 @@ pub(crate) fn set_ai_key(
         "gemini" => KEYRING_AI_GEMINI,
         _ => return Ok(()),
     };
+    let mut config = read_config_for_update(&app)?;
     match set_keyring_secret(&app, key_name, next_value.clone()) {
         Ok(_) => {
-            let mut config = read_config(&app);
             match provider.as_str() {
                 "openai" => config.ai_key_openai = None,
                 "openai-compatible" => config.ai_key_openai_compatible = None,
@@ -2672,7 +2693,6 @@ pub(crate) fn set_ai_key(
             write_config_files(&get_config_path(&app), &get_secrets_path(&app), &config)
         }
         Err(_) => {
-            let mut config = read_config(&app);
             let should_emit_warning = next_value.is_some();
             match provider.as_str() {
                 "openai" => config.ai_key_openai = next_value,
@@ -3363,7 +3383,7 @@ pub(crate) fn set_sync_cloud_provider(
         return Err("Cloud sync provider failed durable marker read-back verification".to_string());
     }
 
-    let mut config = read_config(&app);
+    let mut config = read_config_for_update(&app)?;
     config.sync_cloud_provider = Some(normalized.to_string());
     write_config_files(&get_config_path(&app), &get_secrets_path(&app), &config)?;
     Ok(true)
@@ -3382,7 +3402,7 @@ pub(crate) fn set_obsidian_config(app: tauri::AppHandle, config: Value) -> Resul
         .map(normalize_obsidian_config_payload)
         .map_err(|e| format!("Invalid Obsidian config: {e}"))?;
     let config_path = get_config_path(&app);
-    let mut current = read_config(&app);
+    let mut current = read_config_for_update(&app)?;
     current.obsidian_config = Some(
         serde_json::to_string(&payload)
             .map_err(|e| format!("Failed to encode Obsidian config: {e}"))?,
@@ -3690,7 +3710,7 @@ pub(crate) fn set_network_proxy(app: tauri::AppHandle, proxy_url: String) -> Res
         Some(trimmed)
     };
     let config_path = get_config_path(&app);
-    let mut config = read_config(&app);
+    let mut config = read_config_for_update(&app)?;
     if config.proxy_url == next {
         return Ok(true);
     }
@@ -3729,7 +3749,7 @@ pub(crate) fn set_external_calendars(
 ) -> Result<bool, String> {
     let _config_guard = lock_config_read_modify_write()?;
     let config_path = get_config_path(&app);
-    let mut config = read_config(&app);
+    let mut config = read_config_for_update(&app)?;
     let sanitized: Vec<ExternalCalendarSubscription> = calendars
         .into_iter()
         .filter(|c| is_valid_calendar_url(&c.url))
@@ -5160,6 +5180,39 @@ mod tests {
             0,
             "the empty temporary file is cleaned up"
         );
+    }
+
+    #[test]
+    fn no_function_writes_the_config_after_a_read_that_hides_its_error() {
+        const WRITES_ONLY_A_VALUE_IT_READ: &str = "get_ai_key";
+        let sources = [
+            ("autostart.rs", include_str!("autostart.rs")),
+            ("config.rs", include_str!("config.rs")),
+            ("lib.rs", include_str!("lib.rs")),
+            ("local_api.rs", include_str!("local_api.rs")),
+            ("platform.rs", include_str!("platform.rs")),
+            ("storage.rs", include_str!("storage.rs")),
+            ("sync.rs", include_str!("sync.rs")),
+        ];
+        let mut hiding_writers = Vec::new();
+        for (file, source) in sources {
+            let product_code = source.split("\nmod tests {").next().unwrap_or(source);
+            for body in product_code.split("\n}\n") {
+                let hides_error = body.contains(" read_config(")
+                    || body.contains(" read_config_without_password_store(");
+                let name = body
+                    .split_once("fn ")
+                    .and_then(|(_, rest)| rest.split('(').next())
+                    .unwrap_or_default();
+                if hides_error
+                    && body.contains("write_config_files(")
+                    && name != WRITES_ONLY_A_VALUE_IT_READ
+                {
+                    hiding_writers.push(format!("{file}: {name}"));
+                }
+            }
+        }
+        assert_eq!(hiding_writers, Vec::<String>::new());
     }
 
     #[test]
