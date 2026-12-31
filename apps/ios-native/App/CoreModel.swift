@@ -41169,6 +41169,8 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             #endif
             guard encoded.utf8.count <= 128 * 1024 else { throw CocoaError(.coderReadCorrupt) }
             reply = try validateProjectAttachmentDownloadReply(decode(encoded))
+        } catch is CoreHostProjectDownloadEndedUnsaved {
+            reply = .resolution(status: "unavailable", message: label("attachments.missing"))
         } catch {
             guard host === owner.host, projectAttachmentDownloadOwner?.id == owner.id else { return }
             do {

@@ -758,7 +758,7 @@ final class NativeTaskAttachmentDownloadTests: XCTestCase {
         }
         for _ in 0..<2 {
             do { _ = try await live.foregroundSync(command: "projectAttachmentDownload", requestJSON: input); XCTFail("Same-URI available Project download must refuse before IO") }
-            catch { XCTAssertEqual(error.localizedDescription, "Foreground sync could not be confirmed") }
+            catch { XCTAssertEqual(error.localizedDescription, "The Project download ended before anything was saved.") }
             try assertPreserved()
 
 
@@ -774,7 +774,7 @@ final class NativeTaskAttachmentDownloadTests: XCTestCase {
         let coldInput = try json(["projectId": projectID, "attachmentId": attachmentID, "revision": coldRevision])
         workBefore = fileWork; installsBefore = installerWork; secretsBefore = secretWork
         do { _ = try await cold.foregroundSync(command: "projectAttachmentDownload", requestJSON: coldInput); XCTFail("Cold same-URI available Project download must refuse before IO") }
-        catch { XCTAssertEqual(error.localizedDescription, "Foreground sync could not be confirmed") }
+        catch { XCTAssertEqual(error.localizedDescription, "The Project download ended before anything was saved.") }
         let coldFresh = try object(await cold.call("projectAttachmentEditOptions", argumentsJSON: json([json(["projectId": projectID])])))
         XCTAssertEqual(coldFresh["revision"] as? String, coldRevision)
         _ = try await cold.call("setAreaFilter", argumentsJSON: json([sameSelection]))

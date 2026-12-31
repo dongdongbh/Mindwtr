@@ -2143,7 +2143,7 @@ final class NativeForegroundWebDAVTests: XCTestCase {
             do {
                 _ = try await host.foregroundSync(command: "projectAttachmentDownload", requestJSON: json(input))
                 XCTFail("The native owned preflight must refuse stale and non-live selections")
-            } catch { XCTAssertEqual(error.localizedDescription, "Foreground sync could not be confirmed") }
+            } catch { XCTAssertEqual(error.localizedDescription, "The Project download ended before anything was saved.") }
             XCTAssertEqual(remote.recorded.count, requests); XCTAssertEqual(try rows(), before); XCTAssertEqual(try Data(contentsOf: manifest), saved)
             let summary = try await host.projectFileAvailabilitySummary(); XCTAssertEqual(summary, "null")
         }
@@ -2219,7 +2219,7 @@ final class NativeForegroundWebDAVTests: XCTestCase {
         do {
             _ = try await host.foregroundSync(command: "projectAttachmentDownload", requestJSON: json(conflictInput))
             XCTFail("A conflicting present target must refuse before the native cached path can fall through")
-        } catch { XCTAssertEqual(error.localizedDescription, "Foreground sync could not be confirmed") }
+        } catch { XCTAssertEqual(error.localizedDescription, "The Project download ended before anything was saved.") }
         XCTAssertEqual(remote.recorded.count, requestStart, "Existing managed targets are proved locally, never overwritten by a GET")
         XCTAssertEqual(try Data(contentsOf: conflict.target), foreignBytes); XCTAssertEqual(try inode(conflict.target), conflictInode)
         XCTAssertEqual(try inode(matching.target), matchedInode)
