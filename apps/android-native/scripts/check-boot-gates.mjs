@@ -998,14 +998,14 @@ for (const [file, opener] of [['TaskRowView.kt', /private fun DatesSheet[\s\S]{0
         assert.doesNotMatch(source(file), /windowScrim\(theme\.settingsScrim\)[\s\S]{0,300}?screenHeightDp \* 0\.7f/, `${file}: a settings picker caps at 70% of the padded overlay, as RN's pickerCard does`);
     }
     assert.match(source('CaptureScreen.kt'), /val sheetMax = max\(260\.dp, maxHeight - max\(statusTop, 12\.dp\) - 8\.dp\)/, 'quick capture caps its sheet like RN: window height minus the status bar and 8 dp');
-    assert.match(source('CaptureScreen.kt'), /val clearOfStatusBar = if \(!landscape && sheetAlignment\(\) == Alignment\.BottomCenter\) max\(statusTop, 12\.dp\) \+ 8\.dp else 0\.dp\n\s+[^\n]*\n\s+[^\n]*\n\s+Column\(Modifier\.align\(sheetAlignment\(\)\)\.windowImePadding\(\)\.padding\(top = clearOfStatusBar\)/, 'quick capture stays below the status bar while the keyboard is open');
+    assert.match(source('CaptureScreen.kt'), /val clearOfStatusBar = when \{\s+sheetAlignment\(\) != Alignment\.BottomCenter -> 0\.dp\s+!landscape -> max\(statusTop, 12\.dp\) \+ 8\.dp\s+titleInLine -> statusTop\s+else -> 0\.dp\s+\}\n\s+[^\n]*\n\s+[^\n]*\n\s+Column\(Modifier\.align\(sheetAlignment\(\)\)\.windowImePadding\(\)\.padding\(top = clearOfStatusBar\)/, 'quick capture stays below the status bar while the keyboard is open');
 }
 {
     const capture = source('CaptureScreen.kt');
     assert.match(capture, /if \(kind == "destination"\) return CaptureDestinationPicker\(draft, picker, locked\)/, 'quick capture opens RN\'s Destination picker, not the generic capture picker card');
     assert.match(capture, /fun InboxViewModel\.CaptureDestinationPicker[\s\S]{0,300}?PickerDialog\(picker\.getString\("title"\), this::closeCapturePicker, search = \{[\s\S]{0,900}?listOf\("area" to areaLabel, "project" to projectsLabel, "deferred" to t\("projects\.deferredSection"\)\)[\s\S]{0,200}?PickerHeading\(heading\)/,
         'the capture Destination picker groups Area, Projects and Someday / Waiting under RN\'s headings, with RN\'s Cancel button');
-    assert.match(capture, /Row\(Modifier\.fillMaxWidth\(\)\.padding\(bottom = 10\.dp\)[^\n]*\n[^\n]*copy\.getString\("title"\)[^\n]*\n[^\n]*\n\s+Box\(Modifier\.height\(36\.dp\)\.requiredSize\(48\.dp\)\.clip\(CircleShape\)/,
+    assert.match(capture, /Row\(Modifier\.fillMaxWidth\(\)\.padding\(bottom = 10\.dp\)[^\n]*\n[^\n]*copy\.getString\("title"\)[^\n]*\n\s+Box\(Modifier\.height\(36\.dp\)\.requiredSize\(48\.dp\)\.clip\(CircleShape\)/,
         'the capture header is RN\'s: the 48 dp close button takes 36 dp of height (marginVertical -6)');
     assert.match(capture, /TitleField\(draft\.text, copy\.getString\("inputLabel"\), !locked, Modifier\.weight\(1f\)\.overhangVertically\(2\.dp\)/,
         'the 44 dp title field takes 40 dp of row height and overhangs 2 dp above and below, as RN\'s inputRow measures on the phone');
@@ -11098,7 +11098,7 @@ console.log('Runner: CoreWork on the one host after the app\'s boot order, the q
 {
     const popup = source('CaptureScreen.kt');
 
-    assert.match(popup, /TitleField\(draft\.text, [^\n]*\n\s+MicButton\(voice\.state\) \{ voice\.toggle\(draft\.text, draft\.options\) \}\n\s+\}\n\s+NoteField\(draft, copy\.getString\("notePlaceholder"\), copy\.getString\("noteLabel"\), !locked\)/);
+    assert.match(popup, /TitleField\(draft\.text, [^\n]*\n\s+MicButton\(voice\.state\) \{ voice\.toggle\(draft\.text, draft\.options\) \}\n\s+if \(titleInLine\) Box\(Modifier\.size\(48\.dp\)[^\n]*closeCapture\(\) \}\n[^\n]*contentDescription = close[^\n]*\n[^\n]*Lucide\.X[^\n]*\n\s+\}\n\s+\}\n\s+NoteField\(draft, copy\.getString\("notePlaceholder"\), copy\.getString\("noteLabel"\), !locked\)/);
     assert.doesNotMatch(popup, /Text\(noteLabel, style = rnText\(12, 600\)/);
     const expandedOptions = popup.slice(popup.indexOf('if (draft.expanded) Column('), popup.indexOf('val help = copy.getString("syntaxHelp")'));
     assert.deepEqual([...expandedOptions.matchAll(/openCapturePicker\("(\w+)"\)/g)].map(([, kind]) => kind).filter((kind, index, all) => all.indexOf(kind) === index),

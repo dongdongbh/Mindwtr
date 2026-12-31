@@ -230,6 +230,7 @@ internal fun RnSwitchGraphic(on: Boolean, enabled: Boolean, props: RnSwitchProps
 
 
 private const val PREVIEW_CHIPS = 6
+private val CARD_ROOM = 300.dp
 
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -298,15 +299,22 @@ fun CapturePopup(model: InboxViewModel, draft: CaptureDraft) = with(model) {
     val navigation = windowNavigationBottom()
     BoxWithConstraints(Modifier.fillMaxSize().windowScrim(theme.scrim).testTag("quick-capture")) {
         val sheetMax = max(260.dp, maxHeight - max(statusTop, 12.dp) - 8.dp)
-        val clearOfStatusBar = if (!landscape && sheetAlignment() == Alignment.BottomCenter) max(statusTop, 12.dp) + 8.dp else 0.dp
+        var titleInLine by remember(landscape, imeVisible) { mutableStateOf(false) }
+        if (landscape && imeVisible && maxHeight - keyboardTop - statusTop < CARD_ROOM) titleInLine = true
+        val clearOfStatusBar = when {
+            sheetAlignment() != Alignment.BottomCenter -> 0.dp
+            !landscape -> max(statusTop, 12.dp) + 8.dp
+            titleInLine -> statusTop
+            else -> 0.dp
+        }
         val footerScrolls = landscape || optionsScroll && maxHeight - keyboardTop < 440.dp
         Box(Modifier.fillMaxSize().pointerInput(closable) { detectTapGestures { if (closable) closeCapture() } })
         Column(Modifier.align(sheetAlignment()).windowImePadding().padding(top = clearOfStatusBar).widthIn(max = 860.dp).fillMaxWidth().heightIn(max = sheetMax)
             .clip(sheetShape(20.dp)).background(c.cardBg).pointerInput(Unit) { detectTapGestures { } }
-            .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = if (draft.expanded) max(20.dp, navigation + 12.dp) else max(12.dp, navigation + 6.dp))) {
-            Row(Modifier.fillMaxWidth().padding(bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = if (titleInLine) 8.dp else if (draft.expanded) max(20.dp, navigation + 12.dp) else max(12.dp, navigation + 6.dp))) {
+            val close = copy.getString("close")
+            if (!titleInLine) Row(Modifier.fillMaxWidth().padding(bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(copy.getString("title"), style = rnText(16, 700), color = c.text, maxLines = 2, modifier = Modifier.weight(1f).semantics { heading() })
-                val close = copy.getString("close")
                 Box(Modifier.height(36.dp).requiredSize(48.dp).clip(CircleShape).clickable(enabled = closable, role = Role.Button) { closeCapture() }
                     .semantics { contentDescription = close }, contentAlignment = Alignment.Center) {
                     Icon(Lucide.X, null, tint = c.secondaryText, modifier = Modifier.size(18.dp))
@@ -347,6 +355,10 @@ fun CapturePopup(model: InboxViewModel, draft: CaptureDraft) = with(model) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     TitleField(draft.text, copy.getString("inputLabel"), !locked, Modifier.weight(1f).overhangVertically(2.dp).focusRequester(titleFocus)) { typed -> typeCapture(typed) }
                     MicButton(voice.state) { voice.toggle(draft.text, draft.options) }
+                    if (titleInLine) Box(Modifier.size(48.dp).clip(CircleShape).clickable(enabled = closable, role = Role.Button) { closeCapture() }
+                        .semantics { contentDescription = close }, contentAlignment = Alignment.Center) {
+                        Icon(Lucide.X, null, tint = c.secondaryText, modifier = Modifier.size(18.dp))
+                    }
                 }
 
                 NoteField(draft, copy.getString("notePlaceholder"), copy.getString("noteLabel"), !locked) { note ->
