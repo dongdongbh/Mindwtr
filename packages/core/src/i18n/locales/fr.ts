@@ -1071,6 +1071,8 @@ export const frOverrides: Record<string, string> = {
         'projects.noSection': 'Aucune section',
         'projects.deleteSectionConfirm': 'Supprimer cette section ? Ses tâches ne sont pas supprimées ; elles passent dans « Aucune section ».',
         'projects.areaFilter': 'Filtre de domaine',
+        'projects.areaFilterAdd': 'Ajouter au filtre',
+        'projects.areaFilterExclude': 'Exclure',
         'projects.allAreas': 'Tous les domaines',
         'inbox.browseProjects': 'Parcourir les projets',
         'projects.noArea': 'Aucun domaine',

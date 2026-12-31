@@ -1242,6 +1242,8 @@ export const faOverrides: Record<string, string> = {
         'projects.sectionEmpty': 'بدون وظیفه',
         'projects.deleteSectionConfirm': 'این بخش حذف شود؟ کارهای داخل آن حذف نمی‌شوند و به «بدون بخش» منتقل می‌شوند.',
         'projects.areaFilter': 'فیلتر حوزه',
+        'projects.areaFilterAdd': 'افزودن به فیلتر',
+        'projects.areaFilterExclude': 'مستثنی کردن',
         'projects.allAreas': 'همه حوزه‌ها',
         'inbox.browseProjects': 'مرور پروژه‌ها',
         'projects.noArea': 'بدون حوزه',

@@ -154,7 +154,7 @@ function hasProjectNestedControlFocus(target: EventTarget | null): boolean {
     return candidate?.closest('[data-project-navigation-root] [data-project-selection-ignore="true"]') !== null;
 }
 
-const SIDEBAR_FOCUS_TARGET_SELECTOR = '[data-sidebar-section-toggle], [data-sidebar-item]';
+const SIDEBAR_FOCUS_TARGET_SELECTOR = '[data-sidebar-section-toggle], [data-sidebar-item], [data-sidebar-area]';
 
 function isAvailableSidebarFocusTarget(item: HTMLElement): boolean {
     if (item.matches(':disabled, [aria-disabled="true"]')) return false;

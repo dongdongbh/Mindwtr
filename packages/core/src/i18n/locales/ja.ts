@@ -1259,6 +1259,8 @@ export const jaOverrides: Record<string, string> = {
         'projects.sectionEmpty': 'タスクなし',
         'projects.deleteSectionConfirm': 'このセクションを削除しますか？中のタスクは削除されず、「セクションなし」に移動します。',
         'projects.areaFilter': 'エリアで絞り込む',
+        'projects.areaFilterAdd': '絞り込みに追加',
+        'projects.areaFilterExclude': '除外する',
         'projects.allAreas': 'すべてのエリア',
         'inbox.browseProjects': 'プロジェクトを探す',
         'projects.noArea': 'エリアなし',
