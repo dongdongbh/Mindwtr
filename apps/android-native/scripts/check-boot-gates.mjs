@@ -989,6 +989,8 @@ for (const [file, opener] of [['TaskRowView.kt', /private fun DatesSheet[\s\S]{0
     }
     for (const modal of fullWindowHosts) assert(plainScrims.has(modal), `${modal} no longer has a plain scrim: drop it from the full-window list`);
     assert.match(scrimUi, /fun Modifier\.paneScrim\(color: Color\): Modifier = if \(LocalDialogPlace\.current == null\) background\(color\) else windowScrim\(color\)/, 'a full-window modal dims its host on a phone and the whole window beside other panes');
+    assert.match(scrimUi, /val bars = sideBars\(WindowInsets\.navigationBars, placed = LocalDialogPlace\.current != null\)[\s\S]*?\.background\(color\)\s+\.padding\(bars\.asPaddingValues\(\)\)\s+\.consumeWindowInsets\(bars\)\s+\}/,
+        'a window over the screen dims all of it, and its content ends beside the system buttons on a phone held sideways');
     for (const file of ['BulkBar.kt', 'ContextsScreen.kt', 'ReviewScreen.kt', 'WeeklyReviewScreen.kt', 'FocusControls.kt', 'CaptureScreen.kt', 'MenuWidgets.kt', 'SettingsScreen.kt', 'CalendarScreen.kt', 'BoardScreen.kt']) {
         assert.doesNotMatch(source(file), /windowScrim\([^\n]*(?:\n\s+\.[^\n]*)?\.(?:imePadding|paneImePadding|phoneImePadding|fullscreenDialog)\(|windowScrim[\s\S]{0,400}?(?:Alignment\.BottomCenter|sheetAlignment\(\))\)\.(?:imePadding|paneImePadding|phoneImePadding|fullscreenDialog)\(/, `${file}: a window-wide modal pads by the whole keyboard height, since its host already took the navigation bar`);
     }
