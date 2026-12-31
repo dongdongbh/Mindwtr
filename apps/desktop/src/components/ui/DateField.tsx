@@ -646,7 +646,10 @@ export function DateField({
                                         tabIndex={menuCard ? (value === tabStopDayValue ? 0 : -1) : undefined}
                                         onKeyDown={menuCard ? (event) => moveDayFocus(event, day) : undefined}
                                         onMouseDown={keepFieldFocus}
-                                        onClick={() => applyCalendarDate(day)}
+                                        onClick={(event) => {
+                                            const isSecondClickOfDoubleClick = calendarInline && event.detail > 1;
+                                            if (!isSecondClickOfDoubleClick) applyCalendarDate(day);
+                                        }}
                                         className={[
                                             'h-8 rounded text-xs transition-colors',
                                             isSelected

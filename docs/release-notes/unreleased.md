@@ -95,3 +95,4 @@ Changes collected since the latest stable release.
 - Desktop Next Actions: the title shows one count, the tasks in the list. Before, a second number beside the title counted tasks from all areas.
 - Desktop: a link such as `mindwtr://capture?title=Milk` now opens Quick Add with the title filled in, as on phones. Before, it only showed the main window.
 - Desktop Quick Add: after "Save & edit", closing the editor brings you back to the view where you opened Quick Add. A message names the list that holds the task, with a button to open it (#1738).
+- Desktop task editor: a double click on a day, or Enter in the date or time field, takes the date and closes the date panel. A single click keeps it open, so you can add a time (#1738).
