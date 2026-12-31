@@ -1010,6 +1010,8 @@ export const viOverrides: Record<string, string> = {
         'projects.noSection': 'Không có phần',
         'projects.deleteSectionConfirm': 'Xóa phần này? Các nhiệm vụ của phần sẽ không bị xóa mà được chuyển sang "Không có phần".',
         'projects.areaFilter': 'Bộ lọc khu vực',
+        'projects.areaFilterAdd': 'Thêm vào bộ lọc',
+        'projects.areaFilterExclude': 'Loại trừ',
         'projects.allAreas': 'Tất cả khu vực',
         'inbox.browseProjects': 'Duyệt dự án',
         'projects.noArea': 'Không có khu vực',

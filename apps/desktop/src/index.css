@@ -262,7 +262,7 @@
   }
 
 
-  :root.theme-eink [aria-pressed='true'] {
+  :root.theme-eink [aria-pressed='true']:not([data-sidebar-area], [data-area-filter-all]) {
     outline: 2px solid hsl(var(--foreground));
     outline-offset: -2px;
   }

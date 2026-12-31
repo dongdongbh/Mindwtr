@@ -1,5 +1,4 @@
-
-
+import { extractExtension } from '@mindwtr/core';
 
 const MIME_BY_EXTENSION: Record<string, string> = {
     png: 'image/png',
@@ -37,7 +36,5 @@ const MIME_BY_EXTENSION: Record<string, string> = {
 };
 
 export function inferAttachmentMimeTypeFromUri(uri: string): string | null {
-    const path = uri.toLowerCase().split(/[?#]/, 1)[0];
-    const extension = path.includes('.') ? path.split('.').pop() : undefined;
-    return (extension && MIME_BY_EXTENSION[extension]) || null;
+    return MIME_BY_EXTENSION[extractExtension(uri).slice(1)] ?? null;
 }

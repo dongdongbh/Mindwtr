@@ -1028,7 +1028,11 @@ struct TaskRowDestinationDialog: View {
                         }
                         .frame(maxHeight: max(120, geometry.size.height - 210))
                         .accessibilityIdentifier(identifierPrefix + "-scroll")
-                        .onChange(of: replacedPages) { reader.scrollTo(Self.listTop, anchor: .top) }
+                        .onChange(of: replacedPages) {
+                            let firstMatch = query.isEmpty ? nil : choices.firstIndex { $0.text("kind") != "none" }
+                            if let firstMatch { reader.scrollTo(firstMatch, anchor: .top) }
+                            else { reader.scrollTo(Self.listTop, anchor: .top) }
+                        }
                     }
                     HStack {
                         Spacer()

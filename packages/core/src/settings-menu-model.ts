@@ -58,6 +58,7 @@ function mobileI18nKey(key: string): string {
 
 const MOBILE_ROW_FOR_KEY: Partial<Record<string, { row: SettingsMenuRowId; section: string }>> = {
     fetchLinkTitles: { row: 'general', section: 'privacy' },
+    alwaysOpenLinks: { row: 'general', section: 'privacy' },
 };
 
 function mobileRowEntries(row: SettingsMenuRowId): SettingsSearchIndexEntry[] {

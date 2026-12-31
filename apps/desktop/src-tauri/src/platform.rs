@@ -1229,7 +1229,7 @@ pub(crate) fn remember_link_folder_access(
         let bookmark = unsafe { CStr::from_ptr(raw) }.to_string_lossy().to_string();
         unsafe { mindwtr_macos_free_bookmark_string(raw) };
         let _config_guard = lock_config_read_modify_write()?;
-        let mut config = read_config(&app);
+        let mut config = crate::config::read_config_for_update(&app)?;
         config.link_folder_bookmarks = Some(with_link_folder_bookmark(
             config.link_folder_bookmarks.as_deref(),
             &attachment_id,

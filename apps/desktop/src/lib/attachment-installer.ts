@@ -22,7 +22,7 @@ export type AttachmentInstallOutcome =
 export const installAttachmentDownload = (
     stagedPath: string,
     targetPath: string,
-    expected: AttachmentInstallExpectation,
+    expected: AttachmentInstallExpectation | { kind: 'unlinked' },
     expectedDownloadSha256: string,
 ): Promise<AttachmentInstallOutcome> => invokeNative('install_attachment_download', {
     stagedPath,

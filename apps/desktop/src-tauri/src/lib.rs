@@ -1370,7 +1370,7 @@ fn set_desktop_rendering_config(
     disable_hardware_acceleration: bool,
 ) -> Result<DesktopRenderingConfig, String> {
     let _config_guard = lock_config_read_modify_write()?;
-    let mut config = read_config(&app);
+    let mut config = crate::config::read_config_for_update(&app)?;
     config.disable_hardware_acceleration = Some(
         if disable_hardware_acceleration {
             "true"

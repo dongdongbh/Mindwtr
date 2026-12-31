@@ -263,8 +263,7 @@ export async function getOrCreateAnalyticsDistinctId(storage: StorageLike, gener
 }
 
 export function getMobileDeviceClass(platform: string, isPad?: boolean): string {
-    if (platform === 'ios') return isPad === true ? 'tablet' : 'phone';
-    if (platform === 'android') return 'phone';
+    if (platform === 'ios' || platform === 'android') return isPad === true ? 'tablet' : 'phone';
     return 'desktop';
 }
 

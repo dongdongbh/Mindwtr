@@ -2971,12 +2971,10 @@ fn resolve_sync_dir(app: &tauri::AppHandle, path: Option<String>) -> Result<Path
 }
 
 fn saved_sync_path(app: &tauri::AppHandle) -> Result<Option<String>, String> {
-    Ok(
-        crate::config::read_config_before_legacy_secret_migration(app)?
-            .sync_path
-            .map(|value| value.trim().to_string())
-            .filter(|value| !value.is_empty()),
-    )
+    Ok(crate::config::read_config_for_update(app)?
+        .sync_path
+        .map(|value| value.trim().to_string())
+        .filter(|value| !value.is_empty()))
 }
 
 fn resolve_sync_dir_granting_scope(
@@ -3042,7 +3040,7 @@ pub(crate) fn get_sync_path(app: tauri::AppHandle) -> Result<String, String> {
 pub(crate) fn clear_sync_path(app: tauri::AppHandle) -> Result<bool, String> {
     let _config_guard = lock_config_read_modify_write()?;
     let config_path = get_config_path(&app);
-    let mut config = read_config(&app);
+    let mut config = crate::config::read_config_for_update(&app)?;
     config.sync_path = None;
     config.sync_path_bookmark = None;
     write_config_files(&config_path, &get_secrets_path(&app), &config)?;
@@ -3079,7 +3077,7 @@ pub(crate) fn set_sync_path(
     let bookmark = create_sync_path_bookmark(&sanitized_path);
 
     let _config_guard = lock_config_read_modify_write()?;
-    let mut config = read_config(&app);
+    let mut config = crate::config::read_config_for_update(&app)?;
     config.sync_path = Some(sync_dir_to_display_string(&sanitized_path));
     #[cfg(target_os = "macos")]
     {
@@ -6385,7 +6383,7 @@ mod tests {
             .map(|(body, _)| body)
             .expect("saved sync path reader");
 
-        assert!(body.contains("read_config_before_legacy_secret_migration(app)?"));
+        assert!(body.contains("read_config_for_update(app)?"));
         assert!(!body.contains("read_config(app)"));
     }
 

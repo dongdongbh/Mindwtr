@@ -1080,6 +1080,8 @@ export const koOverrides: Record<string, string> = {
         'projects.noSection': '섹션 없음',
         'projects.deleteSectionConfirm': '이 섹션을 삭제할까요? 섹션의 할 일은 삭제되지 않고 \'섹션 없음\'으로 이동합니다.',
         'projects.areaFilter': '영역 필터',
+        'projects.areaFilterAdd': '필터에 추가',
+        'projects.areaFilterExclude': '제외',
         'projects.allAreas': '모든 영역',
         'inbox.browseProjects': '프로젝트 찾아보기',
         'projects.noArea': '영역 없음',

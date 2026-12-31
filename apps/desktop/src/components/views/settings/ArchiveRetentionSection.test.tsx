@@ -8,7 +8,8 @@ const harness = vi.hoisted(() => ({
     preview: vi.fn(() => ({ taskIds: ['task-1'], projectIds: ['project-1'], sectionIds: ['section-1'], legacyTaskIds: ['old-1'], legacyProjectIds: [] })),
 }));
 
-vi.mock('@mindwtr/core', () => ({
+vi.mock('@mindwtr/core', async (original) => ({
+    formatI18nTemplate: (await original<typeof import('@mindwtr/core')>()).formatI18nTemplate,
     isArchiveRetentionDays: (value: unknown) => typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= 36500,
     getArchiveRetentionPreview: harness.preview,
     useTaskStore: Object.assign(

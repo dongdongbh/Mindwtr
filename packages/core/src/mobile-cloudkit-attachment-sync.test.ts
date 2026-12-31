@@ -84,6 +84,18 @@ describe('shared CloudKit attachment sync', () => {
         expect(input).toEqual(before);
     });
 
+    it.each(['Invoice #123.pdf', 'Invoice 123.pdf', 'Bill.docx'])('finds a file that 1.4.1 stored without the ending when its title is %s', async (title) => {
+        const stored = `${MANAGED}attachment-1`, f = setup();
+        const row = attachment({ title, uri: stored, cloudKey: 'cloudkit:attachment-1', fileHash: hash(LOCAL), size: LOCAL.length });
+        f.memory.put(stored, LOCAL);
+        const before = [...f.memory.files.keys()];
+        const result = await f.sync(document(row));
+        expect(result ? downloaded(result) : row).toMatchObject({ uri: stored, cloudKey: 'cloudkit:attachment-1' });
+        expect(await f.availability.ensureAttachmentAvailable({ ...row, uri: `file:///old-container/attachments/attachment-1`, localStatus: 'missing' })).toMatchObject({ uri: stored });
+        expect([f.fetchAsset, f.save, f.install].map((call) => call.mock.calls.length)).toEqual([0, 0, 0]);
+        expect([...f.memory.files.keys()]).toEqual(before);
+    });
+
     it('fetches scratch and passes the original absent generation and verified hash to the installer', async () => {
         const f = setup(), input = document(attachment({ uri: '', localStatus: 'missing',
             cloudKey: 'cloudkit:attachment-1', fileHash: hash(REMOTE) })), before = structuredClone(input);
@@ -99,7 +111,7 @@ describe('shared CloudKit attachment sync', () => {
         expect(input).toEqual(before);
     });
 
-    it('preserves the conflicting target and installer-owned scratch rather than publishing fetched metadata', async () => {
+    it('during a setup check keeps the conflicting target and installer-owned scratch rather than publishing fetched metadata', async () => {
         const f = setup(), input = document(attachment({ uri: '', localStatus: 'missing',
             cloudKey: 'cloudkit:attachment-1', fileHash: hash(REMOTE) }));
         f.install.mockImplementation(async (stage, target, expected) => {
@@ -107,10 +119,25 @@ describe('shared CloudKit attachment sync', () => {
             f.memory.put(target, LOCAL);
             return { status: 'conflict', preservedPath: stage };
         });
-        expect(await f.sync(input)).toBe(false);
+        expect(await f.sync(input, undefined, { phase: 'post-merge', activationProbe: true })).toBe(false);
         const stage = f.fetchAsset.mock.calls[0][1];
         expect(f.memory.read(TARGET)).toEqual(LOCAL); expect(f.memory.read(stage)).toEqual(REMOTE);
         expect(input.tasks[0].attachments?.[0].uri).toBe('');
+    });
+
+    it('replaces a file that no attachment uses and binds the exact bytes it set aside', async () => {
+        const f = setup(), input = document(attachment({ uri: '', localStatus: 'missing',
+            cloudKey: 'cloudkit:attachment-1', fileHash: hash(REMOTE) }));
+        f.memory.put(TARGET, LOCAL);
+        f.install.mockImplementation(async (stage, target, expected) => {
+            if (expected.kind === 'absent') return { status: 'conflict', preservedPath: stage };
+            expect(expected.sha256).toBe(hash(LOCAL));
+            await f.memory.fs.move(stage, target);
+            return { status: 'installed' };
+        });
+        const result = await f.sync(input, undefined, { phase: 'post-merge' });
+        expect(f.memory.read(TARGET)).toEqual(REMOTE);
+        expect(downloaded(result)).toMatchObject({ uri: TARGET, localStatus: 'available', fileHash: hash(REMOTE) });
     });
 
     it('keeps definitive absence live, backs off, and recovers the same identity', async () => {

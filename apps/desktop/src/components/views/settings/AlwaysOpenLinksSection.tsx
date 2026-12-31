@@ -31,7 +31,7 @@ export function AlwaysOpenLinksSection({ t, showsHeader }: { t: SettingsLabels; 
         <>
             {showsHeader && <SettingsSectionHeader>{t.privacy}</SettingsSectionHeader>}
             <SettingsCard>
-                <SettingRow padded settingsKey={null} title={t.alwaysOpenLinks} description={types.join(', ')}>
+                <SettingRow padded settingsKey="alwaysOpenLinks" title={t.alwaysOpenLinks} description={types.join(', ')}>
                     <Button variant="secondary" size="sm" onClick={() => void reset()}>{t.alwaysOpenLinksReset}</Button>
                 </SettingRow>
             </SettingsCard>

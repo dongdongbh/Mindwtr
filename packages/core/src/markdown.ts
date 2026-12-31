@@ -6,8 +6,11 @@ import { classifyExternalLink } from './external-link-policy';
 
 const CODE_BLOCK_RE = /```[\s\S]*?```/g;
 const INLINE_CODE_RE = /`([^`]+)`/g;
-const LINK_RE = /\[([^\]]+)\]\(([^)]+)\)/g;
-const INLINE_TOKEN_RE = /(\*\*([^*]+)\*\*|__([^_]+)__|~~([^~\n]+)~~|\*([^*\n]+)\*|_([^_\n]+)_|`([^`]+)`|\[([^\]]+)\]\(([^)]+)\)|((?:https?:\/\/|mailto:|tel:|mid:)[^\s<>\]]+|www\.[a-z0-9][^\s<>\]]*))/gi;
+const WITHOUT_BRACKETS = String.raw`[^()\n]*`;
+const IN_BRACKETS = String.raw`\(${WITHOUT_BRACKETS}(?:\(${WITHOUT_BRACKETS}\)${WITHOUT_BRACKETS})*\)`;
+export const MARKDOWN_LINK_TARGET = String.raw`(?!\))${WITHOUT_BRACKETS}(?:${IN_BRACKETS}${WITHOUT_BRACKETS})*|[^)]+`;
+const LINK_RE = new RegExp(String.raw`\[([^\]]+)\]\((${MARKDOWN_LINK_TARGET})\)`, 'g');
+const INLINE_TOKEN_RE = new RegExp(String.raw`(\*\*([^*]+)\*\*|__([^_]+)__|~~([^~\n]+)~~|\*([^*\n]+)\*|_([^_\n]+)_|\x60([^\x60]+)\x60|\[([^\]]+)\]\((${MARKDOWN_LINK_TARGET})\)|((?:https?://|mailto:|tel:|mid:)[^\s<>\]]+|www\.[a-z0-9][^\s<>\]]*))`, 'gi');
 const INTERNAL_LINK_RE = /\[\[(task|project):([^\]|]+)\|([^\]]+)\]\]/g;
 const INTERNAL_LINK_TOKEN_RE = /^\[\[(task|project):([^\]|]+)\|([^\]]+)\]\]$/;
 const MARKDOWN_LIST_ITEM_RE = /^(\s*)(?:(?:[-+*])\s+(?:\[(?: |x|X)\]\s*)?|\d+[.)]\s+)(?:\S|$)/;
@@ -110,7 +113,6 @@ export const MARKDOWN_TOOLBAR_ACTIONS: MarkdownToolbarAction[] = [
 ];
 
 const clampIndex = (value: string, index: number) => Math.max(0, Math.min(index, value.length));
-const RAW_LINK_TRAILING_PUNCTUATION_RE = /[),.;:!?]+$/;
 
 const sanitizeLinkHref = (href: string): string | null => {
     const trimmed = href.trim();
@@ -132,11 +134,17 @@ const sanitizeLinkHref = (href: string): string | null => {
 };
 
 const splitRawLinkToken = (rawHref: string): { href: string; trailing: string } => {
-    const trailingMatch = RAW_LINK_TRAILING_PUNCTUATION_RE.exec(rawHref);
-    if (!trailingMatch) return { href: rawHref, trailing: '' };
-    const trailing = trailingMatch[0];
-    const href = rawHref.slice(0, -trailing.length);
-    return href ? { href, trailing } : { href: rawHref, trailing: '' };
+    let end = rawHref.length;
+    let unclosed = 0;
+    for (const character of rawHref) unclosed += character === '(' ? 1 : character === ')' ? -1 : 0;
+    while (end > 0) {
+        const last = rawHref[end - 1];
+        const closesNothing = last === ')' && unclosed < 0;
+        if (!closesNothing && !',.;:!?'.includes(last)) break;
+        if (closesNothing) unclosed += 1;
+        end -= 1;
+    }
+    return end > 0 ? { href: rawHref.slice(0, end), trailing: rawHref.slice(end) } : { href: rawHref, trailing: '' };
 };
 
 const replaceOutsideInlineCode = (

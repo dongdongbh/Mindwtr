@@ -816,6 +816,8 @@ export const trOverrides: Record<string, string> = {
         'projects.noSection': 'Bölüm Yok',
         'projects.deleteSectionConfirm': 'Bu bölüm silinsin mi? Görevleri silinmez; “Bölüm Yok” altına taşınır.',
         'projects.areaFilter': 'Alan filtresi',
+        'projects.areaFilterAdd': 'Filtreye ekle',
+        'projects.areaFilterExclude': 'Hariç tut',
         'projects.allAreas': 'Tüm alanlar',
         'inbox.browseProjects': 'Projelere göz at',
         'projects.noArea': 'Alan yok',

@@ -771,7 +771,7 @@ struct SettingsScreen: View {
                 Button {
                     Task { await settingsGoBack() }
                 } label: {
-                    Image(systemName: "chevron.left")
+                    Image(systemName: "chevron.backward")
                         .font(.system(size: 18, weight: .semibold))
                         .frame(width: 44, height: 44).contentShape(Rectangle())
                 }
@@ -1167,7 +1167,7 @@ struct SettingsScreen: View {
                 HStack {
                     Text(model.label("settings.appleRemindersImport.appleReminders")).rnFont(16, .semibold)
                         .fixedSize(horizontal: false, vertical: true)
-                    Spacer(); Image(systemName: "chevron.right").accessibilityHidden(true)
+                    Spacer(); Image(systemName: "chevron.forward").accessibilityHidden(true)
                 }.frame(minHeight: 44).contentShape(Rectangle())
             }.buttonStyle(.plain).padding(14).background(palette.card, in: RoundedRectangle(cornerRadius: 12))
                 .disabled(!model.settingsSyncCanEdit || model.settingsSyncChecking || model.settingsSyncDraftDirty)
@@ -1839,7 +1839,7 @@ struct SettingsScreen: View {
                     HStack(spacing: 8) {
                         text
                         Spacer(minLength: 4)
-                        Image(systemName: "chevron.right").foregroundStyle(palette.secondary).accessibilityHidden(true)
+                        Image(systemName: "chevron.forward").foregroundStyle(palette.secondary).accessibilityHidden(true)
                     }.frame(minHeight: 44).contentShape(Rectangle())
                 }.buttonStyle(.plain).disabled(!model.gtdWorkflowEnabled)
                     .accessibilityIdentifier("gtd-taskEditorField-" + field.text("id"))
@@ -2025,7 +2025,7 @@ struct SettingsScreen: View {
                         HStack {
                             Text(row.text("value")).rnFont(16).foregroundStyle(palette.text)
                                 .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
-                            Image(systemName: "chevron.right").foregroundStyle(palette.secondary).accessibilityHidden(true)
+                            Image(systemName: "chevron.forward").foregroundStyle(palette.secondary).accessibilityHidden(true)
                         }.padding(12).frame(minHeight: 48).contentShape(Rectangle())
                     }.buttonStyle(.plain).background(palette.bg, in: RoundedRectangle(cornerRadius: 10))
                         .disabled(!model.gtdWorkflowEnabled)
@@ -2117,7 +2117,7 @@ struct SettingsScreen: View {
                         Text(row.text("description")).rnFont(12).foregroundStyle(palette.secondary)
                             .fixedSize(horizontal: false, vertical: true)
                     }.frame(maxWidth: .infinity, alignment: .leading)
-                    Image(systemName: "chevron.right").foregroundStyle(palette.secondary).accessibilityHidden(true)
+                    Image(systemName: "chevron.forward").foregroundStyle(palette.secondary).accessibilityHidden(true)
                 }.padding(14).frame(minHeight: 48).contentShape(Rectangle())
             }.buttonStyle(.plain).disabled(!["review", "inbox", "capture", "taskEditor", "autoArchive", "pomodoroSettings"].contains(field) || !model.gtdWorkflowEnabled)
                 .opacity(["review", "inbox", "capture", "taskEditor", "autoArchive", "pomodoroSettings"].contains(field) ? 1 : 0.55).accessibilityIdentifier("gtd-" + field)
@@ -2168,7 +2168,7 @@ struct SettingsScreen: View {
                         generalSettingLabel(model.appLockDelayRow, description: "description")
                         Spacer()
                         Text(model.appLockDelayRow.text("value")).rnFont(14).foregroundStyle(palette.secondary)
-                        Image(systemName: "chevron.right").foregroundStyle(palette.secondary)
+                        Image(systemName: "chevron.forward").foregroundStyle(palette.secondary)
                     }.padding(14).frame(minHeight: 48).contentShape(Rectangle())
                 }
                 .buttonStyle(.plain).disabled(!model.generalPreferenceEnabled)
@@ -2274,7 +2274,7 @@ struct SettingsScreen: View {
                     }.padding(14).frame(minHeight: 48).contentShape(Rectangle())
                 }
                 .buttonStyle(.plain).disabled(!model.generalPreferenceEnabled)
-                .accessibilityValue(model.generalRegionalOpen ? "expanded" : "collapsed")
+                .accessibilityValue(model.label(model.generalRegionalOpen ? "markdown.collapse" : "markdown.expand"))
                 .accessibilityIdentifier("general-regional-toggle")
                 if model.generalRegionalOpen {
                     ForEach(["weekStart", "dateFormat", "calendarSystem", "timeFormat"], id: \.self) { type in
@@ -3100,7 +3100,7 @@ struct SettingsScreen: View {
                         Text(model.label("settings.speechDesc")).rnFont(14).foregroundStyle(palette.secondary)
                     }.fixedSize(horizontal: false, vertical: true)
                     Spacer(minLength: 8)
-                    Image(systemName: "chevron.right").accessibilityHidden(true)
+                    Image(systemName: "chevron.forward").accessibilityHidden(true)
                 }.frame(minHeight: 44).contentShape(Rectangle())
             }.buttonStyle(.plain).foregroundStyle(palette.text).disabled(!model.settingsVoiceCanOpen)
                 .accessibilityIdentifier("voice-settings-open")
@@ -3131,7 +3131,7 @@ struct SettingsScreen: View {
                         Text(model.label("settings.aiConfigureTextAssistant")).rnFont(15, .semibold)
                             .fixedSize(horizontal: false, vertical: true)
                         Spacer(minLength: 8)
-                        Image(systemName: "chevron.right").accessibilityHidden(true)
+                        Image(systemName: "chevron.forward").accessibilityHidden(true)
                     }.frame(minHeight: 44).contentShape(Rectangle())
                 }.buttonStyle(.plain).foregroundStyle(palette.tint)
                     .disabled(model.busy || model.retryNeeded || !model.settingsAICanOpen)
@@ -3340,7 +3340,7 @@ struct SettingsScreen: View {
                             .accessibilityIdentifier("settings-indicator-" + row.text("id"))
                     }
                 }
-                Image(systemName: "chevron.right").font(.system(size: 12))
+                Image(systemName: "chevron.forward").font(.system(size: 12))
                     .foregroundStyle(palette.secondary).accessibilityHidden(true)
             }
             .padding(.horizontal, 14).frame(minHeight: 60).contentShape(Rectangle())
@@ -3449,7 +3449,7 @@ struct SettingsScreen: View {
                         VStack(spacing: 1) {
                             Button { Task { await model.toggleManageSection(section.text("key")) } } label: {
                                 HStack(spacing: 10) {
-                                    Image(systemName: section.flag("open") ? "chevron.down" : "chevron.right")
+                                    Image(systemName: section.flag("open") ? "chevron.down" : "chevron.forward")
                                         .font(.system(size: 14)).foregroundStyle(palette.secondary).accessibilityHidden(true)
                                     Text(section.text("title")).rnFont(15, .semibold)
                                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -3468,7 +3468,7 @@ struct SettingsScreen: View {
                                                           || model.unassignedAreaColorActive
                                                           || model.generalPreferenceActive || model.settingsTaxonomyActive || model.settingsPersonDeleteActive || model.settingsAreaDeleteActive || model.settingsAreaEditActive)
                             .opacity((someday || areas || inventory) ? 1 : 0.55)
-                            .accessibilityValue(section.flag("open") ? "expanded" : "collapsed")
+                            .accessibilityValue(model.label(section.flag("open") ? "markdown.collapse" : "markdown.expand"))
                             .accessibilityIdentifier("manage-section-toggle-" + (someday ? "someday-sections" : section.text("key")))
                             if inventory && section.flag("open") {
                                 inventoryContent(section.text("key"))
@@ -5117,7 +5117,7 @@ private struct AboutSettingsCard: View {
                     Text(model.label(label)).rnFont(15, .semibold).foregroundStyle(palette.text)
                     Text(value).rnFont(14).foregroundStyle(palette.secondary)
                 }.fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
-                Image(systemName: "chevron.right").foregroundStyle(palette.secondary).accessibilityHidden(true)
+                Image(systemName: "chevron.forward").foregroundStyle(palette.secondary).accessibilityHidden(true)
             }.padding(14).frame(minHeight: 52).contentShape(Rectangle())
         }.buttonStyle(.plain).disabled(!model.settingsAboutLinksEnabled)
             .accessibilityIdentifier("about-" + id)
@@ -5299,7 +5299,7 @@ private struct GmailCaptureCard: View {
                     Text(gmail.open ? "▾" : "▸").foregroundStyle(palette.secondary).accessibilityHidden(true)
                 }.padding(14).frame(minHeight: 44).contentShape(Rectangle())
             }.buttonStyle(.plain)
-                .accessibilityValue(gmail.open ? "expanded" : "collapsed")
+                .accessibilityValue(model.label(gmail.open ? "markdown.collapse" : "markdown.expand"))
                 .accessibilityIdentifier("gmail-expand")
             if gmail.open { content }
         }
@@ -5317,7 +5317,7 @@ private struct GmailCaptureCard: View {
                     .fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("gmail-unavailable")
             } else {
                 if gmail.connected {
-                    Text("\(model.label("settings.gmailCaptureAccount")): \(gmail.account)").rnFont(14).foregroundStyle(palette.text)
+                    Text(verbatim: "\(model.label("settings.gmailCaptureAccount")): \(gmail.account)").rnFont(14).foregroundStyle(palette.text)
                         .textSelection(.enabled)
                     Button { gmail.pickerOpen = true } label: {
                         VStack(alignment: .leading, spacing: 4) {
@@ -5335,7 +5335,7 @@ private struct GmailCaptureCard: View {
             if gmail.connected, let polled = gmail.lastPollText {
                 let imported = gmail.lastImportCount > 0 && gmail.lastErrorKey == nil
                     ? " · " + model.label("settings.gmailCaptureImportedCount").replacingOccurrences(of: "{{count}}", with: String(gmail.lastImportCount)) : ""
-                Text("\(model.label("settings.gmailCaptureLastChecked")): \(polled)\(imported)").rnFont(13).foregroundStyle(palette.secondary)
+                Text(verbatim: "\(model.label("settings.gmailCaptureLastChecked")): \(polled)\(imported)").rnFont(13).foregroundStyle(palette.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
             if let key = gmail.shownError {

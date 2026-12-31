@@ -59,7 +59,8 @@ const host = (database: Database, arrays: boolean) => {
     };
     vm.runInNewContext(source, state);
     const poll = async (ticket: string) => {
-        for (let step = 0; step < 20000; step++) {
+        const giveUpAt = Date.now() + 4000;
+        while (Date.now() < giveUpAt) {
             const answer = state.MindwtrHost.poll(ticket);
             if (answer !== null) return JSON.parse(answer);
             await new Promise((done) => setTimeout(done, 0));

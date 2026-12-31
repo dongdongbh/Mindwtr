@@ -8890,7 +8890,9 @@ final class FoundationUITests: XCTestCase {
         let countBefore = countLabel.label
         XCTAssertFalse(countBefore.isEmpty)
         openSweep(at: "inbox")
-        boardTap(app, "mind-sweep-scope-work"); boardTap(app, "mind-sweep-start")
+        for id in ["mind-sweep-scope-work", "mind-sweep-start"] {
+            revealPagedElement(app, app.buttons[id], in: app.scrollViews["mind-sweep-scroll"]); boardTap(app, id)
+        }
         let prefix = "iOS review sweep " + String(UUID().uuidString.prefix(8)).lowercased()
         let title = prefix + " +NeverCreate /due:tomorrow"
         let input = app.textFields["mind-sweep-input"]
@@ -11415,6 +11417,35 @@ final class FoundationUITests: XCTestCase {
         selected(initialMode)
     }
 
+    func testCalendarWeekStaysAtItsFirstAndLastDayAfterSearch() {
+        continueAfterFailure = false
+        let (app, _) = seededApp(seedDocument(tasks: [seedTask("week-edge", "Week edge task")]))
+        app.launch(); defer { app.terminate() }
+        boardEnabled(app.buttons["capture-open"], timeout: 30)
+        if app.buttons["tab-calendar"].exists { boardTap(app, "tab-calendar") }
+        else { boardTap(app, "tab-menu"); boardTap(app, "menu-calendar") }
+        boardTap(app, "calendar-mode-week")
+        boardTap(app, "calendar-week-density-3")
+        let columns = app.scrollViews["calendar-week-columns"]
+        XCTAssertTrue(columns.waitForExistence(timeout: 10))
+        let days = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "calendar-week-day-")).allElementsBoundByIndex
+        XCTAssertEqual(days.count, 7)
+        for (name, day, start, end) in [("last", days[6], 0.9, 0.2), ("first", days[0], 0.3, 0.95)] {
+            for _ in 0..<3 {
+                columns.coordinate(withNormalizedOffset: CGVector(dx: start, dy: 0.06)).press(forDuration: 0.05,
+                    thenDragTo: columns.coordinate(withNormalizedOffset: CGVector(dx: end, dy: 0.06)), withVelocity: .fast, thenHoldForDuration: 0)
+            }
+            Thread.sleep(forTimeInterval: 1)
+            let before = day.frame.minX
+            XCTAssertTrue(columns.frame.contains(CGPoint(x: day.frame.midX, y: day.frame.midY)), "The \(name) day is on the screen")
+            boardTap(app, "search-open")
+            boardTap(app, "search-close")
+            boardEnabled(app.buttons["calendar-today"])
+            Thread.sleep(forTimeInterval: 1)
+            XCTAssertEqual(day.frame.minX, before, accuracy: 1.5, "The \(name) day stays at its place after Search")
+        }
+    }
+
     func testCalendarPreferencesPersistCompletedVisibilityDensityAndMode() {
         let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", UUID().uuidString.lowercased()]
@@ -12722,6 +12753,13 @@ final class FoundationUITests: XCTestCase {
             let row = list.buttons.matching(identifier: id).firstMatch
             let element = row.exists ? row : app.buttons.matching(identifier: id).firstMatch
             enabled(element)
+            for _ in 0..<12 where !element.isHittable {
+                let frame = element.frame, width = app.frame.width
+                if frame.midX > width || frame.midX < 0 {
+                    let start = app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: width / 2, dy: frame.midY))
+                    start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: frame.midX > width ? -width / 3 : width / 3, dy: 0)))
+                } else { (list.exists ? list : app.scrollViews.containing(.button, identifier: id).firstMatch).swipeUp(velocity: .slow) }
+            }
             element.tap()
         }
         func selected(_ id: String) {
@@ -13920,7 +13958,7 @@ final class FoundationUITests: XCTestCase {
         if ensureOpen {
             let toggle = app.buttons["manage-section-toggle-someday-sections"]
             boardEnabled(toggle)
-            if toggle.value as? String == "collapsed" {
+            if toggle.value as? String == "Expand" {
                 task83ToggleSomeday(app, open: false, tap: true)
                 task83ToggleSomeday(app, open: true)
             }
@@ -13964,7 +14002,7 @@ final class FoundationUITests: XCTestCase {
         let toggle = app.buttons["manage-section-toggle-someday-sections"]
         revealPagedElement(app, toggle, in: app.scrollViews["manage-someday-scroll"])
         boardEnabled(toggle)
-        expectation(for: NSPredicate(format: "value == %@", open ? "expanded" : "collapsed"), evaluatedWith: toggle)
+        expectation(for: NSPredicate(format: "value == %@", open ? "Collapse" : "Expand"), evaluatedWith: toggle)
         waitForExpectations(timeout: 10)
         if tap { toggle.tap() }
     }
@@ -14150,12 +14188,12 @@ final class FoundationUITests: XCTestCase {
         let failure = app.staticTexts["manage-someday-error"]
         XCTAssertTrue(failure.waitForExistence(timeout: 20))
         let toggle = app.buttons["manage-section-toggle-someday-sections"]
-        XCTAssertEqual(toggle.value as? String, "collapsed")
+        XCTAssertEqual(toggle.value as? String, "Expand")
         XCTAssertFalse(app.descendants(matching: .any).matching(identifier: "manage-someday-row-0").firstMatch.exists)
         XCUIDevice.shared.press(.home)
         app.activate()
         XCTAssertTrue(failure.waitForExistence(timeout: 20))
-        XCTAssertEqual(toggle.value as? String, "collapsed")
+        XCTAssertEqual(toggle.value as? String, "Expand")
         boardTap(app, "manage-someday-retry")
         task83ToggleSomeday(app, open: true)
         task83AssertRow(app, index: 0, title: "Imported none")
@@ -14396,7 +14434,7 @@ final class FoundationUITests: XCTestCase {
         let toggle = app.buttons["manage-section-toggle-areas"]
         revealPagedElement(app, toggle, in: app.scrollViews["manage-someday-scroll"])
         boardEnabled(toggle)
-        if toggle.value as? String == "collapsed" { toggle.tap() }
+        if toggle.value as? String == "Expand" { toggle.tap() }
         boardEnabled(app.buttons["manage-back"])
     }
 
@@ -14844,14 +14882,14 @@ final class FoundationUITests: XCTestCase {
         let toggle = app.buttons["manage-section-toggle-" + name]
         revealPagedElement(app, toggle, in: app.scrollViews["manage-someday-scroll"])
         boardEnabled(toggle)
-        if (toggle.value as? String == "expanded") != open {
+        if (toggle.value as? String == "Collapse") != open {
             let before = XCTAttachment(screenshot: app.screenshot())
             before.name = "Manage " + name + " before disclosure"
             before.lifetime = .keepAlways
             add(before)
             toggle.tap()
         }
-        expectation(for: NSPredicate(format: "value == %@", open ? "expanded" : "collapsed"), evaluatedWith: toggle)
+        expectation(for: NSPredicate(format: "value == %@", open ? "Collapse" : "Expand"), evaluatedWith: toggle)
         waitForExpectations(timeout: 10)
         boardEnabled(app.buttons["manage-back"])
     }
@@ -14878,7 +14916,7 @@ final class FoundationUITests: XCTestCase {
         boardTap(app, "search-close")
         boardTap(app, "person-back")
         boardEnabled(app.buttons["manage-back"])
-        XCTAssertEqual(app.buttons["manage-section-toggle-people"].value as? String, "expanded")
+        XCTAssertEqual(app.buttons["manage-section-toggle-people"].value as? String, "Collapse")
         XCTAssertTrue(review.isHittable, "Back from the page of a person must show the same place in the list")
     }
 
@@ -14914,8 +14952,8 @@ final class FoundationUITests: XCTestCase {
         boardTap(app, "manage-back")
         XCTAssertEqual(app.textFields["settings-search"].value as? String, "Manage")
         app.terminate(); app.launch(); task83OpenManage(app, ensureOpen: false)
-        XCTAssertEqual(app.buttons["manage-section-toggle-tags"].value as? String, "expanded")
-        XCTAssertEqual(app.buttons["manage-section-toggle-people"].value as? String, "collapsed")
+        XCTAssertEqual(app.buttons["manage-section-toggle-tags"].value as? String, "Collapse")
+        XCTAssertEqual(app.buttons["manage-section-toggle-people"].value as? String, "Expand")
         app.terminate()
     }
 
@@ -15172,13 +15210,13 @@ final class FoundationUITests: XCTestCase {
         revealPagedElement(app, people, in: app.scrollViews["manage-someday-scroll"])
         boardEnabled(people); people.tap()
         XCTAssertTrue(app.staticTexts["manage-someday-error"].waitForExistence(timeout: 10))
-        XCTAssertEqual(app.buttons["manage-section-toggle-people"].value as? String, "collapsed")
+        XCTAssertEqual(app.buttons["manage-section-toggle-people"].value as? String, "Expand")
         boardTap(app, "manage-someday-retry")
         boardEnabled(app.buttons["manage-person-open-0"])
-        XCTAssertEqual(app.buttons["manage-section-toggle-people"].value as? String, "expanded")
+        XCTAssertEqual(app.buttons["manage-section-toggle-people"].value as? String, "Collapse")
         app.terminate(); app.launchArguments = ["--native-ui-test-library", library]
         app.launch(); task83OpenManage(app, ensureOpen: false)
-        XCTAssertEqual(app.buttons["manage-section-toggle-people"].value as? String, "expanded")
+        XCTAssertEqual(app.buttons["manage-section-toggle-people"].value as? String, "Collapse")
         XCTAssertTrue(app.buttons["manage-person-open-0"].exists)
         app.terminate()
     }
@@ -15222,7 +15260,7 @@ final class FoundationUITests: XCTestCase {
         let toggle = app.buttons["general-regional-toggle"]
         if !["quickAccessView", "theme", "language"].contains(type) {
             revealPagedElement(app, toggle, in: scroll)
-            if toggle.value as? String == "collapsed" { boardTap(app, "general-regional-toggle") }
+            if !app.buttons["general-weekStart"].exists { boardTap(app, "general-regional-toggle") }
         }
         let row = app.buttons["general-" + type]
         revealPagedElement(app, row, in: scroll)
@@ -17381,7 +17419,7 @@ final class FoundationUITests: XCTestCase {
             task97Picker(app, "language"); task97Choose(app, value)
             let regional = app.buttons["general-regional-toggle"]
             revealPagedElement(app, regional, in: app.scrollViews["general-scroll"])
-            if regional.value as? String == "collapsed" { boardTap(app, "general-regional-toggle") }
+            if !app.buttons["general-weekStart"].exists { boardTap(app, "general-regional-toggle") }
             XCTAssertEqual(app.buttons["general-calendarSystem"].exists, value == "fa")
             boardTap(app, "general-regional-toggle")
             task97Picker(app, "language")
@@ -25907,8 +25945,8 @@ final class FoundationUITests: XCTestCase {
         let toggle = app.buttons["manage-section-toggle-areas"]
         revealPagedElement(app, toggle, in: app.scrollViews["manage-someday-scroll"])
         boardEnabled(toggle)
-        if toggle.value as? String == "collapsed" { toggle.tap() }
-        expectation(for: NSPredicate(format: "value == 'expanded'"), evaluatedWith: toggle)
+        if toggle.value as? String == "Expand" { toggle.tap() }
+        expectation(for: NSPredicate(format: "value == 'Collapse'"), evaluatedWith: toggle)
         waitForExpectations(timeout: 10)
         boardEnabled(app.buttons["manage-unassigned-color"])
     }
@@ -26100,8 +26138,8 @@ final class FoundationUITests: XCTestCase {
         task83OpenManage(app, search: search, ensureOpen: false)
         let toggle = app.buttons["manage-section-toggle-areas"]
         revealPagedElement(app, toggle, in: app.scrollViews["manage-someday-scroll"])
-        if toggle.value as? String == "collapsed" { boardTap(app, "manage-section-toggle-areas") }
-        expectation(for: NSPredicate(format: "value == 'expanded'"), evaluatedWith: toggle)
+        if toggle.value as? String == "Expand" { boardTap(app, "manage-section-toggle-areas") }
+        expectation(for: NSPredicate(format: "value == 'Collapse'"), evaluatedWith: toggle)
         waitForExpectations(timeout: 10)
     }
 
@@ -26390,7 +26428,7 @@ final class FoundationUITests: XCTestCase {
         expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: app.textFields["manage-person-create-name"])
         waitForExpectations(timeout: 20)
         boardEnabled(app.buttons["manage-back"])
-        XCTAssertEqual(app.buttons["manage-section-toggle-people"].value as? String, "expanded")
+        XCTAssertEqual(app.buttons["manage-section-toggle-people"].value as? String, "Collapse")
     }
 
     private func task92AssertPerson(_ app: XCUIApplication, _ name: String) {
@@ -30873,7 +30911,9 @@ final class FoundationUITests: XCTestCase {
             boardEnabled(app.buttons["task-view-close"]); boardTap(app, "task-view-close")
         }
         boardTap(app, "archive-select-toggle")
-        boardEnabled(app.buttons["archive-select-none-plain-done"], timeout: 20)
+        let selectable = app.buttons["archive-select-none-plain-done"]
+        revealPagedElement(app, selectable, in: app.descendants(matching: .any).matching(identifier: "archive-scroll").firstMatch, requireHittable: false)
+        boardEnabled(selectable, timeout: 20)
         XCTAssertEqual(app.links.count, 0, "Archive offers no link while you select")
         boardTap(app, "archive-select-toggle")
         task174OpenTrash(app)
@@ -44622,19 +44662,21 @@ extension FoundationUITests {
         boardTap(app, "calendar-show-completed"); waitSelected("calendar-show-completed", shown)
     }
 
-    private func calendarSearchApp(_ mode: String) -> XCUIApplication {
+    private func calendarSearchApp(_ mode: String, onAFutureDay: Bool = false) -> XCUIApplication {
         continueAfterFailure = false
         XCUIDevice.shared.orientation = .portrait
         let calendar = Calendar.current, today = calendar.startOfDay(for: Date())
-        let parts = calendar.dateComponents([.year, .month, .day], from: today)
-        let key = String(format: "%04d-%02d-%02d", parts.year!, parts.month!, parts.day!)
+        let monthStart = calendar.dateInterval(of: .month, for: today)!.start
+        let futureDay = mode == "month" ? calendar.date(byAdding: DateComponents(month: 1, day: 14), to: monthStart)! : calendarDay(1, from: today)
+        let key = calendarDayKey(onAFutureDay ? futureDay : today)
         let tasks = (1...6).map { seedTask("search-all-\($0)", "All day \($0)", status: "next", ["startTime": key]) }
             + (1...3).map { seedTask("search-paint-\($0)", "Paint \($0)", status: "next") }
         let (app, _) = seededApp(seedDocument(tasks: tasks, settings: ["language": "en", "theme": "light", "weekStart": "monday",
             "calendar": ["viewMode": mode, "showCompleted": true]]), arguments: ["-AppleLanguages", "(en-US)", "-AppleLocale", "en_US"])
         app.launch()
         calendarHeaderOpen(app)
-        if mode == "month" { boardTap(app, "calendar-today") }
+        if onAFutureDay { boardTap(app, "calendar-next") }
+        if mode == "month" { boardTap(app, onAFutureDay ? "calendar-day-" + key : "calendar-today") }
         return app
     }
 
@@ -44645,7 +44687,7 @@ extension FoundationUITests {
     }
 
     private func assertCalendarSearchTakesText(_ mode: String) {
-        let app = calendarSearchApp(mode); defer { app.terminate() }
+        let app = calendarSearchApp(mode, onAFutureDay: true); defer { app.terminate() }
         let field = app.textFields["calendar-query"]
         XCTAssertTrue(field.waitForExistence(timeout: 20))
         let timeline = app.scrollViews["calendar-day-timeline"]
@@ -44931,6 +44973,7 @@ extension FoundationUITests {
     private func reviewLaterReveal(_ app: XCUIApplication, _ id: String, weekly: Bool = false) -> XCUIElement {
         let button = app.buttons[id]
         let scroll = weekly ? app.scrollViews["review-guide-content-projects"] : pageScroll(app)
+        if id == "review-scope" { for _ in 0..<20 where !button.isHittable { scroll.swipeDown() } }
         revealPagedElement(app, button, in: scroll, more: weekly ? "review-guide-more" : "review-more",
             ready: app.buttons[weekly ? "review-guide-close" : "review-start"], outerEdge: true)
         return button
@@ -44969,6 +45012,7 @@ extension FoundationUITests {
     private func reviewLaterRevealSavedTask(_ app: XCUIApplication, _ savedID: String, anchorIDs: [String]) {
         let target = app.buttons[savedID]
         let scroll = app.scrollViews["review-guide-content-projects"]
+        if !target.exists { revealPagedElement(app, target, in: scroll, outerEdge: true) }
         boardEnabled(target, timeout: 30)
         XCTAssertTrue(scroll.waitForExistence(timeout: 30))
         func fail(_ reason: String) {
@@ -49398,12 +49442,14 @@ extension FoundationUITests {
         XCTAssertTrue(undo.isHittable)
         XCTAssertTrue(line.waitForExistence(timeout: 10))
         XCTAssertFalse(app.buttons["process-inbox-open-project"].exists)
-        let listed = app.buttons["process-inbox-project-1"]
-        XCTAssertFalse(listed.exists, "The deleted project is not in the list")
+        let chosen = app.buttons["process-inbox-project-current"]
+        XCTAssertFalse(app.buttons["process-inbox-project-1"].exists, "The deleted project is not in the list")
+        XCTAssertFalse(chosen.exists)
         undo.tap()
         XCTAssertTrue(undo.waitForNonExistence(timeout: 20))
-        XCTAssertTrue(listed.waitForExistence(timeout: 10), "The restored project can be chosen again")
-        XCTAssertFalse(app.buttons["process-inbox-project-current"].exists, "The restored project is not chosen without a tap")
+        XCTAssertTrue(chosen.waitForExistence(timeout: 10), "The restored project is chosen again")
+        XCTAssertTrue(chosen.label.contains("Visit project"))
+        XCTAssertFalse(line.exists)
         XCTAssertEqual(processInboxText(app, "process-inbox-title").value as? String, "Typed before the visit")
         processEditorObserve(app, "Closed project line in Process Inbox")
     }
@@ -49736,5 +49782,187 @@ extension FoundationUITests {
 
     func testDestinationListUsesTheFreeHeightAtTheLargestText() {
         destinationListUsesTheFreeHeight(extra: ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
+    }
+}
+
+
+extension FoundationUITests {
+    private var localToday: String {
+        let format = DateFormatter(); format.locale = Locale(identifier: "en_US_POSIX"); format.dateFormat = "yyyy-MM-dd"
+        return format.string(from: Date())
+    }
+
+    private func undoDateApp(_ tasks: [[String: Any]], settings: [String: Any] = [:], arguments: [String] = []) -> XCUIApplication {
+        continueAfterFailure = false
+        let app = uiApp()
+        app.launchArguments = task191LaunchArguments(seedLibrary(app, seedDocument(tasks: tasks, settings: settings))) + arguments
+        app.launch(); boardEnabled(app.buttons["tab-focus"], timeout: 40); boardTap(app, "tab-focus")
+        return app
+    }
+
+    private func undoDateChoose(_ app: XCUIApplication, _ id: String, _ preset: String, field: String = "dueDate") {
+        let status = task192Reveal(app, "task-status-" + id, buttons: true, scrollID: "focus-scroll", scans: 60)
+        boardEnabled(status); status.tap(); boardTap(app, "task-status-dates"); boardEnabled(app.buttons["row-dates-save"], timeout: 30)
+        let chip = app.buttons["row-dates-\(field)-quick-" + preset]
+        revealPagedElement(app, chip, in: app.scrollViews["row-dates-scroll"], outerEdge: true); boardEnabled(chip); chip.tap()
+        expectation(for: NSPredicate(format: "selected == true"), evaluatedWith: chip); waitForExpectations(timeout: 20)
+        boardTap(app, "row-dates-save"); XCTAssertTrue(app.buttons["row-dates-save"].waitForNonExistence(timeout: 30))
+    }
+
+    func testUndoMessageStaysUntilItIsUsedWhileVoiceOverRuns() {
+        let today = seedTask("undo-voice", "Undo with VoiceOver", status: "next", ["isFocusedToday": true])
+        for speaking in [false, true] {
+            let app = undoDateApp([today], arguments: speaking ? ["--native-ui-test-voiceover"] : [])
+            let undo = app.buttons["task-rowDates-undo"]
+            undoDateChoose(app, "undo-voice", "tomorrow")
+            XCTAssertTrue(undo.waitForExistence(timeout: 5))
+            XCTAssertEqual(undo.waitForNonExistence(timeout: 11), !speaking)
+            if speaking { undo.tap(); XCTAssertTrue(undo.waitForNonExistence(timeout: 20)) }
+            app.terminate()
+        }
+    }
+
+    private func dateUndoWithAFullFocusApp() -> XCUIApplication {
+        let app = undoDateApp([
+            seedTask("limit-first", "Limit first", status: "next", ["isFocusedToday": true]),
+            seedTask("limit-second", "Limit second", status: "next", ["dueDate": localToday]),
+        ], settings: ["gtd": ["focusTaskLimit": 1]], arguments: ["--native-ui-test-voiceover"])
+        undoDateChoose(app, "limit-first", "tomorrow", field: "startTime")
+        let undo = app.buttons["task-rowDates-undo"]
+        XCTAssertTrue(undo.waitForExistence(timeout: 5))
+        let second = app.buttons["task-focus-limit-second"]
+        boardEnabled(second); second.tap()
+        expectation(for: NSPredicate(format: "label == 'Remove from focus'"), evaluatedWith: second); waitForExpectations(timeout: 20)
+        return app
+    }
+
+    func testDateUndoKeepsFocusWithinItsLimit() throws {
+        let app = dateUndoWithAFullFocusApp(); defer { app.terminate() }
+        let undo = app.buttons["task-rowDates-undo"], second = app.buttons["task-focus-limit-second"]
+        let starred = NSPredicate(format: "label == 'Remove from focus'")
+        undo.tap()
+        let first = app.buttons["task-focus-limit-first"]
+        XCTAssertTrue(first.waitForExistence(timeout: 20)); XCTAssertTrue(undo.waitForNonExistence(timeout: 20))
+        XCTAssertFalse(starred.evaluate(with: first)); XCTAssertTrue(starred.evaluate(with: second))
+        XCTAssertFalse(app.staticTexts["Could not undo date changes. Try again."].exists)
+    }
+
+    func testDateUndoKeepsTheStarWhenTheDateChangedAgain() {
+        let app = dateUndoWithAFullFocusApp(); defer { app.terminate() }
+        projectOrganizeSearchTask(app, "limit-first"); editorOpenSheet(app, "startTime")
+        let later = app.buttons["task-date-startTime-quick-next_week"]
+        boardEnabled(later); later.tap(); editorSheetDone(app); boardTap(app, "task-editor-save")
+        XCTAssertTrue(app.buttons["task-view-close"].waitForNonExistence(timeout: 20)); boardTap(app, "search-close")
+        boardTap(app, "task-rowDates-undo")
+        expectation(for: NSPredicate(format: "label == 'Dates changed since this edit. Undo was skipped.'"),
+                    evaluatedWith: app.staticTexts["task-rowDates-notice"]); waitForExpectations(timeout: 20)
+        projectOrganizeSearchTask(app, "limit-first")
+        let star = app.buttons["task-editor-focus-star"]
+        XCTAssertTrue(star.waitForExistence(timeout: 20)); XCTAssertTrue(star.isSelected, "Undo changed nothing, so the star stays")
+    }
+
+    func testCalendarReadOnlyDeadlineIsTextInsteadOfADimmedButton() {
+        continueAfterFailure = false
+        let app = uiApp(), daily: [String: Any] = ["rule": "daily", "strategy": "strict"]
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seedDocument(tasks: [
+            seedTask("due-repeat", "Repeat with a deadline", status: "next", ["dueDate": localToday + "T10:00", "recurrence": daily, "showFutureRecurrence": true]),
+            seedTask("start-repeat", "Repeat with a start", status: "next", ["startTime": localToday + "T13:00", "recurrence": daily, "showFutureRecurrence": true]),
+        ], settings: ["weekStart": "monday", "calendar": ["viewMode": "day"]]))]
+        app.launch(); defer { app.terminate() }
+        calendarHeaderOpen(app); boardTap(app, "calendar-next")
+        let deadline = NSPredicate(format: "identifier BEGINSWITH 'calendar-deadline-due-repeat:projected'")
+        XCTAssertTrue(app.staticTexts.matching(deadline).firstMatch.waitForExistence(timeout: 20))
+        XCTAssertFalse(app.buttons.matching(deadline).firstMatch.exists)
+    }
+
+    func testDestinationSearchLargestShowsTheFirstMatch() {
+        continueAfterFailure = false
+        let app = uiApp()
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seedDocument(tasks: [seedTask("dest", "Move me", status: "next", ["isFocusedToday": true])],
+            projects: (0..<9).map { seedProject("dp-\($0)", "Project number \($0)", ["order": $0]) } + [seedProject("dp-x", "Zebra", ["order": 20])],
+            areas: [seedArea("da-0", "Home")]))]
+        app.launch(); defer { app.terminate() }
+        boardEnabled(app.buttons["tab-focus"], timeout: 40); boardTap(app, "tab-focus")
+        boardEnabled(app.buttons["task-title-dest"], timeout: 30); app.buttons["task-title-dest"].tap()
+        boardEnabled(app.buttons["task-view-close"], timeout: 30); showTaskForm(app)
+        let row = app.buttons["task-editor-destination"].firstMatch
+        if !row.isHittable { revealPagedElement(app, row, in: app.scrollViews["task-editor-scroll"], outerEdge: true) }
+        row.tap()
+        let query = app.textFields["task-destination-query"]; boardEnabled(query, timeout: 15); query.tap(); query.typeText("Zeb")
+        let found = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'task-destination-choice-project-' AND label CONTAINS 'Zebra'")).firstMatch
+        XCTAssertTrue(found.waitForExistence(timeout: 10))
+        expectation(for: NSPredicate(format: "hittable == true"), evaluatedWith: found); waitForExpectations(timeout: 5)
+        let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = "First match"; shot.lifetime = .keepAlways; add(shot)
+        found.tap(); XCTAssertTrue(query.waitForNonExistence(timeout: 20))
+    }
+
+    func testReviewRenameCardIsOnlyAsHighAsItsContent() {
+        continueAfterFailure = false
+        let (app, _) = seededApp(reviewProjectMenuSeed(), arguments: ["-AppleLanguages", "(en-US)", "-AppleLocale", "en_US"])
+        app.launch(); defer { app.terminate() }
+        reviewLaterOpenOverview(app); reviewLaterOpenProjects(app); reviewProjectMenuChoose(app, "menu-second", "Rename")
+        let cancel = app.buttons["review-project-edit-cancel"]; boardEnabled(cancel, timeout: 15)
+        let card = app.scrollViews["review-project-edit-prompt"].frame
+        XCTAssertLessThan(card.maxY - cancel.frame.maxY, 40, "No empty area below the last button")
+        boardTap(app, "review-project-edit-cancel"); reviewProjectMenuChoose(app, "menu-second", "Area"); boardEnabled(cancel, timeout: 15)
+        XCTAssertLessThan(app.scrollViews["review-project-edit-prompt"].frame.maxY - cancel.frame.maxY, 40)
+    }
+
+    func testGermanFocusChoicesKeepTheirWordsWholeAndTheRepeatRowShowsAllItsText() {
+        continueAfterFailure = false
+        let app = uiApp()
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seedDocument(tasks: [seedTask("rep", "Filter", status: "next",
+            ["isFocusedToday": true, "dueDate": localToday, "recurrence": ["rule": "daily", "strategy": "fluid", "rrule": "FREQ=DAILY;INTERVAL=60"]])],
+            settings: ["language": "de"])), "-AppleLanguages", "(de)", "-AppleLocale", "de_DE"]
+        app.launch(); defer { app.terminate() }
+        boardEnabled(app.buttons["tab-focus"], timeout: 40); boardTap(app, "tab-focus")
+        boardEnabled(app.buttons["task-title-rep"], timeout: 30); boardTap(app, "focus-view-options")
+        for sort in app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'focus-sort-'")).allElementsBoundByIndex {
+            XCTAssertLessThan(sort.frame.height, 46, sort.label + " stays on one line")
+        }
+        boardTap(app, "focus-controls-close"); app.buttons["task-title-rep"].tap(); boardEnabled(app.buttons["task-view-close"], timeout: 30)
+        let repeats = app.buttons["task-editor-row-recurrence"].firstMatch, due = app.buttons["task-editor-row-dueDate"].firstMatch
+        XCTAssertTrue(repeats.waitForExistence(timeout: 10))
+        XCTAssertGreaterThan(repeats.frame.height, due.frame.height + 10, "The rule and its end are readable")
+    }
+
+    func testANoteAppLinkInAChecklistLineSaysThatNoAppOpensIt() throws {
+        #if !targetEnvironment(simulator)
+        throw XCTSkip("A device can have the note app")
+        #else
+        continueAfterFailure = false
+        let app = uiApp()
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seedDocument(tasks: [seedTask("line-link", "Line link", status: "next",
+            ["isFocusedToday": true, "checklist": [["id": "line", "title": "[plan](obsidian://open?vault=Plan)", "isCompleted": false]]])]))]
+        app.launch(); defer { app.terminate() }
+        boardEnabled(app.buttons["tab-focus"], timeout: 40); boardTap(app, "tab-focus")
+        boardEnabled(app.buttons["task-title-line-link"], timeout: 30)
+        let open = app.buttons["task-inline-checklist-line-link"].firstMatch
+        if open.waitForExistence(timeout: 3) { open.tap() }
+        let line = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'task-inline-checklist-toggle-line-link-'")).firstMatch
+        XCTAssertTrue(line.waitForExistence(timeout: 10))
+        let link = app.links["plan"].firstMatch
+        if link.exists { link.tap() } else { line.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 66, dy: 22)).tap() }
+        XCTAssertTrue(app.alerts.buttons["Copy link"].waitForExistence(timeout: 10), "A link that no app opens says so")
+        #endif
+    }
+
+    func testMonthDayListLeavesTheTappedDayVisible() {
+        continueAfterFailure = false
+        let app = uiApp(), first = Calendar(identifier: .gregorian).dateInterval(of: .month, for: Date())!
+        let format = DateFormatter(); format.locale = Locale(identifier: "en_US_POSIX"); format.dateFormat = "yyyy-MM-dd"
+        let last = format.string(from: first.end.addingTimeInterval(-43_200))
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seedDocument(tasks: (0..<9).map {
+            seedTask("md-\($0)", "Task number \($0)", status: "next", ["dueDate": last]) }, settings: ["weekStart": "monday", "calendar": ["viewMode": "month"]]))]
+        app.launch(); defer { app.terminate() }
+        calendarHeaderOpen(app)
+        let day = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "calendar-day-" + last)).firstMatch
+        XCTAssertTrue(day.waitForExistence(timeout: 20))
+        if !day.isHittable { app.scrollViews["calendar-month-grid"].swipeUp() }
+        day.tap()
+        let list = app.scrollViews["calendar-details"]; XCTAssertTrue(list.waitForExistence(timeout: 15))
+        expectation(for: NSPredicate { _, _ in day.frame.maxY <= list.frame.minY + 1 && day.isHittable }, evaluatedWith: nil)
+        waitForExpectations(timeout: 10)
+        let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot()); shot.name = "Day above its list"; shot.lifetime = .keepAlways; add(shot)
     }
 }

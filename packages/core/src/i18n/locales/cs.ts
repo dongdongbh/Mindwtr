@@ -984,6 +984,8 @@ export const csOverrides: Record<string, string> = {
         'projects.noSection': 'Bez sekce',
         'projects.deleteSectionConfirm': 'Smazat tuto sekci? Její úkoly se nesmažou, přesunou se do „Bez sekce“.',
         'projects.areaFilter': 'Filtr oblasti',
+        'projects.areaFilterAdd': 'Přidat do filtru',
+        'projects.areaFilterExclude': 'Vyloučit',
         'projects.allAreas': 'Všechny oblasti',
         'inbox.browseProjects': 'Procházet projekty',
         'projects.noArea': 'Bez oblasti',

@@ -18,20 +18,14 @@ test('Area selection hides Focus rows without releasing their global slots', asy
     const section = page.getByTestId('todays-focus-section');
     await expect(section).toContainText('(3/3)');
     await expect(section.locator('[data-task-id]')).toHaveCount(3);
-    const filter = page.getByRole('button', { name: /^Area filter:/ });
-    await filter.click();
-    const options = page.getByRole('group', { name: 'Area filter', exact: true });
-    await options.getByRole('button', { name: 'Private', exact: true }).click();
-    await filter.click();
+    const areas = page.getByRole('group', { name: 'Area filter', exact: true });
+    await areas.getByRole('button', { name: 'Private', exact: true }).click();
     await expect(section.locator('[data-task-id="private-task"]')).toBeVisible();
     await expect(section.locator('[data-task-id="work-direct"]')).toHaveCount(0);
     await expect(section.locator('[data-task-id="work-project-task"]')).toHaveCount(0);
     await expect(section).toContainText('(3/3)');
     await expect(page.getByTestId('focus-hidden-by-area')).toHaveText('2 selected in other areas');
-    await filter.click();
-    await options.getByRole('button', { name: 'All areas', exact: true }).click();
-    await options.getByRole('button', { name: 'Empty area', exact: true }).click();
-    await filter.click();
+    await areas.getByRole('button', { name: 'Empty area', exact: true }).click();
     await expect(section).toBeVisible();
     await expect(section.locator('[data-task-id]')).toHaveCount(0);
     await expect(section).toContainText('(3/3)');
@@ -40,39 +34,35 @@ test('Area selection hides Focus rows without releasing their global slots', asy
         .filter((task: { isFocusedToday?: boolean }) => task.isFocusedToday)
         .map((task: { id: string }) => task.id).sort());
     expect(starredIds).toEqual(['private-task', 'work-direct', 'work-project-task']);
-    await filter.click();
-    await options.getByRole('button', { name: 'All areas', exact: true }).click();
-    await filter.click();
+    await page.getByRole('button', { name: 'All areas', exact: true }).click();
     await expect(section.locator('[data-task-id]')).toHaveCount(3);
     await expect(page.getByTestId('focus-hidden-by-area')).toHaveCount(0);
 });
 
 
-test('Area selection stays open through include, exclude and reset', async ({ page }) => {
+test('the popup of the collapsed sidebar stays open through several areas, exclude and reset', async ({ page }) => {
     await dismissOnboarding(page);
     await seedAppData(page, {
         areas: [{ id: 'work', name: 'Work' }, { id: 'home', name: 'Home' }, { id: 'hobby', name: 'Hobby' }],
-        settings: { language: 'en' },
+        settings: { language: 'en', sidebarCollapsed: true },
     });
     await page.goto('/?view=agenda');
     const filter = page.getByRole('button', { name: /^Area filter:/ });
     await filter.click();
     const options = page.getByRole('group', { name: 'Area filter', exact: true });
     await options.getByRole('button', { name: 'Work', exact: true }).click();
-    await options.getByRole('button', { name: 'Home', exact: true }).click();
-    await expect(filter).toContainText('Work + 1');
+    await options.getByRole('button', { name: 'Home', exact: true }).click({ modifiers: ['ControlOrMeta'] });
     await expect(filter).toHaveAttribute('title', 'Area filter: Work, Home');
-    await options.getByRole('button', { name: 'Hobby', exact: true }).click();
-    await options.getByRole('button', { name: 'Hobby', exact: true }).click();
-    await expect(options.getByRole('button', { name: 'Hobby (Excluded)', exact: true })).toHaveAttribute('aria-pressed', 'mixed');
-    await expect(filter).toContainText('Work + 1 · Excluded: Hobby');
+    await options.getByRole('button', { name: 'More: Hobby', exact: true }).click();
+    await page.getByRole('menuitemcheckbox', { name: 'Exclude', exact: true }).click();
+    await expect(options.getByRole('button', { name: 'Hobby (Excluded)', exact: true })).toHaveAttribute('aria-pressed', 'false');
+    await expect(filter).toHaveAttribute('title', 'Area filter: Work, Home · Excluded: Hobby');
     await expect(options).toBeVisible();
-    await filter.press('Escape');
-    await expect(options).toBeHidden();
-    await page.getByRole('button', { name: 'All areas', exact: true }).click();
-    await expect(filter).toContainText('All areas');
-    await filter.click();
+    await options.getByRole('button', { name: 'All areas', exact: true }).click();
+    await expect(filter).toHaveAttribute('title', 'Area filter: All areas');
     for (const name of ['Work', 'Home', 'Hobby']) {
         await expect(options.getByRole('button', { name, exact: true })).toHaveAttribute('aria-pressed', 'false');
     }
+    await page.keyboard.press('Escape');
+    await expect(options).toBeHidden();
 });

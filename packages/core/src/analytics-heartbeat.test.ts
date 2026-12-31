@@ -383,6 +383,18 @@ describe('the mobile heartbeat (React Native and the native hosts)', () => {
         expect(d.bodies[0].profile_id).toBeUndefined();
     });
 
+    it.each([
+        ['android', true, 'tablet'],
+        ['android', false, 'phone'],
+        ['android', undefined, 'phone'],
+        ['ios', true, 'tablet'],
+        ['ios', false, 'phone'],
+    ])('names the device class of %s with isPad %s as %s', async (platform, isPad, deviceClass) => {
+        const d = device();
+        await expect(sendMobileDailyHeartbeat(config, {}, { ...d.value, platform, isPad })).resolves.toBe(true);
+        expect(d.bodies[0].device_class).toBe(deviceClass);
+    });
+
     it('omits device_model when the device gives none and caps a long one at 64 characters', async () => {
         const d = device();
         await expect(sendMobileDailyHeartbeat(config, {}, d.value)).resolves.toBe(true);

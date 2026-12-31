@@ -1,5 +1,6 @@
 import { preparePickedAttachment, type PreparedPickedAttachment } from './attachment-editor-model';
 import { validateAttachmentForUpload } from './attachment-validation';
+import { isManagedAttachmentFileName } from './attachment-paths';
 import { getManagedAttachmentFileName } from './mobile-attachment-files';
 import type { NativeAttachmentDraftPicked } from './native-attachment-draft';
 import type { NativeHostResult } from './native-host-contract';
@@ -111,14 +112,16 @@ const readPrepared = (value: unknown): NativePreparedProjectFileAddWrite | null 
         const prepared = raw as unknown as NativePreparedProjectFileAddWrite;
         const before = prepared.scope.project;
         const source = sourceMetadata(request, prepared.updateAt);
-        const targetURI = request.managedDirectoryURI + getManagedAttachmentFileName(source);
+        const targetURI = prepared.targetURI;
         const attachment = { ...source, uri: targetURI };
         if (!isProjectAttachmentWriteProject(before, request.projectId)
             || !isProjectAttachmentWriteProject(prepared.effect.project.before, request.projectId)
             || !isProjectAttachmentWriteProject(prepared.effect.project.after, request.projectId)
             || before.status === 'archived' || !matchesFrozenToken(before, request.expected)
             || !same(before, prepared.effect.project.before) || targetURI === source.uri
-            || prepared.targetURI !== targetURI || !same(prepared.prepared.attachment, source)
+            || !targetURI.startsWith(request.managedDirectoryURI)
+            || !isManagedAttachmentFileName(source, targetURI.slice(request.managedDirectoryURI.length))
+            || !same(prepared.prepared.attachment, source)
             || !same(prepared.attachment, attachment)) return null;
         const effect = projectFileAddWriteEffect(before, attachment,
             prepared.deviceIdBefore ?? prepared.deviceIdToInitialize!, prepared.updateAt);

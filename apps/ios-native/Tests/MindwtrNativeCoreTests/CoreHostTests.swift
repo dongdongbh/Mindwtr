@@ -43086,6 +43086,33 @@ extension CoreHostTests {
                 "source": "row", "draft": submitted, "scheduleBase": try XCTUnwrap(opening["scheduleBase"])]
     }
 
+    func testDateUndoWithAFullFocusFinishesEachOfItsTwoSavesAfterAStop() async throws {
+        let id = try await seedOrdinaryRowFocusNative(blocked: true), seed = try SQLiteBridge(url: database)
+        _ = try seed.execute("UPDATE tasks SET status='next',isFocusedToday=1,startTime='2026-11-08' WHERE id=?", parametersJSON: json([id])); seed.close()
+        func stopInside(_ method: String, _ request: (CoreHost) async throws -> [String: Any]) async throws {
+            let faults = HostIOFaults(), writer = host(faults, bundleURL: try dateBundle(at: "2026-10-02T13:00:00.000Z"))
+            let window = try object(await writer.start()); XCTAssertNil(window["recovery"])
+            let input = try await request(writer)
+            faults.beforeSQL = { if $0 == "COMMIT" { throw HostFailure("Stopped inside \(method)") } }
+            await expectFailure("SAVE_FAILED") { _ = try await writer.call(method, argumentsJSON: json([json(input)])) }
+            await writer.close()
+            let cold = host(bundleURL: try dateBundle(at: "2026-10-02T14:00:00.000Z"))
+            let restarted = try object(await cold.start()), recovery = try XCTUnwrap(restarted["recovery"] as? [String: Any])
+            XCTAssertEqual(recovery["method"] as? String, method + "Commit")
+            XCTAssertFalse(FileManager.default.fileExists(atPath: journal.path)); await cold.close()
+        }
+        try await stopInside("rowTaskFocus") { try await self.ordinaryRowFocusNativeRequest($0, id: id, focused: false) }
+        XCTAssertEqual(try storedTask(id)["startTime"] as? String, "2026-11-08"); XCTAssertEqual(try storedTask(id)["isFocusedToday"] as? Int, 0)
+        try await stopInside("rowTaskDates") { writer in
+            let opening = try self.object(await writer.call("editorModel", argumentsJSON: self.json([id])))
+            let edit = try self.json(["id": id, "draft": XCTUnwrap(opening["draft"]), "edit": ["type": "date", "field": "startTime", "value": ""]])
+            let edited = try self.object(await writer.call("editDraft", argumentsJSON: self.json([edit])))
+            return try self.ordinaryRowDatesHostRequest(id: id, opening: opening, draft: edited["draft"] as? [String: Any])
+        }
+        XCTAssertTrue(try storedTask(id)["startTime"] is NSNull); XCTAssertEqual(try storedTask(id)["isFocusedToday"] as? Int, 0)
+        XCTAssertEqual(try storedTask("focus-native-peer")["isFocusedToday"] as? Int, 1)
+    }
+
     func testOrdinaryRowDatesHostUnchangedHasNoJournalReceiptOrRetryDebt() async throws {
         let id = try await seedDestinationTask(), seed = try SQLiteBridge(url: database)
         _ = try seed.execute("UPDATE tasks SET description=? WHERE id=?", parametersJSON: json([String(repeating: "Keep longer notes ", count: 600), id])); seed.close()

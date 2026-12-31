@@ -81,6 +81,14 @@ async function open(initial: Partial<AppData> = {}, failure: { disk?: () => bool
 afterEach(async () => { vi.useRealTimers(); vi.restoreAllMocks(); vi.unstubAllGlobals(); await flushPendingSave(); resetForTests(); });
 
 describe('prepared Project-owned file Add foundation', () => {
+    it('accepts an addition of Invoice #123.pdf that 1.4.1 prepared without the ending', async () => {
+        const env = await open();
+        const frozen = await env.prepare(env.request({ picked: { uri: 'file:///provider/123', name: 'Invoice #123.pdf', mimeType: 'application/pdf', size: null } }));
+        const target = frozen.prepared.targetURI, earlier = JSON.parse(JSON.stringify(frozen).replaceAll(target, target.replace(/\.pdf$/, '')));
+        expect(target).toMatch(/\.pdf$/);
+        expect(env.methods.validatePreparedProjectFileAddWrite(earlier)).toEqual({ ok: true, value: frozen.prepared.result });
+    });
+
     it('prepares, validates and commits with the actual host URL polyfill', async () => {
         const env = await open();
         const source = readFileSync(new URL('../../../apps/android-native/bundle/host-polyfills.js', import.meta.url), 'utf8');

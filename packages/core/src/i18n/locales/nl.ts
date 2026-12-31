@@ -1940,6 +1940,8 @@ export const nlOverrides: Record<string, string> = {
     "projects.sectionEmpty": "Geen taken",
     "projects.deleteSectionConfirm": "Deze sectie verwijderen? De taken worden niet verwijderd; ze gaan naar Geen sectie.",
     "projects.areaFilter": "Gebiedsfilter",
+    "projects.areaFilterAdd": "Aan filter toevoegen",
+    "projects.areaFilterExclude": "Uitsluiten",
     "projects.allAreas": "Alle gebieden",
     "projects.noArea": "Geen gebied",
     "projects.areaReorderFailed": "Gebieden opnieuw ordenen mislukt",

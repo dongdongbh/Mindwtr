@@ -1,6 +1,7 @@
 use rand::RngCore;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
+use std::collections::{BTreeMap, HashSet};
 #[cfg(unix)]
 use std::ffi::CString;
 use std::fs::{self, File, OpenOptions};
@@ -9,11 +10,14 @@ use std::path::{Path, PathBuf};
 
 const INSTALL_JOURNAL_VERSION: u8 = 1;
 const MAX_INSTALL_JOURNAL_BYTES: u64 = 64 * 1024;
+const DOWNLOAD_SNAPSHOT_PREFIX: &str = ".mindwtr-attachment-remote-";
+const MAX_SNAPSHOT_SWEEP_BYTES: u64 = 1024 * 1024 * 1024;
 
 #[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
 #[serde(tag = "kind", rename_all = "kebab-case")]
 pub(crate) enum AttachmentInstallExpectation {
     Absent,
+    Unlinked,
     Present { sha256: String },
 }
 
@@ -289,7 +293,7 @@ fn create_verified_download_snapshot(
     let mut source = open_regular_file_no_follow(staged_path, "stage")?;
     let (snapshot_path, mut snapshot) = (0..16)
         .find_map(|_| {
-            let candidate = root.join(format!(".mindwtr-attachment-remote-{}", random_suffix()));
+            let candidate = root.join(format!("{DOWNLOAD_SNAPSHOT_PREFIX}{}", random_suffix()));
             match OpenOptions::new()
                 .read(true)
                 .write(true)
@@ -436,6 +440,83 @@ fn remove_file_if_present(path: &Path) -> Result<(), String> {
             path.display()
         )),
     }
+}
+
+fn is_download_snapshot_name(name: &str) -> bool {
+    name.strip_prefix(DOWNLOAD_SNAPSHOT_PREFIX)
+        .is_some_and(|suffix| {
+            suffix.len() == 32
+                && suffix
+                    .bytes()
+                    .all(|byte| matches!(byte, b'0'..=b'9' | b'a'..=b'f'))
+        })
+}
+
+fn remove_snapshot_with_hash(path: &Path, sha256: &str) -> Result<(), String> {
+    if path_exists_as_regular_file(path)? && sha256_file(path)? == sha256 {
+        remove_file_if_present(path)?;
+    }
+    Ok(())
+}
+
+#[derive(Debug, Default, PartialEq, Eq)]
+struct SnapshotSweep {
+    removed: usize,
+    removed_bytes: u64,
+}
+
+fn remove_download_snapshots_with_a_kept_copy(
+    root: &Path,
+    installed_path: &Path,
+    max_hashed_bytes: u64,
+) -> Result<SnapshotSweep, String> {
+    let installed_size = fs::symlink_metadata(installed_path)
+        .map_err(|error| format!("failed to inspect installed attachment: {error}"))?
+        .len();
+    let entries = fs::read_dir(root)
+        .map_err(|error| format!("failed to list attachment download snapshots: {error}"))?;
+    let mut snapshots_by_size = BTreeMap::<u64, Vec<PathBuf>>::new();
+    for entry in entries.flatten() {
+        if !entry
+            .file_name()
+            .to_str()
+            .is_some_and(is_download_snapshot_name)
+        {
+            continue;
+        }
+        if let Some(metadata) = entry.metadata().ok().filter(fs::Metadata::is_file) {
+            snapshots_by_size
+                .entry(metadata.len())
+                .or_default()
+                .push(entry.path());
+        }
+    }
+
+    let mut sweep = SnapshotSweep::default();
+    let mut hashed_bytes = 0u64;
+    for (size, paths) in snapshots_by_size {
+        let mut kept_hashes = HashSet::new();
+        if size == installed_size {
+            kept_hashes.insert(sha256_file(installed_path)?);
+        } else if paths.len() < 2 {
+            continue;
+        }
+        for path in paths {
+            if hashed_bytes.saturating_add(size) > max_hashed_bytes {
+                break;
+            }
+            hashed_bytes += size;
+            if !kept_hashes.insert(sha256_file(&path)?) {
+                remove_file_if_present(&path)?;
+                sweep.removed += 1;
+                sweep.removed_bytes += size;
+            }
+        }
+    }
+    if sweep.removed > 0 {
+        sync_directory(root)?;
+    }
+    Ok(sweep)
 }
 
 fn write_journal(
@@ -593,13 +674,53 @@ where
     hook(InstallHook::AfterStageValidation, staged_path)?;
     let (owned_stage_path, staged_sha256) =
         create_verified_download_snapshot(root, staged_path, &expected_download_sha256)?;
+    let outcome = install_owned_snapshot(
+        root,
+        &owned_stage_path,
+        &staged_sha256,
+        target_path,
+        expected,
+        hook,
+    )?;
+    if matches!(outcome, AttachmentInstallOutcome::Conflict { .. }) {
+        let _ = remove_snapshot_with_hash(&owned_stage_path, &staged_sha256);
+        let _ = sync_directory(root);
+    }
+    Ok(outcome)
+}
 
+fn expectation_for_unlinked_target(
+    target_path: &Path,
+    staged_sha256: &str,
+) -> Result<AttachmentInstallExpectation, String> {
+    if !path_exists_as_regular_file(target_path)? {
+        return Ok(AttachmentInstallExpectation::Absent);
+    }
+    let sha256 = sha256_file(target_path)?;
+    Ok(if sha256 == staged_sha256 {
+        AttachmentInstallExpectation::Absent
+    } else {
+        AttachmentInstallExpectation::Present { sha256 }
+    })
+}
+
+fn install_owned_snapshot<F>(
+    root: &Path,
+    owned_stage_path: &Path,
+    staged_sha256: &str,
+    target_path: &Path,
+    expected: AttachmentInstallExpectation,
+    mut hook: F,
+) -> Result<AttachmentInstallOutcome, String>
+where
+    F: FnMut(InstallHook, &Path) -> Result<(), String>,
+{
     match recover_existing_install(root, target_path)? {
         RecoveryOutcome::Installed {
             sha256,
             preserved_path,
         } if sha256 == staged_sha256 => {
-            remove_file_if_present(&owned_stage_path)?;
+            remove_file_if_present(owned_stage_path)?;
             sync_directory(root)?;
             return Ok(installed(preserved_path.as_deref()));
         }
@@ -618,7 +739,7 @@ where
         RecoveryOutcome::None => {}
     }
 
-    validate_regular_file(&owned_stage_path, "owned stage")?;
+    validate_regular_file(owned_stage_path, "owned stage")?;
     validate_optional_target(target_path)?;
 
     let expected = match expected {
@@ -626,25 +747,28 @@ where
             sha256: normalize_sha256(&sha256)?,
         },
         AttachmentInstallExpectation::Absent => AttachmentInstallExpectation::Absent,
+        AttachmentInstallExpectation::Unlinked => {
+            expectation_for_unlinked_target(target_path, staged_sha256)?
+        }
     };
     let quarantine_path = match expected {
         AttachmentInstallExpectation::Present { .. } => Some(next_quarantine_path(root)?),
-        AttachmentInstallExpectation::Absent => None,
+        AttachmentInstallExpectation::Absent | AttachmentInstallExpectation::Unlinked => None,
     };
     let journal_path = target_journal_path(root, target_path);
     let journal = AttachmentInstallJournal {
         version: INSTALL_JOURNAL_VERSION,
-        staged_path: owned_stage_path.clone(),
+        staged_path: owned_stage_path.to_path_buf(),
         target_path: target_path.to_path_buf(),
         quarantine_path: quarantine_path.clone(),
-        staged_sha256: staged_sha256.clone(),
+        staged_sha256: staged_sha256.to_string(),
         expected: expected.clone(),
     };
     write_journal(root, &journal_path, &journal)?;
 
     match expected {
-        AttachmentInstallExpectation::Absent => {
-            match move_no_replace(&owned_stage_path, target_path) {
+        AttachmentInstallExpectation::Absent | AttachmentInstallExpectation::Unlinked => {
+            match move_no_replace(owned_stage_path, target_path) {
                 Ok(()) => {
                     sync_directory(root)?;
                     remove_journal(root, &journal_path)?;
@@ -652,8 +776,8 @@ where
                 }
                 Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {
                     remove_journal(root, &journal_path)?;
-                    if sha256_file(target_path)? == expected_download_sha256 {
-                        remove_file_if_present(&owned_stage_path)?;
+                    if sha256_file(target_path)? == staged_sha256 {
+                        remove_file_if_present(owned_stage_path)?;
                         sync_directory(root)?;
                         Ok(installed(None))
                     } else {
@@ -711,7 +835,7 @@ where
                 ));
             }
 
-            match move_no_replace(&owned_stage_path, target_path) {
+            match move_no_replace(owned_stage_path, target_path) {
                 Ok(()) => sync_directory(root)?,
                 Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {
                     remove_journal(root, &journal_path)?;
@@ -726,7 +850,7 @@ where
             }
 
             if sha256_file(&quarantine_path)? != expected_sha256 {
-                move_no_replace(target_path, &owned_stage_path).map_err(|error| {
+                move_no_replace(target_path, owned_stage_path).map_err(|error| {
                     format!("failed to preserve downloaded bytes during rollback: {error}")
                 })?;
                 sync_directory(root)?;
@@ -763,14 +887,43 @@ fn install_attachment_download_in_root(
     expected: AttachmentInstallExpectation,
     expected_download_sha256: &str,
 ) -> Result<AttachmentInstallOutcome, String> {
-    install_attachment_download_in_root_with_hook(
+    let is_unlinked = expected == AttachmentInstallExpectation::Unlinked;
+    let outcome = install_attachment_download_in_root_with_hook(
         root,
         staged_path,
         target_path,
         expected,
         expected_download_sha256,
         |_, _| Ok(()),
-    )
+    )?;
+    if is_unlinked
+        && matches!(
+            outcome,
+            AttachmentInstallOutcome::Installed {
+                preserved_path: Some(_)
+            }
+        )
+    {
+        log_snapshot_sweep(remove_download_snapshots_with_a_kept_copy(
+            root,
+            target_path,
+            MAX_SNAPSHOT_SWEEP_BYTES,
+        ));
+    }
+    Ok(outcome)
+}
+
+fn log_snapshot_sweep(sweep: Result<SnapshotSweep, String>) {
+    match sweep {
+        Ok(sweep) => log::info!(
+            "Attachment download copies checked extra.releaseCheck=v1.4.2/desktop-download-copy-sweep removed={} bytes={}",
+            sweep.removed,
+            sweep.removed_bytes
+        ),
+        Err(_) => log::warn!(
+            "Attachment download copies checked extra.releaseCheck=v1.4.2/desktop-download-copy-sweep outcome=failed"
+        ),
+    }
 }
 
 #[tauri::command(async)]
@@ -881,7 +1034,143 @@ mod tests {
         ));
         assert_eq!(fs::read(&target).expect("target bytes"), b"late-local");
         assert_eq!(fs::read(&stage).expect("stage bytes"), b"remote");
+        assert!(artifacts(&root).is_empty());
+    }
+
+    fn snapshot_path(root: &Path, index: u8) -> PathBuf {
+        root.join(format!("{DOWNLOAD_SNAPSHOT_PREFIX}{index:032x}"))
+    }
+
+    fn contents(root: &Path) -> Vec<Vec<u8>> {
+        let mut contents = artifacts(root)
+            .iter()
+            .map(|name| fs::read(root.join(name)).expect("artifact bytes"))
+            .collect::<Vec<_>>();
+        contents.sort();
+        contents
+    }
+
+    #[test]
+    fn unlinked_target_makes_room_for_the_download_and_is_preserved() {
+        let (_temp, root, stage, target) = fixture();
+        fs::write(&stage, b"remote").expect("stage");
+        fs::write(&target, b"leftover of the setup check").expect("target");
+
+        let outcome = install_attachment_download_in_root(
+            &root,
+            &stage,
+            &target,
+            AttachmentInstallExpectation::Unlinked,
+            &hash(b"remote"),
+        )
+        .expect("install outcome");
+
+        let AttachmentInstallOutcome::Installed {
+            preserved_path: Some(preserved_path),
+        } = outcome
+        else {
+            panic!("the leftover must be preserved: {outcome:?}");
+        };
+        assert_eq!(fs::read(&target).expect("target bytes"), b"remote");
+        assert_eq!(
+            fs::read(preserved_path).expect("preserved bytes"),
+            b"leftover of the setup check"
+        );
         assert_eq!(artifacts(&root).len(), 1);
+    }
+
+    #[test]
+    fn unlinked_install_without_a_different_target_matches_an_absent_install() {
+        for existing in [None, Some(b"remote")] {
+            let (_temp, root, stage, target) = fixture();
+            fs::write(&stage, b"remote").expect("stage");
+            if let Some(bytes) = existing {
+                fs::write(&target, bytes).expect("target");
+            }
+
+            let outcome = install_attachment_download_in_root(
+                &root,
+                &stage,
+                &target,
+                AttachmentInstallExpectation::Unlinked,
+                &hash(b"remote"),
+            )
+            .expect("install outcome");
+
+            assert_eq!(outcome, installed(None));
+            assert_eq!(fs::read(&target).expect("target bytes"), b"remote");
+            assert!(artifacts(&root).is_empty());
+        }
+    }
+
+    #[test]
+    fn healing_a_blocked_target_removes_only_old_copies_that_have_a_kept_twin() {
+        let (_temp, root, stage, target) = fixture();
+        fs::write(&stage, b"newest").expect("stage");
+        fs::write(&target, b"leftover").expect("target");
+        for (index, bytes) in [
+            &b"newest"[..],
+            b"newest",
+            b"older version",
+            b"older version",
+            b"other version",
+        ]
+        .iter()
+        .enumerate()
+        {
+            fs::write(snapshot_path(&root, index as u8), bytes).expect("old copy");
+        }
+        let foreign_names = [
+            format!("{DOWNLOAD_SNAPSHOT_PREFIX}notes"),
+            format!("{DOWNLOAD_SNAPSHOT_PREFIX}{}", "A".repeat(32)),
+            ".mindwtr-attachment-local-00".to_string(),
+            "newest.txt".to_string(),
+        ];
+        for name in &foreign_names {
+            fs::write(root.join(name), b"newest").expect("foreign file");
+        }
+
+        install_attachment_download_in_root(
+            &root,
+            &stage,
+            &target,
+            AttachmentInstallExpectation::Unlinked,
+            &hash(b"newest"),
+        )
+        .expect("install outcome");
+
+        for name in &foreign_names {
+            assert_eq!(fs::read(root.join(name)).expect("foreign bytes"), b"newest");
+            fs::remove_file(root.join(name)).expect("remove foreign file");
+        }
+        assert_eq!(
+            contents(&root),
+            [
+                b"leftover".to_vec(),
+                b"older version".to_vec(),
+                b"other version".to_vec()
+            ]
+        );
+    }
+
+    #[test]
+    fn copy_sweep_stops_at_its_read_budget() {
+        let (_temp, root, _stage, target) = fixture();
+        fs::write(&target, b"12345678").expect("target");
+        for index in 0..4 {
+            fs::write(snapshot_path(&root, index), b"12345678").expect("old copy");
+        }
+
+        let sweep = remove_download_snapshots_with_a_kept_copy(&root, &target, 16).expect("sweep");
+
+        assert_eq!(
+            sweep,
+            SnapshotSweep {
+                removed: 2,
+                removed_bytes: 16
+            }
+        );
+        assert_eq!(artifacts(&root).len(), 2);
     }
 
     #[test]
@@ -1181,7 +1470,7 @@ mod tests {
         ));
         assert_eq!(fs::read(&target).expect("target bytes"), b"late-local");
         assert_eq!(fs::read(&stage).expect("stage bytes"), b"remote-winner");
-        assert_eq!(artifacts(&root).len(), 1);
+        assert!(artifacts(&root).is_empty());
     }
 
     #[test]
@@ -1228,7 +1517,7 @@ mod tests {
             fs::read(preserved).expect("quarantine bytes"),
             b"expected-local"
         );
-        assert_eq!(artifacts(&root).len(), 2);
+        assert_eq!(contents(&root), [b"expected-local".to_vec()]);
     }
 
     #[test]

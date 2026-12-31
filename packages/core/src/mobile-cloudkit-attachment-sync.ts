@@ -2,7 +2,7 @@ import type { AppData, Attachment } from './types';
 import { applyAttachmentPatches, collectAttachmentsById as collectAttachments, reportProgress } from './attachment-transfer';
 import { buildCloudKitAttachmentKey, parseCloudKitAttachmentKey } from './cloudkit-attachments';
 import { markAttachmentUnrecoverable, validateAttachmentForUpload } from './attachment-validation';
-import { extractExtension } from './attachment-paths';
+import { getAttachmentExtension } from './attachment-paths';
 import { isContentAttachmentUri, type MobileAttachmentFiles } from './mobile-attachment-files';
 import { assertAttachmentSyncNotAborted, isAttachmentSyncAbortError, resolveAttachmentDownloadTargetPath,
     type MobileAttachmentCommon } from './mobile-attachment-common';
@@ -65,8 +65,7 @@ export const createMobileCloudKitAttachmentSync = ({ files, common, cloudKit }: 
     };
 
     const buildTargetUri = (attachmentsDir: string, attachment: Attachment): string => {
-        const ext = extractExtension(attachment.title) || extractExtension(attachment.uri);
-        return `${attachmentsDir}${attachment.id}${ext}`;
+        return `${attachmentsDir}${attachment.id}${getAttachmentExtension(attachment)}`;
     };
 
     const ensureCloudKitAssetFile = async (
@@ -226,6 +225,7 @@ export const createMobileCloudKitAttachmentSync = ({ files, common, cloudKit }: 
                         targetPath: targetUri,
                         expectation,
                         signal,
+                        replaceUnlinkedFile: !options.activationProbe,
                     });
                     if (!installed) return false;
                     const bytes = await readFileAsBytes(targetUri);

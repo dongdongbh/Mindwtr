@@ -18,6 +18,7 @@ import {
     sanitizePomodoroDurations,
     TASK_EDITOR_SECTION_ORDER,
     resolveNewProjectTaskStatus,
+    formatI18nTemplate,
 } from '@mindwtr/core';
 
 import { useEffect, useRef, useState } from 'react';
@@ -244,7 +245,7 @@ export function SettingsGtdPage({
     const autoArchiveOptions = [0, 1, 3, 7, 14, 30, 60];
     const formatArchiveLabel = (days: number) => {
         if (days <= 0) return t.autoArchiveNever;
-        return `${days} ${t.autoArchiveDayUnit}`;
+        return formatI18nTemplate(`{{days}} ${t.autoArchiveDayUnit}`, { days });
     };
     const resolvedFeatureFlags = resolveFeatureFlags(safeSettings);
     const { order: taskEditorOrder, hidden: hiddenSet } = resolveTaskEditorLayout(safeSettings);

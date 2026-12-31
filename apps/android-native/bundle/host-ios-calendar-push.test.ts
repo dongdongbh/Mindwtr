@@ -135,7 +135,8 @@ const fixture = (options: { platform?: string; push?: boolean; due?: boolean; en
     const context = vm.createContext(state);
     vm.runInContext(polyfills, context); vm.runInContext(source, context);
     const spin = async (predicate: () => boolean) => {
-        for (let step = 0; step < 2000; step++) { state.__pumpTimers(); if (predicate()) return;
+        const giveUpAt = Date.now() + 4000;
+        while (Date.now() < giveUpAt) { state.__pumpTimers(); if (predicate()) return;
             await new Promise((done) => setTimeout(done, 0)); }
         throw new Error('Host operation did not settle');
     };

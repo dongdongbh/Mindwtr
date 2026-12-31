@@ -1233,6 +1233,8 @@ export const idOverrides: Record<string, string> = {
     'projects.sectionEmpty': 'Tidak ada tugas',
     'projects.deleteSectionConfirm': 'Hapus bagian ini? Tugas di dalamnya tidak dihapus dan dipindahkan ke Tanpa Bagian.',
     'projects.areaFilter': 'Filter area',
+    'projects.areaFilterAdd': 'Tambahkan ke filter',
+    'projects.areaFilterExclude': 'Kecualikan',
     'projects.allAreas': 'Semua area',
     'inbox.browseProjects': 'Telusuri proyek',
     'projects.noArea': 'Tanpa area',

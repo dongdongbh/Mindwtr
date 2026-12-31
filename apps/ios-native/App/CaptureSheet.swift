@@ -744,6 +744,9 @@ private struct CaptureDestinationPicker: View {
     @Bindable var model: CoreModel
     let palette: AppPalette
     private var picker: CoreObject { model.capture.object("picker") }
+    private var firstMatch: String {
+        model.contextQuery.isEmpty ? "none" : destinationGroups(picker.objects("items")).lazy.compactMap { $0.rows.first?.text("id") }.first ?? "none"
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -756,7 +759,7 @@ private struct CaptureDestinationPicker: View {
                 .submitLabel(.done).modifier(ModelDisabled { model.busy || model.retryNeeded })
                 .accessibilityLabel(model.label("task.destination")).accessibilityHint(model.label("common.search"))
                 .accessibilityIdentifier("capture-destination-query")
-            PickerListScroll {
+            PickerListScroll(firstMatch: firstMatch) {
                 LazyVStack(alignment: .leading, spacing: 0) {
                     if picker.text("kind") == "destination" {
                         destination(picker.object("none"), identifier: "none", label: picker.object("none").text("label"))
@@ -821,7 +824,7 @@ private struct CaptureDestinationPicker: View {
         }
         .modifier(ModelDisabled { !model.contextPickerReady })
         .accessibilityLabel(label).accessibilityAddTraits(item.flag("selected") ? .isSelected : [])
-        .accessibilityIdentifier("capture-destination-option-" + identifier)
+        .accessibilityIdentifier("capture-destination-option-" + identifier).id(identifier)
     }
 }
 

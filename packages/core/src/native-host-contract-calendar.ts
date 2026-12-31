@@ -94,7 +94,6 @@ import {
     getCalendarTaskSheet,
     getCalendarToasts,
     getCalendarVisibleRange,
-    getCalendarWeekAllDayTones,
     getCalendarWeekDays,
     getCalendarWeekStart,
     getCalendarWeekTimedEntries,
@@ -1454,7 +1453,7 @@ export function createCalendarViewMethods(deps: CalendarViewDeps) {
             });
             weekDays.forEach((date, index) => {
                 for (const entry of allDayLanes[index].items) {
-                    const tones = getCalendarWeekAllDayTones(entry);
+                    const tones = getCalendarDayAllDayTones(entry);
                     const event = sourceEvent(entry);
                     entries.push({ type: 'item', dayKey: dayKey(date), lane: 'allDay', item: item(entry, {
                         title: getCalendarItemTitle(entry, projectedLabel, formatDate), projected: tones.dashed, pressable: !tones.disabled,
@@ -1478,7 +1477,7 @@ export function createCalendarViewMethods(deps: CalendarViewDeps) {
                         }, null, entry.item.event) });
                     } else {
                         entries.push({ type: 'item', dayKey: dayKey(date), lane: 'timed', item: item(entry.item, {
-                            title: entry.item.title, detail: entry.timeLabel, projected: entry.projected, pressable: !entry.projected,
+                            title: entry.item.title, detail: entry.timeLabel, projected: entry.projected,
                             tones: { fill: 'tint', accent: 'tint', text: entry.projected ? 'tint' : null, dashed: entry.projected, struck: false, faded: false },
                             timed: minutesIn(dayStart, entry.displayStart, entry.displayEnd, entry.layout, entry.durationMinutes),
                         }, entry.item.task, null) });

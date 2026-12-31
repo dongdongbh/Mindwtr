@@ -280,6 +280,7 @@ describe('attachment editor model', () => {
         expect(describeAttachmentUriForLog('https://user:hunter2@example.com/private/report.pdf?token=abc')).toBe('https:.pdf');
         expect(describeAttachmentUriForLog('content://com.android.providers/document/secret-name.docx')).toBe('content:.docx');
         expect(describeAttachmentUriForLog('/Users/me/Taxes 2026')).toBe('path:');
+        expect(describeAttachmentUriForLog('/Users/me/Taxes #3?.pdf')).toBe('path:.pdf');
         expect(describeAttachmentUriForLog('')).toBe('none');
     });
 
@@ -303,6 +304,8 @@ describe('attachment editor model', () => {
         expect(planAttachmentOpen(memo, { audio: true, t })).toEqual({ kind: 'audio', attachment: memo });
         expect(planAttachmentOpen(memo, { audio: false, t })).toMatchObject({ kind: 'file', viewMimeType: '*/*' });
         expect(resolveAttachmentViewMimeType('file:///a/x.unknown', ' text/plain ')).toBe('text/plain');
+        expect(resolveAttachmentViewMimeType('/a/Report #2?.pdf')).toBe('application/pdf');
+        expect(resolveAttachmentViewMimeType('https://example.com/report.pdf?name=a.zip')).toBe('application/pdf');
     });
 
     it.each(['javascript:alert(1)', 'intent://a#Intent;end', 'content://b/c', 'itms-services://?url=a', 'things://a\u202eb'])('refuses the link %s and logs only its type', (uri) => {

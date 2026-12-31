@@ -1,4 +1,5 @@
 import { preparePickedAttachment, persistPreparedPickedAttachment, softDeleteAttachment, patchAttachment, type PreparedPickedAttachment } from './attachment-editor-model';
+import { isManagedAttachmentFileName } from './attachment-paths';
 import { getManagedAttachmentFileName } from './mobile-attachment-files';
 import { getAttachmentAvailabilityPatch, getAttachmentDownloadIdentity, getAttachmentUnrecoverablePatch } from './mobile-attachment-availability';
 import { isSha256Hex } from './attachment-hash';
@@ -252,7 +253,8 @@ const validateFrozen = (value: FrozenAdd): void => {
         || value.attachment.fileHash !== value.sourceSha256)) invalid();
     if (source.id !== value.requestId || source.title !== (value.picked.name || 'file') || source.uri !== value.picked.uri
         || source.mimeType !== (value.picked.mimeType ?? undefined) || source.size !== value.measuredSize
-        || value.targetURI !== value.managedDirectoryURI + getManagedAttachmentFileName(source)
+        || !value.targetURI.startsWith(value.managedDirectoryURI)
+        || !isManagedAttachmentFileName(source, value.targetURI.slice(value.managedDirectoryURI.length))
         || !same(value.attachment, { ...source, uri: value.targetURI, size: value.measuredSize, localStatus: 'available' })) invalid();
     const before = payload(value.beforePayloadJSON, value.taskID), after = payload(value.afterPayloadJSON, value.taskID);
     if (before.attachments.length >= 1_000 || before.attachments.some((item) => item.id === value.requestId)

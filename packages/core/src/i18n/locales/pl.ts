@@ -805,6 +805,8 @@ export const plOverrides: Record<string, string> = {
         'projects.noSection': 'Brak sekcji',
         'projects.deleteSectionConfirm': 'Usunąć tę sekcję? Jej zadania nie zostaną usunięte, tylko przeniesione do „Brak sekcji”.',
         'projects.areaFilter': 'Filtr obszarowy',
+        'projects.areaFilterAdd': 'Dodaj do filtra',
+        'projects.areaFilterExclude': 'Wyklucz',
         'projects.allAreas': 'Wszystkie obszary',
         'inbox.browseProjects': 'Przeglądaj projekty',
         'projects.noArea': 'Brak obszaru',

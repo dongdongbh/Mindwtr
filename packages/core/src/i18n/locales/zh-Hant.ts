@@ -1249,6 +1249,8 @@ export const zhHant: Record<string, string> = {
         'projects.sectionEmpty': '尚無任務',
         'projects.deleteSectionConfirm': '刪除此分區？其中的任務不會被刪除，會移到「無分區」。',
         'projects.areaFilter': '領域篩選',
+        'projects.areaFilterAdd': '加入篩選',
+        'projects.areaFilterExclude': '排除',
         'projects.allAreas': '所有領域',
         'inbox.browseProjects': '瀏覽專案',
         'projects.noArea': '無領域',

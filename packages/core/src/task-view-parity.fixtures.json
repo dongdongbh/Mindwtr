@@ -1878,7 +1878,7 @@
     ]
    },
    "links": {
-    "tree": "{\"type\":\"View\",\"props\":{\"style\":{\"gap\":6}},\"children\":[{\"type\":\"Text\",\"props\":{\"selectable\":false,\"style\":[{\"fontSize\":13,\"lineHeight\":18},{\"color\":\"tc.text\"},{\"writingDirection\":\"ltr\",\"textAlign\":\"left\"}]},\"children\":[{\"type\":\"Text\",\"props\":{\"style\":[{\"textDecorationLine\":\"underline\"},{\"color\":\"tc.tint\"}]},\"children\":[\"site\"]},\" \",{\"type\":\"Text\",\"props\":{\"style\":[{\"textDecorationLine\":\"underline\"},{\"color\":\"tc.tint\"}]},\"children\":[\"mail\"]},\" \",{\"type\":\"Text\",\"props\":{\"style\":[{\"textDecorationLine\":\"underline\"},{\"color\":\"tc.tint\"}]},\"children\":[\"call\"]},\" \",\"bad\",\") raw \",{\"type\":\"Text\",\"props\":{\"style\":[{\"textDecorationLine\":\"underline\"},{\"color\":\"tc.tint\"}]},\"children\":[\"https://example.com/path\"]},\".\",\" and (\",{\"type\":\"Text\",\"props\":{\"style\":[{\"textDecorationLine\":\"underline\"},{\"color\":\"tc.tint\"}]},\"children\":[\"https://x.y/z\"]},\")\",\" \",{\"type\":\"Text\",\"props\":{\"style\":[{\"textDecorationLine\":\"underline\"},{\"color\":\"tc.tint\"}]},\"children\":[\"mid:abc@def\"]},\" ftp://nope \",\"rel\"]}]}",
+    "tree": "{\"type\":\"View\",\"props\":{\"style\":{\"gap\":6}},\"children\":[{\"type\":\"Text\",\"props\":{\"selectable\":false,\"style\":[{\"fontSize\":13,\"lineHeight\":18},{\"color\":\"tc.text\"},{\"writingDirection\":\"ltr\",\"textAlign\":\"left\"}]},\"children\":[{\"type\":\"Text\",\"props\":{\"style\":[{\"textDecorationLine\":\"underline\"},{\"color\":\"tc.tint\"}]},\"children\":[\"site\"]},\" \",{\"type\":\"Text\",\"props\":{\"style\":[{\"textDecorationLine\":\"underline\"},{\"color\":\"tc.tint\"}]},\"children\":[\"mail\"]},\" \",{\"type\":\"Text\",\"props\":{\"style\":[{\"textDecorationLine\":\"underline\"},{\"color\":\"tc.tint\"}]},\"children\":[\"call\"]},\" \",\"bad\",\" raw \",{\"type\":\"Text\",\"props\":{\"style\":[{\"textDecorationLine\":\"underline\"},{\"color\":\"tc.tint\"}]},\"children\":[\"https://example.com/path\"]},\".\",\" and (\",{\"type\":\"Text\",\"props\":{\"style\":[{\"textDecorationLine\":\"underline\"},{\"color\":\"tc.tint\"}]},\"children\":[\"https://x.y/z\"]},\")\",\" \",{\"type\":\"Text\",\"props\":{\"style\":[{\"textDecorationLine\":\"underline\"},{\"color\":\"tc.tint\"}]},\"children\":[\"mid:abc@def\"]},\" ftp://nope \",\"rel\"]}]}",
     "read": [
      [
       "paragraph",
@@ -1931,7 +1931,7 @@
        ],
        [
         "text",
-        ") raw "
+        " raw "
        ],
        [
         "link",

@@ -161,6 +161,21 @@ describe('native host contract: Calendar', () => {
         expect(items(value(host.getCalendarView({ ...input, includeAllDayLanes: true })), 'allDay').some((item) => item.kind === 'completed')).toBe(false);
     });
 
+    it('opens a future repeat with a time from Week as from Day', async () => {
+        freezeClock('2026-10-27T14:00:00.000Z');
+        const repeat = { id: 'repeat', title: 'Repeat', status: 'next' as const, contexts: [], tags: [], createdAt: fixture.now, updatedAt: fixture.now,
+            startTime: '2026-10-27T09:00', recurrence: { rule: 'daily' as const, strategy: 'strict' as const }, showFutureRecurrence: true };
+        const { host } = await openHost(scenario('day'), undefined, { ...fixture, tasks: [repeat], projects: [], areas: [] });
+        const calendar = { status: 'ready' as const, calendars: [], events: [] };
+        const timed = (['day', 'week'] as const).map((viewMode) => {
+            const state = { viewMode, selectedDate: '2026-10-28', visibleMonth: '2026-10-28' };
+            const item = items(value(host.getCalendarView({ state, calendar, ...page })), 'timed').find((entry) => entry.projected)!;
+            return { pressable: item.pressable, spoken: [item.title, item.detail].join(), tones: item.tones, sheet: value(host.getCalendarItemSheet({ taskId: item.taskId!, state, calendar })) };
+        });
+        expect(timed[0]).toMatchObject({ pressable: true, spoken: expect.stringContaining('Projected'), sheet: { kind: 'projected' } });
+        expect(timed[1]).toEqual(timed[0]);
+    });
+
     it('keeps complete all-day overflow counts across bounded pages', async () => {
         freezeClock();
         const tasks = Array.from({ length: 63 }, (_, index) => ({ id: `paged-${index}`, title: `Paged ${String(index).padStart(2, '0')}`,
@@ -866,7 +881,7 @@ describe('native host contract: Calendar', () => {
 
         const week = value(host.getCalendarView({ state: { viewMode: 'week', selectedDate: '2026-10-28', visibleMonth: '2026-10-28' }, calendar: ready, ...page }));
         const projected = items(week, 'allDay').find((item) => item.projected)!;
-        expect(projected.pressable).toBe(false);
+        expect(projected.pressable).toBe(true);
         expect(await host.runCalendarAction({ requestId: generateUUID(), action: { type: 'completeTask', taskId: projected.taskId!, taskRevision: projected.row!.taskRevision }, calendar: ready }))
             .toMatchObject({ ok: false, error: { code: 'INVALID_INPUT' } });
 

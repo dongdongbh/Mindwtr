@@ -880,6 +880,8 @@ export const arOverrides: Record<string, string> = {
         'projects.noSection': 'لا يوجد قسم',
         'projects.deleteSectionConfirm': 'هل تريد حذف هذا القسم؟ لن تُحذف مهامه، بل تنتقل إلى «لا يوجد قسم».',
         'projects.areaFilter': 'مرشح المنطقة',
+        'projects.areaFilterAdd': 'إضافة إلى المرشح',
+        'projects.areaFilterExclude': 'استبعاد',
         'projects.allAreas': 'جميع المناطق',
         'inbox.browseProjects': 'تصفح المشاريع',
         'projects.noArea': 'لا منطقة',

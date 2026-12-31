@@ -418,12 +418,8 @@ function applyDefaultScheduleTime(
     if (parsed.hasExplicitTime) return parsed;
     const clock = parseDefaultScheduleTime(defaultScheduleTime);
     if (!clock) return parsed;
-    return {
-
-
-        hasExplicitTime: true,
-        date: set(parsed.date, { hours: clock.hours, minutes: clock.minutes, seconds: 0, milliseconds: 0 }),
-    };
+    const date = set(parsed.date, { hours: clock.hours, minutes: clock.minutes, seconds: 0, milliseconds: 0 });
+    return hasStorableYear(date) ? { date, hasExplicitTime: true } : parsed;
 }
 
 function hasNaturalTimeHint(text: string): boolean {

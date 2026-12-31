@@ -1249,6 +1249,8 @@ export const zhHans: Record<string, string> = {
         'projects.sectionEmpty': '暂无任务',
         'projects.deleteSectionConfirm': '删除此分区？其中的任务不会被删除，会移到“无分区”。',
         'projects.areaFilter': '领域筛选',
+        'projects.areaFilterAdd': '添加到筛选',
+        'projects.areaFilterExclude': '排除',
         'projects.allAreas': '所有领域',
         'inbox.browseProjects': '浏览项目',
         'projects.noArea': '无领域',

@@ -1239,6 +1239,8 @@ export const svOverrides: Record<string, string> = {
         'projects.sectionEmpty': 'Inga uppgifter',
         'projects.deleteSectionConfirm': 'Ta bort denna sektion? Uppgifterna i den tas inte bort utan flyttas till Ingen sektion.',
         'projects.areaFilter': 'Områdesfilter',
+        'projects.areaFilterAdd': 'Lägg till i filtret',
+        'projects.areaFilterExclude': 'Uteslut',
         'projects.allAreas': 'Alla områden',
         'inbox.browseProjects': 'Bläddra bland projekt',
         'projects.noArea': 'Inget område',

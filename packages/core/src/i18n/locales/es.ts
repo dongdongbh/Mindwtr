@@ -1209,6 +1209,8 @@ export const esOverrides: Record<string, string> = {
 'projects.sectionEmpty': "No hay tareas",
 'projects.deleteSectionConfirm': "¿Eliminar esta sección? Sus tareas no se eliminan; pasan a Sin sección.",
 'projects.areaFilter': "Filtro de áreas",
+'projects.areaFilterAdd': "Añadir al filtro",
+'projects.areaFilterExclude': "Excluir",
 'projects.allAreas': "Todas las áreas",
         'inbox.browseProjects': 'Explorar proyectos',
 'projects.noArea': "Sin área",

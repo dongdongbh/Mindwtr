@@ -1296,8 +1296,11 @@ private struct BoardButton: View {
         Button(action: action) {
             HStack(spacing: 6) {
                 if !icon.isEmpty { AppIcon(name: icon, size: 14) }
-                Text(title).rnFont(13, .semibold).strikethrough(excluded).multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
+                ZStack {
+                    if fill { LongestWord(title: title).rnFont(13, .semibold) }
+                    Text(title).rnFont(13, .semibold).strikethrough(excluded).multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
             .foregroundStyle(excluded ? palette.danger : selected ? palette.onTint : palette.text)
             .padding(.horizontal, 12).padding(.vertical, 6)

@@ -154,6 +154,7 @@ struct SomedayScreen: View {
                 }
             } else {
                 Text(model.somedayMoveNotice.text("message")).rnFont(13)
+                    .accessibilityAction(named: model.label("common.close")) { model.closeSomedayMoveNotice() }
                     .frame(maxWidth: .infinity, alignment: .leading)
                 Button { Task { await model.undoSomedaySectionMove() } } label: {
                     Text(model.somedayMoveNotice.text("undoLabel")).rnFont(13, .semibold)
@@ -165,7 +166,7 @@ struct SomedayScreen: View {
         }
         .padding(.horizontal, 16).padding(.vertical, 4)
         .background(palette.card)
-        .accessibilityElement(children: .contain)
+        .accessibilityElement(children: .contain).accessibilityAction(.escape) { model.closeSomedayMoveNotice() }
         .accessibilityIdentifier("someday-section-move-notice")
     }
 
