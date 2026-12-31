@@ -5205,7 +5205,8 @@ mod tests {
         ];
         let mut hiding_writers = Vec::new();
         for (file, source) in sources {
-            let product_code = source.split("\nmod tests {").next().unwrap_or(source);
+            let source = source.replace("\r\n", "\n");
+            let product_code = source.split("\nmod tests {").next().unwrap_or(&source);
             for body in product_code.split("\n}\n") {
                 let hides_error = body.contains(" read_config(")
                     || body.contains(" read_config_without_password_store(");

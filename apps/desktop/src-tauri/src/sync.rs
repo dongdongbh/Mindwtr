@@ -6310,11 +6310,13 @@ mod tests {
         let drive = tempfile::tempdir().expect("drive");
         let folder = drive.path().canonicalize().unwrap().join("Sync/mindwtr");
         let saved = folder.to_string_lossy().to_string();
+        let shown = sync_dir_to_display_string(&folder);
 
         for typed in [
             saved.clone(),
-            format!("{saved}/"),
-            format!("{saved}/data.json"),
+            shown.clone(),
+            format!("{shown}/"),
+            format!("{shown}/data.json"),
         ] {
             let error = sync_dir_from_choice(&normalize_sync_dir(&typed), Some(&saved))
                 .expect_err("a missing saved folder must be reported");
@@ -6322,7 +6324,7 @@ mod tests {
             assert!(!folder.exists(), "{typed}");
             assert!(!drive.path().join("Sync").exists(), "{typed}");
         }
-        assert_eq!(saved_sync_dir_for_display(&saved), Ok(saved.clone()));
+        assert_eq!(saved_sync_dir_for_display(&saved), Ok(shown.clone()));
         assert!(!folder.exists());
 
         fs::create_dir_all(&folder).expect("the folder comes back");
@@ -6330,7 +6332,7 @@ mod tests {
             sync_dir_from_choice(&folder, Some(&saved)),
             Ok(folder.clone())
         );
-        assert_eq!(saved_sync_dir_for_display(&saved), Ok(saved));
+        assert_eq!(saved_sync_dir_for_display(&saved), Ok(shown));
     }
 
     #[cfg(unix)]
