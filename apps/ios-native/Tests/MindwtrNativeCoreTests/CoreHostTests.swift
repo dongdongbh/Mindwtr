@@ -10268,7 +10268,7 @@ final class CoreHostTests: XCTestCase {
             XCTAssertTrue((view["modes"] as? [[String: Any]])?.contains { $0["mode"] as? String == mode["mode"] as? String && $0["selected"] as? Bool == true } == true)
         }
         let projected = try XCTUnwrap((first["items"] as? [[String: Any]])?.compactMap { $0["item"] as? [String: Any] }.first { $0["projected"] as? Bool == true })
-        XCTAssertEqual(projected["pressable"] as? Bool, false)
+        XCTAssertEqual(projected["pressable"] as? Bool, true)
         let projectedSheet = try await sheet(XCTUnwrap(projected["taskId"] as? String), state: XCTUnwrap(first["state"]))
         XCTAssertEqual(projectedSheet["kind"] as? String, "projected")
         XCTAssertEqual((projectedSheet["buttons"] as? [[String: Any]])?.compactMap { $0["id"] as? String }, ["ok"])
@@ -43838,7 +43838,7 @@ extension CoreHostTests {
             try assertTones(completed, fill: "secondary", accent: "secondary", text: "secondary", struck: true, pressable: false)
         }
         let weekProjection = try XCTUnwrap(weekEntries.filter { $0["dayKey"] as? String == "2026-11-02" && $0["lane"] as? String == "allDay" }.compactMap { $0["item"] as? [String: Any] }.first { $0["projected"] as? Bool == true })
-        try assertTones(weekProjection, fill: "input", accent: "tint", text: "tint", dashed: true, pressable: false)
+        try assertTones(weekProjection, fill: "input", accent: "tint", text: "tint", dashed: true, pressable: true)
         await expectFailure("TASK_NOT_FOUND") {
             _ = try await core.call("menuRead", argumentsJSON: json(["calendarItem", json(["taskId": "calendar-done", "state": fitState])]))
         }
