@@ -204,6 +204,10 @@ export const recordDownloadTooLargeHere = (attachment: DownloadSubject): void =>
     });
 };
 
+export const forgetDownloadTooLargeHere = (attachmentId: string): void => {
+    oversizedDownloads.delete(attachmentId);
+};
+
 export const isDownloadTooLargeHere = (attachment: DownloadSubject): boolean => (
     oversizedDownloads.get(attachment.id) === serverVersionIdentity(attachment)
 );

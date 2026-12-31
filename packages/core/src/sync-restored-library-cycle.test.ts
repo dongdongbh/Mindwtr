@@ -1618,6 +1618,24 @@ describe.each(['WebDAV', 'File Sync', 'Self-Hosted', 'Dropbox'] as const)('the f
             expect(note()).toBeNull();
         });
 
+        it('drops the note about the size when the same version is downloaded after all', async () => {
+            const devices = await openDevices(comparesFingerprints);
+            const note = () => getAttachmentUploadNoteKey(attachmentOf(devices.other.data)!);
+            edit(devices.editor, EDIT);
+            await syncLater(devices.editor);
+            devices.server.downloadsTooLarge = true;
+            await syncLater(devices.other);
+            expect(note()).toBe('attachments.tooLargeToDownload');
+
+            devices.server.downloadsTooLarge = false;
+            devices.editor.data = { ...devices.editor.data, tasks: [...devices.editor.data.tasks, task('another-change')] };
+            vi.setSystemTime(Date.now() + 20 * MINUTE);
+            await syncLater(devices.editor, devices.other);
+
+            expect(contentOn(devices.other)).toEqual(EDIT);
+            expect(note()).toBeNull();
+        });
+
         it('ends early between its attempts when the old copy cannot be read', async () => {
             const devices = await waitForNewerFile();
             const { getInfo } = devices.other.memory.fs;
