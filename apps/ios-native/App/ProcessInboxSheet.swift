@@ -186,7 +186,7 @@ private extension ProcessInboxPart {
         case "incubate": return "calendar.badge.clock"
         case "reference": return "book"
         case "trash": return "trash"
-        default: return "chevron.right"
+        default: return "chevron.forward"
         }
     }
 
@@ -303,6 +303,7 @@ private struct ProcessInboxUndo: ProcessInboxPart {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(model.processInboxToast).rnFont(13).foregroundStyle(palette.success)
+                .accessibilityAction(named: model.label("common.close")) { model.clearProcessInboxUndoOffer() }
             actionButton(model.processInboxUndoLabel, id: "process-inbox-undo",
                          requiresControls: false, active: model.processInboxUndoEnabled) {
                 Task { await model.undoProcessInboxDecision() }
@@ -567,7 +568,7 @@ private struct ProcessInboxDateRow: ProcessInboxPart {
                     Image(systemName: "calendar").accessibilityHidden(true)
                     Text(row.text("display")).rnFont(14)
                     Spacer()
-                    Image(systemName: "chevron.right").font(.system(size: 12)).accessibilityHidden(true)
+                    Image(systemName: "chevron.forward").font(.system(size: 12)).accessibilityHidden(true)
                 }
                 .padding(.horizontal, 12).frame(minHeight: 44)
                 .background(palette.card, in: RoundedRectangle(cornerRadius: 8))
@@ -680,7 +681,7 @@ private struct ProcessInboxProjectSection: ProcessInboxPart {
                                 }
                             }
                         } label: {
-                            Label("\(browse.text("label")): \(selected)", systemImage: "chevron.down")
+                            Label("\(browse.text("label")): \(selected)" as String, systemImage: "chevron.down")
                                 .rnFont(13).foregroundStyle(palette.secondary)
                         }.disabled(!enabled).accessibilityIdentifier("process-inbox-browse-projects")
                     }

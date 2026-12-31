@@ -157,9 +157,33 @@ final class NativeShareFilesTests: XCTestCase {
     func testManagedFileNameMatchesCoreRule() throws {
         let id = UUID(), lower = id.uuidString.lowercased()
         for (name, expected) in [("IMG_0001.HEIC", ".heic"), ("Scan.pdf", ".pdf"), ("archive.tar.gz", ".gz"), ("noext", ""), ("a.toolongext9", ""),
-                                 ("a.p-f", ""), ("a.pdf?x=1", ".pdf"), ("a.png#top", ".png"), ("dir\\b.TXT", ".txt"), ("a.ünï", ""), (".hidden", ".hidden")] {
+                                 ("a.p-f", ""), ("a.pdf?x=1", ".pdf"), ("a.png#top", ".png"), ("dir\\b.TXT", ".txt"), ("a.ünï", ""), (".hidden", ".hidden"),
+                                 ("Invoice #123.pdf", ".pdf"), ("What now?.docx", ".docx"), ("C:\\Bills\\Invoice #123.PDF", ".pdf"), ("Invoice #123", ""), ("photo.jpg?width=100", ".jpg"), ("v1.b#2.pdf", ".pdf")] {
             XCTAssertEqual(try NativeShareEnvelope.File(id: id, name: name, mimeType: "a/b", size: 1, sha256: sha).managedFileName, lower + expected, name)
         }
+    }
+
+    func testAShareCopiedByAnEarlierVersionGetsItsEndingAndLeavesNoSecondCopy() async throws {
+        guard let path = ProcessInfo.processInfo.environment["MINDWTR_CORE_BUNDLE"] else { throw XCTSkip("MINDWTR_CORE_BUNDLE required") }
+        let box = try mailbox(), id = UUID(), pdf = Data("%PDF-1.4 synthetic".utf8)
+        let files = try staged(box, id: id, files: [("Invoice #123.pdf", pdf, "application/pdf"), ("Scan.pdf", pdf, "application/pdf")])
+        try await box.publish(NativeShareEnvelope(id: id, subject: nil, text: nil, webUrl: nil, files: files))
+        let pending = try await box.pendingPage(), envelope = try XCTUnwrap(pending.items.first?.envelope)
+        let core = CoreHost(databaseURL: home.appendingPathComponent("share-update.sqlite"), bundleURL: URL(fileURLWithPath: path))
+        _ = try await core.start()
+        let scan = try await core.materializeShareFiles(envelope) { file in file.name == "Scan.pdf" ? box.payloadURL(envelope, file: file) : URL(fileURLWithPath: "/missing") }
+        XCTAssertNil(scan[0])
+        let folder = try XCTUnwrap(URL(string: XCTUnwrap(scan[1]))).deletingLastPathComponent()
+        try pdf.write(to: folder.appendingPathComponent(files[0].id))
+        let failed = try await core.materializeShareFiles(envelope) { _ in URL(fileURLWithPath: "/missing") }
+        XCTAssertNil(failed[0])
+        XCTAssertEqual(try Data(contentsOf: folder.appendingPathComponent(files[0].id)), pdf, "The earlier copy goes only after the new one is checked")
+        for _ in 0..<2 {
+            let uris = try await core.materializeShareFiles(envelope) { box.payloadURL(envelope, file: $0) }
+            XCTAssertEqual(uris.map { ($0 as NSString?)?.lastPathComponent }, files.map { $0.id + ".pdf" })
+            XCTAssertEqual(entries(folder).filter { $0.hasPrefix(files[0].id) }, [files[0].id + ".pdf"])
+        }
+        await core.close()
     }
 
     func testActualHostCopiesSharedFilesIntoManagedStorageAndSavesThemOnTheTaskOnce() async throws {

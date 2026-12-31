@@ -416,6 +416,23 @@ final class NativePomodoroAlarmEffectsHostTests: XCTestCase {
         }
     }
 
+    func testAReadGoesOnWhileIOSNeverAnswersAPomodoroAlarmQuestion() async throws {
+        try await seed()
+        let core = host(); _ = try await core.start()
+        for question in ["permission", "pending", "delivered"] {
+            let entered = expectation(description: "iOS got the \(question) question"), done = expectation(description: "Read went on after \(question)")
+            await port.hold(question, entered: entered)
+            let run = Task { try await core.reconcilePomodoroAlarms() }
+            await fulfillment(of: [entered], timeout: 5)
+            let reading = Task { _ = try await core.readAboutUpdateState(); done.fulfill() }
+            await fulfillment(of: [done], timeout: 5)
+            await port.release()
+            _ = try? await run.value; try await reading.value
+            checkTrue(await port.mutations.isEmpty)
+        }
+        await core.close()
+    }
+
     func testDeviceSettingsChangeDuringReconcileRefusesEffectsAndClosesTheStore() async throws {
         try await seed()
         let original = try Data(contentsOf: manifest)

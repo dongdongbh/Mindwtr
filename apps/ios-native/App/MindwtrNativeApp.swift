@@ -1176,9 +1176,7 @@ struct MindwtrNativeApp: App {
                 .environment(\.nativeExternalLinkQuestion, { href, type in
                     model.askExternalLink(href, type: type, surface: "markdown")
                 })
-                .environment(\.openURL, OpenURLAction { _ in
-                    model.workspaceAdmissionsOpen ? .systemAction : .discarded
-                })
+                .environment(\.openURL, OpenURLAction { model.openExternalLink($0) })
                 .environment(\.nativeExternalLinkDiagnostic, { outcome, surface, scheme in
                     await model.recordNoteAppHandoff(outcome, surface: surface, scheme: scheme)
                 })

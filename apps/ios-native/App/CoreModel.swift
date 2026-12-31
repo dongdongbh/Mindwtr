@@ -4534,7 +4534,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     var processInboxUndoEnabled: Bool {
         guard let offer = processInboxUndoOffer else { return false }
         return ready && processInboxPresented && host === offer.host && processInboxSessionID == offer.session
-            && ProcessInfo.processInfo.systemUptime < offer.expiresAt && !processInboxUndoLabel.isEmpty
+            && (voiceOverRunning || ProcessInfo.processInfo.systemUptime < offer.expiresAt) && !processInboxUndoLabel.isEmpty
             && !busy && !retryNeeded && !processInboxTransitioning && processInboxRequest == nil
             && processInboxAfterRequestID == nil && processInboxReadError == nil
             && !appLockConcealed && applicationActive
@@ -5414,6 +5414,41 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         return "mindwtr://open?task=" + encoded
     }
 
+    static let noticeSeconds = 5.2
+    private var voiceOverRunning: Bool {
+        #if DEBUG && targetEnvironment(simulator)
+        if NativeAppLaunch.arguments.contains("--native-ui-test-voiceover") { return true }
+        #endif
+        return UIAccessibility.isVoiceOverRunning
+    }
+
+    private func noticeExpired(_ message: String, undoLabel: String = "", while current: () -> Bool) async -> Bool {
+        var announcement = AttributedString([message, undoLabel].filter { !$0.isEmpty }.joined(separator: ". "))
+        announcement.accessibilitySpeechAnnouncementPriority = .high
+        AccessibilityNotification.Announcement(announcement).post()
+        do {
+            try await Task.sleep(for: .seconds(Self.noticeSeconds))
+            while !undoLabel.isEmpty, voiceOverRunning, current() { try await Task.sleep(for: .seconds(1)) }
+        } catch { return false }
+        return current()
+    }
+
+    func closeTaskActionNotice() {
+        guard taskActionUndoRequest == nil else { return }
+        taskActionNotice = [:]
+        boardCompletionNoticeHost = nil
+    }
+
+    func closeProjectDeleteNotice() {
+        guard projectDeleteUndoRequest == nil else { return }
+        projectDeleteNotice = [:]
+    }
+
+    func closeSomedayMoveNotice() {
+        guard somedayMoveUndoRequest == nil else { return }
+        clearSomedayMoveNotice()
+    }
+
     func copyTaskReference(_ id: String, link: Bool, editorSession: Int? = nil) {
         guard ready, workspaceAdmissionsOpen, !busy, !retryNeeded, !settingsSyncRestartRequired,
               !appLock.concealed, !appLock.authenticating, UIApplication.shared.applicationState == .active,
@@ -5430,8 +5465,9 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         taskReferenceCopyNoticeGeneration += 1
         let generation = taskReferenceCopyNoticeGeneration
         Task {
-            try? await Task.sleep(nanoseconds: 5_200_000_000)
-            if taskReferenceCopyNoticeGeneration == generation { taskReferenceCopyNotice = nil }
+            if await noticeExpired(taskReferenceCopyNotice ?? "", while: { taskReferenceCopyNoticeGeneration == generation }) {
+                taskReferenceCopyNotice = nil
+            }
         }
     }
 
@@ -5453,6 +5489,20 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 else { await self.openAskedLink(href, type: type, surface: surface, success: "opened") }
             }
         }
+    }
+
+    func openExternalLink(_ url: URL) -> OpenURLAction.Result {
+        guard workspaceAdmissionsOpen, let scheme = url.scheme?.lowercased() else { return .discarded }
+        if NativeMarkdownLinkURL.systemSchemes.contains(scheme) { return .systemAction }
+        guard NativeMarkdownLinkURL.appSchemes.contains(scheme) else { return .discarded }
+        let original = url.absoluteString
+        Task {
+            await NativeNoteAppLink.open(original, surface: "markdown", admission: { self.workspaceAdmissionsOpen }) { opened in
+                await recordNoteAppHandoff(opened ? "opened" : "failed", surface: "markdown", scheme: scheme)
+                if !opened { NativeNoteAppLink.showFailure(original, labels: strings, admission: { self.workspaceAdmissionsOpen }) }
+            }
+        }
+        return .handled
     }
 
     private func openAskedLink(_ href: String, type: String, surface: String, success: String) async {
@@ -6243,7 +6293,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 Task { [currentHost = claim.host] in await currentHost.recordEditorAttachmentAcknowledgment(operation: "add") }
             } catch let refusal as NativeAttachmentDraftRefusal {
                 if host === claim.host {
-                    taskAttachmentError = refusal.message
+                    taskAttachmentError = refusal.labelName.map { self.label($0) } ?? refusal.message
                     let source = claim.kind == .photo ? "photo" : "file"
                     Task { [currentHost = claim.host] in
                         _ = try? await currentHost.call("logLine", argumentsJSON: self.json([
@@ -21551,16 +21601,30 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         @MainActor func warm() -> Bool { rowTaskDatesWarm(context) }
         busy = true; invalidatePreview()
         defer { if host === context.host { finishOperation() } }
-        var owner: RowTaskDatesOwner?, dispatched = false
+        @MainActor func draftWithOldDates(_ model: CoreObject) async throws -> CoreObject {
+            var draft = model.object("draft")
+            for field in ["startTime", "dueDate"] where draft.text(field) != origin.oldDates.text(field) {
+                draft = try await query("editDraft", [try json(["id": id, "draft": draft,
+                    "edit": ["type": "date", "field": field, "value": origin.oldDates.text(field)]])], beforeDispatch: warm).object("draft")
+            }
+            return draft
+        }
+        var owner: RowTaskDatesOwner?, dispatched = false, starTakenOff = false
         do {
-            var latest = try await query("editorModel", [id], beforeDispatch: warm)
-            let revision = latest.text("taskRevision")
-            for field in ["startTime", "dueDate"] where latest.object("draft").text(field) != origin.oldDates.text(field) {
-                latest = try await query("editDraft", [try json(["id": id, "draft": latest.object("draft"),
-                    "edit": ["type": "date", "field": field, "value": origin.oldDates.text(field)]])], beforeDispatch: warm)
+            var current = try await query("editorModel", [id], beforeDispatch: warm)
+            var draft = try await draftWithOldDates(current)
+            if inboxExactJSON(current.object("scheduleBase"), origin.savedScheduleBase),
+               current.object("focusStar").flag("queued"), draft.flag("focusedToday"),
+               try await query("editDraft", [try json(["id": id, "draft": draft,
+                   "edit": ["type": "fields", "patch": ["focusedToday": false]]])], beforeDispatch: warm)
+                   .object("focusStar").text("blockedReason") == "limit" {
+                guard try await takeStarOffBeforeDateUndo(context, taskRevision: current.text("taskRevision")) else { return }
+                starTakenOff = true
+                current = try await query("editorModel", [id], beforeDispatch: warm)
+                draft = try await draftWithOldDates(current)
             }
             let reversed = RowTaskDatesOwner(context: context, request: try json(["id": id, "requestId": UUID().uuidString.lowercased(),
-                "taskRevision": revision, "source": "row", "draft": latest.object("draft"),
+                "taskRevision": current.text("taskRevision"), "source": "row", "draft": draft,
                 "scheduleBase": origin.savedScheduleBase]), opening: nil)
             owner = reversed; rowTaskDatesOwner = reversed; rowTaskDatesError = nil; rowTaskDatesFailureContext = nil
             let result = try await query("rowTaskDates", [reversed.request], beforeDispatch: {
@@ -21573,9 +21637,32 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 guard !dispatched || isDefiniteRejection(error) else { handleRowTaskDatesError(error, owner: owner); return }
                 rowTaskDatesOwner = nil; releaseRowTaskDatesRetry(owner.request)
             }
+            if starTakenOff, warm() { try? await readSelectedSurface() }
             guard warm() else { return }
             showRowTaskDatesMessage(label(error.localizedDescription.hasPrefix("STALE_REVISION:")
                 ? "timeline.dateUndoConflict" : "timeline.dateUndoFailed"))
+        }
+    }
+    private func takeStarOffBeforeDateUndo(_ context: RowTaskDatesContext, taskRevision: String) async throws -> Bool {
+        let id = context.row.text("id"), requestID = UUID().uuidString.lowercased()
+        let owner = RowSwipeOwner(context: .init(host: context.host, context: context.context, foreground: context.foreground, row: context.row),
+            operation: .focus, request: try json(["id": id, "requestId": requestID, "taskRevision": taskRevision, "source": "row", "focused": false]),
+            requestID: requestID, focused: false, deleteRequestID: nil)
+        rowSwipeOwner = owner; rowSwipeFailureContext = nil; rowSwipeMutationError = nil
+        var dispatched = false
+        do {
+            let result = try await query(owner.operation.method, [owner.request], beforeDispatch: {
+                guard self.rowSwipeOwned(owner), self.rowSwipeWarm(owner.context) else { return false }
+                dispatched = true; return true
+            })
+            guard rowSwipeOwned(owner), try json(result) == json(["id": id, "focused": false]) else { throw CocoaError(.coderReadCorrupt) }
+            rowSwipeOwner = nil
+            return true
+        } catch {
+            guard rowSwipeOwned(owner) else { return false }
+            guard !dispatched || isDefiniteRejection(error) else { handleRowSwipeMutationError(error, owner: owner); return false }
+            rowSwipeOwner = nil
+            throw error
         }
     }
     private func settleRowTaskDatesReceipt(on receiptHost: CoreHost) async throws -> Bool {
@@ -30901,8 +30988,9 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         somedayMoveNotice = ["requestId": requestID, "taskId": taskID, "message": message,
                              "undoLabel": undoLabel, "bulk": bulk]
         somedayMoveNoticeExpiry = Task {
-            do { try await Task.sleep(nanoseconds: 5_200_000_000) } catch { return }
-            if somedayMoveNotice.text("requestId") == requestID && somedayMoveUndoRequest == nil {
+            if await noticeExpired(message, undoLabel: undoLabel, while: {
+                somedayMoveNotice.text("requestId") == requestID && somedayMoveUndoRequest == nil
+            }) {
                 somedayMoveNotice = [:]
                 somedayMoveNoticeExpiry = nil
             }
@@ -39424,10 +39512,9 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         projectDeleteNoticeGeneration += 1
         let generation = projectDeleteNoticeGeneration
         Task {
-            try? await Task.sleep(nanoseconds: 5_200_000_000)
-            if projectDeleteNoticeGeneration == generation && projectDeleteUndoRequest == nil {
-                projectDeleteNotice = [:]
-            }
+            if await noticeExpired(projectDeleteNotice.text("message"), undoLabel: projectDeleteNotice.text("undoLabel"), while: {
+                projectDeleteNoticeGeneration == generation && !projectDeleteNotice.isEmpty && projectDeleteUndoRequest == nil
+            }) { projectDeleteNotice = [:] }
         }
     }
 
@@ -39925,8 +40012,9 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         projectDuplicateNoticeGeneration += 1
         let generation = projectDuplicateNoticeGeneration
         Task {
-            try? await Task.sleep(nanoseconds: 5_200_000_000)
-            if projectDuplicateNoticeGeneration == generation { projectDuplicateNotice = [:] }
+            if await noticeExpired(projectDuplicateNotice.text("message"), while: { projectDuplicateNoticeGeneration == generation }) {
+                projectDuplicateNotice = [:]
+            }
         }
     }
 
@@ -43850,11 +43938,9 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         taskActionNoticeGeneration += 1
         let generation = taskActionNoticeGeneration
         Task {
-            try? await Task.sleep(nanoseconds: 5_200_000_000)
-            if taskActionNoticeGeneration == generation && taskActionUndoRequest == nil {
-                taskActionNotice = [:]
-                boardCompletionNoticeHost = nil
-            }
+            if await noticeExpired(notice.text("message"), undoLabel: notice.flag("undoEnabled") ? notice.text("undoLabel") : "", while: {
+                taskActionNoticeGeneration == generation && !taskActionNotice.isEmpty && taskActionUndoRequest == nil
+            }) { closeTaskActionNotice() }
         }
     }
 
@@ -47495,7 +47581,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         }
     }
 
-    private func clearProcessInboxUndoOffer() {
+    func clearProcessInboxUndoOffer() {
         processInboxUndoExpiry?.cancel()
         processInboxUndoExpiry = nil
         processInboxUndoOffer = nil
@@ -47517,14 +47603,14 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         clearProcessInboxUndoOffer()
         guard !appLock.concealed, UIApplication.shared.applicationState == .active else { return }
         let offer = ProcessInboxUndoOwner(host: ownerHost, session: session, decisionID: decisionID,
-            taskID: taskID, kind: kind, expiresAt: ProcessInfo.processInfo.systemUptime + 5.2)
+            taskID: taskID, kind: kind, expiresAt: ProcessInfo.processInfo.systemUptime + Self.noticeSeconds)
         processInboxUndoOffer = offer
         processInboxUndoLabel = toast.text("undoLabel")
         processInboxUndoExpiry = Task { [weak self] in
-            do { try await Task.sleep(nanoseconds: 5_200_000_000) } catch { return }
-            guard let self, self.processInboxUndoOffer?.decisionID == decisionID,
-                  self.processInboxUndoOffer?.host === ownerHost else { return }
-            self.clearProcessInboxUndoOffer()
+            guard await self?.noticeExpired(toast.text("message"), undoLabel: toast.text("undoLabel"), while: {
+                self?.processInboxUndoOffer?.decisionID == decisionID && self?.processInboxUndoOffer?.host === ownerHost
+            }) == true else { return }
+            self?.clearProcessInboxUndoOffer()
         }
     }
 
@@ -47541,7 +47627,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         }
         guard await waitForProcessInboxEdits(), host === offer.host,
               processInboxSessionID == offer.session, processInboxUndoOffer?.decisionID == offer.decisionID,
-              ProcessInfo.processInfo.systemUptime < offer.expiresAt,
+              (voiceOverRunning || ProcessInfo.processInfo.systemUptime < offer.expiresAt),
               !appLock.concealed, UIApplication.shared.applicationState == .active else { return }
         do {
             let requestID = UUID().uuidString.lowercased()

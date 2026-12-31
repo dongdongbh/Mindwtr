@@ -24,6 +24,25 @@ protocol NativePomodoroAlarmPort: Sendable {
     func removeDelivered(_ identifiers: [String]) async throws
 }
 
+struct NativeCancellablePomodoroAlarmPort: NativePomodoroAlarmPort {
+    let port: any NativePomodoroAlarmPort
+    let cancellation: NativeAttachmentCancellation
+    func permission() async throws -> NativeNotificationPermission {
+        try await cancellation.notificationAnswer { try await port.permission() }
+    }
+    func pending(namespace: String) async throws -> [NativePomodoroAlarmObservation] {
+        try await cancellation.notificationAnswer { try await port.pending(namespace: namespace) }
+    }
+    func delivered(namespace: String) async throws -> [NativePomodoroAlarmObservation] {
+        try await cancellation.notificationAnswer { try await port.delivered(namespace: namespace) }
+    }
+    func add(_ intentJSON: String, namespace: String, libraryID: String) async throws {
+        try await port.add(intentJSON, namespace: namespace, libraryID: libraryID)
+    }
+    func removePending(_ identifiers: [String]) async throws { try await port.removePending(identifiers) }
+    func removeDelivered(_ identifiers: [String]) async throws { try await port.removeDelivered(identifiers) }
+}
+
 final class NativeSystemPomodoroAlarmPort: NativePomodoroAlarmPort, @unchecked Sendable {
     private let center = UNUserNotificationCenter.current()
     func permission() async throws -> NativeNotificationPermission { await NativeNotificationPermission.read() }

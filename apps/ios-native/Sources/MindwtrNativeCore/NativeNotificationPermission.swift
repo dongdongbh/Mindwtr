@@ -36,3 +36,37 @@ struct NativeReminderPlanReadAdmission: Sendable {
     let generation: UInt64
     let read: NativeNotificationPermission.Reader
 }
+
+struct NativeNotificationUnanswered: LocalizedError {
+    let waitedMs: Int
+    var errorDescription: String? { NativeAttachmentFileJobsError.cancelled.errorDescription }
+}
+
+private final class NativeNotificationAnswer<Value: Sendable>: @unchecked Sendable {
+    private let lock = NSLock()
+    private var continuation: CheckedContinuation<Value, Error>?
+    init(_ continuation: CheckedContinuation<Value, Error>) { self.continuation = continuation }
+    func settle(_ result: Result<Value, Error>) {
+        lock.lock(); let waiting = continuation; continuation = nil; lock.unlock()
+        waiting?.resume(with: result)
+    }
+}
+
+extension NativeAttachmentCancellation {
+    func notificationAnswer<Value: Sendable>(_ question: @escaping @Sendable () async throws -> Value) async throws -> Value {
+        try check()
+        let askedAt = DispatchTime.now().uptimeNanoseconds
+        defer { setCancellationHandler(nil) }
+        return try await withCheckedThrowingContinuation { continuation in
+            let answer = NativeNotificationAnswer(continuation)
+            setCancellationHandler {
+                answer.settle(.failure(NativeNotificationUnanswered(
+                    waitedMs: Int((DispatchTime.now().uptimeNanoseconds - askedAt) / 1_000_000))))
+            }
+            Task {
+                do { answer.settle(.success(try await question())) }
+                catch { answer.settle(.failure(error)) }
+            }
+        }
+    }
+}

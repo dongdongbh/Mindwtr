@@ -77,6 +77,7 @@ Changes collected since the latest stable release.
 - Android: in the filter sheet, a long name of an active filter now ends with "…", so the X that removes the filter always stays visible. Before, a long name pushed the X out of the button. The X is also easier to tap. At a large text size, fewer filters stand on one line, so their names no longer break inside a word.
 - Android: in Process Inbox, the Contexts and Tags fields are empty again after you add a value with + or with the Done key. Before, the text stayed in the field until you left it.
 - iPhone and Android: in Process Inbox, "More" no longer shows when it has nothing to show. Before, for example with Delegate it could open to an empty space.
+- iPhone and iPad: in the week view of Calendar, the days no longer move a few points to the side when you open and close Search after you scrolled to the first or last day.
 - Android: in Process Inbox, the counter at the top, such as "0/2 tasks", no longer breaks inside a word at a large text size. When it has too little room between the buttons, it stands below them.
 - Android: at a large text size, the hint in the search field of Contexts now ends with "…" when it is too long. Before, words of it were missing without a sign.
 - Android: when you open Projects from Menu, the "…" of a project now opens its menu. Before, nothing happened unless Projects was in the bottom bar. Use it to move the project up or down, or to another area.
@@ -90,3 +91,16 @@ Changes collected since the latest stable release.
 - Desktop: your areas now have their own section in the sidebar, between Lists and Organize. It replaces the area list under Add Task. Click an area to see only that area, and click it again to see everything. Before, each click added one more area. To add an area now, hold Ctrl (Cmd on a Mac) while you click. To hide an area, right-click it, or use its "…" button, and choose Exclude. While a filter is on, the heading of the section always shows its name.
 - Desktop: the Settings row at the bottom of the sidebar now shows its whole word in Portuguese, Italian, Swedish, Ukrainian and German when you use the 12-hour clock. If there is no room for the time of the last sync beside it, the time is hidden. Point at the sync sign to see it. A failed sync still always shows its sign and time.
 - Desktop: the Settings row at the bottom of the sidebar now follows the Density setting, like the rows above it (#1734).
+- iPhone and iPad: when iOS does not answer a question about notifications, lists, saves and sync now go on after a short wait. Before, the app could stay busy until you closed it.
+- iPhone and iPad: when a file that you add cannot be read, the reason now shows in your language. Before, it was always in English.
+- iPhone and iPad, VoiceOver: buttons that open and close a part of the settings now say this in your language. Before, they said "collapsed" or "expanded" in English.
+- iPhone and iPad, VoiceOver: a message with Undo is now read aloud and stays until you use it or close it. Before, it went away after 5 seconds, often before you could reach the button.
+- iPhone, iPad and Android: in the week view of Calendar, you can now open a future repeat of a task, as in the day view.
+- iPhone and iPad: in the day and week views of Calendar, the deadline of a future repeat is no longer dimmed. VoiceOver no longer calls it a button.
+- iPhone and iPad: in the month view of Calendar, the list of a day no longer covers the day you tapped, and its last rows no longer run over the edge of the list.
+- iPhone and iPad: in an open task, the Repeat row now shows its whole text on more lines. Before, a long rule ended with "…".
+- iPhone and iPad: a link to a note app, such as Obsidian, in a checklist line of a list now says so when no app can open it. Before, nothing happened.
+- iPhone and iPad in Arabic and Persian: the arrows in Settings, Calendar, Review, Process Inbox and the task form now point the right way. In Process Inbox, "Browse projects" and the chosen area now stand in the right order.
+- iPhone and iPad: at normal text sizes, the choices in View options of Focus and in the filters of Board no longer break inside a word in languages with long words, such as German.
+- iPhone and iPad: in the weekly review, the window to rename a project or change its area is now only as high as its content.
+- iPhone and iPad: when you search for a project or an area to move a task to, the list now starts at the first match. Before, with large text on a small iPhone, the match could be hidden.
