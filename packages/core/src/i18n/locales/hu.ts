@@ -1215,6 +1215,8 @@ export const huOverrides: Record<string, string> = {
     'projects.sectionEmpty': 'Nincs feladat',
     'projects.deleteSectionConfirm': 'Törli ezt a szakaszt? A benne lévő feladatok nem törlődnek, hanem átkerülnek a „Nincs szakasz” közé.',
     'projects.areaFilter': 'Területszűrő',
+    'projects.areaFilterAdd': 'Hozzáadás a szűrőhöz',
+    'projects.areaFilterExclude': 'Kizárás',
     'projects.allAreas': 'Összes terület',
         'inbox.browseProjects': 'Projektek böngészése',
     'projects.noArea': 'Nincs terület',

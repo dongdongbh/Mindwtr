@@ -1149,6 +1149,8 @@ export const itOverrides: Record<string, string> = {
     "projects.sectionEmpty": "Nessuna attività",
         "projects.deleteSectionConfirm": "Eliminare questa sezione? Le sue attività non vengono eliminate: passano in Nessuna sezione.",
         "projects.areaFilter": "Filtro ambito",
+        "projects.areaFilterAdd": "Aggiungi al filtro",
+        "projects.areaFilterExclude": "Escludi",
         "projects.allAreas": "Tutti gli ambiti",
         'inbox.browseProjects': 'Sfoglia progetti',
         "projects.noArea": "Nessun ambito",

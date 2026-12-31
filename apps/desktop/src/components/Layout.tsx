@@ -1,5 +1,5 @@
 import { isSidebarRowHidden } from '../lib/sidebar-views';
-import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type DragEvent } from 'react';
 import {
     Calendar,
     GanttChartSquare,
@@ -35,9 +35,17 @@ import { reportError } from '../lib/report-error';
 import { showSyncErrorToast } from '../lib/sync-error-toast';
 import { ToastHost } from './ToastHost';
 import { openProjectNextActionPrompt, ProjectNextActionPromptHost } from './Task/ProjectNextActionPromptHost';
-import { areaFilterSelectionToFilters, isTaskVisibleInInbox, resolveAreaFilterSelection, type AreaFilterSelection } from '@mindwtr/core';
+import { areaFilterSelectionToFilters, isAreaFilterSelectionActive, isTaskVisibleInInbox, resolveAreaFilterSelection, type AreaFilterSelection } from '@mindwtr/core';
 import { SyncService } from '../lib/sync-service';
 import { SidebarAreaFilter } from './ui/SidebarAreaFilter';
+import { SidebarAreaSection } from './ui/SidebarAreaSection';
+import {
+    buildAreaOptions,
+    describeAreaSelection,
+    isAreasSectionFolded,
+    storeAreasSectionFold,
+    type AreaFilterLabels,
+} from '../lib/area-selection';
 import { SidebarWorkspaceSwitcher } from './workspaces/SidebarWorkspaceSwitcher';
 import { getCalendarTaskDragTaskId, hasCalendarTaskDragData } from '../lib/calendar-task-drag';
 import { stageCalendarDropLanding } from '../lib/calendar-view-params';
@@ -376,7 +384,22 @@ export function Layout({
         () => resolveAreaFilterSelection(settings?.filters, areas),
         [settings?.filters, areas],
     );
-    const sortedAreas = useMemo(() => [...areas].sort((a, b) => a.order - b.order), [areas]);
+    const areaLabels = useMemo<AreaFilterLabels>(() => ({
+        areas: t('areas.manage'),
+        areaFilter: t('projects.areaFilter'),
+        allAreas: t('projects.allAreas'),
+        noArea: t('projects.noArea'),
+        excluded: t('filters.excluded'),
+        addToFilter: t('projects.areaFilterAdd'),
+        exclude: t('projects.areaFilterExclude'),
+        more: t('common.more'),
+    }), [t]);
+    const areaOptions = useMemo(
+        () => buildAreaOptions([...areas].sort((a, b) => a.order - b.order), areaLabels.noArea),
+        [areas, areaLabels.noArea],
+    );
+    const isAreaFilterActive = isAreaFilterSelectionActive(resolvedAreaFilter);
+    const showsAreaSection = !isCollapsed && (areas.length > 0 || isAreaFilterActive);
     const inboxCount = useMemo(() => {
         let count = 0;
         for (const task of tasks) {
@@ -481,6 +504,8 @@ export function Layout({
             return next;
         });
     }, []);
+    const areasFolded = isAreasSectionFolded(collapsedSections, areas.length);
+    const toggleAreasSection = () => setCollapsedSections((previous) => storeAreasSectionFold(previous, !areasFolded));
     const clearCalendarDragNavTimeout = useCallback(() => {
         if (calendarDragNavTimeoutRef.current === null) return;
         window.clearTimeout(calendarDragNavTimeoutRef.current);
@@ -808,6 +833,14 @@ export function Layout({
     };
 
 
+    const areaRows = {
+        options: areaOptions,
+        selection: resolvedAreaFilter,
+        onChange: handleAreaFilterChange,
+        labels: areaLabels,
+        theme: settings?.theme,
+    };
+
     return (
         <div className={cn(
             "flex h-screen overflow-hidden bg-background text-foreground",
@@ -890,20 +923,25 @@ export function Layout({
                     )}
                 </button>
 
-                <div className={cn("mb-5", isCollapsed && "flex flex-col items-center")} data-sidebar-area-filter>
-                    <SidebarAreaFilter
-                        areas={sortedAreas}
-                        selection={resolvedAreaFilter}
-                        onChange={handleAreaFilterChange}
-                        ariaLabel={t('projects.areaFilter')}
-                        allAreasLabel={t('projects.allAreas')}
-                        noAreaLabel={t('projects.noArea')}
-                        excludedLabel={tFallback(t, 'filters.excluded', 'Excluded')}
-                        collapsed={isCollapsed}
-                    />
-                </div>
+                {isCollapsed && (
+                    <div className="mb-5 flex flex-col items-center" data-sidebar-area-filter>
+                        <SidebarAreaFilter {...areaRows} />
+                    </div>
+                )}
+                {(isCollapsed || showsAreaSection) && (
+                    <span className="sr-only" role="status" data-sidebar-area-status>
+                        {`${areaLabels.areaFilter}: ${describeAreaSelection(resolvedAreaFilter, areaOptions, areaLabels)}`}
+                    </span>
+                )}
 
-                <div className={cn("scroll-edge-shadows flex-1 min-h-0 overflow-y-auto", isCollapsed ? "-mx-2 px-2" : "-mx-3 px-3")} data-sidebar-scroll>
+                <div
+                    className={cn(
+                        "scroll-edge-shadows flex-1 min-h-0 overflow-y-auto pb-2",
+                        isCollapsed ? "-mx-2 px-2" : "-mx-3 px-3",
+                        showsAreaSection && isAreaFilterActive && "scroll-py-9"
+                    )}
+                    data-sidebar-scroll
+                >
                     {savedSearches.length > 0 && (
                         <div className="mb-2">
                             {!isCollapsed && (
@@ -931,12 +969,13 @@ export function Layout({
                         </div>
                     )}
 
-                    <nav className="space-y-[calc(var(--section-gap)/2)] pb-2" data-sidebar-nav>
+                    <nav className="contents space-y-[calc(var(--section-gap)/2)]" data-sidebar-nav>
                         {navSections.map((section) => {
                             const isSectionCollapsed = !isCollapsed && collapsedSections.has(section.key) && dragOpenedSectionKey !== section.key;
                             const sectionId = `sidebar-section-${section.key}`;
                             return (
-                            <div key={section.key} data-sidebar-section>
+                            <Fragment key={section.key}>
+                            <div data-sidebar-section>
                                 {!isCollapsed && (
                                     <button
                                         type="button"
@@ -1031,6 +1070,10 @@ export function Layout({
                                 })}
                                 </div>
                             </div>
+                            {section.key === 'lists' && showsAreaSection && (
+                                <SidebarAreaSection {...areaRows} folded={areasFolded} onToggleFold={toggleAreasSection} />
+                            )}
+                            </Fragment>
                             );
                         })}
                     </nav>

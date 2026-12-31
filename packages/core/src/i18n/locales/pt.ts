@@ -842,6 +842,8 @@ export const ptOverrides: Record<string, string> = {
         'projects.noSection': 'Nenhuma seção',
         'projects.deleteSectionConfirm': 'Excluir esta seção? As tarefas dela não são excluídas; elas vão para “Nenhuma seção”.',
         'projects.areaFilter': 'Filtro de área',
+        'projects.areaFilterAdd': 'Adicionar ao filtro',
+        'projects.areaFilterExclude': 'Excluir do filtro',
         'projects.allAreas': 'Todas as áreas',
         'inbox.browseProjects': 'Explorar projetos',
         'projects.noArea': 'Nenhuma área',

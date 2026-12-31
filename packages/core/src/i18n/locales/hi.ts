@@ -809,6 +809,8 @@ export const hiOverrides: Record<string, string> = {
         'projects.noSection': 'कोई अनुभाग नहीं',
         'projects.deleteSectionConfirm': 'यह अनुभाग हटाएँ? इसके कार्य नहीं हटेंगे; वे “कोई अनुभाग नहीं” में चले जाएँगे।',
         'projects.areaFilter': 'क्षेत्र फ़िल्टर',
+        'projects.areaFilterAdd': 'फ़िल्टर में जोड़ें',
+        'projects.areaFilterExclude': 'बहिष्कृत करें',
         'projects.allAreas': 'सभी क्षेत्र',
         'inbox.browseProjects': 'प्रोजेक्ट ब्राउज़ करें',
         'projects.noArea': 'कोई क्षेत्र नहीं',

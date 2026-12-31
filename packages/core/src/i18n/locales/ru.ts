@@ -803,6 +803,8 @@ export const ruOverrides: Record<string, string> = {
         'projects.noSection': 'Нет раздела',
         'projects.deleteSectionConfirm': 'Удалить этот раздел? Его задачи не удаляются, а переходят в «Без раздела».',
         'projects.areaFilter': 'Фильтр области',
+        'projects.areaFilterAdd': 'Добавить в фильтр',
+        'projects.areaFilterExclude': 'Исключить',
         'projects.allAreas': 'Все области',
         'inbox.browseProjects': 'Просмотр проектов',
         'projects.noArea': 'Нет области',

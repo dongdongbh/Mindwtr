@@ -1216,6 +1216,8 @@ export const ukOverrides: Record<string, string> = {
     "projects.sectionEmpty": "Завдань немає",
     "projects.deleteSectionConfirm": "Видалити цей розділ? Його завдання не буде видалено; вони перейдуть до розділу «Без розділу».",
     "projects.areaFilter": "Фільтр сфер",
+    "projects.areaFilterAdd": "Додати до фільтра",
+    "projects.areaFilterExclude": "Виключити",
     "projects.allAreas": "Усі сфери",
         'inbox.browseProjects': 'Переглянути проєкти',
     "projects.noArea": "Без сфери",

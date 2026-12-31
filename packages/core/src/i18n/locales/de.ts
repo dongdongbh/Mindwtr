@@ -991,6 +991,8 @@ export const deOverrides: Record<string, string> = {
         'projects.noSection': 'Kein Abschnitt',
         'projects.deleteSectionConfirm': 'Bist Du sicher, dass Du diesen Abschnitt löschen möchtest?',
         'projects.areaFilter': 'Bereichsfilter',
+        'projects.areaFilterAdd': 'Zum Filter hinzufügen',
+        'projects.areaFilterExclude': 'Ausschließen',
         'projects.allAreas': 'Alle Bereiche',
         'inbox.browseProjects': 'Projekte durchsuchen',
         'projects.noArea': 'Kein Bereich',

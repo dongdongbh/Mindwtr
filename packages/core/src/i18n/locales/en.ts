@@ -1257,6 +1257,8 @@ const labels = {
         'projects.sectionEmpty': 'No tasks',
         'projects.deleteSectionConfirm': 'Delete this section? Its tasks are not deleted; they move to No Section.',
         'projects.areaFilter': 'Area filter',
+        'projects.areaFilterAdd': 'Add to filter',
+        'projects.areaFilterExclude': 'Exclude',
         'projects.allAreas': 'All areas',
         'inbox.browseProjects': 'Browse projects',
         'projects.noArea': 'No area',
