@@ -208,12 +208,19 @@ func statusMenuIcon(_ status: String, color: Color) -> UIImage? {
 }
 
 struct PickerListScroll<Content: View>: View {
+    var firstMatch: String? = nil
     @ViewBuilder let content: Content
     @State private var contentHeight: CGFloat = 260
 
     var body: some View {
-        ScrollView {
-            content.onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { contentHeight = max(contentHeight, $0) }
+        ScrollViewReader { reader in
+            ScrollView {
+                content.onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { contentHeight = max(contentHeight, $0) }
+            }
+            .onChange(of: firstMatch) {
+                guard let firstMatch else { return }
+                Task { reader.scrollTo(firstMatch, anchor: .top) }
+            }
         }
         .frame(maxHeight: contentHeight)
     }

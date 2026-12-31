@@ -49858,6 +49858,27 @@ extension FoundationUITests {
         XCTAssertFalse(app.buttons.matching(deadline).firstMatch.exists)
     }
 
+    func testDestinationSearchLargestShowsTheFirstMatch() {
+        continueAfterFailure = false
+        let app = uiApp()
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seedDocument(tasks: [seedTask("dest", "Move me", status: "next", ["isFocusedToday": true])],
+            projects: (0..<9).map { seedProject("dp-\($0)", "Project number \($0)", ["order": $0]) } + [seedProject("dp-x", "Zebra", ["order": 20])],
+            areas: [seedArea("da-0", "Home")]))]
+        app.launch(); defer { app.terminate() }
+        boardEnabled(app.buttons["tab-focus"], timeout: 40); boardTap(app, "tab-focus")
+        boardEnabled(app.buttons["task-title-dest"], timeout: 30); app.buttons["task-title-dest"].tap()
+        boardEnabled(app.buttons["task-view-close"], timeout: 30); showTaskForm(app)
+        let row = app.buttons["task-editor-destination"].firstMatch
+        if !row.isHittable { revealPagedElement(app, row, in: app.scrollViews["task-editor-scroll"], outerEdge: true) }
+        row.tap()
+        let query = app.textFields["task-destination-query"]; boardEnabled(query, timeout: 15); query.tap(); query.typeText("Zeb")
+        let found = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'task-destination-choice-project-' AND label CONTAINS 'Zebra'")).firstMatch
+        XCTAssertTrue(found.waitForExistence(timeout: 10))
+        expectation(for: NSPredicate(format: "hittable == true"), evaluatedWith: found); waitForExpectations(timeout: 5)
+        let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = "First match"; shot.lifetime = .keepAlways; add(shot)
+        found.tap(); XCTAssertTrue(query.waitForNonExistence(timeout: 20))
+    }
+
     func testReviewRenameCardIsOnlyAsHighAsItsContent() {
         continueAfterFailure = false
         let (app, _) = seededApp(reviewProjectMenuSeed(), arguments: ["-AppleLanguages", "(en-US)", "-AppleLocale", "en_US"])

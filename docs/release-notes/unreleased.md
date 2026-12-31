@@ -94,3 +94,4 @@ Changes collected since the latest stable release.
 - iPhone and iPad in Arabic and Persian: the arrows in Settings, Calendar, Review, Process Inbox and the task form now point the right way. In Process Inbox, "Browse projects" and the chosen area now stand in the right order.
 - iPhone and iPad: at normal text sizes, the choices in View options of Focus and in the filters of Board no longer break inside a word in languages with long words, such as German.
 - iPhone and iPad: in the weekly review, the window to rename a project or change its area is now only as high as its content.
+- iPhone and iPad: when you search for a project or an area to move a task to, the list now starts at the first match. Before, with large text on a small iPhone, the match could be hidden.

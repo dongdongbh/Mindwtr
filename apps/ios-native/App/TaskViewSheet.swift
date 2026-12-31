@@ -4094,6 +4094,13 @@ private struct TaskDestinationPicker: View {
     private var prefix: String { section ? "task-section" : "task-destination" }
     private var field: CoreObject { model.taskDestination.object(section ? "section" : "destination") }
     private var frozen: Bool { model.busy || model.retryNeeded }
+    private var firstMatch: String? {
+        guard !section, model.taskDestinationCurrent else { return nil }
+        let groups = field.objects("groups").filter { model.taskDestinationQuery.isEmpty || $0.text("kind") != "none" }
+        return groups.lazy.compactMap { group in
+            group.objects("choices").first.map { TaskDestinationChoice(value: $0, kind: group.text("kind")).id }
+        }.first
+    }
 
     var body: some View {
         GeometryReader { _ in
@@ -4110,7 +4117,7 @@ private struct TaskDestinationPicker: View {
                         .overlay(RoundedRectangle(cornerRadius: 10).stroke(palette.border, lineWidth: 1))
                         .disabled(frozen).accessibilityLabel(field.text("label"))
                         .accessibilityHint(model.label("common.search")).accessibilityIdentifier(prefix + "-query")
-                    PickerListScroll {
+                    PickerListScroll(firstMatch: firstMatch) {
                         LazyVStack(alignment: .leading, spacing: 0) {
                             if let error = model.taskDestinationError {
                                 Text(error).rnFont(13).foregroundStyle(palette.danger).textSelection(.enabled)
