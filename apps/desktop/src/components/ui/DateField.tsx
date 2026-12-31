@@ -353,7 +353,8 @@ export function DateField({
 
 
     const draftDate = parseDateInputDisplay(draftDateValue, dateInputOrder, calendarSystem, true);
-    const shownDate = parseDateInputDisplay(formatDateInputDisplay(dateValue, dateInputOrder, calendarSystem), dateInputOrder, calendarSystem);
+    const shownDateValue = formatDateInputDisplay(dateValue, dateInputOrder, calendarSystem);
+    const shownDate = parseDateInputDisplay(shownDateValue, dateInputOrder, calendarSystem);
     const unsavedDraftDate = draftDate !== shownDate ? draftDate : null;
     const staysOnWrongDate = calendarInline && draftDate === null;
     useLayoutEffect(() => {
@@ -465,8 +466,12 @@ export function DateField({
             className={cn('relative flex w-full flex-col gap-1', !calendarInline && 'max-w-[min(22rem,100%)]', className)}
             ref={rootRef}
             onKeyDown={(event) => {
-                if (event.key !== 'Escape' || !isCalendarOpen) return;
+                if (event.key !== 'Escape' || isImeComposing(event)) return;
+                const hasTypedDraft = event.target === inputRef.current && draftDateValue !== shownDateValue;
+                if (!isCalendarOpen && !hasTypedDraft) return;
+                if (hasTypedDraft) resetFieldState();
                 setIsCalendarOpen(false);
+                event.preventDefault();
                 event.stopPropagation();
             }}
             onBlurCapture={() => {

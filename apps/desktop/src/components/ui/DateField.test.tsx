@@ -148,6 +148,36 @@ describe('DateField', () => {
         expect(onClose).toHaveBeenCalledTimes(1);
     });
 
+    it.each([
+        ['a short date', '1/2'],
+        ['a date that does not exist', '13/45/27'],
+        ['an unfinished date', '1'],
+    ])('Escape brings back the date from before %s was typed, and the next Escape closes the dialog', async (_name, typed) => {
+        const onClose = vi.fn();
+        const onDateChange = vi.fn();
+        render(
+            <Dialog onClose={onClose} label="Host dialog">
+                <DialogBody>
+                    <DateField t={t} dateAriaLabel="Due" dateValue="2026-04-19" selectedDate={new Date(2026, 3, 19)} dateFormatSetting="mdy"
+                        nativeDateInputLocale="en-US" dateInputClassName="border" onDateChange={onDateChange} />
+                </DialogBody>
+            </Dialog>
+        );
+        const input = screen.getByRole('textbox', { name: 'Due' });
+        act(() => input.focus());
+        fireEvent.click(input);
+        fireEvent.change(input, { target: { value: typed } });
+        fireEvent.keyDown(input, { key: 'Escape' });
+        expect(input).toHaveValue('04/19/2026');
+        expect(onClose).not.toHaveBeenCalled();
+
+        fireEvent.keyDown(input, { key: 'Escape' });
+        expect(onClose).toHaveBeenCalledTimes(1);
+        act(() => input.blur());
+        await act(() => new Promise((resolve) => window.setTimeout(resolve, 0)));
+        expect(onDateChange).not.toHaveBeenCalled();
+    });
+
     it('keeps the calendar open and pages it when a month arrow is pressed', () => {
         render(
             <DateField

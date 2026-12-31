@@ -84,3 +84,4 @@ Changes collected since the latest stable release.
 - Desktop, Process Inbox: a date that you picked for Start later or Incubate is no longer saved when you then choose something else or skip the item. This happened only with "Allow scheduling during processing" on.
 - Desktop, Process Inbox: in Guided mode, the person and the follow-up date stay when you go back from Delegate and choose Delegate again.
 - Desktop, project details: a short date such as "1/2" that you just typed is now saved when you open Settings with the keyboard or the menu, or quit the app. Before, it was lost.
+- Desktop: Escape in a date field now brings back the date from before you typed. Before, a half-typed date such as "1/2" stayed and was saved when you left the field.
