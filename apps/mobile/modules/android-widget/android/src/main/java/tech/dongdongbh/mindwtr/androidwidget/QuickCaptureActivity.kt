@@ -26,6 +26,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.app.AlertDialog
 import androidx.core.content.ContextCompat
+import androidx.core.view.doOnLayout
 import androidx.core.widget.doAfterTextChanged
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
@@ -138,6 +139,17 @@ class QuickCaptureActivity : AppCompatActivity() {
     }
     destinationButton = findViewById<Button>(R.id.mindwtr_quick_capture_destination).apply {
       setOnClickListener { openDestinationPicker() }
+    }
+    if (resources.configuration.fontScale >= STACKED_CHOICES_FONT_SCALE) {
+      findViewById<LinearLayout>(R.id.mindwtr_quick_capture_choices).orientation = LinearLayout.VERTICAL
+      listOf(statusButton, destinationButton).forEach {
+        it.layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+      }
+    }
+    findViewById<LinearLayout>(R.id.mindwtr_quick_capture_footer).let { footer ->
+      footer.doOnLayout {
+        if (cancel.lineCount > 1 || save.lineCount > 1) footer.post { footer.orientation = LinearLayout.VERTICAL }
+      }
     }
     contextOptions = payload.contexts
     contextPanel = findViewById(R.id.mindwtr_quick_capture_context_panel)
@@ -657,6 +669,7 @@ class QuickCaptureActivity : AppCompatActivity() {
   companion object {
     private const val TAG = "Mindwtr"
     private const val MAX_CONTEXT_MATCHES = 8
+    private const val STACKED_CHOICES_FONT_SCALE = 1.3f
     private const val MAX_SAVED_STATE_TEXT = 100_000
 
 

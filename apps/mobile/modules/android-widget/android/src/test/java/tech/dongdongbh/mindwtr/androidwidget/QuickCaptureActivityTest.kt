@@ -23,7 +23,9 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 import org.robolectric.shadows.ShadowDialog
 import org.robolectric.shadows.ShadowToast
 
@@ -372,5 +374,51 @@ class QuickCaptureActivityTest {
   @Test
   fun aFailedSaveHasATextWhenTheSavedDataIsOlderThanTheApp() {
     assertEquals("Could not save the task.", messageOfAFailedSave(JSONObject().put("save", "Save")))
+  }
+
+  private fun choicesAt(fontScale: Float): List<Pair<Int, Int>> {
+    RuntimeEnvironment.setFontScale(fontScale)
+    val host = controller().setup().visible()
+    val root = host.get().findViewById<View>(R.id.mindwtr_quick_capture_root)
+    root.measure(View.MeasureSpec.makeMeasureSpec(360, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(900, View.MeasureSpec.AT_MOST))
+    root.layout(0, 0, root.measuredWidth, root.measuredHeight)
+    val places = listOf(R.id.mindwtr_quick_capture_status, R.id.mindwtr_quick_capture_destination)
+      .map { host.get().findViewById<View>(it).let { button -> button.top to button.width } }
+    host.pause().stop().destroy()
+    return places
+  }
+
+  @Test
+  fun statusAndDestinationStandBelowEachOtherWithLargeText() {
+    val (status, destination) = choicesAt(1f)
+    assertEquals(status.first, destination.first)
+    val (largeStatus, largeDestination) = choicesAt(2f)
+    assertTrue(largeDestination.first > largeStatus.first)
+    assertTrue(largeDestination.second > destination.second)
+  }
+
+  private fun footerAt(fontScale: Float): Pair<Button, Button> {
+    RuntimeEnvironment.setFontScale(fontScale)
+    WidgetPayloadStore.write(context, JSONObject().put("captureDestinations", captureDestinationCatalog())
+      .put("quickCapture", JSONObject().put("save", "Speichern").put("cancel", "Abbrechen")).toString())
+    val activity = controller().setup().visible().get()
+    val root = activity.findViewById<View>(R.id.mindwtr_quick_capture_root)
+    repeat(2) {
+      root.forceLayout()
+      root.measure(View.MeasureSpec.makeMeasureSpec(324, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(900, View.MeasureSpec.AT_MOST))
+      root.layout(0, 0, root.measuredWidth, root.measuredHeight)
+      org.robolectric.shadows.ShadowLooper.idleMainLooper()
+    }
+    return activity.findViewById<Button>(R.id.mindwtr_quick_capture_cancel) to activity.findViewById(R.id.mindwtr_quick_capture_save)
+  }
+
+  @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  fun saveGoesBelowCancelBeforeItsWordBreaks() {
+    val (cancel, save) = footerAt(1f)
+    assertTrue(save.left > cancel.right - 1 && save.lineCount == 1)
+    val (largeCancel, largeSave) = footerAt(2f)
+    assertTrue(largeSave.top >= largeCancel.bottom)
+    assertEquals(1, largeSave.lineCount)
   }
 }

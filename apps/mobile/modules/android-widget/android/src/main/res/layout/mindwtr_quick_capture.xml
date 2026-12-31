@@ -71,6 +71,7 @@
                 android:textSize="14sp" />
 
             <LinearLayout
+                android:id="@+id/mindwtr_quick_capture_choices"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
@@ -172,6 +173,7 @@
     </ScrollView>
 
     <LinearLayout
+        android:id="@+id/mindwtr_quick_capture_footer"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="16dp"
