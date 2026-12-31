@@ -244,6 +244,7 @@ struct ReviewGuideScreen: View {
     let palette: AppPalette
     @Environment(\.windowLayout) private var windowLayout
     @FocusState private var projectTitleFocused: Bool
+    @State private var promptContentHeight = CGFloat.infinity
     @AccessibilityFocusState private var focusedProjectMenu: String?
     private var view: CoreObject { model.reviewGuide }
     private var content: CoreObject { view.object("content") }
@@ -847,8 +848,9 @@ struct ReviewGuideScreen: View {
                 Color.black.opacity(0.3).ignoresSafeArea().accessibilityHidden(true)
                 ScrollView {
                     VStack(alignment: .leading, spacing: 12) { content() }.padding(20)
+                        .onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { promptContentHeight = $0 }
                 }
-                .frame(maxWidth: 480, maxHeight: max(160, geometry.size.height - 48))
+                .frame(maxWidth: 480, maxHeight: min(promptContentHeight, max(160, geometry.size.height - 48)))
                 .background(palette.card, in: RoundedRectangle(cornerRadius: 16)).padding(24)
                 .accessibilityElement(children: .contain).accessibilityAddTraits(.isModal)
                 .accessibilityIdentifier(id)

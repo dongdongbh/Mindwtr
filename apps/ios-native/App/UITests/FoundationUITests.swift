@@ -49858,6 +49858,18 @@ extension FoundationUITests {
         XCTAssertFalse(app.buttons.matching(deadline).firstMatch.exists)
     }
 
+    func testReviewRenameCardIsOnlyAsHighAsItsContent() {
+        continueAfterFailure = false
+        let (app, _) = seededApp(reviewProjectMenuSeed(), arguments: ["-AppleLanguages", "(en-US)", "-AppleLocale", "en_US"])
+        app.launch(); defer { app.terminate() }
+        reviewLaterOpenOverview(app); reviewLaterOpenProjects(app); reviewProjectMenuChoose(app, "menu-second", "Rename")
+        let cancel = app.buttons["review-project-edit-cancel"]; boardEnabled(cancel, timeout: 15)
+        let card = app.scrollViews["review-project-edit-prompt"].frame
+        XCTAssertLessThan(card.maxY - cancel.frame.maxY, 40, "No empty area below the last button")
+        boardTap(app, "review-project-edit-cancel"); reviewProjectMenuChoose(app, "menu-second", "Area"); boardEnabled(cancel, timeout: 15)
+        XCTAssertLessThan(app.scrollViews["review-project-edit-prompt"].frame.maxY - cancel.frame.maxY, 40)
+    }
+
     func testGermanFocusChoicesKeepTheirWordsWholeAndTheRepeatRowShowsAllItsText() {
         continueAfterFailure = false
         let app = uiApp()
