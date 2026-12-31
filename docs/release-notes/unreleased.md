@@ -87,3 +87,4 @@ Changes collected since the latest stable release.
 - Desktop: Escape in a date field now brings back the date from before you typed. Before, a half-typed date such as "1/2" stayed and was saved when you left the field.
 - Desktop, bulk organize: when you type a date that does not exist, Apply now says so and nothing changes. Before, the date was left out without a message.
 - Desktop on a touch screen: scrolling with a finger no longer takes over a half-typed date such as "1/2".
+- Desktop Calendar: a click on a completed task that is already in the archive now opens it. Before, nothing happened.

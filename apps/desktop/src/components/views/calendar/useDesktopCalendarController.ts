@@ -332,7 +332,7 @@ export function useDesktopCalendarController() {
     const getDeadlinesForDay = (date: Date) => calendarTaskData.deadlinesByDay.get(dayKey(date)) ?? [];
     const getScheduledForDay = (date: Date) => calendarTaskData.scheduledByDay.get(dayKey(date)) ?? [];
     const getCompletedForDay = (date: Date) => calendarTaskData.completedByDay.get(dayKey(date)) ?? [];
-    const openTask = openTaskId ? tasks.find((task) => task.id === openTaskId) ?? null : null;
+    const openTask = openTaskId ? allTasks.find((task) => task.id === openTaskId && !task.deletedAt) ?? null : null;
     const openProject = openTask?.projectId ? projectMap.get(openTask.projectId) : undefined;
     const openTaskFromCalendar = useCallback((task: Task) => {
         if (isProjectedRecurringTask(task)) return;
