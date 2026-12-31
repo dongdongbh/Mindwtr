@@ -20,6 +20,7 @@ describe('Android quick capture destinations', () => {
         expect(labels.placeholder).not.toContain('Eingang');
         expect(labels).toMatchObject({ linesTitle: '{{count}} Aufgaben erstellen?', linesMore: '+{{count}} weitere' });
         expect(buildAndroidQuickCaptureLabels('en')).toMatchObject({ linesCreate: 'Create tasks', linesOneTask: 'Create as one task' });
+        expect(labels.saveFailed).toBe('Die Aufgabe konnte nicht gespeichert werden.');
         expect(buildAndroidQuickCaptureLabels('en').queued).toContain('will be added');
     });
 });

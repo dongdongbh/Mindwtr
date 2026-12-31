@@ -210,6 +210,7 @@ export interface AndroidQuickCaptureLabels {
     linesMore: string;
     linesCreate: string;
     linesOneTask: string;
+    saveFailed: string;
     audioEnabled: boolean;
     audioRecord: string;
     audioStop: string;
@@ -292,6 +293,7 @@ export function buildAndroidQuickCaptureLabels(language: Language, audioEnabled 
         linesMore: t('quickAdd.bulkMoreLines'),
         linesCreate: t('quickAdd.bulkConfirmCreate'),
         linesOneTask: t('quickAdd.bulkConfirmOneTask'),
+        saveFailed: t('calendar.saveTaskFailed'),
         save: resolveI18nText(t, 'common.save', { fallback: 'Save' }),
         cancel: resolveI18nText(t, 'common.cancel', { fallback: 'Cancel' }),
         added: resolveI18nText(t, 'obsidian.bringIntoMindwtrSuccess', { fallback: 'Task added to Mindwtr.' }),
