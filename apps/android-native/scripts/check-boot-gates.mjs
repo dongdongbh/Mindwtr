@@ -3261,6 +3261,7 @@ for (const file of readdirSync(resolve(app, 'android/app/src/main/java/tech/dong
 }
 assert.match(scrimUi, /val window = LocalCrossedWindow\.current\s+\?: return DropdownMenu\(expanded, onDismissRequest, modifier, containerColor = containerColor, content = content\)/, 'without a crossed fold a drop-down list is Material\'s own');
 assert.match(source('MarkdownToolbar.kt'), /val bottom = minOf\(frame\.bottom - windowTop - gap, foldTop\)\s+val lineTop = minOf\(typedTop, bottom \+ gap\)/, 'the link suggestions stay above a crossed fold');
+assert.match(source('CalendarScreen.kt'), /LazyColumn\([\s\S]{0,2600}?items\(placed\.lane\("completed", dayKey\)\) \{ TonedItemRow\(model, it\) \}/, 'the day panel builds only the rows on screen, so a day with hundreds of completed tasks opens at once');
 assert.match(source('CalendarScreen.kt'), /\.padding\(bottom = lift\)\) \{[\s\S]{0,400}?\.height\(\(screen \* minOf\(snap, tallest\)\)\.dp\)/, 'the Calendar day panel stays in one half of a crossed fold');
 assert.match(windowUi, /val framed: Boolean get\(\) = isExpanded \|\| activeFeature != null/);
 assert.match(windowUi, /val single = if \(folded\) foldHalf\(contentFrame, activeFeature!!\) else contentFrame/);

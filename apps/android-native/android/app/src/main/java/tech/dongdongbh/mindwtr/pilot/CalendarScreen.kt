@@ -529,22 +529,17 @@ private fun DetailsPane(model: InboxViewModel, view: JSONObject, details: JSONOb
                 }.testTag("calendar-details-handle").padding(top = 10.dp, bottom = 8.dp), contentAlignment = Alignment.Center) {
                 Box(Modifier.size(42.dp, 4.dp).clip(CircleShape).background(c.border))
             }
-            Column(Modifier.verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 24.dp)) {
-                Row(Modifier.fillMaxWidth().padding(bottom = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text(details.getString("title"), style = rnText(16, 600), color = c.text, modifier = Modifier.weight(1f).padding(bottom = 12.dp).semantics { heading() })
-                    val add = text.getString("addTask")
-                    Text(add, style = rnText(12, 600), color = c.tint, modifier = Modifier.clip(RoundedCornerShape(8.dp)).testTag("calendar-add")
-                        .clearAndSetSemantics { contentDescription = add; role = Role.Button; onClick { if (idle) calendar.addTask(dayKey); idle } }
-                        .clickable(enabled = idle) { calendar.addTask(dayKey) }.padding(horizontal = 8.dp, vertical = 4.dp))
-                    Box(Modifier.size(44.dp).testTag("calendar-details-close").clickable(enabled = idle, role = Role.Button) { calendar.closeDayPanel() }
-                        .semantics { contentDescription = close }, contentAlignment = Alignment.Center) {
-                        Icon(Lucide.X, null, tint = c.secondaryText, modifier = Modifier.size(20.dp))
+            LazyColumn(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                item(key = "head") {
+                    Column {
+                        DayPanelHead(model, details.getString("title"), text.getString("addTask"), dayKey)
+                        ScheduleSearch(model, text.getString("schedulePlaceholder"), Modifier.padding(bottom = 8.dp))
                     }
                 }
-                ScheduleSearch(model, text.getString("schedulePlaceholder"), Modifier.padding(bottom = 16.dp))
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    TaskResults(model, details.menuText("searchTitle"), null, placed.tasks)
-                    details.optJSONObject("events")?.let { events ->
+                val found = details.menuText("searchTitle")
+                if (found != null && placed.tasks.isNotEmpty()) item(key = "found") { TaskResults(model, found, null, placed.tasks) }
+                details.optJSONObject("events")?.let { events ->
+                    item(key = "events") {
                         Column(Modifier.padding(bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text(events.getString("title"), style = rnText(12, 600), color = c.secondaryText, modifier = Modifier.padding(horizontal = 2.dp))
                             events.menuText("loading")?.let { Text(it, style = rnText(12, 400), color = c.secondaryText) }
@@ -552,12 +547,41 @@ private fun DetailsPane(model: InboxViewModel, view: JSONObject, details: JSONOb
                             for (item in placed.lane("events", dayKey)) CalendarItemRow(model, item, "events")
                         }
                     }
-                    for (item in placed.lane("deadlines", dayKey)) CalendarItemRow(model, item, "deadlines")
-                    for (item in placed.lane("scheduled", dayKey)) CalendarItemRow(model, item, "scheduled")
-                    for (item in placed.lane("completed", dayKey)) TonedItemRow(model, item)
-                    details.menuText("empty")?.let { EmptyLine(it) }
+                }
+                items(placed.lane("deadlines", dayKey)) { CalendarItemRow(model, it, "deadlines") }
+                items(placed.lane("scheduled", dayKey)) { CalendarItemRow(model, it, "scheduled") }
+                items(placed.lane("completed", dayKey)) { TonedItemRow(model, it) }
+                details.menuText("empty")?.let { item(key = "empty") { EmptyLine(it) } }
+            }
+        }
+    }
+}
+
+
+@Composable
+private fun DayPanelHead(model: InboxViewModel, title: String, add: String, dayKey: String) = with(model.menu) {
+    val c = LocalTheme.current.colors
+    val titleStyle = rnText(16, 600)
+    val addStyle = rnText(12, 600)
+    val addWidth = with(LocalDensity.current) { rememberTextMeasurer().measure(add, addStyle, maxLines = 1).size.width.toDp() } + 16.dp
+    val close = t("common.close")
+    val addButton = @Composable {
+        Text(add, style = addStyle, color = c.tint, modifier = Modifier.clip(RoundedCornerShape(8.dp)).testTag("calendar-add")
+            .clearAndSetSemantics { contentDescription = add; role = Role.Button; onClick { if (idle) calendar.addTask(dayKey); idle } }
+            .clickable(enabled = idle) { calendar.addTask(dayKey) }.padding(horizontal = 8.dp, vertical = 4.dp))
+    }
+    BoxWithConstraints(Modifier.fillMaxWidth().padding(bottom = 6.dp)) {
+        val addBelow = widestWord(title, titleStyle) > maxWidth - addWidth - 44.dp - 24.dp
+        Column {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(title, style = titleStyle, color = c.text, modifier = Modifier.weight(1f).padding(bottom = 12.dp).semantics { heading() })
+                if (!addBelow) addButton()
+                Box(Modifier.size(44.dp).testTag("calendar-details-close").clickable(enabled = idle, role = Role.Button) { calendar.closeDayPanel() }
+                    .semantics { contentDescription = close }, contentAlignment = Alignment.Center) {
+                    Icon(Lucide.X, null, tint = c.secondaryText, modifier = Modifier.size(20.dp))
                 }
             }
+            if (addBelow) addButton()
         }
     }
 }

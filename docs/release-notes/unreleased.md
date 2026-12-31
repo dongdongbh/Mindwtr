@@ -85,6 +85,8 @@ Changes collected since the latest stable release.
 - Android: at a large text size, the status menu shows the full names again, such as "Someday". Before, five of six names were cut in German. Words also no longer break in the buttons of questions, in the dates window, in Menu, in Process Inbox, and in the heading of a day in the Calendar.
 - Android: at a large text size, the number on the filter button of the Inbox and the step names of the Weekly Review are no longer cut off.
 - Android: the repeat settings of a task now show the next date, for example "If done today, next: Jan 6, 2027."
+- Android: in the Calendar, a day with several hundred completed tasks now opens much faster. Before, the app stood still for a few seconds.
+- Android: in the Calendar, the date above the tasks of a day is readable at a large text size. Before, it could stand with one letter per line.
 - Android: when "Push tasks to calendar" is on but the phone has no calendar that Mindwtr can write to, Settings now says so. Before, the switch was on and nothing happened.
 - Android, with TalkBack: a message with a button, such as Undo, now stays until you use it, close it, or a new message comes. Before, it went away after about ten seconds.
 - Android, the small capture window (home screen, notification, Quick Settings): when a task cannot be saved, the message is now in your language.
