@@ -123,8 +123,8 @@ describe('people helpers', () => {
             name: 'Alex',
             note: 'Remote note',
             referenceLink: 'https://example.com/alex',
-            rev: 4,
-            revBy: 'device-old',
+            rev: 3,
+            revBy: 'device-local',
             updatedAt: '2026-04-04T00:00:00.000Z',
         });
         expect(result.people.find((item) => item.id === 'person-alex-duplicate')).toMatchObject({
@@ -144,6 +144,94 @@ describe('people helpers', () => {
         );
         expect(stableReload.didChange).toBe(false);
         expect(stableReload.people).toEqual(result.people);
+    });
+
+    it('keeps the oldest of two people with one name, whatever their order in the list', () => {
+        const oldest = person({ id: 'person-z', name: 'Alex', createdAt: '2026-04-01T00:00:00.000Z', rev: 1, revBy: 'device-a' });
+        const newer = person({ id: 'person-a', name: 'alex', createdAt: '2026-04-02T00:00:00.000Z', updatedAt: '2026-04-02T00:00:00.000Z', rev: 9, revBy: 'device-b' });
+        const sameAge = { ...oldest, id: 'person-b' };
+        const liveIds = (people: Person[]) => normalizePeopleForLoad(people, [], '2026-04-05T00:00:00.000Z', 'device-local')
+            .people.filter((item) => !item.deletedAt).map((item) => item.id);
+
+        expect(liveIds([oldest, newer])).toEqual(['person-z']);
+        expect(liveIds([newer, oldest])).toEqual(['person-z']);
+        expect(liveIds([oldest, sameAge])).toEqual(['person-b']);
+        expect(liveIds([sameAge, oldest])).toEqual(['person-b']);
+        expect(liveIds([{ ...newer, createdAt: undefined as unknown as string, updatedAt: '' }, oldest])).toEqual(['person-z']);
+        expect(normalizePeopleForLoad([newer, oldest], [], '2026-04-05T00:00:00.000Z', 'device-local').people
+            .find((item) => item.id === 'person-z')).toEqual({ ...oldest, note: undefined, referenceLink: undefined });
+    });
+
+    describe('people with one name on several devices', () => {
+        const at = (milliseconds: number) => new Date(Date.parse('2026-04-05T00:00:00.000Z') + milliseconds).toISOString();
+        const hour = 3_600_000;
+        type Device = { data: AppData; clockOffset: number };
+        const syncThenLoad = (device: Device, remote: AppData, elapsed: number, deviceId: string) => {
+            const nowIso = at(elapsed + device.clockOffset);
+            const merged = mergeAppDataWithStats(device.data, remote, { nowIso }).data;
+            const loaded = normalizePeopleForLoad(merged.people, merged.tasks, nowIso, deviceId);
+            device.data = { ...merged, people: loaded.people };
+            return { remote: merged, loadChanged: loaded.didChange };
+        };
+        const comparable = (data: AppData) => JSON.stringify([...data.people ?? []].sort((left, right) => (left.id < right.id ? -1 : 1)));
+        const everyOrder = (devices: number, length: number) => Array.from({ length: devices ** length }, (_, order) => (
+            Array.from({ length }, (__, step) => Math.floor(order / devices ** step) % devices)
+        ));
+        const ids = ['person-m', 'person-c', 'person-x'];
+        const ownPerson = (index: number, overrides: Partial<Person> = {}) => person({
+            id: ids[index], name: 'John', createdAt: at(index), updatedAt: at(index), rev: 1, revBy: `device-${index}`, ...overrides,
+        });
+        const ownTask = (index: number) => task({ id: `task-${index}`, assignedTo: 'John', rev: 1, revBy: `device-${index}` });
+
+        const starts: Array<{ name: string; person: (index: number) => Person | null; clockOffsets?: number[] }> = [
+            { name: 'a task arrives without a person row', person: () => null },
+            { name: 'each device made its own row', person: (index) => ownPerson(index) },
+            { name: 'the last device made its row first', person: (index) => ownPerson(index, { createdAt: at(-index), updatedAt: at(-index) }) },
+            { name: 'each row has another note', person: (index) => ownPerson(index, { note: `Note ${index}` }) },
+            { name: 'only the newer rows have a note', person: (index) => ownPerson(index, index ? { note: `Note ${index}`, rev: 4 } : { referenceLink: 'https://example.com' }) },
+            { name: 'the rows have the same age', person: (index) => ownPerson(index, { createdAt: at(0), updatedAt: at(0), ...(index ? { note: `Note ${index}` } : {}) }) },
+            { name: 'one row has no creation time', person: (index) => ownPerson(index, index ? {} : { createdAt: undefined as unknown as string }) },
+            { name: 'one row is dated an hour ahead', person: (index) => ownPerson(index, index ? { updatedAt: at(hour), note: 'Ahead' } : {}) },
+            { name: 'the first clock is an hour slow', person: (index) => ownPerson(index, { createdAt: at(index ? index : -hour), updatedAt: at(index ? index : -hour) }), clockOffsets: [-hour, 0, 0] },
+            { name: 'the first clock is an hour fast', person: (index) => ownPerson(index, { createdAt: at(index ? index : hour), updatedAt: at(index ? index : hour) }), clockOffsets: [hour, 0, 0] },
+        ];
+
+        it.each(starts)('keeps one same person on every device when $name', (start) => {
+            for (const [deviceCount, length] of [[2, 5], [3, 4]]) {
+                for (const order of everyOrder(deviceCount, length)) {
+                    const devices = Array.from({ length: deviceCount }, (_, index): Device => {
+                        const own = start.person(index);
+                        const hasTask = own !== null || index === 0;
+                        return {
+                            data: { ...appDataWithPeople(own ? [own] : []), tasks: hasTask ? [ownTask(index)] : [] },
+                            clockOffset: start.clockOffsets?.[index] ?? 0,
+                        };
+                    });
+                    let remote = appDataWithPeople([]);
+                    let elapsed = 10_000;
+                    const sync = (index: number) => {
+                        elapsed += 60_000;
+                        const result = syncThenLoad(devices[index], remote, elapsed, `device-${index}`);
+                        const remoteChanged = comparable(result.remote) !== comparable(remote);
+                        remote = result.remote;
+                        return result.loadChanged || remoteChanged;
+                    };
+                    order.forEach(sync);
+                    const everyDevice = devices.map((_, index) => index);
+                    for (let round = 0; round < 6; round += 1) everyDevice.forEach(sync);
+
+                    const label = `${deviceCount} devices, order ${order.join('')}`;
+                    expect(everyDevice.map(sync), label).toEqual(everyDevice.map(() => false));
+                    const states = devices.map((device) => comparable(device.data));
+                    expect(new Set(states).size, label).toBe(1);
+                    const live = devices[0].data.people!.filter((item) => !item.deletedAt);
+                    expect(live, label).toHaveLength(1);
+                    const rows = everyDevice.map(start.person);
+                    if (rows.some((row) => row?.note)) expect(live[0].note, label).toBeTruthy();
+                    if (rows.some((row) => row?.referenceLink)) expect(live[0].referenceLink, label).toBeTruthy();
+                }
+            }
+        });
     });
 
     it('tombstones a blank-name person once without dropping its synced identity', () => {

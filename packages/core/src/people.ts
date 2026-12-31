@@ -110,6 +110,52 @@ export const normalizePersonNote = (value: unknown): string | undefined => {
 export type NormalizePeopleForLoadResult = {
     people: Person[];
     didChange: boolean;
+    duplicatesRemoved: number;
+};
+
+const getCreationTime = (person: Person): number => {
+    const time = Date.parse(person.createdAt);
+    return Number.isFinite(time) ? time : Number.POSITIVE_INFINITY;
+};
+
+const isKeptOverDuplicate = (candidate: Person, other: Person): boolean => {
+    const candidateTime = getCreationTime(candidate);
+    const otherTime = getCreationTime(other);
+    return candidateTime === otherTime ? candidate.id < other.id : candidateTime < otherTime;
+};
+
+const laterTimestamp = (left: string, right: string): string => (left >= right ? left : right);
+
+const mergeDuplicatePeople = (
+    duplicates: readonly Person[],
+    nowIso: string,
+    deviceId: string | undefined,
+): Map<Person, Person> => {
+    const [kept, ...removed] = [...duplicates].sort((left, right) => (isKeptOverDuplicate(left, right) ? -1 : 1));
+    const writer = deviceId ? { revBy: deviceId } : {};
+    const noteSource = kept.note ? undefined : removed.find((person) => person.note);
+    const linkSource = kept.referenceLink ? undefined : removed.find((person) => person.referenceLink);
+    const merged = new Map<Person, Person>(removed.map((person) => [person, {
+        ...person,
+        deletedAt: nowIso,
+        updatedAt: laterTimestamp(nowIso, person.updatedAt),
+        rev: nextRevision(person.rev),
+        ...writer,
+    }]));
+    if (noteSource || linkSource) {
+        merged.set(kept, {
+            ...kept,
+            note: kept.note ?? noteSource?.note,
+            referenceLink: kept.referenceLink ?? linkSource?.referenceLink,
+            updatedAt: [noteSource, linkSource].reduce(
+                (latest, source) => (source ? laterTimestamp(latest, source.updatedAt) : latest),
+                kept.updatedAt,
+            ),
+            rev: nextRevision(kept.rev),
+            ...writer,
+        });
+    }
+    return merged;
 };
 
 export function normalizePeopleForLoad(
@@ -119,7 +165,7 @@ export function normalizePeopleForLoad(
     deviceId?: string,
 ): NormalizePeopleForLoadResult {
     let didChange = false;
-    const peopleByName = new Map<string, Person>();
+    const livePeopleByName = new Map<string, Person[]>();
     const deletedNames = new Set<string>();
     const normalizedPeople: Person[] = [];
 
@@ -166,39 +212,28 @@ export function normalizePeopleForLoad(
             normalizedPeople.push(normalized);
             continue;
         }
-        const existing = peopleByName.get(key);
-        if (existing) {
-            didChange = true;
-            const merged: Person = {
-                ...existing,
-                note: existing.note ?? normalized.note,
-                referenceLink: existing.referenceLink ?? normalized.referenceLink,
-                updatedAt: existing.updatedAt >= normalized.updatedAt ? existing.updatedAt : normalized.updatedAt,
-                rev: Math.max(existing.rev ?? 0, normalized.rev ?? 0) || existing.rev || normalized.rev,
-                revBy: existing.revBy ?? normalized.revBy,
-            };
-            peopleByName.set(key, merged);
-            const index = normalizedPeople.findIndex((item) => item.id === existing.id);
-            if (index >= 0) normalizedPeople[index] = merged;
-            normalizedPeople.push({
-                ...normalized,
-                deletedAt: nowIso,
-                updatedAt: nowIso,
-                rev: nextRevision(normalized.rev),
-                ...(deviceId ? { revBy: deviceId } : {}),
-            });
-            continue;
-        }
-        peopleByName.set(key, normalized);
+        const sameName = livePeopleByName.get(key);
+        if (sameName) sameName.push(normalized);
+        else livePeopleByName.set(key, [normalized]);
         normalizedPeople.push(normalized);
     }
+
+    const mergedDuplicates = new Map<Person, Person>();
+    let duplicatesRemoved = 0;
+    for (const sameName of livePeopleByName.values()) {
+        if (sameName.length < 2) continue;
+        duplicatesRemoved += sameName.length - 1;
+        mergeDuplicatePeople(sameName, nowIso, deviceId).forEach((person, before) => mergedDuplicates.set(before, person));
+    }
+    if (duplicatesRemoved > 0) didChange = true;
+    const resultPeople = normalizedPeople.map((person) => mergedDuplicates.get(person) ?? person);
 
     for (const task of tasks) {
         if (task.deletedAt) continue;
         const name = normalizePersonName(task.assignedTo);
         if (!name) continue;
         const key = getPersonNameKey(name);
-        if (peopleByName.has(key) || deletedNames.has(key)) continue;
+        if (livePeopleByName.has(key) || deletedNames.has(key)) continue;
         const person: Person = {
             id: generateUUID(),
             name,
@@ -207,14 +242,15 @@ export function normalizePeopleForLoad(
             rev: 1,
             ...(deviceId ? { revBy: deviceId } : {}),
         };
-        peopleByName.set(key, person);
-        normalizedPeople.push(person);
+        livePeopleByName.set(key, [person]);
+        resultPeople.push(person);
         didChange = true;
     }
 
     return {
-        people: normalizedPeople,
+        people: resultPeople,
         didChange,
+        duplicatesRemoved,
     };
 }
 

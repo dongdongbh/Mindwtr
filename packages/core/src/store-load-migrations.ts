@@ -429,6 +429,14 @@ const normalizePeopleForLoadMigration: LoadMigration = {
 
     run: (data, ctx) => {
         const result = normalizePeopleForLoad(data.people ?? [], data.tasks, ctx.nowIso, writerIdOf(data.settings));
+        if (result.duplicatesRemoved > 0) {
+            logInfo('People with the same name were merged into one', {
+                scope: 'store',
+                category: 'storage',
+                force: true,
+                context: { releaseCheck: 'v1.4.2/people-one-winner', count: result.duplicatesRemoved },
+            });
+        }
         return result.didChange ? { ...data, people: result.people } : null;
     },
 };
