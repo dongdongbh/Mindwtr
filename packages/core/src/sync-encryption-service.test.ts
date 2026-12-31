@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { DOMParser } from '@xmldom/xmldom';
 import { sha256 } from '@noble/hashes/sha2.js';
 import { bytesToHex } from '@noble/hashes/utils.js';
 
@@ -6,6 +7,8 @@ import { defaultSyncCryptoPrimitives, type SyncCryptoPrimitives } from './sync-c
 import {
     SyncEncryptionRemoteConflictError,
     isPlaintextSyncArtifact,
+    markRemoteEncryptionDiscovered,
+    markRemotePlaintextDiscovered,
     type SyncEncryptionRemotePort,
 } from './sync-encryption';
 import { createSyncEncryptionStateStore, readSyncLocationScope } from './sync-encryption-local-state';
@@ -21,6 +24,9 @@ import {
     SYNC_PATH_KEY,
 } from './sync-storage-keys';
 import type { AppData } from './types';
+import { normalizeWebdavUrl } from './sync-helpers';
+import type { WebdavXmlParser } from './webdav-attachment-inventory';
+import { webdavGetSyncDocument, webdavPutSyncDocument } from './webdav';
 
 
 const fastCrypto: SyncCryptoPrimitives = {
@@ -112,6 +118,42 @@ const createDropboxFolder = (initial: Record<string, Uint8Array>) => {
     return { files, revs, requests, fetcher };
 };
 
+const createWebdavFolder = () => {
+    const files = new Map<string, { bytes: Uint8Array; etag: string }>();
+    let generation = 0;
+    const fetcher = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input);
+        const method = init?.method ?? 'GET';
+        const headers = new Headers(init?.headers);
+        const current = files.get(url);
+        if (method === 'PROPFIND') {
+            return new Response('<?xml version="1.0"?><d:multistatus xmlns:d="DAV:"><d:response>'
+                + `<d:href>${url}</d:href><d:propstat><d:prop><d:resourcetype><d:collection/></d:resourcetype></d:prop>`
+                + '<d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response></d:multistatus>', { status: 207 });
+        }
+        if (method === 'GET') {
+            return current
+                ? new Response(new Uint8Array(current.bytes), { headers: { etag: current.etag, date: new Date().toUTCString() } })
+                : new Response(null, { status: 404, headers: { date: new Date().toUTCString() } });
+        }
+        const refused = headers.get('if-none-match') === '*' ? Boolean(current)
+            : headers.has('if-match') && headers.get('if-match') !== current?.etag;
+        if (refused) return new Response(null, { status: 412 });
+        if (method === 'PUT') {
+            generation += 1;
+            const etag = `"g${generation}"`;
+            files.set(url, { bytes: new Uint8Array(await new Response(init?.body).arrayBuffer()), etag });
+            return new Response(null, { status: 201, headers: { etag } });
+        }
+        if (method === 'DELETE') {
+            files.delete(url);
+            return new Response(null, { status: 204 });
+        }
+        throw new Error(`unexpected WebDAV method ${method}`);
+    }) as unknown as typeof fetch;
+    return { fetcher, names: () => [...files.keys()].sort() };
+};
+
 const createHarness = (
     backend: Record<string, string> = {},
     folder?: SyncEncryptionRemotePort | null,
@@ -120,6 +162,7 @@ const createHarness = (
         webdavUrl?: string;
         dropboxClientId?: string;
         fetch?: typeof fetch;
+        parseWebdavXml?: WebdavXmlParser;
         fenceOwnerId?: string;
         readTrustedLocalData?: () => Promise<AppData>;
     } = {},
@@ -173,11 +216,11 @@ const createHarness = (
         fetch: options.fetch ?? vi.fn(async () => {
             throw new Error('no network in this test');
         }) as unknown as typeof fetch,
-        parseWebdavXml: () => {
+        parseWebdavXml: options.parseWebdavXml ?? (() => {
             throw new Error('no XML in this test');
-        },
+        }),
         loadWebDavConfig: async () => options.webdavUrl ? { url: options.webdavUrl } : null,
-        webDavRequestOptions: () => ({}),
+        webDavRequestOptions: () => (options.webdavUrl && options.fetch ? { fetcher: options.fetch } : {}),
         getDropboxClientId: async () => options.dropboxClientId ?? '',
         runDropboxAuthorized: (_clientId, operation) => operation('token'),
         readTrustedLocalData: options.readTrustedLocalData,
@@ -677,6 +720,109 @@ describe('sync encryption service', () => {
         expect(propfinds.length).toBeGreaterThanOrEqual(1);
         expect(propfinds.every((entry) => entry.userAgent === 'Mindwtr')).toBe(true);
         expect(seen.every((entry) => entry.userAgent === 'Mindwtr')).toBe(true);
+    });
+
+    describe.each([
+        ['a folder', 'https://dav.example.com/sync', 'https://dav.example.com/sync/data.json'],
+        ['a folder with a slash at the end', 'https://dav.example.com/sync/', 'https://dav.example.com/sync/data.json'],
+        ['the file data.json', 'https://dav.example.com/sync/data.json', 'https://dav.example.com/sync/data.json'],
+        ['a file with another name', 'https://dav.example.com/sync/tasks.json', 'https://dav.example.com/sync/tasks.json'],
+        ['a file in capitals', 'https://dav.example.com/sync/Data.JSON', 'https://dav.example.com/sync/Data.JSON'],
+    ])('a WebDAV address that names %s (#1739)', (_label, webdavUrl, documentUrl) => {
+        const encryptedUrl = `${documentUrl}.enc`;
+        const library = { tasks: [], projects: [], sections: [], areas: [], people: [], settings: {} };
+        const device = (fetcher: typeof fetch) => createHarness(
+            { [SYNC_BACKEND_KEY]: 'webdav' }, undefined, {
+                webdavUrl,
+                fetch: fetcher,
+                parseWebdavXml: (xml) => ({ document: new DOMParser().parseFromString(xml, 'application/xml') as unknown as Document }),
+            },
+        );
+        const syncRead = async (harness: ReturnType<typeof device>, fetcher: typeof fetch) => {
+            await harness.state.loadSyncEncryptionLocalState();
+            const material = await harness.state.getSyncEncryptionMaterial();
+            const read = await webdavGetSyncDocument(normalizeWebdavUrl(webdavUrl), { fetcher, material, cryptoPrims: fastCrypto });
+            if (read.state === 'encrypted-no-key') {
+                markRemoteEncryptionDiscovered(harness.state.syncEncryptionLocalState, read);
+            }
+            if (read.state === 'remote-plaintext') markRemotePlaintextDiscovered(harness.state.syncEncryptionLocalState);
+            await harness.state.flushSyncEncryptionLocalState();
+            return read;
+        };
+
+        it('encrypts the library that sync reads, and a second device opens it with the passphrase', async () => {
+            const server = createWebdavFolder();
+            await webdavPutSyncDocument(normalizeWebdavUrl(webdavUrl), library, { fetcher: server.fetcher, expectedEtag: null });
+            const first = device(server.fetcher);
+            await first.service.enableSyncEncryption('test words');
+            expect(server.names()).toEqual([encryptedUrl]);
+
+            const second = device(server.fetcher);
+            await expect(syncRead(second, server.fetcher)).resolves.toMatchObject({ state: 'encrypted-no-key' });
+            await expect(second.service.provideSyncEncryptionPassphrase('test words')).resolves.toBe('ok');
+            await expect(syncRead(second, server.fetcher)).resolves.toMatchObject({ state: 'data', data: library });
+        });
+
+        it('opens a library that the first sync of an encrypting device wrote', async () => {
+            const server = createWebdavFolder();
+            const first = device(server.fetcher);
+            first.plain.set(SYNC_BACKEND_KEY, 'off');
+            await first.service.enableSyncEncryption('test words');
+            await webdavPutSyncDocument(normalizeWebdavUrl(webdavUrl), library, {
+                fetcher: server.fetcher, expectedEtag: null, material: await first.state.getSyncEncryptionMaterial(), cryptoPrims: fastCrypto,
+            });
+            expect(server.names()).toEqual([encryptedUrl]);
+
+            const second = device(server.fetcher);
+            await syncRead(second, server.fetcher);
+            await expect(second.service.provideSyncEncryptionPassphrase('test words')).resolves.toBe('ok');
+            await expect(syncRead(second, server.fetcher)).resolves.toMatchObject({ state: 'data', data: library });
+            expect(server.names()).toEqual([encryptedUrl]);
+        });
+
+        const deviceThatTurnedEncryptionOnElsewhere = async (fetcher: typeof fetch) => {
+            const harness = device(fetcher);
+            harness.plain.set(SYNC_BACKEND_KEY, 'off');
+            await harness.service.enableSyncEncryption('test words');
+            harness.plain.set(SYNC_BACKEND_KEY, 'webdav');
+            return harness;
+        };
+
+        it('repairs a device that already holds a key of its own for an encrypted library', async () => {
+            const server = createWebdavFolder();
+            await webdavPutSyncDocument(normalizeWebdavUrl(webdavUrl), library, { fetcher: server.fetcher, expectedEtag: null });
+            await device(server.fetcher).service.enableSyncEncryption('test words');
+
+            const affected = await deviceThatTurnedEncryptionOnElsewhere(server.fetcher);
+            await expect(syncRead(affected, server.fetcher)).resolves.toMatchObject({ state: 'encrypted-no-key' });
+            await expect(affected.service.provideSyncEncryptionPassphrase('test words')).resolves.toBe('ok');
+            await expect(syncRead(affected, server.fetcher)).resolves.toMatchObject({ state: 'data', data: library });
+        });
+
+        it('encrypts a library that an earlier turn-on left readable', async () => {
+            const server = createWebdavFolder();
+            await webdavPutSyncDocument(normalizeWebdavUrl(webdavUrl), library, { fetcher: server.fetcher, expectedEtag: null });
+
+            const affected = await deviceThatTurnedEncryptionOnElsewhere(server.fetcher);
+            await expect(syncRead(affected, server.fetcher)).resolves.toMatchObject({ state: 'remote-plaintext' });
+            await affected.service.enableSyncEncryption('test words');
+            expect(server.names()).toEqual([encryptedUrl]);
+            await expect(syncRead(affected, server.fetcher)).resolves.toMatchObject({ state: 'data', data: library });
+        });
+
+        it('leaves another library in the same folder alone, and can turn encryption off again', async () => {
+            const server = createWebdavFolder();
+            const otherUrl = 'https://dav.example.com/sync/other.json';
+            await webdavPutSyncDocument(otherUrl, library, { fetcher: server.fetcher, expectedEtag: null });
+            await webdavPutSyncDocument(normalizeWebdavUrl(webdavUrl), library, { fetcher: server.fetcher, expectedEtag: null });
+            const harness = device(server.fetcher);
+            await harness.service.enableSyncEncryption('test words');
+            expect(server.names()).toEqual([encryptedUrl, otherUrl].sort());
+            await harness.service.disableSyncEncryption();
+            expect(server.names()).toEqual([documentUrl, otherUrl].sort());
+            expect(harness.logs.filter((line) => line.extra.releaseCheck === 'v1.4.2/encryption-own-file-name').map((line) => line.extra.ownFileName))
+                .toEqual(Array(2).fill(String(documentUrl !== 'https://dav.example.com/sync/data.json')));
+        });
     });
 
     describe('transition reads on a flaky server', () => {

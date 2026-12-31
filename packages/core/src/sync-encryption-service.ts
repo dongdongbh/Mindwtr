@@ -10,6 +10,7 @@ import {
 } from './dropbox';
 import { DEFAULT_TIMEOUT_MS, fetchWithTimeoutAndConsume, readResponseText } from './http-utils';
 import { getBaseSyncUrl } from './attachment-paths';
+import { normalizeWebdavUrl } from './sync-helpers';
 import { bytesToBase64 } from './base64-bytes';
 import {
     SyncCryptoUnsupportedError,
@@ -771,6 +772,7 @@ export const createSyncEncryptionService = <Lease>(deps: SyncEncryptionServiceDe
         const config = override ?? await deps.loadWebDavConfig();
         if (!config?.url) throw new Error('WebDAV is not configured');
         const baseSyncUrl = getBaseSyncUrl(config.url);
+        const documentUrl = normalizeWebdavUrl(config.url);
         const requestOptions = {
             ...deps.webDavRequestOptions(config.allowInsecureHttp, config.url),
             username: config.username,
@@ -778,7 +780,12 @@ export const createSyncEncryptionService = <Lease>(deps: SyncEncryptionServiceDe
         };
 
 
-        const urlFor = (name: string): string => `${baseSyncUrl}/${assertManagedRemoteArtifactName(name)}`;
+        const urlFor = (name: string): string => {
+            const managedName = assertManagedRemoteArtifactName(name);
+            return REMOTE_DOCUMENT_NAMES.has(managedName)
+                ? `${documentUrl}${managedName.slice(SYNC_FILE_NAME.length)}`
+                : `${baseSyncUrl}/${managedName}`;
+        };
         const read = (name: string): Promise<SyncEncryptionRemoteRead> => {
             const url = urlFor(name);
             return retryEncryptionTransitionRead('artifact', () => webdavGetFileVersioned(url, requestOptions));
@@ -796,8 +803,11 @@ export const createSyncEncryptionService = <Lease>(deps: SyncEncryptionServiceDe
         return {
             maxEncryptedArtifactBytes: deps.maxEncryptedArtifactBytes,
             acquireRemoteMutationFence: async () => {
-
-
+                void state.logSyncEncryptionEvent(SYNC_ENCRYPTION_LOG_EVENTS.remoteRead, {
+                    releaseCheck: 'v1.4.2/encryption-own-file-name',
+                    backend: 'webdav',
+                    ownFileName: String(documentUrl !== `${baseSyncUrl}/${SYNC_FILE_NAME}`),
+                }, { force: true });
                 try {
                     await assertWebdavStrongEtagSupport(urlFor(SYNC_FILE_NAME), requestOptions);
                 } catch (error) {
