@@ -321,8 +321,8 @@ const keepDeviceOwnedFields = (
 ): AppData['settings'] => {
     const next: Record<string, unknown> = { ...restored };
     for (const field of DEVICE_OWNED_RESTORE_FIELDS) {
-        if (previous?.[field] === undefined) delete next[field];
-        else next[field] = previous[field];
+        if (previous?.[field] !== undefined) next[field] = previous[field];
+        else if (field !== 'window') delete next[field];
     }
     return next as AppData['settings'];
 };

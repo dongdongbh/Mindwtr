@@ -491,7 +491,18 @@ describe('backup transfer', () => {
         ).settings;
 
         expect(restore(own)).toMatchObject({ ...own, theme: 'dark' });
-        for (const field of Object.keys(own)) expect(restore({})).not.toHaveProperty(field);
+        for (const field of Object.keys(own).filter((name) => name !== 'window')) expect(restore({})).not.toHaveProperty(field);
+    });
+
+    it('takes the window settings of the backup when this device has none yet', () => {
+        const window = { launchAtStartup: true, closeBehavior: 'tray' as const };
+        const restore = (previous: AppData['settings']) => prepareRestoredBackupDataForSync(
+            { ...buildAppData(), settings: { deviceId: 'other-device', window } },
+            { restoredAt: '2026-12-02T12:00:00.000Z', previousData: { ...buildAppData(), settings: previous } },
+        ).settings;
+
+        expect(restore({ deviceId: 'this-device' })).toMatchObject({ deviceId: 'this-device', window });
+        expect(restore({ window: { closeBehavior: 'quit' } }).window).toEqual({ closeBehavior: 'quit' });
     });
 
     it('restores 32768 saved-filter tombstones, more times than a QuickJS call takes arguments', () => {
