@@ -83,3 +83,4 @@ Changes collected since the latest stable release.
 - Android: when you open Projects from Menu, the "…" of a project now opens its menu. Before, nothing happened unless Projects was in the bottom bar. Use it to move the project up or down, or to another area.
 - Android, adding a task: with large text or a long language such as German, the Save buttons no longer break in the middle of a word or lose part of their text. A button that does not fit goes to the next line. The title is no longer cut off at the top.
 - iPhone and iPad: when iOS does not answer a question about notifications, lists, saves and sync now go on after a short wait. Before, the app could stay busy until you closed it.
+- iPhone and iPad: when a file that you add cannot be read, the reason now shows in your language. Before, it was always in English.

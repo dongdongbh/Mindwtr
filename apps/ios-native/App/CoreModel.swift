@@ -6243,7 +6243,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 Task { [currentHost = claim.host] in await currentHost.recordEditorAttachmentAcknowledgment(operation: "add") }
             } catch let refusal as NativeAttachmentDraftRefusal {
                 if host === claim.host {
-                    taskAttachmentError = refusal.message
+                    taskAttachmentError = refusal.labelName.map { self.label($0) } ?? refusal.message
                     let source = claim.kind == .photo ? "photo" : "file"
                     Task { [currentHost = claim.host] in
                         _ = try? await currentHost.call("logLine", argumentsJSON: self.json([

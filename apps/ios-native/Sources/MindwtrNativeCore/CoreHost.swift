@@ -3007,7 +3007,8 @@ public final class CoreHost: @unchecked Sendable {
                 try? await perform { $0.abortPhotoProviderAttachmentV3(captureID: capture.id) }
                 if let refusal = error as? NativeAttachmentDraftRefusal { throw refusal }
                 if let unreadable = error as? NativeAttachmentFilesError, !token.isCancelled {
-                    throw NativeAttachmentDraftRefusal(message: unreadable.localizedDescription)
+                    throw NativeAttachmentDraftRefusal(message: unreadable.localizedDescription,
+                        labelName: [.tooLarge, .providerTooLarge].contains(unreadable) ? "attachments.fileTooLarge" : "attachments.fileNotReadable")
                 }
                 throw HostFailure("Attachment draft operation could not be confirmed; retained evidence requires exact recovery")
             }
