@@ -96,4 +96,5 @@ Changes collected since the latest stable release.
 - Android, adding a task: when no destination is chosen, the button now says "+ Destination" instead of "Destination: None".
 - Android, Search: the line about operators shows only while the field is empty or when nothing was found. It no longer stands above the results.
 - Android, Search: when you drag the results, the keyboard closes, so you see more of them.
+- Android, Search: the text you type stays visible with a large text size and in languages with long words. The Save Search button then stands on its own line.
 - Android, Process Inbox: when a sync deletes or brings back the project you chose, the item on screen now shows it at once. What you typed stays.

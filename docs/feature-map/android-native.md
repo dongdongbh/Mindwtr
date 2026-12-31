@@ -253,7 +253,8 @@ Every alert (questions, notices and errors) uses `ThemedAlert`, the native copy 
 - Shortcuts: Link `mindwtr-native-dev:///global-search?q=…`.
 - Selectors: `global-search`, `search-result`
 - Code: `apps/android-native/android/app/src/main/java/tech/dongdongbh/mindwtr/pilot/SearchScreen.kt`
-- Checks: `apps/android-native/scripts/check-search-device.mjs`, `apps/android-native/android/app/src/test/java/tech/dongdongbh/mindwtr/pilot/ProjectReturnTest.kt`, `apps/android-native/android/app/src/test/java/tech/dongdongbh/mindwtr/pilot/SearchTaskDetailTest.kt`, `apps/android-native/android/app/src/test/java/tech/dongdongbh/mindwtr/pilot/SearchHelpPlaceTest.kt`
+- Checks: `apps/android-native/scripts/check-search-device.mjs`, `apps/android-native/android/app/src/test/java/tech/dongdongbh/mindwtr/pilot/ProjectReturnTest.kt`, `apps/android-native/android/app/src/test/java/tech/dongdongbh/mindwtr/pilot/SearchTaskDetailTest.kt`, `apps/android-native/android/app/src/test/java/tech/dongdongbh/mindwtr/pilot/SearchHelpPlaceTest.kt`, `apps/android-native/android/app/src/test/java/tech/dongdongbh/mindwtr/pilot/SaveSearchPlaceTest.kt`
+- Save Search: when the button would leave too little room for the typed text (long words, large text), it stands on its own line under the field (`saveSearchGoesBelow`).
 - Operators line: it shows while the field is empty and no filter is set, and under the "No results" message of a finished search (`searchHelpPlace`). It never stands above results.
 - Keyboard: a drag on the results closes it. The typed text stays, and a tap on the field opens it again.
 - Screen reader: in the filters sheet, tokens, include and status are checkboxes, because they combine; due date, scope and area are radio buttons. A filter shown above the results is a button that removes it. Only the main tabs, the Archive segments and the History tabs are tabs.

@@ -9,6 +9,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -48,6 +49,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
@@ -60,6 +62,7 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
@@ -173,6 +176,13 @@ internal fun searchHelpPlace(typed: String, filtersSet: Boolean, view: SearchVie
 }
 
 
+private const val SEARCH_ROW_WITHOUT_TEXT = 166f
+private const val SEARCH_FIELD_ROOM = 96f
+
+internal fun saveSearchGoesBelow(width: Float, saveWidth: Float, fontScale: Float): Boolean =
+    width - SEARCH_ROW_WITHOUT_TEXT - saveWidth < SEARCH_FIELD_ROOM * fontScale
+
+
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
 fun SearchScreen(model: InboxViewModel, state: SearchState) = with(model) {
@@ -183,37 +193,47 @@ fun SearchScreen(model: InboxViewModel, state: SearchState) = with(model) {
     val idle = writable && !busy && failedAction == null
     BackHandler(enabled = failedAction == null) { if (!busy) closeSearch() }
     Column(Modifier.fillMaxSize().background(c.bg).systemBarsPadding().semantics { testTagsAsResourceId = true }.testTag("global-search")) {
-        Row(Modifier.fillMaxWidth().rnBorderBottom(c.border).padding(16.dp), verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Icon(Lucide.Search, null, tint = c.secondaryText, modifier = Modifier.size(20.dp))
-            val focus = remember { FocusRequester() }
-            val keyboard = LocalSoftwareKeyboardController.current
-            LaunchedEffect(state.focusRequest) {
-                if (state.query.isEmpty()) {
-                    focus.requestFocus()
-                    keyboard?.show()
-                }
-            }
-            val placeholder = t("search.placeholder")
-            PlainField(state.query, ::editSearch, placeholder, placeholder, rnText(16, 400), Modifier.weight(1f).heightIn(min = 40.dp).focusRequester(focus))
-            if (state.query.isNotEmpty()) {
-                val clear = t("common.clear")
-                Box(Modifier.size(32.dp).clickable(role = Role.Button) { editSearch("") }.semantics { contentDescription = clear }, contentAlignment = Alignment.Center) {
-                    Icon(Lucide.X, null, tint = c.secondaryText, modifier = Modifier.size(20.dp))
-                }
-            }
-            val active = state.filtersOpen || view?.hasActiveFilters == true
-            val filters = t("filters.label")
-            val focusManager = LocalFocusManager.current
-            val shape = RoundedCornerShape(8.dp)
-            Box(Modifier.clip(shape).then(if (active) Modifier.background(c.filterBg) else Modifier).rnBorder(1.dp, if (active) c.tint else c.border, shape)
+        val saveText = t("search.saveSearch")
+        val saveStyle = rnText(14, 600)
+        val saveWidth = with(LocalDensity.current) { rememberTextMeasurer().measure(saveText, saveStyle, maxLines = 1).size.width.toDp() }
+        val fontScale = LocalDensity.current.fontScale
+        val saveButton = @Composable { place: Modifier ->
+            Text(saveText, style = saveStyle, color = c.tint, modifier = Modifier.clickable(enabled = idle, role = Role.Button) { showSaveSearch(trimmed) }.then(place))
+        }
+        BoxWithConstraints(Modifier.fillMaxWidth().rnBorderBottom(c.border)) {
+            val saveBelow = saveSearchGoesBelow(maxWidth.value, saveWidth.value, fontScale)
+            Column {
+                Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Icon(Lucide.Search, null, tint = c.secondaryText, modifier = Modifier.size(20.dp))
+                    val focus = remember { FocusRequester() }
+                    val keyboard = LocalSoftwareKeyboardController.current
+                    LaunchedEffect(state.focusRequest) {
+                        if (state.query.isEmpty()) {
+                            focus.requestFocus()
+                            keyboard?.show()
+                        }
+                    }
+                    val placeholder = t("search.placeholder")
+                    PlainField(state.query, ::editSearch, placeholder, placeholder, rnText(16, 400), Modifier.weight(1f).heightIn(min = 40.dp).focusRequester(focus))
+                    if (state.query.isNotEmpty()) {
+                        val clear = t("common.clear")
+                        Box(Modifier.size(32.dp).clickable(role = Role.Button) { editSearch("") }.semantics { contentDescription = clear }, contentAlignment = Alignment.Center) {
+                            Icon(Lucide.X, null, tint = c.secondaryText, modifier = Modifier.size(20.dp))
+                        }
+                    }
+                    val active = state.filtersOpen || view?.hasActiveFilters == true
+                    val filters = t("filters.label")
+                    val focusManager = LocalFocusManager.current
+                    val shape = RoundedCornerShape(8.dp)
+                    Box(Modifier.clip(shape).then(if (active) Modifier.background(c.filterBg) else Modifier).rnBorder(1.dp, if (active) c.tint else c.border, shape)
 
-                .clickable(enabled = view != null, role = Role.Button) { focusManager.clearFocus(); showSearchFilters(true) }.semantics { contentDescription = filters }.padding(6.dp)) {
-                Icon(Lucide.SlidersHorizontal, null, tint = if (active) c.tint else c.secondaryText, modifier = Modifier.size(18.dp))
-            }
-            if (trimmed.isNotEmpty()) {
-                Text(t("search.saveSearch"), style = rnText(14, 600), color = c.tint,
-                    modifier = Modifier.clickable(enabled = idle, role = Role.Button) { showSaveSearch(trimmed) }.padding(start = 4.dp))
+                        .clickable(enabled = view != null, role = Role.Button) { focusManager.clearFocus(); showSearchFilters(true) }.semantics { contentDescription = filters }.padding(6.dp)) {
+                        Icon(Lucide.SlidersHorizontal, null, tint = if (active) c.tint else c.secondaryText, modifier = Modifier.size(18.dp))
+                    }
+                    if (trimmed.isNotEmpty() && !saveBelow) saveButton(Modifier.padding(start = 4.dp))
+                }
+                if (trimmed.isNotEmpty() && saveBelow) Box(Modifier.align(Alignment.End).padding(end = 16.dp, bottom = 8.dp)) { saveButton(Modifier.padding(vertical = 8.dp)) }
             }
         }
         error?.let { message -> FailureBanner(message) { OwedRetry(model) } }
