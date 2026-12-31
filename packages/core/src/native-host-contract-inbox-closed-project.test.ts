@@ -223,6 +223,24 @@ describe.each([['direct', false], ['prepared', true]] as const)('Process Inbox w
         expect(savedTask().areaId ?? null).toBe(kept.areaId);
     });
 
+    it.each(['before', 'after'])('makes the new project when the closed project comes back %s the choice to make one', async (moment) => {
+        const flow = chosen();
+        syncedProjectStatus('archived');
+        flow.step({});
+        if (moment === 'before') syncedProjectStatus('active');
+        await flow.choose('project');
+        syncedProjectStatus('active');
+        flow.step({ edit: { type: 'set', field: 'title', value: 'New project' } });
+        flow.step({ edit: { type: 'set', field: 'nextAction', value: 'First action' } });
+        expect(flow.view.draft).toMatchObject({ convertToProject: true, projectId: null, sectionId: null });
+        await flow.choose('createProject');
+
+        const created = useTaskStore.getState().projects.find((project) => project.title === 'New project');
+        expect(created).toBeDefined();
+        expect(savedTask()).toMatchObject({ title: 'First action', projectId: created!.id });
+        expect(savedTask().sectionId).toBeUndefined();
+    });
+
     it('keeps the area that the person set in the full editor when the closed project comes back', async () => {
         const flow = chosen();
         await flow.choose('next');

@@ -4037,7 +4037,7 @@ function createInboxProcessingMethods(deps: InboxProcessingDeps) {
     const chooseReopenedProject = (entry: InboxProcessingEntry, task: Task) => {
         const closed = entry.closedDestination;
         if (!closed || !canProcessInboxFileIntoProject(closed.projectId, task, useTaskStore.getState()._allProjects)) return;
-        if (!closed.replaced && !entry.draft.projectId) {
+        if (!closed.replaced && !entry.draft.projectId && !entry.draft.convertToProject) {
             entry.draft = { ...entry.draft, projectId: closed.projectId, sectionId: closed.sectionId };
         }
         entry.projectUnavailable = 'none';
