@@ -3694,6 +3694,20 @@ describe('desktop sync attachment backends', () => {
             expect(hasCompletedAttachmentPresenceReconciliation(CLOUD_SCOPE)).toBe(true);
         });
 
+        it.each(['Invoice #123.pdf', 'Invoice 123.pdf', 'Bill.docx'])('cloud: a file that 1.4.1 stored without the ending keeps its place and address when its title is %s', async (title) => {
+            const appData = uploadedData();
+            const row = appData.tasks[0].attachments![0];
+            Object.assign(row, { title, uri: '/app-data/mindwtr/attachments/attachment-1', cloudKey: 'attachments/attachment-1' });
+            const uri = row.uri;
+            const present = cloudFetcher(new Response(null, { status: 200, headers: { 'content-length': '3' } }));
+            await runCloud(appData, depsWith(CLOUD_SCOPE, present));
+            expect(methodsOf(present)).toEqual(['HEAD']);
+            clearAttachmentPresenceStamp();
+            const gone = cloudFetcher(new Response(null, { status: 404 }));
+            const result = expectFoldedData(await runCloud(appData, depsWith(CLOUD_SCOPE, gone)));
+            expect(result.tasks[0].attachments![0]).toMatchObject({ uri, cloudKey: 'attachments/attachment-1' });
+        });
+
         it('cloud: falls back to a bodiless GET against a server with no HEAD route', async () => {
 
 

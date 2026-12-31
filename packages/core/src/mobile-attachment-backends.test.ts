@@ -185,6 +185,22 @@ describe('WebDAV attachment pass', () => {
     return requests;
   };
 
+  it.each(['Invoice #123.pdf', 'Invoice 123.pdf', 'Bill.docx'])('sends and fetches nothing for a file that 1.4.1 stored without the ending when its title is %s', async (title) => {
+    const { backends, memory } = setup();
+    const requests: string[] = [];
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init: RequestInit = {}) => {
+      requests.push(`${init.method ?? 'GET'} ${url}`);
+      return new Response(null, { status: 200, headers: { etag: '"1"', 'content-length': String(LOCAL.length) } });
+    }));
+    const uri = `${MANAGED}att-1`;
+    memory.put(uri, LOCAL);
+    const row = fileAttachment({ title, uri, cloudKey: 'attachments/att-1', fileHash: await computeSha256Hex(LOCAL) ?? undefined, size: LOCAL.length });
+    const result = await backends.syncWebdavAttachments(withAttachment(row), webdavConfig, BASE_URL);
+    expect(result ? attachmentOf(result) : row).toMatchObject({ uri, cloudKey: 'attachments/att-1' });
+    expect(requests.every((request) => request === `HEAD ${BASE_URL}/attachments/att-1` || request.startsWith('MKCOL '))).toBe(true);
+    expect([...memory.files.keys()]).toEqual([uri]);
+  });
+
   it.each([413, 415, 403])('stops retrying an upload the server refuses with %s after three syncs and no longer holds back the data write', async (status) => {
     const webdavPutFileVersioned = vi.fn(async () => { throw httpError(status); });
     const { backends, memory } = setup({ core: {

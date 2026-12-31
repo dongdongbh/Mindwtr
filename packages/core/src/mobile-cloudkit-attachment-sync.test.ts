@@ -84,6 +84,18 @@ describe('shared CloudKit attachment sync', () => {
         expect(input).toEqual(before);
     });
 
+    it.each(['Invoice #123.pdf', 'Invoice 123.pdf', 'Bill.docx'])('finds a file that 1.4.1 stored without the ending when its title is %s', async (title) => {
+        const stored = `${MANAGED}attachment-1`, f = setup();
+        const row = attachment({ title, uri: stored, cloudKey: 'cloudkit:attachment-1', fileHash: hash(LOCAL), size: LOCAL.length });
+        f.memory.put(stored, LOCAL);
+        const before = [...f.memory.files.keys()];
+        const result = await f.sync(document(row));
+        expect(result ? downloaded(result) : row).toMatchObject({ uri: stored, cloudKey: 'cloudkit:attachment-1' });
+        expect(await f.availability.ensureAttachmentAvailable({ ...row, uri: `file:///old-container/attachments/attachment-1`, localStatus: 'missing' })).toMatchObject({ uri: stored });
+        expect([f.fetchAsset, f.save, f.install].map((call) => call.mock.calls.length)).toEqual([0, 0, 0]);
+        expect([...f.memory.files.keys()]).toEqual(before);
+    });
+
     it('fetches scratch and passes the original absent generation and verified hash to the installer', async () => {
         const f = setup(), input = document(attachment({ uri: '', localStatus: 'missing',
             cloudKey: 'cloudkit:attachment-1', fileHash: hash(REMOTE) })), before = structuredClone(input);

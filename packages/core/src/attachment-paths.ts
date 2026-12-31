@@ -20,24 +20,30 @@ export const extractExtension = (value = ''): string =>
 
 type NamedAttachment = Pick<Attachment, 'id' | 'title' | 'uri' | 'cloudKey'>;
 
-const fileNameBeforeVersion142 = ({ id, title, uri }: NamedAttachment): string =>
-    `${id}${extensionBeforeUrlSuffix(title) || extensionBeforeUrlSuffix(uri)}`;
-
-export const getAttachmentExtension = (attachment: NamedAttachment): string => {
-    const { id, title, uri, cloudKey } = attachment;
-    const earlierName = fileNameBeforeVersion142(attachment);
-    const keepsEarlierName = lastPathSegment(uri ?? '') === earlierName || cloudKey === `${ATTACHMENTS_DIR_NAME}/${earlierName}`;
-    return keepsEarlierName ? earlierName.slice(id.length) : extractExtension(title) || extractExtension(uri);
+const extensionOfStoredFile = (id: string, address = ''): string | undefined => {
+    const [folder, leaf = ''] = address.split(/[\\/]/).slice(-2);
+    const ending = folder === ATTACHMENTS_DIR_NAME && leaf.startsWith(id) ? leaf.slice(id.length).match(/^(?:\.[a-f0-9]{64})?(\.[A-Za-z0-9]{1,8})?$/) : null;
+    return ending ? ending[1] ?? '' : undefined;
 };
+
+export const getLocalAttachmentExtension = ({ id, title, uri }: Pick<Attachment, 'id' | 'title' | 'uri'>): string =>
+    extensionOfStoredFile(id, uri) ?? extractExtension(title);
+
+export const getAttachmentExtension = (attachment: NamedAttachment): string =>
+    extensionOfStoredFile(attachment.id, attachment.uri)
+    ?? extensionOfStoredFile(attachment.id, attachment.cloudKey)
+    ?? (extractExtension(attachment.title) || extractExtension(attachment.uri));
+
+const getRemoteAttachmentExtension = (attachment: NamedAttachment): string =>
+    extensionOfStoredFile(attachment.id, attachment.cloudKey) ?? getAttachmentExtension(attachment);
 
 export const isManagedAttachmentFileName = (attachment: NamedAttachment, fileName: string): boolean =>
-    fileName === `${attachment.id}${getAttachmentExtension(attachment)}` || fileName === fileNameBeforeVersion142(attachment);
+    fileName === `${attachment.id}${getAttachmentExtension(attachment)}`
+    || fileName === `${attachment.id}${extensionBeforeUrlSuffix(attachment.title) || extensionBeforeUrlSuffix(attachment.uri)}`;
 
 
-export const buildCloudKey = (attachment: Attachment): string => {
-    const ext = getAttachmentExtension(attachment);
-    return `${ATTACHMENTS_DIR_NAME}/${attachment.id}${ext}`;
-};
+export const buildCloudKey = (attachment: Attachment): string =>
+    `${ATTACHMENTS_DIR_NAME}/${attachment.id}${getRemoteAttachmentExtension(attachment)}`;
 
 
 export const buildFileSyncGenerationCloudKey = (
@@ -48,8 +54,7 @@ export const buildFileSyncGenerationCloudKey = (
     if (!isSha256Hex(normalizedHash)) {
         throw new Error('File Sync attachment generation requires a SHA-256 digest');
     }
-    const ext = getAttachmentExtension(attachment);
-    return `${ATTACHMENTS_DIR_NAME}/${attachment.id}.${normalizedHash}${ext}`;
+    return `${ATTACHMENTS_DIR_NAME}/${attachment.id}.${normalizedHash}${getRemoteAttachmentExtension(attachment)}`;
 };
 
 const FILE_SYNC_GENERATION_CLOUD_KEY_PATTERN = /^attachments\/[^/]+\.[a-f0-9]{64}(?:\.[a-z0-9]{1,8})?$/;

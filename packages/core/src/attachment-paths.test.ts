@@ -11,6 +11,8 @@ import {
     getCloudBaseUrl,
     isFileSyncGenerationCloudKey,
 } from './attachment-paths';
+import { getAttachmentDownloadFileName } from './mobile-attachment-availability';
+import { getManagedAttachmentFileName } from './mobile-attachment-files';
 import type { Attachment } from './types';
 
 const makeAttachment = (overrides: Partial<Attachment> = {}): Attachment => ({
@@ -96,6 +98,53 @@ describe('attachment-paths', () => {
         const attachment = makeAttachment(stored);
         expect(getAttachmentExtension(attachment)).toBe(ending);
         expect(buildCloudKey(attachment)).toBe(`attachments/att-1${ending}`);
+    });
+
+    describe.each([
+        ['desktop on Linux', '/home/ana/.local/share/mindwtr/attachments/'],
+        ['desktop on Windows', 'C:\\Users\\Ana\\mindwtr\\attachments\\'],
+        ['Android', 'file:///data/user/0/tech.dongdongbh.mindwtr/files/attachments/'],
+        ['iPhone after its data folder moved', 'file:///var/mobile/Containers/Data/Application/OLD/Documents/attachments/'],
+    ])('a file that 1.4.1 stored, %s', (_app, folder) => {
+        const names = [['Invoice #123.pdf', ''], ['Invoice 123.pdf', ''], ['Bill.docx', ''], ['Invoice', ''], ['Scan', '.pdf'], ['Scan #2.png', '.pdf']];
+        it.each(names)('keeps its name when the title is now %s and it was stored with the ending "%s"', (title, ending) => {
+            const row = makeAttachment({ title, uri: `${folder}att-1${ending}` });
+            const synced = { ...row, cloudKey: `attachments/att-1${ending}` };
+            for (const stored of [row, synced]) {
+                expect(getManagedAttachmentFileName(stored)).toBe(`att-1${ending}`);
+                expect(getAttachmentDownloadFileName(stored)).toBe(`att-1${ending}`);
+                expect(buildCloudKey(stored)).toBe(`attachments/att-1${ending}`);
+            }
+            expect(getAttachmentExtension({ ...row, cloudKey: 'cloudkit:att-1' })).toBe(ending);
+            const generation = `attachments/att-1.${'a'.repeat(64)}${ending}`;
+            expect(buildFileSyncGenerationCloudKey({ ...row, cloudKey: generation }, 'a'.repeat(64))).toBe(generation);
+        });
+    });
+
+    it('never changes a sync address because the local file has another ending', () => {
+        const row = makeAttachment({ title: 'Invoice #123.pdf', uri: 'file:///data/attachments/att-1.pdf', cloudKey: 'attachments/att-1' });
+        expect(buildCloudKey(row)).toBe('attachments/att-1');
+        expect(getManagedAttachmentFileName(row)).toBe('att-1.pdf');
+    });
+
+    it('works with 1.4.1 on the other device: it stores the new file with its ending, and its edit keeps one sync address', () => {
+        const extensionIn141 = (value = '') => value.split('?')[0].split('#')[0].split(/[\\/]/).pop()?.match(/\.[A-Za-z0-9]{1,8}$/)?.[0].toLowerCase() ?? '';
+        const added = makeAttachment({ title: 'Invoice #123.pdf', uri: 'file:///data/attachments/att-1.pdf' });
+        const received = { ...added, uri: '', cloudKey: buildCloudKey(added) };
+        const storedIn141 = received.cloudKey.split('/').pop() ?? '';
+        expect(storedIn141).toBe('att-1.pdf');
+        const uri = `file:///other/attachments/${storedIn141}`;
+        const editedIn141 = { ...added, cloudKey: `attachments/att-1${extensionIn141(added.title) || extensionIn141(uri)}` };
+        expect(editedIn141.cloudKey).toBe('attachments/att-1.pdf');
+        expect(buildCloudKey(editedIn141)).toBe(editedIn141.cloudKey);
+    });
+
+    it('takes no path and no long ending from a file name', () => {
+        for (const title of ['a#/../../b', 'a#.pdf/..', 'a#.p\u0000df', 'a#.p df', 'a#.pdf%2F', 'a#.waytoolongending', 'a#.', 'a#..']) {
+            expect(buildCloudKey(makeAttachment({ title, uri: '' }))).toBe('attachments/att-1');
+        }
+        expect(buildCloudKey(makeAttachment({ title: '../../x#1.PDF', uri: '' }))).toBe('attachments/att-1.pdf');
+        expect(buildCloudKey(makeAttachment({ title: 'a.pdf', uri: '', cloudKey: 'attachments/att-1/../../x.exe' }))).toBe('attachments/att-1.pdf');
     });
 
     it('gives an iCloud file the ending on a device that does not have it yet', () => {
