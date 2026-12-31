@@ -162,6 +162,15 @@ class SearchView(
 }
 
 
+internal enum class SearchHelpPlace { ABOVE_RESULTS, UNDER_NOTHING_FOUND }
+
+internal fun searchHelpPlace(typed: String, filtersSet: Boolean, view: SearchView?): SearchHelpPlace? = when {
+    typed.isEmpty() && !filtersSet -> SearchHelpPlace.ABOVE_RESULTS
+    view != null && view.query == typed && view.projects.isEmpty() && view.tasks.isEmpty() -> SearchHelpPlace.UNDER_NOTHING_FOUND
+    else -> null
+}
+
+
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
 fun SearchScreen(model: InboxViewModel, state: SearchState) = with(model) {
@@ -206,7 +215,8 @@ fun SearchScreen(model: InboxViewModel, state: SearchState) = with(model) {
             }
         }
         error?.let { message -> FailureBanner(message) { OwedRetry(model) } }
-        if (trimmed.isNotEmpty()) HelpLine(t("search.helpOperators"))
+        val helpPlace = searchHelpPlace(trimmed, view?.hasActiveFilters ?: (state.filters != null), view)
+        if (helpPlace == SearchHelpPlace.ABOVE_RESULTS) HelpLine(t("search.helpOperators"))
         if (view != null && view.chips.isNotEmpty()) {
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -234,6 +244,7 @@ fun SearchScreen(model: InboxViewModel, state: SearchState) = with(model) {
                 if (searching && shown == 0) item(key = "empty") {
                     Text(if (trimmed.isEmpty()) t("search.noResults") else "${t("search.noResults")} \"$trimmed\"", style = rnText(16, 400),
                         color = c.secondaryText, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(32.dp))
+                    if (helpPlace == SearchHelpPlace.UNDER_NOTHING_FOUND) HelpLine(t("search.helpOperators"), TextAlign.Center)
                 }
                 items(view.projects, key = { "project-${it.id}" }) { project ->
                     ResultRow(project.segments, project.title, t("search.resultProject"), null, null, idle, true, {
@@ -280,8 +291,9 @@ fun SearchScreen(model: InboxViewModel, state: SearchState) = with(model) {
 }
 
 @Composable
-private fun HelpLine(text: String) =
-    Text(text, style = rnText(12, 400), color = LocalTheme.current.colors.secondaryText, modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp))
+private fun HelpLine(text: String, align: TextAlign = TextAlign.Start) =
+    Text(text, style = rnText(12, 400), color = LocalTheme.current.colors.secondaryText, textAlign = align,
+        modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp))
 
 
 @Composable

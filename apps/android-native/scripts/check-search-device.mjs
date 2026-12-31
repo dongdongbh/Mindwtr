@@ -5,7 +5,7 @@ import { execFileSync } from 'node:child_process';
 import { createHash, randomInt } from 'node:crypto';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { box, button, chipOn, check, connect, draftText, evidenced, fail, field, inEditor, inboxCount, mainList, Stopped, tab, tagged, withDescription } from './device.mjs';
+import { box, hasText, button, chipOn, check, connect, draftText, evidenced, fail, field, inEditor, inboxCount, mainList, Stopped, tab, tagged, withDescription } from './device.mjs';
 
 const [serial, apkArg] = process.argv.slice(2);
 if (!serial) {
@@ -185,8 +185,10 @@ try {
 
 
     nodes = await tapExpecting(withDescription(await screen(), en['search.title']) ?? fail('no Search button in the header'), inSearch, 'the search screen');
+    check(hasText(nodes, en['search.helpOperators']), '(a) the empty search explains the operators');
     await typeQuery(title);
     nodes = await waitFor(`the result ${title}`, (current) => results(current).includes(title), 20_000);
+    check(!hasText(nodes, en['search.helpOperators']), '(a) the explanation is gone above results');
     let expected = core(title);
     check(JSON.stringify(results(nodes)) === JSON.stringify(expected.titles), `(a) the results are core's: ${JSON.stringify(expected.titles)}`);
 
@@ -222,6 +224,12 @@ try {
 
 
     nodes = await tapExpecting(withDescription(nodes, en['common.clear']) ?? fail('no Clear in the search field'), (current) => field(current)?.text === '', 'the empty query');
+    const nothing = `9${title}9`;
+    await typeQuery(nothing);
+    const message = (current) => current.find((node) => node.text === `${en['search.noResults']} "${nothing}"`);
+    nodes = await waitFor('the message that nothing was found, with the explanation', (current) => Boolean(message(current)) && hasText(current, en['search.helpOperators']), 20_000);
+    check(box(message(nodes))[3] <= box(nodes.find((node) => node.text === en['search.helpOperators']))[1], '(d) the explanation stands under the message that nothing was found');
+    await tapExpecting(withDescription(nodes, en['common.clear']) ?? fail('no Clear in the search field'), (current) => field(current)?.text === '', 'the empty query again');
     await typeQuery(SAVED_QUERY);
     nodes = await waitFor('Save Search', (current) => Boolean(button(current, en['search.saveSearch'])), 10_000);
 
