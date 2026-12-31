@@ -591,6 +591,7 @@ struct InboxScreen: View {
                                         .accessibilityIdentifier("task-" + model.taskActionNotice.text("operation") + "-title")
                                 }
                                 Text(model.taskActionNotice.text("message")).rnFont(14)
+                                    .accessibilityAction(named: model.label("common.close")) { model.closeTaskActionNotice() }
                                     .accessibilityIdentifier("task-" + model.taskActionNotice.text("operation") + "-notice")
                                 if model.taskActionNotice.flag("undoEnabled") {
                                     Button {
@@ -604,6 +605,7 @@ struct InboxScreen: View {
                                 }
                             }.padding(12).frame(maxWidth: .infinity, alignment: .leading)
                                 .foregroundStyle(palette.text).background(palette.filter)
+                                .accessibilityElement(children: .contain).accessibilityAction(.escape) { model.closeTaskActionNotice() }
                         }
     }
 
@@ -4862,6 +4864,7 @@ struct ProjectDeleteNoticeRow: View {
     var body: some View {
         HStack(spacing: 12) {
             Text(model.projectDeleteNotice.text("message")).rnFont(14)
+                .accessibilityAction(named: model.label("common.close")) { model.closeProjectDeleteNotice() }
                 .accessibilityIdentifier("project-delete-notice")
             Spacer(minLength: 0)
             if model.projectDeleteNotice.flag("undoEnabled") {
@@ -4877,5 +4880,6 @@ struct ProjectDeleteNoticeRow: View {
         }
         .padding(12).frame(maxWidth: .infinity, alignment: .leading)
         .foregroundStyle(palette.text).background(palette.filter)
+        .accessibilityElement(children: .contain).accessibilityAction(.escape) { model.closeProjectDeleteNotice() }
     }
 }

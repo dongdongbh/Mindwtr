@@ -303,6 +303,7 @@ private struct ProcessInboxUndo: ProcessInboxPart {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(model.processInboxToast).rnFont(13).foregroundStyle(palette.success)
+                .accessibilityAction(named: model.label("common.close")) { model.clearProcessInboxUndoOffer() }
             actionButton(model.processInboxUndoLabel, id: "process-inbox-undo",
                          requiresControls: false, active: model.processInboxUndoEnabled) {
                 Task { await model.undoProcessInboxDecision() }

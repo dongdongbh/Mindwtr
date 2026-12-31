@@ -85,3 +85,4 @@ Changes collected since the latest stable release.
 - iPhone and iPad: when iOS does not answer a question about notifications, lists, saves and sync now go on after a short wait. Before, the app could stay busy until you closed it.
 - iPhone and iPad: when a file that you add cannot be read, the reason now shows in your language. Before, it was always in English.
 - iPhone and iPad, VoiceOver: buttons that open and close a part of the settings now say this in your language. Before, they said "collapsed" or "expanded" in English.
+- iPhone and iPad, VoiceOver: a message with Undo is now read aloud and stays until you use it or close it. Before, it went away after 5 seconds, often before you could reach the button.

@@ -49767,3 +49767,41 @@ extension FoundationUITests {
         destinationListUsesTheFreeHeight(extra: ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
     }
 }
+
+
+extension FoundationUITests {
+    private var localToday: String {
+        let format = DateFormatter(); format.locale = Locale(identifier: "en_US_POSIX"); format.dateFormat = "yyyy-MM-dd"
+        return format.string(from: Date())
+    }
+
+    private func undoDateApp(_ tasks: [[String: Any]], settings: [String: Any] = [:], arguments: [String] = []) -> XCUIApplication {
+        continueAfterFailure = false
+        let app = uiApp()
+        app.launchArguments = task191LaunchArguments(seedLibrary(app, seedDocument(tasks: tasks, settings: settings))) + arguments
+        app.launch(); boardEnabled(app.buttons["tab-focus"], timeout: 40); boardTap(app, "tab-focus")
+        return app
+    }
+
+    private func undoDateChoose(_ app: XCUIApplication, _ id: String, _ preset: String, field: String = "dueDate") {
+        let status = task192Reveal(app, "task-status-" + id, buttons: true, scrollID: "focus-scroll", scans: 60)
+        boardEnabled(status); status.tap(); boardTap(app, "task-status-dates"); boardEnabled(app.buttons["row-dates-save"], timeout: 30)
+        let chip = app.buttons["row-dates-\(field)-quick-" + preset]
+        revealPagedElement(app, chip, in: app.scrollViews["row-dates-scroll"], outerEdge: true); boardEnabled(chip); chip.tap()
+        expectation(for: NSPredicate(format: "selected == true"), evaluatedWith: chip); waitForExpectations(timeout: 20)
+        boardTap(app, "row-dates-save"); XCTAssertTrue(app.buttons["row-dates-save"].waitForNonExistence(timeout: 30))
+    }
+
+    func testUndoMessageStaysUntilItIsUsedWhileVoiceOverRuns() {
+        let today = seedTask("undo-voice", "Undo with VoiceOver", status: "next", ["isFocusedToday": true])
+        for speaking in [false, true] {
+            let app = undoDateApp([today], arguments: speaking ? ["--native-ui-test-voiceover"] : [])
+            let undo = app.buttons["task-rowDates-undo"]
+            undoDateChoose(app, "undo-voice", "tomorrow")
+            XCTAssertTrue(undo.waitForExistence(timeout: 5))
+            XCTAssertEqual(undo.waitForNonExistence(timeout: 11), !speaking)
+            if speaking { undo.tap(); XCTAssertTrue(undo.waitForNonExistence(timeout: 20)) }
+            app.terminate()
+        }
+    }
+

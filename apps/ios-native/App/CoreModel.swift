@@ -4534,7 +4534,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     var processInboxUndoEnabled: Bool {
         guard let offer = processInboxUndoOffer else { return false }
         return ready && processInboxPresented && host === offer.host && processInboxSessionID == offer.session
-            && ProcessInfo.processInfo.systemUptime < offer.expiresAt && !processInboxUndoLabel.isEmpty
+            && (voiceOverRunning || ProcessInfo.processInfo.systemUptime < offer.expiresAt) && !processInboxUndoLabel.isEmpty
             && !busy && !retryNeeded && !processInboxTransitioning && processInboxRequest == nil
             && processInboxAfterRequestID == nil && processInboxReadError == nil
             && !appLockConcealed && applicationActive
@@ -5414,6 +5414,41 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         return "mindwtr://open?task=" + encoded
     }
 
+    static let noticeSeconds = 5.2
+    private var voiceOverRunning: Bool {
+        #if DEBUG && targetEnvironment(simulator)
+        if NativeAppLaunch.arguments.contains("--native-ui-test-voiceover") { return true }
+        #endif
+        return UIAccessibility.isVoiceOverRunning
+    }
+
+    private func noticeExpired(_ message: String, undoLabel: String = "", while current: () -> Bool) async -> Bool {
+        var announcement = AttributedString([message, undoLabel].filter { !$0.isEmpty }.joined(separator: ". "))
+        announcement.accessibilitySpeechAnnouncementPriority = .high
+        AccessibilityNotification.Announcement(announcement).post()
+        do {
+            try await Task.sleep(for: .seconds(Self.noticeSeconds))
+            while !undoLabel.isEmpty, voiceOverRunning, current() { try await Task.sleep(for: .seconds(1)) }
+        } catch { return false }
+        return current()
+    }
+
+    func closeTaskActionNotice() {
+        guard taskActionUndoRequest == nil else { return }
+        taskActionNotice = [:]
+        boardCompletionNoticeHost = nil
+    }
+
+    func closeProjectDeleteNotice() {
+        guard projectDeleteUndoRequest == nil else { return }
+        projectDeleteNotice = [:]
+    }
+
+    func closeSomedayMoveNotice() {
+        guard somedayMoveUndoRequest == nil else { return }
+        clearSomedayMoveNotice()
+    }
+
     func copyTaskReference(_ id: String, link: Bool, editorSession: Int? = nil) {
         guard ready, workspaceAdmissionsOpen, !busy, !retryNeeded, !settingsSyncRestartRequired,
               !appLock.concealed, !appLock.authenticating, UIApplication.shared.applicationState == .active,
@@ -5430,8 +5465,9 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         taskReferenceCopyNoticeGeneration += 1
         let generation = taskReferenceCopyNoticeGeneration
         Task {
-            try? await Task.sleep(nanoseconds: 5_200_000_000)
-            if taskReferenceCopyNoticeGeneration == generation { taskReferenceCopyNotice = nil }
+            if await noticeExpired(taskReferenceCopyNotice ?? "", while: { taskReferenceCopyNoticeGeneration == generation }) {
+                taskReferenceCopyNotice = nil
+            }
         }
     }
 
@@ -30901,8 +30937,9 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         somedayMoveNotice = ["requestId": requestID, "taskId": taskID, "message": message,
                              "undoLabel": undoLabel, "bulk": bulk]
         somedayMoveNoticeExpiry = Task {
-            do { try await Task.sleep(nanoseconds: 5_200_000_000) } catch { return }
-            if somedayMoveNotice.text("requestId") == requestID && somedayMoveUndoRequest == nil {
+            if await noticeExpired(message, undoLabel: undoLabel, while: {
+                somedayMoveNotice.text("requestId") == requestID && somedayMoveUndoRequest == nil
+            }) {
                 somedayMoveNotice = [:]
                 somedayMoveNoticeExpiry = nil
             }
@@ -39424,10 +39461,9 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         projectDeleteNoticeGeneration += 1
         let generation = projectDeleteNoticeGeneration
         Task {
-            try? await Task.sleep(nanoseconds: 5_200_000_000)
-            if projectDeleteNoticeGeneration == generation && projectDeleteUndoRequest == nil {
-                projectDeleteNotice = [:]
-            }
+            if await noticeExpired(projectDeleteNotice.text("message"), undoLabel: projectDeleteNotice.text("undoLabel"), while: {
+                projectDeleteNoticeGeneration == generation && !projectDeleteNotice.isEmpty && projectDeleteUndoRequest == nil
+            }) { projectDeleteNotice = [:] }
         }
     }
 
@@ -39925,8 +39961,9 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         projectDuplicateNoticeGeneration += 1
         let generation = projectDuplicateNoticeGeneration
         Task {
-            try? await Task.sleep(nanoseconds: 5_200_000_000)
-            if projectDuplicateNoticeGeneration == generation { projectDuplicateNotice = [:] }
+            if await noticeExpired(projectDuplicateNotice.text("message"), while: { projectDuplicateNoticeGeneration == generation }) {
+                projectDuplicateNotice = [:]
+            }
         }
     }
 
@@ -43850,11 +43887,9 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         taskActionNoticeGeneration += 1
         let generation = taskActionNoticeGeneration
         Task {
-            try? await Task.sleep(nanoseconds: 5_200_000_000)
-            if taskActionNoticeGeneration == generation && taskActionUndoRequest == nil {
-                taskActionNotice = [:]
-                boardCompletionNoticeHost = nil
-            }
+            if await noticeExpired(notice.text("message"), undoLabel: notice.flag("undoEnabled") ? notice.text("undoLabel") : "", while: {
+                taskActionNoticeGeneration == generation && !taskActionNotice.isEmpty && taskActionUndoRequest == nil
+            }) { closeTaskActionNotice() }
         }
     }
 
@@ -47495,7 +47530,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         }
     }
 
-    private func clearProcessInboxUndoOffer() {
+    func clearProcessInboxUndoOffer() {
         processInboxUndoExpiry?.cancel()
         processInboxUndoExpiry = nil
         processInboxUndoOffer = nil
@@ -47517,14 +47552,14 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         clearProcessInboxUndoOffer()
         guard !appLock.concealed, UIApplication.shared.applicationState == .active else { return }
         let offer = ProcessInboxUndoOwner(host: ownerHost, session: session, decisionID: decisionID,
-            taskID: taskID, kind: kind, expiresAt: ProcessInfo.processInfo.systemUptime + 5.2)
+            taskID: taskID, kind: kind, expiresAt: ProcessInfo.processInfo.systemUptime + Self.noticeSeconds)
         processInboxUndoOffer = offer
         processInboxUndoLabel = toast.text("undoLabel")
         processInboxUndoExpiry = Task { [weak self] in
-            do { try await Task.sleep(nanoseconds: 5_200_000_000) } catch { return }
-            guard let self, self.processInboxUndoOffer?.decisionID == decisionID,
-                  self.processInboxUndoOffer?.host === ownerHost else { return }
-            self.clearProcessInboxUndoOffer()
+            guard await self?.noticeExpired(toast.text("message"), undoLabel: toast.text("undoLabel"), while: {
+                self?.processInboxUndoOffer?.decisionID == decisionID && self?.processInboxUndoOffer?.host === ownerHost
+            }) == true else { return }
+            self?.clearProcessInboxUndoOffer()
         }
     }
 
@@ -47541,7 +47576,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         }
         guard await waitForProcessInboxEdits(), host === offer.host,
               processInboxSessionID == offer.session, processInboxUndoOffer?.decisionID == offer.decisionID,
-              ProcessInfo.processInfo.systemUptime < offer.expiresAt,
+              (voiceOverRunning || ProcessInfo.processInfo.systemUptime < offer.expiresAt),
               !appLock.concealed, UIApplication.shared.applicationState == .active else { return }
         do {
             let requestID = UUID().uuidString.lowercased()
