@@ -5402,7 +5402,7 @@ private struct TaskEditorRowContent: View {
     }
 
     private var chevron: some View {
-        Image(systemName: isMenu ? "chevron.up.chevron.down" : "chevron.right")
+        Image(systemName: isMenu ? "chevron.up.chevron.down" : "chevron.forward")
             .font(.system(size: isMenu ? 11 : 12, weight: .semibold))
             .foregroundStyle(palette.secondary)
             .accessibilityHidden(true)

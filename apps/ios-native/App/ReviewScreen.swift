@@ -115,7 +115,7 @@ struct ReviewScreen: View {
                     }
                 }
                 .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
-                Image(systemName: item.flag("expanded") ? "chevron.down" : "chevron.right").foregroundStyle(palette.secondary)
+                Image(systemName: item.flag("expanded") ? "chevron.down" : "chevron.forward").foregroundStyle(palette.secondary)
             }
             .padding(14).frame(minHeight: 44).background(palette.card, in: RoundedRectangle(cornerRadius: 12))
             .overlay(RoundedRectangle(cornerRadius: 12).stroke(palette.border, lineWidth: 1)).contentShape(Rectangle())
@@ -435,7 +435,7 @@ struct ReviewGuideScreen: View {
                 Text(labels.text("mindSweep")).rnFont(14, .semibold)
                     .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 4)
-                Image(systemName: "chevron.right").font(.system(size: 14, weight: .semibold))
+                Image(systemName: "chevron.forward").font(.system(size: 14, weight: .semibold))
                     .accessibilityHidden(true)
             }
             .foregroundStyle(palette.tint)
@@ -477,7 +477,7 @@ struct ReviewGuideScreen: View {
     private var scheduledToggle: some View {
         Button { model.toggleReviewScheduled() } label: {
             HStack(spacing: 8) {
-                Image(systemName: scheduledExpanded ? "chevron.down" : "chevron.right")
+                Image(systemName: scheduledExpanded ? "chevron.down" : "chevron.forward")
                 Text(content.object("scheduled").text("label")).rnFont(13, .semibold)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -554,7 +554,7 @@ struct ReviewGuideScreen: View {
     private func reviewDisclosure(_ title: String, expanded: Bool, id: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             HStack(spacing: 8) {
-                Image(systemName: expanded ? "chevron.down" : "chevron.right").accessibilityHidden(true)
+                Image(systemName: expanded ? "chevron.down" : "chevron.forward").accessibilityHidden(true)
                 Text(title).rnFont(14, .semibold).fixedSize(horizontal: false, vertical: true)
             }
             .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading).contentShape(Rectangle())
@@ -585,7 +585,7 @@ struct ReviewGuideScreen: View {
                 ForEach(items.indices, id: \.self) { index in
                     let entry = items[index]
                     if entry.text("type") == "recapGroup" {
-                        Text("\(entry.text("title")) (\(entry.number("count")))").rnFont(14, .bold).accessibilityAddTraits(.isHeader)
+                        Text(verbatim: "\(entry.text("title")) (\(entry.number("count")))").rnFont(14, .bold).accessibilityAddTraits(.isHeader)
                     } else {
                         Text(entry.text("title")).rnFont(14).padding(.leading, 12)
                     }
@@ -619,7 +619,7 @@ struct ReviewGuideScreen: View {
                         HStack {
                             Circle().fill(palette.einkSafe(item.text("areaColor").isEmpty ? palette.tint : Color(hex: item.text("areaColor")))).frame(width: 8, height: 8)
                             Text(item.text("title")).rnFont(16, .bold).frame(maxWidth: .infinity, alignment: .leading)
-                            Image(systemName: item.flag("expanded") ? "chevron.down" : "chevron.right")
+                            Image(systemName: item.flag("expanded") ? "chevron.down" : "chevron.forward")
                         }
                         Text(item.object("badge").text("label")).rnFont(12, .semibold)
                             .foregroundStyle(Color(hex: item.object("badge").text("color")))

@@ -2564,7 +2564,7 @@ private struct TaskRowSwipeButton: View {
         case "delete": return "trash"
         case "duplicate": return "square.on.square"
         case "restore": return "arrow.uturn.backward"
-        default: return "arrow.right"
+        default: return "arrow.forward"
         }
     }
     private var color: Color {
@@ -3242,7 +3242,7 @@ struct TaskCard: View {
                                 let part = parts[index]
                                 if meta.flag("relativeScheduleDates"), ["start", "due"].contains(part.text("kind")) {
                                     HStack(spacing: 4) {
-                                        Image(systemName: part.text("kind") == "start" ? "arrow.right" : "calendar")
+                                        Image(systemName: part.text("kind") == "start" ? "arrow.forward" : "calendar")
                                             .font(.system(size: 12)).foregroundStyle(scheduleIconColor(part)).accessibilityHidden(true)
                                         Text(metadata([part])).rnFont(12, .medium)
                                     }

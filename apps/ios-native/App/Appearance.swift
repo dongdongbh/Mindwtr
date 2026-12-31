@@ -190,6 +190,7 @@ struct AppIcon: View {
             .resizable()
             .renderingMode(.template)
             .frame(width: size, height: size)
+            .flipsForRightToLeftLayoutDirection(name == "arrow-right")
             .accessibilityHidden(true)
     }
 }

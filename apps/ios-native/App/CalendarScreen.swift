@@ -144,10 +144,10 @@ struct CalendarScreen: View {
             if phoneSideways {
                 HStack(spacing: 12) {
                     HStack(spacing: 0) {
-                        periodButton("previous", symbol: "chevron.left")
+                        periodButton("previous", symbol: "chevron.backward")
                         periodTitle.minimumScaleFactor(0.65)
                         todayButton.padding(.leading, 6)
-                        periodButton("next", symbol: "chevron.right")
+                        periodButton("next", symbol: "chevron.forward")
                     }
                     .layoutPriority(1)
                     viewSwitch.frame(minWidth: 300, maxWidth: 460).frame(maxWidth: .infinity, alignment: .trailing)
@@ -156,7 +156,7 @@ struct CalendarScreen: View {
             } else {
                 VStack(spacing: 0) {
                     HStack(spacing: 0) {
-                        periodButton("previous", symbol: "chevron.left")
+                        periodButton("previous", symbol: "chevron.backward")
                         ViewThatFits(in: .horizontal) {
                             HStack(spacing: 6) {
                                 todayPill.hidden().accessibilityHidden(true)
@@ -169,7 +169,7 @@ struct CalendarScreen: View {
                             }
                         }
                         .frame(maxWidth: .infinity)
-                        periodButton("next", symbol: "chevron.right")
+                        periodButton("next", symbol: "chevron.forward")
                     }
                     .frame(minHeight: 44)
                     viewSwitch
