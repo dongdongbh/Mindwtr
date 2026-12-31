@@ -25,8 +25,8 @@ export type MobileCloudKitAttachmentAssetPort = Omit<MobileAttachmentCloudKitPor
 
 export type MobileCloudKitAttachmentSyncHost = {
     files: Pick<MobileAttachmentFiles, 'getAttachmentByteSize' | 'getAttachmentsDir' | 'getLocalAttachmentPresence'
-        | 'computeAttachmentFileHash' | 'statAttachmentFile' | 'logAttachmentWarn' | 'markAttachmentPresenceReconciled'
-        | 'readAttachmentBytesForUpload' | 'readFileAsBytes' | 'writeBytesSafely'
+        | 'computeAttachmentFileHash' | 'statAttachmentFile' | 'logAttachmentInfo' | 'logAttachmentWarn' | 'markAttachmentPresenceReconciled'
+        | 'readAttachmentBytesForUpload' | 'writeBytesSafely'
         | 'getWebdavDownloadBackoff' | 'setWebdavDownloadBackoff' | 'clearWebdavDownloadBackoff'>;
     common: Pick<MobileAttachmentCommon, 'createAttachmentDownloadStagePath' | 'deleteAttachmentDownloadStageBestEffort'
         | 'installStagedAttachmentDownload' | 'migrateAttachmentsLocallyBeforeSync' | 'runMobileAttachmentLifecycle'>;
@@ -35,7 +35,7 @@ export type MobileCloudKitAttachmentSyncHost = {
 
 export const createMobileCloudKitAttachmentSync = ({ files, common, cloudKit }: MobileCloudKitAttachmentSyncHost) => {
     const { computeAttachmentFileHash, getLocalAttachmentPresence, getAttachmentByteSize, getAttachmentsDir,
-        logAttachmentWarn, markAttachmentPresenceReconciled, readAttachmentBytesForUpload, readFileAsBytes,
+        logAttachmentInfo, logAttachmentWarn, markAttachmentPresenceReconciled, readAttachmentBytesForUpload,
         statAttachmentFile, writeBytesSafely, getWebdavDownloadBackoff, setWebdavDownloadBackoff, clearWebdavDownloadBackoff } = files;
     const { createAttachmentDownloadStagePath, deleteAttachmentDownloadStageBestEffort, installStagedAttachmentDownload,
         migrateAttachmentsLocallyBeforeSync, runMobileAttachmentLifecycle } = common;
@@ -228,12 +228,15 @@ export const createMobileCloudKitAttachmentSync = ({ files, common, cloudKit }: 
                         replaceUnlinkedFile: !options.activationProbe,
                     });
                     if (!installed) return false;
-                    const bytes = await readFileAsBytes(targetUri);
+                    const installedBytes = (await statAttachmentFile(targetUri))?.size ?? 0;
                     attachment.uri = targetUri;
                     attachment.localStatus = 'available';
                     if (!options.activationProbe) clearWebdavDownloadBackoff(attachment.id);
                     applyFetchedMetadata(attachment, metadata);
-                    reportProgress(attachment.id, 'download', bytes.length, bytes.length, 'completed');
+                    reportProgress(attachment.id, 'download', installedBytes, installedBytes, 'completed');
+                    logAttachmentInfo('Attachment download from iCloud finished', {
+                        releaseCheck: 'v1.4.2/icloud-download-finished', bytes: String(installedBytes),
+                    });
                     return true;
                 } catch (error) {
                     if (stagedUri && !installerOwnsStage) {
