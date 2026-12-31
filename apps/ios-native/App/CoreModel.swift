@@ -21587,16 +21587,30 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         @MainActor func warm() -> Bool { rowTaskDatesWarm(context) }
         busy = true; invalidatePreview()
         defer { if host === context.host { finishOperation() } }
-        var owner: RowTaskDatesOwner?, dispatched = false
+        @MainActor func draftWithOldDates(_ model: CoreObject) async throws -> CoreObject {
+            var draft = model.object("draft")
+            for field in ["startTime", "dueDate"] where draft.text(field) != origin.oldDates.text(field) {
+                draft = try await query("editDraft", [try json(["id": id, "draft": draft,
+                    "edit": ["type": "date", "field": field, "value": origin.oldDates.text(field)]])], beforeDispatch: warm).object("draft")
+            }
+            return draft
+        }
+        var owner: RowTaskDatesOwner?, dispatched = false, starTakenOff = false
         do {
-            var latest = try await query("editorModel", [id], beforeDispatch: warm)
-            let revision = latest.text("taskRevision")
-            for field in ["startTime", "dueDate"] where latest.object("draft").text(field) != origin.oldDates.text(field) {
-                latest = try await query("editDraft", [try json(["id": id, "draft": latest.object("draft"),
-                    "edit": ["type": "date", "field": field, "value": origin.oldDates.text(field)]])], beforeDispatch: warm)
+            var current = try await query("editorModel", [id], beforeDispatch: warm)
+            var draft = try await draftWithOldDates(current)
+            if inboxExactJSON(current.object("scheduleBase"), origin.savedScheduleBase),
+               current.object("focusStar").flag("queued"), draft.flag("focusedToday"),
+               try await query("editDraft", [try json(["id": id, "draft": draft,
+                   "edit": ["type": "fields", "patch": ["focusedToday": false]]])], beforeDispatch: warm)
+                   .object("focusStar").text("blockedReason") == "limit" {
+                guard try await takeStarOffBeforeDateUndo(context, taskRevision: current.text("taskRevision")) else { return }
+                starTakenOff = true
+                current = try await query("editorModel", [id], beforeDispatch: warm)
+                draft = try await draftWithOldDates(current)
             }
             let reversed = RowTaskDatesOwner(context: context, request: try json(["id": id, "requestId": UUID().uuidString.lowercased(),
-                "taskRevision": revision, "source": "row", "draft": latest.object("draft"),
+                "taskRevision": current.text("taskRevision"), "source": "row", "draft": draft,
                 "scheduleBase": origin.savedScheduleBase]), opening: nil)
             owner = reversed; rowTaskDatesOwner = reversed; rowTaskDatesError = nil; rowTaskDatesFailureContext = nil
             let result = try await query("rowTaskDates", [reversed.request], beforeDispatch: {
@@ -21609,9 +21623,32 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 guard !dispatched || isDefiniteRejection(error) else { handleRowTaskDatesError(error, owner: owner); return }
                 rowTaskDatesOwner = nil; releaseRowTaskDatesRetry(owner.request)
             }
+            if starTakenOff, warm() { try? await readSelectedSurface() }
             guard warm() else { return }
             showRowTaskDatesMessage(label(error.localizedDescription.hasPrefix("STALE_REVISION:")
                 ? "timeline.dateUndoConflict" : "timeline.dateUndoFailed"))
+        }
+    }
+    private func takeStarOffBeforeDateUndo(_ context: RowTaskDatesContext, taskRevision: String) async throws -> Bool {
+        let id = context.row.text("id"), requestID = UUID().uuidString.lowercased()
+        let owner = RowSwipeOwner(context: .init(host: context.host, context: context.context, foreground: context.foreground, row: context.row),
+            operation: .focus, request: try json(["id": id, "requestId": requestID, "taskRevision": taskRevision, "source": "row", "focused": false]),
+            requestID: requestID, focused: false, deleteRequestID: nil)
+        rowSwipeOwner = owner; rowSwipeFailureContext = nil; rowSwipeMutationError = nil
+        var dispatched = false
+        do {
+            let result = try await query(owner.operation.method, [owner.request], beforeDispatch: {
+                guard self.rowSwipeOwned(owner), self.rowSwipeWarm(owner.context) else { return false }
+                dispatched = true; return true
+            })
+            guard rowSwipeOwned(owner), try json(result) == json(["id": id, "focused": false]) else { throw CocoaError(.coderReadCorrupt) }
+            rowSwipeOwner = nil
+            return true
+        } catch {
+            guard rowSwipeOwned(owner) else { return false }
+            guard !dispatched || isDefiniteRejection(error) else { handleRowSwipeMutationError(error, owner: owner); return false }
+            rowSwipeOwner = nil
+            throw error
         }
     }
     private func settleRowTaskDatesReceipt(on receiptHost: CoreHost) async throws -> Bool {

@@ -49805,3 +49805,42 @@ extension FoundationUITests {
         }
     }
 
+    private func dateUndoWithAFullFocusApp() -> XCUIApplication {
+        let app = undoDateApp([
+            seedTask("limit-first", "Limit first", status: "next", ["isFocusedToday": true]),
+            seedTask("limit-second", "Limit second", status: "next", ["dueDate": localToday]),
+        ], settings: ["gtd": ["focusTaskLimit": 1]], arguments: ["--native-ui-test-voiceover"])
+        undoDateChoose(app, "limit-first", "tomorrow", field: "startTime")
+        let undo = app.buttons["task-rowDates-undo"]
+        XCTAssertTrue(undo.waitForExistence(timeout: 5))
+        let second = app.buttons["task-focus-limit-second"]
+        boardEnabled(second); second.tap()
+        expectation(for: NSPredicate(format: "label == 'Remove from focus'"), evaluatedWith: second); waitForExpectations(timeout: 20)
+        return app
+    }
+
+    func testDateUndoKeepsFocusWithinItsLimit() throws {
+        let app = dateUndoWithAFullFocusApp(); defer { app.terminate() }
+        let undo = app.buttons["task-rowDates-undo"], second = app.buttons["task-focus-limit-second"]
+        let starred = NSPredicate(format: "label == 'Remove from focus'")
+        undo.tap()
+        let first = app.buttons["task-focus-limit-first"]
+        XCTAssertTrue(first.waitForExistence(timeout: 20)); XCTAssertTrue(undo.waitForNonExistence(timeout: 20))
+        XCTAssertFalse(starred.evaluate(with: first)); XCTAssertTrue(starred.evaluate(with: second))
+        XCTAssertFalse(app.staticTexts["Could not undo date changes. Try again."].exists)
+    }
+
+    func testDateUndoKeepsTheStarWhenTheDateChangedAgain() {
+        let app = dateUndoWithAFullFocusApp(); defer { app.terminate() }
+        projectOrganizeSearchTask(app, "limit-first"); editorOpenSheet(app, "startTime")
+        let later = app.buttons["task-date-startTime-quick-next_week"]
+        boardEnabled(later); later.tap(); editorSheetDone(app); boardTap(app, "task-editor-save")
+        XCTAssertTrue(app.buttons["task-view-close"].waitForNonExistence(timeout: 20)); boardTap(app, "search-close")
+        boardTap(app, "task-rowDates-undo")
+        expectation(for: NSPredicate(format: "label == 'Dates changed since this edit. Undo was skipped.'"),
+                    evaluatedWith: app.staticTexts["task-rowDates-notice"]); waitForExpectations(timeout: 20)
+        projectOrganizeSearchTask(app, "limit-first")
+        let star = app.buttons["task-editor-focus-star"]
+        XCTAssertTrue(star.waitForExistence(timeout: 20)); XCTAssertTrue(star.isSelected, "Undo changed nothing, so the star stays")
+    }
+
