@@ -708,6 +708,51 @@ describe('a file that was never uploaded, on a task or project in Trash', () => 
         expect(fileRow(devices[0]!.data)?.deletedAt).toBe(deletedAt);
         expect(devices[0]!.memory.read(FILE)).toBeUndefined();
     });
+
+    describe.each(['task', 'project'] as const)('comes back after every device cleaned it up, on a %s', (kind) => {
+        const changeFile = (device: Device, patch: () => Partial<Attachment>) => {
+            vi.setSystemTime(Date.now() + 60_000);
+            const updatedAt = new Date().toISOString();
+            const change = <T extends Task | Project>(owner: T): T => ({
+                ...owner, updatedAt, rev: (owner.rev ?? 0) + 1, revBy: device.name,
+                attachments: owner.attachments?.map((item) => ({ ...item, ...patch(), updatedAt })),
+            });
+            device.data = { ...device.data, tasks: device.data.tasks.map(change), projects: device.data.projects.map(change) };
+        };
+
+        it.each((['remover', 'other device', 'full backup', 'merged backup'] as const).flatMap((way) => [false, true].map((mergingServer) => ({ way, mergingServer }))))(
+            'the mark goes away and the file opens on each device: $way, server merges $mergingServer', async ({ way, mergingServer }) => {
+                const server = createServer();
+                const devices = createDevices(server, ['computer', 'phone'], ownersWithFile(kind, neverUploaded), { mergingServer });
+                const [computer, phone] = devices as [Device, Device];
+                await syncAndCleanUp(devices, 3);
+                const backup = serializeBackupData(phone.data);
+                changeFile(phone, () => ({ deletedAt: new Date().toISOString() }));
+                await syncAndCleanUp(devices, 3);
+                for (const device of devices) {
+                    expect(fileRow(device.data)?.localStatus).toBe('missing');
+                    expect(device.memory.read(FILE)).toBeUndefined();
+                }
+
+                if (way === 'remover') changeFile(phone, () => ({ deletedAt: undefined }));
+                else if (way === 'other device') changeFile(computer, () => ({ deletedAt: undefined }));
+                else phone.data = await markMissingLocalAttachmentFiles(
+                    applyImportSource(way === 'full backup' ? 'backup' : 'backup-merge', phone.data, validateBackupJson(backup).data!).data as AppData,
+                    phone.files.getLocalAttachmentPresence,
+                );
+                const restoredByMerge = way === 'merged backup' && Boolean(fileRow(phone.data)?.deletedAt);
+                await syncAndCleanUp(devices, 4);
+
+                expect(devices.flatMap((device) => device.errors)).toEqual([]);
+                for (const device of devices) {
+                    const row = fileRow(device.data)!;
+                    expect(Boolean(row.deletedAt)).toBe(restoredByMerge);
+                    expect(row.localStatus).toBe(restoredByMerge ? 'missing' : 'available');
+                    expect(device.memory.read(row.uri)).toEqual(restoredByMerge ? undefined : BYTES);
+                }
+            },
+        );
+    });
 });
 
 describe('a backup is restored on a phone that does not have the attached file', () => {

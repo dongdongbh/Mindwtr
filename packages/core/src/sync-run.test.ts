@@ -3093,6 +3093,17 @@ describe('runSharedSyncCycle', () => {
             expect(bundle.harness.infos.filter((info) => info.extra?.releaseCheck === markerExtra.releaseCheck)).toHaveLength(markers.length);
         });
 
+        it.each(['task', 'project'] as const)('sends the same data for a %s with or without the local mark', (owner) => {
+            const unmarked = localWithTombstone(owner), marked = localWithTombstone(owner);
+            marked.settings = cloneAppData(unmarked).settings;
+            for (const item of [...marked.tasks, ...marked.projects]) for (const attachment of item.attachments ?? []) attachment.localStatus = 'missing';
+            const remote = toRemoteSyncDocument(cloneAppData(unmarked));
+            const sent = (local: AppData) => JSON.stringify(toRemoteSyncDocument(mergeAppData(local, cloneAppData(remote), { nowIso: NOW.toISOString() })));
+
+            expect(sent(marked)).toBe(sent(unmarked));
+            expect(sent(marked)).not.toContain('localStatus');
+        });
+
         it.each([
             ['manual', 'disabled'], ['manual', 'absent'], ['cached', 'disabled'], ['cached', 'absent'],
         ] as const)('preserves %s unchanged skip when attachment cleanup is %s', async (mode, control) => {

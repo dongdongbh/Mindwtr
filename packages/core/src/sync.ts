@@ -982,6 +982,8 @@ export function mergeAppDataWithStats(local: AppData, incoming: AppData, options
 }
 
 
+let hasLoggedKeptCleanUpMark = false;
+
 export function* mergeAppDataWithStatsPass(local: AppData, incoming: AppData, options: MergeAppDataOptions = {}): CooperativePass<MergeResult> {
     const nowIso = isValidTimestamp(options.nowIso) ? options.nowIso : new Date().toISOString();
 
@@ -1202,7 +1204,7 @@ export function* mergeAppDataWithStatsPass(local: AppData, incoming: AppData, op
                 uri = winnerUri || localUri || incomingUri || '';
                 const isCleanedUpHere = Boolean(winner.deletedAt && localAttachment.deletedAt)
                     && localAttachment.localStatus === 'missing';
-                if (isCleanedUpHere) cleanedUpMarksKept += 1;
+                if (isCleanedUpHere && winner.localStatus !== 'missing') cleanedUpMarksKept += 1;
                 localStatus = isCleanedUpHere ? 'missing' : normalizeMissingFileStatus(localStatus, winner.deletedAt);
             }
             if ((localStatus === undefined || localStatus === null) && !!sanitizeMergedAttachmentUri(uri)) {
@@ -1356,9 +1358,10 @@ export function* mergeAppDataWithStatsPass(local: AppData, incoming: AppData, op
             context: { releaseCheck: 'v1.4.2/only-copy-kept', count: filesOnlyHereKept },
         });
     }
-    if (cleanedUpMarksKept > 0) {
+    if (cleanedUpMarksKept > 0 && !hasLoggedKeptCleanUpMark) {
+        hasLoggedKeptCleanUpMark = true;
         logInfo('Sync merge kept the mark of removed files that are already cleaned up', {
-            scope: 'sync',
+            scope: 'sync', force: true,
             context: { releaseCheck: 'v1.4.2/removed-file-cleaned-once', count: cleanedUpMarksKept },
         });
     }
