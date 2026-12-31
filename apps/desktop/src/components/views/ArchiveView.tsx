@@ -665,7 +665,7 @@ export function ArchiveView() {
                         <span>
                             {segment === 'tasks'
                                 ? formatListItemCount(archivedTasks.length, 'task', t)
-                                : `${archivedProjects.length} ${t('projects.title')}`}
+                                : formatListItemCount(archivedProjects.length, 'project', t)}
                         </span>
                         <FocusModeFilterChip
                             active={searchQuery.trim() !== '' || (segment === 'tasks' && hasFilters)}

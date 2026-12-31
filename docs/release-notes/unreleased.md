@@ -91,3 +91,4 @@ Changes collected since the latest stable release.
 - Desktop Focus: an app error is now shown once, at the top. Before, Focus showed the same error twice.
 - Desktop: the button that deletes is now red in every "Delete?" question, also "Clear Trash". Before, it was blue like a normal button.
 - Desktop Quick Add: when a voice recording could not be saved the first time, the second try no longer sets the time of the recording as the due date.
+- Desktop Trash and Archive: the counts now read "1 task · 0 projects". Before, "Projects" had a capital letter, also for one project.

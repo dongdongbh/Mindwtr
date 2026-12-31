@@ -57,6 +57,15 @@ describe('TrashView', () => {
         expect(taskTitle.compareDocumentPosition(projectTitle) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     });
 
+    it.each([
+        [[], '1 task · 0 projects'],
+        [[olderProject], '1 task · 1 project'],
+    ])('counts the trashed projects in small letters', (projects, count) => {
+        useTaskStore.setState({ _allProjects: projects });
+        const { getByText } = render(<LanguageProvider><TrashView /></LanguageProvider>);
+        expect(getByText(count)).toBeInTheDocument();
+    });
+
     it('says how long trashed items are kept', () => {
         render(<LanguageProvider><TrashView /></LanguageProvider>);
         expect(screen.getByText('Items in Trash are removed for good after 90 days')).toBeInTheDocument();
@@ -121,7 +130,7 @@ describe('TrashView', () => {
 
 
         const description = dialog.querySelector('p')!;
-        expect(description.textContent).toBe('1 task · 1 Projects\nThis action cannot be undone.');
+        expect(description.textContent).toBe('1 task · 1 project\nThis action cannot be undone.');
         expect(description.className).toContain('whitespace-pre-line');
         fireEvent.click(within(dialog).getByRole('button', { name: 'Clear Trash' }));
 
