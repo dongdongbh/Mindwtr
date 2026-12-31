@@ -200,6 +200,7 @@ export type NativeCalendarSettings = {
             description: string;
             localHint: string | null;
             sharedAccountHint: string | null;
+            unavailable?: string;
 
             loading: boolean;
             options: { key: string; name: string; description: string; color: string | null; selected: boolean; accessibilityLabel: string; edit: NativeCalendarSettingsEdit }[];
@@ -634,6 +635,8 @@ export function createCalendarSettingsMethods(deps: CalendarSettingsDeps) {
                     description: tr('settings.calendarMobile.chooseAnAccountCalendarIfYourCalendarAppHidesLocal'),
                     localHint: choices.localHint ? tr('settings.calendarMobile.localCalendarTargetsStayOnThisDeviceUseAGoogle') : null,
                     sharedAccountHint: choices.sharedAccountHint ? tr('settings.calendarMobile.forASeparateColorInGoogleCalendarSelectADedicated') : null,
+                    ...(current.host.platform.os === 'android' && !push.loading && push.targets.length === 0
+                        ? { unavailable: t('settings.calendar.writableTargetUnavailable') } : {}),
                     loading: push.loading,
                     options: choices.options.map((option) => ({
                         key: option.id ?? 'mindwtr-managed',

@@ -1509,6 +1509,30 @@ describe('native host contract: Settings › Calendar', () => {
         });
     });
 
+    describe('push without a calendar that Mindwtr can write to', () => {
+        const unavailable = async (device: Device) => {
+            await seed({});
+            const contract = await openHost(phone({ ...device, storage: { [KEYS.pushEnabled]: '1' } }).host);
+            await contract.openCalendarSettings();
+            await settle();
+            const target = value(contract.getCalendarSettings()).push!.target!;
+            expect(target.loading).toBe(false);
+            return target;
+        };
+
+        it('says on Android that no calendar can be used, without a calendar and with read-only calendars', async () => {
+            const text = 'Could not create or find a writable system calendar target.';
+            expect((await unavailable({ calendars: [] })).unavailable).toBe(text);
+            expect((await unavailable({ calendars: ['holidays'] })).unavailable).toBe(text);
+        });
+
+        it('says nothing with a writable calendar, and iPhone gets no new field', async () => {
+            expect(await unavailable({ calendars: ['primary'] })).not.toHaveProperty('unavailable');
+            expect(await unavailable({ calendars: ['managed'] })).not.toHaveProperty('unavailable');
+            expect(await unavailable({ os: 'ios', calendars: [] })).not.toHaveProperty('unavailable');
+        });
+    });
+
     describe('without calendar push bound (until the push pass)', () => {
         it('hides the push card and refuses the push commands', async () => {
             freezeClock();
