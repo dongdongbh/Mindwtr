@@ -17,6 +17,7 @@ import {
   type AttachmentTransferResult,
 } from './attachment-transfer';
 import { bytesToBase64 } from './base64-bytes';
+import { forgetDownloadTooLargeHere } from './attachment-upload-refusal';
 import { MAX_DOWNLOAD_BYTES, ResponseTooLargeError } from './http-utils';
 import { encryptSyncArtifact, inspectSyncArtifact, SyncCryptoUnsupportedError, type SyncCryptoPrimitives, type SyncKeyMaterial } from './sync-crypto';
 import { buildSyncEncryptionRemoteReadExtra, SYNC_ENCRYPTION_LOG_EVENTS, type SyncEncryptionRemoteReadLogInput } from './sync-encryption-diagnostics';
@@ -506,6 +507,7 @@ export const createMobileAttachmentCommon = (host: MobileAttachmentCommonHost) =
         return false;
       }
       attachment.fileHash = actualStagedHash;
+      forgetDownloadTooLargeHere(attachment.id);
       await deleteAttachmentDownloadStageBestEffort(stagedPath);
       return true;
     } catch (error) {

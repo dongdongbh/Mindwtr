@@ -790,6 +790,7 @@ export const svOverrides: Record<string, string> = {
         'attachments.serverRefused': 'Inte synkad: servern avvisade den här filen',
         'attachments.notUploadedYet': 'Inte uppladdad ännu',
         'attachments.heldByEncryption': 'Inte uppladdad: krypteringen för en annan synkmetod är fortfarande på',
+        'attachments.tooLargeToDownload': 'För stor för att laddas ned här. Öppna den aktuella versionen på en annan enhet.',
         'attachments.downloadConflict': 'Den här bilagan ändrades under hämtningen. Den lokala filen behölls. Synkronisera igen för att lösa konflikten.',
         'attachments.unrecoverable': 'Den här bilagan är inte längre tillgänglig i det synkroniserade lagringsutrymmet. Den trasiga referensen togs bort.',
         'attachments.remove': 'Ta bort',

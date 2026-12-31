@@ -4996,6 +4996,7 @@ export { parseSyncDocument, toRemoteSyncDocument } from ${JSON.stringify(resolve
 export { CLOUDKIT_READ_POSITION_STORAGE_KEY, CLOUDKIT_WRITE_BASELINE_STORAGE_KEY, describeCloudKitWritePlan, isCloudKitChangeSetOwnUpload, emptyCloudKitWriteBaseline, fitCloudKitWriteBaseline, forgetCloudKitVanishedRecords, parseCloudKitWriteBaseline, planCloudKitWrite, reconcileCloudKitWriteBaselineWithFullRead, recordCloudKitRowsDeleted, recordCloudKitRowsSaved, serializeCloudKitWriteBaseline, trimCloudKitWriteBaseline } from ${JSON.stringify(resolve(app, '../../packages/core/src/cloudkit-write-baseline.ts'))};
 export { base64ToBytes, bytesToBase64 } from ${JSON.stringify(resolve(app, '../../packages/core/src/base64-bytes.ts'))};
 export { FileSyncPathOwnerTerminatedError } from ${JSON.stringify(resolve(app, '../../packages/core/src/mobile-file-sync-remote.ts'))};
+export { ResponseTooLargeError } from ${JSON.stringify(resolve(app, '../../packages/core/src/http-utils.ts'))};
 export { getOnboardingGuideUrl, ONBOARDING_TOPIC_COPY } from ${JSON.stringify(resolve(app, '../../packages/core/src/onboarding-guidance.ts'))};
 export { formatOpenAIExtraBodyParams } from ${JSON.stringify(resolve(app, '../../packages/core/src/ai-config.ts'))};
 export { getSelectedMobileWhisperModel } from ${JSON.stringify(resolve(app, '../../packages/core/src/ai-settings-model.ts'))};

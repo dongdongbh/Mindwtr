@@ -826,6 +826,7 @@ export const zhHant: Record<string, string> = {
         'attachments.serverRefused': '未同步：伺服器拒絕了此文件',
         'attachments.notUploadedYet': '尚未上傳',
         'attachments.heldByEncryption': '未上傳：另一種同步方式的加密仍為開啟',
+        'attachments.tooLargeToDownload': '文件過大，無法在此下載。請在另一部裝置上開啟目前版本。',
         'attachments.downloadConflict': '此附件在下載期間發生了變更。本機檔案已保留。請再次同步以解決衝突。',
         'attachments.unrecoverable': '此附件已無法從同步儲存空間取得。已移除失效的參照。',
         'attachments.remove': '移除',

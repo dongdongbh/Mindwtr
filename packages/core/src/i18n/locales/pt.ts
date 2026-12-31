@@ -491,6 +491,7 @@ export const ptOverrides: Record<string, string> = {
         'attachments.serverRefused': 'Não sincronizado: o servidor recusou este arquivo',
         'attachments.notUploadedYet': 'Ainda não enviado',
         'attachments.heldByEncryption': 'Não enviado: a criptografia de outro método de sincronização ainda está ativada',
+        'attachments.tooLargeToDownload': 'Grande demais para baixar aqui. Abra a versão atual em outro dispositivo.',
         'attachments.downloadConflict': 'Este anexo mudou durante o download. O arquivo local foi mantido. Sincronize novamente para resolver o conflito.',
         'attachments.unrecoverable': 'Este anexo não está mais disponível no armazenamento sincronizado. A referência inválida foi removida.',
         'attachments.remove': 'Remover',

@@ -785,6 +785,7 @@ export const ukOverrides: Record<string, string> = {
     "attachments.serverRefused": "Не синхронізовано: сервер відхилив цей файл",
     "attachments.notUploadedYet": "Ще не завантажено",
     "attachments.heldByEncryption": "Не завантажено: шифрування іншого способу синхронізації досі ввімкнено",
+    "attachments.tooLargeToDownload": "Файл завеликий, щоб завантажити його тут. Відкрийте поточну версію на іншому пристрої.",
     "attachments.downloadConflict": "Цей вкладений файл змінено під час завантаження. Ваш локальний файл збережено. Синхронізуйте ще раз, щоб вирішити конфлікт.",
     "attachments.unrecoverable": "Цей вкладений файл більше не доступний у синхронізованому сховищі. Його пошкоджене посилання було видалено.",
     "attachments.remove": "Видалити",

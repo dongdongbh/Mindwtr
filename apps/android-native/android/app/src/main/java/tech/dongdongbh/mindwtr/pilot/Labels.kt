@@ -93,6 +93,7 @@ val LABEL_KEYS = listOf(
     "appLock.unavailable", "appLock.cancelled", "appLock.failed",
 
     "attachments.addFile", "attachments.addPhoto", "attachments.takePhoto", "attachments.chooseFromLibrary", "attachments.cameraUnavailable", "attachments.addLink", "attachments.download", "attachments.missing", "attachments.serverRefused", "attachments.fileTooLarge", "attachments.notUploadedYet", "attachments.heldByEncryption", "attachments.remove",
+    "attachments.tooLargeToDownload",
     "attachments.linkPlaceholder", "attachments.linkInputHint", "attachments.linkBatchHint", "common.validationRequired", "common.share",
     "share.unavailable", "common.play", "common.pause", "audio.loading", "quickAdd.audioNoteTitle", "quickAdd.audioErrorBody",
 

@@ -103,6 +103,7 @@ export const nlOverrides: Record<string, string> = {
     "attachments.serverRefused": "Niet gesynchroniseerd: de server heeft dit bestand geweigerd",
     "attachments.notUploadedYet": "Nog niet geüpload",
     "attachments.heldByEncryption": "Niet geüpload: de versleuteling van een andere synchronisatiemethode staat nog aan",
+    "attachments.tooLargeToDownload": "Te groot om hier te downloaden. Open de huidige versie op een ander apparaat.",
     "attachments.takePhoto": "Foto maken",
     "attachments.chooseFromLibrary": "Kiezen uit bibliotheek",
     "attachments.cameraUnavailable": "Camera is niet beschikbaar op dit apparaat.",
