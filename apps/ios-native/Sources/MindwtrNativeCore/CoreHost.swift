@@ -2166,7 +2166,11 @@ public final class CoreHost: @unchecked Sendable {
             DispatchQueue.global(qos: .userInitiated).async {
                 continuation.resume(returning: source.sharedFiles.map { file in
                     let uri = port.managedRoot.appendingPathComponent(file.managedFileName).absoluteString
-                    return (try? port.materializeShareFile(source: payload(file), targetURI: uri, sha256: file.sha256, size: file.size)) == nil ? nil : uri
+                    guard (try? port.materializeShareFile(source: payload(file), targetURI: uri, sha256: file.sha256, size: file.size)) != nil else { return nil }
+                    if file.managedFileNameBeforeVersion142 != file.managedFileName {
+                        try? port.discardShareFile(port.managedRoot.appendingPathComponent(file.managedFileNameBeforeVersion142).absoluteString)
+                    }
+                    return uri
                 })
             }
         }
