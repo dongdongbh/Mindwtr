@@ -86,3 +86,4 @@ Changes collected since the latest stable release.
 - Desktop, project details: a short date such as "1/2" that you just typed is now saved when you open Settings with the keyboard or the menu, or quit the app. Before, it was lost.
 - Desktop: Escape in a date field now brings back the date from before you typed. Before, a half-typed date such as "1/2" stayed and was saved when you left the field.
 - Desktop, bulk organize: when you type a date that does not exist, Apply now says so and nothing changes. Before, the date was left out without a message.
+- Desktop on a touch screen: scrolling with a finger no longer takes over a half-typed date such as "1/2".

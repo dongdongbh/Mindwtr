@@ -360,6 +360,8 @@ export function DateField({
     useLayoutEffect(() => {
         if (!unsavedDraftDate) return;
         const takeOverBeforeOtherHandlers = (event: Event) => {
+            const mayStartScroll = !calendarInline && event.type === 'pointerdown' && (event as PointerEvent).pointerType === 'touch';
+            if (mayStartScroll) return;
             const leavesField = event instanceof KeyboardEvent
                 ? event.key === 'Enter' && !isImeComposing(event) && event.target === inputRef.current
                 : !(event.target instanceof Node && rootRef.current?.contains(event.target));
@@ -368,7 +370,7 @@ export function DateField({
         const eventNames = ['keydown', 'pointerdown', 'mousedown', 'click'];
         eventNames.forEach((name) => window.addEventListener(name, takeOverBeforeOtherHandlers, true));
         return () => eventNames.forEach((name) => window.removeEventListener(name, takeOverBeforeOtherHandlers, true));
-    }, [onDateChange, unsavedDraftDate]);
+    }, [calendarInline, onDateChange, unsavedDraftDate]);
     const hasUnsavedDate = Boolean(unsavedDraftDate);
     useEffect(() => {
         onUnsavedDateChange?.(hasUnsavedDate);

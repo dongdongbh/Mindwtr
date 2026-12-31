@@ -446,6 +446,25 @@ describe('DateField', () => {
         expect(screen.getByLabelText('Due')).toHaveValue('05/01/2026');
     });
 
+    it('keeps a half-typed date when a finger starts to scroll, and takes it at a tap', () => {
+        const onDateChange = vi.fn();
+        render(
+            <DateField t={t} dateAriaLabel="Due" dateValue="" selectedDate={null} dateFormatSetting="mdy"
+                nativeDateInputLocale="en-US" dateInputClassName="border" onDateChange={onDateChange} />,
+        );
+        const input = screen.getByLabelText('Due');
+        act(() => input.focus());
+        fireEvent.change(input, { target: { value: '12/25/27' } });
+        fireEvent.pointerDown(document.body, { pointerType: 'touch' });
+        fireEvent.pointerCancel(document.body, { pointerType: 'touch' });
+        expect(onDateChange).not.toHaveBeenCalled();
+
+        fireEvent.pointerDown(document.body, { pointerType: 'touch' });
+        fireEvent.pointerUp(document.body, { pointerType: 'touch' });
+        fireEvent.mouseDown(document.body);
+        expect(onDateChange).toHaveBeenCalledWith('2027-12-25');
+    });
+
     it('shows the message about a wrong date only after the mouse button is released', async () => {
         render(
             <EditorPopoverContext.Provider value>
