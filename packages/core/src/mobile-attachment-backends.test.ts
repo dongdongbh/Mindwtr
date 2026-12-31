@@ -1995,6 +1995,30 @@ describe('design D9b W7 on the bespoke backends', () => {
     expect(adopted).toMatchObject({ uri: LOCAL_URI, localStatus: 'available' });
   });
 
+  it.each([
+    ['webdav', false], ['webdav', true], ['dropbox', false], ['dropbox', true],
+  ] as const)('%s replaces a leftover file that no attachment uses, but not in a setup check (%s)', async (backend, activationProbe) => {
+    const env = setup({ core: { webdavGetFile: async () => toArrayBuffer(REMOTE), downloadDropboxFile: async () => toArrayBuffer(REMOTE) } });
+    nativeHash(env);
+    env.memory.put(LOCAL_URI, LOCAL);
+    env.installer.installAttachmentFileGeneration.mockImplementation((async (stagedPath: string, targetPath: string, expected: { kind: string }) => {
+      if (expected.kind === 'absent') return { status: 'conflict', preservedPath: stagedPath };
+      await env.memory.fs.move(stagedPath, targetPath);
+      return { status: 'installed' };
+    }) as never);
+    const input = withAttachment(fileAttachment({
+      uri: '', localStatus: 'missing', cloudKey: 'attachments/att-1.txt', fileHash: (await computeSha256Hex(REMOTE))!,
+    }));
+    const options = { phase: 'post-merge' as const, activationProbe };
+
+    const result = backend === 'webdav'
+      ? await env.backends.syncWebdavAttachments(input, webdavConfig, BASE_URL, undefined, options)
+      : await env.backends.syncDropboxAttachments(input, 'app-key', vi.fn() as unknown as typeof fetch, { resolveAccessToken, ...options });
+
+    expect(env.memory.read(LOCAL_URI)).toEqual(activationProbe ? LOCAL : REMOTE);
+    expect(attachmentOf(result)?.uri || '').toBe(activationProbe ? '' : LOCAL_URI);
+  });
+
   it('Cloud makes one PUT per attachment across the phases of one cycle', async () => {
     const cloudPutFile = vi.fn(async () => { throw httpError(500); });
     const env = setup({ core: { cloudPutFile } });

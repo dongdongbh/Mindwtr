@@ -844,6 +844,7 @@ export const createMobileAttachmentBackends = (host: MobileAttachmentBackendsHos
           bytes,
           expectation,
           signal,
+          !options.activationProbe,
         );
         if (!installed) return false;
         attachment.uri = targetUri;
@@ -1655,6 +1656,7 @@ export const createMobileAttachmentBackends = (host: MobileAttachmentBackendsHos
           bytes,
           expectation,
           options.signal,
+          !options.activationProbe,
         );
         if (!installed) {
           files.logAttachmentWarn(`Skipped remote attachment replacement after a native conflict (${attachment.id})`);
@@ -2044,6 +2046,7 @@ export const createMobileAttachmentBackends = (host: MobileAttachmentBackendsHos
               expectation,
               signal,
               expectedStagedHash,
+              replaceUnlinkedFile: !options.activationProbe,
             });
             if (!installed) return false;
             if (usesCorrectedKey) logDownloadByChecksum(files);

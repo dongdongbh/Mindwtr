@@ -21,6 +21,7 @@ import {
     buildFileSyncGenerationCloudKey,
     assertBufferedAttachmentUploadSize,
     correctedFileSyncDownloadKey,
+    claimsNoLocalFile,
     downloadPathOfAwayEdit,
     cloudAttachmentExists,
     cloudGetFile,
@@ -329,17 +330,26 @@ const installStagedAttachmentDownload = async (
     expectedDownloadSha256: string,
     remove: AttachmentDownloadStageOps['remove'],
     deps: AttachmentBackendDeps,
+    helpers: SyncRunAttachmentHelpers | undefined,
 ): Promise<boolean> => {
-
-
+    const mayReplaceUnlinkedFile = expectation.kind === 'absent'
+        && helpers?.activationProbe !== true
+        && claimsNoLocalFile(attachment);
     const outcome = await installAttachmentDownload(
         stagedPath,
         targetPath,
-        expectation,
+        mayReplaceUnlinkedFile ? { kind: 'unlinked' } : expectation,
         expectedDownloadSha256,
     );
+    await cleanOwnedAttachmentDownloadStage(stagedPath, remove, deps);
     if (outcome.kind === 'installed') {
-        await cleanOwnedAttachmentDownloadStage(stagedPath, remove, deps);
+        if (mayReplaceUnlinkedFile && outcome.preservedPath) {
+            deps.logSyncInfo('Attachment download replaced a file that no attachment used', {
+                releaseCheck: 'v1.4.2/unlinked-attachment-replaced',
+                id: attachment.id,
+                backend,
+            });
+        }
         return true;
     }
 
@@ -369,6 +379,7 @@ const stageAndInstallAttachmentDownload = async (
     managedAttachmentsDir: string,
     ops: AttachmentDownloadStageOps,
     deps: AttachmentBackendDeps,
+    helpers: SyncRunAttachmentHelpers | undefined,
 ): Promise<boolean> => {
     const stagedPath = await createAttachmentDownloadStagePath(managedAttachmentsDir, ops.join);
     try {
@@ -386,6 +397,7 @@ const stageAndInstallAttachmentDownload = async (
         expectedDownloadSha256,
         ops.remove,
         deps,
+        helpers,
     );
 };
 
@@ -398,6 +410,7 @@ const finishAttachmentDownload = async (
     managedAttachmentsDir: string,
     ops: AttachmentDownloadStageOps,
     deps: AttachmentBackendDeps,
+    helpers: SyncRunAttachmentHelpers | undefined,
 ): Promise<boolean> => {
     const expectedDownloadSha256 = await validateAndHashAttachmentDownload(attachment, bytes);
     const filename = cloudKey.split('/').pop() || `${attachment.id}${extractExtension(attachment.uri)}`;
@@ -418,6 +431,7 @@ const finishAttachmentDownload = async (
         managedAttachmentsDir,
         ops,
         deps,
+        helpers,
     );
     if (!installed) return false;
     attachment.uri = targetPath;
@@ -1024,6 +1038,7 @@ export async function syncWebdavAttachments(
                 managedAttachmentsDir,
                 { join, writeFile, remove },
                 deps,
+                helpers,
             );
             if (!installed) return false;
             webdavDownloadBackoff.deleteEntry(attachment.id);
@@ -1256,6 +1271,7 @@ export async function syncCloudAttachments(
                 managedAttachmentsDir,
                 { join, writeFile, remove },
                 deps,
+                helpers,
             );
             if (!installed) return false;
             webdavDownloadBackoff.deleteEntry(attachment.id);
@@ -1476,6 +1492,7 @@ export async function syncDropboxAttachments(
                 managedAttachmentsDir,
                 { join, writeFile, remove },
                 deps,
+                helpers,
             );
             if (!installed) return false;
             webdavDownloadBackoff.deleteEntry(attachment.id);
@@ -1656,6 +1673,7 @@ export async function syncCloudKitAttachments(
                 expectedDownloadSha256,
                 remove,
                 deps,
+                helpers,
             );
             if (!installed) return false;
             attachment.uri = targetPath;
@@ -2150,6 +2168,7 @@ export async function syncFileAttachments(
                 managedAttachmentsDir,
                 { join, writeFile, remove },
                 deps,
+                helpers,
             );
             if (!installed) return false;
             webdavDownloadBackoff.deleteEntry(attachment.id);

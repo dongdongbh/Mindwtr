@@ -198,6 +198,49 @@ describe('mobile attachment common: download installation', () => {
     expect(target.fileHash).toBeUndefined();
   });
 
+  const setupWithUnlinkedFile = () => {
+    const env = setup();
+    const targetPath = `${MANAGED}att-1.txt`;
+    env.memory.put(targetPath, bytes(9));
+    env.installAttachmentFileGeneration.mockImplementation(async (stagedPath, target, expected) => {
+      if ((expected as { kind: string }).kind === 'absent') return { status: 'conflict', preservedPath: stagedPath };
+      await env.memory.fs.move(target, `${target}.kept`);
+      await env.memory.fs.move(stagedPath, target);
+      return { status: 'installed', preservedPath: `${target}.kept` };
+    });
+    return { ...env, targetPath };
+  };
+
+  it('sets a file aside that no attachment uses, and installs the synced version in its place', async () => {
+    const { common, memory, installAttachmentFileGeneration, lines, targetPath } = setupWithUnlinkedFile();
+    const target = attachment({ uri: '', localStatus: 'missing' });
+
+    await expect(common.installAttachmentDownloadBytes(target, MANAGED, targetPath, bytes(1), { kind: 'absent' }, undefined, true)).resolves.toBe(true);
+
+    expect(installAttachmentFileGeneration.mock.calls.map(([, , expected]) => expected))
+      .toEqual([{ kind: 'absent' }, { kind: 'present', sha256: await computeSha256Hex(bytes(9)) }]);
+    expect(memory.read(targetPath)).toEqual(bytes(1));
+    expect(memory.read(`${targetPath}.kept`)).toEqual(bytes(9));
+    expect(stagedFiles(memory.files.keys())).toEqual([]);
+    expect(lines.filter((line) => line.extra?.releaseCheck === 'v1.4.2/unlinked-attachment-replaced')).toHaveLength(1);
+  });
+
+  it.each<[string, Partial<Attachment>, boolean]>([
+    ['during a setup check', { uri: '' }, false],
+    ['when the attachment names a file', { uri: `${MANAGED}att-1.txt` }, true],
+    ['when an upload waits', { uri: '', pendingContentUpload: true }, true],
+    ['when an edit may come back', { uri: '', staleContentHash: `${'0'.repeat(16)}${'a'.repeat(48)}` }, true],
+  ])('leaves the file at the download place alone %s', async (_label, overrides, replaceUnlinkedFile) => {
+    const { common, memory, installAttachmentFileGeneration, targetPath } = setupWithUnlinkedFile();
+
+    await expect(common.installAttachmentDownloadBytes(
+      attachment(overrides), MANAGED, targetPath, bytes(1), { kind: 'absent' }, undefined, replaceUnlinkedFile,
+    )).resolves.toBe(false);
+
+    expect(installAttachmentFileGeneration).toHaveBeenCalledTimes(1);
+    expect(memory.read(targetPath)).toEqual(bytes(9));
+  });
+
   it('fails closed as a conflict where the native installer may be missing', async () => {
     const { common, memory } = setup({
       installerMayBeMissing: true,
