@@ -88,3 +88,4 @@ Changes collected since the latest stable release.
 - iPhone and iPad, VoiceOver: a message with Undo is now read aloud and stays until you use it or close it. Before, it went away after 5 seconds, often before you could reach the button.
 - iPhone, iPad and Android: in the week view of Calendar, you can now open a future repeat of a task, as in the day view.
 - iPhone and iPad: in the day and week views of Calendar, the deadline of a future repeat is no longer dimmed. VoiceOver no longer calls it a button.
+- iPhone and iPad: in the month view of Calendar, the list of a day no longer covers the day you tapped, and its last rows no longer run over the edge of the list.

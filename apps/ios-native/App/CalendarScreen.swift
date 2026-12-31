@@ -279,7 +279,7 @@ struct CalendarScreen: View {
                             queryInput
                         }
                     }
-                    .frame(height: panelHeight).background(palette.card, in: RoundedRectangle(cornerRadius: 16))
+                    .frame(height: panelHeight).background(palette.card).clipShape(RoundedRectangle(cornerRadius: 16))
                     .overlay(RoundedRectangle(cornerRadius: 16).stroke(palette.border, lineWidth: 1))
                     .accessibilityAction(.escape) { navigate(details.object("close")) }
                 }
@@ -311,6 +311,12 @@ struct CalendarScreen: View {
         return max(0, CGFloat(column) * columnWidth - max(0, viewportWidth - columnWidth) / 2)
     }
 
+    private func panelCoversSelectedDay(weekHeight: CGFloat, columns: Int, visible: CGFloat) -> Bool {
+        guard let index = days.firstIndex(where: { $0.flag("selected") }) else { return false }
+        let weeksToShow = (max(0, content.number("leadingBlanks")) + index) / columns + 1
+        return weekdayRowHeight + CGFloat(weeksToShow) * weekHeight > visible
+    }
+
     private func monthSelectedColumn(count: Int) -> Int? {
         guard let index = days.firstIndex(where: { $0.flag("selected") }) else { return nil }
         return (max(0, content.number("leadingBlanks")) + index) % count
@@ -320,7 +326,8 @@ struct CalendarScreen: View {
                            panelHeight: CGFloat, measurementIdentity: String) -> some View {
         let weekHeight = monthWeekHeight(available: height, columns: max(1, names.count), panelShown: panelHeight > 0)
         let titlesBesideNumber = panelHeight == 0 && weekHeight < monthCellHeight && columnWidth > 1.5 * weekHeight
-        let revealedDay = phoneSideways && panelHeight > 0 ? days.first { $0.flag("selected") }?.text("key") : nil
+        let revealedDay = panelHeight > 0 && (phoneSideways || panelCoversSelectedDay(weekHeight: weekHeight, columns: max(1, names.count), visible: height - panelHeight))
+            ? days.first { $0.flag("selected") }?.text("key") : nil
         return ScrollViewReader { reader in
             ScrollView {
                 VStack(spacing: 0) {

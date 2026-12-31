@@ -49858,3 +49858,22 @@ extension FoundationUITests {
         XCTAssertFalse(app.buttons.matching(deadline).firstMatch.exists)
     }
 
+    func testMonthDayListLeavesTheTappedDayVisible() {
+        continueAfterFailure = false
+        let app = uiApp(), first = Calendar(identifier: .gregorian).dateInterval(of: .month, for: Date())!
+        let format = DateFormatter(); format.locale = Locale(identifier: "en_US_POSIX"); format.dateFormat = "yyyy-MM-dd"
+        let last = format.string(from: first.end.addingTimeInterval(-43_200))
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seedDocument(tasks: (0..<9).map {
+            seedTask("md-\($0)", "Task number \($0)", status: "next", ["dueDate": last]) }, settings: ["weekStart": "monday", "calendar": ["viewMode": "month"]]))]
+        app.launch(); defer { app.terminate() }
+        calendarHeaderOpen(app)
+        let day = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "calendar-day-" + last)).firstMatch
+        XCTAssertTrue(day.waitForExistence(timeout: 20))
+        if !day.isHittable { app.scrollViews["calendar-month-grid"].swipeUp() }
+        day.tap()
+        let list = app.scrollViews["calendar-details"]; XCTAssertTrue(list.waitForExistence(timeout: 15))
+        expectation(for: NSPredicate { _, _ in day.frame.maxY <= list.frame.minY + 1 && day.isHittable }, evaluatedWith: nil)
+        waitForExpectations(timeout: 10)
+        let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot()); shot.name = "Day above its list"; shot.lifetime = .keepAlways; add(shot)
+    }
+}
