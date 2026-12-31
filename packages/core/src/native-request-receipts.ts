@@ -11,7 +11,7 @@ import { taskEditValuesEqual } from './json-value-equality';
 import { strToU8 } from 'fflate';
 import { logInfo } from './logger';
 import { TASK_SQLITE_COLUMNS } from './task-sync-schema';
-import { savedSettingsMatch, stripSensitiveSettings } from './store-helpers';
+import { getNextDataChangeAt, savedSettingsMatch, stripSensitiveSettings } from './store-helpers';
 import { runStoreCommand } from './store-write-gate';
 import { decodeNativePomodoroSession, nativePomodoroOwedCreditCount, nativePomodoroPendingCredits, nativePomodoroReceiptPayload, NATIVE_POMODORO_SCHEMA4_TASK_COLUMNS, parseNativeWatchPomodoroSource, validatePreparedNativePomodoroTransition,
     type NativePomodoroSessionRead, type NativePomodoroResult, type PreparedNativePomodoroTransition } from './native-pomodoro-session';
@@ -624,6 +624,7 @@ export class NativeReceiptSqliteAdapter extends SqliteAdapter {
             const projectionFrozen = JSON.parse(JSON.stringify(projectionBefore)) as unknown;
             const projectionGeneration = getPersistenceStatus().generation;
             const projectionChangedAt = useTaskStore.getState().lastDataChangeAt;
+            const reloadWasOwed = this.pomodoroReloadRequired;
             this.pomodoroBusy = true; pomodoroStoreWriteFences.add(this); requestPayloads.set(requestId, payload);
             let transaction = false; let commitAttempted = false; let taskAttempted = false; let domainAttempted = false; let proven = false; let replayed = false;
             let result = plan.result;
@@ -727,6 +728,11 @@ export class NativeReceiptSqliteAdapter extends SqliteAdapter {
                     }
                 });
                 const projectionReloaded = await this.reloadPomodoroProjection(projectionBefore, projectionFrozen, projectionGeneration, projectionChangedAt);
+                if (patched && (!replayed || reloadWasOwed)) {
+                    useTaskStore.setState((state) => ({ lastDataChangeAt: getNextDataChangeAt(state.lastDataChangeAt) }));
+                    try { logInfo('Pomodoro minutes wait for the next sync', { scope: 'storage', force: true,
+                        context: { releaseCheck: 'v1.4.2/pomodoro-minutes-sync', projectionReloaded } }); } catch {}
+                }
                 return { result: { ...result }, replayed, projectionReloaded };
             } finally {
                 this.pomodoroBusy = false;
