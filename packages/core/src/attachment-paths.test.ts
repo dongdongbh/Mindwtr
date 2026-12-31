@@ -5,6 +5,8 @@ import {
     buildFileSyncGenerationCloudKey,
     correctedFileSyncDownloadKey,
     extractExtension,
+    getAttachmentExtension,
+    isManagedAttachmentFileName,
     getBaseSyncUrl,
     getCloudBaseUrl,
     isFileSyncGenerationCloudKey,
@@ -66,6 +68,44 @@ describe('attachment-paths', () => {
     it('extractExtension ignores query strings and fragments', () => {
         expect(extractExtension('https://example.com/a/b.PDF?x=1#y')).toBe('.pdf');
         expect(extractExtension(undefined)).toBe('');
+    });
+
+    it.each([
+        ['Invoice #123.pdf', '.pdf'],
+        ['What now?.docx', '.docx'],
+        ['C:\\Bills\\Invoice #123.PDF', '.pdf'],
+        ['photo.jpg?width=100', '.jpg'],
+        ['https://example.com/page?file=other.pdf', ''],
+        ['Invoice #123', ''],
+    ])('reads the ending of the file name %s', (name, ending) => {
+        expect(extractExtension(name)).toBe(ending);
+    });
+
+    it('gives a new file with # in its name the ending in its sync address', () => {
+        const added = makeAttachment({ title: 'Invoice #123.pdf', uri: 'file:///data/attachments/att-1.pdf' });
+        expect(buildCloudKey(added)).toBe('attachments/att-1.pdf');
+        expect(buildFileSyncGenerationCloudKey(added, 'a'.repeat(64))).toBe(`attachments/att-1.${'a'.repeat(64)}.pdf`);
+    });
+
+    it.each([
+        ['on this device', { title: 'Invoice #123.pdf', uri: 'file:///data/attachments/att-1' }, ''],
+        ['on Windows', { title: 'Invoice #123.pdf', uri: 'C:\\data\\attachments\\att-1' }, ''],
+        ['on the sync server', { title: 'Invoice #123.pdf', uri: '', cloudKey: 'attachments/att-1' }, ''],
+        ['under another ending', { title: 'v1.b#2.pdf', uri: 'file:///data/attachments/att-1.b' }, '.b'],
+    ])('keeps the earlier name of a file that is already stored %s', (_place, stored, ending) => {
+        const attachment = makeAttachment(stored);
+        expect(getAttachmentExtension(attachment)).toBe(ending);
+        expect(buildCloudKey(attachment)).toBe(`attachments/att-1${ending}`);
+    });
+
+    it('gives an iCloud file the ending on a device that does not have it yet', () => {
+        expect(getAttachmentExtension(makeAttachment({ title: 'Invoice #123.pdf', uri: '', cloudKey: 'cloudkit:att-1' }))).toBe('.pdf');
+    });
+
+    it('accepts the earlier name in an addition that was frozen before the update', () => {
+        const picked = makeAttachment({ title: 'Invoice #123.pdf', uri: 'content://provider/123' });
+        expect(['att-1.pdf', 'att-1', 'att-1.exe', 'att-2.pdf', ''].filter((name) => isManagedAttachmentFileName(picked, name)))
+            .toEqual(['att-1.pdf', 'att-1']);
     });
 
     it('getBaseSyncUrl strips a trailing data.json filename', () => {

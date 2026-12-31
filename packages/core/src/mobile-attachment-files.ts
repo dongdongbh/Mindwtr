@@ -2,7 +2,7 @@
 
 
 import type { AppData, Attachment } from './types';
-import { ATTACHMENTS_DIR_NAME, extractExtension } from './attachment-paths';
+import { ATTACHMENTS_DIR_NAME, extractExtension, getAttachmentExtension } from './attachment-paths';
 import {
   collectReferencedAttachmentFileNames,
   isStaleAttachmentWriteTempFile,
@@ -41,8 +41,8 @@ export const FILE_BACKEND_VALIDATION_CONFIG = {
 };
 
 
-export const getManagedAttachmentFileName = (attachment: Pick<Attachment, 'id' | 'title' | 'uri'>): string => (
-  `${attachment.id}${extractExtension(attachment.title) || extractExtension(attachment.uri)}`
+export const getManagedAttachmentFileName = (attachment: Pick<Attachment, 'id' | 'title' | 'uri' | 'cloudKey'>): string => (
+  `${attachment.id}${getAttachmentExtension(attachment)}`
 );
 
 

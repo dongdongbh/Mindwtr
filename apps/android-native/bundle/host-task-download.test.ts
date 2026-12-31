@@ -10,6 +10,7 @@ import {
 } from './host-attachments';
 import { computeSha256Hex, setSha256HexProvider } from '../../../packages/core/src/attachment-hash';
 import { getAttachmentDownloadIdentity, getAttachmentDownloadFileName } from '../../../packages/core/src/mobile-attachment-availability';
+import { buildCloudKitAttachmentKey } from '../../../packages/core/src/cloudkit-attachments';
 import { bytesToBase64 } from '../../../packages/core/src/base64-bytes';
 import { defaultSyncCryptoPrimitives, encryptSyncArtifact, SYNC_CRYPTO_DEFAULT_KDF_PARAMS } from '../../../packages/core/src/sync-crypto';
 import { createMemoryFileSystem, createMemoryStorage, createRecordingLog, CACHE, DOCUMENTS, MANAGED } from '../../../packages/core/src/__fixtures__/mobile-attachment-fakes';
@@ -124,6 +125,16 @@ describe('selected Task Download private JS producer', () => {
         expect((await f.runConfig(captured)).status).toBe('prepared'); expect(f.bindings.rawConfigJSON).toBe(rawConfig());
         expect(f.sources[0].base64).toBe(bytesToBase64(BYTES)); expect(f.sources[0].metadata.sha256).toBe(digest(BYTES));
         expect(f.requests).toHaveLength(1); expect(f.legacyCalls).toEqual([]); expect(f.memory.files.size).toBe(0);
+    });
+
+    it.each([
+        ['an old file without the ending keeps its name', 'file:///old-container/attachments/baseline362', 'baseline362'],
+        ['a new file gets the ending', '', 'baseline362.pdf'],
+    ])('finds Invoice #123.pdf from iCloud: %s', async (_name, uri, expected) => {
+        const selected = attachment({ title: 'Invoice #123.pdf', uri, cloudKey: buildCloudKitAttachmentKey('baseline362') });
+        const result = await prepareNativeTaskAttachmentAvailabilityPreflight(JSON.stringify({ ...input(selected), cloudKit: true, managedDirectoryURI: MANAGED }));
+        expect(result.targetURI).toBe(MANAGED + expected);
+        expect(getAttachmentDownloadFileName({ ...selected, cloudKey: undefined })).toBe(expected);
     });
 
     it('binds the shared endpoint and exact download filename without URI extension fallback', async () => {

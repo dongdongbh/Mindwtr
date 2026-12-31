@@ -69,6 +69,10 @@ describe('iOS shared files follow RN\'s file capture rule', () => {
             { id: ids[1], kind: 'file', title: 'Scan.pdf', uri: DIR + ids[1] + '.pdf', mimeType: 'application/pdf', size: 1000,
                 fileHash: 'a'.repeat(64), createdAt: AT, updatedAt: AT, localStatus: 'available' }] });
     });
+    it.each(['.pdf', ''])('attaches Invoice #123.pdf that the share sheet stored with the ending %j', async (ending) => {
+        const result = await read({ files: [file(ids[0], 'Invoice #123.pdf', { uri: DIR + ids[0] + ending })] });
+        expect(result?.attachments).toMatchObject([{ title: 'Invoice #123.pdf', uri: DIR + ids[0] + ending }]);
+    });
     it('prefers the subject, keeps the text as the note only beside a subject, and ignores the web URL', async () => {
         expect((await read({ subject: 'Trip', text: 'Look', webUrl: 'https://example.com', files: [file(ids[0], 'a.jpg')] })).draft)
             .toEqual({ title: 'Trip', note: 'Look' });
