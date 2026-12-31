@@ -2950,7 +2950,7 @@ fn resolve_sync_dir(app: &tauri::AppHandle, path: Option<String>) -> Result<Path
         Some(raw) => normalize_sync_dir(raw.trim()),
         None => default_sync_dir(app)?,
     };
-    let resolved = sync_dir_from_choice(&candidate, saved_sync_path(app).as_deref());
+    let resolved = sync_dir_from_choice(&candidate, saved_sync_path(app)?.as_deref());
     if matches!(&resolved, Err(error) if error == SYNC_FOLDER_MISSING_ERROR) {
         log::warn!(
             "File Sync did not make the missing sync folder again extra.releaseCheck=v1.4.2/sync-folder-missing outcome=refused"
@@ -2959,11 +2959,13 @@ fn resolve_sync_dir(app: &tauri::AppHandle, path: Option<String>) -> Result<Path
     resolved
 }
 
-fn saved_sync_path(app: &tauri::AppHandle) -> Option<String> {
-    read_config(app)
-        .sync_path
-        .map(|value| value.trim().to_string())
-        .filter(|value| !value.is_empty())
+fn saved_sync_path(app: &tauri::AppHandle) -> Result<Option<String>, String> {
+    Ok(
+        crate::config::read_config_before_legacy_secret_migration(app)?
+            .sync_path
+            .map(|value| value.trim().to_string())
+            .filter(|value| !value.is_empty()),
+    )
 }
 
 fn resolve_sync_dir_granting_scope(
@@ -2976,7 +2978,7 @@ fn resolve_sync_dir_granting_scope(
 }
 
 fn configured_sync_dir(app: &tauri::AppHandle) -> Result<Option<PathBuf>, String> {
-    saved_sync_path(app)
+    saved_sync_path(app)?
         .map(|sync_path| resolve_sync_dir(app, Some(sync_path)))
         .transpose()
 }
@@ -3019,7 +3021,7 @@ pub(crate) fn expand_tauri_fs_scope(app: &tauri::AppHandle, dir: &Path) {
 
 #[tauri::command(async)]
 pub(crate) fn get_sync_path(app: tauri::AppHandle) -> Result<String, String> {
-    saved_sync_path(&app).map_or_else(
+    saved_sync_path(&app)?.map_or_else(
         || Ok(String::new()),
         |saved| saved_sync_dir_for_display(&saved),
     )
