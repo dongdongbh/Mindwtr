@@ -157,7 +157,7 @@ export function SettingsEmailCaptureSection({ t, isTauri, showSaved }: SettingsE
         <>
         <SettingsGmailCaptureSection isTauri={isTauri} showSaved={showSaved} />
         <div className="bg-card border border-border rounded-lg">
-            <div className="p-4 flex items-start justify-between gap-4">
+            <div className="px-4 py-settings-row flex items-start justify-between gap-4">
                 <div className="min-w-0 flex-1 space-y-2">
                     <button data-settings-key="emailCapture" data-settings-section="emailCapture"
                         type="button"
@@ -189,7 +189,7 @@ export function SettingsEmailCaptureSection({ t, isTauri, showSaved }: SettingsE
                 />
             </div>
             {open && (
-                <div className="border-t border-border p-4 space-y-4">
+                <div className="border-t border-border px-4 py-settings-row space-y-settings-row">
                     <div className="grid grid-cols-1 sm:grid-cols-[1fr_8rem] gap-3">
                         <SettingField settingsKey="emailCaptureHost" title={t.emailCaptureHost}>
                             {(controlId) => (

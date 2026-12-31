@@ -102,7 +102,7 @@ const BackendButton = ({
 );
 
 
-const CONNECTION_OPTION_ROW_CLS = 'rounded-md border border-border bg-muted/30 p-3';
+const CONNECTION_OPTION_ROW_CLS = 'rounded-md border border-border bg-muted/30 px-3 py-settings-block';
 
 const ConnectionBadge = ({
     state,
@@ -155,7 +155,7 @@ const renderDropboxPanel = ({
     | 'onTestDropboxConnection'
     | 't'
 >) => (
-    <div className="space-y-3">
+    <div className="space-y-settings-block">
         <SettingField settingsKey="dropboxAppKey" title={t.dropboxAppKey} description={t.dropboxAppKeyHint}>
             {dropboxAuthInProgress && dropboxRedirectUri.trim() && (
                 <p className="text-xs text-muted-foreground">
@@ -216,7 +216,7 @@ const renderCalendarFeedPanel = ({
         settingsKey="calendarFeed"
         title={t.calendarFeed}
         description={t.calendarFeedDesc}
-        className="border-t border-border pt-3"
+        className="border-t border-border pt-settings-block"
     >
         {(controlId) => (
             <>
@@ -311,7 +311,7 @@ const renderSelfHostedCloudPanel = ({
     | 'cloudTestState'
     | 't'
 > & { cloudUrlError: boolean }) => (
-    <div className="space-y-3">
+    <div className="space-y-settings-block">
         <SettingField settingsKey="cloudUrl" title={t.cloudUrl}>
             {(controlId) => (
                 <>
@@ -459,7 +459,7 @@ const renderWebDavPanel = ({
     | 'webdavUrl'
     | 'webdavUsername'
 > & { webdavUrlError: boolean }) => (
-    <div className="space-y-3">
+    <div className="space-y-settings-block">
         <SettingField settingsKey="webdavUrl" title={t.webdavUrl}>
             {(controlId) => (
                 <>
@@ -705,7 +705,7 @@ export function SyncConfigurationSection({
 
     return (
         <section aria-label={t.syncBackend}>
-            <div className="bg-card border border-border rounded-lg p-4 space-y-4">
+            <div className="bg-card border border-border rounded-lg px-4 py-settings-row space-y-settings-row">
                 <a
                     href={getDocsGuideUrl('data-sync/', language)}
                     target="_blank"

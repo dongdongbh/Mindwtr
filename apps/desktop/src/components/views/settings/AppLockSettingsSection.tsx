@@ -87,7 +87,7 @@ export function AppLockSettingsSection({ t, availability }: AppLockSettingsSecti
                         </select>
                     </SettingRow>
                 )}
-                {message && <div role="status" className="px-4 pb-3 text-xs text-destructive">{message}</div>}
+                {message && <div role="status" className="px-4 pb-settings-block text-xs text-destructive">{message}</div>}
             </SettingsCard>
         </>
     );

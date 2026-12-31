@@ -164,13 +164,13 @@ export function SettingsSidebar({
                             onClick={() => onSelect(item.id)}
                             aria-current={isActive ? 'page' : undefined}
                             className={cn(
-                                "w-full flex items-start gap-2.5 px-3 py-2 rounded-lg text-left text-[13px] font-medium transition-colors",
+                                "w-full flex min-h-nav-row items-center gap-2.5 px-3 py-1 rounded-lg text-left text-[13px] font-medium transition-colors",
                                 isActive
                                     ? "bg-primary/10 text-primary"
                                     : "text-muted-foreground hover:bg-muted/60 hover:text-foreground",
                             )}
                         >
-                            <Icon className="w-4 h-4 flex-shrink-0 mt-0.5" />
+                            <Icon className="w-4 h-4 flex-shrink-0" />
                             <div className="min-w-0 flex-1">
                                 <div className="flex items-center gap-2">
                                     <span>{item.label}</span>

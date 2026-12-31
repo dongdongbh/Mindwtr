@@ -697,7 +697,7 @@ export function SettingsView({ initialPage, onboardingHintPage, onResumeOnboardi
             />
 
             <main className="min-w-0 flex-1 lg:max-w-[920px]" aria-busy={isPagePending}>
-              <div className={`space-y-6 ${LIST_END_GAP}`} data-list-end>
+              <div className={`space-y-section ${LIST_END_GAP}`} data-list-end>
                 <header className="flex min-h-8 items-center justify-between gap-4">
                   <div>
                     <h2 className="text-xl font-semibold tracking-tight">
@@ -707,7 +707,7 @@ export function SettingsView({ initialPage, onboardingHintPage, onResumeOnboardi
                 </header>
                 {onboardingHintContent ? (
                   <div
-                    className="flex items-start gap-3 rounded-lg border border-primary/30 bg-primary/10 px-4 py-3 text-sm text-foreground"
+                    className="flex items-start gap-3 rounded-lg border border-primary/30 bg-primary/10 px-4 py-settings-block text-sm text-foreground"
                     role="note"
                   >
                     <Info className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden="true" />

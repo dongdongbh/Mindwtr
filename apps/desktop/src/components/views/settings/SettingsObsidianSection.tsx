@@ -129,7 +129,7 @@ export function SettingsObsidianSection({
 
     return (
         <div className="bg-card border border-border rounded-lg">
-            <div className="p-4 flex items-start justify-between gap-4">
+            <div className="px-4 py-settings-row flex items-start justify-between gap-4">
                 <div className="min-w-0 flex-1 space-y-2">
                     <button data-settings-key="obsidianVault" data-settings-section="obsidianVault"
                         type="button"
@@ -161,7 +161,7 @@ export function SettingsObsidianSection({
                 />
             </div>
             {open && (
-                <div className="border-t border-border p-4 space-y-4">
+                <div className="border-t border-border px-4 py-settings-row space-y-settings-row">
                     <SettingField settingsKey="obsidianVaultPath" title={t.obsidianVaultPath}>
                         {(controlId) => (
                             <>
@@ -260,7 +260,7 @@ export function SettingsObsidianSection({
                         )}
                     </SettingField>
 
-                    <div className="space-y-3 rounded-lg border border-divider bg-muted/30 p-4">
+                    <div className="space-y-settings-block rounded-lg border border-divider bg-muted/30 px-4 py-settings-row">
                         <div className="space-y-1">
                             <div className="text-sm font-medium">{t.obsidianDataview}</div>
                             <p className="text-xs text-muted-foreground">{t.obsidianDataviewDesc}</p>
@@ -275,7 +275,7 @@ export function SettingsObsidianSection({
                         </SettingRow>
                     </div>
 
-                    <div className="space-y-3 rounded-lg border border-divider bg-muted/30 p-4">
+                    <div className="space-y-settings-block rounded-lg border border-divider bg-muted/30 px-4 py-settings-row">
                         <div className="space-y-1">
                             <div className="text-sm font-medium">{t.obsidianTaskNotes}</div>
                             <p className="text-xs text-muted-foreground">{t.obsidianTaskNotesDesc}</p>

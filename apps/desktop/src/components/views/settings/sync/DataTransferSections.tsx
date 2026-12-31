@@ -50,7 +50,7 @@ function TransferActionButton({
             data-settings-key={settingsKey}
             onClick={onClick}
             disabled={disabled}
-            className="flex w-full items-center justify-between gap-4 px-4 py-3 text-left transition-colors hover:bg-muted/50 disabled:cursor-not-allowed disabled:opacity-50"
+            className="flex w-full items-center justify-between gap-4 px-4 py-settings-block text-left transition-colors hover:bg-muted/50 disabled:cursor-not-allowed disabled:opacity-50"
         >
             <div>
                 <div className="text-sm font-medium text-foreground">{label}</div>
@@ -160,7 +160,7 @@ export function ImportSection({
                 href={getDocsGuideUrl('import/', language)}
                 target="_blank"
                 rel="noreferrer"
-                className="flex items-center gap-1 px-4 py-3 text-sm font-medium text-primary hover:underline"
+                className="flex items-center gap-1 px-4 py-settings-block text-sm font-medium text-primary hover:underline"
             >
                 {t.importSetupGuideTitle}
                 <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />

@@ -300,7 +300,7 @@ Source: `apps/desktop/src` (Tauri + React). Labels come from `packages/core/src/
 - Shortcuts: `Ctrl+Shift+D` toggles details, `Ctrl+Shift+C` toggles density (`Cmd` on macOS).
 - Code: `apps/desktop/src/components/views/list/list-toolbar.tsx`, `apps/desktop/src/lib/density.ts`
 - Checks: `e2e/desktop-direct-controls.spec.ts`, `e2e/list-density-layout.spec.ts`, `e2e/desktop-spacing.spec.ts`, `apps/desktop/src/components/views/list/list-toolbar.test.tsx`
-- Notes: A task row is 60, 46 or 36 px high (comfortable, compact, condensed), and 80, 64 or 52 px with a line of details. The density sits as `data-density` on the root element; the sizes are variables in `apps/desktop/src/index.css`. A status badge that repeats the list (the status of the list, or Next in Focus) stays hidden until the pointer or the keyboard is on the row.
+- Notes: A task row is 60, 46 or 36 px high (comfortable, compact, condensed), and 80, 64 or 52 px with a line of details. Settings follows the same density (#1734): the space above and below a setting is 16, 9 or 8 px (`settings-row`), 12 or 8 px in small blocks (`settings-block`, both in `apps/desktop/tailwind.config.js`), and the page buttons of Settings are as high as the sidebar rows. The density sits as `data-density` on the root element; the sizes are variables in `apps/desktop/src/index.css`. A status badge that repeats the list (the status of the list, or Next in Focus) stays hidden until the pointer or the keyboard is on the row.
 
 ## Group by due date
 

@@ -71,7 +71,7 @@ export function ArchiveRetentionSection({ t }: { t: SettingsSyncLabels }) {
                 open={open}
                 onToggle={() => setOpen((prev) => !prev)}
             >
-                <div className="space-y-3 p-4 text-sm">
+                <div className="space-y-settings-block px-4 py-settings-row text-sm">
                     <p className="text-muted-foreground">{t.archiveRetentionDesc}</p>
                     <p className="text-muted-foreground">{t.archiveRetentionSafety}</p>
                     <div className="flex flex-wrap items-end gap-2">

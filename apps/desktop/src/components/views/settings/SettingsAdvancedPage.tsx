@@ -91,7 +91,7 @@ export function SettingsAdvancedPage({
     const errorText = localApiPortError || localApiStatus.error || '';
 
     return (
-        <div className="space-y-5">
+        <div className="space-y-section">
             <SettingsDisclosureCard
                 sectionKey="keyboardAndWindow"
                 settingsKey={null}
@@ -197,12 +197,12 @@ export function SettingsAdvancedPage({
                     </SettingRow>
                 )}
                 {localApiStatus.enabled && (
-                    <div className="px-4 py-3 text-xs text-muted-foreground">
+                    <div className="px-4 py-settings-block text-xs text-muted-foreground">
                         {t.localApiSecurityNote}
                     </div>
                 )}
                 {errorText && (
-                    <div className="px-4 py-3 text-xs text-destructive">
+                    <div className="px-4 py-settings-block text-xs text-destructive">
                         {errorText}
                     </div>
                 )}
@@ -229,7 +229,7 @@ export function SettingsAdvancedPage({
                                 aria-expanded={networkProxyOpen}
                                 data-settings-key="networkProxyUrl"
                                 data-settings-section="network"
-                                className="flex w-full items-center justify-between gap-4 p-4 text-left"
+                                className="flex w-full items-center justify-between gap-4 px-4 py-settings-row text-left"
                             >
                                 <div className="min-w-0">
                                     <div className="text-sm font-medium">{t.networkProxyUrl}</div>
@@ -244,7 +244,7 @@ export function SettingsAdvancedPage({
                                 )}
                             </button>
                             {networkProxyOpen && (
-                                <div className="border-t border-divider px-4 py-3 space-y-2">
+                                <div className="border-t border-divider px-4 py-settings-block space-y-2">
                                     <div className="flex flex-col gap-2 sm:flex-row">
                                         <input
                                             aria-label={t.networkProxyUrl}

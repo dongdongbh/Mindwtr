@@ -187,8 +187,8 @@ export function SyncStatusSection({
 
     return (
         <section aria-label={t.syncPreferences}>
-            <div className="bg-card border border-border rounded-lg p-4 space-y-4">
-                <div className="space-y-3">
+            <div className="bg-card border border-border rounded-lg px-4 py-settings-row space-y-settings-row">
+                <div className="space-y-settings-block">
                     <button data-settings-key="syncPreferences"
                         type="button"
                         onClick={() => setSyncOptionsOpen((prev) => !prev)}
@@ -202,7 +202,7 @@ export function SyncStatusSection({
                         {syncOptionsOpen ? <ChevronDown className="w-4 h-4 text-muted-foreground shrink-0" /> : <ChevronRight className="w-4 h-4 text-muted-foreground shrink-0" />}
                     </button>
                     {syncOptionsOpen && (
-                        <div className="space-y-3">
+                        <div className="space-y-settings-block">
                             {renderSyncToggle('appearance', t.syncPreferenceAppearance)}
                             {renderSyncToggle('language', t.syncPreferenceLanguage)}
                             {renderSyncToggle('gtd', t.syncPreferenceGtd)}
@@ -244,7 +244,7 @@ export function SyncStatusSection({
                     className="pt-2"
                 />
 
-                <div className="pt-3 text-xs text-muted-foreground space-y-1">
+                <div className="pt-settings-block text-xs text-muted-foreground space-y-1">
                     <div>
                         {t.lastSync}: {lastSyncDisplay}
                         {lastSyncStatus === 'success' && ` • ${t.lastSyncSuccess}`}
@@ -327,7 +327,7 @@ export function SyncStatusSection({
                             )}
                         </div>
                     )}
-                    <div className="pt-3 space-y-1">
+                    <div className="pt-settings-block space-y-1">
                         <button data-settings-key="recoverySnapshots"
                             type="button"
                             onClick={() => setSnapshotsOpen((prev) => !prev)}
