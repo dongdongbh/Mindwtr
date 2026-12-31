@@ -716,13 +716,14 @@ export interface TaskStore {
     addTask: (
         title: string,
         initialProps?: Partial<Task>,
-        options?: { captureId: string },
+        options?: { captureId?: string; personAtNextLoad?: boolean },
     ) => Promise<StoreActionResult>;
 
     addTasks: (items: Array<{
         title: string;
         initialProps?: Partial<Task>;
         captureId?: string;
+        personAtNextLoad?: boolean;
     }>) => Promise<StoreActionResult>;
     commitPreparedVoiceRows: (prepared: Exclude<import('./native-voice-prepared').NativeVoicePrepared, { kind: 'settings' }>,
         authority: PreparedAreaAuthority) => Promise<PreparedTaskEditResult>;

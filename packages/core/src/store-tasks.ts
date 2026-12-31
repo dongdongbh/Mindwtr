@@ -1177,7 +1177,7 @@ export function createTaskActions({ set, get, getStorage, debouncedSave, flushPe
     addTask: async (
         title: string,
         initialProps?: Partial<Task>,
-        options?: { captureId: string },
+        options?: { captureId?: string; personAtNextLoad?: boolean },
     ) => {
         const trimmedTitle = typeof title === 'string' ? title.trim() : '';
         if (!trimmedTitle) {
@@ -1188,7 +1188,7 @@ export function createTaskActions({ set, get, getStorage, debouncedSave, flushPe
         const result = await get().addTasks([{
             title: trimmedTitle,
             initialProps,
-            ...(options ? { captureId: options.captureId } : {}),
+            ...options,
         }]);
         if (!result.success) return result;
         return actionOk({ id: result.ids?.[0] });
@@ -1199,6 +1199,7 @@ export function createTaskActions({ set, get, getStorage, debouncedSave, flushPe
         title: string;
         initialProps?: Partial<Task>;
         captureId?: string;
+        personAtNextLoad?: boolean;
     }>) => {
         const changeAt = Date.now();
         const hasInvalidCaptureId = items.some(({ captureId }) => (
@@ -1212,6 +1213,7 @@ export function createTaskActions({ set, get, getStorage, debouncedSave, flushPe
             title: typeof item.title === 'string' ? item.title.trim() : '',
             initialProps: item.initialProps ?? {},
             captureId: item.captureId?.toLowerCase(),
+            personAtNextLoad: item.personAtNextLoad === true,
         })).filter((item) => item.title.length > 0);
         if (normalizedItems.length === 0) return actionOk({ ids: [] });
 
@@ -1235,6 +1237,7 @@ export function createTaskActions({ set, get, getStorage, debouncedSave, flushPe
         const nextAllTasks = [...currentState._allTasks];
         const knownTaskIds = new Set(currentState._allTasks.map((task) => task.id));
         const newTasks: Task[] = [];
+        const tasksNamingPeopleNow: Task[] = [];
         const resultIds: string[] = [];
         let creationContext: {
             deviceState: ReturnType<typeof ensureDeviceId>;
@@ -1278,6 +1281,7 @@ export function createTaskActions({ set, get, getStorage, debouncedSave, flushPe
             creationContext.focusedCount = built.focusedCount;
 
             newTasks.push(newTask);
+            if (!item.personAtNextLoad) tasksNamingPeopleNow.push(newTask);
             nextAllTasks.push(newTask);
             knownTaskIds.add(newTask.id);
             resultIds.push(newTask.id);
@@ -1307,7 +1311,7 @@ export function createTaskActions({ set, get, getStorage, debouncedSave, flushPe
         set((state) => {
             const settings = retainTaxonomyEffects(completedCreationContext.deviceState.updated
                 ? completedCreationContext.deviceState.settings : state.settings, newTasks.map((after) => ({ after })));
-            const people = addMissingPeople(state._allPeople, newTasks, now, completedCreationContext.deviceState.deviceId);
+            const people = addMissingPeople(state._allPeople, tasksNamingPeopleNow, now, completedCreationContext.deviceState.deviceId);
             persist(set, debouncedSave, state, {
                 tasks: nextAllTasks,
                 people,

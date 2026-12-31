@@ -77,6 +77,19 @@ describe('a new name on a task', () => {
         expect(visibleNames()).toEqual(['Ada', 'Bo']);
     });
 
+    it('waits for the next load when the caller may only write the task', async () => {
+        await start();
+        await store().addTask('Call', { assignedTo: 'Ada' }, { personAtNextLoad: true });
+        await flushPendingSave();
+        expect(stored.tasks.map((task) => task.assignedTo)).toEqual(['Ada']);
+        expect([visibleNames(), stored.people]).toEqual([[], []]);
+
+        await store().fetchData();
+        await flushPendingSave();
+        expect(visibleNames()).toEqual(['Ada']);
+        expect(stored.people!.map((person) => person.name)).toEqual(['Ada']);
+    });
+
     it('from an edit is saved together with the task', async () => {
         await start();
         const { id } = await store().addTask('Call');

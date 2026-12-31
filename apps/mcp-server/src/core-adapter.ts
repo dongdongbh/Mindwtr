@@ -18,7 +18,7 @@ type CoreStore = {
     _allAreas: Area[];
     _allPeople: Person[];
     fetchData: (options?: { throwOnError?: boolean }) => Promise<void>;
-    addTask: (title: string, initialProps?: Partial<Task>) => Promise<CoreActionResult>;
+    addTask: (title: string, initialProps?: Partial<Task>, options?: { personAtNextLoad?: boolean }) => Promise<CoreActionResult>;
     updateTask: (id: string, updates: Partial<Task>) => Promise<CoreActionResult>;
     deleteTask: (id: string) => Promise<CoreActionResult>;
     restoreTask: (id: string) => Promise<CoreActionResult>;
@@ -363,7 +363,7 @@ export const createCorePersistenceService = (
         'create task',
         async (state) => {
           before = new Set(state._allTasks.map((task) => task.id));
-          return state.addTask(title, props);
+          return state.addTask(title, props, { personAtNextLoad: true });
         },
         () => core.useTaskStore.getState()._allTasks.find((task) => !before.has(task.id)),
         'Failed to locate newly created task.',
