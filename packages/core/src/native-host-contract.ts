@@ -3890,6 +3890,7 @@ type InboxProcessingEntry = {
     answers: ProcessInboxAnswers;
     draft: ProcessInboxDraft;
     projectUnavailable: 'none' | 'untold' | 'told';
+    closedProjectId: string | null;
 
     taskRevision: string;
 
@@ -4026,6 +4027,7 @@ function createInboxProcessingMethods(deps: InboxProcessingDeps) {
         entry.answers = { ...INITIAL_PROCESS_INBOX_ANSWERS };
         entry.draft = createProcessInboxDraft(task, processInboxDefaultAreaId());
         entry.projectUnavailable = 'none';
+        entry.closedProjectId = null;
         entry.taskRevision = inboxTaskRevision(task);
         entry.base = task;
         return true;
@@ -4046,14 +4048,20 @@ function createInboxProcessingMethods(deps: InboxProcessingDeps) {
         if (!canProcessInboxFileIntoProject(projectId, task, _allProjects)) {
             entry.draft = { ...entry.draft, projectId: null, sectionId: null };
             entry.projectUnavailable = 'untold';
+            entry.closedProjectId = projectId;
         } else if (!isProcessInboxSectionOpen(sectionId, projectId, sections)) {
             entry.draft = { ...entry.draft, sectionId: null };
+        }
+        if (entry.closedProjectId && canProcessInboxFileIntoProject(entry.closedProjectId, task, _allProjects)) {
+            entry.projectUnavailable = 'none';
+            entry.closedProjectId = null;
         }
     };
 
     const chooseProject = (entry: InboxProcessingEntry, projectId: string | null) => {
         entry.draft = applyProcessInboxDraftEdit(entry.draft, { type: 'selectProject', value: projectId }, context().plan);
         entry.projectUnavailable = 'none';
+        entry.closedProjectId = null;
     };
 
     const tellProjectUnavailable = (entry: InboxProcessingEntry, kind: ProcessInboxCommitKind | 'convert'): ProcessInboxNotice | null => {
@@ -4424,6 +4432,7 @@ function createInboxProcessingMethods(deps: InboxProcessingDeps) {
                 answers: resume?.answers ?? { ...INITIAL_PROCESS_INBOX_ANSWERS },
                 draft: resume?.draft ?? createProcessInboxDraft(first, processInboxDefaultAreaId()),
                 projectUnavailable: 'none',
+                closedProjectId: null,
                 suggestionRevision: resume?.suggestionRevision ?? 0,
                 taskRevision: inboxTaskRevision(resume?.opened ?? first),
                 base: resume?.opened ?? first,

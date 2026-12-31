@@ -401,6 +401,7 @@ export function useInboxProcessingController({
     ]);
 
     const [projectUnavailable, setProjectUnavailable] = useState<'none' | 'untold' | 'told'>('none');
+    const closedProjectIdRef = useRef('');
     const projectUnavailableLine = projectUnavailable === 'none' ? null : t('process.projectUnavailable');
     const storedProjects = useTaskStore((state) => state._allProjects);
     const canFileIntoDraftProject = useCallback((task: Task, stored: readonly Project[]) => (
@@ -423,8 +424,12 @@ export function useInboxProcessingController({
             return;
         }
         if (!canFileIntoDraftProject(processingTask, storedProjects)) {
+            closedProjectIdRef.current = draft.projectId;
             setField('projectId', '');
             setProjectUnavailable('untold');
+        } else if (projectUnavailable !== 'none' && !draft.projectId
+            && canProcessInboxFileIntoProject(closedProjectIdRef.current, processingTask, [...storedProjects, ...projects])) {
+            setProjectUnavailable('none');
         }
         if (!isProcessInboxSectionOpen(draft.sectionId, draft.projectId, sections)) setField('sectionId', '');
         if (!isProcessInboxAreaOpen(draft.areaId, [...storedAreas, ...areas])) setField('areaId', '');
@@ -436,6 +441,8 @@ export function useInboxProcessingController({
         draft.sectionId,
         draftPlaceClosedAfterSyncedMove,
         processingTask,
+        projectUnavailable,
+        projects,
         sections,
         setField,
         storedAreas,
@@ -475,7 +482,10 @@ export function useInboxProcessingController({
                 && !draftPlaceClosedAfterSyncedMove(_tasksById.get(processingTask.id) ?? processingTask, { projects: stored, areas: _allAreas });
         const untold = projectUnavailable === 'untold' && !options.projectChosenNow && decision.type !== 'skip';
         if (decision.type !== 'discard' && (closed || untold)) {
-            if (closed) setField('projectId', '');
+            if (closed) {
+                closedProjectIdRef.current = (options.projectChosenNow ? chosenId : draft.projectId) ?? '';
+                setField('projectId', '');
+            }
             setProjectUnavailable('told');
             showToast(t('process.projectUnavailable'), 'info', 6000);
             return false;

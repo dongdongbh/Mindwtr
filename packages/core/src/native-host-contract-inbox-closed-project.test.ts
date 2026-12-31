@@ -147,6 +147,34 @@ describe.each([['direct', false], ['prepared', true]] as const)('Process Inbox w
         expect(savedTask().projectId).toBeUndefined();
     });
 
+    it.each(['untold', 'told'])('removes the line when Undo brings the deleted project back, without choosing it again (%s)', async (line) => {
+        const flow = chosen();
+        await flow.choose('next');
+        expect(await useTaskStore.getState().deleteProject('p1')).toMatchObject({ success: true });
+        if (line === 'told') await flow.choose('fileIt');
+        else flow.step({});
+        expect(flow.view.project).toMatchObject({ unavailable: UNAVAILABLE });
+        expect(await useTaskStore.getState().restoreProject('p1')).toMatchObject({ success: true });
+        flow.step({});
+
+        expect(flow.view.project).toMatchObject({ current: null });
+        expect(flow.view.project).not.toHaveProperty('unavailable');
+        flow.step({ edit: { type: 'selectProject', value: 'p1' } });
+        expect((await flow.choose('fileIt')).notice).toBeNull();
+        expect(savedTask()).toMatchObject({ status: 'next', title: 'Typed title', projectId: 'p1' });
+    });
+
+    it('keeps the line while another project comes back', async () => {
+        const flow = chosen();
+        await flow.choose('next');
+        await useTaskStore.getState().deleteProject('p2');
+        await useTaskStore.getState().deleteProject('p1');
+        flow.step({});
+        await useTaskStore.getState().restoreProject('p2');
+        flow.step({});
+        expect(flow.view.project).toMatchObject({ current: null, unavailable: UNAVAILABLE });
+    });
+
     it('shows the line when the deleted project is no longer stored at all', async () => {
         const flow = chosen();
         await flow.choose('next');

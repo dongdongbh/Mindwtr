@@ -1348,6 +1348,19 @@ describe('useInboxProcessingController when the chosen project closes', () => {
         expect(messages()).toEqual(['process.projectUnavailable']);
     });
 
+    it.each(['untold', 'told'])('removes the line when Undo brings the project back, without choosing it again (%s)', async (line) => {
+        const { result, updateTask } = await open();
+        act(() => setProjects([project('p-work', { deletedAt: at }), project('p-home')]));
+        if (line === 'told') await act(async () => { await result.current.wizardProps.handleConfirmReference(); });
+        expect(result.current.wizardProps.projectUnavailable).toBe('process.projectUnavailable');
+        act(() => setProjects([project('p-work'), project('p-home', { deletedAt: at })]));
+
+        expect(result.current.wizardProps.projectUnavailable).toBeNull();
+        expect(result.current.wizardProps.draft.projectId).toBe('');
+        await act(async () => { await result.current.wizardProps.handleConfirmReference(); });
+        expect(updateTask).toHaveBeenCalledTimes(1);
+    });
+
     it('removes the line when the user selects another project', async () => {
         const { result } = await open();
         act(() => setProjects([project('p-work', { status: 'archived' }), project('p-home')]));
