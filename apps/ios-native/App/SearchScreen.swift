@@ -249,6 +249,7 @@ struct SearchScreen: View {
                 .buttonStyle(.plain).disabled(!model.searchActionsEnabled)
                 .accessibilityLabel(row.object("meta").text("accessibilityLabel").isEmpty
                     ? row.text("title") : row.object("meta").text("accessibilityLabel"))
+                .accessibilityValue(row.text("status") == "reference" ? "" : row.text("projectTitle"))
                 .accessibilityIdentifier("search-task-" + row.text("id"))
                 .modifier(OpenTaskTrait(model: model, id: row.text("id")))
             } else { taskText(row) }
@@ -268,7 +269,7 @@ struct SearchScreen: View {
         VStack(alignment: .leading, spacing: 2) {
             highlightedTitle(row).rnFont(16, .medium)
             Text(model.label("search.resultTask") + (row.text("projectTitle").isEmpty
-                 ? "" : " • " + model.label("search.inProjectSuffix")))
+                 ? "" : " • " + row.text("projectTitle")))
                 .rnFont(12).foregroundStyle(palette.secondary)
             let date = row.object("date")
             if !date.isEmpty {

@@ -69,7 +69,7 @@ val LABEL_KEYS = listOf(
 
     "search.title", "search.placeholder", "filters.label", "search.saveSearch", "search.saveSearchPrompt", "search.helpOperators",
     "search.showingFirst", "search.hiddenCompletedMatches", "search.noResults", "search.resultTask", "search.resultProject",
-    "search.inProjectSuffix", "review.markDone",
+    "review.markDone",
 
     "inbox.processButton", "projects.allAreas", "common.loading", "taskEdit.projectLabel", "task.aria.action",
 

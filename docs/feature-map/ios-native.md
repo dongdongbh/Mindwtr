@@ -277,9 +277,9 @@ RN's App Intents and Siri code lives in `apps/mobile`; this client compiles only
 - Reach: Search icon in the screen header. Save the query as a named search. Menu › Saved Searches opens one.
 - Selectors: `search-input`, `search-clear`, `search-close`, `search-filters-open`, `search-save-open`, `saved-search-query`, `saved-search-sort`, `saved-search-group-by-` (+ choice), `saved-search-group-` (+ group id), `saved-search-delete`, `saved-search-write-name`, `saved-search-write-confirm`
 - Code: `apps/ios-native/App/SearchScreen.swift`, `apps/ios-native/App/SavedSearchScreen.swift`
-- Checks: `apps/ios-native/App/UITests/FoundationUITests.swift` (testSearchHeader…, testSavedSearch…), `apps/ios-native/Tests/MindwtrNativeCoreTests/CoreHostTests.swift` (testSavedSearchGroupPersistsAcrossHostRestartAndNoGroupingRemovesIt), `packages/core/src/native-host-contract-saved-search.test.ts`
+- Checks: `apps/ios-native/App/UITests/FoundationUITests.swift` (testSearchHeader…, testSearchNamesTheProjectOfEachTask…, testSavedSearch…), `apps/ios-native/Tests/MindwtrNativeCoreTests/CoreHostTests.swift` (testSavedSearchGroupPersistsAcrossHostRestartAndNoGroupingRemovesIt), `packages/core/src/native-host-contract-saved-search.test.ts`
 - Grouping (#1621): Sort · Group opens one sheet with the sort and the grouping of this saved search: No grouping, Due date, Context, Area, Project, Tags. Due date shows Overdue, Today, Tomorrow, one heading for each later day, and No due date last. A task with two contexts or tags stands in both groups. The headings do not fold.
-- Notes: Saving an exact query that already has a saved search opens that search and does not rename it.
+- Notes: A task result names its project under the title ("Task • Home"), and VoiceOver reads it after the title (#1737). Saving an exact query that already has a saved search opens that search and does not rename it.
 
 ## Projects
 

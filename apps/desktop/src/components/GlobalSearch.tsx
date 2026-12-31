@@ -395,6 +395,10 @@ export function GlobalSearch({ onNavigate, defaultIncludeCompleted = false }: Gl
         }
     };
 
+    const projectTitleOf = (result: (typeof results)[number]) => (
+        result.type === 'task' ? projectMap.get((result.item as SearchTaskResult).projectId ?? '')?.title : undefined
+    );
+
     const handleSelect = (result: { type: 'project'; item: SearchProjectResult } | { type: 'task'; item: SearchTaskResult }) => {
 
 
@@ -864,9 +868,9 @@ export function GlobalSearch({ onNavigate, defaultIncludeCompleted = false }: Gl
                             <span className="truncate font-medium">
                                 {renderHighlighted(result.item.title)}
                             </span>
-                            <span className="truncate text-xs text-muted-foreground">
+                            <span className="truncate text-xs text-muted-foreground" title={projectTitleOf(result)}>
                                 {result.type === 'project' ? t('search.resultProject') : t('search.resultTask')}
-                                {result.type === 'task' && (result.item as SearchTaskResult).projectId ? ` • ${t('search.inProjectSuffix')}` : ''}
+                                {projectTitleOf(result) ? ` • ${projectTitleOf(result)}` : ''}
                             </span>
                         </div>
 

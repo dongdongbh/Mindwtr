@@ -116,11 +116,14 @@ private fun JSONArray.segments(): List<Pair<String, Boolean>> = List(length()) {
 
 
 data class SearchTask(
-    val id: String, val title: String, val segments: List<Pair<String, Boolean>>, val inProject: Boolean, val cancelled: Boolean,
+    val id: String, val title: String, val segments: List<Pair<String, Boolean>>, val projectTitle: String?, val cancelled: Boolean,
     val canComplete: Boolean, val dateTone: String?, val dateLabel: String?, val editor: Boolean, val route: String?, val projectId: String?,
 
     val taskRevision: String,
 )
+
+internal fun searchTaskDetail(kind: String, projectTitle: String?): String = if (projectTitle.isNullOrEmpty()) kind else "$kind • $projectTitle"
+
 data class SearchProject(val id: String, val title: String, val segments: List<Pair<String, Boolean>>)
 
 
@@ -141,7 +144,7 @@ class SearchView(
                     val row = tasks.getJSONObject(index)
                     val tap = row.getJSONObject("tap")
                     val date = if (row.isNull("date")) null else row.getJSONObject("date")
-                    SearchTask(row.getString("id"), row.getString("title"), row.getJSONArray("titleSegments").segments(), !row.isNull("projectTitle"),
+                    SearchTask(row.getString("id"), row.getString("title"), row.getJSONArray("titleSegments").segments(), if (row.isNull("projectTitle")) null else row.getString("projectTitle"),
                         row.getBoolean("cancelled"), row.getBoolean("canComplete"), date?.getString("tone"), date?.getString("label"), tap.getString("kind") == "editor",
                         tap.optString("route").ifEmpty { null }, if (tap.isNull("projectId")) null else tap.optString("projectId").ifEmpty { null },
                         row.optString("taskRevision"))
@@ -241,7 +244,7 @@ fun SearchScreen(model: InboxViewModel, state: SearchState) = with(model) {
                     val route = task.route?.let(SEARCH_ROUTES::get)
 
                     val listed = task.route?.takeIf(::isMenuRoute)
-                    val subtitle = if (task.inProject) "${t("search.resultTask")} • ${t("search.inProjectSuffix")}" else t("search.resultTask")
+                    val subtitle = searchTaskDetail(t("search.resultTask"), task.projectTitle)
                     val dateColor = when (task.dateTone) { "danger" -> c.danger; "warning" -> c.warning; else -> c.secondaryText }
 
                     val opens = task.editor || route != null || listed != null

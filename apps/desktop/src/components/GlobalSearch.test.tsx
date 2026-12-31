@@ -799,6 +799,39 @@ describe('GlobalSearch', () => {
         });
     });
 
+    it('names the project of each task, so equal titles can be told apart (#1737)', async () => {
+        const project = (id: string, title: string): Project => ({
+            id, title, status: 'active', color: '#2563eb', order: 0, tagIds: [], createdAt: now, updatedAt: now,
+        });
+        const review = (id: string, projectId?: string): Task => ({
+            id, title: 'Review documents', status: 'next', tags: [], contexts: [], projectId, createdAt: now, updatedAt: now,
+        });
+        useTaskStore.setState({
+            _allTasks: [review('at-home', 'home'), review('at-work', 'work'), review('loose'), review('lost', 'deleted-project')],
+            _allProjects: [project('home', 'Home'), project('work', 'Work')],
+            projects: [project('home', 'Home'), project('work', 'Work')],
+            settings: {},
+        });
+        render(
+            <LanguageProvider>
+                <GlobalSearch onNavigate={vi.fn()} />
+            </LanguageProvider>
+        );
+        await act(async () => {
+            window.dispatchEvent(new Event('mindwtr:open-search'));
+            await vi.advanceTimersByTimeAsync(50);
+        });
+        await act(async () => {
+            fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Review documents' } });
+            await vi.advanceTimersByTimeAsync(200);
+        });
+
+        const details = Array.from(document.querySelectorAll('[data-search-index]'))
+            .map((row) => row.textContent?.replace('Review documents', '').replace('↵', ''));
+        expect(details.sort()).toEqual(['Task', 'Task', 'Task • Home', 'Task • Work']);
+        expect(screen.getByText('Task • Home').getAttribute('title')).toBe('Home');
+    });
+
     it('offers a button to include hidden Done and Archived matches and keeps input focus', async () => {
         render(
             <LanguageProvider>

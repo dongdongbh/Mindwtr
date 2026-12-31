@@ -4990,6 +4990,27 @@ final class FoundationUITests: XCTestCase {
     func testSearchHeaderLargest() { searchHeaderFlow(seed: scheduledTaskSeed(133), stacked: true) }
     func testSearchHeaderGerman() { searchHeaderFlow(seed: scheduledTaskSeed(133, settings: ["language": "de"]), stacked: false) }
 
+    func testSearchNamesTheProjectOfEachTask() { searchProjectNamesFlow() }
+    func testSearchNamesTheProjectOfEachTaskLargestText() { searchProjectNamesFlow() }
+
+    private func searchProjectNamesFlow() {
+        let title = "Review documents"
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seedDocument(
+            tasks: [seedTask("at-home", title, status: "next", ["projectId": "home"]), seedTask("at-work", title, status: "next", ["projectId": "work"]),
+                    seedTask("loose", title, status: "next")],
+            projects: [seedProject("home", "Home"), seedProject("work", "Work")]))]
+        app.launch(); boardTap(app, "search-open")
+        let input = app.textFields["search-input"]; boardEnabled(input)
+        input.tap(); input.typeText(title)
+        for (id, project) in [("at-home", "Home"), ("at-work", "Work"), ("loose", "")] {
+            let row = app.buttons["search-task-" + id]
+            XCTAssertTrue(row.waitForExistence(timeout: 15))
+            XCTAssertTrue(row.label.hasPrefix(title)); XCTAssertEqual(row.value as? String ?? "", project)
+        }
+        let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = "Search project names"; shot.lifetime = .keepAlways; add(shot)
+        app.terminate()
+    }
+
     private func searchHeaderFlow(seed: String, stacked: Bool) {
         let app = uiApp(); app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seed)]
         app.launch(); boardTap(app, "search-open")

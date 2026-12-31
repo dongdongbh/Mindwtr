@@ -251,9 +251,9 @@ Every alert (questions, notices and errors) uses `ThemedAlert`, the native copy 
 - Shortcuts: Link `mindwtr-native-dev:///global-search?q=…`.
 - Selectors: `global-search`, `search-result`
 - Code: `apps/android-native/android/app/src/main/java/tech/dongdongbh/mindwtr/pilot/SearchScreen.kt`
-- Checks: `apps/android-native/scripts/check-search-device.mjs`, `apps/android-native/android/app/src/test/java/tech/dongdongbh/mindwtr/pilot/ProjectReturnTest.kt`
+- Checks: `apps/android-native/scripts/check-search-device.mjs`, `apps/android-native/android/app/src/test/java/tech/dongdongbh/mindwtr/pilot/ProjectReturnTest.kt`, `apps/android-native/android/app/src/test/java/tech/dongdongbh/mindwtr/pilot/SearchTaskDetailTest.kt`
 - Screen reader: in the filters sheet, tokens, include and status are checkboxes, because they combine; due date, scope and area are radio buttons. A filter shown above the results is a button that removes it. Only the main tabs, the Archive segments and the History tabs are tabs.
-- Notes: A task result opens the editor over the search. Its row on the list beneath is outlined for 3.5 seconds. A project result opens the project; Back returns to the search with its query, results and scroll position, as in RN. Closing a task result's editor keeps the scroll position too. This return survives rotation and process restore.
+- Notes: A task result names its project under the title ("Task • Home"), so tasks with the same title can be told apart (#1737). It opens the editor over the search. Its row on the list beneath is outlined for 3.5 seconds. A project result opens the project; Back returns to the search with its query, results and scroll position, as in RN. Closing a task result's editor keeps the scroll position too. This return survives rotation and process restore.
 
 ## Saved searches
 
