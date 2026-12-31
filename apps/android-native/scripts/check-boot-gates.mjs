@@ -772,6 +772,8 @@ assert.doesNotMatch(captureTitleField, /\bcoreHost\(/);
 assert.match(model, /internal suspend fun captureAutocomplete\(text: String, caret: Int, selectionEnd: Int\): JSONObject\? \{\s+val runtime = host \?: return null\s+val input = JSONObject\(\)\.put\("text", text\)\.put\("caret", caret\)\.put\("selectionEnd", selectionEnd\)\.toString\(\)\s+delay\(120\)\s+return runCatching \{ withContext\(Dispatchers\.IO\) \{ runtime\.quickCaptureAutocomplete\(input\) \} \}\.getOrNull\(\)/);
 assert.match(captureUi, /private fun NoteField\([\s\S]{0,1200}keyboardOptions = KeyboardOptions\(capitalization = KeyboardCapitalization\.Sentences\)/);
 const captureModalUi = source('CaptureModal.kt');
+assert.match(captureModalUi, /val label = t\("task\.destination"\) \+ ": " \+ destination\.getString\("label"\)[\s\S]{0,260}\.control\(label, "capture-modal-destination"[\s\S]{0,260}Icon\(destinationIcon\(destination\)[^\n]*\n\s+Text\(destinationText\(destination, t\("task\.destination"\)\)/,
+    'the shared-text window says only Destination while nothing is chosen, and TalkBack hears the full phrase');
 const captureModalModel = source('CaptureModalModel.kt');
 
 
@@ -1015,7 +1017,7 @@ for (const [file, opener] of [['TaskRowView.kt', /private fun DatesSheet[\s\S]{0
         'RN wraps its flex: 1 title input in a column, so Yoga keeps it at its 44 dp minHeight and the text scrolls inside');
     assert.match(capture, /\}\.fillMaxWidth\(\)\.height\(LocalDensity\.current\.grownWithText\(24\.dp, 15\.sp\) \+ 20\.dp\)\.clip\(shape\)\.background\(c\.inputBg\)/, 'the capture title field stays 44 dp at normal text size, holds one whole line at large text and scrolls a long title');
     assert.doesNotMatch(capture, /heightIn\(min = 44\.dp, max = 120\.dp\)/, 'the capture title field does not grow with its text');
-    assert.match(capture, /Row\(Modifier\.padding\(top = 8\.dp\)\) \{\s+OptionChip\(Lucide\.Folder,[^\n]*\n[^\n]*fill = false,/, 'the Destination chip fits its text, as RN\'s destinationChip (alignSelf flex-start) does');
+    assert.match(capture, /Row\(Modifier\.padding\(top = 8\.dp\)\) \{\s+OptionChip\(destinationIcon\(destination\), destinationText\(destination, t\("task\.destination"\)\),\n\s+t\("task\.destination"\) \+ ": " \+ destination\.getString\("accessibilityLabel"\)[^\n]*fill = false,/, 'the Destination chip says only Destination while nothing is chosen, TalkBack hears the full phrase, and the chip fits its text, as RN\'s destinationChip (alignSelf flex-start) does');
     const focus = source('FocusControls.kt');
     const viewOptions = focus.slice(focus.indexOf('private fun ViewOptionsSheet('), focus.indexOf('private fun FocusFilterSheet('));
     assert.equal(viewOptions.match(/GrowingChipRows\(/g)?.length, 3, 'Focus View options lays out its Sort, Group and Details chips as RN\'s growing FilterChips');

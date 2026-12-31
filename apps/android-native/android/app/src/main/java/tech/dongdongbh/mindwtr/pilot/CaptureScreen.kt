@@ -371,7 +371,7 @@ fun CapturePopup(model: InboxViewModel, draft: CaptureDraft) = with(model) {
                 }
                 RecordingRows(voice.state)
                 view.optJSONObject("destination")?.let { destination -> Row(Modifier.padding(top = 8.dp)) {
-                    OptionChip(Lucide.Folder, t("task.destination") + ": " + destination.getString("label"),
+                    OptionChip(destinationIcon(destination), destinationText(destination, t("task.destination")),
                         t("task.destination") + ": " + destination.getString("accessibilityLabel"), !locked, fill = false,
                         iconTint = if (destination.getBoolean("available")) null else c.warning,
                         modifier = Modifier.testTag("capture-destination"),
@@ -612,6 +612,14 @@ internal fun PreviewStrip(entries: List<JSONObject>, modifier: Modifier, enabled
 
 
 @OptIn(ExperimentalFoundationApi::class)
+private fun noDestinationYet(destination: JSONObject): Boolean =
+    destination.getJSONObject("value").getString("kind") == "none" && destination.isNull("pendingProjectTitle")
+
+internal fun destinationText(destination: JSONObject, name: String): String =
+    if (noDestinationYet(destination)) name else "$name: ${destination.getString("label")}"
+
+internal fun destinationIcon(destination: JSONObject): ImageVector = if (noDestinationYet(destination)) Lucide.Plus else Lucide.Folder
+
 @Composable
 private fun RowScope.OptionChip(icon: ImageVector, label: String, description: String, enabled: Boolean, collapsed: Boolean = false,
                                 fill: Boolean = !collapsed, iconTint: Color? = null, modifier: Modifier = Modifier,

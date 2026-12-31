@@ -93,4 +93,5 @@ Changes collected since the latest stable release.
 - Android, the small capture window: the blue text buttons are now easy to read in dark themes.
 - Android, the small capture window: at a large text size, Status and Destination stand below each other. Cancel and Save do so too when their words need the room, so words no longer break.
 - Android, adding a task with the phone held sideways: the window no longer goes under the status bar while the keyboard is open. The close button then stands beside the text field, so more of the window is visible.
+- Android, adding a task: when no destination is chosen, the button now says "+ Destination" instead of "Destination: None".
 - Android, Process Inbox: when a sync deletes or brings back the project you chose, the item on screen now shows it at once. What you typed stays.

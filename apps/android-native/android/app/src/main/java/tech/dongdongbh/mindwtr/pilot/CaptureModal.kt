@@ -146,8 +146,8 @@ fun CaptureModalScreen(model: InboxViewModel, modal: CaptureModal) = with(model.
                             Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).rnBorder(1.dp, c.border, RoundedCornerShape(8.dp))
                                 .control(label, "capture-modal-destination", !locked) { openDestination() }.padding(horizontal = 12.dp, vertical = 10.dp),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Icon(Lucide.Folder, null, tint = c.secondaryText, modifier = Modifier.size(16.dp))
-                                Text(label, style = rnText(14, 600), color = if (destination.getBoolean("available")) c.text else c.warning,
+                                Icon(destinationIcon(destination), null, tint = c.secondaryText, modifier = Modifier.size(16.dp))
+                                Text(destinationText(destination, t("task.destination")), style = rnText(14, 600), color = if (destination.getBoolean("available")) c.text else c.warning,
                                     modifier = Modifier.weight(1f))
                                 Icon(Lucide.ChevronDown, null, tint = c.secondaryText, modifier = Modifier.size(16.dp))
                             }
