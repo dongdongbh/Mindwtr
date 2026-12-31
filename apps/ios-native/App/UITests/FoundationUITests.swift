@@ -13949,7 +13949,7 @@ final class FoundationUITests: XCTestCase {
         if ensureOpen {
             let toggle = app.buttons["manage-section-toggle-someday-sections"]
             boardEnabled(toggle)
-            if toggle.value as? String == "collapsed" {
+            if toggle.value as? String == "Expand" {
                 task83ToggleSomeday(app, open: false, tap: true)
                 task83ToggleSomeday(app, open: true)
             }
@@ -13993,7 +13993,7 @@ final class FoundationUITests: XCTestCase {
         let toggle = app.buttons["manage-section-toggle-someday-sections"]
         revealPagedElement(app, toggle, in: app.scrollViews["manage-someday-scroll"])
         boardEnabled(toggle)
-        expectation(for: NSPredicate(format: "value == %@", open ? "expanded" : "collapsed"), evaluatedWith: toggle)
+        expectation(for: NSPredicate(format: "value == %@", open ? "Collapse" : "Expand"), evaluatedWith: toggle)
         waitForExpectations(timeout: 10)
         if tap { toggle.tap() }
     }
@@ -14179,12 +14179,12 @@ final class FoundationUITests: XCTestCase {
         let failure = app.staticTexts["manage-someday-error"]
         XCTAssertTrue(failure.waitForExistence(timeout: 20))
         let toggle = app.buttons["manage-section-toggle-someday-sections"]
-        XCTAssertEqual(toggle.value as? String, "collapsed")
+        XCTAssertEqual(toggle.value as? String, "Expand")
         XCTAssertFalse(app.descendants(matching: .any).matching(identifier: "manage-someday-row-0").firstMatch.exists)
         XCUIDevice.shared.press(.home)
         app.activate()
         XCTAssertTrue(failure.waitForExistence(timeout: 20))
-        XCTAssertEqual(toggle.value as? String, "collapsed")
+        XCTAssertEqual(toggle.value as? String, "Expand")
         boardTap(app, "manage-someday-retry")
         task83ToggleSomeday(app, open: true)
         task83AssertRow(app, index: 0, title: "Imported none")
@@ -14425,7 +14425,7 @@ final class FoundationUITests: XCTestCase {
         let toggle = app.buttons["manage-section-toggle-areas"]
         revealPagedElement(app, toggle, in: app.scrollViews["manage-someday-scroll"])
         boardEnabled(toggle)
-        if toggle.value as? String == "collapsed" { toggle.tap() }
+        if toggle.value as? String == "Expand" { toggle.tap() }
         boardEnabled(app.buttons["manage-back"])
     }
 
@@ -14873,14 +14873,14 @@ final class FoundationUITests: XCTestCase {
         let toggle = app.buttons["manage-section-toggle-" + name]
         revealPagedElement(app, toggle, in: app.scrollViews["manage-someday-scroll"])
         boardEnabled(toggle)
-        if (toggle.value as? String == "expanded") != open {
+        if (toggle.value as? String == "Collapse") != open {
             let before = XCTAttachment(screenshot: app.screenshot())
             before.name = "Manage " + name + " before disclosure"
             before.lifetime = .keepAlways
             add(before)
             toggle.tap()
         }
-        expectation(for: NSPredicate(format: "value == %@", open ? "expanded" : "collapsed"), evaluatedWith: toggle)
+        expectation(for: NSPredicate(format: "value == %@", open ? "Collapse" : "Expand"), evaluatedWith: toggle)
         waitForExpectations(timeout: 10)
         boardEnabled(app.buttons["manage-back"])
     }
@@ -14907,7 +14907,7 @@ final class FoundationUITests: XCTestCase {
         boardTap(app, "search-close")
         boardTap(app, "person-back")
         boardEnabled(app.buttons["manage-back"])
-        XCTAssertEqual(app.buttons["manage-section-toggle-people"].value as? String, "expanded")
+        XCTAssertEqual(app.buttons["manage-section-toggle-people"].value as? String, "Collapse")
         XCTAssertTrue(review.isHittable, "Back from the page of a person must show the same place in the list")
     }
 
@@ -14943,8 +14943,8 @@ final class FoundationUITests: XCTestCase {
         boardTap(app, "manage-back")
         XCTAssertEqual(app.textFields["settings-search"].value as? String, "Manage")
         app.terminate(); app.launch(); task83OpenManage(app, ensureOpen: false)
-        XCTAssertEqual(app.buttons["manage-section-toggle-tags"].value as? String, "expanded")
-        XCTAssertEqual(app.buttons["manage-section-toggle-people"].value as? String, "collapsed")
+        XCTAssertEqual(app.buttons["manage-section-toggle-tags"].value as? String, "Collapse")
+        XCTAssertEqual(app.buttons["manage-section-toggle-people"].value as? String, "Expand")
         app.terminate()
     }
 
@@ -15201,13 +15201,13 @@ final class FoundationUITests: XCTestCase {
         revealPagedElement(app, people, in: app.scrollViews["manage-someday-scroll"])
         boardEnabled(people); people.tap()
         XCTAssertTrue(app.staticTexts["manage-someday-error"].waitForExistence(timeout: 10))
-        XCTAssertEqual(app.buttons["manage-section-toggle-people"].value as? String, "collapsed")
+        XCTAssertEqual(app.buttons["manage-section-toggle-people"].value as? String, "Expand")
         boardTap(app, "manage-someday-retry")
         boardEnabled(app.buttons["manage-person-open-0"])
-        XCTAssertEqual(app.buttons["manage-section-toggle-people"].value as? String, "expanded")
+        XCTAssertEqual(app.buttons["manage-section-toggle-people"].value as? String, "Collapse")
         app.terminate(); app.launchArguments = ["--native-ui-test-library", library]
         app.launch(); task83OpenManage(app, ensureOpen: false)
-        XCTAssertEqual(app.buttons["manage-section-toggle-people"].value as? String, "expanded")
+        XCTAssertEqual(app.buttons["manage-section-toggle-people"].value as? String, "Collapse")
         XCTAssertTrue(app.buttons["manage-person-open-0"].exists)
         app.terminate()
     }
@@ -15251,7 +15251,7 @@ final class FoundationUITests: XCTestCase {
         let toggle = app.buttons["general-regional-toggle"]
         if !["quickAccessView", "theme", "language"].contains(type) {
             revealPagedElement(app, toggle, in: scroll)
-            if toggle.value as? String == "collapsed" { boardTap(app, "general-regional-toggle") }
+            if !app.buttons["general-weekStart"].exists { boardTap(app, "general-regional-toggle") }
         }
         let row = app.buttons["general-" + type]
         revealPagedElement(app, row, in: scroll)
@@ -17410,7 +17410,7 @@ final class FoundationUITests: XCTestCase {
             task97Picker(app, "language"); task97Choose(app, value)
             let regional = app.buttons["general-regional-toggle"]
             revealPagedElement(app, regional, in: app.scrollViews["general-scroll"])
-            if regional.value as? String == "collapsed" { boardTap(app, "general-regional-toggle") }
+            if !app.buttons["general-weekStart"].exists { boardTap(app, "general-regional-toggle") }
             XCTAssertEqual(app.buttons["general-calendarSystem"].exists, value == "fa")
             boardTap(app, "general-regional-toggle")
             task97Picker(app, "language")
@@ -25936,8 +25936,8 @@ final class FoundationUITests: XCTestCase {
         let toggle = app.buttons["manage-section-toggle-areas"]
         revealPagedElement(app, toggle, in: app.scrollViews["manage-someday-scroll"])
         boardEnabled(toggle)
-        if toggle.value as? String == "collapsed" { toggle.tap() }
-        expectation(for: NSPredicate(format: "value == 'expanded'"), evaluatedWith: toggle)
+        if toggle.value as? String == "Expand" { toggle.tap() }
+        expectation(for: NSPredicate(format: "value == 'Collapse'"), evaluatedWith: toggle)
         waitForExpectations(timeout: 10)
         boardEnabled(app.buttons["manage-unassigned-color"])
     }
@@ -26129,8 +26129,8 @@ final class FoundationUITests: XCTestCase {
         task83OpenManage(app, search: search, ensureOpen: false)
         let toggle = app.buttons["manage-section-toggle-areas"]
         revealPagedElement(app, toggle, in: app.scrollViews["manage-someday-scroll"])
-        if toggle.value as? String == "collapsed" { boardTap(app, "manage-section-toggle-areas") }
-        expectation(for: NSPredicate(format: "value == 'expanded'"), evaluatedWith: toggle)
+        if toggle.value as? String == "Expand" { boardTap(app, "manage-section-toggle-areas") }
+        expectation(for: NSPredicate(format: "value == 'Collapse'"), evaluatedWith: toggle)
         waitForExpectations(timeout: 10)
     }
 
@@ -26419,7 +26419,7 @@ final class FoundationUITests: XCTestCase {
         expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: app.textFields["manage-person-create-name"])
         waitForExpectations(timeout: 20)
         boardEnabled(app.buttons["manage-back"])
-        XCTAssertEqual(app.buttons["manage-section-toggle-people"].value as? String, "expanded")
+        XCTAssertEqual(app.buttons["manage-section-toggle-people"].value as? String, "Collapse")
     }
 
     private func task92AssertPerson(_ app: XCUIApplication, _ name: String) {

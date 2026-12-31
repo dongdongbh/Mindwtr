@@ -2274,7 +2274,7 @@ struct SettingsScreen: View {
                     }.padding(14).frame(minHeight: 48).contentShape(Rectangle())
                 }
                 .buttonStyle(.plain).disabled(!model.generalPreferenceEnabled)
-                .accessibilityValue(model.generalRegionalOpen ? "expanded" : "collapsed")
+                .accessibilityValue(model.label(model.generalRegionalOpen ? "markdown.collapse" : "markdown.expand"))
                 .accessibilityIdentifier("general-regional-toggle")
                 if model.generalRegionalOpen {
                     ForEach(["weekStart", "dateFormat", "calendarSystem", "timeFormat"], id: \.self) { type in
@@ -3468,7 +3468,7 @@ struct SettingsScreen: View {
                                                           || model.unassignedAreaColorActive
                                                           || model.generalPreferenceActive || model.settingsTaxonomyActive || model.settingsPersonDeleteActive || model.settingsAreaDeleteActive || model.settingsAreaEditActive)
                             .opacity((someday || areas || inventory) ? 1 : 0.55)
-                            .accessibilityValue(section.flag("open") ? "expanded" : "collapsed")
+                            .accessibilityValue(model.label(section.flag("open") ? "markdown.collapse" : "markdown.expand"))
                             .accessibilityIdentifier("manage-section-toggle-" + (someday ? "someday-sections" : section.text("key")))
                             if inventory && section.flag("open") {
                                 inventoryContent(section.text("key"))
@@ -5299,7 +5299,7 @@ private struct GmailCaptureCard: View {
                     Text(gmail.open ? "▾" : "▸").foregroundStyle(palette.secondary).accessibilityHidden(true)
                 }.padding(14).frame(minHeight: 44).contentShape(Rectangle())
             }.buttonStyle(.plain)
-                .accessibilityValue(gmail.open ? "expanded" : "collapsed")
+                .accessibilityValue(model.label(gmail.open ? "markdown.collapse" : "markdown.expand"))
                 .accessibilityIdentifier("gmail-expand")
             if gmail.open { content }
         }
