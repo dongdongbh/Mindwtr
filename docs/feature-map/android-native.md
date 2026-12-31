@@ -527,7 +527,7 @@ Every alert (questions, notices and errors) uses `ThemedAlert`, the native copy 
 - Selectors: `manage-editor`, `manage-editor-name`, `manage-editor-save`, `manage-area-add`, `manage-area-more-`, `manage-area-up-`, `manage-area-down-`, `manage-area-color-none-`, `manage-area-sort`, `manage-area-sortName`, `manage-area-sortColor`
 - Code: `apps/android-native/android/app/src/main/java/tech/dongdongbh/mindwtr/pilot/SettingsScreen.kt`, `apps/android-native/android/app/src/main/java/tech/dongdongbh/mindwtr/pilot/AreaOrder.kt`, `packages/core/src/native-host-contract-area-order.ts`
 - Checks: `apps/android-native/scripts/check-settings-editor-device.mjs`, `apps/android-native/android/app/src/test/java/tech/dongdongbh/mindwtr/pilot/AreaOrderMovesTest.kt`, `packages/core/src/native-host-contract-area-order.test.ts`
-- Notes: A new area named like a live one shows the taken-name line, and Save writes nothing. A new name on a task (Quick Add, task editor, Process Inbox) is under People at once; a deleted person stays deleted (#849). Check: `packages/core/src/store-task-person.test.ts`
+- Notes: A new area named like a live one shows the taken-name line, and Save writes nothing. A new name on a task (Quick Add, task editor, Process Inbox) is under People at once; a deleted person stays deleted (#849). Adding a person who is already in the list fills an empty note or link and never replaces one. Checks: `packages/core/src/store-task-person.test.ts`, `packages/core/src/store-projects/people-actions.test.ts`
 
 ## App lock
 

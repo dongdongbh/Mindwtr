@@ -74,6 +74,14 @@ export function personDeleteEffect(person: Person, deviceId: string, now: string
         updatedAt: now, rev: nextRevision(person.rev), revBy: deviceId } } };
 }
 
+const fillEmptyPersonDetails = (person: Person, props: Partial<Person> | undefined, deviceId: string, now: string): Person => {
+    const note = person.note ? undefined : normalizePersonNote(props?.note);
+    const referenceLink = person.referenceLink ? undefined : normalizePersonReferenceLink(props?.referenceLink);
+    if (!note && !referenceLink) return person;
+    return { ...person, ...(note ? { note } : {}), ...(referenceLink ? { referenceLink } : {}),
+        updatedAt: now, rev: nextRevision(person.rev), revBy: deviceId };
+};
+
 export const createPeopleActions = ({
     set,
     debouncedSave,
@@ -83,16 +91,18 @@ export const createPeopleActions = ({
         const now = new Date().toISOString();
         let person: Person | null = null;
         set((state) => {
-            const live = resolvePersonAddition(state._allPeople, name);
-            if (live && !live.deletedAt) { person = live; return state; }
             const device = ensureDeviceId(state.settings);
             const planned = planPersonAddition(state._allPeople, name, initialProps, uuidv4(), device.deviceId, now);
-            if (!planned || planned.kind === 'live') return state;
+            if (!planned) return state;
+            const added = planned.kind === 'live'
+                ? fillEmptyPersonDetails(planned.person, initialProps, device.deviceId, now)
+                : planned.person;
+            if (added === planned.before) { person = added; return state; }
             const people = planned.before
-                ? replaceEntitiesInArray(state._allPeople, [planned.person])
-                : [...state._allPeople, planned.person];
+                ? replaceEntitiesInArray(state._allPeople, [added])
+                : [...state._allPeople, added];
 
-            person = planned.before && planned.before.id !== planned.person.id ? null : planned.person;
+            person = planned.before && planned.before.id !== added.id ? null : added;
             persist(set, debouncedSave, state, { people, ...(device.updated ? { settings: device.settings } : {}) });
             return { _allPeople: people, lastDataChangeAt: getNextDataChangeAt(state.lastDataChangeAt),
                 ...(device.updated ? { settings: device.settings } : {}) };

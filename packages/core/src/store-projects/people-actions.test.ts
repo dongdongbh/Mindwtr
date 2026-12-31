@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushPendingSave, resetForTests, setStorageAdapter, useTaskStore } from '../store';
 import type { StorageAdapter } from '../storage';
-import type { AppData } from '../types';
+import type { AppData, Person } from '../types';
 
 const BASE_NOW = '2026-04-01T12:00:00.000Z';
 
@@ -129,6 +129,61 @@ describe('people actions', () => {
         const saved = latestSavedData();
         expect(saved.people?.find((item) => item.id === person.id)?.deletedAt).toBeUndefined();
         expect(saved.tasks.find((item) => item.id === taskResult.id)?.assignedTo).toBe('Jordan');
+    });
+
+    describe('adding a person whose name is already in the list', () => {
+        const added = { note: ' Plumber ', referenceLink: 'https://example.com/john' };
+        const start = (details: Partial<Person>) => {
+            const person: Person = {
+                id: 'person-john', name: 'John', createdAt: '2026-03-01T12:00:00.000Z', updatedAt: '2026-03-01T12:00:00.000Z',
+                rev: 4, revBy: 'device-b', ...details,
+            };
+            useTaskStore.setState({ people: [person], _allPeople: [person], settings: { deviceId: 'device-a' } });
+            return person;
+        };
+
+        it('fills an empty note and link in one save, as a new edit of this device', async () => {
+            const person = start({});
+            const expected = {
+                ...person, note: 'Plumber', referenceLink: 'https://example.com/john',
+                updatedAt: BASE_NOW, rev: 5, revBy: 'device-a',
+            };
+
+            expect(await useTaskStore.getState().addPerson(' john ', { ...added, id: 'other-id' })).toEqual(expected);
+            await flushPendingSave();
+
+            expect(useTaskStore.getState().people).toEqual([expected]);
+            expect(saveData).toHaveBeenCalledTimes(1);
+            expect(latestSavedData().people).toEqual([expected]);
+
+            await useTaskStore.getState().addPerson('John', added);
+            await flushPendingSave();
+            expect(saveData).toHaveBeenCalledTimes(1);
+        });
+
+        it('keeps the note that is there and fills only the empty link', async () => {
+            start({ note: 'Neighbor' });
+
+            await useTaskStore.getState().addPerson('John', added);
+
+            expect(useTaskStore.getState()._allPeople).toMatchObject([
+                { note: 'Neighbor', referenceLink: 'https://example.com/john', rev: 5 },
+            ]);
+        });
+
+        it.each([
+            ['both fields are filled', { note: 'Neighbor', referenceLink: 'https://example.com/other' }, added],
+            ['nothing was typed', {}, undefined],
+            ['only spaces were typed', {}, { note: '  ', referenceLink: ' ' }],
+        ])('changes and saves nothing when %s', async (_case, details, props) => {
+            const person = start(details);
+
+            expect(await useTaskStore.getState().addPerson('John', props)).toBe(person);
+            await flushPendingSave();
+
+            expect(useTaskStore.getState()._allPeople).toEqual([person]);
+            expect(saveData).not.toHaveBeenCalled();
+        });
     });
 
     it('rejects restoring a person when the name is already active', async () => {
