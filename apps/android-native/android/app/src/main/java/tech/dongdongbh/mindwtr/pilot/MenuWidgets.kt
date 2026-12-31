@@ -246,8 +246,8 @@ fun OverflowSheet(model: InboxViewModel, title: String, actions: List<OverflowAc
     val c = theme.colors
     val close = t("common.close")
     val bottom = max(12.dp, windowNavigationBottom() + 8.dp)
-    BoxWithConstraints(Modifier.fillMaxSize().windowScrim(theme.overflowScrim).clickable(role = Role.Button) { keepDialog(null) }
-        .semantics { contentDescription = close }.dialogFrame().padding(start = 12.dp, end = 12.dp, top = 24.dp)) {
+    BoxWithConstraints(Modifier.fillMaxSize().windowScrim(theme.overflowScrim).tapOutside { keepDialog(null) }
+        .dialogFrame().padding(start = 12.dp, end = 12.dp, top = 24.dp)) {
         val shape = RoundedCornerShape(16.dp)
         Column(Modifier.align(sheetAlignment()).widthIn(max = 440.dp).fillMaxWidth().heightIn(max = maxHeight * 0.82f)
             .clip(shape).background(c.cardBg).rnBorder(1.dp, c.border, shape).pointerInput(Unit) { detectTapGestures { } }
@@ -293,7 +293,7 @@ fun ChoiceModal(model: InboxViewModel, title: String, choices: List<Choice>, sec
                 dismiss: () -> Unit = { model.menu.keepDialog(null) }) = with(model.menu) {
     val theme = LocalTheme.current
     val c = theme.colors
-    Box(Modifier.fillMaxSize().windowScrim(theme.pickerScrim).clickable(role = Role.Button, onClick = dismiss).dialogFrame().padding(20.dp),
+    Box(Modifier.fillMaxSize().windowScrim(theme.pickerScrim).tapOutside(dismiss).dialogFrame().padding(20.dp),
         contentAlignment = Alignment.Center) {
         Column(Modifier.widthIn(max = 360.dp).fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(c.cardBg)
             .pointerInput(Unit) { detectTapGestures { } }.verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -627,9 +627,8 @@ internal fun FilterSheet(host: FilterSheetHost, view: JSONObject, open: JSONObje
     val picker = open.menuText("page")
     val all = t("common.all")
     val excluded = t("filters.excluded")
-    val close = t("common.close")
     val bottom = max(12.dp, windowNavigationBottom())
-    Box(Modifier.fillMaxSize().windowScrim(theme.scrim).clickable(role = Role.Button) { closeFilters() }.semantics { contentDescription = close }) {
+    Box(Modifier.fillMaxSize().windowScrim(theme.scrim).tapOutside { closeFilters() }) {
         val shape = sheetShape(24.dp)
         val tall = (LocalConfiguration.current.screenHeightDp * 0.82f).dp
         Column(Modifier.align(sheetAlignment()).windowImePadding().fillMaxWidth().then(if (picker != null) Modifier.height(tall) else Modifier.heightIn(max = tall))
@@ -837,6 +836,7 @@ internal fun GrowingChipRows(count: Int, chip: @Composable (Int) -> Unit) = BoxW
     }
 }
 
+
 @Composable
 internal fun widestWord(text: String, style: TextStyle): Dp {
     val measurer = rememberTextMeasurer()
@@ -860,7 +860,6 @@ internal fun WordRows(labels: List<String>, style: TextStyle, roomWithoutText: D
             }
         }
     }
-
 
 
 @Composable
@@ -1020,7 +1019,7 @@ internal fun DialogCard(model: InboxViewModel, dismissible: Boolean, content: @C
     val theme = LocalTheme.current
     val c = theme.colors
     Box(Modifier.fillMaxSize().windowScrim(theme.pickerScrim)
-        .then(if (dismissible) Modifier.clickable(role = Role.Button) { if (!model.busy) model.menu.backInDialog() } else Modifier.pointerInput(Unit) { detectTapGestures { } })
+        .tapOutside { if (dismissible && !model.busy) model.menu.backInDialog() }
         .windowImePadding(), contentAlignment = Alignment.Center) {
         Column(Modifier.fillMaxWidth(0.88f).heightIn(max = (LocalConfiguration.current.screenHeightDp * 0.8f).dp).clip(RoundedCornerShape(14.dp))
             .background(c.cardBg).rnBorder(1.dp, c.border, RoundedCornerShape(14.dp)).pointerInput(Unit) { detectTapGestures { } }.padding(16.dp),

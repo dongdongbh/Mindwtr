@@ -7,6 +7,7 @@ import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -37,6 +38,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -315,7 +317,7 @@ fun EditorMoreButton(model: InboxViewModel, editor: TaskEditor) = with(model) {
 private fun MenuOverlay(dismiss: () -> Unit, content: @Composable () -> Unit) {
     MindwtrDialog(onDismissRequest = dismiss, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         (LocalView.current.parent as? DialogWindowProvider)?.window?.setDimAmount(0f)
-        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.4f)).clickable(onClick = dismiss).paneImePadding()
+        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.4f)).tapOutside(dismiss).paneImePadding()
             .semantics { testTagsAsResourceId = true }, contentAlignment = Alignment.Center) { content() }
     }
 }
@@ -332,7 +334,7 @@ private fun EditorMenuCard(model: InboxViewModel, editor: TaskEditor) = with(mod
     MenuOverlay({ editorMenu.open = false }) {
         val shape = RoundedCornerShape(12.dp)
         Column(Modifier.width(220.dp).heightIn(max = maxHeight).clip(shape).background(c.cardBg).rnBorder(1.dp, c.border, shape)
-            .clickable(enabled = false) {}.verticalScroll(rememberScrollState()).padding(vertical = 8.dp).testTag("editor-menu")) {
+            .pointerInput(Unit) { detectTapGestures { } }.verticalScroll(rememberScrollState()).padding(vertical = 8.dp).testTag("editor-menu")) {
             for (action in actions) {
                 val label = editorMenu.label(action, editor)
                 Box(Modifier.fillMaxWidth().heightIn(min = 44.dp).clickable(role = Role.Button) { editorMenu.choose(action, context) }
@@ -352,7 +354,7 @@ private fun PromoteDialog(model: InboxViewModel) = with(model) {
     val c = theme.colors
     MenuOverlay({ editorMenu.promoteTitle = null }) {
         val shape = RoundedCornerShape(12.dp)
-        Column(Modifier.padding(20.dp).fillMaxWidth().clip(shape).background(c.cardBg).rnBorder(1.dp, c.border, shape).clickable(enabled = false) {}
+        Column(Modifier.padding(20.dp).fillMaxWidth().clip(shape).background(c.cardBg).rnBorder(1.dp, c.border, shape).pointerInput(Unit) { detectTapGestures { } }
             .padding(16.dp).testTag("promote-dialog")) {
 
 

@@ -11520,6 +11520,13 @@ console.log('Runner: CoreWork on the one host after the app\'s boot order, the q
     assert.match(themed, /button\.tag\?\.let \{ testTag = it \}/, 'alert buttons keep their device-check tags');
     assert.match(themed, /background\(theme\.alertScrim\)\.pointerInput\(onDismiss\) \{ detectTapGestures \{ onDismiss\(\) \} \}\.semantics \{ testTagsAsResourceId = true \}/,
         'the dimmed area is no button around the card, so TalkBack reads the title and the message, such as the address of a link');
+    for (const file of readdirSync(pilot).filter((name) => name.endsWith('.kt'))) {
+        assert.doesNotMatch(source(file), /\.(?:windowScrim|paneScrim)\([^()]*\)\s*(?:\.then\([^\n]*)?\.clickable\(|background\(Color\.Black\.copy\([^()]*\)\)\.clickable\(/,
+            `${file}: the dimmed area around a card is no button, so TalkBack reads the texts of the card; close it with tapOutside`);
+    }
+    for (const file of ['ThemedAlert.kt', 'CalendarScreen.kt', 'TaskRowView.kt', 'MoreSheet.kt', 'ProcessInbox.kt']) {
+        assert.match(source(file), /WordRows\(/, `${file}: buttons that stand side by side move below each other before a word breaks at large text`);
+    }
     assert.match(readFileSync(resolve(app, '../mobile/components/themed-alert.tsx'), 'utf8'), /messageContent: \{\s+paddingRight: 2,\s+\}/, 'RN keeps 2 free at the message\'s right edge');
     assert.match(themed, /Modifier\.heightIn\(max = 240\.dp\)\.verticalScroll\(rememberScrollState\(\)\)\.padding\(end = 2\.dp\)/, 'the message wraps at RN\'s width');
     for (const [file, pattern] of [

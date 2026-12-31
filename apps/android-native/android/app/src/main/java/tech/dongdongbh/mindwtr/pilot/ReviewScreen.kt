@@ -226,7 +226,7 @@ fun ReviewDialog(model: InboxViewModel, open: JSONObject) = with(model.menu) {
     val kind = open.getString("kind")
     val bulk = view.optJSONObject("bulk")
     val selected = bulk?.optJSONArray("selectedIds").ids()
-    Box(Modifier.fillMaxSize().windowScrim(theme.pickerScrim).clickable(role = Role.Button) { keepDialog(null) }.windowImePadding().padding(20.dp),
+    Box(Modifier.fillMaxSize().windowScrim(theme.pickerScrim).tapOutside { keepDialog(null) }.windowImePadding().padding(20.dp),
         contentAlignment = Alignment.Center) {
         Column(Modifier.widthIn(max = 360.dp).fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(c.cardBg).pointerInput(Unit) { detectTapGestures { } }
             .padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {

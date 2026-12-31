@@ -483,10 +483,9 @@ private fun BoardFilterSheet(model: InboxViewModel, shown: BoardPage, open: JSON
     val picker = open.menuText("page")
     val all = t("common.all")
     val excluded = t("filters.excluded")
-    val close = t("common.close")
     val setSheet = { value: JSONObject? -> board.keepSheet(value) }
     val bottom = max(12.dp, windowNavigationBottom())
-    Box(Modifier.fillMaxSize().windowScrim(theme.scrim).clickable(role = Role.Button) { setSheet(null) }.semantics { contentDescription = close }) {
+    Box(Modifier.fillMaxSize().windowScrim(theme.scrim).tapOutside { setSheet(null) }) {
         val shape = sheetShape(24.dp)
         val tall = (LocalConfiguration.current.screenHeightDp * 0.82f).dp
         Column(Modifier.align(sheetAlignment()).windowImePadding().fillMaxWidth().then(if (picker != null) Modifier.height(tall) else Modifier.heightIn(max = tall))

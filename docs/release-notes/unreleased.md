@@ -81,5 +81,6 @@ Changes collected since the latest stable release.
 - Android: at a large text size, the hint in the search field of Contexts now ends with "…" when it is too long. Before, words of it were missing without a sign.
 - Android: when you open Projects from Menu, the "…" of a project now opens its menu. Before, nothing happened unless Projects was in the bottom bar. Use it to move the project up or down, or to another area.
 - Android, adding a task: with large text or a long language such as German, the Save buttons no longer break in the middle of a word or lose part of their text. A button that does not fit goes to the next line. The title is no longer cut off at the top.
+- Android, with TalkBack: in the filter, sort, view, review, calendar and board windows and in other small windows, TalkBack no longer reads the dark area around the window as one big button. It now also reads the headings and texts of the window.
 - Android: at a large text size, the status menu shows the full names again, such as "Someday". Before, five of six names were cut in German. Words also no longer break in the buttons of questions, in the dates window, in Menu, in Process Inbox, and in the heading of a day in the Calendar.
 - Android: at a large text size, the number on the filter button of the Inbox and the step names of the Weekly Review are no longer cut off.

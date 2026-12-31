@@ -34,6 +34,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -95,6 +96,13 @@ fun Modifier.windowScrim(color: Color): Modifier {
             layout(constraints.maxWidth, constraints.maxHeight) { placeable.place(-shift.x, -shift.y) }
         }
         .background(color)
+}
+
+
+@Composable
+internal fun Modifier.tapOutside(close: () -> Unit): Modifier {
+    val latestClose by rememberUpdatedState(close)
+    return pointerInput(Unit) { detectTapGestures { latestClose() } }
 }
 
 

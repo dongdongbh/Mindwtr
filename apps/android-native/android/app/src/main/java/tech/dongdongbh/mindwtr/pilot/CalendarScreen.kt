@@ -1176,7 +1176,7 @@ private fun ItemSheet(model: InboxViewModel, sheet: JSONObject) = with(model.men
     val theme = LocalTheme.current
     val c = theme.colors
     val title = sheet.getString("title")
-    Box(Modifier.fillMaxSize().windowScrim(theme.alertScrim).clickable(role = Role.Button) { calendar.closeSheet() }.semantics { contentDescription = title }
+    Box(Modifier.fillMaxSize().windowScrim(theme.alertScrim).tapOutside { calendar.closeSheet() }
         .dialogFrame().padding(24.dp), contentAlignment = Alignment.Center) {
         val shape = RoundedCornerShape(18.dp)
         Column(Modifier.fillMaxWidth().shadow(14.dp, shape).clip(shape).background(c.cardBg).rnBorder(1.dp, c.border, shape)
@@ -1217,8 +1217,7 @@ private fun ComposerSheet(model: InboxViewModel, draft: ComposerDraft) = with(mo
     val owed = calendar.owed(draft) != null
     val locked = model.busy || (model.failedAction != null && !owed)
     val close = text.getString("close")
-    Box(Modifier.fillMaxSize().windowScrim(theme.composerScrim).clickable(role = Role.Button, enabled = !owed) { calendar.closeComposer() }
-        .semantics { contentDescription = close }) {
+    Box(Modifier.fillMaxSize().windowScrim(theme.composerScrim).tapOutside { if (!owed) calendar.closeComposer() }) {
         val shape = sheetShape(18.dp)
         Column(Modifier.align(sheetAlignment()).windowImePadding().fillMaxWidth().heightIn(max = (LocalConfiguration.current.screenHeightDp * 0.82f).dp)
             .clip(shape).background(c.cardBg).edge(c.border, top = true).pointerInput(Unit) { detectTapGestures { } }.testTag("calendar-composer")

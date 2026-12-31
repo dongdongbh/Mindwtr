@@ -174,9 +174,8 @@ fun AddTagDialog(model: InboxViewModel, open: JSONObject) = with(model.menu) {
 @Composable
 private fun ModalCard(model: InboxViewModel, content: @Composable () -> Unit) {
     val theme = LocalTheme.current
-    val close = t("common.close")
-    Box(Modifier.fillMaxSize().windowScrim(theme.pickerScrim).clickable(role = Role.Button) { model.menu.keepDialog(null) }
-        .semantics { contentDescription = close }.windowImePadding().padding(20.dp), contentAlignment = Alignment.Center) {
+    Box(Modifier.fillMaxSize().windowScrim(theme.pickerScrim).tapOutside { model.menu.keepDialog(null) }
+        .windowImePadding().padding(20.dp), contentAlignment = Alignment.Center) {
         Column(Modifier.widthIn(max = 360.dp).fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(theme.colors.cardBg)
             .pointerInput(Unit) { detectTapGestures { } }.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) { content() }
     }
@@ -215,8 +214,8 @@ fun OrganizeDialog(model: InboxViewModel, open: JSONObject) = with(model.menu) {
     val c = theme.colors
     val locked = !idle
     val close = organize.getString("closeLabel")
-    BoxWithConstraints(Modifier.fillMaxSize().windowScrim(theme.pickerScrim).clickable(role = Role.Button) { if (!model.busy) keepDialog(null) }
-        .semantics { contentDescription = close }.windowImePadding().padding(20.dp), contentAlignment = Alignment.Center) {
+    BoxWithConstraints(Modifier.fillMaxSize().windowScrim(theme.pickerScrim).tapOutside { if (!model.busy) keepDialog(null) }
+        .windowImePadding().padding(20.dp), contentAlignment = Alignment.Center) {
         val shape = RoundedCornerShape(12.dp)
         Column(Modifier.widthIn(max = 440.dp).fillMaxWidth().heightIn(max = maxHeight * 0.86f).clip(shape)
             .background(c.cardBg).rnBorder(1.dp, c.border, shape).pointerInput(Unit) { detectTapGestures { } }) {
@@ -398,7 +397,7 @@ private fun OrganizePicker(model: InboxViewModel, open: JSONObject, kind: String
     val picker = bulkView?.optJSONObject("picker")?.takeIf { it.getString("kind") == kind }
     val organize = bulkView?.optJSONObject("organize") ?: return
     val title = organize.getJSONObject(kind).getString("label")
-    Box(Modifier.fillMaxSize().windowScrim(theme.pickerScrim).clickable(role = Role.Button) { organizePicker(null) }.windowImePadding().padding(20.dp),
+    Box(Modifier.fillMaxSize().windowScrim(theme.pickerScrim).tapOutside { organizePicker(null) }.windowImePadding().padding(20.dp),
         contentAlignment = Alignment.Center) {
         val shape = RoundedCornerShape(14.dp)
         Column(Modifier.widthIn(max = 440.dp).fillMaxWidth().heightIn(max = (LocalConfiguration.current.screenHeightDp * 0.8f).dp).clip(shape)
