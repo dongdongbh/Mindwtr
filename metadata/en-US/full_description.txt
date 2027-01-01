@@ -1,6 +1,6 @@
 Your head keeps reminding you of things at the worst times. Mindwtr gives them a safe home.
 
-Mindwtr (pronounced "mind water") is a free, open-source to-do app built on the Getting Things Done (GTD) method. Write down every task and idea the moment it appears, sort it in seconds, and see only what you can do right now. No account, no subscription, and your data stays on your device.
+Mindwtr (pronounced "mind water") is a free, open-source to-do list and task manager built on the Getting Things Done (GTD) method. Write down every task and idea the moment it appears, sort it in seconds, and see only what you can do right now. No account, no subscription, and your data stays on your device.
 
 HOW IT WORKS
 
@@ -13,13 +13,14 @@ New to GTD? The idea is simple: your head is for having ideas, not for holding t
 
 WHY MINDWTR
 
-- Works completely offline. No account required.
+- Works completely offline. Your to-do lists need no internet and no account.
 - Your tasks stay on your device. Sync is optional and you choose where: Dropbox, a folder you control, WebDAV, your own server, or iCloud on Apple devices.
 - The full GTD method built in: Inbox, Next, Waiting For, Someday/Maybe, Projects, Areas, Contexts, and reviews.
 - Capture from anywhere: quick add, widgets, sharing from other apps, or voice.
-- Plan your way: list, calendar, and kanban board views.
+- Plan your way: list, calendar, and kanban board views, and an Eisenhower matrix for priorities.
 - Reminders, repeating tasks, checklists, Markdown notes, and attachments.
 - Import from Todoist, TickTick, OmniFocus, and more.
+- Available in 24 languages.
 - Free and open source. No ads or lock-in.
 
 SIMPLE BY DEFAULT, POWERFUL WHEN YOU NEED IT
@@ -27,3 +28,5 @@ SIMPLE BY DEFAULT, POWERFUL WHEN YOU NEED IT
 Fewer fields, fewer knobs, no clutter. Advanced tools, like the kanban board, automation, and an optional AI assistant that uses your own AI account, stay out of sight until you want them.
 
 Mindwtr means "mind like water": the calm you get when nothing is rattling around in your head.
+
+Getting Things Done and GTD are registered trademarks of the David Allen Company. Mindwtr is not affiliated with, endorsed by, or sponsored by the David Allen Company.

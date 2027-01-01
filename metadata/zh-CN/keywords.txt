@@ -1,1 +1,1 @@
-gtd,task,todo,planner,productivity,focus,kanban,offline,local,mindwtr,organize,private,list
+todo,代办事项,备忘录,日历,看板,笔记,每周回顾,四象限,番茄钟,收集箱,项目,时间,工作,重复,开源,本地,检查表,优先级,截止日期,小组件,语音,标签,专注,整理,安排

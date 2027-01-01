@@ -1,10 +1,10 @@
 name: mindwtr
 base: core22
 version: '1.4.2'
-summary: Get tasks out of your head and see the next step
+summary: Offline to-do list and GTD task manager
 description: |
-  Mindwtr is a free, open-source to-do app built on the Getting Things Done
-  (GTD) method. Capture every task and idea in seconds, sort them with a
+  Mindwtr is a free, open-source to-do list and task manager built on the
+  Getting Things Done (GTD) method. Capture every task and idea in seconds, sort them with a
   short guided pass, and see only what you can act on right now. A guided
   weekly review keeps the list trustworthy.
 
@@ -12,6 +12,10 @@ description: |
   sync is optional through Dropbox, a folder you control, WebDAV, or your
   own server. Includes list, calendar, and kanban views, reminders,
   repeating tasks, Markdown notes, and attachments.
+
+  Getting Things Done and GTD are registered trademarks of the David Allen
+  Company. Mindwtr is not affiliated with, endorsed by, or sponsored by the
+  David Allen Company.
 grade: stable
 confinement: strict
 

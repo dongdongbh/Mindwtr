@@ -1,6 +1,6 @@
 {
   "Id": "1152921505700480090",
-  "ApplicationCategory": "UtilitiesAndTools",
+  "ApplicationCategory": "Productivity",
   "Pricing": {
     "TrialPeriod": "NoFreeTrial",
     "MarketSpecificPricings": {
@@ -17,15 +17,18 @@
     "zh": {
       "BaseListing": {
         "Keywords": [
-          "GTD 待办事项管理",
-          "本地优先任务管理",
-          "轻量级任务管理器",
-          "隐私保护任务应用"
+          "待办清单",
+          "任务管理",
+          "GTD",
+          "待办事项",
+          "看板",
+          "离线待办",
+          "日程计划"
         ],
-        "Description": "大脑总在最不合适的时候提醒你还有事没做。Mindwtr 给这些事一个安稳的家。\n\nMindwtr 是一款免费开源的待办应用，基于「搞定」（Getting Things Done，GTD）方法。想到什么随手记下，几秒钟整理好，然后只看当下能做的事。无需账号，无需订阅，数据保存在你自己的电脑上。\n\n它是怎么工作的：\n• 先记下来。一个快捷键，任务、想法直接进收件箱。\n• 理一理。跟着向导快速过一遍：现在就做、排上日程、交给别人，或先放一放。\n• 去做。「聚焦」只显示你现在能做的事。\n• 每周清一次。每周回顾让清单一直可信、脑子一直清爽。\n\n为什么选 Mindwtr：\n• 完全离线可用，无需账号。\n• 数据保存在你的设备上。同步可选：Dropbox、你自己的文件夹、WebDAV 或自己的服务器。\n• 内置完整 GTD 方法：收件箱、下一步、等待中、将来/也许、项目、领域、情境与回顾。\n• 列表、日历与看板视图；提醒、重复任务、Markdown 笔记与附件。\n• 支持从 Todoist、TickTick、OmniFocus 等导入。\n• 免费开源，无广告、无锁定。\n\n注意：运行需要 Microsoft Visual C++ Redistributable。",
+        "Description": "大脑总在最不合适的时候提醒你还有事没做。Mindwtr 给这些事一个安稳的家。\n\nMindwtr 是一款免费开源的待办清单与任务管理应用，基于「搞定」（Getting Things Done，GTD）方法。想到什么随手记下，几秒钟整理好，然后只看当下能做的事。无需账号，无需订阅，数据保存在你自己的电脑上。\n\n它是怎么工作的：\n• 先记下来。一个快捷键，任务、想法直接进收集箱。\n• 理一理。跟着向导快速过一遍：现在就做、排上日程、交给别人，或先放一放。\n• 去做。「专注」只显示你现在能做的事。\n• 每周清一次。每周回顾让清单一直可信、脑子一直清爽。\n\n为什么选 Mindwtr：\n• 完全离线可用，无需账号。\n• 数据保存在你的设备上。同步可选：Dropbox、你自己的文件夹、WebDAV 或自己的服务器。\n• 内置完整 GTD 方法：收集箱、下一步行动、等待中、将来/也许、项目、领域、情境与回顾。\n• 列表、日历与看板视图；提醒、重复任务、Markdown 笔记与附件。\n• 支持从 Todoist、TickTick、OmniFocus 等导入。\n• 免费开源，无广告、无锁定。\n\n注意：运行需要 Microsoft Visual C++ Redistributable。\n\nGTD 是 David Allen Company 的注册商标。Mindwtr 与 David Allen Company 无任何隶属、认可或赞助关系。",
         "Features": [
           "完全离线可用，无需账号",
-          "内置完整 GTD（搞定）流程：引导式收件箱处理与每周回顾",
+          "内置完整 GTD（搞定）流程：引导式收集箱处理与每周回顾",
           "数据留在本地；可选同步到 Dropbox、WebDAV、文件夹或自己的服务器",
           "列表、日历与看板视图，支持提醒与重复任务",
           "免费开源、无广告"
@@ -56,7 +59,7 @@
         "Title": "Mindwtr",
         "LicenseTerms": "AGPL-3.0 license",
         "CopyrightAndTrademarkInfo": "AGPL-3.0 license",
-        "ShortDescription": null,
+        "ShortDescription": "适合电脑的待办清单与任务管理应用。离线可用，无需账号。",
         "ShortTitle": null,
         "VoiceTitle": null,
         "DevStudio": "Dongda Li"
@@ -66,15 +69,15 @@
     "en-us": {
       "BaseListing": {
         "Keywords": [
-          "GTD task manager",
-          "todo-app",
-          "productivity",
-          "task-management",
-          "getting-things-done",
-          "gtd-applications",
-          "cross-platform"
+          "to-do list",
+          "task manager",
+          "GTD",
+          "planner",
+          "kanban board",
+          "offline tasks",
+          "open source"
         ],
-        "Description": "Your head keeps reminding you of things at the worst times. Mindwtr gives them a safe home.\n\nMindwtr is a free, open-source to-do app built on the Getting Things Done (GTD) method. Write down every task and idea the moment it appears, sort it in seconds, and see only what you can do right now. No account, no subscription, and your data stays on your PC.\n\nHow it works:\n• Dump it. One hotkey, and a task, idea, or worry lands in your Inbox.\n• Sort it. A short guided pass: do it now, schedule it, hand it off, or shelve it for someday.\n• Do it. The Focus view shows only what you can act on right now.\n• Reset weekly. A guided review keeps the list trustworthy and your head clear.\n\nWhy Mindwtr:\n• Works completely offline. No account required.\n• Your tasks stay on your device. Sync is optional: Dropbox, a folder you control, WebDAV, or your own server.\n• The full GTD method built in: Inbox, Next, Waiting For, Someday/Maybe, Projects, Areas, Contexts, and reviews.\n• List, calendar, and kanban board views. Reminders, repeating tasks, Markdown notes, and attachments.\n• Import from Todoist, TickTick, OmniFocus, and more.\n• Free and open source. No ads or lock-in.\n\nNote: Requires the Microsoft Visual C++ Redistributable to run.",
+        "Description": "Your head keeps reminding you of things at the worst times. Mindwtr gives them a safe home.\n\nMindwtr is a free, open-source to-do list and task manager built on the Getting Things Done (GTD) method. Write down every task and idea the moment it appears, sort it in seconds, and see only what you can do right now. No account, no subscription, and your data stays on your PC.\n\nHow it works:\n• Dump it. One hotkey, and a task, idea, or worry lands in your Inbox.\n• Sort it. A short guided pass: do it now, schedule it, hand it off, or shelve it for someday.\n• Do it. The Focus view shows only what you can act on right now.\n• Reset weekly. A guided review keeps the list trustworthy and your head clear.\n\nWhy Mindwtr:\n• Works completely offline. No account required.\n• Your tasks stay on your device. Sync is optional: Dropbox, a folder you control, WebDAV, or your own server.\n• The full GTD method built in: Inbox, Next, Waiting For, Someday/Maybe, Projects, Areas, Contexts, and reviews.\n• List, calendar, and kanban board views. Reminders, repeating tasks, Markdown notes, and attachments.\n• Import from Todoist, TickTick, OmniFocus, and more.\n• Free and open source. No ads or lock-in.\n\nNote: Requires the Microsoft Visual C++ Redistributable to run.\n\nGetting Things Done and GTD are registered trademarks of the David Allen Company. Mindwtr is not affiliated with, endorsed by, or sponsored by the David Allen Company.",
         "Features": [
           "Works offline, no account required",
           "Full Getting Things Done (GTD) workflow with guided inbox processing and weekly review",
@@ -108,7 +111,7 @@
         "Title": "Mindwtr",
         "LicenseTerms": "AGPL-3.0 license",
         "CopyrightAndTrademarkInfo": "AGPL-3.0 license",
-        "ShortDescription": null,
+        "ShortDescription": "A to-do list and task planner for your PC. It works offline and needs no account.",
         "ShortTitle": null,
         "VoiceTitle": null,
         "DevStudio": "Dongda Li"
@@ -118,15 +121,18 @@
     "de": {
       "BaseListing": {
         "Keywords": [
-          "GTD Aufgabenverwaltung",
-          "lokaler Aufgabenmanager",
-          "Produktivitaet",
-          "Datenschutz Aufgaben App"
+          "To-do-Liste",
+          "Aufgabenverwaltung",
+          "GTD",
+          "Aufgabenplaner",
+          "Kanban-Board",
+          "Aufgaben offline",
+          "Open Source"
         ],
-        "Description": "Dein Kopf erinnert dich immer im falschen Moment an offene Dinge. Mindwtr gibt ihnen ein sicheres Zuhause.\n\nMindwtr ist eine kostenlose Open-Source-To-do-App nach der Getting-Things-Done-Methode (GTD). Schreib jede Aufgabe und Idee sofort auf, sortiere sie in Sekunden und sieh nur das, was du jetzt tun kannst. Kein Konto, kein Abo, und deine Daten bleiben auf deinem PC.\n\nSo funktioniert es:\n• Rauslassen. Ein Hotkey, und Aufgabe, Idee oder Sorge landet in der Inbox.\n• Sortieren. Ein kurzer gefuehrter Durchgang: jetzt erledigen, terminieren, abgeben oder auf spaeter verschieben.\n• Erledigen. Die Focus-Ansicht zeigt nur, was du jetzt tun kannst.\n• Woechentlich aufraeumen. Ein gefuehrter Wochenrueckblick haelt die Liste vertrauenswuerdig und den Kopf frei.\n\nWarum Mindwtr:\n• Funktioniert komplett offline. Kein Konto noetig.\n• Deine Aufgaben bleiben auf deinem Geraet. Sync ist optional: Dropbox, ein eigener Ordner, WebDAV oder dein eigener Server.\n• Die volle GTD-Methode eingebaut: Inbox, Next, Warten, Irgendwann/Vielleicht, Projekte, Bereiche, Kontexte und Reviews.\n• Listen-, Kalender- und Kanban-Ansichten. Erinnerungen, Wiederholungen, Markdown-Notizen und Anhaenge.\n• Import aus Todoist, TickTick, OmniFocus und mehr.\n• Kostenlos und Open Source. Keine Werbung, kein Lock-in.\n\nHinweis: Zum Ausfuehren wird die Microsoft Visual C++ Redistributable benoetigt.",
+        "Description": "Dein Kopf erinnert dich immer im falschen Moment an offene Dinge. Mindwtr gibt ihnen ein sicheres Zuhause.\n\nMindwtr ist eine kostenlose Open-Source-To-do-Liste und Aufgabenverwaltung nach der Getting-Things-Done-Methode (GTD). Schreib jede Aufgabe und Idee sofort auf, sortiere sie in Sekunden und sieh nur das, was du jetzt tun kannst. Kein Konto, kein Abo, und deine Daten bleiben auf deinem PC.\n\nSo funktioniert es:\n• Rauslassen. Ein Hotkey, und Aufgabe, Idee oder Sorge landet im Eingang.\n• Sortieren. Ein kurzer geführter Durchgang: jetzt erledigen, terminieren, abgeben oder auf später verschieben.\n• Erledigen. Die Ansicht „Fokus“ zeigt nur, was du jetzt tun kannst.\n• Wöchentlich aufräumen. Eine geführte Wochendurchsicht hält die Liste vertrauenswürdig und den Kopf frei.\n\nWarum Mindwtr:\n• Funktioniert komplett offline. Kein Konto nötig.\n• Deine Aufgaben bleiben auf deinem Gerät. Sync ist optional: Dropbox, ein eigener Ordner, WebDAV oder dein eigener Server.\n• Die volle GTD-Methode eingebaut: Eingang, Nächste Aktionen, Warten auf, Irgendwann/Vielleicht, Projekte, Bereiche, Kontexte und Durchsichten.\n• Listen-, Kalender- und Kanban-Ansichten. Erinnerungen, Wiederholungen, Markdown-Notizen und Anhänge.\n• Import aus Todoist, TickTick, OmniFocus und mehr.\n• Kostenlos und Open Source. Keine Werbung, kein Lock-in.\n\nHinweis: Zum Ausführen wird die Microsoft Visual C++ Redistributable benötigt.\n\nGetting Things Done und GTD sind eingetragene Marken der David Allen Company. Mindwtr ist nicht mit der David Allen Company verbunden und wird von ihr weder unterstützt noch gesponsert.",
         "Features": [
-          "Funktioniert offline, kein Konto noetig",
-          "Vollstaendiger GTD-Workflow mit gefuehrter Inbox-Verarbeitung und Wochenrueckblick",
+          "Funktioniert offline, kein Konto nötig",
+          "Vollständiger GTD-Workflow mit geführter Verarbeitung des Eingangs und Wochendurchsicht",
           "Daten bleiben lokal; optionaler Sync zu Dropbox, WebDAV, Ordner oder eigenem Server",
           "Listen-, Kalender- und Kanban-Ansichten mit Erinnerungen und Wiederholungen",
           "Kostenlos und Open Source, ohne Werbung"
@@ -138,7 +144,7 @@
         "Title": "Mindwtr",
         "LicenseTerms": "AGPL-3.0 license",
         "CopyrightAndTrademarkInfo": "AGPL-3.0 license",
-        "ShortDescription": null,
+        "ShortDescription": "Eine To-do-Liste und Aufgabenplanung für deinen PC. Funktioniert offline und ohne Konto.",
         "ShortTitle": null,
         "VoiceTitle": null,
         "DevStudio": "Dongda Li"
@@ -148,15 +154,18 @@
     "fr": {
       "BaseListing": {
         "Keywords": [
-          "gestionnaire de tâches GTD",
-          "liste de tâches hors ligne",
-          "productivité",
-          "application tâches privée"
+          "liste de tâches",
+          "gestionnaire de tâches",
+          "GTD",
+          "planning",
+          "tableau kanban",
+          "tâches hors ligne",
+          "open source"
         ],
-        "Description": "Votre tête vous rappelle toujours les choses au pire moment. Mindwtr leur donne un endroit sûr.\n\nMindwtr est une application de tâches gratuite et open source fondée sur la méthode Getting Things Done (GTD). Notez chaque tâche et chaque idée dès qu'elle surgit, triez-les en quelques secondes, puis ne voyez que ce que vous pouvez faire maintenant. Pas de compte, pas d'abonnement, et vos données restent sur votre PC.\n\nComment ça marche :\n• Videz. Un raccourci clavier, et la tâche, l'idée ou le souci atterrit dans l'Inbox.\n• Triez. Un court passage guidé : faites-le maintenant, planifiez-le, déléguez-le ou mettez-le de côté.\n• Agissez. La vue Focus ne montre que ce que vous pouvez faire maintenant.\n• Faites le point chaque semaine. Une revue guidée garde la liste fiable et la tête claire.\n\nPourquoi Mindwtr :\n• Fonctionne entièrement hors ligne. Aucun compte requis.\n• Vos tâches restent sur votre appareil. Synchronisation optionnelle : Dropbox, un dossier à vous, WebDAV ou votre propre serveur.\n• La méthode GTD complète intégrée : Inbox, Next, En attente, Un jour/Peut-être, Projets, Domaines, Contextes et revues.\n• Vues liste, calendrier et kanban. Rappels, tâches répétées, notes Markdown et pièces jointes.\n• Import depuis Todoist, TickTick, OmniFocus et plus.\n• Gratuit et open source. Pas de publicité ni de verrouillage.\n\nRemarque : nécessite Microsoft Visual C++ Redistributable pour fonctionner.",
+        "Description": "Votre tête vous rappelle toujours les choses au pire moment. Mindwtr leur donne un endroit sûr.\n\nMindwtr est un gestionnaire de tâches gratuit et open source fondé sur la méthode Getting Things Done (GTD). Notez chaque tâche et chaque idée dès qu'elle surgit, triez-les en quelques secondes, puis ne voyez que ce que vous pouvez faire maintenant. Pas de compte, pas d'abonnement, et vos données restent sur votre PC.\n\nComment ça marche :\n• Videz. Un raccourci clavier, et la tâche, l'idée ou le souci atterrit dans la Boîte de réception.\n• Triez. Un court passage guidé : faites-le maintenant, planifiez-le, déléguez-le ou mettez-le de côté.\n• Agissez. La vue Priorités ne montre que ce que vous pouvez faire maintenant.\n• Faites le point chaque semaine. Une revue guidée garde la liste fiable et la tête claire.\n\nPourquoi Mindwtr :\n• Fonctionne entièrement hors ligne. Aucun compte requis.\n• Vos tâches restent sur votre appareil. Synchronisation optionnelle : Dropbox, un dossier à vous, WebDAV ou votre propre serveur.\n• La méthode GTD complète intégrée : Boîte de réception, Prochaines actions, En attente, Un jour/Peut-être, Projets, Domaines, Contextes et revues.\n• Vues liste, calendrier et kanban. Rappels, tâches répétées, notes Markdown et pièces jointes.\n• Import depuis Todoist, TickTick, OmniFocus et plus.\n• Gratuit et open source. Pas de publicité ni de verrouillage.\n\nRemarque : nécessite Microsoft Visual C++ Redistributable pour fonctionner.\n\nGetting Things Done et GTD sont des marques déposées de la David Allen Company. Mindwtr n'est ni affilié à la David Allen Company, ni approuvé ou sponsorisé par elle.",
         "Features": [
           "Fonctionne hors ligne, aucun compte requis",
-          "Flux GTD complet avec traitement guidé de l'Inbox et revue hebdomadaire",
+          "Flux GTD complet avec traitement guidé de la Boîte de réception et revue hebdomadaire",
           "Les données restent locales ; sync optionnelle vers Dropbox, WebDAV, un dossier ou votre serveur",
           "Vues liste, calendrier et kanban, rappels et tâches répétées",
           "Gratuit et open source, sans publicité"
@@ -168,7 +177,7 @@
         "Title": "Mindwtr",
         "LicenseTerms": "AGPL-3.0 license",
         "CopyrightAndTrademarkInfo": "AGPL-3.0 license",
-        "ShortDescription": null,
+        "ShortDescription": "Une liste de tâches pour votre PC. Elle fonctionne hors ligne et sans compte.",
         "ShortTitle": null,
         "VoiceTitle": null,
         "DevStudio": "Dongda Li"
@@ -178,11 +187,15 @@
     "es": {
       "BaseListing": {
         "Keywords": [
+          "lista de tareas",
           "gestor de tareas",
-          "gestor GTD",
-          "aplicación GTD privacidad"
+          "GTD",
+          "planificador",
+          "tablero kanban",
+          "tareas sin conexión",
+          "código abierto"
         ],
-        "Description": "Tu cabeza te recuerda las cosas en el peor momento. Mindwtr les da un lugar seguro.\n\nMindwtr es una aplicación de tareas gratuita y de código abierto basada en el método Getting Things Done (GTD). Apunta cada tarea e idea en cuanto aparece, ordénala en segundos y mira solo lo que puedes hacer ahora. Sin cuenta, sin suscripción, y tus datos se quedan en tu PC.\n\nCómo funciona:\n• Suéltalo. Un atajo de teclado y la tarea, idea o preocupación cae en tu Bandeja de entrada.\n• Ordénalo. Una pasada guiada y corta: hazlo ya, ponle fecha, delégalo o apárcalo para algún día.\n• Hazlo. La vista Enfoque muestra solo lo que puedes hacer ahora.\n• Repasa cada semana. Una revisión guiada mantiene la lista fiable y la cabeza despejada.\n\nPor qué Mindwtr:\n• Funciona totalmente sin conexión. No requiere cuenta.\n• Tus tareas se quedan en tu equipo. Sincronización opcional: Dropbox, una carpeta tuya, WebDAV o tu propio servidor.\n• El método GTD completo integrado: Bandeja de entrada, Siguiente, En espera, Algún día/Quizá, Proyectos, Áreas, Contextos y revisiones.\n• Vistas de lista, calendario y kanban. Recordatorios, tareas repetidas, notas Markdown y adjuntos.\n• Importa desde Todoist, TickTick, OmniFocus y más.\n• Gratis y de código abierto. Sin anuncios ni ataduras.\n\nNota: requiere Microsoft Visual C++ Redistributable para funcionar.",
+        "Description": "Tu cabeza te recuerda las cosas en el peor momento. Mindwtr les da un lugar seguro.\n\nMindwtr es un gestor de tareas gratuito y de código abierto basado en el método Getting Things Done (GTD). Apunta cada tarea e idea en cuanto aparece, ordénala en segundos y mira solo lo que puedes hacer ahora. Sin cuenta, sin suscripción, y tus datos se quedan en tu PC.\n\nCómo funciona:\n• Suéltalo. Un atajo de teclado y la tarea, idea o preocupación cae en tu Bandeja de entrada.\n• Ordénalo. Una pasada guiada y corta: hazlo ya, ponle fecha, delégalo o apárcalo para algún día.\n• Hazlo. La vista Enfoque muestra solo lo que puedes hacer ahora.\n• Repasa cada semana. Una revisión guiada mantiene la lista fiable y la cabeza despejada.\n\nPor qué Mindwtr:\n• Funciona totalmente sin conexión. No requiere cuenta.\n• Tus tareas se quedan en tu equipo. Sincronización opcional: Dropbox, una carpeta tuya, WebDAV o tu propio servidor.\n• El método GTD completo integrado: Bandeja de entrada, Siguientes acciones, En espera, Algún día/Tal vez, Proyectos, Áreas, Contextos y revisiones.\n• Vistas de lista, calendario y kanban. Recordatorios, tareas repetidas, notas Markdown y adjuntos.\n• Importa desde Todoist, TickTick, OmniFocus y más.\n• Gratis y de código abierto. Sin anuncios ni ataduras.\n\nNota: requiere Microsoft Visual C++ Redistributable para funcionar.\n\nGetting Things Done y GTD son marcas registradas de David Allen Company. Mindwtr no está afiliado a David Allen Company ni cuenta con su respaldo o patrocinio.",
         "Features": [
           "Funciona sin conexión, no requiere cuenta",
           "Flujo GTD completo con procesado guiado de la bandeja y revisión semanal",
@@ -216,7 +229,7 @@
         "Title": "Mindwtr",
         "LicenseTerms": "AGPL-3.0 license",
         "CopyrightAndTrademarkInfo": "AGPL-3.0 license",
-        "ShortDescription": null,
+        "ShortDescription": "Una lista de tareas para tu PC. Funciona sin conexión y no necesita cuenta.",
         "ShortTitle": null,
         "VoiceTitle": null,
         "DevStudio": "Dongda Li"

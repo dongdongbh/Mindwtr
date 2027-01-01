@@ -1,1 +1,1 @@
-gtd,tâches,liste de tâches,hors ligne,kanban,productivité,confidentialité,mind water
+rappel,priorité,organiseur,calendrier,projet,kanban,gestionnaire,planning,todo,notes,task manager

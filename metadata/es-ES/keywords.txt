@@ -1,1 +1,1 @@
-gtd,task,todo,planner,productivity,focus,kanban,offline,local,mindwtr,organize,private,list
+recordatorio,agenda,organizador,calendario,proyecto,kanban,offline,todo,planificador,notas,semanal

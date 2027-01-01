@@ -1,25 +1,26 @@
 Votre tête vous rappelle toujours les choses au pire moment. Mindwtr leur donne un endroit sûr.
 
-Mindwtr est une application de tâches gratuite et open source fondée sur la méthode Getting Things Done (GTD). Notez chaque tâche et chaque idée dès qu'elle surgit, triez-les en quelques secondes, puis ne voyez que ce que vous pouvez faire maintenant. Pas de compte, pas d'abonnement, et vos données restent sur votre appareil.
+Mindwtr est un gestionnaire de tâches gratuit et open source fondé sur la méthode Getting Things Done (GTD). Notez chaque tâche et chaque idée dès qu'elle surgit, triez-les en quelques secondes, puis ne voyez que ce que vous pouvez faire maintenant. Pas de compte, pas d'abonnement, et vos données restent sur votre appareil.
 
 COMMENT ÇA MARCHE
 
-1. Videz. Une tâche, une idée, un souci : tapez ou dictez, et ça atterrit dans l'Inbox.
+1. Videz. Une tâche, une idée, un souci : tapez ou dictez, et ça atterrit dans la Boîte de réception.
 2. Triez. Un court passage guidé : faites-le maintenant, planifiez-le, déléguez-le ou mettez-le de côté.
-3. Agissez. La vue Focus ne montre que ce que vous pouvez faire maintenant, rien d'autre.
+3. Agissez. La vue Priorités ne montre que ce que vous pouvez faire maintenant, rien d'autre.
 4. Faites le point chaque semaine. Une revue guidée rattrape ce qui traîne : la liste reste fiable, votre tête reste claire.
 
 Nouveau avec GTD ? L'idée est simple : votre tête sert à avoir des idées, pas à les retenir. Mindwtr vous guide à chaque étape.
 
 POURQUOI MINDWTR
 
-- Fonctionne entièrement hors ligne. Aucun compte requis.
+- Fonctionne entièrement hors ligne. Vos listes de tâches n'ont besoin ni d'internet ni de compte.
 - Vos tâches restent sur votre appareil. La synchronisation est optionnelle et vous choisissez où : Dropbox, un dossier à vous, WebDAV, votre propre serveur, ou iCloud sur les appareils Apple.
-- La méthode GTD complète intégrée : Inbox, Next, En attente, Un jour/Peut-être, Projets, Domaines, Contextes et revues.
+- La méthode GTD complète intégrée : Boîte de réception, Prochaines actions, En attente, Un jour/Peut-être, Projets, Domaines, Contextes et revues.
 - Capturez de partout : ajout rapide, widgets, partage depuis d'autres apps ou à la voix.
-- Planifiez à votre façon : liste, calendrier et tableau kanban.
+- Planifiez à votre façon : liste, calendrier et tableau kanban, avec une matrice d'Eisenhower pour les priorités.
 - Rappels, tâches répétées, checklists, notes Markdown et pièces jointes.
 - Import depuis Todoist, TickTick, OmniFocus et plus.
+- Disponible en 24 langues.
 - Gratuit et open source. Pas de publicité ni de verrouillage.
 
 SIMPLE PAR DÉFAUT, PUISSANT QUAND IL FAUT
@@ -27,3 +28,5 @@ SIMPLE PAR DÉFAUT, PUISSANT QUAND IL FAUT
 Moins de champs, moins de réglages, pas de fouillis. Les outils avancés, comme le kanban, l'automatisation et un assistant IA optionnel (avec votre propre compte IA), restent cachés jusqu'à ce que vous en ayez besoin.
 
 Mindwtr signifie « mind like water » : le calme qu'on ressent quand plus rien ne tourne en boucle dans la tête.
+
+Getting Things Done et GTD sont des marques déposées de la David Allen Company. Mindwtr n'est ni affilié à la David Allen Company, ni approuvé ou sponsorisé par elle.

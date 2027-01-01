@@ -1,1 +1,1 @@
-gtd,aufgaben,todo,planer,produktivitaet,fokus,kanban,offline,lokal,mindwtr,privat,liste
+aufgaben,todo,erinnerung,kalender,checkliste,kanban,projekt,notizen,planer,organizer,eisenhower

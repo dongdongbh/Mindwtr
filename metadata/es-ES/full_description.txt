@@ -1,6 +1,6 @@
 Tu cabeza te recuerda las cosas en el peor momento. Mindwtr les da un lugar seguro.
 
-Mindwtr es una aplicación de tareas gratuita y de código abierto basada en el método Getting Things Done (GTD). Apunta cada tarea e idea en cuanto aparece, ordénala en segundos y mira solo lo que puedes hacer ahora. Sin cuenta, sin suscripción, y tus datos se quedan en tu dispositivo.
+Mindwtr es un gestor de tareas gratuito y de código abierto basado en el método Getting Things Done (GTD). Apunta cada tarea e idea en cuanto aparece, ordénala en segundos y mira solo lo que puedes hacer ahora. Sin cuenta, sin suscripción, y tus datos se quedan en tu dispositivo.
 
 CÓMO FUNCIONA
 
@@ -13,13 +13,14 @@ CÓMO FUNCIONA
 
 POR QUÉ MINDWTR
 
-- Funciona totalmente sin conexión. No requiere cuenta.
+- Funciona totalmente sin conexión. Tus listas de tareas no necesitan internet ni cuenta.
 - Tus tareas se quedan en tu dispositivo. La sincronización es opcional y tú eliges dónde: Dropbox, una carpeta tuya, WebDAV, tu propio servidor o iCloud en dispositivos Apple.
-- El método GTD completo integrado: Bandeja de entrada, Siguiente, En espera, Algún día/Quizá, Proyectos, Áreas, Contextos y revisiones.
+- El método GTD completo integrado: Bandeja de entrada, Siguientes acciones, En espera, Algún día/Tal vez, Proyectos, Áreas, Contextos y revisiones.
 - Captura desde cualquier parte: añadido rápido, widgets, compartir desde otras apps o por voz.
-- Planifica a tu manera: vistas de lista, calendario y tablero kanban.
-- Recordatorios, tareas repetidas, checklists, notas Markdown y adjuntos.
+- Planifica a tu manera: vistas de lista, calendario y tablero kanban, y una matriz de Eisenhower para las prioridades.
+- Recordatorios, tareas recurrentes, checklists, notas Markdown y adjuntos.
 - Importa desde Todoist, TickTick, OmniFocus y más.
+- Disponible en 24 idiomas.
 - Gratis y de código abierto. Sin anuncios ni ataduras.
 
 SIMPLE POR DEFECTO, POTENTE CUANDO HACE FALTA
@@ -27,3 +28,5 @@ SIMPLE POR DEFECTO, POTENTE CUANDO HACE FALTA
 Menos campos, menos ajustes, nada de estorbos. Las herramientas avanzadas, como el tablero kanban, la automatización y un asistente de IA opcional (con tu propia cuenta de IA), quedan ocultas hasta que las necesitas.
 
 Mindwtr significa "mind like water": la calma de no tener nada dando vueltas en la cabeza.
+
+Getting Things Done y GTD son marcas registradas de David Allen Company. Mindwtr no está afiliado a David Allen Company ni cuenta con su respaldo o patrocinio.

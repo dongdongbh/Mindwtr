@@ -1,29 +1,32 @@
 Dein Kopf erinnert dich immer im falschen Moment an offene Dinge. Mindwtr gibt ihnen ein sicheres Zuhause.
 
-Mindwtr ist eine kostenlose Open-Source-To-do-App nach der Getting-Things-Done-Methode (GTD). Schreib jede Aufgabe und Idee sofort auf, sortiere sie in Sekunden und sieh nur das, was du jetzt tun kannst. Kein Konto, kein Abo, und deine Daten bleiben auf deinem Geraet.
+Mindwtr ist eine kostenlose Open-Source-To-do-Liste und Aufgabenverwaltung nach der Getting-Things-Done-Methode (GTD). Schreib jede Aufgabe und Idee sofort auf, sortiere sie in Sekunden und sieh nur das, was du jetzt tun kannst. Kein Konto, kein Abo, und deine Daten bleiben auf deinem Gerät.
 
 SO FUNKTIONIERT ES
 
-1. Rauslassen. Aufgabe, Idee, Sorge: tippen oder diktieren, und es landet in der Inbox.
-2. Sortieren. Ein kurzer gefuehrter Durchgang: jetzt erledigen, terminieren, abgeben oder auf spaeter verschieben.
-3. Erledigen. Die Focus-Ansicht zeigt nur, was du jetzt tun kannst, sonst nichts.
-4. Woechentlich aufraeumen. Ein gefuehrter Wochenrueckblick faengt lose Enden ein, damit die Liste vertrauenswuerdig bleibt und dein Kopf frei.
+1. Rauslassen. Aufgabe, Idee, Sorge: tippen oder diktieren, und es landet im Eingang.
+2. Sortieren. Ein kurzer geführter Durchgang: jetzt erledigen, terminieren, abgeben oder auf später verschieben.
+3. Erledigen. Die Ansicht „Fokus“ zeigt nur, was du jetzt tun kannst, sonst nichts.
+4. Wöchentlich aufräumen. Eine geführte Wochendurchsicht fängt lose Enden ein, damit die Liste vertrauenswürdig bleibt und dein Kopf frei.
 
-Neu bei GTD? Die Idee ist einfach: Dein Kopf ist zum Denken da, nicht zum Merken. Mindwtr fuehrt dich durch jeden Schritt.
+Neu bei GTD? Die Idee ist einfach: Dein Kopf ist zum Denken da, nicht zum Merken. Mindwtr führt dich durch jeden Schritt.
 
 WARUM MINDWTR
 
-- Funktioniert komplett offline. Kein Konto noetig.
-- Deine Aufgaben bleiben auf deinem Geraet. Sync ist optional, und du bestimmst wohin: Dropbox, ein eigener Ordner, WebDAV, dein eigener Server oder iCloud auf Apple-Geraeten.
-- Die volle GTD-Methode eingebaut: Inbox, Next, Warten, Irgendwann/Vielleicht, Projekte, Bereiche, Kontexte und Reviews.
-- Erfassen von ueberall: Schnelleingabe, Widgets, Teilen aus anderen Apps oder per Sprache.
-- Planen, wie du willst: Liste, Kalender und Kanban-Board.
-- Erinnerungen, Wiederholungen, Checklisten, Markdown-Notizen und Anhaenge.
+- Funktioniert komplett offline. Deine Aufgabenliste braucht kein Internet und kein Konto.
+- Deine Aufgaben bleiben auf deinem Gerät. Sync ist optional, und du bestimmst wohin: Dropbox, ein eigener Ordner, WebDAV, dein eigener Server oder iCloud auf Apple-Geräten.
+- Die volle GTD-Methode eingebaut: Eingang, Nächste Aktionen, Warten auf, Irgendwann/Vielleicht, Projekte, Bereiche, Kontexte und Durchsichten.
+- Erfassen von überall: Schnelleingabe, Widgets, Teilen aus anderen Apps oder per Sprache.
+- Planen, wie du willst: Liste, Kalender und Kanban-Board, dazu eine Eisenhower-Matrix für Prioritäten.
+- Erinnerungen, Wiederholungen, Checklisten, Markdown-Notizen und Anhänge.
 - Import aus Todoist, TickTick, OmniFocus und mehr.
+- In 24 Sprachen verfügbar.
 - Kostenlos und Open Source. Keine Werbung, kein Lock-in.
 
 EINFACH ALS STANDARD, STARK BEI BEDARF
 
 Weniger Felder, weniger Schalter, kein Ballast. Fortgeschrittenes wie Kanban-Board, Automatisierung und ein optionaler KI-Assistent (mit deinem eigenen KI-Konto) bleibt unsichtbar, bis du es brauchst.
 
-Mindwtr heisst "mind like water": die Ruhe, wenn dir nichts mehr im Kopf herumschwirrt.
+Mindwtr heißt "mind like water": die Ruhe, wenn dir nichts mehr im Kopf herumschwirrt.
+
+Getting Things Done und GTD sind eingetragene Marken der David Allen Company. Mindwtr ist nicht mit der David Allen Company verbunden und wird von ihr weder unterstützt noch gesponsert.

@@ -1,1 +1,1 @@
-gtd,task manager,to-do list,offline task list,kanban,getting things done,privacy,mind water
+todo,checklist,kanban,reminder,calendar,weekly,review,inbox,project,organizer,notes,open source

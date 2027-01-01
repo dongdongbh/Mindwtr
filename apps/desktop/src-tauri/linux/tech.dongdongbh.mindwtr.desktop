@@ -1,13 +1,13 @@
 [Desktop Entry]
 Type=Application
 Name=Mindwtr
-Comment=Local-first GTD task manager
+Comment=Plan tasks and to-dos offline
 Exec=mindwtr %u
 MimeType=x-scheme-handler/mindwtr;
 Icon=tech.dongdongbh.mindwtr
 Terminal=false
 Categories=Office;
-Keywords=Tasks;Todo;GTD;Productivity;
+Keywords=Tasks;Todo;GTD;Productivity;To-do list;Task manager;Planner;Kanban;Checklist;Reminders;
 StartupNotify=true
 StartupWMClass=Mindwtr
 Actions=QuickAdd;
