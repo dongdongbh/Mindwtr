@@ -6,11 +6,18 @@
 
 **把脑子里的事都倒出来。**
 
-一款基于「搞定」（Getting Things Done，GTD）方法的免费待办应用。可离线使用，无需账号。
+一款基于「搞定」（Getting Things Done，GTD）方法的免费开源任务管理应用。可离线使用，数据保存在你自己的设备上，无需账号。
 
 30,000+ 用户 · Windows · macOS · Linux · iOS · Android
 
 [**下载**](https://mindwtr.app/#download) · [功能](#功能亮点) · [文档](https://docs.mindwtr.app/) · [English](./README.md)
+
+[![CI](https://github.com/dongdongbh/Mindwtr/actions/workflows/ci.yml/badge.svg)](https://github.com/dongdongbh/Mindwtr/actions/workflows/ci.yml)
+[![GitHub license](https://img.shields.io/github/license/dongdongbh/Mindwtr?color=brightgreen)](LICENSE)
+[![GitHub downloads](https://img.shields.io/github/downloads/dongdongbh/Mindwtr/total)](https://github.com/dongdongbh/Mindwtr/releases)
+[![Discord](https://img.shields.io/badge/Discord-Join-5865F2?logo=discord&logoColor=white)](https://discord.gg/gc4h5t58PR)
+[![GitHub Sponsors](https://img.shields.io/badge/Sponsor-GitHub-ff5f5f?logo=githubsponsors&logoColor=white)](https://github.com/sponsors/dongdongbh)
+[![Ko-fi](https://img.shields.io/badge/Sponsor-Ko--fi-29abe0?logo=kofi&logoColor=white)](https://ko-fi.com/D1D01T20WK)
 
 <a href="https://mindwtr.app"><img src="docs/assets/readme/mindwtr-desktop-and-phone.webp" width="900" alt="电脑和 iPhone 上的 Mindwtr：「聚焦」列表显示今天的任务和下一步行动"></a>
 
@@ -61,11 +68,7 @@
 3. **选一件去做。** 打开「聚焦」，查看今天的日程和下一步行动，按所处的地点或手边的工具筛选。
 4. **每周回顾。** 跟着回顾向导检查项目、跟进等待事项，整理遗漏的任务。
 
-<p align="center">
-  <video src="https://github.com/user-attachments/assets/1c685f99-87a5-44c1-9fdd-d228a66de67c" controls playsinline width="900" aria-label="用 Mindwtr 实践 GTD"></video>
-</p>
-
-[网站上的全部视频](https://docs.mindwtr.app/start/videos) · [YouTube 频道](https://www.youtube.com/@mindwtr)
+[观看 Mindwtr 里的 GTD 流程（2:41，英语）](https://docs.mindwtr.app/zh-Hans/start/videos#gtd-workflow) · [全部视频](https://docs.mindwtr.app/zh-Hans/start/videos) · [YouTube 频道](https://www.youtube.com/@mindwtr)
 
 想了解方法本身，可以阅读 [15 分钟入门 GTD](https://hamberg.no/gtd)，或[查看交互式 GTD 流程图](https://docs.mindwtr.app/assets/diagrams/gtd-workflow)。
 
@@ -192,13 +195,6 @@ Windows 版本：代码签名由 [SignPath.io](https://signpath.io/) 免费提�
 [![MCP Toplist](https://mcptoplist.com/badge/io.github.dongdongbh%2Fmindwtr.svg)](https://mcptoplist.com/server/io.github.dongdongbh%2Fmindwtr)
 
 ## 社区
-
-[![CI](https://github.com/dongdongbh/Mindwtr/actions/workflows/ci.yml/badge.svg)](https://github.com/dongdongbh/Mindwtr/actions/workflows/ci.yml)
-[![GitHub license](https://img.shields.io/github/license/dongdongbh/Mindwtr?color=brightgreen)](LICENSE)
-[![GitHub downloads](https://img.shields.io/github/downloads/dongdongbh/Mindwtr/total)](https://github.com/dongdongbh/Mindwtr/releases)
-[![Discord](https://img.shields.io/badge/Discord-Join-5865F2?logo=discord&logoColor=white)](https://discord.gg/gc4h5t58PR)
-[![GitHub Sponsors](https://img.shields.io/badge/Sponsor-GitHub-ff5f5f?logo=githubsponsors&logoColor=white)](https://github.com/sponsors/dongdongbh)
-[![Ko-fi](https://img.shields.io/badge/Sponsor-Ko--fi-29abe0?logo=kofi&logoColor=white)](https://ko-fi.com/D1D01T20WK)
 
 Mindwtr 的发展离不开用户与贡献者的支持，感谢大家一起把它变得更好。
 

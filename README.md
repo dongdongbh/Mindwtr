@@ -6,11 +6,18 @@
 
 **Get everything out of your head.**
 
-A free to-do app built on Getting Things Done (GTD). Works offline, no account needed.
+A free, open-source task manager built around Getting Things Done (GTD). Works offline, keeps your data on your devices, and requires no account.
 
 30,000+ users · Windows · macOS · Linux · iOS · Android
 
 [**Download**](https://mindwtr.app/#download) · [Features](#highlights) · [Docs](https://docs.mindwtr.app/) · [中文](./README_zh.md)
+
+[![CI](https://github.com/dongdongbh/Mindwtr/actions/workflows/ci.yml/badge.svg)](https://github.com/dongdongbh/Mindwtr/actions/workflows/ci.yml)
+[![GitHub license](https://img.shields.io/github/license/dongdongbh/Mindwtr?color=brightgreen)](LICENSE)
+[![GitHub downloads](https://img.shields.io/github/downloads/dongdongbh/Mindwtr/total)](https://github.com/dongdongbh/Mindwtr/releases)
+[![Discord](https://img.shields.io/badge/Discord-Join-5865F2?logo=discord&logoColor=white)](https://discord.gg/gc4h5t58PR)
+[![GitHub Sponsors](https://img.shields.io/badge/Sponsor-GitHub-ff5f5f?logo=githubsponsors&logoColor=white)](https://github.com/sponsors/dongdongbh)
+[![Ko-fi](https://img.shields.io/badge/Sponsor-Ko--fi-29abe0?logo=kofi&logoColor=white)](https://ko-fi.com/D1D01T20WK)
 
 <a href="https://mindwtr.app"><img src="docs/assets/readme/mindwtr-desktop-and-phone.webp" width="900" alt="Mindwtr on a computer and an iPhone: the Focus list with today's tasks and next actions"></a>
 
@@ -61,11 +68,7 @@ Start with whatever is on your mind, from "plan Mom's birthday" to "learn guitar
 3. **Pick something to do.** Open Focus for today's schedule and your next actions. Filter by where you are or the tools you have with you.
 4. **Review each week.** Follow the guided review to check your projects, follow up on waiting items, and catch loose ends.
 
-<p align="center">
-  <video src="https://github.com/user-attachments/assets/1c685f99-87a5-44c1-9fdd-d228a66de67c" controls playsinline width="900" aria-label="GTD in Mindwtr"></video>
-</p>
-
-[All videos on the website](https://docs.mindwtr.app/start/videos) · [YouTube channel](https://www.youtube.com/@mindwtr)
+[Watch the GTD workflow in Mindwtr (2:41)](https://docs.mindwtr.app/start/videos#gtd-workflow) · [All videos](https://docs.mindwtr.app/start/videos) · [YouTube channel](https://www.youtube.com/@mindwtr)
 
 For more about the method, read [GTD in 15 minutes](https://hamberg.no/gtd) or [explore the interactive GTD flowchart](https://docs.mindwtr.app/assets/diagrams/gtd-workflow).
 
@@ -190,13 +193,6 @@ Building from source? Mindwtr is a Bun monorepo built around a shared TypeScript
 [![MCP Toplist](https://mcptoplist.com/badge/io.github.dongdongbh%2Fmindwtr.svg)](https://mcptoplist.com/server/io.github.dongdongbh%2Fmindwtr)
 
 ## Community
-
-[![CI](https://github.com/dongdongbh/Mindwtr/actions/workflows/ci.yml/badge.svg)](https://github.com/dongdongbh/Mindwtr/actions/workflows/ci.yml)
-[![GitHub license](https://img.shields.io/github/license/dongdongbh/Mindwtr?color=brightgreen)](LICENSE)
-[![GitHub downloads](https://img.shields.io/github/downloads/dongdongbh/Mindwtr/total)](https://github.com/dongdongbh/Mindwtr/releases)
-[![Discord](https://img.shields.io/badge/Discord-Join-5865F2?logo=discord&logoColor=white)](https://discord.gg/gc4h5t58PR)
-[![GitHub Sponsors](https://img.shields.io/badge/Sponsor-GitHub-ff5f5f?logo=githubsponsors&logoColor=white)](https://github.com/sponsors/dongdongbh)
-[![Ko-fi](https://img.shields.io/badge/Sponsor-Ko--fi-29abe0?logo=kofi&logoColor=white)](https://ko-fi.com/D1D01T20WK)
 
 Mindwtr is shaped by its users and contributors. Thank you for helping improve it.
 
