@@ -14,7 +14,6 @@ COPY patches ./patches
 COPY apps/cloud/package.json ./apps/cloud/package.json
 COPY apps/desktop/package.json ./apps/desktop/package.json
 COPY apps/mobile/package.json ./apps/mobile/package.json
-COPY apps/mobile/modules/gmail-authorization/package.json ./apps/mobile/modules/gmail-authorization/package.json
 COPY apps/mcp-server/package.json ./apps/mcp-server/package.json
 COPY packages/core/package.json ./packages/core/package.json
 RUN bun install --frozen-lockfile --ignore-scripts --no-optional --production --filter mindwtr-cloud --filter @mindwtr/core

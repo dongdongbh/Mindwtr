@@ -20,8 +20,6 @@
         android:theme="@style/Theme.NativeDev">
 
 
-        <meta-data android:name="MindwtrGmailEnabled" android:value="${gmailEnabled}" />
-
         <receiver
             android:name="androidx.profileinstaller.ProfileInstallReceiver"
             tools:node="remove" />

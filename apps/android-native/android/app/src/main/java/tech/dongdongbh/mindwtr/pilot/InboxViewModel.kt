@@ -505,8 +505,6 @@ class InboxViewModel(app: Application, private val saved: SavedStateHandle) : An
 
     private val syncListener: (JSONObject) -> Unit = { event -> ui { syncEvent(event) } }
 
-    private var gmailShown: String? = null
-
     private fun badgeOf(event: JSONObject?) = SyncBadge(event?.optString("badge")?.ifEmpty { null } ?: "hidden", event?.takeUnless { it.isNull("color") }?.optString("color"))
 
 
@@ -533,11 +531,6 @@ class InboxViewModel(app: Application, private val saved: SavedStateHandle) : An
             "hostStopped" -> if (error == null) error = event.getString("message")
             "calendarFeed" -> if (menu.list == FEED_LISTS[event.optString("slot")]) menu.whenIdle { if (writable) menu.refresh() }
             "toast" -> showToast(event, event.optString("action").ifEmpty { null }) { if (event.optString("open") == "sync") menu.openSyncSettings() }
-
-            "gmailStatus" -> event.optJSONObject("status")?.let { status ->
-                menu.settings.gmail.statusChanged(status)
-                gmailCycleToShow(gmailShown, status)?.let { at -> gmailShown = at; menu.whenIdle { if (writable) refreshAll(synced = true) } }
-            }
         }
     }
 

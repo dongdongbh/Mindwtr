@@ -1648,6 +1648,33 @@ fn configure_dropbox_callback_stream(stream: &TcpStream) -> Result<(), String> {
     Ok(())
 }
 
+fn read_oauth_callback(stream: &mut TcpStream) -> std::io::Result<Option<String>> {
+    stream.set_read_timeout(Some(Duration::from_millis(200)))?;
+    stream.set_write_timeout(Some(Duration::from_millis(200)))?;
+    let deadline = Instant::now() + Duration::from_secs(2);
+    let mut bytes = Vec::new();
+    while bytes.len() < 16_384 && Instant::now() < deadline {
+        let mut buffer = [0; 1024];
+        match stream.read(&mut buffer) {
+            Ok(0) => break,
+            Ok(n) => bytes.extend_from_slice(&buffer[..n]),
+            Err(e)
+                if matches!(
+                    e.kind(),
+                    std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut
+                ) =>
+            {
+                continue
+            }
+            Err(_) => return Ok(None),
+        }
+        if bytes.ends_with(b"\r\n\r\n") {
+            return Ok(String::from_utf8(bytes).ok());
+        }
+    }
+    Ok(None)
+}
+
 fn wait_for_dropbox_auth_code(
     listener: &TcpListener,
     expected_state: &str,
@@ -1659,9 +1686,7 @@ fn wait_for_dropbox_auth_code(
                 if configure_dropbox_callback_stream(&stream).is_err() {
                     continue;
                 }
-                let Ok(Some(request)) =
-                    crate::gmail_capture::read_callback(&mut stream, &|| Ok(()))
-                else {
+                let Ok(Some(request)) = read_oauth_callback(&mut stream) else {
                     continue;
                 };
                 let request_line = request.lines().next().unwrap_or_default();
@@ -4178,6 +4203,37 @@ mod tests {
             denied,
             Err("Dropbox authorization failed: access_denied".to_string())
         );
+    }
+
+    #[test]
+    fn dropbox_oauth_callback_reads_an_answer_that_arrives_in_pieces() {
+        let listener = TcpListener::bind("127.0.0.1:0").expect("bind callback listener");
+        listener
+            .set_nonblocking(true)
+            .expect("configure nonblocking listener");
+        let address = listener.local_addr().expect("callback listener address");
+        let client = std::thread::spawn(move || {
+            let mut browser = TcpStream::connect(address).expect("connect callback listener");
+            let target = format!("GET {DROPBOX_REDIRECT_PATH}?code=whole-code&state=fresh-state");
+            for piece in [target.as_str(), " HTTP/1.1\r\nHost: 127.0.0.1\r\n", "\r\n"] {
+                browser.write_all(piece.as_bytes()).expect("send a piece");
+                browser.flush().expect("flush a piece");
+                std::thread::sleep(Duration::from_millis(300));
+            }
+            let mut response = String::new();
+            browser
+                .read_to_string(&mut response)
+                .expect("read the response");
+            response
+        });
+
+        let code = wait_for_dropbox_auth_code(&listener, "fresh-state");
+
+        assert_eq!(code.as_deref(), Ok("whole-code"));
+        assert!(client
+            .join()
+            .expect("callback client")
+            .starts_with("HTTP/1.1 200 OK"));
     }
 
     #[test]

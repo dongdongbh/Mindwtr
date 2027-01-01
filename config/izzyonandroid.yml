@@ -13,5 +13,5 @@ notes:
   - Needs JDK 17, the Android SDK (platform 36, build-tools 36.0.0, CMake 3.22.1), NDK r27b (27.1.12297006), Node.js with npm, and a host C compiler as cc. No Bun and no EAS.
   - The script runs npm ci in apps/android-native/build-tools, so the JavaScript build tools come only from its package-lock.json.
   - versionName and versionCode come from apps/android-native/version.properties.
-  - Every value baked into the APK is a committed default. The script clears the signing, analytics, Dropbox and Gmail environment variables.
+  - Every value baked into the APK is a committed default. The script clears the signing, analytics and Dropbox environment variables.
   - The APK is unsigned and arm64-v8a only. Upstream CI signs the same file with apksigner for the GitHub -foss.apk.

@@ -64,10 +64,6 @@ class CoreHost(
 
     private val syncLock: HostSyncLock? = null,
 
-    private val gmail: ((String, (Result<Any?>) -> Unit) -> Unit)? = null,
-
-    private val gmailReceipts: HostGmailReceipts? = null,
-
     private val voice: ((String, (Result<Any?>) -> Unit) -> Unit)? = null,
 
     private val dropbox: DropboxAuthorization? = null,
@@ -550,12 +546,6 @@ class CoreHost(
         scheduleBackgroundSync?.let { schedule -> bridge.setProperty("bgSyncSchedule", guarded { args -> schedule(args[0] as Boolean); null }) }
 
 
-        gmail?.let { authorization -> bridge.setProperty("gmailCall", guarded { args -> io.gmail(args[0] as String, authorization) }) }
-        gmailReceipts?.let { receipts ->
-            bridge.setProperty("gmailFile", guarded { args -> receipts.file(args[0] as String, args[1] as String, args[2] as String) })
-            bridge.setProperty("gmailSql", guarded { args -> receipts.sql(args[0] as String, args[1] as String, args[2] as String) })
-        }
-
         voice?.let { call -> bridge.setProperty("voiceCall", guarded { args -> io.voice(args[0] as String, call) }) }
         dropbox?.let { auth -> bridge.setProperty("dropboxCall", guarded { args -> io.dropbox(args[0] as String, auth::call) }) }
         engine.globalObject.setProperty("__mindwtrNative", bridge)
@@ -1004,9 +994,6 @@ class CoreHost(
 
 
     fun calendarRequest(name: String, json: String): JSONObject = callLong("calendarRequest", name, json)
-
-
-    fun gmailRequest(name: String, json: String): JSONObject = callLong("gmailRequest", name, json)
 
 
     fun voiceRequest(name: String, json: String): JSONObject = callLong("voiceRequest", name, json)
@@ -1499,7 +1486,6 @@ class CoreHost(
         io.close()
 
         runCatching { syncLock?.close() }
-        runCatching { gmailReceipts?.close() }
         try {
             sqlite?.close()
         } finally {

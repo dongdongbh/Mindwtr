@@ -88,10 +88,6 @@ vi.mock('./android-capture-intent-section', () => ({
   AndroidCaptureIntentSection: () => React.createElement('AndroidCaptureIntentSection'),
 }));
 
-vi.mock('./gmail-capture-section', () => ({
-  GmailCaptureSection: () => React.createElement('GmailCaptureSection'),
-}));
-
 vi.mock('lucide-react-native', () => {
   const icons = new Map<string, unknown>();
   return new Proxy({ __esModule: true } as Record<string, unknown>, {

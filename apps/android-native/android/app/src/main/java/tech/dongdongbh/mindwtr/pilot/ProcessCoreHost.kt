@@ -15,7 +15,6 @@ import tech.dongdongbh.mindwtr.pilot.core.DiagnosticsLogFile
 import tech.dongdongbh.mindwtr.pilot.core.DropboxAuthorization
 import tech.dongdongbh.mindwtr.pilot.core.HostAppSearch
 import tech.dongdongbh.mindwtr.pilot.core.HostCalendars
-import tech.dongdongbh.mindwtr.pilot.core.HostGmailReceipts
 import tech.dongdongbh.mindwtr.pilot.core.HostDocuments
 import tech.dongdongbh.mindwtr.pilot.core.HostSyncLock
 import tech.dongdongbh.mindwtr.pilot.core.HostVoice
@@ -185,7 +184,6 @@ internal object ProcessCoreHost {
                 maxPlanBytes = DataTransferLimits.MAX_PLAN_BYTES),
             calendars = HostCalendars(app), documents = HostDocuments(app), syncLock = HostSyncLock(app),
             appSearch = HostAppSearch(app, app.getString(R.string.mindwtr_link_scheme)),
-            gmail = (gmail ?: GmailAuthorization(app).also { gmail = it })::call, gmailReceipts = HostGmailReceipts(if (sandbox) Workspace.dir(app, "GmailCapture", true) else File(app.filesDir, "GmailCapture")),
             voice = HostVoice.forApp(app)::call, dropbox = dropbox(app))
     }
 
@@ -374,8 +372,6 @@ internal object ProcessCoreHost {
     @Volatile private var askedNotifications = false
 
     @Volatile private var application: Application? = null
-
-    private var gmail: GmailAuthorization? = null
 
     val remindersStarted = kotlinx.coroutines.CompletableDeferred<Unit>()
 

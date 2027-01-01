@@ -182,8 +182,6 @@ android {
         getByName("main").java.srcDir(layout.buildDirectory.dir("generated/rnFileSync/main/java"))
         getByName("test").java.srcDir(layout.buildDirectory.dir("generated/rnFileSync/test/java"))
 
-        getByName("play").java.srcDir(layout.buildDirectory.dir("generated/rnGmail/main/java"))
-        getByName("testPlay").java.srcDir(layout.buildDirectory.dir("generated/rnGmail/test/java"))
         urlSchemes.keys.forEach { type ->
             val widgets = layout.buildDirectory.dir("generated/widgets/$type").get().asFile
             getByName(type).res.srcDir(widgets.resolve("res"))
@@ -216,11 +214,6 @@ androidComponents {
     }
 
 
-    onVariants { variant ->
-        val flag = mapOf("debug" to "MINDWTR_GMAIL_DEV_ENABLED", "release" to "MINDWTR_GMAIL_PRODUCTION_VERIFIED")[variant.buildType]
-        val gmail = variant.flavorName == "play" && flag != null && System.getenv(flag) == "1"
-        variant.manifestPlaceholders.put("gmailEnabled", gmail.toString())
-    }
     onVariants(selector().withBuildType("upgradetest")) { variant ->
         variant.applicationId.set("tech.dongdongbh.mindwtr.upgradetest")
         variant.outputs.forEach { it.versionCode.set(153) }
@@ -281,7 +274,6 @@ dependencies {
     "playImplementation"("com.google.android.play:review:2.0.1")
     "playImplementation"("com.android.installreferrer:installreferrer:2.2")
 
-    "playImplementation"("com.google.android.gms:play-services-auth:22.0.0")
     implementation("androidx.activity:activity-compose:1.10.1")
 
     implementation("androidx.browser:browser:1.6.0")
@@ -437,15 +429,7 @@ val rnPersistentCapture by tasks.registering(Sync::class) {
 }
 
 
-val rnGmail by tasks.registering(Sync::class) {
-    val gmail = "tech/dongdongbh/mindwtr/gmailauthorization"
-    from(rootProject.projectDir.resolve("../../mobile/modules/gmail-authorization/android/src")) {
-        include("main/java/$gmail/GmailAuthorizationCore.kt")
-        include("test/java/$gmail/GmailAuthorizationCoreTest.kt")
-    }
-    into(layout.buildDirectory.dir("generated/rnGmail"))
-}
-tasks.named("preBuild") { dependsOn(buildCoreBundle, buildShortcuts, buildWidgets, rnAttachmentInstaller, rnPersistentCapture, rnFileSync, rnGmail) }
+tasks.named("preBuild") { dependsOn(buildCoreBundle, buildShortcuts, buildWidgets, rnAttachmentInstaller, rnPersistentCapture, rnFileSync) }
 tasks.named("preBuild") { dependsOn(buildShippedBytecode) }
 tasks.matching { it.name.startsWith("pre") && it.name.endsWith("BenchmarkTraceBuild") }.configureEach { dependsOn(buildTracedCoreBundle) }
 

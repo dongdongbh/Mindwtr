@@ -424,13 +424,12 @@ Source: `apps/mobile`. Routes live in `apps/mobile/app` (expo-router). Labels be
 - Checks: `apps/mobile/tests/use-root-layout-context-automation.test.tsx`, `apps/mobile/lib/context-automation-handler.test.ts`
 - Notes: Activation posts a notification with that context's next actions. Tapping it opens Contexts for that token.
 
-## Capture integrations: automation intent and Gmail
+## Automation capture intent
 
-- Reach: Settings › GTD › Capture defaults › Automation capture (Android) and Gmail.
-- Selectors: `android-capture-intent-section`, `android-capture-intent-switch`, `android-capture-intent-token`, `android-capture-intent-copy`, `gmail-capture-section`, `gmail-expand`, `gmail-enabled-status`, `gmail-label-picker`, `gmail-label-` (+ label id), `gmail-notice`, `gmail-error`
-- Code: `apps/mobile/components/settings/android-capture-intent-section.tsx`, `apps/mobile/components/settings/gmail-capture-section.tsx`, `apps/mobile/hooks/root-layout/use-root-layout-gmail-capture.ts`
-- Checks: `apps/mobile/components/settings/android-capture-intent-section.test.tsx`, `apps/mobile/components/settings/gmail-capture-section.test.tsx`, `apps/mobile/hooks/root-layout/use-root-layout-gmail-capture.test.tsx`
-- Notes: An email whose text cannot be read still becomes a task, with its subject, its sender and a sentence to open it in Gmail; it does not stop the other emails.
+- Reach: Settings › GTD › Capture defaults › Automation capture (Android).
+- Selectors: `android-capture-intent-section`, `android-capture-intent-switch`, `android-capture-intent-token`, `android-capture-intent-copy`
+- Code: `apps/mobile/components/settings/android-capture-intent-section.tsx`
+- Checks: `apps/mobile/components/settings/android-capture-intent-section.test.tsx`
 
 ## Android widgets
 

@@ -176,10 +176,6 @@ export async function identityProblems(type, manifest, shortcuts, buildConfig, l
         }
     }
 
-
-    const gmailFlag = { debug: 'MINDWTR_GMAIL_DEV_ENABLED', release: 'MINDWTR_GMAIL_PRODUCTION_VERIFIED' }[type];
-    const gmail = field(buildConfig, 'FOSS') !== 'true' && gmailFlag !== undefined && process.env[gmailFlag] === '1';
-    expect('MindwtrGmailEnabled', attr(named(application['meta-data'], 'MindwtrGmailEnabled'), 'value'), String(gmail));
     expect('supportsRtl', attr(application, 'supportsRtl'), 'true');
 
     expect('the launcher icon', attr(application, 'icon'), '@mipmap/ic_launcher');

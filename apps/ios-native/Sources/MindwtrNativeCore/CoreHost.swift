@@ -1752,18 +1752,6 @@ public final class CoreHost: @unchecked Sendable {
         }, onCancel: { cancellation.cancel(); self.appleRemindersAuthorization.cancelReadmission(owner) })
     }
 
-    public func gmail(_ name: String, inputJSON: String = "{}") async throws -> String {
-        try beginOuterAdmission()
-        defer { finishOuterAdmission() }
-        return try await perform { try $0.gmail("iosGmailRequest", arguments: [name, inputJSON]) }
-    }
-
-    public func gmailLifecycle(_ appState: String) async throws {
-        try beginOuterAdmission()
-        defer { finishOuterAdmission() }
-        _ = try await perform { try $0.gmail("iosGmailLifecycle", arguments: [appState]) }
-    }
-
     public func readAppleRemindersSettings() async throws -> String {
         try beginOuterAdmission()
         defer { finishOuterAdmission() }
@@ -2670,9 +2658,6 @@ public final class CoreHost: @unchecked Sendable {
         defer { finishOuterAdmission() }
         if workspaceMode == .restricted {
             guard ["window", "captureOpen", "captureSubmit", "inboxView"].contains(method) else { throw Self.restrictedFailure }
-        }
-        guard !["iosGmailRequest", "iosGmailLifecycle"].contains(method) else {
-            throw CoreHostRejection(message: "INVALID_INPUT: Gmail capture requires its explicit facade")
         }
         guard method != "iosWorkspaceRetirementStatus" else {
             throw CoreHostRejection(message: "INVALID_INPUT: Workspace retirement health requires original native authority")
@@ -4429,9 +4414,6 @@ private final class Engine: @unchecked Sendable {
     private var secretJobs: NativeSecretJobs?
     private let dropboxAuthorization: NativeDropboxAuthorizationBinding?
     private var dropboxTurn: DropboxTurn?
-    private var gmailJobs: NativeGmailJobs?
-    private var gmailReceipts: NativeGmailReceiptFiles?
-    private var gmailTurn = false
     private final class DropboxTurn {
         let runtime: JSContext
         let generation: UInt64
@@ -23377,21 +23359,6 @@ private final class Engine: @unchecked Sendable {
         if appleRemindersAccess?.id == id { appleRemindersAccess = nil }
     }
 
-    func gmail(_ method: String, arguments: [String]) throws -> String {
-        try requirePersonalWorkspace()
-        guard ["iosGmailRequest", "iosGmailLifecycle"].contains(method), started, !closed, !gmailTurn, !invoking,
-              pending == nil, !recoveryActivationPending, context != nil else {
-            throw CoreHostRejection(message: "NOT_READY: Gmail capture is unavailable")
-        }
-        if gmailReceipts == nil {
-            gmailReceipts = NativeGmailReceiptFiles(folder: NativeGmail.receiptFolder(databaseURL: databaseURL, rnAdoptionContainerURL: rnAdoptionContainerURL))
-        }
-        let jobs = NativeGmailJobs(client: NativeGmail.client)
-        gmailJobs = jobs; gmailTurn = true
-        defer { gmailTurn = false; gmailJobs = nil; jobs.close() }
-        return try invoke(method, arguments: arguments)
-    }
-
     func readAppleRemindersSettings() throws -> String {
         let storage = try requireDeviceStorageAdmission()
         let raw = try storage.readAppleRemindersImportState()
@@ -35432,7 +35399,6 @@ private final class Engine: @unchecked Sendable {
         try denyCleanupOwner()
         guard ioBodySource == nil else { throw HostFailure("I/O response body is unavailable") }
         if let answer = dropboxTurn?.jobs.next() { return answer }
-        if gmailTurn, let answer = gmailJobs?.next() { return answer }
         if let answer = cloudKitJobs?.next() { return answer }
         if let answer = try taskAITurn?.http.next() {
             if answer.body { ioBodySource = .taskAI }
@@ -35948,36 +35914,6 @@ private final class Engine: @unchecked Sendable {
         let body: @convention(block) () -> String = { [weak self] in
             self?.guarded { try self?.ioBody() } ?? "!MindwtrNativeError:I/O bridge is unavailable"
         }
-        if workspaceMode == .personal {
-            let gmailUnavailable = "!MindwtrNativeError:Gmail capture is unavailable"
-            let gmailCall: @convention(block) (JSValue) -> String = { [weak self] request in
-                guard let self else { return gmailUnavailable }
-                return self.guarded {
-                    guard self.gmailTurn, self.invoking, let jobs = self.gmailJobs, request.isString,
-                          let json = request.toString() else { throw HostFailure("Gmail capture is unavailable") }
-                    return try jobs.submit(json)
-                } ?? gmailUnavailable
-            }
-            let gmailFile: @convention(block) (JSValue, JSValue, JSValue) -> String = { [weak self] op, name, to in
-                guard let self else { return gmailUnavailable }
-                return self.guarded {
-                    guard self.gmailTurn, self.invoking, let receipts = self.gmailReceipts, op.isString, name.isString, to.isString,
-                          let op = op.toString(), let name = name.toString(), let to = to.toString() else { throw HostFailure("Gmail capture is unavailable") }
-                    return try receipts.file(op, name: name, to: to)
-                } ?? gmailUnavailable
-            }
-            let gmailSql: @convention(block) (JSValue, JSValue, JSValue) -> String = { [weak self] name, sql, parameters in
-                guard let self else { return gmailUnavailable }
-                return self.guarded {
-                    guard self.gmailTurn, self.invoking, let receipts = self.gmailReceipts, name.isString, sql.isString, parameters.isString,
-                          let name = name.toString(), let sql = sql.toString(), let parameters = parameters.toString() else { throw HostFailure("Gmail capture is unavailable") }
-                    return try receipts.sql(name: name, sql: sql, parametersJSON: parameters)
-                } ?? gmailUnavailable
-            }
-            for (name, block) in ["gmailCall": gmailCall as Any, "gmailFile": gmailFile as Any, "gmailSql": gmailSql as Any] {
-                bridge.setObject(block, forKeyedSubscript: name as NSString)
-            }
-        }
         if workspaceMode == .personal, dropboxAuthorization != nil {
             bridge.setObject(dropboxCall, forKeyedSubscript: "dropboxCall" as NSString)
             bridge.setObject(dropboxCancel, forKeyedSubscript: "dropboxCancel" as NSString)
@@ -36273,8 +36209,6 @@ private final class Engine: @unchecked Sendable {
         syncPumpWorkItem?.cancel(); syncPumpWorkItem = nil
         syncPumpDeadline = .distantFuture
         dropboxTurn?.jobs.closeAndDrain(); dropboxTurn = nil
-        gmailJobs?.close(); gmailJobs = nil
-        gmailReceipts?.close(); gmailReceipts = nil
         cloudKitJobs?.closeAndDrain(); cloudKitJobs = nil
         voiceWarmEnvelope = nil
         _ = retireVoiceOperations()

@@ -1,6 +1,5 @@
 import { exact, record, isNativeJsonWithinBytes } from '../../../packages/core/src/native-json';
 import { readNativeIosDropboxConfiguration, type NativeIosDropboxCapability } from './host-ios-dropbox';
-import { createNativeGmail } from './host-gmail';
 import { discoverNativeAITextModels, discoverNativeVoiceModels } from '../../../packages/core/src/native-ai-model-discovery';
 import { readNativeAIExtraBodyInput } from '../../../packages/core/src/native-host-contract-ai';
 import { readWatchOpenAIRuntime, buildWatchOpenAITranscription, decodeWatchOpenAITranscription, buildWatchOpenAIParse, decodeWatchOpenAIParse } from './ios-watch-openai';
@@ -297,14 +296,9 @@ type NativeBridge = {
 
     appSearchInfo?(): string;
 
-    gmailFile?(op: string, name: string, to: string): string;
-    gmailSql?(name: string, sql: string, paramsJson: string): string;
-
     debugProp?(name: string): string;
 
     memProbe?(label: string): string | null;
-    gmailFile?(op: string, name: string, to: string): string;
-    gmailSql?(name: string, sql: string, paramsJson: string): string;
 };
 
 declare const globalThis: Record<string, unknown> & { MindwtrHost?: unknown; fetch: typeof fetch };
@@ -1003,24 +997,6 @@ const calendarFeeds = nativeCalendar ? createCalendarFeeds({
 }) : null;
 
 
-const nativeGmail = nativeSync && typeof globalThis.__mindwtrGmailCall === 'function' && typeof native().gmailFile === 'function'
-    ? createNativeGmail({
-        call: globalThis.__mindwtrGmailCall as (request: { op: string; path?: string }) => Promise<unknown>,
-        file: (op, name, to = '') => checked(native().gmailFile!(op, name, to)),
-        sql: (name, sql, params) => checked(native().gmailSql!(name, sql, params)),
-        addTasks: (items) => useTaskStore.getState().addTasks(items),
-        flushPendingSave,
-
-        requireSaved: () => requireSaved(),
-        sandbox: isSandboxMode,
-        translate: nativeSyncBindings.translate,
-        logInfo,
-        logWarn,
-        statusChanged: (status) => { checked(native().hostEvent(JSON.stringify({ type: 'gmailStatus', status }))); },
-    })
-    : null;
-
-
 const speechKeys = nativeAI ? (() => {
     const ai = nativeAI;
     return createAIKeyStore({
@@ -1132,10 +1108,6 @@ const nativeVoice = (() => {
         log: voiceLine,
     });
 })();
-
-const gmailLifecycle = (work: () => void) => {
-    try { work(); } catch { logWarn('Native Android Gmail capture lifecycle failed', { scope: 'gmail-capture' }); }
-};
 
 const withCalendar = <T,>(input: T): T => (calendarFeeds ? calendarFeeds.calendar(input) : input);
 const withReview = <T extends Record<string, unknown>>(slot: 'weeklyReview' | 'dailyReview', input: T): T => (calendarFeeds ? calendarFeeds.review(slot, input) : input);
@@ -1351,34 +1323,6 @@ let sandboxSwitch: (() => void) | null = null;
 const requireSaved = () => {
     const failure = useTaskStore.getState().persistenceFailure;
     if (failure) throw new Error('SAVE_FAILED: Previous changes could not be saved; retry before continuing');
-};
-
-const iosGmail = globalThis.__mindwtrHostPlatform === 'ios' && typeof globalThis.__mindwtrGmailCall === 'function'
-    && typeof native().gmailFile === 'function' && typeof native().gmailSql === 'function'
-    ? createNativeGmail({
-        platform: 'ios',
-        call: globalThis.__mindwtrGmailCall as (request: { op: string; path?: string }) => Promise<unknown>,
-        file: (op, name, to = '') => checked(native().gmailFile!(op, name, to)),
-        sql: (name, sql, params) => checked(native().gmailSql!(name, sql, params)),
-        addTasks: (items) => useTaskStore.getState().addTasks(items),
-        flushPendingSave,
-        requireSaved: () => requireSaved(),
-        sandbox: isSandboxMode,
-        translate: nativeSyncBindings.translate,
-        logInfo,
-        logWarn,
-        statusChanged: () => {},
-        setTimer: (() => 0) as unknown as typeof setTimeout,
-        clearTimer: () => {},
-        maxRoundsPerCycle: 1,
-    })
-    : null;
-let iosGmailStarted = false;
-const requireIosGmail = () => {
-    if (!iosGmail || !bootAdapter || getStorageAdapter() !== bootAdapter || isSandboxMode() || isWorkspaceTransitionActive()) {
-        throw new Error('NOT_READY: Gmail capture is unavailable');
-    }
-    return iosGmail;
 };
 
 const deviceCalendarStorage = {
@@ -4158,25 +4102,6 @@ globalThis.MindwtrHost = {
         if (!Number.isSafeInteger(revision)) throw iosSearchUnavailable();
         iosSearchPrevious = { inputs, ready, now: nowMs, day, zone, revision, nextAt };
         return JSON.stringify({ ready, revision, nextAt });
-    },
-    iosGmailLifecycle(appState: string): string {
-        const count = arguments.length;
-        return submit(async () => {
-            if (count !== 1 || (appState !== 'active' && appState !== 'background')) throw new Error('INVALID_INPUT: Gmail lifecycle takes active or background');
-            const gmail = requireIosGmail();
-            if (iosGmailStarted) gmail.appState(appState);
-            else { iosGmailStarted = true; gmail.start(appState); }
-            return null;
-        });
-    },
-    iosGmailRequest(name: string, json: string): string {
-        const count = arguments.length;
-        return submit(async () => {
-            if (count !== 2 || typeof name !== 'string' || typeof json !== 'string' || json.length > 4096) throw new Error('INVALID_INPUT: Gmail request takes a name and bounded JSON');
-            const input: unknown = JSON.parse(json);
-            if (!input || typeof input !== 'object' || Array.isArray(input)) throw new Error('INVALID_INPUT: Gmail request input must be an object');
-            return requireIosGmail().request(name, input as { labelId?: string; enabled?: boolean });
-        });
     },
     iosTaskIconBadgeCount(): string {
         const count = arguments.length;
@@ -7489,8 +7414,6 @@ globalThis.MindwtrHost = {
     syncStart(appState: string): string {
         return submit(async () => {
             const state = requireSync().start(appState);
-
-            gmailLifecycle(() => nativeGmail?.start(appState));
             void nativeCalendar?.startPush();
             return state;
         });
@@ -7512,16 +7435,7 @@ globalThis.MindwtrHost = {
 
     syncAppState(appState: string): string {
         return submit(async () => {
-            gmailLifecycle(() => nativeGmail?.appState(appState));
             return requireSync().appState(appState);
-        });
-    },
-
-
-    gmailRequest(name: string, json: string): string {
-        return submit(async () => {
-            if (!nativeGmail) throw new Error('Gmail capture is not available on this host');
-            return nativeGmail.request(name, JSON.parse(json) as { labelId?: string; enabled?: boolean });
         });
     },
 

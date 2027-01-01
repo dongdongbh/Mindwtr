@@ -2353,19 +2353,9 @@ pub(crate) fn delete_workspace_keyring_entries(app: &tauri::AppHandle, workspace
     }
     let identifier = &app.config().identifier;
     let service = keyring_service_name(identifier, Some(workspace));
-    let config_path = crate::workspaces::workspace_dir(
-        &crate::storage::get_device_config_dir(app),
-        Some(workspace),
-    )
-    .join(CONFIG_FILE_NAME);
-    let keys: Vec<String> = WORKSPACE_KEYRING_KEYS
-        .iter()
-        .map(|key| key.to_string())
-        .chain([crate::gmail_capture::vault_name(identifier, &config_path)])
-        .collect();
     let delete_all = move || {
-        for key in keys {
-            if let Ok(entry) = Entry::new(&service, &key) {
+        for key in WORKSPACE_KEYRING_KEYS {
+            if let Ok(entry) = Entry::new(&service, key) {
                 let _ = entry.delete_password();
             }
         }

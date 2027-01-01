@@ -11,7 +11,6 @@ import { getInMemoryAppDataSnapshot } from './sync-client-helpers';
 import { isSandboxMode, isWorkspaceTransitionActive } from './sandbox';
 import { canUseJalaliCalendar, createDateFormatter, getSystemWeekStart, normalizeClockTimeInput, type DateFormattingConfig } from './date';
 import { isArchiveRetentionDays } from './archive-retention';
-import { GMAIL_CAPTURE_RELEASED } from './gmail-capture';
 import {
     buildArchiveRetentionCard,
     buildArchiveRetentionGuide,
@@ -724,7 +723,6 @@ export function createSettingsMethods(deps: SettingsDeps) {
                 query: input.query ?? '',
                 sync: badge ?? undefined,
                 updateAvailable: input.updateAvailable === true,
-                gmailCaptureSearchable: GMAIL_CAPTURE_RELEASED,
                 syncPlatform: deps.syncPlatform?.(),
             });
             const advanced = buildSettingsAdvancedMenu(t);

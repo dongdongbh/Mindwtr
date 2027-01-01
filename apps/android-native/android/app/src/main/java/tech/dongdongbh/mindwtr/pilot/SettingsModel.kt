@@ -107,8 +107,6 @@ class SettingsModel(private val menu: MenuModel, private val saved: SavedStateHa
 
     val calendar = CalendarSettingsModel(menu)
 
-    val gmail = GmailCaptureModel(menu)
-
 
     var stack by mutableStateOf(if (Workspace.sandbox) listOf("general") else saved.get<String>("settingsStack")?.split(',') ?: listOf("main")); private set
     val screen: String get() = stack.last()
@@ -147,7 +145,6 @@ class SettingsModel(private val menu: MenuModel, private val saved: SavedStateHa
         ai.leave()
         about.leave()
         calendar.leave()
-        gmail.leave()
         keepStack(listOf("main"))
         logToShare = null
         query = ""
@@ -173,7 +170,6 @@ class SettingsModel(private val menu: MenuModel, private val saved: SavedStateHa
         if (screen == "ai") ai.leave()
         if (screen == "about") about.leave()
         if (screen == "calendar") calendar.leave()
-        if (screen == "gtd-capture") gmail.leave()
         keepStack(stack.dropLast(1))
         logToShare = null
         keepLocal(JSONObject())

@@ -96,10 +96,6 @@ import {
     registerEmailCaptureController,
     type EmailCaptureController,
 } from './lib/email-capture';
-import {
-    createGmailCaptureController,
-    registerGmailCaptureController,
-} from './lib/gmail-capture';
 import { canDesktopAutoSync } from './lib/desktop-auto-sync-eligibility';
 import { beginSettingsOpenTrace, markSettingsOpenTrace, wrapSettingsOpenImport } from './lib/settings-open-diagnostics';
 import {
@@ -1040,24 +1036,6 @@ function App() {
             unsubscribeExternalSync();
         };
     }, [fetchData, sandboxMode, setError, showToast]);
-
-    useEffect(() => {
-        if (!startupDataReady || sandboxMode || !isTauriRuntime()) return;
-        const controller = createGmailCaptureController({
-            addTasks: (items) => useTaskStore.getState().addTasks(items),
-            flushPendingSave,
-            translate: (key) => translateOrFallbackRef.current(key, key),
-            logInfo: (message, extra, force) => {
-                void logInfo(message, { scope: 'gmail-capture', extra, force });
-            },
-        });
-        registerGmailCaptureController(controller);
-        controller.start();
-        return () => {
-            registerGmailCaptureController(null);
-            controller.dispose();
-        };
-    }, [sandboxMode, startupDataReady]);
 
     useEffect(() => {
         if (sandboxMode || !isTauriRuntime()) return;

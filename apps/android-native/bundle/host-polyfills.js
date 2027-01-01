@@ -1115,18 +1115,6 @@
     }
 
 
-    if (global.__mindwtrNative && typeof global.__mindwtrNative.gmailCall === 'function') {
-        global.__mindwtrGmailCall = function (request) {
-            return new Promise(function (resolve, reject) {
-                startIo(hostCall(native().gmailCall(JSON.stringify(request))), function (answer) {
-                    if (answer.error !== undefined) reject(new Error(answer.error));
-                    else resolve(answer.value);
-                });
-            });
-        };
-    }
-
-
     if (global.__mindwtrNative && typeof global.__mindwtrNative.voiceCall === 'function') {
         global.__mindwtrVoiceCall = function (request) {
             return new Promise(function (resolve, reject) {

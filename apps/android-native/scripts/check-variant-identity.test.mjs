@@ -24,10 +24,9 @@ const TYPES = {
 };
 
 
-async function variant(type, { pkg, scheme, label, rn } = TYPES[type], gmail = false) {
+async function variant(type, { pkg, scheme, label, rn } = TYPES[type]) {
     const main = readFileSync(resolve(import.meta.dirname, '../android/app/src/main/AndroidManifest.xml'), 'utf8')
-        .replaceAll('${applicationId}', pkg).replaceAll('${urlScheme}', scheme).replaceAll('${appLabel}', label)
-        .replaceAll('${gmailEnabled}', String(gmail));
+        .replaceAll('${applicationId}', pkg).replaceAll('${urlScheme}', scheme).replaceAll('${appLabel}', label);
     const root = (await parseStringPromise(main)).manifest;
     const application = root.application[0];
     for (const overlay of [buildWidgetManifest(pkg, label), buildShortcutsManifest()]) {
@@ -55,7 +54,7 @@ async function variant(type, { pkg, scheme, label, rn } = TYPES[type], gmail = f
 }
 
 
-const HEARTBEAT_ENV = ['ANALYTICS_HEARTBEAT_DISABLED', 'ANALYTICS_HEARTBEAT_URL', 'MINDWTR_GMAIL_DEV_ENABLED', 'MINDWTR_GMAIL_PRODUCTION_VERIFIED'];
+const HEARTBEAT_ENV = ['ANALYTICS_HEARTBEAT_DISABLED', 'ANALYTICS_HEARTBEAT_URL'];
 const savedEnv = Object.fromEntries(HEARTBEAT_ENV.map((name) => [name, process.env[name]]));
 before(() => { for (const name of HEARTBEAT_ENV) delete process.env[name]; });
 after(() => { for (const [name, value] of Object.entries(savedEnv)) if (value === undefined) delete process.env[name]; else process.env[name] = value; });
@@ -226,30 +225,6 @@ test('missing or changed shortcuts are caught', async () => {
     assert.notDeepEqual(await problems('release', { ...files, shortcuts: files.shortcuts.replace('android:shortcutId="focus"', 'android:shortcutId="today"') }), []);
 });
 
-
-test('Gmail turned on where RN\'s build gate keeps it off, or off where the gate turns it on, is caught', async () => {
-    for (const type of Object.keys(TYPES)) {
-        assert.notDeepEqual(await problems(type, await variant(type, TYPES[type], true)), [], `${type} on by default`);
-    }
-    try {
-        process.env.MINDWTR_GMAIL_DEV_ENABLED = '1';
-        assert.deepEqual(await problems('debug', await variant('debug', TYPES.debug, true)), []);
-        assert.notDeepEqual(await problems('debug', await variant('debug')), [], 'debug off with the dev flag');
-        for (const type of ['release', 'upgradetest', 'benchmark', 'benchmarkSeed', 'benchmarkTrace']) {
-            assert.notDeepEqual(await problems(type, await variant(type, TYPES[type], true)), [], `${type} on with the dev flag`);
-        }
-        const foss = await variant('debug', TYPES.debug, true);
-        assert.notDeepEqual(await problems('debug', { ...foss, buildConfig: `${foss.buildConfig}  public static final boolean FOSS = true;\n` }), [], 'FOSS on');
-        delete process.env.MINDWTR_GMAIL_DEV_ENABLED;
-        process.env.MINDWTR_GMAIL_PRODUCTION_VERIFIED = '1';
-        assert.deepEqual(await problems('release', await variant('release', TYPES.release, true)), []);
-        assert.notDeepEqual(await problems('release', await variant('release')), [], 'release off with the production flag');
-        assert.notDeepEqual(await problems('debug', await variant('debug', TYPES.debug, true)), [], 'debug on with the production flag');
-    } finally {
-        delete process.env.MINDWTR_GMAIL_DEV_ENABLED;
-        delete process.env.MINDWTR_GMAIL_PRODUCTION_VERIFIED;
-    }
-});
 
 
 test('every notification uses the alpha-only status bar icon, never the full-colour launcher icon', async () => {

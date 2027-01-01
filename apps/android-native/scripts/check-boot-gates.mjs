@@ -869,7 +869,6 @@ assert.match(hostDeps, /if \(sandbox\) SandboxReminders else ReminderAlarms\(/, 
 assert.match(hostDeps, /if \(sandbox\) null else HostWidgets\(app\)/, 'the sandbox publishes nothing to the widgets');
 assert.match(hostDeps, /scheduleBackgroundSync = if \(sandbox\) null else/, 'the sandbox schedules no background sync');
 assert.match(hostDeps, /backups = BackupOperations\(Workspace\.dir\(app, "backup-operations", sandbox\), if \(sandbox\) Workspace\.dir\(app, "snapshots", true\)/, 'the sandbox keeps no backup work in the real folders');
-assert.match(hostDeps, /HostGmailReceipts\(if \(sandbox\) Workspace\.dir\(app, "GmailCapture", true\)/, 'the sandbox keeps no Gmail receipts in the real folder');
 assert.match(source('Workspace.kt'), /object SandboxReminders : CoreHost\.Reminders \{\s+override fun apply\(plan: String\): Int = 0/);
 assert.match(source('EntryPoints.kt'), /fun pump\(\): Unit = with\(shell\) \{\s+if \(Workspace\.sandbox\) return/, 'shares, shortcuts and notification taps wait in the real queue until the real workspace is back; a tap never opens a sample task');
 assert.match(source('PomodoroAlarms.kt'), /fun plan\(host: CoreHost\): String = synchronized\(LOCK\) \{\s+if \(Workspace\.sandbox\) return "sandbox"/, 'the sandbox plans no Pomodoro alarm');
@@ -1001,7 +1000,7 @@ for (const [file, opener] of [['TaskRowView.kt', /private fun DatesSheet[\s\S]{0
     assert.match(source('MenuWidgets.kt'), /MenuDialogs\(model\)\s+if \(menu\.list == "calendar"\) CalendarSheets\(model\)/);
     assert.match(source('MenuWidgets.kt'), /val bottom = max\(12\.dp, windowNavigationBottom\(\) \+ 8\.dp\)\s+BoxWithConstraints\(Modifier\.fillMaxSize\(\)\.windowScrim\(theme\.overflowScrim\)[\s\S]{0,400}?heightIn\(max = maxHeight \* 0\.82f\)/,
         'the list overflow sheet copies RN: 82% of the space under its 24 dp top padding, bottom padding max(12, nav + 8)');
-    for (const file of ['SettingsScreen.kt', 'GmailCapture.kt', 'AISettings.kt']) {
+    for (const file of ['SettingsScreen.kt', 'AISettings.kt']) {
         assert.doesNotMatch(source(file), /windowScrim\(theme\.settingsScrim\)[\s\S]{0,300}?screenHeightDp \* 0\.7f/, `${file}: a settings picker caps at 70% of the padded overlay, as RN's pickerCard does`);
     }
     assert.match(source('CaptureScreen.kt'), /val sheetMax = max\(260\.dp, maxHeight - max\(statusTop, 12\.dp\) - 8\.dp\)/, 'quick capture caps its sheet like RN: window height minus the status bar and 8 dp');
@@ -1277,7 +1276,7 @@ assert.equal(kotlinFiles.join('\n').match(/(?<!class )CoreHost\(/g).length, 1);
 
 
 assert.match(owner, /val legacy = if \(BuildConfig\.RN_STORAGE && !sandbox\) \{\s*LegacyRnStoreGuard\.requireClear\(app\.dataDir, File\(app\.cacheDir, "legacy-rn-guard"\)\)\s*\} else \{\s*null\s*\}\s*val installer = if \(sandbox\) HostInstaller\(File\(scratch, "files"\), File\(scratch, "cache"\)\) else HostInstaller\(app\.filesDir, app\.cacheDir\)\s*val files = Workspace\.files\(legacy\?\.database \?: File\(app\.filesDir, "mindwtr-native-dev\.db"\), File\(app\.filesDir, "journal"\),\s*app\.getDatabasePath\("RKStorage"\), scratch, sandbox = sandbox\)\s*val runtime = host\(app, files, legacy, installer, sandbox\)\s*try \{\s*if \(sandboxRequest != null\) \{[\s\S]*?sandboxHost = runtime\s*return runtime\s*\}\s*runtime\.start\([^\n]*, legacy\?\.bootState \?: "", legacy\?\.backup \?: "", legacy\?\.preflight == true\)/);
-assert.match(owner, /val keyValue = RnKeyValue\(files\.keyValue\)\s*return CoreHost\(files\.database, legacy\?\.let \{ app\.dataDir \}, HostIo\(app\),\s*files\.journal, deviceStore\(app, keyValue, sandbox\), File\(app\.filesDir, DiagnosticsLogFile\.RELATIVE_PATH\),\s*keyValue, HostFiles\(app\.filesDir, app\.cacheDir, content = AndroidContentSource\(app\)\), installer,\s*if \(sandbox\) SandboxReminders else ReminderAlarms\(app, keyValue, checkpointRnState = \{ if \(legacy != null\) LegacyRnStoreGuard\.checkpointRnState\(app\.dataDir\) \}\),\s*if \(sandbox\) null else HostWidgets\(app\) \{ appState \},\s*scheduleBackgroundSync = if \(sandbox\) null else \{ on -> CoreWork\.scheduleSyncStored\(app, on\) \}, appInfo = aboutAppInfo\(app\.resources\.configuration\.smallestScreenWidthDp\),[\s\S]{0,400}?calendars = HostCalendars\(app\), documents = HostDocuments\(app\), syncLock = HostSyncLock\(app\),\s*appSearch = HostAppSearch\(app, app\.getString\(R\.string\.mindwtr_link_scheme\)\),\s*gmail = \(gmail \?: GmailAuthorization\(app\)\.also \{ gmail = it \}\)::call, gmailReceipts = HostGmailReceipts\([^\n]*\),\s*voice = HostVoice\.forApp\(app\)::call, dropbox = dropbox\(app\)\)/);
+assert.match(owner, /val keyValue = RnKeyValue\(files\.keyValue\)\s*return CoreHost\(files\.database, legacy\?\.let \{ app\.dataDir \}, HostIo\(app\),\s*files\.journal, deviceStore\(app, keyValue, sandbox\), File\(app\.filesDir, DiagnosticsLogFile\.RELATIVE_PATH\),\s*keyValue, HostFiles\(app\.filesDir, app\.cacheDir, content = AndroidContentSource\(app\)\), installer,\s*if \(sandbox\) SandboxReminders else ReminderAlarms\(app, keyValue, checkpointRnState = \{ if \(legacy != null\) LegacyRnStoreGuard\.checkpointRnState\(app\.dataDir\) \}\),\s*if \(sandbox\) null else HostWidgets\(app\) \{ appState \},\s*scheduleBackgroundSync = if \(sandbox\) null else \{ on -> CoreWork\.scheduleSyncStored\(app, on\) \}, appInfo = aboutAppInfo\(app\.resources\.configuration\.smallestScreenWidthDp\),[\s\S]{0,400}?calendars = HostCalendars\(app\), documents = HostDocuments\(app\), syncLock = HostSyncLock\(app\),\s*appSearch = HostAppSearch\(app, app\.getString\(R\.string\.mindwtr_link_scheme\)\),\s*voice = HostVoice\.forApp\(app\)::call, dropbox = dropbox\(app\)\)/);
 
 
 assert.match(guard, /check\(blocked == null\)[^\n]*\n(?:(?!return Opened\()[\s\S])*?\n\s*checkpointRnState\(dataDir\)\n(?:(?!fun )[\s\S])*?return Opened\(/);
@@ -1433,7 +1432,7 @@ assert.equal([activity, owner, editorUi, focusUi, projectsUi, rowUi, areaUi].joi
 assert.equal(model.match(/clearFailure/g).length, 1);
 
 
-assert.doesNotMatch(owner, /SharedPreferences|SavedStateHandle|File\(app\.filesDir, "(?!mindwtr-native-dev\.db"|SQLite\/mindwtr\.db"|journal"|snapshots"|GmailCapture")/);
+assert.doesNotMatch(owner, /SharedPreferences|SavedStateHandle|File\(app\.filesDir, "(?!mindwtr-native-dev\.db"|SQLite\/mindwtr\.db"|journal"|snapshots")/);
 assert.match(model, /ProcessCoreHost\.get\(/);
 
 assert.equal(coreHost.match(/JSCallFunction \{/g).length, 1, 'the only JS callback constructor is guarded');
@@ -1442,16 +1441,13 @@ assert.match(coreHost, /bridge\.setProperty\("sqlAllArrays", guarded \{ args -> 
 assert.match(hostEntry, /return bridge\.sqlAllArrays \? rowsFromArrayReply<T>\(checked\(bridge\.sqlAllArrays\(sql, values\)\)\) : JSON\.parse\(checked\(bridge\.sqlAll\(sql, values\)\)\) as T\[\];/,
     'SQL reads use the array reply when the host has it and the object reply otherwise (native iOS, an older host)');
 const bridgeCallbacks = coreHost.match(/bridge\.setProperty\([^\n]*/g);
-assert.equal(bridgeCallbacks.length, 60, 'the SQL calls (with the array reply), trace, nowMs, randomBytes, rnStateCommit, collationKey, dateTimeFormat, log, the fetch, secret, sync crypto, native sync hash and native base64 calls, logFile, the key-value calls, hostEvent, the queue\'s file calls, Settings › Data\'s three channel calls, its debug property and memory probe (D1c), the attachment file, delete, abort and installer calls and the reminder alarms\' calls: and the widgets\' three calls, the background sync\'s schedule, the device calendar call, system search\'s info and call (O2d), and File Sync\'s document and lock calls (S5), Gmail\'s authorization call, receipts file call and receipts SQL (G2), voice capture\'s microphone call (V3) and Dropbox\'s sign-in call: each guarded');
+assert.equal(bridgeCallbacks.length, 57, 'the SQL calls (with the array reply), trace, nowMs, randomBytes, rnStateCommit, collationKey, dateTimeFormat, log, the fetch, secret, sync crypto, native sync hash and native base64 calls, logFile, the key-value calls, hostEvent, the queue\'s file calls, Settings › Data\'s three channel calls, its debug property and memory probe (D1c), the attachment file, delete, abort and installer calls and the reminder alarms\' calls: and the widgets\' three calls, the background sync\'s schedule, the device calendar call, system search\'s info and call (O2d), and File Sync\'s document and lock calls (S5), voice capture\'s microphone call (V3) and Dropbox\'s sign-in call: each guarded');
 assert(bridgeCallbacks.includes('bridge.setProperty("hashStableSyncJson", guarded { args -> StableSyncJsonHash.hash(args[0] as String) })'));
 assert(bridgeCallbacks.includes('bridge.setProperty("base64Encode", guarded { args -> NativeBase64.encode(args[0] as ByteArray) })'));
 assert(bridgeCallbacks.includes('bridge.setProperty("base64Decode", guarded { args -> NativeBase64.decode(args[0] as String) })'));
 
 
-assert(bridgeCallbacks.includes('bridge.setProperty("gmailCall", guarded { args -> io.gmail(args[0] as String, authorization) }) }'));
 assert(bridgeCallbacks.includes('bridge.setProperty("dropboxCall", guarded { args -> io.dropbox(args[0] as String, auth::call) }) }'));
-assert(bridgeCallbacks.includes('bridge.setProperty("gmailFile", guarded { args -> receipts.file(args[0] as String, args[1] as String, args[2] as String) })'));
-assert(bridgeCallbacks.includes('bridge.setProperty("gmailSql", guarded { args -> receipts.sql(args[0] as String, args[1] as String, args[2] as String) })'));
 
 assert(bridgeCallbacks.includes('bridge.setProperty("appSearchCall", guarded { args -> io.calendar(args[0] as String, search::call) })'));
 
@@ -1940,8 +1936,8 @@ assert.equal(coreHost.match(/debugFault\("language"\)/g).length, 2);
 
         assert.match(journalKt, /fun unjournaled\(method: String, args: List<Any\?>\): Boolean = method in WRITES && key\(method, args\) in UNJOURNALED/);
         assert.match(coreHost, /private fun callLong\(method: String, vararg args: Any\?, handle: LongCall = LongCall\(\)\): JSONObject \{\s+require\(method !in WriteJournal\.WRITES \|\| WriteJournal\.unjournaled\(method, args\.toList\(\)\)\)/);
-        assert.deepEqual([...coreHost.matchAll(/\bcallLong\("(\w+)"/g)].map((m) => m[1]), ['ingestAudio', 'backgroundSync', 'pullSync', 'menuCommand', 'aiRequest', 'aboutRequest', 'attachmentRequest', 'calendarRequest', 'gmailRequest', 'voiceRequest'],
-            'only CoreWork\'s background sync run, a list\'s pull down to sync, Settings › Sync\'s commands, the AI\'s and About\'s requests, the attachments\' downloads, the calendar\'s, Gmail\'s and voice capture\'s requests and the widget\'s recordings take the long path');
+        assert.deepEqual([...coreHost.matchAll(/\bcallLong\("(\w+)"/g)].map((m) => m[1]), ['ingestAudio', 'backgroundSync', 'pullSync', 'menuCommand', 'aiRequest', 'aboutRequest', 'attachmentRequest', 'calendarRequest', 'voiceRequest'],
+            'only CoreWork\'s background sync run, a list\'s pull down to sync, Settings › Sync\'s commands, the AI\'s and About\'s requests, the attachments\' downloads, the calendar\'s and voice capture\'s requests and the widget\'s recordings take the long path');
 
         assert(!writes.includes('aboutRequest'), 'an About request is no journaled write');
         assert.match(coreHost, /fun calendarRequest\(name: String, json: String\): JSONObject = callLong\("calendarRequest", name, json\)/);
@@ -2337,10 +2333,6 @@ for (const name of labelKeys) assert(enKeys.has(name), `LABEL_KEYS: ${name} is n
         .filter((id) => id !== 'basic').map((id) => `taskEdit.${id}`);
     assert.match(editorModel, /recurrences: TASK_EDITOR_RECURRENCE_OPTIONS\.map\(/);
     const recurrenceKeys = [.../TASK_EDITOR_RECURRENCE_OPTIONS[^=]*= \[([^\]]+)\]/.exec(editorModel)[1].matchAll(/labelKey: '([^']+)'/g)].map(([, value]) => value);
-    const hostGmail = readFileSync(resolve(app, 'bundle/host-gmail.ts'), 'utf8');
-    assert.deepEqual([...hostGmail.matchAll(/\berrorKey: (\w+)\(/g)].map(([, call]) => call), ['gmailCaptureErrorTranslation']);
-    assert.equal(hostGmail.match(/\berrorKey\b/g).length, 1);
-    const gmailErrorKeys = quoted(/gmailCaptureErrorTranslation = [\s\S]*?\}\)\[error\.kind\]/.exec(coreSource('gmail-capture.ts'))[0]);
     const kotlinLiterals = [];
     const projectRepeatUnitKeys = quoted(/PROJECT_REPEAT_UNITS = \[([^\]]+)\]/.exec(coreSource('project-sync-schema.ts'))[1]).map((unit) => `recurrence.${unit}Unit`);
     const uploadNoteKeys = quoted(/export type AttachmentUploadNoteKey = ([^;]+);/.exec(coreSource('attachment-upload-refusal.ts'))[1]);
@@ -2350,7 +2342,6 @@ for (const name of labelKeys) assert(enKeys.has(name), `LABEL_KEYS: ${name} is n
         'AdaptiveShell.kt: t(menu.quickLabel)': [1, kotlinLiterals],
         'Attachments.kt: t(it)': [2, uploadNoteKeys],
         'FocusScreen.kt: t("status.${project.status}")': [1, statusKeys],
-        'GmailCapture.kt: t(key)': [2, gmailErrorKeys],
         'InboxViewModel.kt: t(notice.messageKey)': [2, kotlinLiterals],
         'InboxViewModel.kt: t(notice.titleKey)': [2, kotlinLiterals],
         'MainActivity.kt: t(if (screen == Screen.Projects) menu.quickLabel else screen.label)': [1, kotlinLiterals],
@@ -4183,7 +4174,7 @@ assert.match(model, /val sheet = runCatching \{ menu\.readSheet\(runtime\) \}\.g
     assert.match(gradle, /getByName\("debug"\) \{ launcherIdentity\(\) \}/);
     assert.match(gradle, /getByName\("release"\) \{[^}]*launcherIdentity\(\)\s+\}/);
     assert.match(gradle, /create\("upgradetest"\) \{[^}]*launcherIdentity\(\)\s+\}/);
-    assert.match(gradle, /tasks\.named\("preBuild"\) \{ dependsOn\(buildCoreBundle, buildShortcuts, buildWidgets, rnAttachmentInstaller, rnPersistentCapture, rnFileSync, rnGmail\) \}/);
+    assert.match(gradle, /tasks\.named\("preBuild"\) \{ dependsOn\(buildCoreBundle, buildShortcuts, buildWidgets, rnAttachmentInstaller, rnPersistentCapture, rnFileSync\) \}/);
 
 
     {
@@ -5705,7 +5696,7 @@ export function setSha256HexProvider() {
 
 const hostSyncTs = readFileSync(resolve(app, 'bundle/host-sync.ts'), 'utf8') + readFileSync(resolve(app, 'bundle/host-attachments.ts'), 'utf8')
     + readFileSync(resolve(app, 'bundle/host-reminders.ts'), 'utf8') + readFileSync(resolve(app, 'bundle/host-widgets.ts'), 'utf8')
-    + readFileSync(resolve(app, 'bundle/host-calendar.ts'), 'utf8') + readFileSync(resolve(app, 'bundle/host-gmail.ts'), 'utf8')
+    + readFileSync(resolve(app, 'bundle/host-calendar.ts'), 'utf8')
     + readFileSync(resolve(app, 'bundle/host-widget-audio.ts'), 'utf8') + readFileSync(resolve(app, 'bundle/host-voice.ts'), 'utf8')
     + readFileSync(resolve(app, 'bundle/host-link-title.ts'), 'utf8') + readFileSync(resolve(app, 'bundle/host-file-sync.ts'), 'utf8');
 const syncOnly = [...new Set([...hostSyncTs.matchAll(/^import \{([\s\S]*?)\} from '@mindwtr\/core';/gm)].flatMap((m) => [...m[1].matchAll(/^\s+(\w+),$/gm)].map((n) => n[1])))]
@@ -10812,19 +10803,6 @@ console.log('Runner: CoreWork on the one host after the app\'s boot order, the q
         } finally {
             shipped.stop();
         }
-
-        const withGmail = await hostDevice({ bundle: resolve(app, 'android/app/src/main/assets/core-host.js'), name: 'gmail', filesRoot, gmail: true });
-        try {
-            await withGmail.boot('journaled');
-            await withGmail.call('syncAppState', 'background');
-            await withGmail.call('syncAppState', 'active');
-            assert.equal(JSON.stringify(await withGmail.call('gmailRequest', 'config', '{}')),
-                '{"value":{"available":false,"connected":false,"account":null,"accountId":null,"labelId":null,"enabled":false}}');
-            assert.equal(JSON.stringify(await withGmail.call('gmailRequest', 'labels', '{}')), '{"errorKey":"settings.gmailCaptureConfigFailed"}');
-            assert.equal(withGmail.lines.filter((line) => /Gmail capture lifecycle failed/.test(line)).length, 0);
-        } finally {
-            withGmail.stop();
-        }
     } finally {
         rmSync(filesRoot, { recursive: true, force: true });
     }
@@ -11146,7 +11124,7 @@ console.log('Runner: CoreWork on the one host after the app\'s boot order, the q
     const { readdirSync } = await import('node:fs');
     const dir = resolve(app, 'android/app/src/main/java/tech/dongdongbh/mindwtr/pilot');
     const all = readdirSync(dir).filter((file) => file.endsWith('.kt')).map((file) => readFileSync(resolve(dir, file), 'utf8')).join('\n');
-    assert.equal(all.match(/\.hairline\(/g)?.length, 19 + 1, 'the 17 hairline sites, the Gmail section\'s body (G4), the Project details repeat row, and the helper itself');
+    assert.equal(all.match(/\.hairline\(/g)?.length, 18 + 1, 'the 17 hairline sites, the Project details repeat row, and the helper itself');
     assert.ok((all.match(/\.rnBorder(Bottom|Top)\(/g)?.length ?? 0) >= 68, 'RN\'s borderWidth 1 lines are rnBorderBottom / rnBorderTop');
 }
 
@@ -11161,112 +11139,22 @@ console.log('Runner: CoreWork on the one host after the app\'s boot order, the q
 
 
 {
-    const gmailTs = readFileSync(resolve(app, 'bundle/host-gmail.ts'), 'utf8');
-    const play = readFileSync(resolve(app, 'android/app/src/play/java/tech/dongdongbh/mindwtr/pilot/GmailAuthorization.kt'), 'utf8');
-    const foss = readFileSync(resolve(app, 'android/app/src/foss/java/tech/dongdongbh/mindwtr/pilot/GmailAuthorization.kt'), 'utf8');
-    const receiptsKt = readFileSync(resolve(app, 'android/app/src/main/java/tech/dongdongbh/mindwtr/pilot/core/HostGmailReceipts.kt'), 'utf8');
-    const gradle = readFileSync(resolve(app, 'android/app/build.gradle.kts'), 'utf8');
-    assert.match(gmailTs, /flushPendingSave: async \(\) => \{\s*await bindings\.flushPendingSave\(\);\s*bindings\.requireSaved\(\);\s*\},/, 'the flush throws on a failed save');
-    assert.match(gmailTs, /initialDelayMs: 1_000,/);
-    assert.match(gmailTs, /if \(controller \|\| bindings\.sandbox\(\)\) return;/);
-    assert.match(gmailTs, /const stop = \(\) => \{\s*runtime\.registerGmailCaptureController\(null\);\s*controller\?\.pause\(\);\s*controller\?\.dispose\(\);/);
-    assert.match(gmailTs, /if \(next === 'active'\) start\(\);\s*else stop\(\);/);
-    assert.doesNotMatch(gmailTs.replace(/\/\*\*[\s\S]*?\*\/|\/\/[^\n]*/g, ''), /setTimer: setTimeout|setTimeout\(/, 'the controller runs on the polyfill\'s timers');
     assert.match(coreHost, /val delay = \(global\(engine, "__nextTimerDelay"\)\.call\(\) as\? Number\)\?\.toLong\(\) \?: return/, 'the idle pump wakes for the next timer');
-    const gmailBlock = hostEntry.slice(hostEntry.indexOf('const nativeGmail = '), hostEntry.indexOf('const gmailLifecycle = '));
-    for (const line of ['addTasks: (items) => useTaskStore.getState().addTasks(items),', 'flushPendingSave,', 'requireSaved: () => requireSaved(),', 'sandbox: isSandboxMode,']) {
-        assert(gmailBlock.includes(line), `host-entry binds Gmail's ${line}`);
-    }
-    assert.match(hostEntry, /const state = requireSync\(\)\.start\(appState\);\s*gmailLifecycle\(\(\) => nativeGmail\?\.start\(appState\)\);/);
-    assert.match(hostEntry, /gmailLifecycle\(\(\) => nativeGmail\?\.appState\(appState\)\);\s*return requireSync\(\)\.appState\(appState\);/);
-    assert.match(coreHost, /fun gmailRequest\(name: String, json: String\): JSONObject = callLong\("gmailRequest", name, json\)/);
-
-    assert.match(source('InboxViewModel.kt'), /"gmailStatus" -> event\.optJSONObject\("status"\)\?\.let \{ status ->\s*menu\.settings\.gmail\.statusChanged\(status\)\s*gmailCycleToShow\(gmailShown, status\)\?\.let \{ at -> gmailShown = at; menu\.whenIdle \{ if \(writable\) refreshAll\(synced = true\) \} \}/);
-    assert.match(hostEntry, /statusChanged: \(status\) => \{ checked\(native\(\)\.hostEvent\(JSON\.stringify\(\{ type: 'gmailStatus', status \}\)\)\); \},/);
 
     const answers = [];
     const sent = [];
-    const bridge = { log() {}, nowMs: () => 0, gmailCall: (text) => { sent.push(JSON.parse(text)); return String(sent.length); }, ioNext: () => answers.shift() ?? '', ioBody: () => '' };
+    const bridge = { log() {}, nowMs: () => 0, voiceCall: (text) => { sent.push(JSON.parse(text)); return String(sent.length); }, ioNext: () => answers.shift() ?? '', ioBody: () => '' };
     const state = vm.createContext({ __mindwtrNative: bridge });
     vm.runInContext(readFileSync(resolve(app, 'bundle/host-polyfills.js'), 'utf8'), state);
-    const read = state.__mindwtrGmailCall({ op: 'get', path: 'labels' });
-    const refused = state.__mindwtrGmailCall({ op: 'status' }).then(() => 'resolved', (error) => error.message);
-    answers.push(JSON.stringify({ id: '1', value: { labels: [] } }), JSON.stringify({ id: '2', error: 'E_GMAIL_AUTH' }));
+    const read = state.__mindwtrVoiceCall({ op: 'models' });
+    const refused = state.__mindwtrVoiceCall({ op: 'status' }).then(() => 'resolved', (error) => error.message);
+    answers.push(JSON.stringify({ id: '1', value: { models: [] } }), JSON.stringify({ id: '2', error: 'E_VOICE_FAILED' }));
     state.__pumpTimers();
-    assert.equal(JSON.stringify(await read), '{"labels":[]}');
-    assert.equal(await refused, 'E_GMAIL_AUTH');
-
-
-    const connecting = state.__mindwtrGmailCall({ op: 'connect' }).then((value) => JSON.stringify(value), (error) => `${error.name}: ${error.message}`);
-    state.__cancelHostCalls('Core netCheck timed out');
-    const whileDraining = state.__mindwtrGmailCall({ op: 'status' }).then(() => 'resolved', (error) => error.name);
-    answers.push(JSON.stringify({ id: '3', value: { connected: true } }), JSON.stringify({ id: '4', value: { connected: false } }));
-    state.__pumpTimers();
-    assert.equal(await connecting, '{"connected":true}', 'a pending Connect is not failed by another call\'s timeout');
-    assert.equal(await whileDraining, 'resolved');
-    state.__resumeHostCalls();
+    assert.equal(JSON.stringify(await read), '{"models":[]}');
+    assert.equal(await refused, 'E_VOICE_FAILED');
 
     vm.runInContext('setTimeout(() => {}, 300000)', state);
     assert.equal(state.__nextTimerDelay(), 300000);
-
-    for (const [name, text] of [['GmailAuthorization.kt (Play)', play], ['GmailAuthorization.kt (FOSS)', foss], ['HostGmailReceipts.kt', receiptsKt]]) {
-        assert.doesNotMatch(text, /\bLog\.|logLine|SecretStore|println/, `${name} logs nothing and stores no secret`);
-    }
-    assert.match(play, /private fun reject\(reply: \(Result<Any\?>\) -> Unit, failure: Throwable\) \{\s*reply\(Result\.failure\(IllegalStateException\(gmailFailureCode\(failure\)\)\)\)/, 'every Play failure replies with its fixed code');
-    assert.equal(play.match(/Result\.failure\(/g).length, 1, 'no other failure reply');
-    assert.match(foss, /put\("available", false\)/);
-    assert.match(foss, /Result\.failure\(IllegalStateException\("E_GMAIL_CONFIG"\)\)/);
-    assert.doesNotMatch(foss, /^import com\.google/m);
-
-    assert.match(gradle, /"playImplementation"\("com\.google\.android\.gms:play-services-auth:22\.0\.0"\)/);
-    assert.doesNotMatch(gradle, /(?<!")implementation\("com\.google\.android\.gms/);
-    assert.match(gradle, /getByName\("play"\)\.java\.srcDir\(layout\.buildDirectory\.dir\("generated\/rnGmail\/main\/java"\)\)/);
-    assert.match(gradle, /getByName\("testPlay"\)\.java\.srcDir\(layout\.buildDirectory\.dir\("generated\/rnGmail\/test\/java"\)\)/);
-
-    assert.match(source('ProcessCoreHost.kt'), /gmailReceipts = HostGmailReceipts\(if \(sandbox\) Workspace\.dir\(app, "GmailCapture", true\) else File\(app\.filesDir, "GmailCapture"\)\)/);
-    assert.match(receiptsKt, /BundledSQLiteDriver\(\)\.open\(file\.path\)/);
-
-
-    for (const [name, text] of [['GmailAuthorization.kt (Play)', play], ['GmailAuthorization.kt (FOSS)', foss], ['HostGmailReceipts.kt', receiptsKt],
-        ['GmailConsentPrompt.kt', readFileSync(resolve(app, 'android/app/src/main/java/tech/dongdongbh/mindwtr/pilot/core/GmailConsentPrompt.kt'), 'utf8')],
-        ['GmailCapture.kt', source('GmailCapture.kt')]]) {
-        assert.doesNotMatch(text, /java\.nio\.file|java\.time|\.toPath\(\)/, `${name} calls no API 26 class on a minSdk 24 build`);
-    }
-    assert.match(receiptsKt, /"rename" -> named\(to\)\.let \{ target -> check\(!target\.exists\(\) && file\.renameTo\(target\)\)/);
-    assert.doesNotMatch(receiptsKt, /android\.database/);
-    const gmailTested = spawnSync('bun', ['test', 'apps/android-native/bundle/host-gmail.test.ts'], { cwd: resolve(app, '../..'), encoding: 'utf8' });
-    assert.equal(gmailTested.status, 0, `bundle/host-gmail.test.ts: ${gmailTested.stderr.slice(-1500)}`);
-}
-
-
-{
-    const gmailKt = source('GmailCapture.kt');
-    const rnSection = readFileSync(resolve(app, '../mobile/components/settings/gmail-capture-section.tsx'), 'utf8');
-    const coreGmail = readFileSync(resolve(app, '../../packages/core/src/gmail-capture.ts'), 'utf8');
-    const rnKeys = new Set([...rnSection.matchAll(/'(settings\.gmailCapture[A-Za-z]*)'/g), ...coreGmail.matchAll(/'(settings\.gmailCapture[A-Za-z]*)'/g)].map((m) => m[1]));
-    assert(rnKeys.delete('settings.gmailCaptureUnreadable'), 'core writes the text of an unreadable email into the task, so no section shows it');
-    const nativeKeys = new Set([...gmailKt.matchAll(/"(settings\.gmailCapture[A-Za-z]*)"/g)].map((m) => m[1]));
-    const errorKeys = [...coreGmail.matchAll(/'(settings\.gmailCapture[A-Za-z]*Failed|settings\.gmailCaptureCancelled)'/g)].map((m) => m[1]);
-    assert.equal(rnKeys.size, 30, 'RN\'s section and core\'s failure keys were read');
-
-    assert.deepEqual([...rnKeys].filter((key) => !nativeKeys.has(key) && !errorKeys.includes(key)).sort(), [], 'every RN key the section shows is GmailCapture.kt\'s');
-    assert.deepEqual([...nativeKeys].filter((key) => !rnKeys.has(key)).sort(), [], 'GmailCapture.kt shows no key RN\'s section lacks');
-    for (const key of rnKeys) assert(labelKeys.includes(key), `LABEL_KEYS lacks ${key}`);
-    const shown = gmailKt.replace(/\/\*\*[\s\S]*?\*\/|\/\/[^\n]*/g, '');
-    for (const [, literal] of shown.matchAll(/Text\("([^"$]*)"/g)) assert.fail(`GmailCapture.kt draws the literal "${literal}"`);
-    assert.match(shown, /Text\(if \(gmail\.open\) "▾" else "▸"/, 'RN\'s disclosure glyphs');
-
-    const order = ['settings.gmailCaptureDisclosure', 'settings.gmailCaptureUnavailable', 'settings.gmailCaptureAccount', 'settings.gmailCaptureLabelHint',
-        'settings.gmailCaptureActive', 'settings.gmailCaptureConnecting', 'settings.gmailCaptureCancel"', 'settings.gmailCaptureDisconnect"',
-        'settings.gmailCaptureChecking', 'settings.gmailCaptureSaving', 'settings.gmailCaptureLastChecked', 'gmail.shownError', 'gmail.notice?.let'].map((text) => shown.indexOf(text));
-    assert(order.every((index, i) => index > (i ? order[i - 1] : -1)), `the Gmail section's order ${order}`);
-    const settingsKt = source('SettingsScreen.kt');
-    assert.match(settingsKt, /capture\.optJSONObject\("captureIntent"\)\?\.let \{ CaptureIntentCard\(model, it\) \}\s*GmailCaptureSection\(model\)/);
-    assert.match(settingsKt, /if \(settings\.screen == "gtd-capture"\) GmailLabelPicker\(model\)/);
-    assert.match(gmailKt, /LaunchedEffect\(Unit\) \{ gmail\.mount\(\) \}\s*val config = gmail\.config\s*if \(!gmailSectionShown\(GMAIL_CAPTURE_RELEASED, gmail\.accountSeen, config\)\) return/, 'the Gmail section mounts, then hides until released or connected (#1326)');
-    assert.match(gmailKt, /private fun retireAccount\(\) \{\s*accountSeen = accountSeen \|\| config\?\.optBoolean\("connected"\) == true/, 'a connected account keeps the section through disconnect (#1326)');
-
-    assert.match(source('SettingsModel.kt'), /if \(screen == "gtd-capture"\) gmail\.leave\(\)/);
 }
 
 

@@ -122,7 +122,6 @@ import androidx.lifecycle.LifecycleEventObserver
 import tech.dongdongbh.mindwtr.pilot.core.CalendarPermissionPrompt
 import tech.dongdongbh.mindwtr.pilot.core.MicrophonePermissionPrompt
 import tech.dongdongbh.mindwtr.pilot.core.VoiceCapture
-import tech.dongdongbh.mindwtr.pilot.core.GmailConsentPrompt
 import tech.dongdongbh.mindwtr.pilot.core.DropboxAuthorization
 
 
@@ -140,15 +139,6 @@ class MainActivity : FragmentActivity() {
     private val microphonePermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { MicrophonePermissionPrompt.answered(it) }
     private val askMicrophone: () -> Unit = { microphonePermission.launch(android.Manifest.permission.RECORD_AUDIO) }
 
-    private val gmailPicker = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
-        GmailConsentPrompt.answered("picker", it.resultCode, it.data)
-    }
-    private val gmailConsent = registerForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) {
-        GmailConsentPrompt.answered("consent", it.resultCode, it.data)
-    }
-    private val pickGmail: (Intent) -> Unit = { gmailPicker.launch(it) }
-    private val consentGmail: (IntentSender) -> Unit = { gmailConsent.launch(IntentSenderRequest.Builder(it).build()) }
-
     @OptIn(ExperimentalComposeUiApi::class)
     override fun onCreate(savedInstanceState: Bundle?) {
 
@@ -164,8 +154,6 @@ class MainActivity : FragmentActivity() {
         }
         CalendarPermissionPrompt.launcher = askCalendar
         MicrophonePermissionPrompt.launcher = askMicrophone
-        GmailConsentPrompt.picker = pickGmail
-        GmailConsentPrompt.consent = consentGmail
 
 
         lifecycle.addObserver(LifecycleEventObserver { _, event ->
@@ -179,10 +167,6 @@ class MainActivity : FragmentActivity() {
             }
 
             if (event == Lifecycle.Event.ON_STOP && !isChangingConfigurations) { VoiceCapture.recorder?.leave(); model.voice.left(); model.leftScreen(); model.projectDetails.storeTyped() }
-            if (event == Lifecycle.Event.ON_DESTROY && GmailConsentPrompt.picker === pickGmail) {
-                GmailConsentPrompt.picker = null
-                GmailConsentPrompt.consent = null
-            }
         })
         model.attach()
 

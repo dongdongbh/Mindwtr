@@ -83,7 +83,7 @@ function derivedRowKeys(row: SettingsMenuRowId): string[] {
 
 const MOBILE_ROW_EXTRA_KEYS: Record<SettingsMenuRowId, readonly string[]> = {
     general: ['settings.theme', 'settings.mobile.appLock', 'settings.privacy', 'settings.appSearchLabel'],
-    gtd: ['settings.gtdMobile.pomodoroSettings', 'settings.dailyReviewConfig', 'settings.gmailCapture', 'settings.gmailCaptureLabel'],
+    gtd: ['settings.gtdMobile.pomodoroSettings', 'settings.dailyReviewConfig'],
 
 
     manage: ['areas.manage', 'contexts.title', 'tags.title', 'settings.unassignedAreaColor'],
@@ -268,8 +268,6 @@ const withLabel = <Id extends string>(row: Omit<SettingsMenuRow<Id>, 'accessibil
 });
 
 
-const withoutGmailCaptureLabels = (t: Translate): Translate => (key) => (key.startsWith('settings.gmailCapture') ? key : t(key));
-
 export type SettingsMenuSyncPlatform = { os: 'android' | 'ios'; isFossBuild: boolean };
 
 const unavailableSyncMethods = (platform: SettingsMenuSyncPlatform | undefined): string[] => [
@@ -290,14 +288,12 @@ export function buildSettingsMenu(input: {
     query: string;
     sync?: { color?: string; accessibilityLabel?: string; icon?: SettingsSyncBadgeIcon };
     updateAvailable: boolean;
-    gmailCaptureSearchable?: boolean;
     syncPlatform?: SettingsMenuSyncPlatform;
 }): SettingsMenuModel {
     const { t, query, sync, updateAvailable } = input;
     const missingSyncMethods = unavailableSyncMethods(input.syncPlatform);
-    const searchT = input.gmailCaptureSearchable === false ? withoutGmailCaptureLabels(t) : t;
-    const syncSearchT = withoutSyncMethodLabels(searchT, missingSyncMethods);
-    const searchLabels = (id: SettingsMenuRowId) => (id === 'sync' ? syncSearchT : searchT);
+    const syncSearchT = withoutSyncMethodLabels(t, missingSyncMethods);
+    const searchLabels = (id: SettingsMenuRowId) => (id === 'sync' ? syncSearchT : t);
     const describe = (row: RowDefinition<SettingsMenuRowId>) =>
         (row.id === 'sync' ? withoutSyncMethods(t(row.descriptionKey), missingSyncMethods) : t(row.descriptionKey));
     const indicators: Partial<Record<SettingsMenuRowId, Pick<SettingsMenuRow, 'showIndicator' | 'indicatorColor' | 'indicatorAccessibilityLabel' | 'indicatorIcon'>>> = {

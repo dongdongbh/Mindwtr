@@ -99,7 +99,6 @@ export const allowedEnglishMirrorTerms = [
     'PWA',
     'Dataview',
     'IMAP',
-    'Gmail',
     'iCloud Mail',
     'Fastmail',
 ] as const;

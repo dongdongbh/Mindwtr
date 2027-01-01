@@ -182,10 +182,6 @@ class HostIo(context: Context) {
         replied { reply -> calendarThread.execute { runCatching { run(json, reply) }.onFailure { reply(Result.failure(it)) } } }
 
 
-    fun gmail(json: String, run: (String, (Result<Any?>) -> Unit) -> Unit): String =
-        replied { reply -> runCatching { run(json, reply) }.onFailure { reply(Result.failure(it)) } }
-
-
     fun dropbox(json: String, run: (String, (Result<Any?>) -> Unit) -> Unit): String =
         replied { reply -> runCatching { run(json, reply) }.onFailure { reply(Result.failure(it)) } }
 

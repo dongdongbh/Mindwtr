@@ -1,5 +1,5 @@
 import { act, fireEvent, render } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import type { ReactElement } from 'react';
 import {
     SETTINGS_SEARCH_PAGE_IDS,
@@ -23,16 +23,6 @@ import { SettingsManagePage } from './SettingsManagePage';
 import { SettingsNotificationsPage } from './SettingsNotificationsPage';
 import { SettingsSyncPage } from './SettingsSyncPage';
 import { buildDesktopSettingsSearchResults, expandSettingsSection, findSettingsRow } from './settings-search';
-
-vi.mock('../../../lib/gmail-capture', async (original) => ({
-    ...(await original<typeof import('../../../lib/gmail-capture')>()),
-    getGmailCaptureConfig: async () => ({
-        available: true, connected: true, account: 'designated@example.test',
-        accountId: 'mailbox-hash', labelId: 'Label_1', enabled: false,
-    }),
-    getGmailCaptureLabels: async () => [{ id: 'Label_1', name: 'Mindwtr' }],
-}));
-
 
 const t = getEnglishSettingsLabels();
 const noop = () => undefined;

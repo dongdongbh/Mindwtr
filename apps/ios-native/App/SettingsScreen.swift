@@ -2038,12 +2038,9 @@ struct SettingsScreen: View {
                         gtdToggle(model.gtdCapture.object(field)).padding(14)
                     }
                 }.background(palette.card, in: RoundedRectangle(cornerRadius: 12))
-                GmailCaptureCard(model: model, gmail: model.gmailCapture, palette: palette)
                 if !model.gtdCaptureAreaPicker { gtdFeedback }
             }.padding(16).padding(.bottom, 24)
         }.accessibilityIdentifier("gtd-capture-scroll")
-            .task { await model.openGmailSettings() }
-            .onDisappear { model.gmailCapture.leave() }
     }
 
     private var gtdCaptureAreaSheet: some View {
@@ -5275,122 +5272,6 @@ private struct FeedbackSettingsForm: View {
             }.foregroundStyle(selected ? palette.tint : palette.text).padding(12).frame(minHeight: 44).contentShape(Rectangle())
         }.disabled(!model.settingsFeedbackEditable)
             .accessibilityAddTraits(selected ? .isSelected : []).accessibilityIdentifier(id)
-    }
-}
-
-private struct GmailCaptureCard: View {
-    let model: CoreModel
-    @ObservedObject var gmail: NativeGmailCaptureModel
-    let palette: AppPalette
-
-    var body: some View {
-        if gmail.showsSection { card }
-    }
-
-    private var card: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Button { gmail.toggle() } label: {
-                HStack(alignment: .top, spacing: 12) {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(model.label("settings.gmailCapture")).rnFont(16, .semibold).foregroundStyle(palette.text)
-                        Text(model.label("settings.gmailCaptureDesc")).rnFont(13).foregroundStyle(palette.secondary)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }.frame(maxWidth: .infinity, alignment: .leading)
-                    Text(gmail.open ? "▾" : "▸").foregroundStyle(palette.secondary).accessibilityHidden(true)
-                }.padding(14).frame(minHeight: 44).contentShape(Rectangle())
-            }.buttonStyle(.plain)
-                .accessibilityValue(model.label(gmail.open ? "markdown.collapse" : "markdown.expand"))
-                .accessibilityIdentifier("gmail-expand")
-            if gmail.open { content }
-        }
-        .background(palette.card, in: RoundedRectangle(cornerRadius: 12))
-        .accessibilityIdentifier("gmail-capture-section")
-        .sheet(isPresented: $gmail.pickerOpen) { labelSheet }
-    }
-
-    private var content: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text(model.label("settings.gmailCaptureDisclosure")).rnFont(13).foregroundStyle(palette.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-            if !gmail.available {
-                Text(model.label("settings.gmailCaptureUnavailable")).rnFont(14).foregroundStyle(palette.secondary)
-                    .fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("gmail-unavailable")
-            } else {
-                if gmail.connected {
-                    Text(verbatim: "\(model.label("settings.gmailCaptureAccount")): \(gmail.account)").rnFont(14).foregroundStyle(palette.text)
-                        .textSelection(.enabled)
-                    Button { gmail.pickerOpen = true } label: {
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(model.label("settings.gmailCaptureLabel")).rnFont(16, .semibold).foregroundStyle(palette.text)
-                            Text(gmail.labelName ?? model.label("settings.gmailCaptureChooseLabel")).rnFont(13).foregroundStyle(palette.secondary)
-                        }.frame(maxWidth: .infinity, minHeight: 44, alignment: .leading).contentShape(Rectangle())
-                    }.buttonStyle(.plain).disabled(gmail.busy).accessibilityIdentifier("gmail-label-picker")
-                    Text(model.label("settings.gmailCaptureLabelHint")).rnFont(13).foregroundStyle(palette.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                    Text(model.label(gmail.enabled ? "settings.gmailCaptureActive" : "settings.gmailCapturePaused")).rnFont(14)
-                        .foregroundStyle(palette.secondary).accessibilityIdentifier("gmail-enabled-status")
-                }
-                actions
-            }
-            if gmail.connected, let polled = gmail.lastPollText {
-                let imported = gmail.lastImportCount > 0 && gmail.lastErrorKey == nil
-                    ? " · " + model.label("settings.gmailCaptureImportedCount").replacingOccurrences(of: "{{count}}", with: String(gmail.lastImportCount)) : ""
-                Text(verbatim: "\(model.label("settings.gmailCaptureLastChecked")): \(polled)\(imported)").rnFont(13).foregroundStyle(palette.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            if let key = gmail.shownError {
-                Text(model.label(key)).rnFont(14).foregroundStyle(palette.warning)
-                    .fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("gmail-error")
-                    .onAppear { UIAccessibility.post(notification: .announcement, argument: model.label(key)) }
-            }
-            if let key = gmail.notice {
-                Text(model.label(key)).rnFont(14).foregroundStyle(palette.secondary)
-                    .fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("gmail-notice")
-            }
-        }.padding(16).overlay(alignment: .top) { palette.border.frame(height: 0.5) }
-    }
-
-    private var actions: some View {
-        let operation = gmail.operation
-        return VStack(alignment: .leading, spacing: 8) {
-            button("connect", operation == "connect" ? "settings.gmailCaptureConnecting"
-                : gmail.connected ? "settings.gmailCaptureReconnect" : "settings.gmailCaptureConnect",
-                enabled: !gmail.busy && gmail.config != nil) { gmail.connect() }
-            if gmail.connected {
-                button("disconnect", "settings.gmailCaptureDisconnect", enabled: !gmail.busy) { gmail.disconnect() }
-                button("check", operation == "check" ? "settings.gmailCaptureChecking" : "settings.gmailCaptureCheckNow",
-                    enabled: !gmail.busy && gmail.enabled && !gmail.terminal) { gmail.checkNow() }
-                button("save", operation == "save" ? "settings.gmailCaptureSaving" : "settings.gmailCaptureSave",
-                    enabled: !gmail.busy && !gmail.labelId.isEmpty) { gmail.save() }
-            }
-        }
-    }
-
-    private func button(_ id: String, _ key: String, enabled: Bool, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Text(model.label(key)).rnFont(14, .semibold).foregroundStyle(palette.tint)
-                .padding(.horizontal, 12).padding(.vertical, 10).frame(minHeight: 44, alignment: .leading)
-                .overlay(RoundedRectangle(cornerRadius: 8).stroke(palette.tint, lineWidth: 1))
-                .contentShape(Rectangle())
-        }.buttonStyle(.plain).disabled(!enabled).opacity(enabled ? 1 : 0.5).accessibilityIdentifier("gmail-" + id)
-    }
-
-    private var labelSheet: some View {
-        NavigationStack {
-            List(gmail.labels, id: \.id) { label in
-                Button { gmail.choose(label.id) } label: {
-                    HStack {
-                        Text(label.name).rnFont(14).foregroundStyle(palette.text)
-                        Spacer()
-                        if label.id == gmail.labelId { Image(systemName: "checkmark").foregroundStyle(palette.tint).accessibilityHidden(true) }
-                    }.frame(minHeight: 44).contentShape(Rectangle())
-                }.buttonStyle(.plain)
-                    .accessibilityAddTraits(label.id == gmail.labelId ? .isSelected : [])
-                    .accessibilityIdentifier("gmail-label-" + label.id)
-            }
-            .navigationTitle(model.label("settings.gmailCaptureLabel"))
-            .navigationBarTitleDisplayMode(.inline)
-        }.presentationDetents([.medium, .large])
     }
 }
 

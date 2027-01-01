@@ -49,7 +49,6 @@ mod data_folder_window;
 mod email_capture;
 mod external_link;
 mod file_sync_attachment_publication;
-mod gmail_capture;
 mod install;
 mod link_title;
 mod system_fonts;
@@ -104,11 +103,6 @@ use config::{
 };
 use email_capture::{
     email_capture_commit, email_capture_poll, get_email_capture_config, set_email_capture_config,
-};
-use gmail_capture::{
-    gmail_capture_cancel, gmail_capture_commit, gmail_capture_configure, gmail_capture_connect,
-    gmail_capture_disconnect, gmail_capture_labels, gmail_capture_poll, gmail_capture_status,
-    gmail_capture_validate,
 };
 use install::{
     check_microsoft_store_update, diagnostics_enabled, get_install_source, get_linux_distro,
@@ -2739,15 +2733,6 @@ pub fn run() {
             set_email_capture_config,
             email_capture_poll,
             email_capture_commit,
-            gmail_capture_status,
-            gmail_capture_connect,
-            gmail_capture_cancel,
-            gmail_capture_labels,
-            gmail_capture_configure,
-            gmail_capture_disconnect,
-            gmail_capture_poll,
-            gmail_capture_validate,
-            gmail_capture_commit,
             link_title::load_public_link_html,
             get_desktop_rendering_config,
             set_desktop_rendering_config,

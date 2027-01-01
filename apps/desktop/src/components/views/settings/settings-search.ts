@@ -1,5 +1,4 @@
 import {
-    GMAIL_CAPTURE_RELEASED,
     buildSettingsSearchResults,
     formatSettingsSearchPath,
     matchSettingsSearchResults,
@@ -26,10 +25,8 @@ export const SETTINGS_PAGE_SYNONYMS: Record<SettingsSearchPageId, readonly strin
 
 export function buildDesktopSettingsSearchResults(
     translate: (key: string) => string,
-    gmailCaptureSearchable = GMAIL_CAPTURE_RELEASED,
 ): SettingsSearchResult[] {
     return buildSettingsSearchResults(translate, SETTINGS_PAGE_SYNONYMS)
-        .filter((result) => gmailCaptureSearchable || (result.key !== 'gmailCapture' && result.sectionKey !== 'gmailCapture'))
         .map((result) => (
         result.pageId === 'integrations' && (result.key === 'calendar' || result.key === 'externalCalendars')
             ? { ...result, sectionKey: 'calendar' }

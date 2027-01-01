@@ -1077,8 +1077,6 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     private var appleRemindersAutoOwner: UUID?
     private var appleRemindersAutoTask: Task<Void, Never>?
     private var appleRemindersAutoLastRun: TimeInterval = -.infinity
-    let gmailCapture = NativeGmailCaptureModel()
-    @ObservationIgnored private weak var gmailCaptureHost: CoreHost?
     private var appleRemindersNoticeID = UUID()
     private var appleRemindersRaw: String?
     private var appleRemindersSession = UUID()
@@ -3547,7 +3545,6 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 retireAppleRemindersSettings()
                 appleRemindersOwner = nil; appleRemindersTask = nil
                 appleRemindersPendingEdit = nil
-                gmailCaptureHost = nil; gmailCapture.bind(nil)
                 appleRemindersImportRetry = false
                 retireAISettingsPage()
                 discardAITextConsentRetryForHostReplacement()
@@ -8398,7 +8395,6 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             projectFileAvailabilityRecoveryTask, contextsReadTask, somedayReadTask, somedayMoveNoticeExpiry, referenceReadTask,
             historyReadTask, referenceProjectNextActionReadTask, referenceProjectNextActionInputTask
         ]
-        tasks.append(gmailCapture.pendingTask)
         #if DEBUG && (targetEnvironment(simulator) || NATIVE_DEVICE_TEST)
         tasks.append(settingsAIProofTask)
         #endif
@@ -15674,41 +15670,6 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         if !currentActive { cancelAppleRemindersAutoImport(); return }
         if entered { appleRemindersAutoRequested = ProcessInfo.processInfo.systemUptime - appleRemindersAutoLastRun >= 30 }
         admitAppleRemindersAutoImport()
-    }
-    func requestGmailCapture(token: UUID?, active: Bool) {
-        guard workspaceAdmissionsOpen, let token, token == completedStartupToken else { return }
-        bindGmailCapture()
-        gmailCapture.setActive(active && NativeGmail.configured && UIApplication.shared.applicationState == .active)
-    }
-    func cancelGmailCapture() { gmailCapture.setActive(false) }
-    func openGmailSettings() async {
-        bindGmailCapture()
-        await gmailCapture.mount()
-    }
-    private var gmailCycleAllowed: Bool {
-        workspaceAdmissionsOpen && ready && !busy && !retryNeeded && !settingsSyncRestartRequired
-            && !appLockConcealed && applicationActive
-    }
-    private func bindGmailCapture() {
-        let current = host?.workspaceMode == .personal && completedStartupToken != nil ? host : nil
-        guard current !== gmailCaptureHost || (current != nil) != gmailCapture.bound else { return }
-        gmailCaptureHost = current
-        guard let current else { gmailCapture.bind(nil); return }
-        NativeGmail.prepare()
-        gmailCapture.bind(.init(
-            request: { [weak current] name, input in
-                guard let current else { throw CancellationError() }
-                let text = String(decoding: try JSONSerialization.data(withJSONObject: input), as: UTF8.self)
-                let reply = try await current.gmail(name, inputJSON: text)
-                guard let object = try NativeJSON.jsonObject(with: Data(reply.utf8)) as? CoreObject else { throw CocoaError(.coderReadCorrupt) }
-                return object
-            },
-            lifecycle: { [weak current] state in
-                guard let current else { throw CancellationError() }
-                try await current.gmailLifecycle(state)
-            },
-            canCycle: { [weak self] in self?.gmailCycleAllowed ?? false },
-            imported: { [weak self] in Task { await self?.refresh() } }))
     }
     func cancelAppleRemindersAutoImport() {
         appleRemindersAutoActive = false; appleRemindersAutoRequested = false
@@ -53016,7 +52977,6 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             requestQuickCaptureIntent()
             admitOwedMoreMenuRead()
             admitAppleRemindersAutoImport()
-            gmailCapture.admit()
             admitBackgroundSync()
             observeLeaveSync()
             admitCloudKitPushSync()

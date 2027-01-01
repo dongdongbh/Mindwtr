@@ -40,7 +40,7 @@ export const startCloud = async ({ repo, port, token, dataDir }) => {
 
 export const hostDevice = async ({
     bundle, name, log = () => {}, filesRoot, automaticSync = true, trace, onSql,
-    database: databasePath = ':memory:', keyValue = new Map(), secrets = new Map(), nativeSubscribers = false, gmail = false,
+    database: databasePath = ':memory:', keyValue = new Map(), secrets = new Map(), nativeSubscribers = false,
 }) => {
     const { DatabaseSync } = await import('node:sqlite');
     const database = new DatabaseSync(databasePath);
@@ -81,17 +81,6 @@ export const hostDevice = async ({
             rnAlarmCleanup: () => 0,
             reminderReceiverCounts: () => JSON.stringify({ dropped: 0, notQueued: 0 }),
             reminderLedger: () => JSON.stringify({ fired: [], shown: [] }),
-        } : {}),
-        ...(gmail ? {
-            gmailCall(json) {
-                const id = String(++ids);
-                const { op } = JSON.parse(json);
-                setTimeout(() => answers.push({ json: JSON.stringify(op === 'status'
-                    ? { id, value: { available: false, connected: false, account: null, accountId: null } } : { id, error: 'E_GMAIL_CONFIG' }) }), 1);
-                return id;
-            },
-            gmailFile: guarded(() => { throw new Error('No Gmail receipts file in this build'); }),
-            gmailSql: guarded(() => { throw new Error('No Gmail receipts file in this build'); }),
         } : {}),
         collationKey: (text) => text,
         rnStateCommit: () => null,
