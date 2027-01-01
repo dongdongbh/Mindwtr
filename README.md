@@ -22,34 +22,26 @@ A free, open-source task manager built around Getting Things Done (GTD). Works o
 <a href="https://mindwtr.app"><img src="docs/assets/readme/mindwtr-desktop-and-phone.webp" width="900" alt="Mindwtr on a computer and an iPhone: the Focus list with today's tasks and next actions"></a>
 
 <p align="center" style="text-align: center;">
-  <a href="https://apps.apple.com/app/mindwtr/id6758597144" target="_blank">
-    <img src="https://tools.applemediaservices.com/api/badges/download-on-the-app-store/black/en-us?size=250x83"
+  <a href="https://apps.apple.com/app/mindwtr/id6758597144" target="_blank"><img src="https://tools.applemediaservices.com/api/badges/download-on-the-app-store/black/en-us?size=250x83"
          align="center"
          alt="App Store"
          style="height: 50px"
-         height="50" />
-  </a>
-  <a href="https://play.google.com/store/apps/details?id=tech.dongdongbh.mindwtr" target="_blank">
-    <img src="https://play.google.com/intl/en_us/badges/static/images/badges/en_badge_web_generic.png"
+         height="50" /></a>
+  <a href="https://play.google.com/store/apps/details?id=tech.dongdongbh.mindwtr" target="_blank"><img src="https://play.google.com/intl/en_us/badges/static/images/badges/en_badge_web_generic.png"
          align="center"
          alt="Google Play"
          style="height: 74px"
-         height="74" />
-  </a>
-  <a href="https://apps.microsoft.com/detail/9n0v5b0b6frx?ocid=webpdpshare" target="_blank">
-    <img src="https://developer.microsoft.com/store/badges/images/English_get-it-from-MS.png"
+         height="74" /></a>
+  <a href="https://apps.microsoft.com/detail/9n0v5b0b6frx?ocid=webpdpshare" target="_blank"><img src="https://developer.microsoft.com/store/badges/images/English_get-it-from-MS.png"
          align="center"
          alt="Microsoft Store"
          style="height: 50px"
-         height="50" />
-  </a>
-  <a href="https://flathub.org/apps/tech.dongdongbh.mindwtr" target="_blank">
-    <img alt="Get it on Flathub"
+         height="50" /></a>
+  <a href="https://flathub.org/apps/tech.dongdongbh.mindwtr" target="_blank"><img alt="Get it on Flathub"
          src="https://flathub.org/api/badge?locale=en"
          align="center"
          style="height: 50px"
-         height="50" />
-  </a>
+         height="50" /></a>
 </p>
 
 <h3>Watch the 55-second demo</h3>
@@ -95,34 +87,26 @@ Mindwtr is for people who want the full GTD method in one app, with data they ow
 Get Mindwtr from the [App Store](https://apps.apple.com/app/mindwtr/id6758597144), [Google Play](https://play.google.com/store/apps/details?id=tech.dongdongbh.mindwtr), the [Microsoft Store](https://apps.microsoft.com/detail/9n0v5b0b6frx?ocid=webpdpshare), or [Flathub](https://flathub.org/apps/tech.dongdongbh.mindwtr). Desktop installers and the Android APK are also on [GitHub Releases](https://github.com/dongdongbh/Mindwtr/releases).
 
 <p>
-  <a href="https://f-droid.org/en/packages/tech.dongdongbh.mindwtr/" target="_blank">
-    <img src="https://fdroid.gitlab.io/artwork/badge/get-it-on.png"
+  <a href="https://f-droid.org/en/packages/tech.dongdongbh.mindwtr/" target="_blank"><img src="https://fdroid.gitlab.io/artwork/badge/get-it-on.png"
          align="center"
          alt="Get it on F-Droid"
          style="height: 74px"
-         height="74" />
-  </a>
-  <a href="https://apt.izzysoft.de/packages/tech.dongdongbh.mindwtr" target="_blank">
-    <img src="https://gitlab.com/IzzyOnDroid/repo/-/raw/master/assets/IzzyOnDroid.png"
+         height="74" /></a>
+  <a href="https://apt.izzysoft.de/packages/tech.dongdongbh.mindwtr" target="_blank"><img src="https://gitlab.com/IzzyOnDroid/repo/-/raw/master/assets/IzzyOnDroid.png"
          align="center"
          alt="Get it at IzzyOnDroid"
          style="height: 74px"
-         height="74" />
-  </a>
-  <a href="https://appimage.github.io/Mindwtr/" target="_blank">
-    <img alt="Download as an AppImage"
+         height="74" /></a>
+  <a href="https://appimage.github.io/Mindwtr/" target="_blank"><img alt="Download as an AppImage"
          src="https://docs.appimage.org/_images/download-appimage-banner.svg"
          align="center"
          style="height: 50px"
-         height="50" />
-  </a>
-  <a href="https://snapcraft.io/mindwtr" target="_blank">
-    <img alt="Get it from the Snap Store"
+         height="50" /></a>
+  <a href="https://snapcraft.io/mindwtr" target="_blank"><img alt="Get it from the Snap Store"
          src="https://snapcraft.io/en/dark/install.svg"
          align="center"
          style="height: 50px"
-         height="50" />
-  </a>
+         height="50" /></a>
 </p>
 
 <details>

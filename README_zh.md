@@ -22,34 +22,26 @@
 <a href="https://mindwtr.app"><img src="docs/assets/readme/mindwtr-desktop-and-phone.webp" width="900" alt="电脑和 iPhone 上的 Mindwtr：「聚焦」列表显示今天的任务和下一步行动"></a>
 
 <p align="center" style="text-align: center;">
-  <a href="https://apps.apple.com/app/mindwtr/id6758597144" target="_blank">
-    <img src="https://tools.applemediaservices.com/api/badges/download-on-the-app-store/black/en-us?size=250x83"
+  <a href="https://apps.apple.com/app/mindwtr/id6758597144" target="_blank"><img src="https://tools.applemediaservices.com/api/badges/download-on-the-app-store/black/en-us?size=250x83"
          align="center"
          alt="App Store"
          style="height: 50px"
-         height="50" />
-  </a>
-  <a href="https://play.google.com/store/apps/details?id=tech.dongdongbh.mindwtr" target="_blank">
-    <img src="https://play.google.com/intl/en_us/badges/static/images/badges/en_badge_web_generic.png"
+         height="50" /></a>
+  <a href="https://play.google.com/store/apps/details?id=tech.dongdongbh.mindwtr" target="_blank"><img src="https://play.google.com/intl/en_us/badges/static/images/badges/en_badge_web_generic.png"
          align="center"
          alt="Google Play"
          style="height: 74px"
-         height="74" />
-  </a>
-  <a href="https://apps.microsoft.com/detail/9n0v5b0b6frx?ocid=webpdpshare" target="_blank">
-    <img src="https://developer.microsoft.com/store/badges/images/English_get-it-from-MS.png"
+         height="74" /></a>
+  <a href="https://apps.microsoft.com/detail/9n0v5b0b6frx?ocid=webpdpshare" target="_blank"><img src="https://developer.microsoft.com/store/badges/images/English_get-it-from-MS.png"
          align="center"
          alt="Microsoft Store"
          style="height: 50px"
-         height="50" />
-  </a>
-  <a href="https://flathub.org/apps/tech.dongdongbh.mindwtr" target="_blank">
-    <img alt="在 Flathub 获取"
+         height="50" /></a>
+  <a href="https://flathub.org/apps/tech.dongdongbh.mindwtr" target="_blank"><img alt="在 Flathub 获取"
          src="https://flathub.org/api/badge?locale=zh-Hans"
          align="center"
          style="height: 50px"
-         height="50" />
-  </a>
+         height="50" /></a>
 </p>
 
 <h3>观看 55 秒演示</h3>
@@ -95,34 +87,26 @@ Mindwtr 适合想在一个应用里用上完整 GTD 方法、并且数据完全�
 可以从 [App Store](https://apps.apple.com/app/mindwtr/id6758597144)、[Google Play](https://play.google.com/store/apps/details?id=tech.dongdongbh.mindwtr)、[Microsoft Store](https://apps.microsoft.com/detail/9n0v5b0b6frx?ocid=webpdpshare) 或 [Flathub](https://flathub.org/apps/tech.dongdongbh.mindwtr) 安装。桌面安装包和 Android APK 也可在 [GitHub Releases](https://github.com/dongdongbh/Mindwtr/releases) 下载。
 
 <p>
-  <a href="https://f-droid.org/en/packages/tech.dongdongbh.mindwtr/" target="_blank">
-    <img src="https://fdroid.gitlab.io/artwork/badge/get-it-on.png"
+  <a href="https://f-droid.org/en/packages/tech.dongdongbh.mindwtr/" target="_blank"><img src="https://fdroid.gitlab.io/artwork/badge/get-it-on.png"
          align="center"
          alt="Get it on F-Droid"
          style="height: 74px"
-         height="74" />
-  </a>
-  <a href="https://apt.izzysoft.de/packages/tech.dongdongbh.mindwtr" target="_blank">
-    <img src="https://gitlab.com/IzzyOnDroid/repo/-/raw/master/assets/IzzyOnDroid.png"
+         height="74" /></a>
+  <a href="https://apt.izzysoft.de/packages/tech.dongdongbh.mindwtr" target="_blank"><img src="https://gitlab.com/IzzyOnDroid/repo/-/raw/master/assets/IzzyOnDroid.png"
          align="center"
          alt="在 IzzyOnDroid 获取"
          style="height: 74px"
-         height="74" />
-  </a>
-  <a href="https://appimage.github.io/Mindwtr/" target="_blank">
-    <img alt="Download as an AppImage"
+         height="74" /></a>
+  <a href="https://appimage.github.io/Mindwtr/" target="_blank"><img alt="Download as an AppImage"
          src="https://docs.appimage.org/_images/download-appimage-banner.svg"
          align="center"
          style="height: 50px"
-         height="50" />
-  </a>
-  <a href="https://snapcraft.io/mindwtr" target="_blank">
-    <img alt="从 Snap Store 获取"
+         height="50" /></a>
+  <a href="https://snapcraft.io/mindwtr" target="_blank"><img alt="从 Snap Store 获取"
          src="https://snapcraft.io/en/dark/install.svg"
          align="center"
          style="height: 50px"
-         height="50" />
-  </a>
+         height="50" /></a>
 </p>
 
 中国大陆 Android 用户：由于厂商应用商店的主体认证、备案及资质审核等流程需要额外预算和维护精力，Mindwtr 暂未上架小米、OPPO、vivo 等国内应用商店。你仍可在支持的 Android 设备上下载并安装[官方 APK](https://github.com/dongdongbh/Mindwtr/releases)。详情见[中文安装指南](https://docs.mindwtr.app/zh-Hans/start/mobile-installation#android)；也欢迎[捐赠支持项目](https://mindwtr.app/zh-Hans/donate)，帮助我们在需求和资源允许时评估这些渠道。
