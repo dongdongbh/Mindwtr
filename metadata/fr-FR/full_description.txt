@@ -1,6 +1,6 @@
 Votre tête vous rappelle toujours les choses au pire moment. Mindwtr leur donne un endroit sûr.
 
-Mindwtr est un gestionnaire de tâches gratuit et open source fondé sur la méthode Getting Things Done (GTD). Notez chaque tâche et chaque idée dès qu'elle surgit, triez-les en quelques secondes, puis ne voyez que ce que vous pouvez faire maintenant. Pas de compte, pas d'abonnement, et vos données restent sur votre appareil.
+Mindwtr est un gestionnaire de tâches gratuit et open source fondé sur la méthode Getting Things Done (GTD). Notez chaque tâche et chaque idée dès qu'elle surgit, triez-les en quelques secondes, puis n'affichez que ce que vous pouvez faire maintenant. Pas de compte, pas d'abonnement, et vos données restent sur votre appareil.
 
 COMMENT ÇA MARCHE
 

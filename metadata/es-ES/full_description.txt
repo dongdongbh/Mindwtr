@@ -4,10 +4,10 @@ Mindwtr es un gestor de tareas gratuito y de código abierto basado en el métod
 
 CÓMO FUNCIONA
 
-1. Suéltalo. Una tarea, una idea, una preocupación: escríbela o díctala y cae en tu Bandeja de entrada.
-2. Ordénalo. Una pasada guiada y corta: hazlo ya, ponle fecha, delégalo o apárcalo para algún día.
+1. Anótalo. Una tarea, una idea, una preocupación: escríbela o díctala y llega a tu Bandeja de entrada.
+2. Ordénalo. Un repaso guiado y breve: hazlo ya, ponle fecha, delégalo o apárcalo para algún día.
 3. Hazlo. La vista Enfoque muestra solo lo que puedes hacer ahora, nada más.
-4. Repasa cada semana. Una revisión guiada atrapa los cabos sueltos: la lista sigue siendo fiable y tu cabeza queda despejada.
+4. Repasa cada semana. Una revisión guiada recoge los cabos sueltos: la lista sigue siendo fiable y tu cabeza queda despejada.
 
 ¿Nuevo en GTD? La idea es simple: tu cabeza sirve para tener ideas, no para guardarlas. Mindwtr te guía en cada paso.
 
@@ -16,7 +16,7 @@ POR QUÉ MINDWTR
 - Funciona totalmente sin conexión. Tus listas de tareas no necesitan internet ni cuenta.
 - Tus tareas se quedan en tu dispositivo. La sincronización es opcional y tú eliges dónde: Dropbox, una carpeta tuya, WebDAV, tu propio servidor o iCloud en dispositivos Apple.
 - El método GTD completo integrado: Bandeja de entrada, Siguientes acciones, En espera, Algún día/Tal vez, Proyectos, Áreas, Contextos y revisiones.
-- Captura desde cualquier parte: añadido rápido, widgets, compartir desde otras apps o por voz.
+- Captura desde cualquier parte: entrada rápida, widgets, compartir desde otras apps o por voz.
 - Planifica a tu manera: vistas de lista, calendario y tablero kanban, y una matriz de Eisenhower para las prioridades.
 - Recordatorios, tareas recurrentes, checklists, notas Markdown y adjuntos.
 - Importa desde Todoist, TickTick, OmniFocus y más.

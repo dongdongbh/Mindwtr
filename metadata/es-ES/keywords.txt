@@ -1,1 +1,1 @@
-recordatorio,agenda,organizador,calendario,proyecto,kanban,offline,todo,planificador,notas,semanal
+recordatorio,agenda,organizador,calendario,proyecto,kanban,offline,lista,planificador,notas,semanal
