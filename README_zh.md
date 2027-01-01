@@ -12,18 +12,13 @@
 
 [**下载**](https://mindwtr.app/#download) · [功能](#功能亮点) · [文档](https://docs.mindwtr.app/) · [English](./README.md)
 
-[![CI](https://github.com/dongdongbh/Mindwtr/actions/workflows/ci.yml/badge.svg)](https://github.com/dongdongbh/Mindwtr/actions/workflows/ci.yml)
-[![GitHub license](https://img.shields.io/github/license/dongdongbh/Mindwtr?color=brightgreen)](LICENSE)
-[![GitHub downloads](https://img.shields.io/github/downloads/dongdongbh/Mindwtr/total)](https://github.com/dongdongbh/Mindwtr/releases)
-[![Discord](https://img.shields.io/badge/Discord-Join-5865F2?logo=discord&logoColor=white)](https://discord.gg/gc4h5t58PR)
-[![GitHub Sponsors](https://img.shields.io/badge/Sponsor-GitHub-ff5f5f?logo=githubsponsors&logoColor=white)](https://github.com/sponsors/dongdongbh)
-[![Ko-fi](https://img.shields.io/badge/Sponsor-Ko--fi-29abe0?logo=kofi&logoColor=white)](https://ko-fi.com/D1D01T20WK)
+<a href="https://mindwtr.app"><img src="docs/assets/readme/mindwtr-desktop-and-phone.webp" width="900" alt="电脑和 iPhone 上的 Mindwtr：「聚焦」列表显示今天的任务和下一步行动"></a>
 
 <p align="center" style="text-align: center;">
-  <a href="https://apps.microsoft.com/detail/9n0v5b0b6frx?ocid=webpdpshare" target="_blank">
-    <img src="https://developer.microsoft.com/store/badges/images/English_get-it-from-MS.png"
+  <a href="https://apps.apple.com/app/mindwtr/id6758597144" target="_blank">
+    <img src="https://tools.applemediaservices.com/api/badges/download-on-the-app-store/black/en-us?size=250x83"
          align="center"
-         alt="Microsoft Store"
+         alt="App Store"
          style="height: 50px"
          height="50" />
   </a>
@@ -34,10 +29,10 @@
          style="height: 74px"
          height="74" />
   </a>
-  <a href="https://apps.apple.com/app/mindwtr/id6758597144" target="_blank">
-    <img src="https://tools.applemediaservices.com/api/badges/download-on-the-app-store/black/en-us?size=250x83"
+  <a href="https://apps.microsoft.com/detail/9n0v5b0b6frx?ocid=webpdpshare" target="_blank">
+    <img src="https://developer.microsoft.com/store/badges/images/English_get-it-from-MS.png"
          align="center"
-         alt="App Store"
+         alt="Microsoft Store"
          style="height: 50px"
          height="50" />
   </a>
@@ -48,41 +43,13 @@
          style="height: 50px"
          height="50" />
   </a>
-  <a href="https://apt.izzysoft.de/packages/tech.dongdongbh.mindwtr" target="_blank">
-    <img src="https://gitlab.com/IzzyOnDroid/repo/-/raw/master/assets/IzzyOnDroid.png"
-         align="center"
-         alt="在 IzzyOnDroid 获取"
-         style="height: 74px"
-         height="74" />
-  </a>
-  <a href="https://f-droid.org/en/packages/tech.dongdongbh.mindwtr/" target="_blank">
-    <img src="https://fdroid.gitlab.io/artwork/badge/get-it-on.png"
-         align="center"
-         alt="Get it on F-Droid"
-         style="height: 74px"
-         height="74" />
-  </a>
-  <a href="https://appimage.github.io/Mindwtr/" target="_blank">
-    <img alt="Download as an AppImage"
-         src="https://docs.appimage.org/_images/download-appimage-banner.svg"
-         align="center"
-         style="height: 50px"
-         height="50" />
-  </a>
-  <a href="https://snapcraft.io/mindwtr" target="_blank">
-    <img alt="从 Snap Store 获取"
-         src="https://snapcraft.io/en/dark/install.svg"
-         align="center"
-         style="height: 50px"
-         height="50" />
-  </a>
 </p>
 
-</div>
+<h3>观看 55 秒演示</h3>
 
-<div align="center">
   <video src="https://github.com/user-attachments/assets/3682cee5-06fb-40cf-993c-0be383fa6ba5" controls playsinline width="900" aria-label="试试 Mindwtr"></video>
   <p><i>在电脑和手机上记录、整理、专注执行</i></p>
+
 </div>
 
 ## 怎么用
@@ -116,52 +83,49 @@ Mindwtr 专注于个人任务管理。你可以从简单的清单开始，按需
 
 [**查看全部功能 →**](https://mindwtr.app/features)
 
-## 为什么选择 Mindwtr（快速对比）
+## 与其他应用对比
 
-Mindwtr 适合想在一个应用里用上完整 GTD 方法、并且数据完全归自己的人。下面是与几款待办应用的快速对比。
-
-| 能力 | Mindwtr | Todoist | TickTick | Everdo | NirvanaHQ |
-|---|---|---|---|---|---|
-| 开源 | ✅ | ❌ | ❌ | ❌ | ❌ |
-| 开箱即用的完整 GTD 方法 | ✅ | ⚠️ | ⚠️ | ✅ | ✅ |
-| 全平台可用：Windows、Mac、Linux、iPhone、Android、网页 | ✅ | ✅ | ✅ | ⚠️ | ⚠️ |
-| 可穿戴设备支持（智能手表或智能戒指） | ✅ | ✅ | ✅ | ❌ | ❌ |
-| 可离线使用，无需账号 | ✅ | ❌ | ❌ | ✅ | ❌ |
-| 可选 AI 助手（用自己的 AI 账号，或跑在自己电脑上） | ✅ | ❌ | ❌ | ❌ | ❌ |
-| 数据同步到哪儿由你选（Dropbox、自己的服务器、文件夹、WebDAV） | ✅ | ❌ | ❌ | ⚠️ | ❌ |
-| 完全免费 | ✅ | ❌ | ❌ | ❌ | ❌ |
-
-说明：`✅` = 支持，`❌` = 不支持，`⚠️` = 部分或受限支持。
-
-*以上信息基于公开产品页面/文档整理。如有变更，欢迎附来源提交 issue/PR。*
-
-[查看完整对比与来源 →](https://mindwtr.app/compare)
+Mindwtr 适合想在一个应用里用上完整 GTD 方法、并且数据完全归自己的人。[查看与 Todoist、TickTick、Everdo、Nirvana、OmniFocus、Things 3 和 Microsoft To Do 的对比 →](https://mindwtr.app/compare)
 
 ## 安装
 
-完整且最新的安装指南请见[桌面端安装](https://docs.mindwtr.app/start/desktop-installation)与[移动端安装](https://docs.mindwtr.app/start/mobile-installation)。
+可以从 [App Store](https://apps.apple.com/app/mindwtr/id6758597144)、[Google Play](https://play.google.com/store/apps/details?id=tech.dongdongbh.mindwtr)、[Microsoft Store](https://apps.microsoft.com/detail/9n0v5b0b6frx?ocid=webpdpshare) 或 [Flathub](https://flathub.org/apps/tech.dongdongbh.mindwtr) 安装。桌面安装包和 Android APK 也可在 [GitHub Releases](https://github.com/dongdongbh/Mindwtr/releases) 下载。
 
-快速选择：
-
-- Windows：Microsoft Store、Winget、Chocolatey、Scoop 或 GitHub Releases。
-- macOS：Mac App Store、Homebrew、TestFlight 测试版或 GitHub Releases。
-- Linux：Flathub、Snap、AUR、APT/RPM 仓库、GitHub Releases 或[社区维护的 Nix flake](https://github.com/TheRealGramdalf/mindwtr-flake)。
-- Android：Google Play、F-Droid、IzzyOnDroid 或 GitHub Releases APK。
-- iOS：App Store 或 TestFlight 测试版。
-- Web / 自托管：[云端部署](https://docs.mindwtr.app/data-sync/cloud-deployment)或 [Docker 指南](docker/README.md)。
+<p>
+  <a href="https://f-droid.org/en/packages/tech.dongdongbh.mindwtr/" target="_blank">
+    <img src="https://fdroid.gitlab.io/artwork/badge/get-it-on.png"
+         align="center"
+         alt="Get it on F-Droid"
+         style="height: 74px"
+         height="74" />
+  </a>
+  <a href="https://apt.izzysoft.de/packages/tech.dongdongbh.mindwtr" target="_blank">
+    <img src="https://gitlab.com/IzzyOnDroid/repo/-/raw/master/assets/IzzyOnDroid.png"
+         align="center"
+         alt="在 IzzyOnDroid 获取"
+         style="height: 74px"
+         height="74" />
+  </a>
+  <a href="https://appimage.github.io/Mindwtr/" target="_blank">
+    <img alt="Download as an AppImage"
+         src="https://docs.appimage.org/_images/download-appimage-banner.svg"
+         align="center"
+         style="height: 50px"
+         height="50" />
+  </a>
+  <a href="https://snapcraft.io/mindwtr" target="_blank">
+    <img alt="从 Snap Store 获取"
+         src="https://snapcraft.io/en/dark/install.svg"
+         align="center"
+         style="height: 50px"
+         height="50" />
+  </a>
+</p>
 
 中国大陆 Android 用户：由于厂商应用商店的主体认证、备案及资质审核等流程需要额外预算和维护精力，Mindwtr 暂未上架小米、OPPO、vivo 等国内应用商店。你仍可在支持的 Android 设备上下载并安装[官方 APK](https://github.com/dongdongbh/Mindwtr/releases)。详情见[中文安装指南](https://docs.mindwtr.app/zh-Hans/start/mobile-installation#android)；也欢迎[捐赠支持项目](https://mindwtr.app/zh-Hans/donate)，帮助我们在需求和资源允许时评估这些渠道。
 
-Windows 版本：代码签名由 [SignPath.io](https://signpath.io/) 免费提供，证书由 [SignPath Foundation](https://signpath.org/) 颁发 —— 申请已通过，证书待签发。详见[代码签名政策](https://mindwtr.app/signing)。
-
 <details>
-<summary>包管理器快速命令</summary>
-
-```bash
-flatpak install flathub tech.dongdongbh.mindwtr
-yay -S mindwtr-bin
-brew install --cask mindwtr
-```
+<summary><b>Windows</b>：Microsoft Store、WinGet、Scoop、Chocolatey、安装程序、便携版 ZIP</summary>
 
 ```powershell
 # WinGet
@@ -176,9 +140,48 @@ scoop bucket add extras
 scoop install extras/mindwtr
 ```
 
-APT/RPM 仓库配置、源码构建、便携版 ZIP、移动商店变体与 Docker 设置请参考上方完整安装指南。
+Chocolatey 与便携版 ZIP 的说明见[桌面端安装指南](https://docs.mindwtr.app/zh-Hans/start/desktop-installation)。
 
 </details>
+
+<details>
+<summary><b>macOS</b>：Mac App Store、Homebrew、DMG、TestFlight 测试版</summary>
+
+```bash
+brew install --cask mindwtr
+```
+
+详见[桌面端安装指南](https://docs.mindwtr.app/zh-Hans/start/desktop-installation)与[测试版渠道](https://docs.mindwtr.app/zh-Hans/start/beta-channels)。
+
+</details>
+
+<details>
+<summary><b>Linux</b>：Flathub、Snap、AppImage、AUR、APT 与 RPM 仓库、Nix</summary>
+
+```bash
+flatpak install flathub tech.dongdongbh.mindwtr
+yay -S mindwtr-bin
+```
+
+APT 与 RPM 仓库的配置见[桌面端安装指南](https://docs.mindwtr.app/zh-Hans/start/desktop-installation)。另有[社区维护的 Nix flake](https://github.com/TheRealGramdalf/mindwtr-flake)。
+
+</details>
+
+<details>
+<summary><b>Android 与 iOS</b>：应用商店、F-Droid、IzzyOnDroid、APK、测试版</summary>
+
+可以从 App Store、Google Play、F-Droid 或 IzzyOnDroid 安装，也可以在 [GitHub Releases](https://github.com/dongdongbh/Mindwtr/releases) 下载 APK。各版本的区别见[移动端安装指南](https://docs.mindwtr.app/zh-Hans/start/mobile-installation)，TestFlight 与 Play 测试版见[测试版渠道](https://docs.mindwtr.app/zh-Hans/start/beta-channels)。
+
+</details>
+
+<details>
+<summary><b>Web 与自托管</b>：Docker、同步服务器</summary>
+
+请参阅[云端部署](https://docs.mindwtr.app/zh-Hans/data-sync/cloud-deployment)或 [Docker 指南](docker/README.md)。
+
+</details>
+
+Windows 版本：代码签名由 [SignPath.io](https://signpath.io/) 免费提供，证书由 [SignPath Foundation](https://signpath.org/) 颁发 —— 申请已通过，证书待签发。详见[代码签名政策](https://mindwtr.app/signing)。
 
 ## 开发者与自动化
 
@@ -189,6 +192,13 @@ APT/RPM 仓库配置、源码构建、便携版 ZIP、移动商店变体与 Dock
 [![MCP Toplist](https://mcptoplist.com/badge/io.github.dongdongbh%2Fmindwtr.svg)](https://mcptoplist.com/server/io.github.dongdongbh%2Fmindwtr)
 
 ## 社区
+
+[![CI](https://github.com/dongdongbh/Mindwtr/actions/workflows/ci.yml/badge.svg)](https://github.com/dongdongbh/Mindwtr/actions/workflows/ci.yml)
+[![GitHub license](https://img.shields.io/github/license/dongdongbh/Mindwtr?color=brightgreen)](LICENSE)
+[![GitHub downloads](https://img.shields.io/github/downloads/dongdongbh/Mindwtr/total)](https://github.com/dongdongbh/Mindwtr/releases)
+[![Discord](https://img.shields.io/badge/Discord-Join-5865F2?logo=discord&logoColor=white)](https://discord.gg/gc4h5t58PR)
+[![GitHub Sponsors](https://img.shields.io/badge/Sponsor-GitHub-ff5f5f?logo=githubsponsors&logoColor=white)](https://github.com/sponsors/dongdongbh)
+[![Ko-fi](https://img.shields.io/badge/Sponsor-Ko--fi-29abe0?logo=kofi&logoColor=white)](https://ko-fi.com/D1D01T20WK)
 
 Mindwtr 的发展离不开用户与贡献者的支持，感谢大家一起把它变得更好。
 

@@ -12,18 +12,13 @@ A free to-do app built on Getting Things Done (GTD). Works offline, no account n
 
 [**Download**](https://mindwtr.app/#download) · [Features](#highlights) · [Docs](https://docs.mindwtr.app/) · [中文](./README_zh.md)
 
-[![CI](https://github.com/dongdongbh/Mindwtr/actions/workflows/ci.yml/badge.svg)](https://github.com/dongdongbh/Mindwtr/actions/workflows/ci.yml)
-[![GitHub license](https://img.shields.io/github/license/dongdongbh/Mindwtr?color=brightgreen)](LICENSE)
-[![GitHub downloads](https://img.shields.io/github/downloads/dongdongbh/Mindwtr/total)](https://github.com/dongdongbh/Mindwtr/releases)
-[![Discord](https://img.shields.io/badge/Discord-Join-5865F2?logo=discord&logoColor=white)](https://discord.gg/gc4h5t58PR)
-[![GitHub Sponsors](https://img.shields.io/badge/Sponsor-GitHub-ff5f5f?logo=githubsponsors&logoColor=white)](https://github.com/sponsors/dongdongbh)
-[![Ko-fi](https://img.shields.io/badge/Sponsor-Ko--fi-29abe0?logo=kofi&logoColor=white)](https://ko-fi.com/D1D01T20WK)
+<a href="https://mindwtr.app"><img src="docs/assets/readme/mindwtr-desktop-and-phone.webp" width="900" alt="Mindwtr on a computer and an iPhone: the Focus list with today's tasks and next actions"></a>
 
 <p align="center" style="text-align: center;">
-  <a href="https://apps.microsoft.com/detail/9n0v5b0b6frx?ocid=webpdpshare" target="_blank">
-    <img src="https://developer.microsoft.com/store/badges/images/English_get-it-from-MS.png"
+  <a href="https://apps.apple.com/app/mindwtr/id6758597144" target="_blank">
+    <img src="https://tools.applemediaservices.com/api/badges/download-on-the-app-store/black/en-us?size=250x83"
          align="center"
-         alt="Microsoft Store"
+         alt="App Store"
          style="height: 50px"
          height="50" />
   </a>
@@ -34,10 +29,10 @@ A free to-do app built on Getting Things Done (GTD). Works offline, no account n
          style="height: 74px"
          height="74" />
   </a>
-  <a href="https://apps.apple.com/app/mindwtr/id6758597144" target="_blank">
-    <img src="https://tools.applemediaservices.com/api/badges/download-on-the-app-store/black/en-us?size=250x83"
+  <a href="https://apps.microsoft.com/detail/9n0v5b0b6frx?ocid=webpdpshare" target="_blank">
+    <img src="https://developer.microsoft.com/store/badges/images/English_get-it-from-MS.png"
          align="center"
-         alt="App Store"
+         alt="Microsoft Store"
          style="height: 50px"
          height="50" />
   </a>
@@ -48,41 +43,13 @@ A free to-do app built on Getting Things Done (GTD). Works offline, no account n
          style="height: 50px"
          height="50" />
   </a>
-  <a href="https://apt.izzysoft.de/packages/tech.dongdongbh.mindwtr" target="_blank">
-    <img src="https://gitlab.com/IzzyOnDroid/repo/-/raw/master/assets/IzzyOnDroid.png"
-         align="center"
-         alt="Get it at IzzyOnDroid"
-         style="height: 74px"
-         height="74" />
-  </a>
-  <a href="https://f-droid.org/en/packages/tech.dongdongbh.mindwtr/" target="_blank">
-    <img src="https://fdroid.gitlab.io/artwork/badge/get-it-on.png"
-         align="center"
-         alt="Get it on F-Droid"
-         style="height: 74px"
-         height="74" />
-  </a>
-  <a href="https://appimage.github.io/Mindwtr/" target="_blank">
-    <img alt="Download as an AppImage"
-         src="https://docs.appimage.org/_images/download-appimage-banner.svg"
-         align="center"
-         style="height: 50px"
-         height="50" />
-  </a>
-  <a href="https://snapcraft.io/mindwtr" target="_blank">
-    <img alt="Get it from the Snap Store"
-         src="https://snapcraft.io/en/dark/install.svg"
-         align="center"
-         style="height: 50px"
-         height="50" />
-  </a>
 </p>
 
-</div>
+<h3>Watch the 55-second demo</h3>
 
-<div align="center">
   <video src="https://github.com/user-attachments/assets/3682cee5-06fb-40cf-993c-0be383fa6ba5" controls playsinline width="900" aria-label="Try Mindwtr"></video>
   <p><i>Capture, organize, and focus on desktop &amp; mobile</i></p>
+
 </div>
 
 ## How it works
@@ -116,50 +83,47 @@ Mindwtr is built for your personal tasks. Start with a simple list and use more 
 
 [**Explore all features →**](https://mindwtr.app/features)
 
-## Why Mindwtr (Quick Comparison)
+## How it compares
 
-Mindwtr is for people who want the full GTD method in one app, with data they own and no lock-in. Here is how it compares with a few other to-do apps.
-
-| Capability                                                              | Mindwtr | Todoist | TickTick | Everdo | NirvanaHQ |
-| ----------------------------------------------------------------------- | ------- | ------- | -------- | ------ | --------- |
-| Open source                                                             | ✅      | ❌      | ❌       | ❌     | ❌        |
-| Follows the full GTD method out of the box                              | ✅      | ⚠️      | ⚠️       | ✅     | ✅        |
-| Works everywhere: Windows, Mac, Linux, iPhone, Android, web             | ✅      | ✅      | ✅       | ⚠️     | ⚠️        |
-| Wearable support (smartwatches or smart rings)                         | ✅      | ✅      | ✅       | ❌     | ❌        |
-| Works offline, no account needed                                        | ✅      | ❌      | ❌       | ✅     | ❌        |
-| Optional AI helper (your own AI account, or one on your computer)       | ✅      | ❌      | ❌       | ❌     | ❌        |
-| You pick where your data syncs (Dropbox, your server, a folder, WebDAV) | ✅      | ❌      | ❌       | ⚠️     | ❌        |
-| Completely free                                                         | ✅      | ❌      | ❌       | ❌     | ❌        |
-
-Legend: `✅` = yes, `❌` = no, `⚠️` = partial/limited support.
-
-_This comparison is based on the current public capabilities of each product. If any entry is outdated, feel free to open an issue or PR with sources._
-
-[Full comparison and sources →](https://mindwtr.app/compare)
+Mindwtr is for people who want the full GTD method in one app, with data they own and no lock-in. [Compare Mindwtr with Todoist, TickTick, Everdo, Nirvana, OmniFocus, Things 3, and Microsoft To Do →](https://mindwtr.app/compare)
 
 ## Installation
 
-For the complete and current install guides, see [Desktop Installation](https://docs.mindwtr.app/start/desktop-installation) and [Mobile Installation](https://docs.mindwtr.app/start/mobile-installation).
+Get Mindwtr from the [App Store](https://apps.apple.com/app/mindwtr/id6758597144), [Google Play](https://play.google.com/store/apps/details?id=tech.dongdongbh.mindwtr), the [Microsoft Store](https://apps.microsoft.com/detail/9n0v5b0b6frx?ocid=webpdpshare), or [Flathub](https://flathub.org/apps/tech.dongdongbh.mindwtr). Desktop installers and the Android APK are also on [GitHub Releases](https://github.com/dongdongbh/Mindwtr/releases).
 
-Quick options:
-
-- Windows: Microsoft Store, Winget, Chocolatey, Scoop, or GitHub Releases.
-- macOS: Mac App Store, Homebrew, TestFlight beta, or GitHub Releases.
-- Linux: Flathub, Snap, AUR, APT/RPM repos, GitHub Releases, or the [community-maintained Nix flake](https://github.com/TheRealGramdalf/mindwtr-flake).
-- Android: Google Play, F-Droid, IzzyOnDroid, or GitHub Releases APK.
-- iOS: App Store or TestFlight beta.
-- Web / self-hosted: [Cloud Deployment](https://docs.mindwtr.app/data-sync/cloud-deployment) or the [Docker guide](docker/README.md).
-
-Windows builds: free code signing provided by [SignPath.io](https://signpath.io/), certificate by [SignPath Foundation](https://signpath.org/) — application approved, certificate pending issuance. See the [code signing policy](https://mindwtr.app/signing).
+<p>
+  <a href="https://f-droid.org/en/packages/tech.dongdongbh.mindwtr/" target="_blank">
+    <img src="https://fdroid.gitlab.io/artwork/badge/get-it-on.png"
+         align="center"
+         alt="Get it on F-Droid"
+         style="height: 74px"
+         height="74" />
+  </a>
+  <a href="https://apt.izzysoft.de/packages/tech.dongdongbh.mindwtr" target="_blank">
+    <img src="https://gitlab.com/IzzyOnDroid/repo/-/raw/master/assets/IzzyOnDroid.png"
+         align="center"
+         alt="Get it at IzzyOnDroid"
+         style="height: 74px"
+         height="74" />
+  </a>
+  <a href="https://appimage.github.io/Mindwtr/" target="_blank">
+    <img alt="Download as an AppImage"
+         src="https://docs.appimage.org/_images/download-appimage-banner.svg"
+         align="center"
+         style="height: 50px"
+         height="50" />
+  </a>
+  <a href="https://snapcraft.io/mindwtr" target="_blank">
+    <img alt="Get it from the Snap Store"
+         src="https://snapcraft.io/en/dark/install.svg"
+         align="center"
+         style="height: 50px"
+         height="50" />
+  </a>
+</p>
 
 <details>
-<summary>Package manager quick commands</summary>
-
-```bash
-flatpak install flathub tech.dongdongbh.mindwtr
-yay -S mindwtr-bin
-brew install --cask mindwtr
-```
+<summary><b>Windows</b>: Microsoft Store, WinGet, Scoop, Chocolatey, installer, portable ZIP</summary>
 
 ```powershell
 # WinGet
@@ -174,9 +138,48 @@ scoop bucket add extras
 scoop install extras/mindwtr
 ```
 
-For APT/RPM repo setup, source builds, portable ZIPs, mobile store variants, and Docker setup, use the full install guides above.
+The [desktop installation guide](https://docs.mindwtr.app/start/desktop-installation) covers Chocolatey and the portable ZIP.
 
 </details>
+
+<details>
+<summary><b>macOS</b>: Mac App Store, Homebrew, DMG, TestFlight beta</summary>
+
+```bash
+brew install --cask mindwtr
+```
+
+See the [desktop installation guide](https://docs.mindwtr.app/start/desktop-installation) and the [beta channels](https://docs.mindwtr.app/start/beta-channels).
+
+</details>
+
+<details>
+<summary><b>Linux</b>: Flathub, Snap, AppImage, AUR, APT and RPM repositories, Nix</summary>
+
+```bash
+flatpak install flathub tech.dongdongbh.mindwtr
+yay -S mindwtr-bin
+```
+
+The [desktop installation guide](https://docs.mindwtr.app/start/desktop-installation) covers the APT and RPM repositories. There is also a [community-maintained Nix flake](https://github.com/TheRealGramdalf/mindwtr-flake).
+
+</details>
+
+<details>
+<summary><b>Android and iOS</b>: app stores, F-Droid, IzzyOnDroid, APK, betas</summary>
+
+Install from the App Store, Google Play, F-Droid, or IzzyOnDroid, or download the APK from [GitHub Releases](https://github.com/dongdongbh/Mindwtr/releases). The [mobile installation guide](https://docs.mindwtr.app/start/mobile-installation) explains the differences, and [beta channels](https://docs.mindwtr.app/start/beta-channels) lists TestFlight and the Play testing track.
+
+</details>
+
+<details>
+<summary><b>Web and self-hosted</b>: Docker, sync server</summary>
+
+Follow [Cloud Deployment](https://docs.mindwtr.app/data-sync/cloud-deployment) or the [Docker guide](docker/README.md).
+
+</details>
+
+Windows builds: free code signing provided by [SignPath.io](https://signpath.io/), certificate by [SignPath Foundation](https://signpath.org/) — application approved, certificate pending issuance. See the [code signing policy](https://mindwtr.app/signing).
 
 ## Developers & automation
 
@@ -187,6 +190,13 @@ Building from source? Mindwtr is a Bun monorepo built around a shared TypeScript
 [![MCP Toplist](https://mcptoplist.com/badge/io.github.dongdongbh%2Fmindwtr.svg)](https://mcptoplist.com/server/io.github.dongdongbh%2Fmindwtr)
 
 ## Community
+
+[![CI](https://github.com/dongdongbh/Mindwtr/actions/workflows/ci.yml/badge.svg)](https://github.com/dongdongbh/Mindwtr/actions/workflows/ci.yml)
+[![GitHub license](https://img.shields.io/github/license/dongdongbh/Mindwtr?color=brightgreen)](LICENSE)
+[![GitHub downloads](https://img.shields.io/github/downloads/dongdongbh/Mindwtr/total)](https://github.com/dongdongbh/Mindwtr/releases)
+[![Discord](https://img.shields.io/badge/Discord-Join-5865F2?logo=discord&logoColor=white)](https://discord.gg/gc4h5t58PR)
+[![GitHub Sponsors](https://img.shields.io/badge/Sponsor-GitHub-ff5f5f?logo=githubsponsors&logoColor=white)](https://github.com/sponsors/dongdongbh)
+[![Ko-fi](https://img.shields.io/badge/Sponsor-Ko--fi-29abe0?logo=kofi&logoColor=white)](https://ko-fi.com/D1D01T20WK)
 
 Mindwtr is shaped by its users and contributors. Thank you for helping improve it.
 
