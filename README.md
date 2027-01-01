@@ -44,7 +44,7 @@ A free, open-source task manager built around Getting Things Done (GTD). Works o
          height="50" /></a>
 </p>
 
-<h3>Watch the 55-second demo</h3>
+<h3>See Mindwtr in action</h3>
 
   <video src="https://github.com/user-attachments/assets/3682cee5-06fb-40cf-993c-0be383fa6ba5" controls playsinline width="900" aria-label="Try Mindwtr"></video>
   <p><i>Capture, organize, and focus on desktop &amp; mobile</i></p>

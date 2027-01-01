@@ -44,7 +44,7 @@
          height="50" /></a>
 </p>
 
-<h3>观看 55 秒演示</h3>
+<h3>看看 Mindwtr 怎么用</h3>
 
   <video src="https://github.com/user-attachments/assets/3682cee5-06fb-40cf-993c-0be383fa6ba5" controls playsinline width="900" aria-label="试试 Mindwtr"></video>
   <p><i>在电脑和手机上记录、整理、专注执行</i></p>
