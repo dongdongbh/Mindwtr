@@ -472,7 +472,7 @@ const renderWebDavPanel = ({
                         autoCapitalize="off"
                         value={webdavUrl}
                         onChange={(e) => onWebdavUrlChange(e.target.value)}
-                        placeholder="https://example.com/remote.php/dav/files/user/data.json"
+                        placeholder={t.webdavUrlPlaceholder}
                         className={cn(
                             'bg-muted p-2 rounded text-sm font-mono border focus:outline-none focus:ring-2 focus:ring-primary',
                             webdavUrlError ? 'border-destructive' : 'border-border',

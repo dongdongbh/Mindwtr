@@ -580,6 +580,7 @@ export const SETTINGS_LABEL_KEYS = [
     'syncQueued',
     'pathHint',
     'webdavUrl',
+    'webdavUrlPlaceholder',
     'webdavUsername',
     'webdavPassword',
     'webdavSave',

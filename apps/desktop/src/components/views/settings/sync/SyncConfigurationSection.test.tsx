@@ -32,6 +32,7 @@ const baseProps: Parameters<typeof SyncConfigurationSection>[0] = {
         pathHint: 'Path hint',
         webdavUrl: 'WebDAV URL',
         webdavHint: 'WebDAV hint',
+        webdavUrlPlaceholder: 'https://example.com/folder',
         webdavUsername: 'Username',
         webdavPassword: 'Password',
         webdavSave: 'Save WebDAV',
@@ -131,6 +132,11 @@ const baseProps: Parameters<typeof SyncConfigurationSection>[0] = {
 } as any;
 
 describe('SyncConfigurationSection', () => {
+    it('shows a folder as the example WebDAV address, in the language of the app (#1739)', () => {
+        const { getByLabelText } = render(<SyncConfigurationSection {...baseProps} syncBackend="webdav" />);
+        expect(getByLabelText('WebDAV URL')).toHaveAttribute('placeholder', 'https://example.com/folder');
+    });
+
     it('keeps the HTTP indication in settings after the banner is acknowledged', () => {
         dismissCleartextSyncWarning(getCleartextSyncDestination('webdav', 'http://sync.example.com/dav')!);
         const webdav = render(<SyncConfigurationSection {...baseProps} syncBackend="webdav" webdavUrl="http://sync.example.com/dav" />);

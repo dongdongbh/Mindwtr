@@ -106,6 +106,7 @@ export type SettingsSyncLabels = {
     pathHint: string;
     webdavUrl: string;
     webdavHint: string;
+    webdavUrlPlaceholder: string;
     webdavUsername: string;
     webdavPassword: string;
     webdavSave: string;
