@@ -4,14 +4,6 @@
 
 # Mindwtr
 
-**把脑子里的事都倒出来。**
-
-一款基于「搞定」（Getting Things Done，GTD）方法的免费开源任务管理应用。可离线使用，数据保存在你自己的设备上，无需账号。
-
-30,000+ 用户 · Windows · macOS · Linux · iOS · Android
-
-[**下载**](https://mindwtr.app/#download) · [功能](#功能亮点) · [文档](https://docs.mindwtr.app/) · [English](./README.md)
-
 [![CI](https://github.com/dongdongbh/Mindwtr/actions/workflows/ci.yml/badge.svg)](https://github.com/dongdongbh/Mindwtr/actions/workflows/ci.yml)
 [![GitHub license](https://img.shields.io/github/license/dongdongbh/Mindwtr?color=brightgreen)](LICENSE)
 [![GitHub downloads](https://img.shields.io/github/downloads/dongdongbh/Mindwtr/total)](https://github.com/dongdongbh/Mindwtr/releases)
@@ -19,7 +11,13 @@
 [![GitHub Sponsors](https://img.shields.io/badge/Sponsor-GitHub-ff5f5f?logo=githubsponsors&logoColor=white)](https://github.com/sponsors/dongdongbh)
 [![Ko-fi](https://img.shields.io/badge/Sponsor-Ko--fi-29abe0?logo=kofi&logoColor=white)](https://ko-fi.com/D1D01T20WK)
 
-<a href="https://mindwtr.app"><img src="docs/assets/readme/mindwtr-desktop-and-phone.webp" width="900" alt="电脑和 iPhone 上的 Mindwtr：「聚焦」列表显示今天的任务和下一步行动"></a>
+**把脑子里的事都倒出来。**
+
+一款基于「搞定」（Getting Things Done，GTD）方法的免费开源任务管理应用。可离线使用，数据保存在你自己的设备上，无需账号。
+
+30,000+ 用户 · Windows · macOS · Linux · iOS · Android
+
+[**下载**](https://mindwtr.app/#download) · [功能](#功能亮点) · [文档](https://docs.mindwtr.app/) · [English](./README.md)
 
 <p align="center" style="text-align: center;">
   <a href="https://apps.apple.com/app/mindwtr/id6758597144" target="_blank"><img src="https://tools.applemediaservices.com/api/badges/download-on-the-app-store/black/en-us?size=250x83"
@@ -43,6 +41,8 @@
          style="height: 50px"
          height="50" /></a>
 </p>
+
+<a href="https://mindwtr.app"><img src="docs/assets/readme/mindwtr-desktop-and-phone.webp" width="900" alt="电脑和 iPhone 上的 Mindwtr：「聚焦」列表显示今天的任务和下一步行动"></a>
 
 <h3>看看 Mindwtr 怎么用</h3>
 
@@ -174,9 +174,7 @@ Windows 版本：代码签名由 [SignPath.io](https://signpath.io/) 免费提�
 
 需要连接其他工具？Mindwtr 提供[本地 API](https://docs.mindwtr.app/power-users/local-api) 和 [MCP 服务器](https://docs.mindwtr.app/power-users/mcp)，也支持[自行部署网页版与同步服务器](https://docs.mindwtr.app/data-sync/cloud-deployment)。这些都是可选的。
 
-从源码构建？Mindwtr 是一个围绕共享 TypeScript 核心包（[`packages/core`](packages/core)）组织的 Bun 单体仓库。桌面端位于 [`apps/desktop`](apps/desktop)（Tauri + React），同步服务器位于 [`apps/cloud`](apps/cloud)；自 1.4.0 起，移动端改为原生应用：[`apps/ios-native`](apps/ios-native)（Swift + SwiftUI，在 JavaScriptCore 中运行核心包）和 [`apps/android-native`](apps/android-native)（Kotlin + Jetpack Compose，在 QuickJS 中运行核心包）。[`apps/mobile`](apps/mobile) 是旧版 1.3.x React Native 应用，现已冻结，不再接受新开发。构建与测试说明请见 [CONTRIBUTING.md](docs/CONTRIBUTING.md) 和 [ARCHITECTURE.md](docs/ARCHITECTURE.md)。
-
-[![MCP Toplist](https://mcptoplist.com/badge/io.github.dongdongbh%2Fmindwtr.svg)](https://mcptoplist.com/server/io.github.dongdongbh%2Fmindwtr)
+从源码构建？Mindwtr 是一个单体仓库，包含共享的 TypeScript 核心、Tauri 桌面应用，以及原生 iOS 和 Android 应用。请先阅读 [CONTRIBUTING.md](docs/CONTRIBUTING.md) 和 [ARCHITECTURE.md](docs/ARCHITECTURE.md)。
 
 ## 社区
 

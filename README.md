@@ -4,14 +4,6 @@
 
 # Mindwtr
 
-**Get everything out of your head.**
-
-A free, open-source task manager built around Getting Things Done (GTD). Works offline, keeps your data on your devices, and requires no account.
-
-30,000+ users · Windows · macOS · Linux · iOS · Android
-
-[**Download**](https://mindwtr.app/#download) · [Features](#highlights) · [Docs](https://docs.mindwtr.app/) · [中文](./README_zh.md)
-
 [![CI](https://github.com/dongdongbh/Mindwtr/actions/workflows/ci.yml/badge.svg)](https://github.com/dongdongbh/Mindwtr/actions/workflows/ci.yml)
 [![GitHub license](https://img.shields.io/github/license/dongdongbh/Mindwtr?color=brightgreen)](LICENSE)
 [![GitHub downloads](https://img.shields.io/github/downloads/dongdongbh/Mindwtr/total)](https://github.com/dongdongbh/Mindwtr/releases)
@@ -19,7 +11,13 @@ A free, open-source task manager built around Getting Things Done (GTD). Works o
 [![GitHub Sponsors](https://img.shields.io/badge/Sponsor-GitHub-ff5f5f?logo=githubsponsors&logoColor=white)](https://github.com/sponsors/dongdongbh)
 [![Ko-fi](https://img.shields.io/badge/Sponsor-Ko--fi-29abe0?logo=kofi&logoColor=white)](https://ko-fi.com/D1D01T20WK)
 
-<a href="https://mindwtr.app"><img src="docs/assets/readme/mindwtr-desktop-and-phone.webp" width="900" alt="Mindwtr on a computer and an iPhone: the Focus list with today's tasks and next actions"></a>
+**Get everything out of your head.**
+
+A free, open-source task manager built around Getting Things Done (GTD). Works offline, keeps your data on your devices, and requires no account.
+
+30,000+ users · Windows · macOS · Linux · iOS · Android
+
+[**Download**](https://mindwtr.app/#download) · [Features](#highlights) · [Docs](https://docs.mindwtr.app/) · [中文](./README_zh.md)
 
 <p align="center" style="text-align: center;">
   <a href="https://apps.apple.com/app/mindwtr/id6758597144" target="_blank"><img src="https://tools.applemediaservices.com/api/badges/download-on-the-app-store/black/en-us?size=250x83"
@@ -43,6 +41,8 @@ A free, open-source task manager built around Getting Things Done (GTD). Works o
          style="height: 50px"
          height="50" /></a>
 </p>
+
+<a href="https://mindwtr.app"><img src="docs/assets/readme/mindwtr-desktop-and-phone.webp" width="900" alt="Mindwtr on a computer and an iPhone: the Focus list with today's tasks and next actions"></a>
 
 <h3>See Mindwtr in action</h3>
 
@@ -172,9 +172,7 @@ Windows builds: free code signing provided by [SignPath.io](https://signpath.io/
 
 Want to connect other tools? Explore the [local API](https://docs.mindwtr.app/power-users/local-api), the [MCP server](https://docs.mindwtr.app/power-users/mcp), or [host the web app and sync server yourself](https://docs.mindwtr.app/data-sync/cloud-deployment). These are optional.
 
-Building from source? Mindwtr is a Bun monorepo built around a shared TypeScript core ([`packages/core`](packages/core)). Desktop lives in [`apps/desktop`](apps/desktop) (Tauri + React), the sync server lives in [`apps/cloud`](apps/cloud), and since 1.4.0 the mobile apps are native: [`apps/ios-native`](apps/ios-native) (Swift + SwiftUI, running core in JavaScriptCore) and [`apps/android-native`](apps/android-native) (Kotlin + Jetpack Compose, running core in QuickJS). [`apps/mobile`](apps/mobile) is the legacy 1.3.x React Native app; it is frozen and gets no new work. See [CONTRIBUTING.md](docs/CONTRIBUTING.md) and [ARCHITECTURE.md](docs/ARCHITECTURE.md) to build and test.
-
-[![MCP Toplist](https://mcptoplist.com/badge/io.github.dongdongbh%2Fmindwtr.svg)](https://mcptoplist.com/server/io.github.dongdongbh%2Fmindwtr)
+Building from source? Mindwtr is a monorepo with a shared TypeScript core, a Tauri desktop app, and native iOS and Android apps. Start with [CONTRIBUTING.md](docs/CONTRIBUTING.md) and [ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## Community
 
