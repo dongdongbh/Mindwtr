@@ -185,14 +185,14 @@ jobs:
           zbus_audit="$RUNNER_TEMP/zbus-audit.json"
           cargo audit --json --file apps/desktop/src-tauri/Cargo.lock > "$zbus_audit" || true
           zbus_advisories="$(jq -r '.vulnerabilities.list[] | select(.package.name == "zbus" or .package.name == "zvariant") | "\(.advisory.id) \(.package.name) \(.package.version)"' "$zbus_audit" | sort)"
-          if [ "$zbus_advisories" != $'RUSTSEC-2026-0724 zbus 3.15.2\nRUSTSEC-2026-0740 zbus 3.15.2\nRUSTSEC-2026-0741 zvariant 3.15.2' ]; then
+          if [ "$zbus_advisories" != $'RUSTSEC-2026-0724 zbus 3.15.2\nRUSTSEC-2026-0740 zbus 3.15.2\nRUSTSEC-2026-0741 zvariant 3.15.2\nRUSTSEC-2026-0752 zbus 3.15.2' ]; then
             echo "The zbus or zvariant versions with an advisory changed; update them, or review the exceptions." >&2
             printf '%s\n' "$zbus_advisories" >&2
             exit 1
           fi
           zbus_tree="$(cargo tree --locked --manifest-path apps/desktop/src-tauri/Cargo.toml --target x86_64-unknown-linux-gnu --prefix none --depth 2 --invert zbus@3.15.2 | sed 's/ (\/.*)$//')"
           if [ "$zbus_tree" != $'zbus v3.15.2\nsecret-service v3.1.0\nkeyring v2.3.3' ]; then
-            echo "The unpatched zbus has a new consumer; review RUSTSEC-2026-0724 and RUSTSEC-2026-0740 and remove or revise their exceptions." >&2
+            echo "The unpatched zbus has a new consumer; review RUSTSEC-2026-0724, RUSTSEC-2026-0740 and RUSTSEC-2026-0752 and remove or revise their exceptions." >&2
             printf '%s\n' "$zbus_tree" >&2
             exit 1
           fi
@@ -240,6 +240,7 @@ jobs:
             --ignore RUSTSEC-2026-0724 \
             --ignore RUSTSEC-2026-0740 \
             --ignore RUSTSEC-2026-0741 \
+            --ignore RUSTSEC-2026-0752 \
             --file apps/desktop/src-tauri/Cargo.lock; then
             echo "cargo audit reported vulnerabilities or warnings, or failed." >&2
             exit 1

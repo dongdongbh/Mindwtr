@@ -12,12 +12,14 @@ The [RustSec advisory](https://rustsec.org/advisories/RUSTSEC-2026-0717) reports
 
 The patched tao needs tauri-runtime-wry 2.12.4 or later, which is a Tauri upgrade of several minor versions. Remove the exception with that upgrade.
 
-## RUSTSEC-2026-0724, RUSTSEC-2026-0740 and RUSTSEC-2026-0741: zbus and zvariant
+## RUSTSEC-2026-0724, RUSTSEC-2026-0740, RUSTSEC-2026-0741 and RUSTSEC-2026-0752: zbus and zvariant
 
 [RUSTSEC-2026-0724](https://rustsec.org/advisories/RUSTSEC-2026-0724) and [RUSTSEC-2026-0740](https://rustsec.org/advisories/RUSTSEC-2026-0740) report that one unusual or invalid D-Bus message can end the connection of a program that uses zbus. [RUSTSEC-2026-0741](https://rustsec.org/advisories/RUSTSEC-2026-0741) reports that zvariant, the data format library of zbus, can panic when a program converts a structure to a type with more fields. Two memory faults in these advisories need zbus 5 or 6, or zvariant 5. All of this affects Linux only, and the sender must be another program in the same login session.
 
-Mindwtr's own D-Bus code, the desktop portals, the notifications and the single-instance check use the patched zbus 5.19.2 and zvariant 5.15.2. The exceptions cover zbus 3.15.2 and zvariant 3.15.2. These have no patched release and come in through keyring 2.3.3 and secret-service 3.1.0. The Flatpak and Snap packages do not use them at run time; they keep credentials in an encrypted file through the secret portal.
+Mindwtr's own D-Bus code, the desktop portals, the notifications and the single-instance check use the patched zbus 5.19.3 and zvariant 5.15.2. The exceptions cover zbus 3.15.2 and zvariant 3.15.2. These have no patched release and come in through keyring 2.3.3 and secret-service 3.1.0. The Flatpak and Snap packages do not use them at run time; they keep credentials in an encrypted file through the secret portal.
 
 The app opens a zbus 3 connection only to read or save one credential in the system password store, and closes it afterwards. If another program cuts that connection off, that one read or save fails with an error, and the stored credential stays unchanged. If the cut comes while the password store waits for the user to unlock it, the app stops using the store until the next start. A credential that could not be saved goes to `secrets.toml` with a warning. A program that can send such a message can also ask the unlocked password store for the credential itself, so the exceptions give it no new access.
+
+[RUSTSEC-2026-0752](https://rustsec.org/advisories/RUSTSEC-2026-0752) reports a deadlock in programs that offer their own D-Bus objects with zbus and change them while they answer a call. secret-service 3.1.0 offers no objects; it only calls the password store. So this fault cannot happen through the zbus 3 copy.
 
 The dependency audit permits these advisories only for 3.15.2. It compares the zbus and zvariant versions that cargo-audit reports with the reviewed list, so a 5.x version that becomes vulnerable fails the audit even though its advisory is ignored. It also asserts the exact consumers of both 3.15.2 packages. Remove the exceptions when Linux credentials no longer go through keyring 2. The replacement must read credentials that earlier versions saved: the item attributes `service`, `username`, `target` (`default`) and `application` (`rust-keyring`) must stay the same.

@@ -34,7 +34,7 @@ test("chrono maintenance exception rejects changed versions and additional consu
 test("zbus and zvariant exceptions cover only the old password store dependency and require patched versions elsewhere", () => {
   const steps = parse(readFileSync(".github/workflows/dependency-audit.yml", "utf8")).jobs["cargo-audit"].steps;
   const guard = steps.find((step) => step.name === "Assert the unpatched zbus remains limited to the reviewed password store dependency");
-  const reviewed = [["RUSTSEC-2026-0724", "zbus", "3.15.2"], ["RUSTSEC-2026-0740", "zbus", "3.15.2"], ["RUSTSEC-2026-0741", "zvariant", "3.15.2"]];
+  const reviewed = [["RUSTSEC-2026-0724", "zbus", "3.15.2"], ["RUSTSEC-2026-0740", "zbus", "3.15.2"], ["RUSTSEC-2026-0741", "zvariant", "3.15.2"], ["RUSTSEC-2026-0752", "zbus", "3.15.2"]];
   const audit = steps.find((step) => step.name === "Audit Rust dependencies").run;
   for (const [id] of reviewed) expect(audit).toContain(`--ignore ${id} `);
   const zbusTree = "zbus v3.15.2\nsecret-service v3.1.0\nkeyring v2.3.3";
@@ -45,7 +45,7 @@ test("zbus and zvariant exceptions cover only the old password store dependency 
   const temp = mkdtempSync(join(tmpdir(), "mindwtr-zbus-guard-"));
   for (const [name, AUDIT, ZBUS_TREE, ZVARIANT_TREE, status] of [
     ["reviewed", report(reviewed), zbusTree, zvariantTree, 0],
-    ["patched line vulnerable again", report([...reviewed, ["RUSTSEC-2026-0740", "zbus", "5.19.1"]]), zbusTree, zvariantTree, 1],
+    ["patched line vulnerable again", report([...reviewed, ["RUSTSEC-2026-0752", "zbus", "5.19.2"]]), zbusTree, zvariantTree, 1],
     ["new advisory", report([...reviewed, ["RUSTSEC-2027-0001", "zvariant", "3.15.2"]]), zbusTree, zvariantTree, 1],
     ["exception no longer needed", report(reviewed.slice(1)), zbusTree, zvariantTree, 1],
     ["no audit report", "", zbusTree, zvariantTree, 1],
