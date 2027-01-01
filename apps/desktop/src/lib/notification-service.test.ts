@@ -1368,6 +1368,82 @@ describe('a task\'s reminders replace its notification', () => {
         expect(pluginMock.sendNotification.mock.calls.length).toBeGreaterThanOrEqual(2);
     });
 
+    it.each([
+        ['Linux', 'isLinuxRuntime', 'send_linux_notification', 2, []],
+        ['Windows from the Store', 'isWindowsRuntime', 'send_windows_packaged_notification', 11, []],
+        ['Windows from the installer', 'isWindowsRuntime', 'send_replacing_notification', 12, ['send_windows_packaged_notification']],
+    ] as const)('a task with Repeat reminder keeps its due reminder and its repeats on the screen (%s, #1738)', async (_name, runtime, command, day, rejected) => {
+        runtimeMock.isTauriRuntime.mockReturnValue(true);
+        runtimeMock[runtime].mockReturnValue(true);
+        const calls = captureInvokes(...rejected);
+
+        await fireDueThenRepeat(new Date(2026, 8, day, 9, 0, 0, 0));
+
+        const sent = calls.filter((call) => call.command === command);
+        expect(sent.length).toBeGreaterThanOrEqual(2);
+        expect(sent.map((call) => call.args.stays)).toEqual(sent.map(() => true));
+    });
+
+    it.each([
+        ['without Repeat reminder', { dueDate: new Date(2026, 8, 20, 9).toISOString() }],
+        ['with Repeat reminder, at its start time', { startTime: new Date(2026, 8, 20, 9).toISOString(), dueDate: new Date(2026, 8, 25, 9).toISOString(), repeatReminderMinutes: 10 }],
+        ['with Repeat reminder, before it is due', { dueDate: new Date(2026, 8, 20, 9, 5).toISOString(), dueReminderLeadMinutes: 5, repeatReminderMinutes: 10 }],
+    ])('other reminders close by themselves: a task %s (#1738)', async (_name, fields) => {
+        runtimeMock.isTauriRuntime.mockReturnValue(true);
+        runtimeMock.isLinuxRuntime.mockReturnValue(true);
+        const calls = captureInvokes();
+        vi.useFakeTimers();
+        vi.setSystemTime(new Date(2026, 8, 20, 8, 59, 30));
+        useTaskStore.setState({
+            _allTasks: [{ ...baseTask, ...fields }],
+            _allProjects: [],
+            settings: { notificationsEnabled: true },
+        });
+        await startDesktopNotifications();
+        await vi.advanceTimersByTimeAsync(60_000);
+
+        const sent = calls.filter((call) => call.command === 'send_linux_notification');
+        expect(sent.map((call) => call.args.stays)).toEqual([false]);
+    });
+
+    it.each([
+        ['is completed', { status: 'done' }],
+        ['is deleted', { deletedAt: '2026-09-22T09:01:00.000Z' }],
+        ['gets another date', { dueDate: new Date(2026, 8, 23, 9).toISOString() }],
+        ['has Repeat reminder switched off', { repeatReminderMinutes: undefined }],
+    ] as const)('a staying reminder closes when its task %s (#1738)', async (_name, change) => {
+        runtimeMock.isTauriRuntime.mockReturnValue(true);
+        runtimeMock.isWindowsRuntime.mockReturnValue(true);
+        const calls = captureInvokes();
+        const closed = () => calls.filter((call) => call.command === 'close_reminder_notification').map((call) => call.args.tag);
+        const now = new Date(2026, 8, 22, 9);
+        vi.useFakeTimers();
+        vi.setSystemTime(now);
+        const task = { ...baseTask, dueDate: now.toISOString(), repeatReminderMinutes: 10 as const };
+        const other = { ...task, id: 'task-2' };
+        useTaskStore.setState({ _allTasks: [task, other], _allProjects: [], settings: { notificationsEnabled: true } });
+        await startDesktopNotifications();
+        await vi.advanceTimersByTimeAsync(60_000);
+        expect(closed()).toEqual([]);
+
+        useTaskStore.setState({ _allTasks: [{ ...task, ...change }, other], lastDataChangeAt: Date.now() });
+        await vi.advanceTimersByTimeAsync(1_000);
+        expect(closed()).toEqual([tag]);
+
+        await vi.advanceTimersByTimeAsync(60_000);
+        expect(closed()).toEqual([tag]);
+    });
+
+    it('leaves closing to the system where a reminder does not stay (#1738)', async () => {
+        runtimeMock.isTauriRuntime.mockReturnValue(true);
+        runtimeMock.isMacRuntime.mockReturnValue(true);
+        const calls = captureInvokes();
+        await fireDueThenRepeat(new Date(2026, 8, 24, 9, 0, 0, 0));
+        useTaskStore.setState({ _allTasks: [], lastDataChangeAt: Date.now() });
+        await vi.advanceTimersByTimeAsync(30_000);
+        expect(calls.map((call) => call.command)).not.toContain('close_reminder_notification');
+    });
+
     it('tags the web notification and alerts again', async () => {
 
         vi.resetModules();
@@ -1391,8 +1467,13 @@ describe('a task\'s reminders replace its notification', () => {
 
             expect(NotificationSpy.mock.calls.length).toBeGreaterThanOrEqual(2);
             for (const [, options] of NotificationSpy.mock.calls) {
-                expect(options).toMatchObject({ tag, renotify: true });
+                expect(options).toMatchObject({ tag, renotify: true, requireInteraction: true });
             }
+            const shown = NotificationSpy.mock.instances.at(-1);
+            shown.close = vi.fn();
+            core.useTaskStore.setState({ _allTasks: [], lastDataChangeAt: Date.now() });
+            await vi.advanceTimersByTimeAsync(1_000);
+            expect(shown.close).toHaveBeenCalledTimes(1);
         } finally {
             service.stopDesktopNotifications();
         }

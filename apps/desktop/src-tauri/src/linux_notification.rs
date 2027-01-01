@@ -13,6 +13,8 @@ mod imp {
     const NOTIFICATION_SERVICE: &str = "org.freedesktop.Notifications";
     const NOTIFICATION_PATH: &str = "/org/freedesktop/Notifications";
     const NOTIFICATION_INTERFACE: &str = "org.freedesktop.Notifications";
+    const NEVER_EXPIRES: i32 = 0;
+    const SERVER_DECIDES: i32 = -1;
     const DELIVERY_TIMEOUT: Duration = Duration::from_secs(5);
 
     fn notification_logo() -> Option<&'static tauri::image::Image<'static>> {
@@ -107,6 +109,7 @@ mod imp {
             title: &str,
             body: Option<&str>,
             tag: Option<&str>,
+            stays: bool,
         ) -> Result<(), DeliveryError> {
             let connection = self.connection().await?;
             let proxy = Proxy::new(
@@ -157,7 +160,7 @@ mod imp {
                         body,
                         actions,
                         hints,
-                        -1i32,
+                        if stays { NEVER_EXPIRES } else { SERVER_DECIDES },
                     ),
                 )
                 .await
@@ -179,6 +182,7 @@ mod imp {
             title: &str,
             body: Option<&str>,
             tag: Option<&str>,
+            stays: bool,
         ) -> Result<(), DeliveryError> {
             let title = title.trim();
             if title.is_empty() {
@@ -187,9 +191,32 @@ mod imp {
             let body = body.map(str::trim).filter(|value| !value.is_empty());
             let tag = tag.map(str::trim).filter(|value| !value.is_empty());
 
-            tokio::time::timeout(self.delivery_timeout, self.send_unbounded(title, body, tag))
-                .await
-                .map_err(|_| DeliveryError::TimedOut)?
+            tokio::time::timeout(
+                self.delivery_timeout,
+                self.send_unbounded(title, body, tag, stays),
+            )
+            .await
+            .map_err(|_| DeliveryError::TimedOut)?
+        }
+
+        async fn close(&self, tag: &str) -> Result<(), DeliveryError> {
+            let Some(id) = self.replaced_ids.lock().await.remove(tag.trim()) else {
+                return Ok(());
+            };
+            let connection = self.connection().await?;
+            let proxy = Proxy::new(
+                &connection,
+                self.endpoint.service.as_str(),
+                self.endpoint.path.as_str(),
+                self.endpoint.interface.as_str(),
+            )
+            .await
+            .map_err(|error| classify_zbus_error(&error))?;
+            let closed: zbus::Result<()> = proxy.call("CloseNotification", &(id,)).await;
+            match closed {
+                Ok(()) | Err(Error::MethodError(_, _, _)) => Ok(()),
+                Err(error) => Err(classify_zbus_error(&error)),
+            }
         }
 
         #[cfg(test)]
@@ -229,10 +256,22 @@ mod imp {
         title: String,
         body: Option<String>,
         tag: Option<String>,
+        stays: bool,
     ) -> Result<(), String> {
         state
-            .send(&title, body.as_deref(), tag.as_deref())
+            .send(&title, body.as_deref(), tag.as_deref(), stays)
             .await
+            .map_err(|error| error.code().to_string())
+    }
+
+    pub(crate) async fn close_notification(
+        state: &LinuxNotificationState,
+        tag: &str,
+    ) -> Result<(), String> {
+        tokio::time::timeout(state.delivery_timeout, state.close(tag))
+            .await
+            .map_err(|_| DeliveryError::TimedOut)
+            .and_then(|closed| closed)
             .map_err(|error| error.code().to_string())
     }
 
@@ -257,6 +296,7 @@ mod imp {
             behavior: MockBehavior,
             calls: Arc<AtomicUsize>,
             received: Arc<Mutex<Vec<ReceivedNotification>>>,
+            closed: Arc<Mutex<Vec<u32>>>,
         }
 
         #[derive(Debug)]
@@ -264,10 +304,19 @@ mod imp {
             replaces_id: u32,
             app_icon: String,
             hints: HashMap<String, OwnedValue>,
+            expire_timeout: i32,
         }
 
         #[zbus::interface(name = "org.freedesktop.Notifications")]
         impl MockNotifications {
+            async fn close_notification(&self, id: u32) -> zbus::fdo::Result<()> {
+                self.closed.lock().await.push(id);
+                match self.behavior {
+                    MockBehavior::Reject => Err(zbus::fdo::Error::Failed("gone".to_string())),
+                    _ => Ok(()),
+                }
+            }
+
             async fn notify(
                 &self,
                 _app_name: &str,
@@ -277,13 +326,14 @@ mod imp {
                 _body: &str,
                 _actions: Vec<String>,
                 hints: HashMap<String, OwnedValue>,
-                _expire_timeout: i32,
+                expire_timeout: i32,
             ) -> zbus::fdo::Result<u32> {
                 self.calls.fetch_add(1, Ordering::SeqCst);
                 self.received.lock().await.push(ReceivedNotification {
                     replaces_id,
                     app_icon: app_icon.to_string(),
                     hints,
+                    expire_timeout,
                 });
                 match self.behavior {
                     MockBehavior::Accept => Ok(41),
@@ -314,17 +364,19 @@ mod imp {
             )
         }
 
-        async fn mock_service(
+        async fn mock_service_with_closed(
             behavior: MockBehavior,
         ) -> (
             Connection,
             LinuxNotificationState,
             Arc<AtomicUsize>,
             Arc<Mutex<Vec<ReceivedNotification>>>,
+            Arc<Mutex<Vec<u32>>>,
         ) {
             let service = unique_service_name();
             let calls = Arc::new(AtomicUsize::new(0));
             let received = Arc::new(Mutex::new(Vec::new()));
+            let closed = Arc::new(Mutex::new(Vec::new()));
             let connection = Builder::session()
                 .expect("isolated session bus")
                 .name(service.as_str())
@@ -335,6 +387,7 @@ mod imp {
                         behavior,
                         calls: calls.clone(),
                         received: received.clone(),
+                        closed: closed.clone(),
                     },
                 )
                 .expect("serve notification mock")
@@ -342,6 +395,19 @@ mod imp {
                 .await
                 .expect("start notification mock");
             let state = LinuxNotificationState::for_test(service, Duration::from_secs(1));
+            (connection, state, calls, received, closed)
+        }
+
+        async fn mock_service(
+            behavior: MockBehavior,
+        ) -> (
+            Connection,
+            LinuxNotificationState,
+            Arc<AtomicUsize>,
+            Arc<Mutex<Vec<ReceivedNotification>>>,
+        ) {
+            let (connection, state, calls, received, _closed) =
+                mock_service_with_closed(behavior).await;
             (connection, state, calls, received)
         }
 
@@ -351,7 +417,7 @@ mod imp {
             assert_isolated_session();
             let (_service, state, _calls, received) = mock_service(MockBehavior::Accept).await;
 
-            send_notification(&state, "Logo test".to_string(), None, None)
+            send_notification(&state, "Logo test".to_string(), None, None, false)
                 .await
                 .expect("Notify acknowledgement");
 
@@ -390,12 +456,18 @@ mod imp {
             assert_isolated_session();
             let (_service, state, calls, _received) = mock_service(MockBehavior::Accept).await;
 
-            send_notification(&state, "First".to_string(), None, None)
+            send_notification(&state, "First".to_string(), None, None, false)
                 .await
                 .expect("first Notify acknowledgement");
-            send_notification(&state, "Second".to_string(), Some("Body".to_string()), None)
-                .await
-                .expect("second Notify acknowledgement");
+            send_notification(
+                &state,
+                "Second".to_string(),
+                Some("Body".to_string()),
+                None,
+                false,
+            )
+            .await
+            .expect("second Notify acknowledgement");
 
             assert_eq!(calls.load(Ordering::SeqCst), 2);
             assert_eq!(state.connection_creations.load(Ordering::SeqCst), 1);
@@ -414,7 +486,7 @@ mod imp {
                 ("Other task", Some("mindwtr-reminder:task:b".to_string())),
                 ("Untagged", None),
             ] {
-                send_notification(&state, title.to_string(), None, tag)
+                send_notification(&state, title.to_string(), None, tag, false)
                     .await
                     .expect("Notify acknowledgement");
             }
@@ -431,6 +503,69 @@ mod imp {
 
         #[ignore = "requires an isolated session bus"]
         #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+        async fn only_a_staying_reminder_asks_for_no_time_limit_and_neither_is_urgent() {
+            assert_isolated_session();
+            let (_service, state, _calls, received) = mock_service(MockBehavior::Accept).await;
+
+            for stays in [true, false] {
+                send_notification(&state, "Reminder".to_string(), None, None, stays)
+                    .await
+                    .expect("Notify acknowledgement");
+            }
+
+            let received = received.lock().await;
+            let timeouts: Vec<i32> = received.iter().map(|one| one.expire_timeout).collect();
+            assert_eq!(timeouts, vec![0, -1]);
+            assert!(received
+                .iter()
+                .all(|one| !one.hints.contains_key("urgency")));
+        }
+
+        #[ignore = "requires an isolated session bus"]
+        #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+        async fn closing_takes_back_only_the_reminder_with_that_tag() {
+            assert_isolated_session();
+            let (_service, state, _calls, received, closed) =
+                mock_service_with_closed(MockBehavior::Accept).await;
+            let tag = "mindwtr-reminder:task:a";
+
+            close_notification(&state, tag)
+                .await
+                .expect("nothing to close");
+            assert!(closed.lock().await.is_empty());
+
+            send_notification(&state, "Due".to_string(), None, Some(tag.to_string()), true)
+                .await
+                .expect("Notify acknowledgement");
+            close_notification(&state, "mindwtr-reminder:task:b")
+                .await
+                .expect("other task");
+            close_notification(&state, tag).await.expect("closed");
+            close_notification(&state, tag)
+                .await
+                .expect("already closed");
+            assert_eq!(*closed.lock().await, vec![41]);
+
+            send_notification(
+                &state,
+                "Due again".to_string(),
+                None,
+                Some(tag.to_string()),
+                true,
+            )
+            .await
+            .expect("Notify acknowledgement");
+            let replaced: Vec<u32> = received
+                .lock()
+                .await
+                .iter()
+                .map(|one| one.replaces_id)
+                .collect();
+            assert_eq!(replaced, vec![0, 0]);
+        }
+
+        #[ignore = "requires an isolated session bus"]
+        #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
         async fn concurrent_reminders_with_the_same_tag_do_not_stack() {
             assert_isolated_session();
             let (_service, state, calls, received) =
@@ -438,12 +573,12 @@ mod imp {
             let tag = Some("mindwtr-reminder:task:concurrent".to_string());
 
             let (first, second) = tokio::join!(
-                send_notification(&state, "Due".to_string(), None, tag.clone()),
-                send_notification(&state, "Repeat".to_string(), None, tag.clone())
+                send_notification(&state, "Due".to_string(), None, tag.clone(), false),
+                send_notification(&state, "Repeat".to_string(), None, tag.clone(), false)
             );
             first.expect("first concurrent Notify acknowledgement");
             second.expect("second concurrent Notify acknowledgement");
-            send_notification(&state, "Next repeat".to_string(), None, tag)
+            send_notification(&state, "Next repeat".to_string(), None, tag, false)
                 .await
                 .expect("subsequent Notify acknowledgement");
 
@@ -469,6 +604,7 @@ mod imp {
                 "Private title".to_string(),
                 Some("Private body".to_string()),
                 None,
+                false,
             )
             .await
             .expect_err("mock daemon rejects Notify");
@@ -485,7 +621,7 @@ mod imp {
             let state =
                 LinuxNotificationState::for_test(unique_service_name(), Duration::from_secs(1));
 
-            let error = send_notification(&state, "Reminder".to_string(), None, None)
+            let error = send_notification(&state, "Reminder".to_string(), None, None, false)
                 .await
                 .expect_err("no service owns the test name");
 
@@ -500,7 +636,7 @@ mod imp {
                 mock_service(MockBehavior::Delay(Duration::from_millis(200))).await;
             state.delivery_timeout = Duration::from_millis(20);
 
-            let error = send_notification(&state, "Reminder".to_string(), None, None)
+            let error = send_notification(&state, "Reminder".to_string(), None, None, false)
                 .await
                 .expect_err("mock acknowledgement is delayed past the bound");
             tokio::time::sleep(Duration::from_millis(50)).await;
@@ -521,9 +657,17 @@ mod imp {
         _title: String,
         _body: Option<String>,
         _tag: Option<String>,
+        _stays: bool,
+    ) -> Result<(), String> {
+        Err("unsupported_platform".to_string())
+    }
+
+    pub(crate) async fn close_notification(
+        _state: &LinuxNotificationState,
+        _tag: &str,
     ) -> Result<(), String> {
         Err("unsupported_platform".to_string())
     }
 }
 
-pub(crate) use imp::{send_notification, LinuxNotificationState};
+pub(crate) use imp::{close_notification, send_notification, LinuxNotificationState};

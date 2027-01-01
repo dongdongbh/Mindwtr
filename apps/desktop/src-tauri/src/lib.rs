@@ -371,8 +371,9 @@ async fn send_linux_notification(
     title: String,
     body: Option<String>,
     tag: Option<String>,
+    stays: bool,
 ) -> Result<(), String> {
-    linux_notification::send_notification(state.inner(), title, body, tag).await
+    linux_notification::send_notification(state.inner(), title, body, tag, stays).await
 }
 
 #[cfg(any(target_os = "windows", test))]
@@ -392,67 +393,130 @@ fn windows_toast_tag(tag: &str) -> String {
 }
 
 #[cfg(target_os = "windows")]
-fn show_windows_toast(
-    notifier: windows::core::Result<windows::UI::Notifications::ToastNotifier>,
-    title: &str,
-    body: Option<&str>,
-    tag: Option<&str>,
-) -> Result<(), String> {
+fn windows_toast_error(context: &str, error: windows::core::Error) -> String {
+    format!(
+        "{context}: {} (HRESULT 0x{:08X})",
+        error.message(),
+        error.code().0
+    )
+}
+
+#[cfg(target_os = "windows")]
+fn keep_windows_toast_until_closed(
+    xml: &windows::Data::Xml::Dom::XmlDocument,
+) -> windows::core::Result<()> {
     use windows::core::HSTRING;
-    use windows::Data::Xml::Dom::XmlDocument;
-    use windows::UI::Notifications::{
-        ToastNotification, ToastNotificationManager, ToastTemplateType,
-    };
 
-    let trimmed_title = title.trim();
-    if trimmed_title.is_empty() {
-        return Err("Notification title is required".to_string());
+    let toast = xml.DocumentElement()?;
+    toast.SetAttribute(&HSTRING::from("scenario"), &HSTRING::from("reminder"))?;
+    let dismiss = xml.CreateElement(&HSTRING::from("action"))?;
+    for (name, value) in [
+        ("activationType", "system"),
+        ("arguments", "dismiss"),
+        ("content", ""),
+    ] {
+        dismiss.SetAttribute(&HSTRING::from(name), &HSTRING::from(value))?;
     }
-    let trimmed_body = body.map(str::trim).unwrap_or("");
+    let actions = xml.CreateElement(&HSTRING::from("actions"))?;
+    actions.AppendChild(&dismiss)?;
+    toast.AppendChild(&actions)?;
+    Ok(())
+}
 
-    fn win_err(context: &str, error: windows::core::Error) -> String {
-        format!(
-            "{context}: {} (HRESULT 0x{:08X})",
-            error.message(),
-            error.code().0
-        )
-    }
+#[cfg(target_os = "windows")]
+fn windows_toast_xml(
+    title: &str,
+    body: &str,
+    stays: bool,
+) -> Result<windows::Data::Xml::Dom::XmlDocument, String> {
+    use windows::core::HSTRING;
+    use windows::UI::Notifications::{ToastNotificationManager, ToastTemplateType};
 
-    let xml: XmlDocument =
-        ToastNotificationManager::GetTemplateContent(ToastTemplateType::ToastText02)
-            .map_err(|error| win_err("Failed to load the toast template", error))?;
+    let xml = ToastNotificationManager::GetTemplateContent(ToastTemplateType::ToastText02)
+        .map_err(|error| windows_toast_error("Failed to load the toast template", error))?;
     let text_nodes = xml
         .GetElementsByTagName(&HSTRING::from("text"))
-        .map_err(|error| win_err("Failed to read the toast template text nodes", error))?;
+        .map_err(|error| {
+            windows_toast_error("Failed to read the toast template text nodes", error)
+        })?;
 
-    for (index, value) in [trimmed_title, trimmed_body].iter().enumerate() {
+    for (index, value) in [title, body].iter().enumerate() {
         if value.is_empty() {
             continue;
         }
         let node = text_nodes
             .GetAt(index as u32)
-            .map_err(|error| win_err("Failed to address a toast text node", error))?;
+            .map_err(|error| windows_toast_error("Failed to address a toast text node", error))?;
         let text = xml
             .CreateTextNode(&HSTRING::from(*value))
-            .map_err(|error| win_err("Failed to create a toast text node", error))?;
+            .map_err(|error| windows_toast_error("Failed to create a toast text node", error))?;
         node.AppendChild(&text)
-            .map_err(|error| win_err("Failed to fill a toast text node", error))?;
+            .map_err(|error| windows_toast_error("Failed to fill a toast text node", error))?;
     }
+    if stays {
+        keep_windows_toast_until_closed(&xml).map_err(|error| {
+            windows_toast_error("Failed to keep the toast on the screen", error)
+        })?;
+    }
+    Ok(xml)
+}
+
+#[cfg(target_os = "windows")]
+fn remove_windows_toast(app_id: &str, tag: &str) -> windows::core::Result<()> {
+    use windows::core::HSTRING;
+    use windows::UI::Notifications::ToastNotificationManager;
+
+    let history = ToastNotificationManager::History()?;
+    let tag = HSTRING::from(windows_toast_tag(tag.trim()));
+    let group = HSTRING::from(WINDOWS_TOAST_GROUP);
+    if install::current_package_family_name().is_some() {
+        history.RemoveGroupedTag(&tag, &group)
+    } else {
+        history.RemoveGroupedTagWithId(&tag, &group, &HSTRING::from(app_id))
+    }
+}
+
+#[cfg(target_os = "windows")]
+fn show_windows_toast(
+    notifier: windows::core::Result<windows::UI::Notifications::ToastNotifier>,
+    app_id: &str,
+    title: &str,
+    body: Option<&str>,
+    tag: Option<&str>,
+    stays: bool,
+) -> Result<(), String> {
+    use windows::core::HSTRING;
+    use windows::UI::Notifications::ToastNotification;
+
+    let trimmed_title = title.trim();
+    if trimmed_title.is_empty() {
+        return Err("Notification title is required".to_string());
+    }
+    let xml = windows_toast_xml(trimmed_title, body.map(str::trim).unwrap_or(""), stays)?;
 
     let toast = ToastNotification::CreateToastNotification(&xml)
-        .map_err(|error| win_err("Failed to create the toast", error))?;
+        .map_err(|error| windows_toast_error("Failed to create the toast", error))?;
     if let Some(tag) = tag.map(str::trim).filter(|tag| !tag.is_empty()) {
         toast
             .SetTag(&HSTRING::from(windows_toast_tag(tag)))
-            .map_err(|error| win_err("Failed to tag the toast", error))?;
+            .map_err(|error| windows_toast_error("Failed to tag the toast", error))?;
         toast
             .SetGroup(&HSTRING::from(WINDOWS_TOAST_GROUP))
-            .map_err(|error| win_err("Failed to group the toast", error))?;
+            .map_err(|error| windows_toast_error("Failed to group the toast", error))?;
+    }
+    let notifier = notifier
+        .map_err(|error| windows_toast_error("Failed to create the toast notifier", error))?;
+    if let Some(tag) = tag.filter(|_| stays) {
+        if let Err(error) = remove_windows_toast(app_id, tag) {
+            log::warn!(
+                "{}",
+                windows_toast_error("Failed to remove the previous toast", error)
+            );
+        }
     }
     notifier
-        .map_err(|error| win_err("Failed to create the toast notifier", error))?
         .Show(&toast)
-        .map_err(|error| win_err("Failed to show the toast", error))?;
+        .map_err(|error| windows_toast_error("Failed to show the toast", error))?;
     if tag.is_some_and(|tag| !tag.trim().is_empty()) {
         log::info!("Windows replacing reminder accepted extra.releaseCheck=v1.3.5/windows-reminder-replacement");
     }
@@ -462,9 +526,11 @@ fn show_windows_toast(
 #[cfg(target_os = "windows")]
 #[tauri::command]
 async fn send_windows_packaged_notification(
+    app: tauri::AppHandle,
     title: String,
     body: Option<String>,
     tag: Option<String>,
+    stays: bool,
 ) -> Result<(), String> {
     use windows::UI::Notifications::ToastNotificationManager;
 
@@ -473,9 +539,11 @@ async fn send_windows_packaged_notification(
     }
     show_windows_toast(
         ToastNotificationManager::CreateToastNotifier(),
+        &app.config().identifier,
         &title,
         body.as_deref(),
         tag.as_deref(),
+        stays,
     )
 }
 
@@ -485,6 +553,7 @@ async fn send_windows_packaged_notification(
     _title: String,
     _body: Option<String>,
     _tag: Option<String>,
+    _stays: bool,
 ) -> Result<(), String> {
     Err("Windows packaged notifications are only available on Windows".to_string())
 }
@@ -496,6 +565,7 @@ async fn send_replacing_notification(
     title: String,
     body: Option<String>,
     tag: String,
+    stays: bool,
 ) -> Result<(), String> {
     use windows::core::HSTRING;
     use windows::UI::Notifications::ToastNotificationManager;
@@ -514,9 +584,11 @@ async fn send_replacing_notification(
     let app_id = HSTRING::from(app.config().identifier.as_str());
     show_windows_toast(
         ToastNotificationManager::CreateToastNotifierWithId(&app_id),
+        &app.config().identifier,
         &title,
         body.as_deref(),
         Some(&tag),
+        stays,
     )
 }
 
@@ -573,6 +645,22 @@ async fn send_replacing_notification(
     _tag: String,
 ) -> Result<(), String> {
     Err("unsupported_platform".to_string())
+}
+
+#[cfg(not(target_os = "windows"))]
+#[tauri::command]
+async fn close_reminder_notification(
+    state: tauri::State<'_, LinuxNotificationState>,
+    tag: String,
+) -> Result<(), String> {
+    linux_notification::close_notification(state.inner(), &tag).await
+}
+
+#[cfg(target_os = "windows")]
+#[tauri::command]
+async fn close_reminder_notification(app: tauri::AppHandle, tag: String) -> Result<(), String> {
+    remove_windows_toast(&app.config().identifier, &tag)
+        .map_err(|error| windows_toast_error("Failed to close the toast", error))
 }
 
 #[cfg(target_os = "macos")]
@@ -2642,6 +2730,7 @@ pub fn run() {
             send_linux_notification,
             send_windows_packaged_notification,
             send_replacing_notification,
+            close_reminder_notification,
             get_local_api_server_status,
             set_local_api_server_config,
             get_mcp_server_status,
@@ -2716,6 +2805,30 @@ mod tests {
             .expect("system clock should be after unix epoch")
             .as_nanos();
         std::env::temp_dir().join(format!("mindwtr-{name}-{}-{nanos}", std::process::id()))
+    }
+
+    #[cfg(target_os = "windows")]
+    #[test]
+    fn only_a_staying_toast_is_a_reminder_with_a_dismiss_button() {
+        let staying = windows_toast_xml("Call <the> bank", "Due now", true)
+            .and_then(|xml| xml.GetXml().map_err(|error| error.message()))
+            .expect("staying toast")
+            .to_string();
+        assert!(staying.contains(r#"scenario="reminder""#), "{staying}");
+        assert!(
+            staying.contains(r#"<actions><action activationType="system" arguments="dismiss" content=""/></actions></toast>"#),
+            "{staying}"
+        );
+        assert!(staying.contains("Call &lt;the&gt; bank"), "{staying}");
+
+        let short = windows_toast_xml("Call the bank", "", false)
+            .and_then(|xml| xml.GetXml().map_err(|error| error.message()))
+            .expect("short toast")
+            .to_string();
+        assert!(
+            !short.contains("scenario") && !short.contains("actions"),
+            "{short}"
+        );
     }
 
     #[test]

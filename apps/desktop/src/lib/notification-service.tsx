@@ -5,6 +5,7 @@ import {
     type DigestSchedule,
     getDailyDigestSummary,
     getDigestSchedule,
+    getDueReminderRepeatTimes,
     getReminderNotificationTag,
     getTaskReminderNotificationTag,
     getTaskReminderPlan,
@@ -36,6 +37,8 @@ type NotificationResult = 'sent' | 'refused' | 'maybe-shown';
 const deliveredReminders = new Map<string, number>();
 const refusedReminders = new Map<string, { fireAt: number; tries: number }>();
 const advanceObservedByTask = new Set<string>();
+const stayingReminders = new Map<string, number>();
+const stayingWebNotifications = new Map<string, Notification>();
 const digestSentOnByKind = new Map<'morning' | 'evening', string>();
 let weeklyReviewSentOnDate: string | null = null;
 let weeklyReviewShownOnDate: string | null = null;
@@ -338,7 +341,7 @@ function classifyLinuxNotificationError(error: unknown): string {
 }
 
 
-async function handleLinuxNotification(title: string, body?: string, tag?: string): Promise<NotificationResult | null> {
+async function handleLinuxNotification(title: string, body: string | undefined, tag: string | undefined, stays: boolean): Promise<NotificationResult | null> {
     if (!isTauriRuntime() || (!isLinuxRuntime() && !isFlatpakRuntime())) return null;
 
     const flatpak = isFlatpakRuntime();
@@ -350,6 +353,7 @@ async function handleLinuxNotification(title: string, body?: string, tag?: strin
             title,
             body: body?.trim() ? body : undefined,
             tag,
+            stays,
         });
         void logInfo('Linux desktop notification submitted', {
             scope: 'notification',
@@ -374,7 +378,7 @@ async function handleLinuxNotification(title: string, body?: string, tag?: strin
 }
 
 
-async function sendWindowsPackagedNotification(title: string, body?: string, tag?: string): Promise<boolean> {
+async function sendWindowsPackagedNotification(title: string, body: string | undefined, tag: string | undefined, stays: boolean): Promise<boolean> {
     if (!isTauriRuntime() || !isWindowsRuntime()) return false;
 
     try {
@@ -382,6 +386,7 @@ async function sendWindowsPackagedNotification(title: string, body?: string, tag
             title,
             body: body?.trim() ? body : undefined,
             tag,
+            stays,
         });
         return true;
     } catch (error) {
@@ -391,7 +396,7 @@ async function sendWindowsPackagedNotification(title: string, body?: string, tag
 }
 
 
-async function sendReplacingNotification(title: string, body: string | undefined, tag: string): Promise<boolean> {
+async function sendReplacingNotification(title: string, body: string | undefined, tag: string, stays: boolean): Promise<boolean> {
     if (!isTauriRuntime() || (!isMacRuntime() && !isWindowsRuntime())) return false;
 
     try {
@@ -399,6 +404,7 @@ async function sendReplacingNotification(title: string, body: string | undefined
             title,
             body: body?.trim() ? body : undefined,
             tag,
+            stays,
         });
         return true;
     } catch (error) {
@@ -408,22 +414,22 @@ async function sendReplacingNotification(title: string, body: string | undefined
 }
 
 
-async function sendNotification(title: string, body?: string, tag?: string): Promise<NotificationResult> {
+async function sendNotification(title: string, body?: string, tag?: string, stays = false): Promise<NotificationResult> {
 
 
     if (isAppLocked()) {
         title = resolveI18nText(getTranslator(getCurrentLanguage()), 'appLock.lockedReminder', { fallback: 'Mindwtr reminder' });
         body = undefined;
     }
-    const linuxSent = await handleLinuxNotification(title, body, tag);
+    const linuxSent = await handleLinuxNotification(title, body, tag, stays);
     if (linuxSent !== null) return linuxSent;
 
-    if (await sendWindowsPackagedNotification(title, body, tag)) {
+    if (await sendWindowsPackagedNotification(title, body, tag, stays)) {
         logNotificationSent('windows-packaged');
         return 'sent';
     }
 
-    if (tag && await sendReplacingNotification(title, body, tag)) {
+    if (tag && await sendReplacingNotification(title, body, tag, stays)) {
         logNotificationSent('replacing');
         return 'sent';
     }
@@ -442,8 +448,9 @@ async function sendNotification(title: string, body?: string, tag?: string): Pro
     if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
         try {
 
-            const options = { ...(body ? { body } : {}), ...(tag ? { tag, renotify: true } : {}) } as NotificationOptions;
-            new Notification(title, Object.keys(options).length > 0 ? options : undefined);
+            const options = { ...(body ? { body } : {}), ...(tag ? { tag, renotify: true } : {}), ...(stays ? { requireInteraction: true } : {}) } as NotificationOptions;
+            const shown = new Notification(title, Object.keys(options).length > 0 ? options : undefined);
+            if (tag && stays) stayingWebNotifications.set(tag, shown);
             logNotificationSent('web');
             return 'sent';
         } catch (error) {
@@ -453,6 +460,54 @@ async function sendNotification(title: string, body?: string, tag?: string): Pro
     return 'refused';
 }
 
+
+function repeatingDueTime(task: Task | undefined, settings: NotificationSettings): number | null {
+    if (!task) return null;
+    const repeats = getDueReminderRepeatTimes(task, {
+        includeDueDate: areDueDateRemindersEnabled(settings),
+        taskReminderDefault: settings.taskReminderDefault,
+        dateOnlyDueReminderTime: settings.dateOnlyDueReminderTime,
+    }).length > 0;
+    return repeats ? resolveTaskReminderDate(task.dueDate, settings.dateOnlyDueReminderTime)?.getTime() ?? null : null;
+}
+
+async function closeStayingReminder(taskId: string): Promise<void> {
+    const tag = getTaskReminderNotificationTag(taskId);
+    const webNotification = stayingWebNotifications.get(tag);
+    const closesNatively = isTauriRuntime() && (isWindowsRuntime() || (isLinuxRuntime() && !isFlatpakRuntime()));
+    if (!webNotification && !closesNatively) return;
+    try {
+        stayingWebNotifications.delete(tag);
+        if (webNotification) webNotification.close();
+        else await invokeNative('close_reminder_notification', { tag });
+        void logInfo('Reminder closed because its task changed', { scope: 'notification', force: true, extra: {
+            releaseCheck: 'v1.4.2/staying-reminder',
+            outcome: 'closed',
+        } });
+    } catch (error) {
+        logNotificationFailed('close-reminder', error);
+    }
+}
+
+function closeFinishedReminders(): void {
+    if (stayingReminders.size === 0) return;
+    const { tasks, settings } = useTaskStore.getState();
+    for (const [taskId, dueAt] of stayingReminders) {
+        if (repeatingDueTime(tasks.find((task) => task.id === taskId), settings) === dueAt) continue;
+        stayingReminders.delete(taskId);
+        void closeStayingReminder(taskId);
+    }
+}
+
+async function sendStayingReminder(title: string, body: string, taskId: string, dueAt: number): Promise<NotificationResult> {
+    const result = await sendNotification(title, body, getTaskReminderNotificationTag(taskId), true);
+    if (result !== 'refused' && started) stayingReminders.set(taskId, dueAt);
+    void logInfo('Reminder asked to stay until closed', { scope: 'notification', force: true, extra: {
+        releaseCheck: 'v1.4.2/staying-reminder',
+        outcome: result,
+    } });
+    return result;
+}
 
 function logReminderFired(kind: 'due-repeat' | 'task' | 'project', fireAt: string): void {
     void logInfo('Desktop reminder fired', {
@@ -507,6 +562,7 @@ function checkDueAndNotify(afterStart = false) {
     const now = new Date();
     const { tasks, projects, settings } = useTaskStore.getState();
     observeDateOnlyPreferences(settings, now.getTime());
+    closeFinishedReminders();
 
     const dateKey = localDateKey(now);
     const lang = getCurrentLanguage();
@@ -539,7 +595,7 @@ function checkDueAndNotify(afterStart = false) {
         if (!reminder) return;
         pending.push({ reminder, entityId: task.id, fireAt: repeat.scheduledAt, deliver: async () => {
             logReminderFired('due-repeat', repeat.scheduledAt.toISOString());
-            const result = await sendNotification(task.title, buildDesktopTaskNotificationBody(task, 'due-repeat', tr), getTaskReminderNotificationTag(task.id));
+            const result = await sendStayingReminder(task.title, buildDesktopTaskNotificationBody(task, 'due-repeat', tr), task.id, repeatingDueTime(task, settings) ?? 0);
             if (result === 'sent' && repeat.dateOnly) void logInfo('Date-only reminder delivered', { scope: 'notifications', force: true,
                 extra: { releaseCheck: 'v1.3.9/date-only-reminders', outcome: 'delivered' } });
             return result;
@@ -590,7 +646,9 @@ function checkDueAndNotify(afterStart = false) {
             if (!reminder) continue;
             pending.push({ reminder, entityId: taskId, fireAt: request.fireAt, deliver: async () => {
                 logReminderFired('task', fireIso);
-                const result = await sendNotification(request.title, request.message, getReminderNotificationTag(request.key));
+                const result = repeatingDueTime(tasksById.get(taskId), settings) === request.fireAt.getTime()
+                    ? await sendStayingReminder(request.title, request.message, taskId, request.fireAt.getTime())
+                    : await sendNotification(request.title, request.message, getReminderNotificationTag(request.key));
                 if (result === 'sent' && request.data.dateOnly === 'true') void logInfo('Date-only reminder delivered', { scope: 'notifications', force: true,
                     extra: { releaseCheck: 'v1.3.9/date-only-reminders', outcome: 'delivered' } });
                 if (result === 'sent' && request.data.reminderSelection) void logInfo('Selective task reminder delivered', { scope: 'notifications', force: true,
@@ -721,6 +779,7 @@ export async function startDesktopNotifications() {
             if (state.lastDataChangeAt === prevState.lastDataChangeAt
                 && !shouldRescheduleReminderAlarms(state, prevState)) return;
             observeDateOnlyPreferences(state.settings, Date.now());
+            closeFinishedReminders();
             if (checkDebounceTimer) {
                 clearTimeout(checkDebounceTimer);
             }
@@ -776,6 +835,8 @@ export function stopDesktopNotifications() {
     deliveredReminders.clear();
     refusedReminders.clear();
     advanceObservedByTask.clear();
+    stayingReminders.clear();
+    stayingWebNotifications.clear();
     lastPollAt = null;
     remembersChecks = false;
     previousCheck = null;
