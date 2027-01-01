@@ -84,6 +84,8 @@ jobs:
               raise SystemExit(f"Expected exactly one matching flight; found {len(matches)}.")
           flight_id = str(uuid.UUID(matches[0]["flightId"]))
           print(f"MSSTORE_FLIGHT_ID={flight_id}")
+          for field in ("pendingFlightSubmission", "lastPublishedFlightSubmission"):
+              print(f"{field}={(matches[0].get(field) or {}).get('id', 'none')}")
           with open(os.environ["GITHUB_OUTPUT"], "a") as output:
               output.write(f"flight_id={flight_id}\n")
           with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:

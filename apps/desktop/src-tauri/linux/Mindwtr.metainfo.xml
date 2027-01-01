@@ -88,32 +88,30 @@
   <url type="bugtracker">https://github.com/dongdongbh/Mindwtr/issues</url>
   <url type="vcs-browser">https://github.com/dongdongbh/Mindwtr</url>
   <releases>
-    <release version="1.4.2-rc.1" date="2026-12-30">
-      <url type="details">https://github.com/dongdongbh/Mindwtr/releases/tag/v1.4.2-rc.1</url>
+    <release version="1.4.2-rc.2" date="2027-01-01">
+      <url type="details">https://github.com/dongdongbh/Mindwtr/releases/tag/v1.4.2-rc.2</url>
       <description>
-        <p>Mindwtr 1.4.2-rc.1 fixes problems found in 1.4.1, adds features that you asked for and includes security fixes.</p>
-        <p xml:lang="de">Mindwtr 1.4.2-rc.1 behebt Probleme aus 1.4.1, bringt gewünschte Funktionen und enthält Sicherheitskorrekturen.</p>
+        <p>Mindwtr 1.4.2-rc.2 fixes problems found in the first test version, mostly in sync and attached files, and adds a few small features.</p>
+        <p xml:lang="de">Mindwtr 1.4.2-rc.2 behebt Probleme aus der ersten Testversion, vor allem bei Synchronisierung und angehängten Dateien, und bringt einige kleine Funktionen.</p>
         <ul>
-          <li>Keep working when the system password store does not answer, and see the window load again after a WebKit crash.</li>
-          <li xml:lang="de">Weiterarbeiten, wenn der Passwortspeicher des Systems nicht antwortet; nach einem WebKit-Absturz lädt das Fenster neu.</li>
-          <li>Transcribe recordings on this device on ARM computers with an ordinary processor.</li>
-          <li xml:lang="de">Aufnahmen auch auf ARM-Computern mit gewöhnlichem Prozessor auf diesem Gerät transkribieren.</li>
-          <li>See what each choice does when the sync file and this computer both changed, and what a restore deletes on your other devices.</li>
-          <li xml:lang="de">Sehen, was jede Auswahl bewirkt, wenn Sync-Datei und dieser Computer beide geändert wurden, und was eine Wiederherstellung auf deinen anderen Geräten löscht.</li>
-          <li>Sync again after you correct a wrong clock, and keep your Archive when the clock was far ahead.</li>
-          <li xml:lang="de">Nach dem Korrigieren einer falschen Uhr wieder synchronisieren und das Archiv behalten, wenn die Uhr weit vorging.</li>
-          <li>Keep sync encryption on when the encrypted library is missing from the sync location, and connect Dropbox more reliably.</li>
-          <li xml:lang="de">Die Sync-Verschlüsselung bleibt an, wenn die verschlüsselte Bibliothek am Sync-Ziel fehlt, und die Verbindung mit Dropbox ist zuverlässiger.</li>
-          <li>Test a network proxy before you save it.</li>
-          <li xml:lang="de">Einen Netzwerk-Proxy testen, bevor du ihn speicherst.</li>
-          <li>Rename or move projects in the Weekly Review, group lists by due date, and hide later steps in Contexts.</li>
-          <li xml:lang="de">Projekte in der Wochendurchsicht umbenennen oder verschieben, Listen nach Fälligkeit gruppieren und spätere Schritte in Kontexten ausblenden.</li>
-          <li>Open links to other apps after a question, and open a task for editing with Ctrl+Enter.</li>
-          <li xml:lang="de">Links zu anderen Apps nach einer Rückfrage öffnen und eine Aufgabe mit Strg+Enter bearbeiten.</li>
-          <li>See more tasks on the screen with the Compact and Condensed density, which now reach every view.</li>
-          <li xml:lang="de">Mit der Dichte „Kompakt“ oder „Verdichtet“ mehr Aufgaben auf dem Bildschirm sehen; sie gilt jetzt in jeder Ansicht.</li>
-          <li>Undo a quick date change, and keep your own task order in a saved filter.</li>
-          <li xml:lang="de">Eine schnelle Datumsänderung rückgängig machen und in einem gespeicherten Filter eine eigene Reihenfolge behalten.</li>
+          <li>See all your areas in their own section of the sidebar, and click one to see only that area.</li>
+          <li xml:lang="de">Alle Bereiche in einem eigenen Abschnitt der Seitenleiste sehen und mit einem Klick nur einen Bereich anzeigen.</li>
+          <li>Find tasks faster: search results show the project of each task.</li>
+          <li xml:lang="de">Aufgaben schneller finden: Suchergebnisse zeigen das Projekt jeder Aufgabe.</li>
+          <li>Keep the people in your list when two devices add the same name.</li>
+          <li xml:lang="de">Personen bleiben in der Liste, wenn zwei Geräte denselben Namen hinzufügen.</li>
+          <li>Use sync encryption with a WebDAV address that ends in a file name of your own.</li>
+          <li xml:lang="de">Die Sync-Verschlüsselung funktioniert auch mit einer WebDAV-Adresse, die mit einem eigenen Dateinamen endet.</li>
+          <li>See a message when the sync folder is missing, instead of a new empty folder.</li>
+          <li xml:lang="de">Eine Meldung sehen, wenn der Sync-Ordner fehlt, statt eines neuen leeren Ordners.</li>
+          <li>Get attached files that stayed missing after you set up sync on a device.</li>
+          <li xml:lang="de">Angehängte Dateien erhalten, die nach dem Einrichten der Synchronisierung auf einem Gerät fehlten.</li>
+          <li>Return to the view where you were after Save &amp; edit in Quick Add, and close the date panel with a double click or Enter.</li>
+          <li xml:lang="de">Nach „Speichern und bearbeiten“ in der Schnelleingabe zur vorherigen Ansicht zurückkehren und das Datumsfeld mit Doppelklick oder Enter schließen.</li>
+          <li>Keep getting reminders after an unusual message from another program on the desktop session.</li>
+          <li xml:lang="de">Weiter Erinnerungen erhalten, auch nach einer ungewöhnlichen Nachricht eines anderen Programms in der Sitzung.</li>
+          <li>See more settings on one screen with the Compact and Condensed density.</li>
+          <li xml:lang="de">Mit der Dichte „Kompakt“ oder „Verdichtet“ mehr Einstellungen auf einem Bildschirm sehen.</li>
         </ul>
       </description>
     </release>
