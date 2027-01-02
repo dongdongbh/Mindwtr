@@ -1920,6 +1920,7 @@ export const arOverrides: Record<string, string> = {
         'settings.importDiagnostics.unmappedDate': "تعذّرت قراءة {{count}} من التواريخ واستُبعدت.",
         'settings.importDiagnostics.unmappedStatus': "استُبدلت {{count}} من قيم الحالة غير المعروفة بقيمة افتراضية آمنة.",
         'settings.importDiagnostics.unsupportedRecurrence': "تم الاحتفاظ بـ {{count}} من قواعد التكرار غير المدعومة كملاحظات.",
+        'settings.importDiagnostics.unusableFlow': "تعذّر استخدام {{count}} من القيم في الأعمدة Project Flow Mode, Sequential Scope, Section Flow Mode.",
         'settings.syncRemoteBusy': 'يزامن جهاز آخر الآن. سيعيد Mindwtr المحاولة تلقائيًا.',
         'settings.syncRemoteCleanupDeferred': 'انتهت المزامنة. يبقى قفل مؤقت في موقع المزامنة وتنتهي صلاحيته تلقائيًا. لا تحتاج إلى فعل أي شيء.',
         'settings.syncAttachmentWriteDeferred': 'تعذّرت مزامنة بعض المرفقات. استعد الملفات المفقودة أو أزل تلك المرفقات، ثم أعد المزامنة.',

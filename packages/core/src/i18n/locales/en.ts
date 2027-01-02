@@ -3422,6 +3422,7 @@ const labels = {
         'settings.importDiagnostics.unmappedStatus': "{{count}} unknown status value(s) were replaced with a safe default.",
         "settings.importDiagnostics.unsupportedTextEncoding": "Mindwtr could not read this file. Save it as UTF-8 CSV and try again.",
         'settings.importDiagnostics.unsupportedRecurrence': "{{count}} unsupported repeat rule(s) were kept as notes.",
+        'settings.importDiagnostics.unusableFlow': "{{count}} value(s) in the columns Project Flow Mode, Sequential Scope, Section Flow Mode could not be used.",
         'settings.syncRemoteBusy': 'Another device is syncing right now. Mindwtr will try again by itself.',
         'settings.syncRemoteCleanupDeferred': 'Sync finished. A temporary lock stays at the sync location and expires by itself. You do not need to do anything.',
         'settings.syncAttachmentWriteDeferred': 'Some attachments could not sync. Restore the missing files or remove those attachments, then sync again.',

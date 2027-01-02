@@ -1440,4 +1440,103 @@ describe('mindwtr csv import', () => {
             expect(result.warnings).toEqual(['Imported area "systems & TOOLS" was renamed to "systems & TOOLS (Mindwtr CSV)" to avoid a name conflict.']);
         });
     });
+
+    describe('flow columns (#1742, #1743)', () => {
+        const HEADER = 'Title,Project,Section,Project Flow Mode,Sequential Scope,Section Flow Mode';
+        const importRows = (...rows: string[]) => {
+            const parsed = parseMindwtrCsvImportSource({ fileName: 'plan.csv', text: [HEADER, ...rows].join('\n') });
+            return { warnings: parsed.warnings, data: applyMindwtrCsvImport(mockAppData(), parsed.parsedData!).data };
+        };
+        const unusable = (count: number, locations: string) => (
+            `${count} ${count === 1 ? 'flow value was' : 'flow values were'} ignored. [csv-locations=${locations}; omitted=0]`
+        );
+
+        it('reads each value without regard to case, spaces and hyphens', () => {
+            const { data, warnings } = importRows(
+                'a,One,,PER-SECTION,,',
+                'b,Two,,Sequential,Within Sections,',
+                'c,Three,,sequential,across-sections,',
+                'd,Four,,Parallel,,',
+                'e,One,Review,,,SEQUENTIAL',
+                'f,One,Design,,,parallel',
+            );
+
+            expect(warnings).toEqual([]);
+            expect(data.projects.map(({ title, isSequential, perSectionFlow, sequentialScope }) => (
+                { title, isSequential, perSectionFlow, sequentialScope }
+            ))).toEqual([
+                { title: 'One', isSequential: false, perSectionFlow: true, sequentialScope: undefined },
+                { title: 'Two', isSequential: true, perSectionFlow: undefined, sequentialScope: 'section' },
+                { title: 'Three', isSequential: true, perSectionFlow: undefined, sequentialScope: 'project' },
+                { title: 'Four', isSequential: false, perSectionFlow: undefined, sequentialScope: undefined },
+            ]);
+            expect(data.sections.map(({ title, isSequential }) => ({ title, isSequential }))).toEqual([
+                { title: 'Review', isSequential: true },
+                { title: 'Design', isSequential: false },
+            ]);
+        });
+
+        it('writes no flow fields when the cells are empty', () => {
+            const { data, warnings } = importRows('a,One,Review,,,');
+
+            expect(warnings).toEqual([]);
+            for (const field of ['isSequential', 'perSectionFlow', 'sequentialScope']) expect(data.projects[0]).not.toHaveProperty(field);
+            expect(data.sections[0]).not.toHaveProperty('isSequential');
+        });
+
+        it('takes the value from any row of the project or section', () => {
+            const { data, warnings } = importRows('a,One,Review,,within sections,', 'b,One,Review,sequential,,sequential');
+
+            expect(warnings).toEqual([]);
+            expect(data.projects[0]).toMatchObject({ isSequential: true, sequentialScope: 'section' });
+            expect(data.sections[0].isSequential).toBe(true);
+        });
+
+        it('ignores values it cannot use and names their cells', () => {
+            expect(importRows('a,One,,sometimes,,').warnings).toEqual([unusable(1, '0:2:4')]);
+            expect(importRows('a,,,sequential,,').warnings).toEqual([unusable(1, '0:2:4')]);
+            expect(importRows('a,One,,,,sequential').warnings).toEqual([unusable(1, '0:2:6')]);
+            expect(importRows('a,One,,sequential,nowhere,').warnings).toEqual([unusable(1, '0:2:5')]);
+            expect(importRows('a,One,,parallel,within sections,').warnings).toEqual([unusable(1, '0:2:5')]);
+        });
+
+        it('keeps the first of two different values for one project, scope or section', () => {
+            const { data, warnings } = importRows(
+                'a,One,Review,sequential,within sections,sequential',
+                'b,One,Review,parallel,across sections,parallel',
+            );
+
+            expect(warnings).toEqual([unusable(3, '0:3:4,0:3:5,0:3:6')]);
+            expect(data.projects[0]).toMatchObject({ isSequential: true, sequentialScope: 'section' });
+            expect(data.sections[0].isSequential).toBe(true);
+        });
+
+        it('does not change a project or section that already exists', () => {
+            const first = importRows('a,One,Review,sequential,,sequential').data;
+            const parsed = parseMindwtrCsvImportSource({ fileName: 'other.csv', text: `${HEADER}\nz,One,Review,parallel,,parallel` });
+            const { data } = applyMindwtrCsvImport(first, parsed.parsedData!);
+
+            expect(data.tasks).toHaveLength(2);
+            expect(data.projects).toEqual(first.projects);
+            expect(data.sections).toEqual(first.sections);
+        });
+
+        it('reads the values of all files in a ZIP', () => {
+            const file = (row: string) => strToU8(`${HEADER}\n${row}`);
+            const parsed = parseMindwtrCsvImportSource({
+                fileName: 'plan.zip',
+                bytes: zipSync({ 'a.csv': file('a,One,Review,,,'), 'b.csv': file('b,One,Review,per section,,sequential') }),
+            });
+            const { data } = applyMindwtrCsvImport(mockAppData(), parsed.parsedData!);
+
+            expect(data.projects[0].perSectionFlow).toBe(true);
+            expect(data.sections[0].isSequential).toBe(true);
+        });
+
+        it('shows the ignored values in the language of the app', () => {
+            const [diagnostic] = createImportDiagnostics(importRows('a,One,,sometimes,,').warnings, 'warning');
+
+            expect(diagnostic).toEqual({ code: 'unusable-flow', params: { count: 1, locations: '0:2:4', omittedLocations: 0 }, severity: 'warning' });
+        });
+    });
 });

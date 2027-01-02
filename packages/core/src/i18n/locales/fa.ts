@@ -3375,6 +3375,7 @@ export const faOverrides: Record<string, string> = {
         'settings.importDiagnostics.unmappedStatus': "{{count}} مقدار وضعیت ناشناخته با پیش‌فرض امن جایگزین شد.",
         "settings.importDiagnostics.unsupportedTextEncoding": "Mindwtr نتوانست این فایل را بخواند. آن را به‌صورت UTF-8 CSV ذخیره کنید و دوباره تلاش کنید.",
         'settings.importDiagnostics.unsupportedRecurrence': "{{count}} قانون تکرار پشتیبانی‌نشده به‌صورت یادداشت نگه داشته شد.",
+        'settings.importDiagnostics.unusableFlow': "{{count}} مقدار در ستون‌های Project Flow Mode, Sequential Scope, Section Flow Mode قابل استفاده نبود.",
         'settings.syncRemoteBusy': 'دستگاه دیگری اکنون در حال همگام‌سازی است. Mindwtr خودش دوباره تلاش می‌کند.',
         'settings.syncRemoteCleanupDeferred': 'همگام‌سازی تمام شد. یک قفل موقت در محل همگام‌سازی می‌ماند و خودش منقضی می‌شود. نیازی به انجام کاری نیست.',
         'settings.syncAttachmentWriteDeferred': 'برخی پیوست‌ها همگام‌سازی نشدند. فایل‌های گم‌شده را بازیابی یا آن پیوست‌ها را حذف کنید، سپس دوباره همگام‌سازی کنید.',

@@ -3379,6 +3379,7 @@ export const idOverrides: Record<string, string> = {
     'settings.importDiagnostics.unmappedStatus': "{{count}} nilai status yang tidak dikenal diganti dengan bawaan yang aman.",
     "settings.importDiagnostics.unsupportedTextEncoding": "Mindwtr tidak dapat membaca file ini. Simpan sebagai CSV UTF-8 lalu coba lagi.",
     'settings.importDiagnostics.unsupportedRecurrence': "{{count}} aturan pengulangan yang tidak didukung disimpan sebagai catatan.",
+    'settings.importDiagnostics.unusableFlow': "{{count}} nilai di kolom Project Flow Mode, Sequential Scope, Section Flow Mode tidak dapat digunakan.",
     'settings.syncRemoteBusy': 'Perangkat lain sedang menyinkronkan saat ini. Mindwtr akan mencoba lagi sendiri.',
     'settings.syncRemoteCleanupDeferred': 'Sinkronisasi selesai. Kunci sementara masih ada di lokasi sinkronisasi dan akan kedaluwarsa sendiri. Anda tidak perlu melakukan apa pun.',
     'settings.syncAttachmentWriteDeferred': 'Beberapa lampiran tidak dapat disinkronkan. Pulihkan file yang hilang atau hapus lampiran tersebut, lalu sinkronkan lagi.',

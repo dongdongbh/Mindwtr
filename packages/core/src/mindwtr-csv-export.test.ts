@@ -5,6 +5,7 @@ import { MINDWTR_CSV_COLUMNS, MINDWTR_CSV_KNOWN_COLUMNS } from './mindwtr-csv-co
 import { applyMindwtrCsvImport, parseMindwtrCsvImportSource } from './mindwtr-csv-import';
 import { normalizeContextName } from './import-source-reader';
 import { createNextRecurringTask } from './recurrence';
+import { getProjectFlowMode } from './task-utils';
 import type { AppData, Project, Recurrence, Section, Task } from './types';
 
 const task = (overrides: Partial<Task> = {}): Task => ({
@@ -119,6 +120,36 @@ describe('serializeMindwtrCsv', () => {
         const csv = serializeMindwtrCsv(appData({ tasks: [task({ priority })] }));
 
         expect(reimport(csv).tasks[0].priority).toBe(priority);
+    });
+
+    it.each([
+        { mode: 'parallel', flow: {}, cells: 'parallel,,parallel' },
+        { mode: 'sequential', flow: { isSequential: true }, cells: 'sequential,across sections,parallel' },
+        { mode: 'sequential within sections', flow: { isSequential: true, sequentialScope: 'section' }, cells: 'sequential,within sections,parallel' },
+        { mode: 'per section', flow: { isSequential: false, perSectionFlow: true }, cells: 'per section,,sequential', sectionFlow: true },
+    ] as const)('round-trips the flow of a project: $mode (#1742, #1743)', ({ flow, cells, ...rest }) => {
+        const sectionFlow = 'sectionFlow' in rest;
+        const source = appData({
+            tasks: [task({ projectId: 'project-1', sectionId: 'section-1' })],
+            projects: [project(flow)],
+            sections: [{
+                id: 'section-1', projectId: 'project-1', title: 'Drafts', order: 0, isSequential: sectionFlow,
+                createdAt: '2026-08-01T00:00:00.000Z', updatedAt: '2026-08-01T00:00:00.000Z',
+            }],
+        });
+        const csv = serializeMindwtrCsv(source);
+        const parsed = parseMindwtrCsvImportSource({ fileName: 'export.csv', text: csv });
+        const imported = applyMindwtrCsvImport(appData(), parsed.parsedData!).data;
+
+        expect(csv.split('\n')[1].endsWith(`,${cells}`)).toBe(true);
+        expect(parsed.warnings).toEqual([]);
+        expect(getProjectFlowMode(imported.projects[0])).toBe(getProjectFlowMode(source.projects[0]));
+        expect(imported.projects[0].sequentialScope ?? 'project').toBe(source.projects[0].sequentialScope ?? 'project');
+        expect(imported.sections[0].isSequential ?? false).toBe(sectionFlow);
+    });
+
+    it('leaves the flow cells empty for a task without a project', () => {
+        expect(serializeMindwtrCsv(appData({ tasks: [task()] })).endsWith(',,,')).toBe(true);
     });
 
     it('round-trips the waiting-since date of a waiting task', () => {

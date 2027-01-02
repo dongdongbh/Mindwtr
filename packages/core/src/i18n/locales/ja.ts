@@ -3414,6 +3414,7 @@ export const jaOverrides: Record<string, string> = {
         'settings.importDiagnostics.unmappedStatus': '不明なステータス{{count}}件を安全な既定値に置き換えました。',
         "settings.importDiagnostics.unsupportedTextEncoding": "Mindwtr はこのファイルを読み取れませんでした。UTF-8 の CSV で保存してやり直してください。",
         'settings.importDiagnostics.unsupportedRecurrence': '対応していない繰り返しルール{{count}}件は、メモとして残しました。',
+        'settings.importDiagnostics.unusableFlow': "Project Flow Mode, Sequential Scope, Section Flow Mode 列の値のうち{{count}}件は使用できませんでした。",
         'settings.syncRemoteBusy': '今別の端末が同期中です。Mindwtr が自動で再試行します。',
         'settings.syncRemoteCleanupDeferred': '同期が完了しました。同期先に一時ロックが残っていますが、自動で期限切れになります。何もしなくて構いません。',
         'settings.syncAttachmentWriteDeferred': '一部の添付ファイルを同期できませんでした。不足しているファイルを復元するかその添付を削除してから、もう一度同期してください。',

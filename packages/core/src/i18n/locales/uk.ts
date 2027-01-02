@@ -3328,6 +3328,7 @@ export const ukOverrides: Record<string, string> = {
     "settings.importDiagnostics.unmappedStatus": "{{count}} невідомих значень статусу замінено безпечним типовим значенням.",
     "settings.importDiagnostics.unsupportedTextEncoding": "Mindwtr не зміг прочитати цей файл. Збережіть його як UTF-8 CSV і спробуйте ще раз.",
     "settings.importDiagnostics.unsupportedRecurrence": "{{count}} непідтримуваних правил повторення було збережено як примітки.",
+    "settings.importDiagnostics.unusableFlow": "Не вдалося використати значення у стовпцях Project Flow Mode, Sequential Scope, Section Flow Mode: {{count}}.",
     "settings.syncRemoteBusy": "Зараз синхронізується інший пристрій. Mindwtr повторить спробу самостійно.",
     "settings.syncRemoteCleanupDeferred": "Синхронізацію завершено. Тимчасове блокування залишиться в місці синхронізації та мине само. Нічого робити не потрібно.",
     "settings.syncAttachmentWriteDeferred": "Деякі вкладення не вдалося синхронізувати. Відновіть відсутні файли або видаліть ці вкладення, а потім синхронізуйте знову.",

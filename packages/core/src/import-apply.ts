@@ -23,8 +23,11 @@ export type ImportProjectSource = {
     color?: string;
     createdAt?: string;
     dueDate?: string;
+    isSequential?: boolean;
     name: string;
     order: number;
+    perSectionFlow?: boolean;
+    sequentialScope?: Project['sequentialScope'];
     sourceKey: string;
     startDate?: string;
     status?: Project['status'];
@@ -35,6 +38,7 @@ export type ImportProjectSource = {
 
 export type ImportSectionSource = {
     createdAt?: string;
+    isSequential?: boolean;
     name: string;
     order: number;
     projectSourceKey: string;
@@ -324,6 +328,9 @@ export function applyImport(
             rev: nextRevision(),
             revBy: deviceState.deviceId,
             ...(areaId ? { areaId } : {}),
+            ...(project.isSequential === undefined ? {} : { isSequential: project.isSequential }),
+            ...(project.perSectionFlow === undefined ? {} : { perSectionFlow: project.perSectionFlow }),
+            ...(project.sequentialScope === undefined ? {} : { sequentialScope: project.sequentialScope }),
         };
         nextData.projects.push(nextProject);
         projectIdBySourceKey.set(project.sourceKey, nextProject.id);
@@ -361,6 +368,7 @@ export function applyImport(
             updatedAt,
             rev: nextRevision(),
             revBy: deviceState.deviceId,
+            ...(section.isSequential === undefined ? {} : { isSequential: section.isSequential }),
         };
         nextData.sections.push(nextSection);
         sectionIdBySourceKey.set(section.sourceKey, nextSection.id);

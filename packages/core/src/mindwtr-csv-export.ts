@@ -1,10 +1,14 @@
 import {
     MINDWTR_CSV_COLUMNS,
     MINDWTR_CSV_FLUID_RECURRENCE_TOKEN,
+    MINDWTR_CSV_PROJECT_FLOW_MODES,
+    MINDWTR_CSV_SECTION_FLOW_MODES,
+    MINDWTR_CSV_SEQUENTIAL_SCOPES,
     guardMindwtrCsvCell,
 } from './mindwtr-csv-columns';
 import { recurrenceToRRule } from './recurrence';
-import type { AppData, Task } from './types';
+import { getProjectFlowMode } from './task-utils';
+import type { AppData, Project, Section, Task } from './types';
 
 
 export interface MindwtrCsvExportOptions {
@@ -36,6 +40,21 @@ const formatRecurrence = (task: Task): string => {
     const isFluid = typeof task.recurrence === 'object' && task.recurrence?.strategy === 'fluid';
     return rrule && isFluid ? `${rrule};${MINDWTR_CSV_FLUID_RECURRENCE_TOKEN}` : rrule;
 };
+
+const formatProjectFlow = (project: Project | undefined): Record<string, string> => {
+    if (!project) return {};
+    const mode = getProjectFlowMode(project);
+    return {
+        'Project Flow Mode': MINDWTR_CSV_PROJECT_FLOW_MODES[mode],
+        'Sequential Scope': mode === 'sequential' ? MINDWTR_CSV_SEQUENTIAL_SCOPES[project.sequentialScope ?? 'project'] : '',
+    };
+};
+
+const formatSectionFlow = (section: Section | undefined): string => (
+    section?.isSequential === undefined
+        ? ''
+        : MINDWTR_CSV_SECTION_FLOW_MODES[section.isSequential ? 'sequential' : 'parallel']
+);
 
 export function serializeMindwtrCsv(data: AppData, options: MindwtrCsvExportOptions = {}): string {
     const delimiter = options.delimiter ?? ',';
@@ -75,6 +94,8 @@ export function serializeMindwtrCsv(data: AppData, options: MindwtrCsvExportOpti
             'ID': task.id,
             'Created At': task.createdAt,
             'Recurrence': formatRecurrence(task),
+            ...formatProjectFlow(project),
+            'Section Flow Mode': project ? formatSectionFlow(section) : '',
         };
     };
 

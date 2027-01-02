@@ -2724,6 +2724,7 @@ export const csOverrides: Record<string, string> = {
         'settings.importDiagnostics.unmappedDate': "{{count}} dat nešlo přečíst, proto byla vynechána.",
         'settings.importDiagnostics.unmappedStatus': "{{count}} neznámých hodnot stavu nahradila bezpečná výchozí hodnota.",
         'settings.importDiagnostics.unsupportedRecurrence': "{{count}} nepodporovaných pravidel opakování bylo zachováno v poznámkách.",
+        'settings.importDiagnostics.unusableFlow': "Hodnoty, které nešlo použít ve sloupcích Project Flow Mode, Sequential Scope, Section Flow Mode: {{count}}.",
         'settings.syncRemoteBusy': 'Jiné zařízení právě synchronizuje. Mindwtr to zkusí znovu sám.',
         'settings.syncRemoteCleanupDeferred': 'Synchronizace dokončena. V umístění synchronizace zůstal dočasný zámek, který vyprší sám. Nemusíte nic dělat.',
         'settings.syncAttachmentWriteDeferred': 'Některé přílohy se nepodařilo synchronizovat. Obnovte chybějící soubory nebo tyto přílohy odeberte a pak znovu synchronizujte.',

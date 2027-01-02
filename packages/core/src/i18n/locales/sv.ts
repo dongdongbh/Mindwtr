@@ -3374,6 +3374,7 @@ export const svOverrides: Record<string, string> = {
         'settings.importDiagnostics.unmappedStatus': "{{count}} okända statusvärden ersattes med ett säkert standardvärde.",
         "settings.importDiagnostics.unsupportedTextEncoding": "Mindwtr kunde inte läsa filen. Spara den som UTF-8 CSV och försök igen.",
         'settings.importDiagnostics.unsupportedRecurrence': "{{count}} upprepningsregler som inte stöds sparades som anteckningar.",
+        'settings.importDiagnostics.unusableFlow': "{{count}} värde(n) i kolumnerna Project Flow Mode, Sequential Scope, Section Flow Mode kunde inte användas.",
         'settings.syncRemoteBusy': 'En annan enhet synkar just nu. Mindwtr försöker igen av sig självt.',
         'settings.syncRemoteCleanupDeferred': 'Synken är klar. Ett tillfälligt lås ligger kvar på synkplatsen och löper ut av sig självt. Du behöver inte göra något.',
         'settings.syncAttachmentWriteDeferred': 'Vissa bilagor kunde inte synkas. Återställ de saknade filerna eller ta bort bilagorna, och synka sedan igen.',

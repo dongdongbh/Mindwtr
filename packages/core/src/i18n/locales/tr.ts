@@ -1940,6 +1940,7 @@ export const trOverrides: Record<string, string> = {
         'settings.importDiagnostics.unmappedDate': "{{count}} tarih okunamadı ve dışarıda bırakıldı.",
         'settings.importDiagnostics.unmappedStatus': "Bilinmeyen {{count}} durum değeri güvenli bir varsayılanla değiştirildi.",
         'settings.importDiagnostics.unsupportedRecurrence': "{{count}} desteklenmeyen yineleme kuralı not olarak korundu.",
+        'settings.importDiagnostics.unusableFlow': "Project Flow Mode, Sequential Scope, Section Flow Mode sütunlarındaki {{count}} değer kullanılamadı.",
         'settings.syncRemoteBusy': 'Şu anda başka bir cihaz eşitleme yapıyor. Mindwtr kendiliğinden yeniden deneyecek.',
         'settings.syncRemoteCleanupDeferred': 'Eşitleme tamamlandı. Eşitleme konumunda geçici bir kilit kalır ve kendiliğinden sona erer. Bir şey yapmanız gerekmez.',
         'settings.syncAttachmentWriteDeferred': 'Bazı ekler eşitlenemedi. Eksik dosyaları geri yükleyin veya bu ekleri kaldırın, ardından yeniden eşitleyin.',

@@ -1889,6 +1889,7 @@ export const ruOverrides: Record<string, string> = {
         'settings.importDiagnostics.unmappedDate': "Не удалось прочитать дат: {{count}}; они пропущены.",
         'settings.importDiagnostics.unmappedStatus': "Неизвестных значений статуса, заменённых безопасным по умолчанию: {{count}}.",
         'settings.importDiagnostics.unsupportedRecurrence': "Неподдерживаемых правил повтора сохранено в заметках: {{count}}.",
+        'settings.importDiagnostics.unusableFlow': "Не удалось использовать значения в столбцах Project Flow Mode, Sequential Scope, Section Flow Mode: {{count}}.",
         'settings.syncRemoteBusy': 'Сейчас синхронизируется другое устройство. Mindwtr повторит попытку сам.',
         'settings.syncRemoteCleanupDeferred': 'Синхронизация завершена. Временная блокировка осталась в месте синхронизации и истечёт сама. Вам ничего делать не нужно.',
         'settings.syncAttachmentWriteDeferred': 'Некоторые вложения не удалось синхронизировать. Восстановите отсутствующие файлы или удалите эти вложения, затем синхронизируйте снова.',

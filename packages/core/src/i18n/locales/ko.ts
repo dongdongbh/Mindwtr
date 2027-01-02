@@ -2929,6 +2929,7 @@ export const koOverrides: Record<string, string> = {
         'settings.importDiagnostics.unmappedDate': "날짜 {{count}}개를 읽지 못해 제외했습니다.",
         'settings.importDiagnostics.unmappedStatus': "알 수 없는 상태 값 {{count}}개를 안전한 기본값으로 바꿨습니다.",
         'settings.importDiagnostics.unsupportedRecurrence': "지원하지 않는 반복 규칙 {{count}}개를 메모로 보존했습니다.",
+        'settings.importDiagnostics.unusableFlow': "Project Flow Mode, Sequential Scope, Section Flow Mode 열의 값 {{count}}개를 사용할 수 없었습니다.",
         'settings.syncRemoteBusy': '지금 다른 기기가 동기화 중입니다. Mindwtr가 저절로 다시 시도합니다.',
         'settings.syncRemoteCleanupDeferred': '동기화가 완료되었습니다. 동기화 위치에 임시 잠금이 남아 있지만 저절로 만료됩니다. 아무것도 하지 않아도 됩니다.',
         'settings.syncAttachmentWriteDeferred': '일부 첨부 파일을 동기화하지 못했습니다. 누락된 파일을 복원하거나 해당 첨부 파일을 제거한 뒤 다시 동기화하세요.',

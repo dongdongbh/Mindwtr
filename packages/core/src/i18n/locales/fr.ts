@@ -2696,6 +2696,7 @@ export const frOverrides: Record<string, string> = {
         'settings.importDiagnostics.unmappedDate': "{{count}} date(s) n’ont pas pu être lues et ont été ignorées.",
         'settings.importDiagnostics.unmappedStatus': "{{count}} statut(s) inconnu(s) ont été remplacés par une valeur par défaut sûre.",
         'settings.importDiagnostics.unsupportedRecurrence': "{{count}} règles de répétition non prises en charge ont été conservées dans les notes.",
+        'settings.importDiagnostics.unusableFlow': "{{count}} valeur(s) des colonnes Project Flow Mode, Sequential Scope, Section Flow Mode n’ont pas pu être utilisées.",
         'settings.importDiagnostics.unsupportedTextEncoding': "Mindwtr n’a pas pu lire ce fichier. Enregistrez-le en CSV UTF-8 et réessayez.",
         'settings.syncRemoteBusy': 'Un autre appareil synchronise en ce moment. Mindwtr réessaiera tout seul.',
         'settings.syncRemoteCleanupDeferred': 'Synchronisation terminée. Un verrou temporaire reste à l’emplacement de synchronisation et expirera tout seul. Vous n’avez rien à faire.',

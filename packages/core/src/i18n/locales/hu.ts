@@ -3332,6 +3332,7 @@ export const huOverrides: Record<string, string> = {
     'settings.importDiagnostics.unmappedStatus': '{{count}} ismeretlen állapotérték helyére biztonságos alapértelmezés került.',
     "settings.importDiagnostics.unsupportedTextEncoding": "A Mindwtr nem tudta beolvasni ezt a fájlt. Mentse UTF-8 CSV-ként, és próbálja újra.",
     'settings.importDiagnostics.unsupportedRecurrence': '{{count}} nem támogatott ismétlődési szabály jegyzetként lett megtartva.',
+    'settings.importDiagnostics.unusableFlow': "{{count}} érték nem használható a következő oszlopokban: Project Flow Mode, Sequential Scope, Section Flow Mode.",
     'settings.syncRemoteBusy': 'Egy másik eszköz éppen szinkronizál. A Mindwtr magától újra próbálkozik.',
     'settings.syncRemoteCleanupDeferred': 'A szinkronizálás kész. Egy ideiglenes zárolás a szinkronizálási helyen marad, és magától lejár. Nincs további teendője.',
     'settings.syncAttachmentWriteDeferred': 'Néhány melléklet nem szinkronizálódott. Állítsa vissza a hiányzó fájlokat, vagy távolítsa el ezeket a mellékleteket, majd szinkronizáljon újra.',

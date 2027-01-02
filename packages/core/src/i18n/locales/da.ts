@@ -3633,6 +3633,7 @@ export const daOverrides: Record<string, string> = {
     "settings.importDiagnostics.unsupportedTextEncoding": "Mindwtr kunne ikke læse denne fil. Gem den som UTF-8 CSV, og prøv igen.",
     'settings.importDiagnostics.unsupportedRecurrence':
         '{{count}} ikke-understøttede gentagelsesregler blev holdt som noter.',
+    'settings.importDiagnostics.unusableFlow': "{{count}} værdi(er) i kolonnerne Project Flow Mode, Sequential Scope, Section Flow Mode kunne ikke bruges.",
     'settings.syncRemoteBusy':
         'En anden enhed synkroniserer lige nu. Mindwtr prøver igen af sig selv.',
     'settings.syncRemoteCleanupDeferred':

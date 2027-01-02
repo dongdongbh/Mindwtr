@@ -3338,6 +3338,7 @@ export const zhHans: Record<string, string> = {
         'settings.importDiagnostics.unmappedStatus': "{{count}} 个未知状态值已替换为安全默认值。",
         "settings.importDiagnostics.unsupportedTextEncoding": "Mindwtr 无法读取此文件。将其另存为 UTF-8 CSV 后重试。",
         'settings.importDiagnostics.unsupportedRecurrence': "{{count}} 条不支持的重复规则已保留为备注。",
+        'settings.importDiagnostics.unusableFlow': "Project Flow Mode, Sequential Scope, Section Flow Mode 列中有 {{count}} 个值无法使用。",
         'settings.syncRemoteBusy': '另一台设备正在同步。Mindwtr 会自动重试。',
         'settings.syncRemoteCleanupDeferred': '同步已完成。同步位置留有临时锁，会自动过期。你无需做任何操作。',
         'settings.syncAttachmentWriteDeferred': '部分附件无法同步。恢复缺失文件或移除这些附件，然后重新同步。',

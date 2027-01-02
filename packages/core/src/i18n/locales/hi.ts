@@ -1893,6 +1893,7 @@ export const hiOverrides: Record<string, string> = {
         'settings.importDiagnostics.unmappedDate': "{{count}} तारीखें पढ़ी नहीं जा सकीं और छोड़ दी गईं।",
         'settings.importDiagnostics.unmappedStatus': "{{count}} अज्ञात स्थिति मान सुरक्षित डिफ़ॉल्ट से बदले गए।",
         'settings.importDiagnostics.unsupportedRecurrence': "{{count}} असमर्थित दोहराव नियम नोट्स के रूप में रखे गए।",
+        'settings.importDiagnostics.unusableFlow': "Project Flow Mode, Sequential Scope, Section Flow Mode कॉलम के {{count}} मान उपयोग नहीं किए जा सके।",
         'settings.syncRemoteBusy': 'दूसरा डिवाइस अभी सिंक कर रहा है। Mindwtr अपने आप फिर कोशिश करेगा।',
         'settings.syncRemoteCleanupDeferred': 'सिंक पूरा हुआ। सिंक स्थान पर एक अस्थायी लॉक बना रहता है और अपने आप समाप्त हो जाता है। आपको कुछ करने की ज़रूरत नहीं है।',
         'settings.syncAttachmentWriteDeferred': 'कुछ अटैचमेंट सिंक नहीं हो सके। गुम फ़ाइलें पुनर्स्थापित करें या वे अटैचमेंट हटाएँ, फिर दोबारा सिंक करें।',

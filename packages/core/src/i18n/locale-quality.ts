@@ -500,6 +500,7 @@ const technicalTermsByKey: Record<string, readonly string[]> = {
     'settings.backupMobile.mindwtrCsvSectionsWillBeCreated': ['Section'],
     'settings.importMicrosoftTodoDesc': ['Windows'],
     'settings.importDiagnostics.unsupportedTextEncoding': ['UTF-8'],
+    'settings.importDiagnostics.unusableFlow': ['Project Flow Mode', 'Sequential Scope', 'Section Flow Mode'],
     'settings.aiExtraBodyParamsHint': ['model', 'messages', 'response_format', '"thinking"', '"type"', '"disabled"'],
     'settings.naturalLanguageDatesDesc': ['tomorrow', 'next week'],
     'obsidian.taskNotesDetectedHint': ['status', 'tags', 'task', 'due', 'scheduled', 'contexts', 'projects', 'timeEstimate', 'recurrence', 'completedDate'],

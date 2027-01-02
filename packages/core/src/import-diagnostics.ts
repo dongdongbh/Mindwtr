@@ -23,7 +23,8 @@ export type ImportDiagnosticCode =
     | 'unmapped-date'
     | 'unmapped-status'
     | 'unsupported-recurrence'
-    | 'unsupported-text-encoding';
+    | 'unsupported-text-encoding'
+    | 'unusable-flow';
 
 export type ImportDiagnostic = {
     code: ImportDiagnosticCode;
@@ -90,6 +91,9 @@ export const createImportDiagnostic = (
     if (/^\d+ unknown columns? (?:was|were) ignored\./u.test(normalized)) {
         return { code: 'unknown-columns', params: { count, ...importDiagnosticLocationParams(message) }, severity };
     }
+    if (/^\d+ flow values? (?:was|were) ignored\./u.test(normalized)) {
+        return { code: 'unusable-flow', params: { count, ...importDiagnosticLocationParams(message) }, severity };
+    }
     if (/date.*(?:could not|skipped)/u.test(normalized)) {
         return { code: 'unmapped-date', params: { count, ...importDiagnosticLocationParams(message) }, severity };
     }
@@ -129,6 +133,8 @@ export type ImportDiagnosticTranslator = (
     key: string,
     values?: Record<string, number | string>,
 ) => string;
+
+export const LOCATED_IMPORT_DIAGNOSTIC_CODES: ReadonlySet<ImportDiagnosticCode> = new Set(['unknown-columns', 'unmapped-date', 'unusable-flow']);
 
 export const formatImportDiagnostic = (
     diagnostic: ImportDiagnostic,
@@ -178,6 +184,7 @@ export const formatImportDiagnostic = (
         'unmapped-date': 'settings.importDiagnostics.unmappedDate',
         'unmapped-status': 'settings.importDiagnostics.unmappedStatus',
         'unsupported-recurrence': 'settings.importDiagnostics.unsupportedRecurrence',
+        'unusable-flow': 'settings.importDiagnostics.unusableFlow',
     };
     const warningKey = warningKeys[diagnostic.code];
     if (warningKey) {
@@ -185,7 +192,7 @@ export const formatImportDiagnostic = (
             count: typeof diagnostic.params.count === 'number' ? diagnostic.params.count : 1,
         });
         const { locations, omittedLocations } = diagnostic.params;
-        if ((diagnostic.code === 'unknown-columns' || diagnostic.code === 'unmapped-date') && typeof locations === 'string') {
+        if (LOCATED_IMPORT_DIAGNOSTIC_CODES.has(diagnostic.code) && typeof locations === 'string') {
             const safeParams = importDiagnosticLocationParams(` [csv-locations=${locations}; omitted=${omittedLocations}]`);
             if (typeof safeParams.locations === 'string') {
                 const samples = safeParams.locations.split(',').map((location) => {

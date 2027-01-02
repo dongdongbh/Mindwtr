@@ -2094,6 +2094,7 @@ export const deOverrides: Record<string, string> = {
         'settings.importDiagnostics.unmappedDate': "{{count}} Datumswerte konnten nicht gelesen werden und wurden ausgelassen.",
         'settings.importDiagnostics.unmappedStatus': "{{count}} unbekannte Statuswerte wurden durch einen sicheren Standard ersetzt.",
         'settings.importDiagnostics.unsupportedRecurrence': "{{count}} nicht unterstützte Wiederholungsregeln wurden als Notizen beibehalten.",
+        'settings.importDiagnostics.unusableFlow': "{{count}} Werte in den Spalten Project Flow Mode, Sequential Scope, Section Flow Mode konnten nicht verwendet werden.",
         'settings.importDiagnostics.unsupportedTextEncoding': 'Mindwtr konnte diese Datei nicht lesen. Speichere sie als UTF-8-CSV und versuche es erneut.',
         'settings.syncRemoteBusy': 'Ein anderes Gerät synchronisiert gerade. Mindwtr versucht es von selbst erneut.',
         'settings.syncRemoteCleanupDeferred': 'Synchronisierung abgeschlossen. Eine temporäre Sperre bleibt am Sync-Speicherort und läuft von selbst ab. Du musst nichts weiter tun.',

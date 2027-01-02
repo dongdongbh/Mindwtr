@@ -5,6 +5,9 @@ import { safeParseDate } from './date';
 import {
     MINDWTR_CSV_FLUID_RECURRENCE_TOKEN,
     MINDWTR_CSV_KNOWN_COLUMNS,
+    MINDWTR_CSV_PROJECT_FLOW_MODES,
+    MINDWTR_CSV_SECTION_FLOW_MODES,
+    MINDWTR_CSV_SEQUENTIAL_SCOPES,
     MINDWTR_CSV_TEXT_COLUMNS,
     unguardSpreadsheetFormula,
 } from './mindwtr-csv-columns';
@@ -33,7 +36,7 @@ import { normalizeRecurrenceForLoad, parseRRuleString } from './recurrence';
 import { createProjectOrderReserver, normalizeTagId } from './store-helpers';
 import { nextRevision } from './sync-revision';
 import { buildTaskContainerMovePatch } from './task-container-rules';
-import type { AppData, ChecklistItem, Task, TaskEnergyLevel, TaskPriority, TaskStatus } from './types';
+import type { AppData, ChecklistItem, Project, ProjectFlowMode, ProjectSequentialScope, Section, Task, TaskEnergyLevel, TaskPriority, TaskStatus } from './types';
 import { generateDeterministicUUID, generateUUID as uuidv4 } from './uuid';
 
 const MINDWTR_CSV_IMPORT_ID_NAMESPACE = 'mindwtr:csv-import:v1';
@@ -66,6 +69,8 @@ type MindwtrCsvWarningCounters = {
     unparsedDateLocations: string[];
     unsupportedRecurrenceRules: number;
     unsupportedRecurrenceSamples: string[];
+    unusableFlows: number;
+    unusableFlowLocations: string[];
 };
 
 export type ParsedMindwtrCsvArea = {
@@ -74,14 +79,14 @@ export type ParsedMindwtrCsvArea = {
     sourceKey: string;
 };
 
-export type ParsedMindwtrCsvProject = {
+export type ParsedMindwtrCsvProject = Pick<Project, 'isSequential' | 'perSectionFlow' | 'sequentialScope'> & {
     areaSourceKey?: string;
     name: string;
     order: number;
     sourceKey: string;
 };
 
-export type ParsedMindwtrCsvSection = {
+export type ParsedMindwtrCsvSection = Pick<Section, 'isSequential'> & {
     name: string;
     order: number;
     projectSourceKey: string;
@@ -166,6 +171,8 @@ const createWarningCounters = (): MindwtrCsvWarningCounters => ({
     unparsedDateLocations: [],
     unsupportedRecurrenceRules: 0,
     unsupportedRecurrenceSamples: [],
+    unusableFlows: 0,
+    unusableFlowLocations: [],
 });
 
 const buildWarnings = (counters: MindwtrCsvWarningCounters): string[] => {
@@ -180,6 +187,8 @@ const buildWarnings = (counters: MindwtrCsvWarningCounters): string[] => {
     }
     appendWarning(warnings, counters.unparsedDates, '1 date value could not be parsed and was skipped.', '{count} date values could not be parsed and were skipped.');
     appendLocationDetails(warnings, counters.unparsedDates, counters.unparsedDateLocations);
+    appendWarning(warnings, counters.unusableFlows, '1 flow value was ignored.', '{count} flow values were ignored.');
+    appendLocationDetails(warnings, counters.unusableFlows, counters.unusableFlowLocations);
     appendWarning(warnings, counters.duplicateIds, '1 row had an ID that duplicated an earlier row in this import and was dropped.', '{count} rows had an ID that duplicated an earlier row in this import and were dropped.');
     appendWarning(warnings, counters.emptyTitleRows, '1 row with an empty title was skipped.', '{count} rows with empty titles were skipped.');
     appendWarning(warnings, counters.nonCsvEntries, '1 non-CSV file inside the ZIP was skipped.', '{count} non-CSV files inside the ZIP were skipped.');
@@ -482,11 +491,77 @@ const parseRecurrenceCell = (
     return isFluid ? { ...recurrence, strategy: 'fluid' } : recurrence;
 };
 
+type FlowCell<T extends string> = { location: string; value: T };
+type MindwtrCsvFlows = {
+    projectModes: Map<string, FlowCell<ProjectFlowMode>>;
+    sectionModes: Map<string, FlowCell<keyof typeof MINDWTR_CSV_SECTION_FLOW_MODES>>;
+    sequentialScopes: Map<string, FlowCell<ProjectSequentialScope>>;
+};
+
+const createFlows = (): MindwtrCsvFlows => ({
+    projectModes: new Map(),
+    sectionModes: new Map(),
+    sequentialScopes: new Map(),
+});
+
+const recordUnusableFlow = (counters: MindwtrCsvWarningCounters, location: string): void => {
+    counters.unusableFlows += 1;
+    if (counters.unusableFlowLocations.length < WARNING_LOCATION_LIMIT) counters.unusableFlowLocations.push(location);
+};
+
+const normalizeFlowValue = (value: string): string => value.toLowerCase().replace(/[\s_-]+/gu, '');
+
+const collectFlowCell = <T extends string>(
+    raw: string,
+    accepted: Record<T, string>,
+    flows: Map<string, FlowCell<T>>,
+    containerSourceKey: string | undefined,
+    location: string,
+    counters: MindwtrCsvWarningCounters,
+): void => {
+    if (!raw) return;
+    const value = (Object.keys(accepted) as T[])
+        .find((candidate) => normalizeFlowValue(accepted[candidate]) === normalizeFlowValue(raw));
+    const known = containerSourceKey ? flows.get(containerSourceKey) : undefined;
+    if (!value || !containerSourceKey || (known && known.value !== value)) {
+        recordUnusableFlow(counters, location);
+        return;
+    }
+    if (!known) flows.set(containerSourceKey, { location, value });
+};
+
+const applyFlows = (
+    parsedData: ParsedMindwtrCsvImportData,
+    flows: MindwtrCsvFlows,
+    counters: MindwtrCsvWarningCounters,
+): void => {
+    flows.sequentialScopes.forEach(({ location }, projectSourceKey) => {
+        if (flows.projectModes.get(projectSourceKey)?.value === 'sequential') return;
+        flows.sequentialScopes.delete(projectSourceKey);
+        recordUnusableFlow(counters, location);
+    });
+    parsedData.projects = parsedData.projects.map((project) => {
+        const mode = flows.projectModes.get(project.sourceKey)?.value;
+        const sequentialScope = flows.sequentialScopes.get(project.sourceKey)?.value;
+        return {
+            ...project,
+            ...(mode ? { isSequential: mode === 'sequential' } : {}),
+            ...(mode === 'perSection' ? { perSectionFlow: true } : {}),
+            ...(sequentialScope ? { sequentialScope } : {}),
+        };
+    });
+    parsedData.sections = parsedData.sections.map((section) => {
+        const mode = flows.sectionModes.get(section.sourceKey)?.value;
+        return mode ? { ...section, isSequential: mode === 'sequential' } : section;
+    });
+};
+
 const parseMindwtrCsvRows = (
     csvText: string,
     counters: MindwtrCsvWarningCounters,
     source: MindwtrCsvRowSource,
     archiveBudget: ImportArchiveBudget,
+    flows: MindwtrCsvFlows,
 ): ParsedMindwtrCsvImportData => {
     const delimiter = detectMindwtrCsvDelimiter(csvText);
     const recordNumbers: number[] = [];
@@ -561,10 +636,22 @@ const parseMindwtrCsvRows = (
 
         const rowNumber = rowIndex + 1;
         const recordNumber = recordNumbers[rowIndex] - recordNumbers[0] + 1;
-        const dateLocation = (column: string): string => `${source.csvEntryIndex ?? 0}:${recordNumber}:${(headerIndex.get(column) ?? 0) + 1}`;
-        const completedAt = parseTimestampCell(readCell(row, headerIndex, 'COMPLETED AT'), counters, dateLocation('COMPLETED AT'));
-        const cancelledAt = parseTimestampCell(readCell(row, headerIndex, 'CANCELLED AT'), counters, dateLocation('CANCELLED AT'));
-        const waitingSince = parseTimestampCell(readCell(row, headerIndex, 'WAITING SINCE'), counters, dateLocation('WAITING SINCE'));
+        const cellLocation = (column: string): string => `${source.csvEntryIndex ?? 0}:${recordNumber}:${(headerIndex.get(column) ?? 0) + 1}`;
+        collectFlowCell(
+            readCell(row, headerIndex, 'PROJECT FLOW MODE'), MINDWTR_CSV_PROJECT_FLOW_MODES,
+            flows.projectModes, projectSourceKey, cellLocation('PROJECT FLOW MODE'), counters,
+        );
+        collectFlowCell(
+            readCell(row, headerIndex, 'SEQUENTIAL SCOPE'), MINDWTR_CSV_SEQUENTIAL_SCOPES,
+            flows.sequentialScopes, projectSourceKey, cellLocation('SEQUENTIAL SCOPE'), counters,
+        );
+        collectFlowCell(
+            readCell(row, headerIndex, 'SECTION FLOW MODE'), MINDWTR_CSV_SECTION_FLOW_MODES,
+            flows.sectionModes, sectionSourceKey, cellLocation('SECTION FLOW MODE'), counters,
+        );
+        const completedAt = parseTimestampCell(readCell(row, headerIndex, 'COMPLETED AT'), counters, cellLocation('COMPLETED AT'));
+        const cancelledAt = parseTimestampCell(readCell(row, headerIndex, 'CANCELLED AT'), counters, cellLocation('CANCELLED AT'));
+        const waitingSince = parseTimestampCell(readCell(row, headerIndex, 'WAITING SINCE'), counters, cellLocation('WAITING SINCE'));
         const status = resolveStatus(
             readCell(row, headerIndex, 'STATUS'),
             Boolean(projectSourceKey),
@@ -592,9 +679,9 @@ const parseMindwtrCsvRows = (
             checklist: parseChecklist(readCell(row, headerIndex, 'CHECKLIST'), archiveBudget),
             completedAt,
             contexts: parseContexts(readCell(row, headerIndex, 'CONTEXTS')),
-            createdAt: parseTimestampCell(readCell(row, headerIndex, 'CREATED AT'), counters, dateLocation('CREATED AT')),
+            createdAt: parseTimestampCell(readCell(row, headerIndex, 'CREATED AT'), counters, cellLocation('CREATED AT')),
             description: readCell(row, headerIndex, 'DESCRIPTION').trim() || undefined,
-            dueDate: parseDateCell(readCell(row, headerIndex, 'DUE DATE'), counters, dateLocation('DUE DATE')),
+            dueDate: parseDateCell(readCell(row, headerIndex, 'DUE DATE'), counters, cellLocation('DUE DATE')),
             energyLevel: parseEnergy(readCell(row, headerIndex, 'ENERGY')),
             location: readCell(row, headerIndex, 'LOCATION').trim() || undefined,
 
@@ -603,7 +690,7 @@ const parseMindwtrCsvRows = (
             priority: parsePriority(readCell(row, headerIndex, 'PRIORITY')),
             projectSourceKey,
             recurrence: parseRecurrenceCell(readCell(row, headerIndex, 'RECURRENCE'), counters, rowNumber, source),
-            reviewAt: parseDateCell(readCell(row, headerIndex, 'REVIEW DATE'), counters, dateLocation('REVIEW DATE')),
+            reviewAt: parseDateCell(readCell(row, headerIndex, 'REVIEW DATE'), counters, cellLocation('REVIEW DATE')),
             sectionSourceKey,
             sourceId,
             sourceIdentityKind,
@@ -611,7 +698,7 @@ const parseMindwtrCsvRows = (
             ...(!idColumn ? {
                 compatibilitySourceKeys: [rowTaskSourceKeyFor(source.kind, source.name, rowNumber)],
             } : {}),
-            startTime: parseDateCell(readCell(row, headerIndex, 'START DATE'), counters, dateLocation('START DATE')),
+            startTime: parseDateCell(readCell(row, headerIndex, 'START DATE'), counters, cellLocation('START DATE')),
             status,
             tags: parseTags(readCell(row, headerIndex, 'TAGS')),
             title,
@@ -723,9 +810,10 @@ export const parseMindwtrCsvImportSource = (input: MindwtrCsvFileInput): Mindwtr
     const counters = createWarningCounters();
     const parsedData: ParsedMindwtrCsvImportData = { areas: [], projects: [], sections: [], tasks: [], warnings: [] };
     const archiveBudget = createImportArchiveBudget();
+    const flows = createFlows();
 
     const parseOneCsv = (csvText: string, source: MindwtrCsvRowSource): void => {
-        const parsed = parseMindwtrCsvRows(csvText, counters, source, archiveBudget);
+        const parsed = parseMindwtrCsvRows(csvText, counters, source, archiveBudget, flows);
         archiveBudget.consumeEntities(parsed.areas.length + parsed.projects.length + parsed.sections.length + parsed.tasks.length);
         mergeParsedData(parsedData, parsed);
     };
@@ -790,6 +878,7 @@ export const parseMindwtrCsvImportSource = (input: MindwtrCsvFileInput): Mindwtr
         return bucketCompare !== 0 ? bucketCompare : left.order - right.order;
     });
 
+    applyFlows(parsedData, flows, counters);
     const warnings = buildWarnings(counters);
     parsedData.warnings = warnings;
     const errors = parsedData.tasks.length === 0 ? ['No importable tasks were found in the selected file.'] : [];

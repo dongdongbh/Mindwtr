@@ -3,7 +3,7 @@ import type { LocalAttachmentPresence } from './attachment-transfer';
 import { countActiveRecordsMissingFrom, countServerAddressesNotRestored, MAX_BACKUP_SOURCE_BYTES, serializeBackupData } from './backup-transfer';
 import { base64ToBytes } from './base64-bytes';
 import { runSerializedSyncDocumentWriteOperation } from './data-transfer-transaction';
-import { createImportDiagnostic, createImportDiagnostics, formatImportDiagnostic, importDiagnosticLocationParams, type ImportDiagnostic, type ImportDiagnosticCode, type ImportDiagnosticTranslator } from './import-diagnostics';
+import { createImportDiagnostic, createImportDiagnostics, formatImportDiagnostic, importDiagnosticLocationParams, LOCATED_IMPORT_DIAGNOSTIC_CODES, type ImportDiagnostic, type ImportDiagnosticCode, type ImportDiagnosticTranslator } from './import-diagnostics';
 import { DEFAULT_IMPORT_SOURCE_LIMITS } from './import-source-reader';
 import { applyImportSource, parseImportSource, summarizeBackupMerge } from './import-runner';
 import { taskEditValuesEqual } from './json-value-equality';
@@ -129,7 +129,7 @@ const persistedWarnings = (warnings: readonly string[]): string[] => warnings.ma
     const diagnostic = token ? { code: token[1], params: { count: Number(token[2]) } } : createImportDiagnostic(warning, 'warning');
     const { code } = diagnostic;
     const count = typeof diagnostic.params.count === 'number' ? diagnostic.params.count : 1;
-    const { locations, omittedLocations } = code === 'unknown-columns' || code === 'unmapped-date'
+    const { locations, omittedLocations } = LOCATED_IMPORT_DIAGNOSTIC_CODES.has(code as ImportDiagnosticCode)
         ? importDiagnosticLocationParams(warning) : {};
     return `${code}:${count}${typeof locations === 'string' ? ` [csv-locations=${locations}; omitted=${omittedLocations}]` : ''}`;
 });
@@ -137,7 +137,7 @@ const persistedWarnings = (warnings: readonly string[]): string[] => warnings.ma
 const storedReply = <R extends NativeBackupDocumentReply>(reply: R): R => 'result' in reply
     ? { ...reply, result: { ...reply.result, warnings: persistedWarnings(reply.result.warnings) } } : reply;
 const COUNTED_WARNINGS = new Set<ImportDiagnosticCode>(['adjusted-records', 'duplicate-identity', 'empty-records', 'invalid-archive-entry',
-    'missing-parent', 'skipped-archive-entry', 'skipped-existing-records', 'unknown-columns', 'unmapped-date', 'unmapped-status', 'unsupported-recurrence']);
+    'missing-parent', 'skipped-archive-entry', 'skipped-existing-records', 'unknown-columns', 'unmapped-date', 'unmapped-status', 'unsupported-recurrence', 'unusable-flow']);
 const warningDiagnostic = (warning: string): ImportDiagnostic => {
     const token = WARNING_TOKEN.exec(persistedWarnings([warning])[0]);
     if (!token) return { code: 'adjusted-records', params: { count: 1 }, severity: 'warning' };

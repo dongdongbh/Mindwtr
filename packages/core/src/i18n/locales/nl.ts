@@ -1009,6 +1009,7 @@ export const nlOverrides: Record<string, string> = {
         'settings.importDiagnostics.unmappedDate': "{{count}} datum(s) konden niet worden gelezen en zijn weggelaten.",
         'settings.importDiagnostics.unmappedStatus': "{{count}} onbekende statuswaarde(n) zijn vervangen door een veilige standaard.",
         'settings.importDiagnostics.unsupportedRecurrence': "{{count}} niet-ondersteunde herhaalregels zijn als notities bewaard.",
+        'settings.importDiagnostics.unusableFlow': "{{count}} waarde(n) in de kolommen Project Flow Mode, Sequential Scope, Section Flow Mode konden niet worden gebruikt.",
         'digest.morningTitle': 'Ochtendbriefing',
         'digest.morningBody': 'Open Mindwtr om je dag te plannen.',
         'digest.eveningTitle': 'Avondevaluatie',

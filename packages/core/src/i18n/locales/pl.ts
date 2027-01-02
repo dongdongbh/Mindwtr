@@ -1917,6 +1917,7 @@ export const plOverrides: Record<string, string> = {
         'settings.importDiagnostics.unmappedDate': "Nie udało się odczytać {{count}} dat, więc je pominięto.",
         'settings.importDiagnostics.unmappedStatus': "Zastąpiono {{count}} nieznanych wartości statusu bezpieczną wartością domyślną.",
         'settings.importDiagnostics.unsupportedRecurrence': "{{count}} nieobsługiwanych reguł powtarzania zachowano jako notatki.",
+        'settings.importDiagnostics.unusableFlow': "Wartości w kolumnach Project Flow Mode, Sequential Scope, Section Flow Mode, których nie można było użyć: {{count}}.",
         'settings.syncRemoteBusy': 'Inne urządzenie właśnie się synchronizuje. Mindwtr sam spróbuje ponownie.',
         'settings.syncRemoteCleanupDeferred': 'Synchronizacja zakończona. Tymczasowa blokada została w miejscu synchronizacji i wygaśnie sama. Nie musisz nic robić.',
         'settings.syncAttachmentWriteDeferred': 'Nie udało się zsynchronizować części załączników. Przywróć brakujące pliki lub usuń te załączniki, a potem zsynchronizuj ponownie.',

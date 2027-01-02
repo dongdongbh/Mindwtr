@@ -641,15 +641,17 @@ describe('native backup artifacts never hold a legacy AI key (D1a review P2-5)',
 describe('native immutable Mindwtr CSV and ZIP import', () => {
     it('retains safe localized CSV locations through persisted plans, commit and receipt replay', async () => {
         const env = await open();
-        const source = csvInput('Title,Due Date,private-header\nprivate-title,private-date,private-cell');
+        const source = csvInput('Title,Due Date,private-header,Project Flow Mode\nprivate-title,private-date,private-cell,private-flow');
         const preview = inspectNativeBackupDocument(source.text, source.metadata, t, 'csv');
         expect(preview.summary).toContain('row 1, column 3');
         expect(preview.summary).toContain('row 2, column 2');
+        expect(preview.summary).toContain('row 2, column 4');
         const prepared = await prepareNativeBackupDocument(env.adapter, source);
         const plan = JSON.parse(prepared.planJSON);
         expect(plan.reply.result.warnings).toEqual([
             'unknown-columns:1 [csv-locations=0:1:3; omitted=0]',
             'unmapped-date:1 [csv-locations=0:2:2; omitted=0]',
+            'unusable-flow:1 [csv-locations=0:2:4; omitted=0]',
         ]);
         const reply = await commitNativeBackupDocument(env.adapter, reference, prepared.planJSON, NAME);
         resetNativeRequestReceipts();
@@ -660,6 +662,8 @@ describe('native immutable Mindwtr CSV and ZIP import', () => {
         expect(model.message).toContain('1 unknown column(s) were ignored.');
         expect(model.message).toContain('row 1, column 3');
         expect(model.message).toContain('row 2, column 2');
+        expect(model.message).toContain('Section Flow Mode could not be used.');
+        expect(model.message).toContain('row 2, column 4');
         expect(model.message).not.toContain('were adjusted');
         expect(JSON.stringify([plan.reply, reply, replay, model])).not.toContain('private-');
     });

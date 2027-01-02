@@ -1987,6 +1987,7 @@ export const ptOverrides: Record<string, string> = {
         'settings.importDiagnostics.unmappedDate': "{{count}} data(s) não puderam ser lidas e foram omitidas.",
         'settings.importDiagnostics.unmappedStatus': "{{count}} estado(s) desconhecidos foram substituídos por um padrão seguro.",
         'settings.importDiagnostics.unsupportedRecurrence': "{{count}} regras de repetição não compatíveis foram mantidas como notas.",
+        'settings.importDiagnostics.unusableFlow': "Não foi possível usar {{count}} valor(es) das colunas Project Flow Mode, Sequential Scope, Section Flow Mode.",
         'settings.syncRemoteBusy': 'Outro dispositivo está sincronizando agora. O Mindwtr tentará de novo sozinho.',
         'settings.syncRemoteCleanupDeferred': 'Sincronização concluída. Um bloqueio temporário ficou no local de sincronização e expira sozinho. Você não precisa fazer nada.',
         'settings.syncAttachmentWriteDeferred': 'Alguns anexos não puderam sincronizar. Restaure os arquivos ausentes ou remova esses anexos e sincronize novamente.',

@@ -17,6 +17,7 @@ describe('mixed-English locale quality', () => {
         'settings.invalidUrlHttp',
         'settings.backupMobile.mindwtrCsvAreasWillBeCreated',
         'settings.backupMobile.mindwtrCsvSectionsWillBeCreated',
+        'settings.importDiagnostics.unusableFlow',
         'settings.aiExtraBodyParamsHint',
         'settings.naturalLanguageDatesDesc',
         'obsidian.taskNotesDetectedHint',

@@ -3332,6 +3332,7 @@ export const esOverrides: Record<string, string> = {
 'settings.importDiagnostics.unmappedStatus': "Se sustituyeron {{count}} estado(s) desconocidos por un valor seguro.",
 "settings.importDiagnostics.unsupportedTextEncoding": "Mindwtr no pudo leer este archivo. Guárdalo como CSV UTF-8 e inténtalo de nuevo.",
 'settings.importDiagnostics.unsupportedRecurrence': "Se conservaron como notas {{count}} reglas de repetición no compatibles.",
+'settings.importDiagnostics.unusableFlow': "No se pudieron usar {{count}} valor(es) de las columnas Project Flow Mode, Sequential Scope, Section Flow Mode.",
 'settings.syncRemoteBusy': "Otro dispositivo está sincronizando ahora mismo. Mindwtr volverá a intentarlo por su cuenta.",
 'settings.syncRemoteCleanupDeferred': "Sincronización terminada. Queda un bloqueo temporal en la ubicación de sincronización que caducará solo. No necesitas hacer nada.",
 'settings.syncAttachmentWriteDeferred': "Algunos adjuntos no pudieron sincronizarse. Restaura los archivos que faltan o quita esos adjuntos y vuelve a sincronizar.",

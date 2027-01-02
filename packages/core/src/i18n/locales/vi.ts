@@ -2792,6 +2792,7 @@ export const viOverrides: Record<string, string> = {
         'settings.importDiagnostics.unmappedDate': "Không đọc được {{count}} ngày và đã bỏ qua.",
         'settings.importDiagnostics.unmappedStatus': "Đã thay {{count}} giá trị trạng thái không rõ bằng mặc định an toàn.",
         'settings.importDiagnostics.unsupportedRecurrence': "{{count}} quy tắc lặp lại không được hỗ trợ đã được giữ trong ghi chú.",
+        'settings.importDiagnostics.unusableFlow': "Không dùng được {{count}} giá trị trong các cột Project Flow Mode, Sequential Scope, Section Flow Mode.",
         'settings.syncRemoteBusy': 'Một thiết bị khác đang đồng bộ ngay lúc này. Mindwtr sẽ tự thử lại.',
         'settings.syncRemoteCleanupDeferred': 'Đồng bộ đã xong. Một khóa tạm thời vẫn còn ở vị trí đồng bộ và sẽ tự hết hạn. Bạn không cần làm gì cả.',
         'settings.syncAttachmentWriteDeferred': 'Một số tệp đính kèm không đồng bộ được. Hãy khôi phục các tệp bị thiếu hoặc xóa những tệp đính kèm đó, rồi đồng bộ lại.',

@@ -3244,6 +3244,7 @@ export const itOverrides: Record<string, string> = {
         'settings.importDiagnostics.unmappedDate': "{{count}} date non erano leggibili e sono state omesse.",
         'settings.importDiagnostics.unmappedStatus': "{{count}} valori di stato sconosciuti sono stati sostituiti con un valore sicuro.",
         'settings.importDiagnostics.unsupportedRecurrence': "{{count}} regole di ripetizione non supportate sono state conservate nelle note.",
+        'settings.importDiagnostics.unusableFlow': "{{count}} valori nelle colonne Project Flow Mode, Sequential Scope, Section Flow Mode non sono utilizzabili.",
         "settings.syncRemoteBusy": "Un altro dispositivo sta sincronizzando in questo momento. Mindwtr riproverà da solo.",
         'settings.syncRemoteCleanupDeferred': 'Sincronizzazione completata. Un blocco temporaneo resta nella posizione di sincronizzazione e scade da solo. Non devi fare nulla.',
         'settings.syncAttachmentWriteDeferred': 'Alcuni allegati non sono stati sincronizzati. Ripristina i file mancanti o rimuovi quegli allegati, poi sincronizza di nuovo.',
