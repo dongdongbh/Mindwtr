@@ -115,6 +115,12 @@ describe('serializeMindwtrCsv', () => {
         expect(new Date(parsed.tasks[0].dueDate!).toISOString()).toBe('2026-09-05T14:30:00.000Z');
     });
 
+    it.each(['urgent', 'high', 'medium', 'low'] as const)('round-trips the priority %s (#1744)', (priority) => {
+        const csv = serializeMindwtrCsv(appData({ tasks: [task({ priority })] }));
+
+        expect(reimport(csv).tasks[0].priority).toBe(priority);
+    });
+
     it('round-trips the waiting-since date of a waiting task', () => {
         const waitingSince = '2026-12-01T09:00:00.000Z';
         const exported = appData({ tasks: [task({ id: 'waiting-task', status: 'waiting', waitingSince })] });

@@ -290,6 +290,7 @@ const parseTags = (value: string): string[] => dedupeStrings(
 
 const parsePriority = (value: string): TaskPriority | undefined => {
     const trimmed = value.trim().toLowerCase();
+    if (trimmed === 'urgent') return 'urgent';
     if (trimmed === 'high' || trimmed === '1') return 'high';
     if (trimmed === 'medium' || trimmed === '2') return 'medium';
     if (trimmed === 'low' || trimmed === '3') return 'low';

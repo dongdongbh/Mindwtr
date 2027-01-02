@@ -1360,4 +1360,10 @@ describe('mindwtr csv import', () => {
         expect(second.data.tasks[0]?.id).toBe(originalTask?.id);
         expect(second.data.tasks[0]?.projectId).toBe(originalTask?.projectId);
     });
+
+    it('reads Urgent without regard to case (#1744)', () => {
+        const parsed = parseMindwtrCsvImportSource({ fileName: 'tasks.csv', text: 'Title,Priority\nPay rent, URGENT \n' });
+
+        expect(parsed.parsedData!.tasks[0].priority).toBe('urgent');
+    });
 });
