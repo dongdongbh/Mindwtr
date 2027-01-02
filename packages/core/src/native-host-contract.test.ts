@@ -1593,7 +1593,7 @@ describe('native host contract', () => {
                 captured: { label: expect.stringMatching(/^Captured .+ ago$/), exactLabel: expect.any(String) },
                 draft,
                 backdatedCompletionStart: { initialValue: null, initialTimeSpentMinutes: null },
-                focusStar: expect.objectContaining({ isFocused: false, canToggle: false, queued: false, blockedReason: 'deferred' }),
+                focusStar: expect.objectContaining({ isFocused: false, canToggle: true, queued: false, blockedReason: null }),
                 scheduleBase: { startTime: null, dueDate: '2026-09-25', relativeStartOffset: null, reviewAt: null },
                 recurrenceBase: { recurrence: stored.recurrence ?? null, showFutureRecurrence: stored.showFutureRecurrence ?? null },
                 ...buildTaskEditorModel({
@@ -3032,7 +3032,7 @@ describe('native host contract', () => {
     });
 
 
-    it('matches React Native Upcoming blocked star text in English and Chinese, per row', async () => {
+    it('offers the star on every Upcoming row and moves a starred repeating task to Focus', async () => {
         const host = await activateWith([task('upcoming', '2026-09-01T00:00:00.000Z', {
             status: 'next', startTime: '2026-09-24',
         }), task('recurring-due', '2026-09-01T00:00:00.000Z', {
@@ -3040,20 +3040,19 @@ describe('native host contract', () => {
         })]);
         vi.useFakeTimers({ toFake: ['Date'] });
         vi.setSystemTime(new Date(2026, 8, 23, 10));
-        useTaskStore.setState({ settings: { gtd: { focusTaskLimit: 99 } } });
-        for (const expected of followupParity.upcoming) {
-            expect(await host.setLanguage({ storedLanguage: expected.language, systemLocale: expected.systemLocale })).toMatchObject({ ok: true });
-            const result = host.getFocus({ limit: 10 });
-            if (!result.ok) throw new Error('Focus query failed');
-            const rnLabel = getFocusStarBlockedText(getTranslator(expected.language), { blockedReason: 'deferred' }, normalizeFocusTaskLimit(99));
-            expect(rnLabel).toBe(expected.focusBlockedLabel);
-            const upcoming = result.value.sections.find(({ key }) => key === 'upcoming')!;
-            expect(Object.fromEntries(upcoming.rows.map((row) => [row.id, row.focusBlockedLabel])))
-                .toEqual({ upcoming: null, 'recurring-due': rnLabel });
-            expect(result.value.sections.filter(({ key }) => key !== 'upcoming')
-                .every(({ rows }) => rows.every(({ focusBlockedLabel }) => focusBlockedLabel === null))).toBe(true);
-            expect(result.value.sections.some((section) => 'focusBlockedLabel' in section)).toBe(false);
+        const result = host.getFocus({ limit: 10 });
+        if (!result.ok) throw new Error('Focus query failed');
+        expect(result.value.sections.find(({ key }) => key === 'upcoming')!.rows.map(({ id }) => id)).toEqual(['upcoming', 'recurring-due']);
+        expect(result.value.sections.every(({ rows }) => rows.every(({ focusBlockedLabel }) => focusBlockedLabel === null))).toBe(true);
+
+        for (const row of result.value.sections.find(({ key }) => key === 'upcoming')!.rows) {
+            expect(await host.setTaskFocus({ id: row.id, focused: true, taskRevision: row.taskRevision! }))
+                .toEqual({ ok: true, value: { id: row.id, focused: true } });
         }
+        const starred = host.getFocus({ limit: 10 });
+        if (!starred.ok) throw new Error('Focus query failed');
+        const idsOf = (section: string) => starred.value.sections.find(({ key }) => key === section)?.rows.map(({ id }) => id);
+        expect([idsOf('focus'), idsOf('upcoming')]).toEqual([['recurring-due'], ['upcoming']]);
     });
 
     it('follows core ordering with priorities enabled and disabled', async () => {

@@ -474,6 +474,138 @@
                 "isFocusedToday": true
             },
             "outcome": "unchanged"
+        },
+        {
+            "name": "a star on a repeating task due later takes a slot now",
+            "covers": [
+                "star-before-due"
+            ],
+            "utcOffsetMinutes": 540,
+            "now": "2026-10-11T23:00:00Z",
+            "focusTaskLimit": 3,
+            "focusedCount": 2,
+            "before": {
+                "status": "next",
+                "dueDate": "2026-10-13",
+                "recurrence": {
+                    "rule": "weekly"
+                }
+            },
+            "after": {
+                "status": "next",
+                "dueDate": "2026-10-13",
+                "recurrence": {
+                    "rule": "weekly"
+                },
+                "isFocusedToday": true
+            },
+            "outcome": "focused"
+        },
+        {
+            "name": "a star on a repeating task due later is refused at the cap",
+            "covers": [
+                "star-before-due"
+            ],
+            "utcOffsetMinutes": 540,
+            "now": "2026-10-11T23:00:00Z",
+            "focusTaskLimit": 3,
+            "focusedCount": 3,
+            "before": {
+                "status": "next",
+                "dueDate": "2026-10-13",
+                "recurrence": {
+                    "rule": "weekly"
+                }
+            },
+            "after": {
+                "status": "next",
+                "dueDate": "2026-10-13",
+                "recurrence": {
+                    "rule": "weekly"
+                },
+                "isFocusedToday": true
+            },
+            "outcome": "refused-limit"
+        },
+        {
+            "name": "a star on a repeating task with a later review takes a slot now",
+            "covers": [
+                "star-before-due"
+            ],
+            "utcOffsetMinutes": 540,
+            "now": "2026-10-11T23:00:00Z",
+            "focusTaskLimit": 3,
+            "focusedCount": 2,
+            "before": {
+                "status": "next",
+                "reviewAt": "2026-10-13",
+                "recurrence": {
+                    "rule": "daily"
+                }
+            },
+            "after": {
+                "status": "next",
+                "reviewAt": "2026-10-13",
+                "recurrence": {
+                    "rule": "daily"
+                },
+                "isFocusedToday": true
+            },
+            "outcome": "focused"
+        },
+        {
+            "name": "a star on a repeating task with a later review is refused at the cap",
+            "covers": [
+                "star-before-due"
+            ],
+            "utcOffsetMinutes": 540,
+            "now": "2026-10-11T23:00:00Z",
+            "focusTaskLimit": 3,
+            "focusedCount": 3,
+            "before": {
+                "status": "next",
+                "reviewAt": "2026-10-13",
+                "recurrence": {
+                    "rule": "daily"
+                }
+            },
+            "after": {
+                "status": "next",
+                "reviewAt": "2026-10-13",
+                "recurrence": {
+                    "rule": "daily"
+                },
+                "isFocusedToday": true
+            },
+            "outcome": "refused-limit"
+        },
+        {
+            "name": "a star on a repeating task that starts later is queued at the cap",
+            "covers": [
+                "star-before-due"
+            ],
+            "utcOffsetMinutes": 540,
+            "now": "2026-10-11T23:00:00Z",
+            "focusTaskLimit": 3,
+            "focusedCount": 3,
+            "before": {
+                "status": "next",
+                "startTime": "2026-10-13",
+                "dueDate": "2026-10-14",
+                "recurrence": {
+                    "rule": "weekly"
+                }
+            },
+            "after": {
+                "status": "next",
+                "startTime": "2026-10-13",
+                "dueDate": "2026-10-14",
+                "recurrence": {
+                    "rule": "weekly"
+                },
+                "isFocusedToday": true
+            },
+            "outcome": "queued"
         }
     ]
 }

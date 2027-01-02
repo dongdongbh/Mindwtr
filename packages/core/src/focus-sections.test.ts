@@ -238,6 +238,14 @@ describe('computeTodayFocusTasks parity with the screen derivation', () => {
         expect(ids(screenLists(pool).nextActions)).toEqual(['plain']);
     });
 
+    it('moves a repeating action from Upcoming to Focus as soon as it is starred', () => {
+        const chore = makeTask({ id: 'chore', recurrence: 'weekly', dueDate: '2026-03-11' });
+        const poolsOf = (task: Task) => buildFocusPools({ tasks: [task], visibleTasks: [task], projects: [], criteria: {}, now: NOW });
+        expect([ids(poolsOf(chore).focused), poolsOf(chore).upcoming.map(({ task }) => task.id)]).toEqual([[], ['chore']]);
+        const starred = poolsOf({ ...chore, isFocusedToday: true });
+        expect([ids(starred.focused), starred.upcoming]).toEqual([['chore'], []]);
+    });
+
 
     it('keeps a sequential step that lost its slot out of the folded list', () => {
         const project = makeProject({ id: 'seq2', isSequential: true });

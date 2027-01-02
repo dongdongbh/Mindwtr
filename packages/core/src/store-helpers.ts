@@ -473,6 +473,12 @@ export const normalizeTaskUpdate = (
         && !futureFocusCandidate(scheduledTask)) {
         adjustedUpdates = { ...adjustedUpdates, isFocusedToday: false };
     }
+    const starLiftsDeferral = (candidate: Task) => candidate.isFocusedToday === true
+        && !futureStart(candidate) && futureStart({ ...candidate, isFocusedToday: false });
+    const editsDates = hasOwnField(updates, 'startTime') || hasOwnField(updates, 'dueDate') || hasOwnField(updates, 'reviewAt');
+    if (editsDates && !starTurningOn && !starLiftsDeferral(task) && starLiftsDeferral(scheduledTask)) {
+        adjustedUpdates = { ...adjustedUpdates, isFocusedToday: false };
+    }
     if (
         hasOwnField(adjustedUpdates, 'status')
         && adjustedUpdates.status !== task.status

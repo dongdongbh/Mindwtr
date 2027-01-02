@@ -664,7 +664,7 @@ describe('AgendaView', () => {
         expect(queryByText('Far away task')).not.toBeInTheDocument();
     });
 
-    it('allows starring a future-start Upcoming task and shows when it appears', () => {
+    it('allows starring every Upcoming task, also a repeating one without a start date, and shows when it appears', () => {
         const now = new Date();
         const inThreeDays = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 3, 9, 0, 0, 0);
         const deferredTask: Task = {
@@ -695,14 +695,16 @@ describe('AgendaView', () => {
             highlightTaskId: null,
         });
 
-        const { getByText, getByLabelText } = renderAgenda();
+        const { getByText, getAllByLabelText } = renderAgenda();
 
         const upcomingSection = document.getElementById('agenda-section-upcoming');
         expect(upcomingSection).not.toBeNull();
-        const star = getByLabelText('Add to today\'s focus');
-        expect(upcomingSection).toContainElement(star);
-        expect(star).not.toBeDisabled();
-        expect(getByLabelText('This task is deferred; change its start date before focusing it.')).toBeDisabled();
+        const stars = getAllByLabelText('Add to today\'s focus');
+        expect(stars).toHaveLength(2);
+        for (const star of stars) {
+            expect(upcomingSection).toContainElement(star);
+            expect(star).not.toBeDisabled();
+        }
 
         expect(upcomingSection).toContainElement(getByText(safeFormatDate(inThreeDays, 'P')));
     });

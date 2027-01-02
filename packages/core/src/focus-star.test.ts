@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Task } from './types';
+import { isTaskFocusedNow, isTaskFutureStart } from './task-utils';
 import { createTaskDraft, setTaskDraftField } from './task-draft';
 import {
     canStarNewCapture,
@@ -74,8 +75,44 @@ describe('resolveFocusStarAction', () => {
         const deferred = makeTask({ startTime: '2099-01-01T00:00:00.000Z' });
         const action = resolveFocusStarAction(deferred, baseContext({ focusedCount: 3 }));
         expect(action).toMatchObject({ canToggle: true, blockedReason: null });
-        const recurring = makeTask({ recurrence: { rule: 'daily' }, dueDate: '2099-01-01' });
-        expect(resolveFocusStarAction(recurring, baseContext()).blockedReason).toBe('deferred');
+    });
+
+    describe('a repeating Next action without a start date', () => {
+        const now = new Date('2026-09-28T12:00:00');
+        const recurrences = [
+            { rule: 'daily', strategy: 'strict' }, { rule: 'weekly', strategy: 'fluid' },
+            { rule: 'monthly', strategy: 'strict', byMonthDay: [29] }, { rule: 'yearly', strategy: 'fluid' },
+        ] as const;
+        const dates = [
+            { dueDate: '2026-09-29' }, { dueDate: '2026-09-29T09:00' }, { reviewAt: '2026-09-29' },
+            { dueDate: '2026-10-05', reviewAt: '2026-09-29' },
+        ];
+
+        it.each(recurrences.flatMap((recurrence) => dates.map((date) => ({ recurrence, ...date }))))(
+            'can be starred before its date and is then in Focus now: %j', (fields) => {
+                const task = makeTask(fields as Partial<Task>);
+                expect(resolveFocusStarAction(task, baseContext({ now }))).toMatchObject({ canToggle: true, blockedReason: null });
+                expect(resolveFocusStarAction(task, baseContext({ now, focusedCount: 3 })).blockedReason).toBe('limit');
+                expect(isTaskFutureStart(task, now)).toBe(true);
+                const starred = { ...task, isFocusedToday: true };
+                expect(isTaskFocusedNow(starred, now)).toBe(true);
+                expect(resolveTaskFocusUpdate(task, starred, { focusedCount: 2, focusTaskLimit: 3, now })).toEqual({ outcome: 'focused' });
+                expect(resolveTaskFocusUpdate(task, starred, { focusedCount: 3, focusTaskLimit: 3, now }).outcome).toBe('refused-limit');
+                expect(resolveTaskFocusCreation(starred, baseContext({ now }))).toMatchObject({ isFocusedToday: true, outcome: 'focused' });
+                expect(resolveTaskFocusCreation(starred, baseContext({ now, focusedCount: 3 })).outcome).toBe('refused-limit');
+            });
+
+        it('still waits for a future start date after it is starred', () => {
+            const task = makeTask({ recurrence: { rule: 'daily' }, startTime: '2026-09-29', dueDate: '2026-09-30', isFocusedToday: true });
+            expect(isTaskFocusedNow(task, now)).toBe(false);
+            expect(resolveFocusStarAction({ ...task, isFocusedToday: false }, baseContext({ now, focusedCount: 3 })).canToggle).toBe(true);
+        });
+
+        it('names a start date as the reason only when the task has one', () => {
+            const waiting = { status: 'waiting', recurrence: { rule: 'daily' } } as const;
+            expect(resolveFocusStarAction(makeTask({ ...waiting, dueDate: '2026-09-29' }), baseContext({ now })).blockedReason).toBe('clarify');
+            expect(resolveFocusStarAction(makeTask({ ...waiting, startTime: '2026-09-29' }), baseContext({ now })).blockedReason).toBe('deferred');
+        });
     });
 });
 
@@ -140,7 +177,8 @@ describe('resolveTaskEditorFocusStar', () => {
             const oneOff = makeTask({ [field]: '2026-10-04' });
             const added = setTaskDraftField(createTaskDraft(oneOff), 'recurrence', 'daily');
             expect(resolveTaskEditorFocusStar(oneOff, added, baseContext({ now, tasks: [oneOff] })))
-                .toMatchObject({ canToggle: false, blockedReason: 'deferred' });
+                .toMatchObject({ canToggle: true, queued: false, blockedReason: null });
+            expect(resolveTaskEditorFocusStar(oneOff, added, baseContext({ now, focusedCount: 3, tasks: [oneOff] })).blockedReason).toBe('limit');
         }
     });
 

@@ -35,7 +35,7 @@ Source: `apps/mobile`. Routes live in `apps/mobile/app` (expo-router). Labels be
 - Selectors: `focus-reorder-toggle`, `focus-reorder-list`, `focus-reorder-row-` (+ task id), `focus-reorder-handle-` (+ task id), `focus-reorder-done`, `focus-view-options-content`, `focus-hidden-by-area`
 - Code: `apps/mobile/app/(drawer)/(tabs)/focus.tsx`, `apps/mobile/components/focus/focus-list-layout.ts`
 - Checks: `apps/mobile/lib/focus-screen.test.tsx`, `apps/mobile/lib/focus-controls-parity.test.tsx`, `apps/mobile/tests/focused-count-selector.test.ts`
-- Notes: Long press on Focus rows does not start bulk selection. Starring an inbox task makes it next, and the focus cap can block a new star.
+- Notes: Long press on Focus rows does not start bulk selection. Starring an inbox task makes it next, and the focus cap can block a new star. A star on a repeating task without a start date puts it in Today's Focus before its due or review date; a future start date still waits in Upcoming (`getTaskDeferUntil` in `packages/core/src/task-utils.ts`). Moving its due or review date to a later day removes the star.
 - Notes: Focus task dates show Today, Tomorrow, or a full localized weekday for the next six days, with explicit times retained. Start uses an arrow and Due a calendar; accessible labels retain the field and exact date. Past dates and dates at least seven days away stay exact. Labels refresh at local midnight and when the app returns to the foreground. Review Due also surfaces Waiting For tasks whose due date is today or earlier (#1658).
 
 ## Pomodoro

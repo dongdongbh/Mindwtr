@@ -5073,7 +5073,7 @@ fn read_task_mutation_data(
         let count: i64 = conn
             .query_row(
                 "WITH focus_values AS (
-                   SELECT startTime, dueDate, reviewAt, recurrence,
+                   SELECT
                      CASE WHEN julianday(startTime) IS NOT NULL
                        AND date(substr(startTime, 1, 10), '+0 days') = substr(startTime, 1, 10)
                        AND (length(startTime) = 10 OR substr(startTime, 11, 1) IN ('T', 't'))
@@ -5083,49 +5083,15 @@ fn read_task_mutation_data(
                          THEN COALESCE(date(startTime, 'localtime'), date(startTime))
                          ELSE substr(startTime, 1, 10)
                        END
-                     END AS startDay,
-                     CASE WHEN julianday(dueDate) IS NOT NULL
-                       AND date(substr(dueDate, 1, 10), '+0 days') = substr(dueDate, 1, 10)
-                       AND (length(dueDate) = 10 OR substr(dueDate, 11, 1) IN ('T', 't'))
-                       THEN CASE WHEN upper(substr(dueDate, -1, 1)) = 'Z'
-                         OR (substr(dueDate, -6, 1) IN ('+', '-')
-                           AND substr(dueDate, -3, 1) = ':')
-                         THEN COALESCE(date(dueDate, 'localtime'), date(dueDate))
-                         ELSE substr(dueDate, 1, 10)
-                       END
-                     END AS dueDay,
-                     CASE WHEN julianday(reviewAt) IS NOT NULL
-                       AND date(substr(reviewAt, 1, 10), '+0 days') = substr(reviewAt, 1, 10)
-                       AND (length(reviewAt) = 10 OR substr(reviewAt, 11, 1) IN ('T', 't'))
-                       THEN CASE WHEN upper(substr(reviewAt, -1, 1)) = 'Z'
-                         OR (substr(reviewAt, -6, 1) IN ('+', '-')
-                           AND substr(reviewAt, -3, 1) = ':')
-                         THEN COALESCE(date(reviewAt, 'localtime'), date(reviewAt))
-                         ELSE substr(reviewAt, 1, 10)
-                       END
-                     END AS reviewDay
+                     END AS startDay
                    FROM tasks
                    WHERE isFocusedToday = 1
                      AND (deletedAt IS NULL OR trim(deletedAt) = '')
                      AND status NOT IN ('done', 'reference', 'archived')
-                 ), focused AS (
-                   SELECT CASE
-                     WHEN startDay IS NOT NULL THEN startDay
-                     WHEN json_valid(recurrence)
-                       AND COALESCE(json_extract(recurrence, '$.rule'), json_extract(recurrence, '$'))
-                         IN ('daily', 'weekly', 'monthly', 'yearly')
-                     THEN CASE
-                       WHEN dueDay IS NULL THEN reviewDay
-                       WHEN reviewDay IS NULL THEN dueDay
-                       WHEN dueDay <= reviewDay THEN dueDay
-                       ELSE reviewDay
-                     END
-                   END AS deferDate
-                   FROM focus_values
                  )
                  SELECT COUNT(*) FROM (
-                   SELECT 1 FROM focused
-                   WHERE deferDate IS NULL OR deferDate <= ?1
+                   SELECT 1 FROM focus_values
+                   WHERE startDay IS NULL OR startDay <= ?1
                    LIMIT 10
                  )",
                 [today],
@@ -12640,7 +12606,7 @@ mod tests {
                 "createdAt": "2026-07-31T08:00:00Z", "updatedAt": "2026-07-31T08:00:00Z"
             }),
             serde_json::json!({
-                "id": "recurring-queued-focus", "title": "Recurring queued", "status": "next",
+                "id": "recurring-starred-focus", "title": "Recurring starred", "status": "next",
                 "dueDate": tomorrow.to_string(),
                 "reviewAt": format!("{tomorrow}T23:45:00"),
                 "recurrence": { "rule": "daily" }, "isFocusedToday": true,
@@ -12682,7 +12648,7 @@ mod tests {
         assert_eq!(data["projects"].as_array().map(Vec::len), Some(1));
         assert_eq!(data["sections"].as_array().map(Vec::len), Some(1));
         assert_eq!(data["areas"].as_array().map(Vec::len), Some(1));
-        assert_eq!(data[TASK_MUTATION_FOCUSED_COUNT_KEY], 1);
+        assert_eq!(data[TASK_MUTATION_FOCUSED_COUNT_KEY], 2);
         assert_eq!(data["settings"]["deviceId"], "device-a");
         assert_eq!(
             data["tasks"]
@@ -12696,8 +12662,8 @@ mod tests {
         assert_eq!(stats.task_rows, 1);
         assert!(stats.statements <= 6);
 
-        conn.execute("DELETE FROM tasks WHERE id = 'recurring-queued-focus'", [])
-            .expect("remove recurring queued focus");
+        conn.execute("DELETE FROM tasks WHERE id = 'recurring-starred-focus'", [])
+            .expect("remove recurring starred focus");
         replace_task_row(
             &conn,
             &serde_json::json!({

@@ -573,8 +573,10 @@ const isReviewDueFrozen = (reviewAt: string | undefined, now: Date, dates: Focus
     return Boolean(date && date <= now);
 };
 
+export type TaskDeferralFields = Pick<Task, 'startTime'> & Partial<Pick<Task, 'dueDate' | 'isFocusedToday' | 'recurrence' | 'reviewAt'>>;
+
 export function getTaskDeferUntil(
-    task: Pick<Task, 'startTime'> & Partial<Pick<Task, 'dueDate' | 'recurrence' | 'reviewAt'>>,
+    task: TaskDeferralFields,
     frozenDates?: FocusDateLookup,
 ): Date | null {
     const parse = (value?: string) => frozenDates === undefined
@@ -582,14 +584,14 @@ export function getTaskDeferUntil(
     const start = parse(task.startTime);
 
 
-    return start ?? (hasRecurrenceRule(task.recurrence)
+    return start ?? (task.isFocusedToday !== true && hasRecurrenceRule(task.recurrence)
         ? earliestDate(parse(task.dueDate), parse(task.reviewAt))
         : null);
 }
 
 
 export function getTaskDeferUntilSource(
-    task: Pick<Task, 'startTime'> & Partial<Pick<Task, 'dueDate' | 'recurrence' | 'reviewAt'>>,
+    task: TaskDeferralFields,
 ): string | null {
     const date = getTaskDeferUntil(task);
     if (!date) return null;
@@ -599,7 +601,7 @@ export function getTaskDeferUntilSource(
 
 
 export function isTaskFutureStart(
-    task: Pick<Task, 'startTime'> & Partial<Pick<Task, 'dueDate' | 'recurrence' | 'reviewAt'>>,
+    task: TaskDeferralFields,
     now: Date = new Date(),
 ): boolean {
     const deferUntil = getTaskDeferUntil(task);
@@ -619,7 +621,7 @@ export function isTaskFutureStart(
 
 
 export function isTaskFutureStartBeforeBoundary(
-    task: Pick<Task, 'startTime'> & Partial<Pick<Task, 'dueDate' | 'recurrence' | 'reviewAt'>>,
+    task: TaskDeferralFields,
     endOfTodayIso: string,
     frozenDates?: FocusDateLookup,
 ): boolean {
@@ -694,7 +696,7 @@ export function getUpcomingDeferredTasks(
 
 
 export function shouldShowTaskForStart(
-    task: Pick<Task, 'startTime'> & Partial<Pick<Task, 'dueDate' | 'recurrence' | 'reviewAt'>>,
+    task: TaskDeferralFields,
     options: TaskStartVisibilityOptions = {},
 ): boolean {
     if (options.showFutureStarts === true) return true;

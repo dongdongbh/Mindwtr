@@ -1,9 +1,9 @@
-import { shouldShowTaskForStart, type Task, type TaskStatus } from '@mindwtr/core';
+import { shouldShowTaskForStart, type Task, type TaskDeferralFields, type TaskStatus } from '@mindwtr/core';
 import { useUiStore } from '../store/ui-store';
 import type { DesktopViewId } from './navigation-events';
 import { isSidebarRowHidden } from './sidebar-views';
 
-export type TaskNavigationInput = Pick<Task, 'status' | 'startTime'> & Partial<Pick<Task, 'dueDate' | 'recurrence' | 'reviewAt'>>;
+export type TaskNavigationInput = Pick<Task, 'status'> & TaskDeferralFields;
 
 export type SidebarRowVisibility = {
     hiddenSidebarViews: readonly string[];

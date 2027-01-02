@@ -1622,6 +1622,37 @@ describe('TaskStore', () => {
         expect(useTaskStore.getState().getDerivedState().focusedCount).toBe(0);
     });
 
+    it('keeps a star that the user puts on a repeating task before its due date, and starts the next one without it', async () => {
+        vi.setSystemTime(new Date('2026-05-02T10:00:00.000Z'));
+        const { addTask, updateTask } = useTaskStore.getState();
+        const { id } = await addTask('Weekly chore', { status: 'next', dueDate: '2026-05-03', recurrence: { rule: 'weekly' } });
+        const current = () => useTaskStore.getState()._tasksById.get(id!)!;
+
+        await expect(updateTask(id!, { isFocusedToday: true })).resolves.toEqual({ success: true });
+        expect(useTaskStore.getState().getDerivedState().focusedCount).toBe(1);
+
+        await expect(updateTask(id!, { dueDate: '2026-05-04', recurrence: { rule: 'daily' } })).resolves.toEqual({ success: true });
+        expect(current().isFocusedToday).toBe(true);
+
+        await expect(updateTask(id!, { status: 'done' })).resolves.toEqual({ success: true });
+        const next = useTaskStore.getState().tasks.find((task) => task.id !== id && task.title === 'Weekly chore')!;
+        expect(next).toMatchObject({ status: 'next', isFocusedToday: false });
+        expect(useTaskStore.getState().getDerivedState().focusedCount).toBe(0);
+    });
+
+    it('removes the star when a due repeating task is postponed, but not when a starred task starts to repeat', async () => {
+        vi.setSystemTime(new Date('2026-05-02T10:00:00.000Z'));
+        const { addTask, updateTask } = useTaskStore.getState();
+        const due = await addTask('Due chore', { status: 'next', isFocusedToday: true, dueDate: '2026-05-02', recurrence: { rule: 'weekly' } });
+        const once = await addTask('Once', { status: 'next', isFocusedToday: true, dueDate: '2026-05-04' });
+        const starOf = (id?: string) => useTaskStore.getState()._tasksById.get(id!)?.isFocusedToday;
+        expect([starOf(due.id), starOf(once.id)]).toEqual([true, true]);
+
+        await expect(updateTask(due.id!, { dueDate: '2026-05-03' })).resolves.toEqual({ success: true });
+        await expect(updateTask(once.id!, { recurrence: { rule: 'weekly' } })).resolves.toEqual({ success: true });
+        expect([starOf(due.id), starOf(once.id)]).toEqual([false, true]);
+    });
+
     it('promotes an inbox task to next when a start date is set', async () => {
         vi.setSystemTime(new Date('2026-07-15T10:00:00.000Z'));
         const { addTask, updateTask } = useTaskStore.getState();

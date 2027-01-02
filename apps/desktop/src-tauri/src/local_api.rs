@@ -4277,6 +4277,7 @@ fn patch_task_in_data_at(
     let was_counted = local_api_task_is_counted_as_focused(&candidate, now, local_wall);
     let star_turning_on = patch.get("isFocusedToday").and_then(Value::as_bool) == Some(true)
         && candidate.get("isFocusedToday").and_then(Value::as_bool) != Some(true);
+    let star_lifted_deferral = local_api_star_lifts_deferral(&candidate, now, local_wall);
     apply_task_patch_with_containers(
         &mut candidate,
         patch,
@@ -4310,6 +4311,16 @@ fn patch_task_in_data_at(
             candidate.insert("isFocusedToday".to_string(), Value::Bool(false));
         }
         if queued && !patch.contains_key("focusOrder") {
+            candidate.remove("focusOrder");
+        }
+    } else if !star_lifted_deferral
+        && ["startTime", "dueDate", "reviewAt"]
+            .iter()
+            .any(|field| patch.contains_key(*field))
+        && local_api_star_lifts_deferral(&candidate, now, local_wall)
+    {
+        candidate.insert("isFocusedToday".to_string(), Value::Bool(false));
+        if !patch.contains_key("focusOrder") {
             candidate.remove("focusOrder");
         }
     }
@@ -5530,6 +5541,9 @@ fn local_api_task_is_future_start(
 ) -> bool {
     let defer_until =
         local_api_focus_schedule_time(task.get("startTime"), local_wall).or_else(|| {
+            if task.get("isFocusedToday").and_then(Value::as_bool) == Some(true) {
+                return None;
+            }
             recurrence_rule(task).and_then(|_| {
                 [
                     local_api_focus_schedule_time(task.get("dueDate"), local_wall),
@@ -5544,6 +5558,21 @@ fn local_api_task_is_future_start(
         .map(|value| value.date())
         .unwrap_or_else(|| now.to_offset(time::UtcOffset::UTC).date());
     defer_until.is_some_and(|value| value.date() > today)
+}
+
+fn local_api_star_lifts_deferral(
+    task: &Map<String, Value>,
+    now: OffsetDateTime,
+    local_wall: &dyn Fn(OffsetDateTime) -> Option<PrimitiveDateTime>,
+) -> bool {
+    if task.get("isFocusedToday").and_then(Value::as_bool) != Some(true)
+        || local_api_task_is_future_start(task, now, local_wall)
+    {
+        return false;
+    }
+    let mut unstarred = task.clone();
+    unstarred.insert("isFocusedToday".to_string(), Value::Bool(false));
+    local_api_task_is_future_start(&unstarred, now, local_wall)
 }
 
 fn local_api_focus_task_limit(data: &Value) -> usize {
@@ -5861,7 +5890,7 @@ fn normalize_created_task_focus(
         Value::String(promoted_status.to_string()),
     );
     candidate.insert("isFocusedToday".to_string(), Value::Bool(false));
-    let future_start = local_api_task_is_future_start(&candidate, now, local_wall);
+    let future_start = local_api_task_is_future_start(task, now, local_wall);
     let queued =
         promoted_status == "next" && has_non_empty_string(&candidate, "startTime") && future_start;
     let status_is_eligible = promoted_status == "next"
@@ -13031,6 +13060,40 @@ mod tests {
                 now,
                 &utc_unavailable
             ));
+        }
+    }
+
+    #[test]
+    fn local_api_star_on_a_repeating_task_before_its_due_date() {
+        let body = json!({"input": "Chore", "props": {
+            "status": "next", "dueDate": "9999-12-30", "recurrence": {"rule": "weekly"}, "isFocusedToday": true
+        }});
+        let data = |focused: usize| {
+            json!({
+                "tasks": [], "projects": [], "sections": [], "areas": [], "people": [],
+                "settings": {"deviceId": "device-a", "gtd": {"focusTaskLimit": 1}},
+                TASK_MUTATION_FOCUSED_COUNT_KEY: focused,
+            })
+        };
+        for (focused, starred) in [(0, true), (1, false)] {
+            let task = create_task_from_body(body.as_object().unwrap(), "device-a", &data(focused))
+                .unwrap();
+            assert_eq!(task["isFocusedToday"], starred);
+        }
+
+        for (due, patch, starred) in [
+            ("2000-01-01", json!({"dueDate": "9999-12-30"}), false),
+            ("9999-12-29", json!({"dueDate": "9999-12-30"}), true),
+            ("2000-01-01", json!({"title": "Renamed"}), true),
+        ] {
+            let mut data = data(1);
+            data["tasks"] = json!([{
+                "id": "task", "title": "Chore", "status": "next", "dueDate": due, "focusOrder": 1,
+                "recurrence": {"rule": "weekly"}, "isFocusedToday": true
+            }]);
+            let task = patch_task_in_data(&mut data, "task", patch.as_object().unwrap()).unwrap();
+            assert_eq!(task["isFocusedToday"], starred, "{due} {patch}");
+            assert_eq!(task.get("focusOrder").is_some(), starred, "{due} {patch}");
         }
     }
 

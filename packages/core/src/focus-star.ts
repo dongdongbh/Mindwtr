@@ -54,6 +54,8 @@ export type TaskFocusCreationDecision = {
     outcome: TaskFocusCreationOutcome;
 };
 
+const allowsFocusAhead = (task: Task): boolean => task.status === 'next' || !task.startTime;
+
 export function resolveFocusStarAction(task: Task, context: FocusStarContext): FocusStarAction {
     const isFocused = task.isFocusedToday === true;
     if (isFocused) {
@@ -79,7 +81,7 @@ export function resolveFocusStarAction(task: Task, context: FocusStarContext): F
         sectionScopedProjectIds: context.sectionScopedProjectIds,
         sequentialSectionKeys: context.sequentialSectionKeys,
         sections: context.sections,
-        allowFutureStart: queued,
+        allowFutureStart: allowsFocusAhead(task),
     });
     const eligible = eligibility.eligible
         || (context.allowUnclarified === true && eligibility.reason === 'clarify');
@@ -175,7 +177,7 @@ export function resolveTaskFocusCreation(
         now: context.now,
         endOfTodayIso: context.endOfTodayIso,
         frozenDates: context.frozenDates,
-        allowFutureStart: queued,
+        allowFutureStart: allowsFocusAhead(candidate),
     });
 
     if (!eligibility.eligible) {

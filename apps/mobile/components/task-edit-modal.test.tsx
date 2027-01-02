@@ -1753,7 +1753,7 @@ describe('TaskEditModal', () => {
       tree = renderer.create(<TaskEditModal visible task={task} onClose={vi.fn()} onSave={onSave} />);
     });
     const star = () => tree.root.findByProps({ testID: 'task-edit-focus-star' });
-    expect(star().props.accessibilityState.disabled).toBe(true);
+    expect(star().props.accessibilityState.disabled).toBe(false);
 
     const form = tree.root.findByType('TaskEditFormTab' as any);
     act(() => form.props.renderField('recurrence').props.setDraftField('recurrence', ''));

@@ -54,7 +54,6 @@ import {
   getFocusSaveFilterName,
   getFocusSortByLabel,
   getFocusSortOptions,
-  getFocusStarBlockedText,
   getProjectDeadlineBoostLabel,
   getPomodoroTaskChoices,
   getReviewDueProjects,
@@ -78,7 +77,6 @@ import {
   isDueForReview,
   isTaskActionable,
   isTaskDateCoherent,
-  isTaskFutureFocusCandidate,
   isTodayScheduleCandidate,
   safeFormatDate,
   safeParseDueDate,
@@ -301,9 +299,6 @@ export default function FocusScreen({ initialSavedFilterId }: { initialSavedFilt
   const highlightTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const focusReorderPositionRef = useRef<number | null>(null);
   const { priorities: prioritiesEnabled, timeEstimates: timeEstimatesEnabled, pomodoro: pomodoroEnabled } = resolveFeatureFlags(settings);
-  const upcomingFocusBlockedLabel = getFocusStarBlockedText(
-    t, { blockedReason: 'deferred' }, normalizeFocusTaskLimit(settings?.gtd?.focusTaskLimit),
-  ) ?? undefined;
   const { areaById, projectById, resolvedAreaFilter, visibleTasks } = useVisibleTaskContext();
   const visibleProjects = useMemo(() => (
     projects.filter((project) => !project.deletedAt && projectMatchesAreaFilterSelection(project, resolvedAreaFilter, areaById))
@@ -1324,9 +1319,6 @@ export default function FocusScreen({ initialSavedFilterId }: { initialSavedFilt
           actions={rowActions}
           isHighlighted={item.task.id === highlightTaskId}
           showFocusToggle
-          focusToggleDisabledLabel={section.type === 'upcoming' && !isTaskFutureFocusCandidate(item.task)
-            ? upcomingFocusBlockedLabel
-            : undefined}
           showFocusHighlight={section.type !== 'focus'}
           hideStatusBadge={section.type !== 'reviewDue'}
           hideDetails={!showDetails}

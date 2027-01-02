@@ -1220,8 +1220,7 @@ describe('FocusScreen', () => {
     const recurringRow = rows.find((node) => node.props.task.id === 'recurring-soon');
     const nextRow = rows.find((node) => node.props.task.id === 'plain-next');
     expect(upcomingRow?.props.focusToggleDisabledLabel).toBeUndefined();
-    expect(recurringRow?.props.focusToggleDisabledLabel)
-      .toBe('This task is deferred; change its start date before focusing it.');
+    expect(recurringRow?.props.focusToggleDisabledLabel).toBeUndefined();
     expect(nextRow?.props.focusToggleDisabledLabel).toBeUndefined();
 
     expect(upcomingRow?.props.footerContent).toBeTruthy();

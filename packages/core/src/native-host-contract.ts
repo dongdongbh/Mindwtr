@@ -26,7 +26,7 @@ import {
 } from './project-task-list-model';
 import { buildProjectTaskReorderModel, projectTaskOrderIdentities, projectTaskOrderToken } from './project-task-reorder';
 import { buildProjectGroups, getProjectMoveOptions, type ProjectAreaGroup, type ProjectTagFilter } from './project-grouping';
-import { isTaskFutureFocusCandidate, resolveTaskSortByForFeatures, sortTasksBy, splitTodayTasksByStartTime, sortTasksBySavedPreference } from './task-utils';
+import { resolveTaskSortByForFeatures, sortTasksBy, splitTodayTasksByStartTime, sortTasksBySavedPreference } from './task-utils';
 import { isCustomTimeEstimate, TIME_ESTIMATE_OPTIONS } from './calendar-scheduling';
 import { isRecurrenceRule, parseRRuleString } from './recurrence';
 import { createTaskDraft, isTaskDraftDateInputBaseline, resolveTaskDraftTitle, serializeTaskDraftTokens, TASK_DRAFT_FIELD_KEYS, type TaskDraft, type TaskDraftField } from './task-draft';
@@ -1540,9 +1540,6 @@ export function createNativeHostContract(options: {
 
     const focusRows = (section: CachedFocusSection, offset: number, limit: number, now: Date): NativeTaskRow[] => {
         const formatDate = createDateFormatter(dateFormatting());
-        const blockedLabel = section.key === 'upcoming'
-            ? getFocusStarBlockedText(translate, { blockedReason: 'deferred' }, normalizeFocusTaskLimit(useTaskStore.getState().settings.gtd?.focusTaskLimit))
-            : null;
         const groupAt = (index: number) => {
             let found: NativeFocusGroup | undefined;
             for (const group of section.groups ?? []) {
@@ -1568,7 +1565,7 @@ export function createNativeHostContract(options: {
                 revealLabel: appearsAt ? formatDate(appearsAt, 'P') : null,
                 laterToday,
                 laterTodayLabel: laterToday ? formatDate(task.startTime, 'p') : null,
-                focusBlockedLabel: blockedLabel && !isTaskFutureFocusCandidate(task, now) ? blockedLabel : null,
+                focusBlockedLabel: null,
             };
         });
     };

@@ -1256,13 +1256,6 @@ export function AgendaView() {
         };
     }, [focusTaskLimit, focusedCount, handleToggleFocus, t]);
 
-    const buildUpcomingFocusToggle = useCallback((task: Task) => {
-        const toggle = buildFocusToggle(task);
-        if (toggle.isFocused || isTaskFutureFocusCandidate(task)) return toggle;
-        const title = getFocusStarBlockedText(t, { blockedReason: 'deferred' }, focusTaskLimit) ?? toggle.title;
-        return { ...toggle, canToggle: false, title, ariaLabel: title };
-    }, [buildFocusToggle, focusTaskLimit, t]);
-
     const toggleSection = useCallback((sectionKey: FocusSectionKey) => {
         if (highlightReveal?.section === sectionKey) setHighlightReveal({ ...highlightReveal, section: null });
         setPersistedViewState((current) => ({
@@ -1812,7 +1805,7 @@ export function AgendaView() {
                         <AgendaTaskList
                             recentlyCompleted={recentlyCompletedById}
                             tasks={sections.upcoming}
-                            buildFocusToggle={buildUpcomingFocusToggle}
+                            buildFocusToggle={buildFocusToggle}
                             getAppearsAtLabel={getUpcomingAppearsAtLabel}
                             showListDetails={showListDetails}
                             highlightTaskId={highlightTaskId}
