@@ -36,4 +36,14 @@ final class NativeAppLockRelockPolicyTests: XCTestCase {
         policy.reset()
         XCTAssertFalse(policy.resume(delayMinutes: 15, now: at(101)))
     }
+
+    func testAStartShowsTheLockScreenOnlyWhenAppLockIsOnOrTheStartStopped() {
+        for (lockEnabled, busy, shown) in [
+            (nil, true, false), (false, true, false), (true, true, true),
+            (nil, false, true), (false, false, true), (true, false, true),
+        ] as [(Bool?, Bool, Bool)] {
+            XCTAssertEqual(NativeAppLockRelockPolicy.showsLockScreen(lockEnabled: lockEnabled, busy: busy), shown,
+                           "lock \(String(describing: lockEnabled)), busy \(busy)")
+        }
+    }
 }

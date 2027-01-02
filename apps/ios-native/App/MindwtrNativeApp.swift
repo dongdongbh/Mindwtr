@@ -1201,6 +1201,22 @@ struct MindwtrNativeApp: App {
 }
 
 
+private struct StartingIndicator: View {
+    let label: String
+    @State private var slow = false
+
+    var body: some View {
+        ZStack {
+            if slow { ProgressView().accessibilityLabel(label) }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .task {
+            do { try await Task.sleep(nanoseconds: 1_000_000_000) } catch { return }
+            slow = true
+        }
+    }
+}
+
 @MainActor
 final class AppLockController: ObservableObject {
     @Published private(set) var enabled: Bool?
@@ -1433,6 +1449,9 @@ private struct AppLockRoot: View {
             } else {
                 ZStack {
                     palette.bg.ignoresSafeArea()
+                    if !NativeAppLockRelockPolicy.showsLockScreen(lockEnabled: lock.enabled, busy: model.busy) {
+                        StartingIndicator(label: model.labelWithFallback("common.loading", fallback: "Loading..."))
+                    } else {
                     GeometryReader { geometry in
                         ScrollView {
                         VStack(spacing: 0) {
@@ -1498,6 +1517,7 @@ private struct AppLockRoot: View {
                         .padding(32).frame(maxWidth: 540)
                         .frame(maxWidth: .infinity, minHeight: geometry.size.height)
                         }
+                    }
                     }
                 }
                 .foregroundStyle(palette.text).tint(palette.tint)

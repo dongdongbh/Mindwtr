@@ -1,6 +1,7 @@
 public struct NativeAppLockRelockPolicy {
     private var leftUnlockedAt: ContinuousClock.Instant?
     public init() {}
+    public static func showsLockScreen(lockEnabled: Bool?, busy: Bool) -> Bool { lockEnabled == true || !busy }
     public mutating func leave(unlocked: Bool, now: ContinuousClock.Instant = .now) {
         if unlocked && leftUnlockedAt == nil { leftUnlockedAt = now }
     }
