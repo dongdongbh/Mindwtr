@@ -112,7 +112,7 @@
   "handleImportMindwtrCsv:rich": {
     "preview": {
       "title": "Import Mindwtr CSV data?",
-      "message": "Import 9 tasks from mindwtr.csv?\n1 area(s) will be created from the Area column.\n6 project(s) will be created when needed.\n2 section(s) will be created from the Section column.\n2 checklist item(s) will be preserved.\n1 task(s) will stay outside projects.\n\n• Area 0 / Project 1: 2\n• Project 2: 3\n• Area 2 / Project 3: 4\n• Project 4: 5\n• 2 more project(s)…\n\n1 imported record(s) were adjusted. Check the imported data.\n1 unsupported repeat rule(s) were kept as notes."
+      "message": "Import 9 tasks from mindwtr.csv?\n1 area(s) in the Area column. Areas that already exist are reused.\n6 project(s) will be created when needed.\n2 section(s) will be created from the Section column.\n2 checklist item(s) will be preserved.\n1 task(s) will stay outside projects.\n\n• Area 0 / Project 1: 2\n• Project 2: 3\n• Area 2 / Project 3: 4\n• Project 4: 5\n• 2 more project(s)…\n\n1 imported record(s) were adjusted. Check the imported data.\n1 unsupported repeat rule(s) were kept as notes."
     },
     "result": {
       "title": "Import complete",

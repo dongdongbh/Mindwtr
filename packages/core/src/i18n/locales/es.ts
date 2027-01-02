@@ -2721,7 +2721,7 @@ export const esOverrides: Record<string, string> = {
 'settings.backupMobile.thisWillReplaceAllCurrentLocalDataARecoverySnapshot': "Esto reemplaza todos los datos en este dispositivo. Antes se guarda una instantánea de recuperación.",
 'settings.backupMobile.omnifocusAreasCreated': "Se crearon {{areaCount}} área(s) a partir de las carpetas de OmniFocus.",
 'settings.backupMobile.dgtAreasWillBeCreated': "Se crearán {{areaCount}} área(s) a partir de las carpetas de DGT.",
-'settings.backupMobile.mindwtrCsvAreasWillBeCreated': "Se crearán {{areaCount}} área(s) a partir de la columna Area.",
+'settings.backupMobile.mindwtrCsvAreasWillBeCreated': "{{areaCount}} área(s) en la columna Area. Se usan las áreas que ya existen.",
 'settings.backupMobile.mindwtrCsvSectionsWillBeCreated': "Se crearán {{sectionCount}} sección(es) a partir de la columna Section.",
 'settings.backupMobile.ticktickAreasWillBeCreated': "Se crearán {{areaCount}} área(s) a partir de las carpetas de TickTick.",
 'settings.backupMobile.ticktickProjectsWillBeCreated': "Se crearán {{projectCount}} proyecto(s) a partir de las listas de TickTick.",

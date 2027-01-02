@@ -626,7 +626,7 @@ export const nlOverrides: Record<string, string> = {
         'settings.backupMobile.undoUnavailableResult': 'Je kunt deze wijziging niet ongedaan maken: de bibliotheek is te groot.',
         'settings.backupMobile.serverAddressesNotUsed': 'Dit apparaat heeft de serveradressen uit de back-up niet overgenomen.',
         'settings.backupMobile.theSelectedFileIsNotASupportedMindwtrCsvFile': 'Het geselecteerde bestand is geen ondersteund Mindwtr CSV-bestand.',
-        'settings.backupMobile.mindwtrCsvAreasWillBeCreated': '{{areaCount}} gebied(en) worden aangemaakt op basis van de kolom Area.',
+        'settings.backupMobile.mindwtrCsvAreasWillBeCreated': '{{areaCount}} gebied(en) in de kolom Area. Bestaande gebieden worden gebruikt.',
         'settings.backupMobile.mindwtrCsvSectionsWillBeCreated': '{{sectionCount}} sectie(s) worden aangemaakt op basis van de kolom Section.',
         'settings.exportSuccess': 'Data succesvol geexporteerd!',
         'common.loading': 'Laden...',

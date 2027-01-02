@@ -2729,7 +2729,7 @@ export const huOverrides: Record<string, string> = {
     'settings.backupMobile.thisWillReplaceAllCurrentLocalDataARecoverySnapshot': 'Ez minden adatot felülír ezen az eszközön. Előtte mentődik egy helyreállítási pillanatkép.',
     'settings.backupMobile.omnifocusAreasCreated': '{{areaCount}} terület jött létre az OmniFocus mappákból.',
     'settings.backupMobile.dgtAreasWillBeCreated': '{{areaCount}} terület fog létrejönni a DGT mappákból.',
-    'settings.backupMobile.mindwtrCsvAreasWillBeCreated': '{{areaCount}} terület fog létrejönni a Terület oszlopból.',
+    'settings.backupMobile.mindwtrCsvAreasWillBeCreated': '{{areaCount}} terület a Terület oszlopban. A már meglévő területeket használja.',
     'settings.backupMobile.mindwtrCsvSectionsWillBeCreated': '{{sectionCount}} szakasz fog létrejönni a Szakasz oszlopból.',
     'settings.backupMobile.ticktickAreasWillBeCreated': '{{areaCount}} terület fog létrejönni a TickTick mappákból.',
     'settings.backupMobile.ticktickProjectsWillBeCreated': '{{projectCount}} projekt fog létrejönni a TickTick listákból.',

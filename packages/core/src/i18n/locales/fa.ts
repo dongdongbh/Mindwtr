@@ -2772,7 +2772,7 @@ export const faOverrides: Record<string, string> = {
         'settings.backupMobile.thisWillReplaceAllCurrentLocalDataARecoverySnapshot': 'همهٔ داده‌های این دستگاه را جایگزین می‌کند. ابتدا عکس فوری بازیابی ذخیره می‌شود.',
         'settings.backupMobile.omnifocusAreasCreated': '{{areaCount}} حوزه از پوشه‌های OmniFocus ایجاد شد.',
         'settings.backupMobile.dgtAreasWillBeCreated': '{{areaCount}} حوزه از پوشه‌های DGT ایجاد خواهد شد.',
-        'settings.backupMobile.mindwtrCsvAreasWillBeCreated': '{{areaCount}} حوزه بر اساس ستون Area ایجاد خواهد شد.',
+        'settings.backupMobile.mindwtrCsvAreasWillBeCreated': '{{areaCount}} حوزه در ستون Area. از حوزه‌های موجود استفاده می‌شود.',
         'settings.backupMobile.mindwtrCsvSectionsWillBeCreated': '{{sectionCount}} بخش بر اساس ستون Section ایجاد خواهد شد.',
         'settings.backupMobile.ticktickAreasWillBeCreated': '{{areaCount}} حوزه از پوشه‌های TickTick ایجاد خواهد شد.',
         'settings.backupMobile.ticktickProjectsWillBeCreated': '{{projectCount}} پروژه از فهرست‌های TickTick ایجاد خواهد شد.',

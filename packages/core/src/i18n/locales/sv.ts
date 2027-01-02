@@ -2766,7 +2766,7 @@ export const svOverrides: Record<string, string> = {
         'settings.backupMobile.thisWillReplaceAllCurrentLocalDataARecoverySnapshot': 'Ersätter all data på den här enheten. En återställningsögonblicksbild sparas först.',
         'settings.backupMobile.omnifocusAreasCreated': '{{areaCount}} område(n) skapades från OmniFocus-mappar.',
         'settings.backupMobile.dgtAreasWillBeCreated': '{{areaCount}} område(n) skapas från DGT-mappar.',
-        'settings.backupMobile.mindwtrCsvAreasWillBeCreated': '{{areaCount}} område(n) skapas utifrån kolumnen Area.',
+        'settings.backupMobile.mindwtrCsvAreasWillBeCreated': '{{areaCount}} område(n) i kolumnen Area. Områden som redan finns används.',
         'settings.backupMobile.mindwtrCsvSectionsWillBeCreated': '{{sectionCount}} sektion(er) skapas utifrån kolumnen Section.',
         'settings.backupMobile.ticktickAreasWillBeCreated': '{{areaCount}} område(n) skapas från TickTick-mappar.',
         'settings.backupMobile.ticktickProjectsWillBeCreated': '{{projectCount}} projekt skapas från TickTick-listor.',

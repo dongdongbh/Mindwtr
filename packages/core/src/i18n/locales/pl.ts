@@ -1164,7 +1164,7 @@ export const plOverrides: Record<string, string> = {
         'settings.backupMobile.undoUnavailableResult': 'Nie możesz cofnąć tej zmiany: biblioteka jest za duża.',
         'settings.backupMobile.serverAddressesNotUsed': 'To urządzenie nie przejęło adresów serwerów z kopii zapasowej.',
         'settings.backupMobile.theSelectedFileIsNotASupportedMindwtrCsvFile': 'Wybrany plik nie jest obsługiwanym plikiem Mindwtr CSV.',
-        'settings.backupMobile.mindwtrCsvAreasWillBeCreated': 'Na podstawie kolumny Area zostanie utworzonych {{areaCount}} obszarów.',
+        'settings.backupMobile.mindwtrCsvAreasWillBeCreated': 'Obszary w kolumnie Area: {{areaCount}}. Istniejące obszary zostaną użyte.',
         'settings.backupMobile.mindwtrCsvSectionsWillBeCreated': 'Na podstawie kolumny Section zostanie utworzonych {{sectionCount}} sekcji.',
         'settings.exportSuccess': 'Dane zostały pomyślnie wyeksportowane!',
         'settings.notifications': 'Powiadomienia',

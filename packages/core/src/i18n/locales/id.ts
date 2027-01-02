@@ -2763,7 +2763,7 @@ export const idOverrides: Record<string, string> = {
     'settings.backupMobile.thisWillReplaceAllCurrentLocalDataARecoverySnapshot': 'Tindakan ini mengganti semua data di perangkat ini. Snapshot pemulihan disimpan lebih dulu.',
     'settings.backupMobile.omnifocusAreasCreated': '{{areaCount}} area dibuat dari folder OmniFocus.',
     'settings.backupMobile.dgtAreasWillBeCreated': '{{areaCount}} area akan dibuat dari folder DGT.',
-    'settings.backupMobile.mindwtrCsvAreasWillBeCreated': '{{areaCount}} area akan dibuat dari kolom Area.',
+    'settings.backupMobile.mindwtrCsvAreasWillBeCreated': '{{areaCount}} area di kolom Area. Area yang sudah ada akan digunakan.',
     'settings.backupMobile.mindwtrCsvSectionsWillBeCreated': '{{sectionCount}} bagian akan dibuat dari kolom Section.',
     'settings.backupMobile.ticktickAreasWillBeCreated': '{{areaCount}} area akan dibuat dari folder TickTick.',
     'settings.backupMobile.ticktickProjectsWillBeCreated': '{{projectCount}} proyek akan dibuat dari daftar TickTick.',

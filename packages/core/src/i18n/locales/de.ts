@@ -1320,7 +1320,7 @@ export const deOverrides: Record<string, string> = {
         'settings.backupMobile.importMindwtrCsvData': 'Mindwtr CSV-Daten importieren?',
         'settings.backupMobile.importedTaskProjectSectionAreaCounts': '{{taskCount}} Aufgabe(n), {{projectCount}} Projekt(e), {{sectionCount}} Abschnitt(e) und {{areaCount}} Bereich(e) importiert.',
         'settings.backupMobile.theSelectedFileIsNotASupportedMindwtrCsvFile': 'Die ausgewählte Datei ist keine unterstützte Mindwtr CSV-Datei.',
-        'settings.backupMobile.mindwtrCsvAreasWillBeCreated': '{{areaCount}} Bereich(e) werden anhand der Spalte Area erstellt.',
+        'settings.backupMobile.mindwtrCsvAreasWillBeCreated': '{{areaCount}} Bereich(e) in der Spalte Area. Vorhandene Bereiche werden verwendet.',
         'settings.backupMobile.mindwtrCsvSectionsWillBeCreated': '{{sectionCount}} Abschnitt(e) werden anhand der Spalte Section erstellt.',
         'settings.exportSuccess': 'Daten erfolgreich exportiert!',
         'settings.notifications': 'Benachrichtigungen',

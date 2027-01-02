@@ -1496,7 +1496,7 @@ export const viOverrides: Record<string, string> = {
         'settings.backupMobile.importMindwtrCsvData': 'Nhập dữ liệu Mindwtr CSV?',
         'settings.backupMobile.importedTaskProjectSectionAreaCounts': 'Đã nhập {{taskCount}} nhiệm vụ, {{projectCount}} dự án, {{sectionCount}} phần và {{areaCount}} khu vực.',
         'settings.backupMobile.theSelectedFileIsNotASupportedMindwtrCsvFile': 'Tệp đã chọn không phải là tệp Mindwtr CSV được hỗ trợ.',
-        'settings.backupMobile.mindwtrCsvAreasWillBeCreated': '{{areaCount}} khu vực sẽ được tạo từ cột Area.',
+        'settings.backupMobile.mindwtrCsvAreasWillBeCreated': '{{areaCount}} khu vực trong cột Area. Khu vực đã có sẽ được dùng lại.',
         'settings.backupMobile.mindwtrCsvSectionsWillBeCreated': '{{sectionCount}} phần sẽ được tạo từ cột Section.',
         'settings.exportSuccess': 'Xuất dữ liệu thành công!',
         'settings.notifications': 'Thông báo',

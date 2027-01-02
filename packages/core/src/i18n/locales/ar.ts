@@ -1229,7 +1229,7 @@ export const arOverrides: Record<string, string> = {
         'settings.backupMobile.undoUnavailableResult': 'لا يمكنك التراجع عن هذا التغيير: المكتبة كبيرة جدًا.',
         'settings.backupMobile.serverAddressesNotUsed': 'لم يأخذ هذا الجهاز عناوين الخوادم الموجودة في النسخة الاحتياطية.',
         'settings.backupMobile.theSelectedFileIsNotASupportedMindwtrCsvFile': 'الملف المحدد ليس ملف Mindwtr CSV مدعومًا.',
-        'settings.backupMobile.mindwtrCsvAreasWillBeCreated': 'سيتم إنشاء {{areaCount}} منطقة بناءً على عمود المنطقة.',
+        'settings.backupMobile.mindwtrCsvAreasWillBeCreated': '{{areaCount}} منطقة في عمود المنطقة. تُستخدم المناطق الموجودة بالفعل.',
         'settings.backupMobile.mindwtrCsvSectionsWillBeCreated': 'سيتم إنشاء {{sectionCount}} قسم بناءً على عمود القسم.',
         'settings.exportSuccess': 'تم تصدير البيانات بنجاح!',
         'settings.notifications': 'إشعارات',

@@ -1608,7 +1608,7 @@ export const koOverrides: Record<string, string> = {
         'settings.backupMobile.importMindwtrCsvData': 'Mindwtr CSV 데이터 가져오기?',
         'settings.backupMobile.importedTaskProjectSectionAreaCounts': '할 일 {{taskCount}}개, 프로젝트 {{projectCount}}개, 섹션 {{sectionCount}}개, 영역 {{areaCount}}개를 가져왔습니다.',
         'settings.backupMobile.theSelectedFileIsNotASupportedMindwtrCsvFile': '선택한 파일은 지원되는 Mindwtr CSV 파일이 아닙니다.',
-        'settings.backupMobile.mindwtrCsvAreasWillBeCreated': 'Area 열을 기준으로 영역 {{areaCount}}개가 생성됩니다.',
+        'settings.backupMobile.mindwtrCsvAreasWillBeCreated': 'Area 열의 영역: {{areaCount}}개. 이미 있는 영역은 그대로 사용합니다.',
         'settings.backupMobile.mindwtrCsvSectionsWillBeCreated': 'Section 열을 기준으로 섹션 {{sectionCount}}개가 생성됩니다.',
         'settings.exportSuccess': '데이터를 성공적으로 내보냈습니다!',
         'settings.notifications': '알림',

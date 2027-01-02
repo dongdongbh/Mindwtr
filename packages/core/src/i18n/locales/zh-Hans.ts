@@ -2727,7 +2727,7 @@ export const zhHans: Record<string, string> = {
         'settings.backupMobile.thisWillReplaceAllCurrentLocalDataARecoverySnapshot': '这将替换此设备上的所有数据。会先保存恢复快照。',
         'settings.backupMobile.omnifocusAreasCreated': '已根据 OmniFocus 文件夹创建 {{areaCount}} 个领域。',
         'settings.backupMobile.dgtAreasWillBeCreated': '{{areaCount}} 个领域将从 DGT 文件夹创建。',
-        'settings.backupMobile.mindwtrCsvAreasWillBeCreated': '{{areaCount}} 个领域将根据 Area 列创建。',
+        'settings.backupMobile.mindwtrCsvAreasWillBeCreated': 'Area 列中有 {{areaCount}} 个领域。已有的领域会直接使用。',
         'settings.backupMobile.mindwtrCsvSectionsWillBeCreated': '{{sectionCount}} 个分组将根据 Section 列创建。',
         'settings.backupMobile.ticktickAreasWillBeCreated': '{{areaCount}} 个领域将从 TickTick 文件夹创建。',
         'settings.backupMobile.ticktickProjectsWillBeCreated': '{{projectCount}} 个项目将从 TickTick 清单创建。',

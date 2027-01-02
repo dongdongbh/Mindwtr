@@ -9,6 +9,7 @@ import {
 import { createImportDiagnostics, formatImportDiagnostic } from './import-diagnostics';
 import { formatI18nTemplate, getTranslator } from './i18n';
 import { mockAppData } from './sync-test-utils';
+import type { AppData, Area } from './types';
 import { withQuickJsArgumentLimit } from './quickjs-test-utils';
 import { generateDeterministicUUID } from './uuid';
 
@@ -1365,5 +1366,78 @@ describe('mindwtr csv import', () => {
         const parsed = parseMindwtrCsvImportSource({ fileName: 'tasks.csv', text: 'Title,Priority\nPay rent, URGENT \n' });
 
         expect(parsed.parsedData!.tasks[0].priority).toBe('urgent');
+    });
+
+    describe('an area that already exists (#1745)', () => {
+        const NOW = '2026-12-01T08:00:00.000Z';
+        const area = (id: string, name: string, overrides: Partial<Area> = {}): Area => ({
+            id, name, color: '#000000', order: 0, createdAt: NOW, updatedAt: NOW, ...overrides,
+        });
+        const importText = (data: AppData, text: string) => applyMindwtrCsvImport(
+            data,
+            parseMindwtrCsvImportSource({ fileName: 'tasks.csv', text }).parsedData!,
+            { now: NOW },
+        );
+        const withAreas = (...areas: Area[]): AppData => ({ tasks: [], projects: [], sections: [], areas, settings: {} });
+        const TEXT = 'Title,Project,Area,ID\nLoose task,, systems & TOOLS ,1\nProject task,Setup,Systems & Tools,2\n';
+
+        it('is used by name, for loose tasks and for new projects', () => {
+            const result = importText(withAreas(area('tools', 'Systems & Tools')), TEXT);
+
+            expect(result.data.areas.map(({ id, name }) => ({ id, name }))).toEqual([{ id: 'tools', name: 'Systems & Tools' }]);
+            expect(result.data.tasks[0].areaId).toBe('tools');
+            expect(result.data.projects[0].areaId).toBe('tools');
+            expect(result.importedAreaCount).toBe(0);
+            expect(result.warnings).toEqual([]);
+        });
+
+        it('is used after the copy of an earlier import was deleted', () => {
+            const copyId = importText(withAreas(), TEXT).data.areas[0].id;
+            const result = importText(withAreas(
+                area('tools', 'Systems & Tools'),
+                area(copyId, 'Systems & Tools (Mindwtr CSV)', { deletedAt: NOW }),
+            ), TEXT);
+
+            expect(result.data.areas).toHaveLength(2);
+            expect(result.data.tasks[0].areaId).toBe('tools');
+            expect(result.data.projects[0].areaId).toBe('tools');
+        });
+
+        it('is used although the copy of an earlier import is still there', () => {
+            const copyId = importText(withAreas(), TEXT).data.areas[0].id;
+            const result = importText(withAreas(
+                area(copyId, 'Systems & Tools (Mindwtr CSV)'),
+                area('tools', 'Systems & Tools'),
+            ), TEXT);
+
+            expect(result.data.areas).toHaveLength(2);
+            expect(result.data.tasks[0].areaId).toBe('tools');
+        });
+
+        it('keeps an imported area that was renamed later', () => {
+            const first = importText(withAreas(), TEXT).data;
+            const renamed = { ...first, areas: first.areas.map((item) => ({ ...item, name: 'Tools' })) };
+            const result = importText(renamed, `${TEXT}Third,,Systems & Tools,3\n`);
+
+            expect(result.data.areas).toHaveLength(1);
+            expect(result.data.tasks[2].areaId).toBe(first.areas[0].id);
+        });
+
+        it('ignores deleted areas with the same name', () => {
+            const result = importText(withAreas(
+                area('gone', 'Systems & Tools', { deletedAt: NOW }),
+            ), TEXT);
+
+            expect(result.data.tasks[0].areaId).not.toBe('gone');
+            expect(result.importedAreaCount).toBe(1);
+        });
+
+        it('creates a copy with a warning when two areas have that name', () => {
+            const result = importText(withAreas(area('a', 'Systems & Tools'), area('b', 'systems & tools')), TEXT);
+
+            expect(result.data.areas[2].name).toBe('systems & TOOLS (Mindwtr CSV)');
+            expect(result.data.tasks[0].areaId).toBe(result.data.areas[2].id);
+            expect(result.warnings).toEqual(['Imported area "systems & TOOLS" was renamed to "systems & TOOLS (Mindwtr CSV)" to avoid a name conflict.']);
+        });
     });
 });

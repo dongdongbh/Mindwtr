@@ -2800,7 +2800,7 @@ export const jaOverrides: Record<string, string> = {
         'settings.backupMobile.thisWillReplaceAllCurrentLocalDataARecoverySnapshot': 'この端末のデータはすべて置き換わります。先に復旧用スナップショットを保存します。',
         'settings.backupMobile.omnifocusAreasCreated': 'OmniFocus のフォルダから、エリアを{{areaCount}}件作成しました。',
         'settings.backupMobile.dgtAreasWillBeCreated': 'DGT のフォルダから、エリアが{{areaCount}}件作成されます。',
-        'settings.backupMobile.mindwtrCsvAreasWillBeCreated': 'Area 列から、エリアが{{areaCount}}件作成されます。',
+        'settings.backupMobile.mindwtrCsvAreasWillBeCreated': 'Area 列にエリアが{{areaCount}}件あります。既存のエリアはそのまま使います。',
         'settings.backupMobile.mindwtrCsvSectionsWillBeCreated': 'Section 列から、セクションが{{sectionCount}}件作成されます。',
         'settings.backupMobile.ticktickAreasWillBeCreated': 'TickTick のフォルダから、エリアが{{areaCount}}件作成されます。',
         'settings.backupMobile.ticktickProjectsWillBeCreated': 'TickTick のリストから、プロジェクトが{{projectCount}}件作成されます。',

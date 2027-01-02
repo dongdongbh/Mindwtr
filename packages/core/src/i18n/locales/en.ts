@@ -2802,7 +2802,7 @@ const labels = {
         'settings.backupMobile.thisWillReplaceAllCurrentLocalDataARecoverySnapshot': 'This replaces all data on this device. A recovery snapshot is saved first.',
         'settings.backupMobile.omnifocusAreasCreated': '{{areaCount}} area(s) were created from OmniFocus folders.',
         'settings.backupMobile.dgtAreasWillBeCreated': '{{areaCount}} area(s) will be created from DGT folders.',
-        'settings.backupMobile.mindwtrCsvAreasWillBeCreated': '{{areaCount}} area(s) will be created from the Area column.',
+        'settings.backupMobile.mindwtrCsvAreasWillBeCreated': '{{areaCount}} area(s) in the Area column. Areas that already exist are reused.',
         'settings.backupMobile.mindwtrCsvSectionsWillBeCreated': '{{sectionCount}} section(s) will be created from the Section column.',
         'settings.backupMobile.ticktickAreasWillBeCreated': '{{areaCount}} area(s) will be created from TickTick folders.',
         'settings.backupMobile.ticktickProjectsWillBeCreated': '{{projectCount}} project(s) will be created from TickTick lists.',

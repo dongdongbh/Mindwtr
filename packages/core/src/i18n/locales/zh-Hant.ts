@@ -2727,7 +2727,7 @@ export const zhHant: Record<string, string> = {
         'settings.backupMobile.thisWillReplaceAllCurrentLocalDataARecoverySnapshot': '這會取代此裝置上的所有資料。會先儲存恢復快照。',
         'settings.backupMobile.omnifocusAreasCreated': '已根據 OmniFocus 資料夾建立 {{areaCount}} 個領域。',
         'settings.backupMobile.dgtAreasWillBeCreated': '{{areaCount}} 個領域將從 DGT 資料夾建立。',
-        'settings.backupMobile.mindwtrCsvAreasWillBeCreated': '{{areaCount}} 個領域將根據 Area 欄建立。',
+        'settings.backupMobile.mindwtrCsvAreasWillBeCreated': 'Area 欄中有 {{areaCount}} 個領域。已有的領域會直接使用。',
         'settings.backupMobile.mindwtrCsvSectionsWillBeCreated': '{{sectionCount}} 個分組將根據 Section 欄建立。',
         'settings.backupMobile.ticktickAreasWillBeCreated': '{{areaCount}} 個領域將從 TickTick 資料夾建立。',
         'settings.backupMobile.ticktickProjectsWillBeCreated': '{{projectCount}} 個專案將從 TickTick 清單建立。',

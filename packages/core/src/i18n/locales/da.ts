@@ -2892,7 +2892,7 @@ export const daOverrides: Record<string, string> = {
         'Dette erstatter alle data på denne enhed. Et gendannelsesøjebliksbillede gemmes først.',
     'settings.backupMobile.omnifocusAreasCreated': '{{areaCount}} område(r) blev oprettet fra OmniFocus-mapper.',
     'settings.backupMobile.dgtAreasWillBeCreated': '{{areaCount}} område(r) vil blive oprettet fra DGT-mapper.',
-    'settings.backupMobile.mindwtrCsvAreasWillBeCreated': '{{areaCount}} område(r) oprettes fra kolonnen Område.',
+    'settings.backupMobile.mindwtrCsvAreasWillBeCreated': '{{areaCount}} område(r) i kolonnen Område. Områder, der allerede findes, bruges igen.',
     'settings.backupMobile.mindwtrCsvSectionsWillBeCreated':
         '{{sectionCount}} sektion(er) vil blive oprettet fra kolonnen Sektion.',
     'settings.backupMobile.ticktickAreasWillBeCreated':

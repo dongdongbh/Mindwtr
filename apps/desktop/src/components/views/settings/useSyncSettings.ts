@@ -2100,7 +2100,7 @@ export const useSyncSettings = ({
                     : resolveText('settings.backupMobile.importMindwtrCsvData', 'Import Mindwtr CSV data?'),
                 message: [
                     formatText('settings.backupMobile.importTaskCountFromFile', 'Import {{taskCount}} task(s) from {{fileName}}?', { taskCount: preview.taskCount, fileName: preview.fileName }),
-                    preview.areaCount > 0 ? formatText('settings.backupMobile.mindwtrCsvAreasWillBeCreated', '{{areaCount}} area(s) will be created from the Area column.', { areaCount: preview.areaCount }) : null,
+                    preview.areaCount > 0 ? formatText('settings.backupMobile.mindwtrCsvAreasWillBeCreated', '{{areaCount}} area(s) in the Area column. Areas that already exist are reused.', { areaCount: preview.areaCount }) : null,
                     preview.projectCount > 0 ? formatText('settings.backupMobile.projectsWillBeCreatedWhenNeeded', '{{projectCount}} project(s) will be created when needed.', { projectCount: preview.projectCount }) : null,
                     preview.sectionCount > 0 ? formatText('settings.backupMobile.mindwtrCsvSectionsWillBeCreated', '{{sectionCount}} section(s) will be created from the Section column.', { sectionCount: preview.sectionCount }) : null,
                     preview.checklistItemCount > 0 ? formatText('settings.backupMobile.checklistItemsWillBePreserved', '{{checklistItemCount}} checklist item(s) will be preserved.', { checklistItemCount: preview.checklistItemCount }) : null,

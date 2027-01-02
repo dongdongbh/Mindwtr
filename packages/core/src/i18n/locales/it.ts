@@ -1813,7 +1813,7 @@ export const itOverrides: Record<string, string> = {
     "settings.backupMobile.thisWillReplaceAllCurrentLocalDataARecoverySnapshot": "Sostituisce tutti i dati su questo dispositivo. Prima viene salvato uno snapshot di ripristino.",
     "settings.backupMobile.omnifocusAreasCreated": "Dalle cartelle di OmniFocus sono stati creati {{areaCount}} ambiti.",
     "settings.backupMobile.dgtAreasWillBeCreated": "{{areaCount}} ambiti verranno creati dalle cartelle DGT.",
-        "settings.backupMobile.mindwtrCsvAreasWillBeCreated": "{{areaCount}} ambiti verranno creati dalla colonna Area.",
+        "settings.backupMobile.mindwtrCsvAreasWillBeCreated": "{{areaCount}} ambiti nella colonna Area. Gli ambiti già esistenti vengono riutilizzati.",
         'settings.backupMobile.mindwtrCsvSectionsWillBeCreated': '{{sectionCount}} sezioni verranno create dalla colonna Section.',
         'settings.exportSuccess': 'Dati esportati con successo!',
         'settings.notifications': 'Notifiche',

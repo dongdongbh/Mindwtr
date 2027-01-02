@@ -881,9 +881,24 @@ export const applyMindwtrCsvImport = (
         task: new Map<string, string>(),
     };
 
-    parsedData.areas.forEach((area) => {
-        resolvedIds.area.set(area.sourceKey, createMindwtrCsvImportId('area', area.sourceKey));
+    const liveAreaIdsByName = new Map<string, string[]>();
+    currentData.areas.forEach((area) => {
+        if (area.deletedAt) return;
+        const name = normalizeSourceKey(area.name);
+        liveAreaIdsByName.set(name, [...(liveAreaIdsByName.get(name) ?? []), area.id]);
     });
+    parsedData.areas.forEach((area) => {
+        const sameNameAreaIds = liveAreaIdsByName.get(area.sourceKey) ?? [];
+        resolvedIds.area.set(
+            area.sourceKey,
+            sameNameAreaIds.length === 1 ? sameNameAreaIds[0] : createMindwtrCsvImportId('area', area.sourceKey),
+        );
+    });
+    const isSourceArea = (areaId: string | undefined, areaSourceKey: string | undefined): boolean => (
+        areaSourceKey
+            ? areaId === resolvedIds.area.get(areaSourceKey) || areaId === createMindwtrCsvImportId('area', areaSourceKey)
+            : areaId === undefined
+    );
 
 
     parsedData.projects.forEach((project) => {
@@ -892,16 +907,13 @@ export const applyMindwtrCsvImport = (
             resolvedIds.project.set(project.sourceKey, scopedId);
             return;
         }
-        const expectedAreaId = project.areaSourceKey
-            ? resolvedIds.area.get(project.areaSourceKey)
-            : undefined;
         const colonSourceKey = colonProjectSourceKeyFor(project.areaSourceKey, project.name);
         const colonId = createMindwtrCsvImportId('project', colonSourceKey);
         const colonProject = currentProjectById.get(colonId);
         if (
             colonSourceKey !== project.sourceKey
             && colonProject
-            && (colonProject.areaId ?? undefined) === expectedAreaId
+            && isSourceArea(colonProject.areaId ?? undefined, project.areaSourceKey)
         ) {
             resolvedIds.project.set(project.sourceKey, colonId);
             return;
@@ -915,7 +927,7 @@ export const applyMindwtrCsvImport = (
             project.sourceKey,
             legacyId
                 && legacyProject
-                && (legacyProject.areaId ?? undefined) === expectedAreaId
+                && isSourceArea(legacyProject.areaId ?? undefined, project.areaSourceKey)
                 ? legacyId
                 : scopedId,
         );
@@ -1053,7 +1065,7 @@ export const applyMindwtrCsvImport = (
         }
         const ownedCandidate = historicalCandidates.find(({ task: historicalTask }) => (
             (historicalTask.projectId ?? undefined) === expectedProjectId
-            && (historicalTask.areaId ?? undefined) === expectedAreaId
+            && isSourceArea(historicalTask.areaId ?? undefined, expectedProjectId ? undefined : task.areaSourceKey)
         ));
         if (ownedCandidate) {
             resolvedIds.task.set(task.sourceKey, ownedCandidate.id);

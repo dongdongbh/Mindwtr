@@ -1466,7 +1466,7 @@ export const csOverrides: Record<string, string> = {
         'settings.backupMobile.importMindwtrCsvData': 'Importovat data Mindwtr CSV?',
         'settings.backupMobile.importedTaskProjectSectionAreaCounts': 'Importováno {{taskCount}} úkolů, {{projectCount}} projektů, {{sectionCount}} sekcí a {{areaCount}} oblastí.',
         'settings.backupMobile.theSelectedFileIsNotASupportedMindwtrCsvFile': 'Vybraný soubor není podporovaný soubor Mindwtr CSV.',
-        'settings.backupMobile.mindwtrCsvAreasWillBeCreated': 'Podle sloupce Area bude vytvořeno {{areaCount}} oblastí.',
+        'settings.backupMobile.mindwtrCsvAreasWillBeCreated': 'Oblasti ve sloupci Area: {{areaCount}}. Existující oblasti se použijí.',
         'settings.backupMobile.mindwtrCsvSectionsWillBeCreated': 'Podle sloupce Section bude vytvořeno {{sectionCount}} sekcí.',
         'settings.exportSuccess': 'Data úspěšně exportována!',
         'settings.notifications': 'Oznámení',

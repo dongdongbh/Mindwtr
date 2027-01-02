@@ -2730,7 +2730,7 @@ export const ukOverrides: Record<string, string> = {
     "settings.backupMobile.thisWillReplaceAllCurrentLocalDataARecoverySnapshot": "Це замінить усі дані на цьому пристрої. Спочатку збережеться знімок відновлення.",
     "settings.backupMobile.omnifocusAreasCreated": "Створено сфер із папок OmniFocus: {{areaCount}}.",
     "settings.backupMobile.dgtAreasWillBeCreated": "Буде створено сфер із папок DGT: {{areaCount}}.",
-    "settings.backupMobile.mindwtrCsvAreasWillBeCreated": "Буде створено сфер зі стовпця «Area»: {{areaCount}}.",
+    "settings.backupMobile.mindwtrCsvAreasWillBeCreated": "Сфер у стовпці «Area»: {{areaCount}}. Наявні сфери використовуються повторно.",
     "settings.backupMobile.mindwtrCsvSectionsWillBeCreated": "{{sectionCount}} розділ(ів) буде створено зі стовпця «Розділ».",
     "settings.backupMobile.ticktickAreasWillBeCreated": "Буде створено сфер із папок TickTick: {{areaCount}}.",
     "settings.backupMobile.ticktickProjectsWillBeCreated": "{{projectCount}} проект(ів) буде створено зі списків TickTick.",

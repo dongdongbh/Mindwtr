@@ -1182,7 +1182,7 @@ export const trOverrides: Record<string, string> = {
         'settings.backupMobile.undoUnavailableResult': 'Bu değişikliği geri alamazsınız: kitaplık çok büyük.',
         'settings.backupMobile.serverAddressesNotUsed': 'Bu cihaz, yedekteki sunucu adreslerini almadı.',
         'settings.backupMobile.theSelectedFileIsNotASupportedMindwtrCsvFile': 'Seçilen dosya desteklenen bir Mindwtr CSV dosyası değil.',
-        'settings.backupMobile.mindwtrCsvAreasWillBeCreated': 'Area sütunundan {{areaCount}} alan oluşturulacak.',
+        'settings.backupMobile.mindwtrCsvAreasWillBeCreated': 'Area sütununda {{areaCount}} alan var. Zaten var olan alanlar kullanılır.',
         'settings.backupMobile.mindwtrCsvSectionsWillBeCreated': 'Section sütunundan {{sectionCount}} bölüm oluşturulacak.',
         'settings.exportSuccess': 'Veriler başarıyla dışa aktarıldı!',
         'settings.notifications': 'Bildirimler',
