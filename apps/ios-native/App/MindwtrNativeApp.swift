@@ -874,6 +874,7 @@ final class NativeQuickActionSceneDelegate: NSObject, UIWindowSceneDelegate {
     private static func open(_ item: UIApplicationShortcutItem) -> Bool {
         guard let selection = try? NativeAppLaunch.selection.get(),
               let url = NativeQuickActions.url(type: item.type, selection: selection, bundleIdentifier: Bundle.main.bundleIdentifier) else { return false }
+        LaunchSplash.opensTarget = true
         NativeAppModel.shared.receiveEntityLink(url)
         return true
     }
@@ -965,6 +966,7 @@ final class NativeNotificationDelegate: NSObject, UIApplicationDelegate, UNUserN
 
     func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
                                 withCompletionHandler completionHandler: @escaping () -> Void) {
+        Task { @MainActor in LaunchSplash.opensTarget = true }
         let namespace: String
         guard let selection = try? NativeAppLaunch.selection.get() else { completionHandler(); return }
         switch selection {
@@ -1182,9 +1184,11 @@ struct MindwtrNativeApp: App {
                 })
                 .onDisappear { model.unregisterQuickCaptureIntentTarget() }
                 .onOpenURL { url in
+                    LaunchSplash.opensTarget = true
                     if !model.consumeDropboxAuthorizationCallback(url) { model.receiveEntityLink(url) }
                 }
                 .onContinueUserActivity(CSSearchableItemActionType) { activity in
+                    LaunchSplash.opensTarget = true
                     guard let identifier = activity.userInfo?[CSSearchableItemActivityIdentifier] as? String else { return }
                     model.receiveSearchIdentifier(identifier)
                 }
@@ -1200,6 +1204,32 @@ struct MindwtrNativeApp: App {
     }
 }
 
+
+@MainActor
+enum LaunchSplash {
+    static var opensTarget = false
+    static let skipped: Bool = {
+        #if DEBUG || NATIVE_DEVICE_TEST
+        let arguments = NativeAppLaunch.arguments
+        return arguments.contains("--native-ui-test-library") && !arguments.contains("--native-launch-splash")
+        #else
+        return false
+        #endif
+    }()
+}
+
+private struct LaunchSplashView: View {
+    private static let background = UIColor(named: "LaunchBackground")?.resolvedColor(with: UIScreen.main.traitCollection) ?? .systemBackground
+
+    var body: some View {
+        ZStack {
+            Color(uiColor: Self.background)
+            Image("launch-logo")
+        }
+        .ignoresSafeArea()
+        .accessibilityHidden(true)
+    }
+}
 
 private struct StartingIndicator: View {
     let label: String
@@ -1411,6 +1441,11 @@ private struct AppLockRoot: View {
     }
 
     private var workspaceReady: Bool { model.ready || workspace.isActive }
+    @State private var splashVisible = !LaunchSplash.skipped
+    @State private var splashShownAt: ContinuousClock.Instant?
+    private var startShown: Bool {
+        workspaceReady && !lock.concealed || NativeAppLockRelockPolicy.showsLockScreen(lockEnabled: lock.enabled, busy: model.busy)
+    }
 
     private var startupPromptGate: UUID? {
         phase == .active && !lock.concealed && !workspace.isActive && model.startupPromptsCanShow ? model.completedStartupToken : nil
@@ -1564,6 +1599,19 @@ private struct AppLockRoot: View {
             model.retireProcessInboxAI()
             model.retireTaskAI()
             model.retireVoiceForLifecycle()
+        }
+        .overlay {
+            if splashVisible { LaunchSplashView() }
+        }
+        .task(id: [phase == .active, startShown]) {
+            guard splashVisible, phase == .active else { return }
+            let shownAt = splashShownAt ?? .now
+            splashShownAt = shownAt
+            guard startShown else { return }
+            do {
+                try await Task.sleep(for: NativeLaunchSplash.hold(shownFor: shownAt.duration(to: .now), opensTarget: LaunchSplash.opensTarget))
+            } catch { return }
+            splashVisible = false
         }
         .preferredColorScheme(model.theme.text("scheme").isEmpty ? nil : palette.dark ? .dark : .light)
         #if DEBUG && targetEnvironment(simulator)

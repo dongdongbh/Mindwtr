@@ -15,6 +15,7 @@ import android.content.Intent
 import android.content.IntentSender
 import android.os.Build
 import android.os.Bundle
+import android.os.SystemClock
 import android.view.KeyEvent
 import android.window.SplashScreenView
 import androidx.activity.compose.BackHandler
@@ -116,6 +117,7 @@ import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -143,12 +145,16 @@ class MainActivity : FragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
 
 
+        val splashShownAt = SystemClock.uptimeMillis()
+        val openedFromLauncher = savedInstanceState == null && intent?.hasCategory(Intent.CATEGORY_LAUNCHER) == true
         val splash = installSplashScreen()
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         splash.setOnExitAnimationListener { provider ->
             lifecycleScope.launch {
+                provider.view.isClickable = true
                 snapshotFlow { model.holdSplash() }.first { !it }
+                delay(splashHoldMs(SystemClock.uptimeMillis() - splashShownAt, openedFromLauncher))
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) (provider.view as SplashScreenView).remove() else provider.remove()
             }
         }

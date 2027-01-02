@@ -13,6 +13,15 @@
         <string>Board ordering drag data</string>
       </dict>
     </array>
+    <key>UILaunchScreen</key>
+    <dict>
+      <key>UIColorName</key>
+      <string>LaunchBackground</string>
+      <key>UIImageName</key>
+      <string>launch-logo</string>
+      <key>UIImageRespectsSafeAreaInsets</key>
+      <false/>
+    </dict>
     <key>CFBundleURLTypes</key>
     <array>
       <dict>

@@ -650,7 +650,7 @@ Every alert (questions, notices and errors) uses `ThemedAlert`, the native copy 
 
 ## Startup and splash
 
-- Reach: Launch the app. The start screen shows until the first list is drawn.
+- Reach: Launch the app. The start screen shows until the first list is drawn and at least 0.5 seconds when it is opened from the launcher (`SplashHold.kt`). A link, share, widget or shortcut skips the minimum.
 - Selectors: `boot-failure`
 - Code: `apps/android-native/android/app/src/main/java/tech/dongdongbh/mindwtr/pilot/MainActivity.kt`, `apps/android-native/android/app/src/main/java/tech/dongdongbh/mindwtr/pilot/MindwtrApplication.kt`, `apps/android-native/android/app/src/main/java/tech/dongdongbh/mindwtr/pilot/StartOrder.kt`
 - Checks: `apps/android-native/scripts/check-startup-device.mjs`, `apps/android-native/scripts/check-splash-device.mjs`, `apps/android-native/android/app/src/test/java/tech/dongdongbh/mindwtr/pilot/StartOrderTest.kt`
